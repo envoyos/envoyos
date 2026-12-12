@@ -1,10 +1,15 @@
 /**
- * Monochrome line illustrations for empty states.
+ * Monochrome line illustrations for onboarding, status, and empty states.
  * @stability unstable
  * @since 0.0.1
  */
 import { useId } from "react"
 
+import { identity } from "./illustrations/identity.tsx"
+import { infrastructure } from "./illustrations/infrastructure.tsx"
+import { library } from "./illustrations/library.tsx"
+import { lifecycle } from "./illustrations/lifecycle.tsx"
+import { operations } from "./illustrations/operations.tsx"
 import { cn } from "./lib/cn.ts"
 
 const block =
@@ -21,7 +26,7 @@ const tray =
  * @stability unstable
  * @since 0.0.1
  */
-export const illustrations = {
+const workspace = {
   Projects: (
     <>
       {[[31, 30], [62, 23], [31, 60], [62, 54], [46, 71], [46, 41]].map(([x, y], index) => (
@@ -158,6 +163,29 @@ export const illustrations = {
     </>
   )
 }
+
+/**
+ * Group related scenes without maintaining a second list of names in the gallery.
+ * @category illustrations
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const illustrationGroups = {
+  Workspace: workspace,
+  Infrastructure: infrastructure,
+  Operations: operations,
+  Identity: identity,
+  Library: library,
+  Lifecycle: lifecycle
+}
+
+/**
+ * Drawings keyed by their stable component name.
+ * @category illustrations
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const illustrations = { ...workspace, ...infrastructure, ...operations, ...identity, ...library, ...lifecycle }
 
 /**
  * Available drawings for an empty state.

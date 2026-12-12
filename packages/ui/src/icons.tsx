@@ -1735,3 +1735,527 @@ export const WorkspaceIcon = /* @__PURE__ */ glyph(
   "M2.5 16V6Q2.5 4 5 4h10q2.5 0 2.5 2v10q0 1-1 1h-13q-1 0-1-1ZM3 8h14M7 8v9",
   "M3 8h4v9H3Z"
 )
+
+/**
+ * Server glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ServerIcon = /* @__PURE__ */ glyph(
+  "M4 2.5h12q2 0 2 2v2q0 2-2 2H4q-2 0-2-2v-2q0-2 2-2ZM4 11.5h12q2 0 2 2v2q0 2-2 2H4q-2 0-2-2v-2q0-2 2-2ZM5 5.5h.4M5 14.5h.4"
+)
+
+/**
+ * Cpu glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const CpuIcon = /* @__PURE__ */ glyph(
+  "M6 4h8q2 0 2 2v8q0 2-2 2H6q-2 0-2-2V6q0-2 2-2ZM7.5 7.5h5v5h-5ZM7 2v2m6-2v2M7 16v2m6-2v2M2 7h2m-2 6h2m12-6h2m-2 6h2"
+)
+
+/**
+ * Memory glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const MemoryIcon = /* @__PURE__ */ glyph("M2 5h16v9H2zM5 14v2m5-2v2m5-2v2M5 8v3m5-3v3m5-3v3")
+
+/**
+ * Container glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ContainerIcon = /* @__PURE__ */ glyph("M2 6l5-3h11v11l-5 3H2zM2 6h11l5-3M13 6v11M5 9v5m4-5v5")
+
+/**
+ * Network glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const NetworkIcon = /* @__PURE__ */ glyph("M8 2h4v4H8zM2 14h5v4H2zM13 14h5v4h-5zM10 6v4M4.5 14v-4h11v4")
+
+/**
+ * GlobeGrid glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const GlobeGridIcon = /* @__PURE__ */ glyph(
+  "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM2 10h16M10 2Q3 10 10 18Q17 10 10 2Z"
+)
+
+/**
+ * Route glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const RouteIcon = /* @__PURE__ */ glyph(
+  "M6 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM18 15a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM6 5h8a2.5 2.5 0 0 1 0 5H6a2.5 2.5 0 0 0 0 5h8"
+)
+
+/**
+ * Queue glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const QueueIcon = /* @__PURE__ */ glyph("M3 5h14M3 10h8m-8 5h8m3-6 4 3-4 3Z")
+
+/**
+ * MapPin glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const MapPinIcon = /* @__PURE__ */ glyph(
+  "M17 8q0 4-7 10Q3 12 3 8a7 7 0 0 1 14 0ZM12.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z"
+)
+
+/**
+ * Wifi glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const WifiIcon = /* @__PURE__ */ glyph("M2 7q8-8 16 0M5 10q5-5 10 0M8 13q2-2 4 0M10 16h.1")
+
+/**
+ * Offline glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const OfflineIcon = /* @__PURE__ */ glyph(
+  "M2 2l16 16M2 7q1-1 3-2M9 4q5-.5 9 3M5 10l3-2m6 1 1 1M8 13q2-2 4 0M10 16h.1"
+)
+
+/**
+ * Cloud glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const CloudIcon = /* @__PURE__ */ glyph("M5 16a4 4 0 0 1-1-7.8A6 6 0 0 1 15.7 9 3.6 3.6 0 0 1 15 16Z")
+
+/**
+ * Trace glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const TraceIcon = /* @__PURE__ */ glyph("M2 3h16v3H2zM6 9h10v3H6zM10 15h7v3h-7zM3 6v4.5h3M7 12v4.5h3")
+
+/**
+ * Pulse glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const PulseIcon = /* @__PURE__ */ glyph("M2 10h4l2-6 4 12 2-6h4")
+
+/**
+ * Webhook glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const WebhookIcon = /* @__PURE__ */ glyph(
+  "M8 7a3.5 3.5 0 1 1 5-1M10 5 5 14m-2-3a3.5 3.5 0 1 0 5 3h7M12 16a3.5 3.5 0 1 0 1-5l-2-3"
+)
+
+/**
+ * Timer glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const TimerIcon = /* @__PURE__ */ glyph("M17 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM8 1.5h4M10 4V2m0 9 3-3m2-2 2-2")
+
+/**
+ * Signal glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const SignalIcon = /* @__PURE__ */ glyph("M3 16v-2m4 2v-6m5 6V6m5 10V2")
+
+/**
+ * ChartArea glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ChartAreaIcon = /* @__PURE__ */ glyph("M2 3v14h16M5 14V9l4-4 4 4 4-5v10Z")
+
+/**
+ * Branch glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const BranchIcon = /* @__PURE__ */ glyph(
+  "M5 2v12M7 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM15 6q0 5-5 5t-5 3"
+)
+
+/**
+ * Deploy glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const DeployIcon = /* @__PURE__ */ glyph("M2 17 10 2l8 15-8-4ZM10 13V8")
+
+/**
+ * Rollback glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const RollbackIcon = /* @__PURE__ */ glyph("M3 9a7 7 0 1 1 2 6M3 3v6h6M10 6v4l3 2")
+
+/**
+ * Tag glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const TagIcon = /* @__PURE__ */ glyph("M2 4q0-2 2-2h6l8 8-8 8-8-8ZM6 6h.2")
+
+/**
+ * Wrench glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const WrenchIcon = /* @__PURE__ */ glyph("M12 3a5 5 0 0 0-5 6l-5 5q-1 2 1 3t3 0l5-5q7 1 7-6l-4 3-3-3 3-3Z")
+
+/**
+ * TestTube glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const TestTubeIcon = /* @__PURE__ */ glyph("M6 2h8M8 2v7l-5 7q-1 2 2 2h10q3 0 2-2l-5-7V2M6 12h8")
+
+/**
+ * Scan glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ScanIcon = /* @__PURE__ */ glyph(
+  "M2 7V4q0-2 2-2h3m6 0h3q2 0 2 2v3M2 13v3q0 2 2 2h3m6 0h3q2 0 2-2v-3M3 10h14"
+)
+
+/**
+ * Session glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const SessionIcon = /* @__PURE__ */ glyph("M11 15H4q-2 0-2-2V5q0-2 2-2h11q2 0 2 2v2M6 18h4M13 9h5v9h-5Z")
+
+/**
+ * Passkey glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const PasskeyIcon = /* @__PURE__ */ glyph(
+  "M10 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM2 16q0-5 5-5 2 0 3 1M18 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM15 13v5l2-1"
+)
+
+/**
+ * Unlock glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const UnlockIcon = /* @__PURE__ */ glyph(
+  "M6 9V6a4 4 0 0 1 8 0M5 9h10q2 0 2 2v5q0 2-2 2H5q-2 0-2-2v-5q0-2 2-2ZM10 13v2"
+)
+
+/**
+ * Vault glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const VaultIcon = /* @__PURE__ */ glyph(
+  "M4 2h12q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V4q0-2 2-2ZM12 10a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM15 8v4"
+)
+
+/**
+ * Token glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const TokenIcon = /* @__PURE__ */ glyph("M10 2 18 6v8l-8 4-8-4V6ZM13 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z")
+
+/**
+ * IdCard glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const IdCardIcon = /* @__PURE__ */ glyph(
+  "M4 4h12q2 0 2 2v8q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM8 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0ZM4.5 13q2-3 4 0M12 8h3m-3 4h2"
+)
+
+/**
+ * Audit glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const AuditIcon = /* @__PURE__ */ glyph("M5 3H3v15h14V3h-2M7 2h6v3H7ZM6 9h7m-7 4h5")
+
+/**
+ * Firewall glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const FirewallIcon = /* @__PURE__ */ glyph("M2 3h16v14H2ZM2 8h16M2 12h16M7 3v5m6 4v5M10 8v4")
+
+/**
+ * UserCheck glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const UserCheckIcon = /* @__PURE__ */ glyph(
+  "M11 6a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM2 17q0-5 5-5 2 0 3 1M12 12l2 2 4-5"
+)
+
+/**
+ * UserRemove glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const UserRemoveIcon = /* @__PURE__ */ glyph(
+  "M11 6a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM2 17q0-5 5-5 2 0 3 1M13 9l5 5m0-5-5 5"
+)
+
+/**
+ * Certificate glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const CertificateIcon = /* @__PURE__ */ glyph(
+  "M15 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM6 11l-1 7 5-3 5 3-1-7M8 7l1 1 3-3"
+)
+
+/**
+ * Package glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const PackageIcon = /* @__PURE__ */ glyph("M2 6l8-4 8 4v8l-8 4-8-4ZM2 6l8 4 8-4M10 10v8M6 4l8 4v4")
+
+/**
+ * FolderPlus glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const FolderPlusIcon = /* @__PURE__ */ glyph("M2 16V4h6l2 2h8v10ZM10 8v6m-3-3h6")
+
+/**
+ * FolderSync glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const FolderSyncIcon = /* @__PURE__ */ glyph(
+  "M8 16H2V4h6l2 2h8v3M11 14a3 3 0 0 1 6-1h-2m2 0v-2M17 16q-3 4-6 0h2"
+)
+
+/**
+ * FileCode glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const FileCodeIcon = /* @__PURE__ */ glyph("M5 2h7l4 4v12H4V2ZM8 8l-2 3 2 3m4-6 2 3-2 3")
+
+/**
+ * FilePlus glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const FilePlusIcon = /* @__PURE__ */ glyph("M4 2h8l4 4v12H4ZM10 8v6m-3-3h6")
+
+/**
+ * FileCheck glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const FileCheckIcon = /* @__PURE__ */ glyph("M4 2h8l4 4v12H4ZM7 11l2 2 4-5")
+
+/**
+ * Paperclip glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const PaperclipIcon = /* @__PURE__ */ glyph("M7 10l6-6q3-3 5 0 1 2-1 4l-8 8a4 4 0 0 1-6-6l7-7M6 12l7-7")
+
+/**
+ * Video glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const VideoIcon = /* @__PURE__ */ glyph("M4 5h7q2 0 2 2v6q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM13 9l5-3v8l-5-3")
+
+/**
+ * Camera glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const CameraIcon = /* @__PURE__ */ glyph("M2 6h4l1-3h6l1 3h4v11H2ZM13 11a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z")
+
+/**
+ * Music glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const MusicIcon = /* @__PURE__ */ glyph(
+  "M8 14V5l9-2v10M8 8l9-2M8 15a3 2.4 0 1 1-6 0 3 2.4 0 1 1 6 0ZM17 13a3 2.4 0 1 1-6 0 3 2.4 0 1 1 6 0Z"
+)
+
+/**
+ * Microphone glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const MicrophoneIcon = /* @__PURE__ */ glyph("M7 5a3 3 0 0 1 6 0v4a3 3 0 0 1-6 0ZM4 9a6 6 0 0 0 12 0M10 15v3")
+
+/**
+ * Headphones glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const HeadphonesIcon = /* @__PURE__ */ glyph(
+  "M2 14v-4a8 8 0 1 1 16 0v4M2 11h4v6H4q-2 0-2-2ZM18 11h-4v6h2q2 0 2-2Z"
+)
+
+/**
+ * Crop glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const CropIcon = /* @__PURE__ */ glyph("M5 2v13h13M2 5h13v13")
+
+/**
+ * Scissors glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ScissorsIcon = /* @__PURE__ */ glyph(
+  "M8 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM7 7l10 10M7 13 17 3"
+)
+
+/**
+ * Film glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const FilmIcon = /* @__PURE__ */ glyph("M2 3h16v14H2ZM6 3v14m8-14v14M2 8h4m-4 4h4m8-4h4m-4 4h4M6 10h8")
+
+/**
+ * Bookmark glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const BookmarkIcon = /* @__PURE__ */ glyph("M5 2h10v16l-5-4-5 4Z")
+
+/**
+ * Notebook glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const NotebookIcon = /* @__PURE__ */ glyph("M4 2h13v16H4ZM2 6h4m-4 4h4m-4 4h4M10 6h4")
+
+/**
+ * Calculator glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const CalculatorIcon = /* @__PURE__ */ glyph(
+  "M4 2h12v16H4ZM7 5h6M7 9h.1M10 9h.1M13 9h.1M7 12h.1M10 12h.1M13 12v3M7 15h.1M10 15h.1"
+)
+
+/**
+ * Bot glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const BotIcon = /* @__PURE__ */ glyph("M4 6h12q2 0 2 2v7q0 2-2 2H4q-2 0-2-2V8q0-2 2-2ZM10 2v4M7 10v2m6-2v2")
+
+/**
+ * Model glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ModelIcon = /* @__PURE__ */ glyph("M10 2l8 12H2ZM2 14l8 4 8-4M10 2v16")
+
+/**
+ * Prompt glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const PromptIcon = /* @__PURE__ */ glyph("M3 4l6 6-6 6m7 0h7")
+
+/**
+ * Braces glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const BracesIcon = /* @__PURE__ */ glyph(
+  "M7 2Q4 2 4 5v2q0 3-2 3 2 0 2 3v2q0 3 3 3M13 2q3 0 3 3v2q0 3 2 3-2 0-2 3v2q0 3-3 3"
+)
+
+/**
+ * Hash glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const HashIcon = /* @__PURE__ */ glyph("M8 2 5 18M15 2l-3 16M3 7h15M2 13h15")
+
+/**
+ * Split glyph.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const SplitIcon = /* @__PURE__ */ glyph("M3 10h4q3 0 4-3t6-3M14 1.5 17 4l-3 3M7 10q3 0 4 3t6 3M14 13l3 3-3 2.5")

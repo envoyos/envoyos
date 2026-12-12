@@ -6,6 +6,16 @@
  */
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 
+const extensionPaths = new Set([
+  "/tide/devices/pair",
+  "/tide/devices/me",
+  "/tide/ingest",
+  "/tide/overlay",
+  "/tide/ask/conversations",
+  "/tide/ask/run",
+  "/tide/ask/check"
+])
+
 /**
  * The proxy preserves the browser Host. Forwarded headers never select a tenant.
  * Builds an origin predicate from the configured hosts and app proxy settings.
@@ -41,6 +51,9 @@ export function origins(config: ServerConfig) {
     const endpoint = endpoints.get(path.split("/")[1])
 
     if (host !== api && (!endpoint?.proxy || host !== endpoint.host)) return false
+    if (endpoint && path.startsWith("/tide/") && config.tideExtensionOrigin && origin === config.tideExtensionOrigin) {
+      return extensionPaths.has(path) || /^\/tide\/ask\/conversations\/[^/]+\/angles\/[^/]+\/keep$/.test(path)
+    }
     if (origin === undefined) return true
     if (origin === "https://" + host) return true
 

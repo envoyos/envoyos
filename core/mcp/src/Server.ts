@@ -145,7 +145,11 @@ const reportId = Schema.String.check(Schema.isUUID()).annotate({ identifier: "id
  * @category layers
  * @since 0.0.1
  */
-export const server = (audience: string, apps: ReadonlyArray<string>) => Layer.unwrap(Effect.gen(function*() {
+export const server = <E = never>(
+  audience: string,
+  apps: ReadonlyArray<string>,
+  native: Layer.Layer<never, E, McpServer.McpServer | McpServer.McpRequest<"Requires", Current>> = Layer.empty
+) => Layer.unwrap(Effect.gen(function*() {
   const services = yield* Effect.context<Database | Credentials>()
 
   const capability = (kind: "resources" | "prompts") => McpServer.visibility(() => Effect.gen(function*() {
@@ -162,6 +166,7 @@ export const server = (audience: string, apps: ReadonlyArray<string>) => Layer.u
   const promptAccess = capability("prompts")
 
   const registrations = Layer.mergeAll(
+    native,
     Layer.unwrap(Effect.gen(function*() {
       const registry = yield* McpServer.McpServer
 

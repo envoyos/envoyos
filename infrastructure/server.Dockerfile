@@ -22,6 +22,9 @@ COPY core/mcp/package.json core/mcp/
 COPY core/notifications/package.json core/notifications/
 COPY core/workflows/package.json core/workflows/
 COPY packages/client/package.json packages/client/
+COPY modules/tide/domain/package.json modules/tide/domain/
+COPY modules/tide/x/package.json modules/tide/x/
+COPY modules/tide/server/package.json modules/tide/server/
 COPY apps/server/package.json apps/server/
 RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --filter @envoyos/server... --prod --frozen-lockfile --ignore-scripts
@@ -52,6 +55,9 @@ COPY core/mcp core/mcp
 COPY core/notifications core/notifications
 COPY core/workflows core/workflows
 COPY packages/client packages/client
+COPY modules/tide/domain modules/tide/domain
+COPY modules/tide/x modules/tide/x
+COPY modules/tide/server modules/tide/server
 COPY apps/server apps/server
 COPY packages/ui packages/ui
 COPY apps/auth apps/auth
@@ -77,6 +83,10 @@ COPY --from=build /workspace/core/telemetry/dist core/telemetry/dist
 COPY --from=build /workspace/core/mcp/dist core/mcp/dist
 COPY --from=build /workspace/core/notifications/dist core/notifications/dist
 COPY --from=build /workspace/core/workflows/dist core/workflows/dist
+COPY --from=build /workspace/modules/tide/domain/dist modules/tide/domain/dist
+COPY --from=build /workspace/modules/tide/x/dist modules/tide/x/dist
+COPY --from=build /workspace/modules/tide/server/dist modules/tide/server/dist
+COPY --from=build /workspace/modules/tide/server/assets modules/tide/server/assets
 COPY --from=build /workspace/apps/server/dist apps/server/dist
 COPY --from=build /workspace/packages/api/dist packages/api/dist
 COPY --from=build /workspace/packages/protocol/dist packages/protocol/dist

@@ -1,0 +1,596 @@
+{
+  "__typename": "Tweet",
+  "card": {
+    "legacy": {
+      "binding_values": [
+        {
+          "key": "photo_image_full_size_large",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 419,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=800x419",
+              "width": 800
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "thumbnail_image",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 147,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=280x150",
+              "width": 280
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "description",
+          "value": {
+            "string_value": "A pocket computer with a crypto chip. Three off-the-shelf parts. MIT everything.",
+            "type": "STRING"
+          }
+        },
+        {
+          "key": "domain",
+          "value": {
+            "string_value": "wedgie.dev",
+            "type": "STRING"
+          }
+        },
+        {
+          "key": "thumbnail_image_large",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 315,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=600x600",
+              "width": 600
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "summary_photo_image_small",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 202,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=386x202",
+              "width": 386
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "thumbnail_image_original",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 630,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=orig",
+              "width": 1200
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "photo_image_full_size_small",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 202,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=386x202",
+              "width": 386
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "summary_photo_image_large",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 419,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=800x419",
+              "width": 800
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "thumbnail_image_small",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 76,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=144x144",
+              "width": 144
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "thumbnail_image_x_large",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 630,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=png&name=2048x2048_2_exp",
+              "width": 1200
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "photo_image_full_size_original",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 630,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=orig",
+              "width": 1200
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "photo_image_full_size_alt_text",
+          "value": {
+            "string_value": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+            "type": "STRING"
+          }
+        },
+        {
+          "key": "vanity_url",
+          "value": {
+            "scribe_key": "vanity_url",
+            "string_value": "wedgie.dev",
+            "type": "STRING"
+          }
+        },
+        {
+          "key": "photo_image_full_size",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 314,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=600x314",
+              "width": 600
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "summary_photo_image_alt_text",
+          "value": {
+            "string_value": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+            "type": "STRING"
+          }
+        },
+        {
+          "key": "thumbnail_image_color",
+          "value": {
+            "image_color_value": {
+              "palette": [
+                {
+                  "percentage": 86.98,
+                  "rgb": {
+                    "blue": 240,
+                    "green": 245,
+                    "red": 244
+                  }
+                },
+                {
+                  "percentage": 4.01,
+                  "rgb": {
+                    "blue": 49,
+                    "green": 49,
+                    "red": 49
+                  }
+                },
+                {
+                  "percentage": 1.85,
+                  "rgb": {
+                    "blue": 178,
+                    "green": 227,
+                    "red": 158
+                  }
+                },
+                {
+                  "percentage": 1.77,
+                  "rgb": {
+                    "blue": 121,
+                    "green": 126,
+                    "red": 249
+                  }
+                },
+                {
+                  "percentage": 0.66,
+                  "rgb": {
+                    "blue": 95,
+                    "green": 201,
+                    "red": 52
+                  }
+                }
+              ]
+            },
+            "type": "IMAGE_COLOR"
+          }
+        },
+        {
+          "key": "title",
+          "value": {
+            "string_value": "Give yourself a wedgie.",
+            "type": "STRING"
+          }
+        },
+        {
+          "key": "summary_photo_image_color",
+          "value": {
+            "image_color_value": {
+              "palette": [
+                {
+                  "percentage": 86.98,
+                  "rgb": {
+                    "blue": 240,
+                    "green": 245,
+                    "red": 244
+                  }
+                },
+                {
+                  "percentage": 4.01,
+                  "rgb": {
+                    "blue": 49,
+                    "green": 49,
+                    "red": 49
+                  }
+                },
+                {
+                  "percentage": 1.85,
+                  "rgb": {
+                    "blue": 178,
+                    "green": 227,
+                    "red": 158
+                  }
+                },
+                {
+                  "percentage": 1.77,
+                  "rgb": {
+                    "blue": 121,
+                    "green": 126,
+                    "red": 249
+                  }
+                },
+                {
+                  "percentage": 0.66,
+                  "rgb": {
+                    "blue": 95,
+                    "green": 201,
+                    "red": 52
+                  }
+                }
+              ]
+            },
+            "type": "IMAGE_COLOR"
+          }
+        },
+        {
+          "key": "summary_photo_image_x_large",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 630,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=png&name=2048x2048_2_exp",
+              "width": 1200
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "summary_photo_image",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 314,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=600x314",
+              "width": 600
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "photo_image_full_size_color",
+          "value": {
+            "image_color_value": {
+              "palette": [
+                {
+                  "percentage": 86.98,
+                  "rgb": {
+                    "blue": 240,
+                    "green": 245,
+                    "red": 244
+                  }
+                },
+                {
+                  "percentage": 4.01,
+                  "rgb": {
+                    "blue": 49,
+                    "green": 49,
+                    "red": 49
+                  }
+                },
+                {
+                  "percentage": 1.85,
+                  "rgb": {
+                    "blue": 178,
+                    "green": 227,
+                    "red": 158
+                  }
+                },
+                {
+                  "percentage": 1.77,
+                  "rgb": {
+                    "blue": 121,
+                    "green": 126,
+                    "red": 249
+                  }
+                },
+                {
+                  "percentage": 0.66,
+                  "rgb": {
+                    "blue": 95,
+                    "green": 201,
+                    "red": 52
+                  }
+                }
+              ]
+            },
+            "type": "IMAGE_COLOR"
+          }
+        },
+        {
+          "key": "photo_image_full_size_x_large",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 630,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=png&name=2048x2048_2_exp",
+              "width": 1200
+            },
+            "type": "IMAGE"
+          }
+        },
+        {
+          "key": "card_url",
+          "value": {
+            "scribe_key": "card_url",
+            "string_value": "https://t.co/CQvexUUFQK",
+            "type": "STRING"
+          }
+        },
+        {
+          "key": "summary_photo_image_original",
+          "value": {
+            "image_value": {
+              "alt": "A wedgie: a white 3D-printed pocket computer asking to sign a Safe transaction that sends 250 USDC.",
+              "height": 630,
+              "url": "https://pbs.twimg.com/card_img/2128861730038333440/FTCZcbAV?format=jpg&name=orig",
+              "width": 1200
+            },
+            "type": "IMAGE"
+          }
+        }
+      ],
+      "card_platform": {
+        "platform": {
+          "audience": {
+            "name": "production"
+          },
+          "device": {
+            "name": "Swift",
+            "version": "12"
+          }
+        }
+      },
+      "name": "summary_large_image",
+      "url": "https://t.co/CQvexUUFQK",
+      "user_refs_results": []
+    },
+    "rest_id": "https://t.co/CQvexUUFQK"
+  },
+  "cashtag_attachments": [],
+  "core": {
+    "user_results": {
+      "result": {
+        "__typename": "User",
+        "action_counts": {
+          "favorites_count": 44425
+        },
+        "affiliates_highlighted_label": {},
+        "avatar": {
+          "image_url": "https://pbs.twimg.com/profile_images/2104692617237999616/iLcfRvW9_normal.jpg"
+        },
+        "banner": {
+          "image_url": "https://pbs.twimg.com/profile_banners/2024211/1556725890"
+        },
+        "core": {
+          "created_at": "Fri Mar 23 15:55:02 +0000 2007",
+          "name": "Austin Griffith",
+          "screen_name": "austingriffith"
+        },
+        "follow_request_sent": false,
+        "has_graduated_access": true,
+        "id": "VXNlcjoyMDI0MjEx",
+        "is_blue_verified": true,
+        "location": {
+          "location": "🇺🇸 Fort Collins, CO"
+        },
+        "media_permissions": {
+          "can_media_tag": true
+        },
+        "notifications_settings": {
+          "notifications_enabled": false
+        },
+        "parody_commentary_fan_label": "None",
+        "pinned_items": {
+          "tweet_ids_str": [
+            "2042611623362453865"
+          ]
+        },
+        "possibly_sensitive": false,
+        "privacy": {
+          "protected": false
+        },
+        "profile_bio": {
+          "description": "🛠🔥🧙‍♂️ I work for Ethereum at the EF \n👉 A human should learn how to build at https://t.co/VHJdCryPS1\n🤖 An AI agent should use https://t.co/dfmDDQfzLA",
+          "entities": {
+            "description": {
+              "urls": [
+                {
+                  "display_url": "SpeedrunEthereum.com",
+                  "expanded_url": "http://SpeedrunEthereum.com",
+                  "indices": [
+                    77,
+                    100
+                  ],
+                  "url": "https://t.co/VHJdCryPS1"
+                },
+                {
+                  "display_url": "ETHSkills.com",
+                  "expanded_url": "http://ETHSkills.com",
+                  "indices": [
+                    126,
+                    149
+                  ],
+                  "url": "https://t.co/dfmDDQfzLA"
+                }
+              ]
+            }
+          }
+        },
+        "profile_description_language": "en",
+        "profile_image_shape": "Circle",
+        "profile_metadata": {
+          "profile_interstitial_type": ""
+        },
+        "profile_translation": {
+          "translator_type": "none"
+        },
+        "relationship_counts": {
+          "followers": 69586,
+          "following": 10060
+        },
+        "relationship_perspectives": {
+          "blocked_by": false,
+          "blocking": false,
+          "followed_by": false,
+          "following": true,
+          "live_following": false,
+          "muting": false
+        },
+        "rest_id": "2024211",
+        "super_follow_eligible": false,
+        "super_followed_by": false,
+        "super_following": false,
+        "tweet_counts": {
+          "media_tweets": 1494,
+          "tweets": 14814
+        },
+        "verification": {
+          "verified": false
+        },
+        "verified_phone_status": false,
+        "website": {
+          "url": ""
+        }
+      }
+    }
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "2130497188560326931"
+    ],
+    "editable_until_msecs": "1796788687000",
+    "edits_remaining": "5",
+    "is_edit_eligible": false
+  },
+  "grok_analysis_button": true,
+  "grok_annotations": {},
+  "grok_translated_post_with_availability": {
+    "is_available": false
+  },
+  "has_birdwatch_notes": false,
+  "is_translatable": false,
+  "legacy": {
+    "bookmark_count": 0,
+    "bookmarked": false,
+    "conversation_id_str": "2130484734442811571",
+    "created_at": "Wed Dec 09 02:58:07 +0000 2026",
+    "display_text_range": [
+      19,
+      257
+    ],
+    "entities": {
+      "urls": [
+        {
+          "display_url": "wedgie.dev",
+          "expanded_url": "https://wedgie.dev",
+          "indices": [
+            234,
+            257
+          ],
+          "url": "https://t.co/CQvexUUFQK"
+        }
+      ],
+      "user_mentions": [
+        {
+          "id_str": "956670268596015105",
+          "indices": [
+            0,
+            11
+          ],
+          "name": "DCinvestor",
+          "screen_name": "DCinvestor"
+        },
+        {
+          "id_str": "1492959484314112004",
+          "indices": [
+            12,
+            18
+          ],
+          "name": "Nico",
+          "screen_name": "ncsgy"
+        }
+      ]
+    },
+    "favorite_count": 3,
+    "favorited": false,
+    "full_text": "@DCinvestor @ncsgy yea like $40 to have it fast (amazon)\n\nlike $20 if you order in bulk (waveshare)\n\nit is all off the shelf on purpose \n\ndesigns and code is all MIT\n\nyou can also buy kits with the 3d printed parts \n\neverything is on https://t.co/CQvexUUFQK",
+    "id_str": "2130497188560326931",
+    "in_reply_to_screen_name": "DCinvestor",
+    "in_reply_to_status_id_str": "2130496177485603226",
+    "in_reply_to_user_id_str": "956670268596015105",
+    "is_quote_status": false,
+    "lang": "en",
+    "possibly_sensitive": false,
+    "possibly_sensitive_editable": true,
+    "quote_count": 0,
+    "reply_count": 0,
+    "retweet_count": 0,
+    "retweeted": false,
+    "user_id_str": "2024211"
+  },
+  "quick_promote_eligibility": {
+    "eligibility": "IneligibleTweet"
+  },
+  "rest_id": "2130497188560326931",
+  "unmention_data": {},
+  "views": {
+    "count": "198",
+    "state": "EnabledWithCount"
+  }
+}

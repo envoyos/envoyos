@@ -2,6 +2,8 @@
 
 Private application platform targeting 0.0.1. One Effect server serves typed APIs for independent browser applications.
 
+[Tide](modules/tide/README.md) runs on the shared server and ships as a static web app and a Chromium extension.
+
 ## Install
 
 Use Node.js 26.15.0 and pnpm 12.29.0. With mise, run `mise install` for Node. A recent pnpm reads the pinned package manager from `package.json`. Check `node -v` and `pnpm -v` in this directory.

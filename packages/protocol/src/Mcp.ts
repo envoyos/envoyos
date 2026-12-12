@@ -8,6 +8,8 @@ import { Schema } from "effect"
 
 import { grant } from "./Agents.ts"
 
+const native = Schema.Literals(["read", "write"])
+
 const id = Schema.String.check(Schema.isUUID())
 
 /**
@@ -21,7 +23,8 @@ export const registration = Schema.Struct({
   name: Schema.NonEmptyString.check(Schema.isMaxLength(100), Schema.isPattern(/\S/)),
   app: Schema.NonEmptyString.check(Schema.isMaxLength(63)),
   lifetime: Schema.Int.check(Schema.isBetween({ minimum: 60, maximum: 31536000 })),
-  grants: Schema.Array(grant).check(Schema.isBetweenLength(1, 250)),
+  grants: Schema.Array(grant).check(Schema.isMaxLength(250)),
+  native: Schema.optionalKey(native),
   resources: Schema.Boolean,
   prompts: Schema.Boolean
 })
@@ -38,6 +41,7 @@ export const client = Schema.Struct({
   name: registration.fields.name,
   app: registration.fields.app,
   audience: Schema.String,
+  native: Schema.NullOr(native),
   resources: Schema.Boolean,
   prompts: Schema.Boolean,
   created: Schema.Int,

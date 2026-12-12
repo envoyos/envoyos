@@ -19,7 +19,10 @@ function checkBoundary(file: string, target: string) {
   if (file.startsWith("core/") && /^(apps|modules|fixtures\/apps)\//.test(target)) {
     return "core cannot import an application"
   }
-  if (browser.test(file) && (server.test(target) || isBuiltin(target))) return "browser code cannot import server code"
+  const nodeTool = /\/(?:test\/(?:fixtures|unit)\/|vite\.config\.ts$)/.test(file)
+  if (browser.test(file) && (server.test(target) || (!nodeTool && isBuiltin(target)))) {
+    return "browser code cannot import server code"
+  }
   const product = file.match(/^modules\/([^/]+)\//)?.[1]
   if (product && target.startsWith("modules/") && !target.startsWith("modules/" + product + "/")) {
     return "use a shared contract instead of another product's internals"

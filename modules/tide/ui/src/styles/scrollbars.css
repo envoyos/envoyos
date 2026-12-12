@@ -1,0 +1,70 @@
+/*
+ * Every native scroller looks like `ScrollArea`: a 4px rounded thumb in a 10px gutter (3px inset),
+ * `ink` at 22% (36% hovered, 45% dragged) on no track, shown while the pointer is over the scroller
+ * or focus is inside it. `ink` flips in dark, so one set of rules serves both themes.
+ *
+ * Chrome and Safari draw from `::-webkit-scrollbar`, which allows the inset and radius; Chrome ignores
+ * those rules on any element that sets `scrollbar-width` or `scrollbar-color`, so the standard
+ * properties are set only where the pseudo-elements don't exist (Firefox). `[scrollbar-width:none]`
+ * on an element still hides its bar everywhere.
+ *
+ * The page's own scrollbar (the root) stays native: dialogs lock scrolling with `scrollbar-gutter:
+ * stable`, which only holds the space of a native bar, so a styled root bar would let the page shift
+ * sideways whenever an overlay opens.
+ */
+@layer base {
+  :not(html)::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+    background: transparent;
+  }
+
+  :not(html)::-webkit-scrollbar-track,
+  :not(html)::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  :not(html)::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: padding-box;
+    background-color: transparent;
+  }
+
+  :not(html):hover::-webkit-scrollbar-thumb,
+  :not(html):focus-within::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklab, var(--color-ink) 22%, transparent);
+  }
+
+  :not(html)::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--color-ink) 36%, transparent);
+  }
+
+  :not(html)::-webkit-scrollbar-thumb:active {
+    background-color: color-mix(in oklab, var(--color-ink) 45%, transparent);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    :not(html) {
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+    }
+
+    :not(html):hover,
+    :not(html):focus-within {
+      scrollbar-color: color-mix(in oklab, var(--color-ink) 22%, transparent) transparent;
+    }
+  }
+
+  /*
+   * ui-sdk's scroll lock hides the page's scrollbar and asks for `scrollbar-gutter: stable` to keep its
+   * room, but Chrome and Safari drop the gutter on the root once overflow is hidden, so an always-visible
+   * scrollbar's width would vanish and the page would slide sideways on every dialog. The lock also
+   * records that width in `--scrollbar-width`; padding the root by it holds the layout still.
+   */
+  @supports selector(::-webkit-scrollbar) {
+    html[style*="scrollbar-gutter: stable"] {
+      padding-inline-end: var(--scrollbar-width, 0px);
+    }
+  }
+}

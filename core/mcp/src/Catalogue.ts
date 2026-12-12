@@ -201,6 +201,8 @@ const tool = (name: string, description: string, schema: Schema.Constraint, read
 export const discover = Effect.gen(function*() {
   const client = yield* Current
   const entries = yield* available
+  if (client.native && entries.length === 0) return []
+
   const names = new Map(entries.map((entry) => [entry.operation, entry]))
   const tools = Object.entries(helpers).filter(([name]) => name !== "envoyos.resources" || client.resources)
     .map(([name, schema]) =>

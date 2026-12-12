@@ -1,0 +1,236 @@
+import type { XPostId } from "@envoyos/tide-domain/Ids"
+import { PersonBadges } from "@envoyos/tide-ui/tide/overlay/person-badges"
+import { isPrivatePage, pageKindOf } from "@envoyos/tide-x/Pages"
+import { createElement, type ReactNode } from "react"
+import { ask } from "../shared/Messages.ts"
+import type { View } from "../shared/Overlay.ts"
+import { authorOf, postIdOf } from "../shared/PostDom.ts"
+import type { OverlaySettings } from "../shared/Settings.ts"
+import { Actions } from "./Actions.tsx"
+import { AskPanel } from "./AskPanel.tsx"
+import { Check } from "./Check.tsx"
+import { hostAt } from "./Host.ts"
+import { allowed, editorFor, X } from "./Selectors.ts"
+
+const profileHandle = (element: Element) => {
+  const hover = element.closest(X.hover)
+  const path = hover
+    ? hover.querySelector(X.profileLink)?.getAttribute("href")
+    : pageKindOf(location.pathname) === "profile"
+    ? location.pathname
+    : null
+  return path?.match(/^\/([a-zA-Z0-9_]{1,15})(?:\/|$)/)?.[1]?.toLowerCase()
+}
+
+export const mount = (settings: OverlaySettings) => {
+  const hosts = new Map<Element, ReturnType<typeof hostAt>>()
+  const visible = new Set<Element>()
+  const watched = new Set<Element>()
+  let panel: ReturnType<typeof hostAt> | undefined
+  let controller: AbortController | undefined
+  let view: View | null = null
+  let timer: number | undefined
+  let frame: number | undefined
+  let previous = ""
+  let stopped = false
+  let revision = 0
+
+  const close = () => {
+    controller?.abort()
+    panel?.remove()
+    panel = undefined
+  }
+  const dock = () => {
+    if (!panel) return
+    const right = document.querySelector(X.primary)?.getBoundingClientRect().right
+    const room = right === undefined ? 0 : innerWidth - right - 24
+    const wide = innerWidth >= 1100 && room >= 320
+    Object.assign(panel.host.style, {
+      position: "fixed",
+      zIndex: "2147483646",
+      top: "12px",
+      bottom: "12px",
+      left: wide ? `${right! + 12}px` : "auto",
+      right: wide ? "auto" : "12px",
+      width: wide ? `${Math.min(390, room)}px` : "min(390px, calc(100vw - 24px))",
+      display: "block"
+    })
+  }
+  const open = (postId: XPostId) => {
+    if (!view || stopped || isPrivatePage(location.pathname)) return
+    close()
+    controller = new AbortController()
+    panel = hostAt(document.body)
+    dock()
+    panel.root.render(createElement(AskPanel, { postId, view, close, signal: controller.signal }))
+  }
+
+  const render = (anchor: Element, node: ReactNode, before = false) => {
+    const parent = before ? anchor.parentElement : anchor
+    if (!parent) return
+    let target = hosts.get(anchor)
+    if (target && !target.host.isConnected) {
+      target.remove()
+      target = undefined
+    }
+    if (!target) {
+      target = hostAt(parent, before ? anchor : null)
+      hosts.set(anchor, target)
+    }
+    target.root.render(node)
+  }
+
+  const refresh = () => {
+    frame = undefined
+    if (stopped) return
+    if (isPrivatePage(location.pathname)) return clear()
+    const active = new Set<Element>()
+    const postIds = new Set<XPostId>()
+    const handles = new Set<string>()
+    for (const item of watched) {
+      if (!allowed(item)) {
+        intersection.unobserve(item)
+        watched.delete(item)
+        visible.delete(item)
+      }
+    }
+    const observe = (selector: string) => {
+      for (const item of document.querySelectorAll(selector)) {
+        if (watched.has(item) || !allowed(item)) continue
+        watched.add(item)
+        intersection.observe(item)
+      }
+    }
+    if (settings.dots || settings.ask) observe(X.post)
+    if (settings.badges) observe(`${X.profile}, ${X.hover}`)
+    for (const element of visible) {
+      if (!allowed(element)) continue
+      if (element.matches(X.post)) {
+        const postId = postIdOf(element)
+        const actions = element.querySelector(X.actions)
+        if (!postId || !actions || !allowed(actions)) continue
+        if (settings.dots) postIds.add(postId)
+        const author = authorOf(element)
+        if (settings.badges && author && /^[a-zA-Z0-9_]{1,15}$/.test(author)) handles.add(author.toLowerCase())
+        if (view) {
+          active.add(actions)
+          render(actions, createElement(Actions, { postId, view, settings, onOpen: open }))
+        }
+      } else {
+        if (element.matches(X.hover) && element.querySelector(X.profile)) continue
+        const handle = profileHandle(element)
+        if (!handle) continue
+        handles.add(handle)
+        const person = view?.people.find((p) => p.handle === handle)
+        if (!person) continue
+        active.add(element)
+        render(
+          element,
+          <PersonBadges
+            circle={person.circle}
+            reply={person.reply}
+            waitingSince={person.since === null ? null : new Date(person.since)}
+            now={new Date()}
+          />
+        )
+      }
+    }
+    if (settings.check) {
+      for (const button of document.querySelectorAll(X.submit)) {
+        if (!allowed(button) || !editorFor(button)) continue
+        active.add(button)
+        render(button, <Check button={button} />, true)
+      }
+    }
+    for (const [anchor, host] of hosts) {
+      if (!active.has(anchor)) {
+        host.remove()
+        hosts.delete(anchor)
+      }
+    }
+    const request = { type: "overlayRead" as const, postIds: [...postIds], handles: [...handles] }
+    const key = visible.size === 0 ? "" : JSON.stringify(request)
+    if (previous === key) return
+    previous = key
+    const mine = ++revision
+    clearTimeout(timer)
+    if (!key) return
+    timer = window.setTimeout(() => {
+      if (stopped || isPrivatePage(location.pathname)) return
+      void ask(request).then((answer) => {
+        if (stopped || mine !== revision || isPrivatePage(location.pathname)) return
+        view = answer
+        if (!view) close()
+        schedule()
+      }, () => {
+        if (stopped || mine !== revision) return
+        view = null
+        close()
+        schedule()
+      })
+    }, 300)
+  }
+  const schedule = () => {
+    if (!stopped && frame === undefined) frame = requestAnimationFrame(refresh)
+  }
+  const clear = () => {
+    revision++
+    previous = ""
+    view = null
+    close()
+    clearTimeout(timer)
+    for (const host of hosts.values()) host.remove()
+    hosts.clear()
+    intersection.disconnect()
+    visible.clear()
+    watched.clear()
+  }
+  const intersection = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting && watched.has(entry.target)) visible.add(entry.target)
+      else visible.delete(entry.target)
+    }
+    schedule()
+  })
+  const observer = new MutationObserver(() => {
+    if (isPrivatePage(location.pathname)) clear()
+    else schedule()
+  })
+  const theme = new MutationObserver(() => {
+    panel?.theme()
+    for (const host of hosts.values()) host.theme()
+  })
+  theme.observe(document.body, { attributes: true, attributeFilter: ["style", "class"] })
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["href", "data-testid"]
+  })
+  window.addEventListener("resize", dock)
+  let path = location.pathname
+  const navigate = () => {
+    if (path === location.pathname) return
+    path = location.pathname
+    if (isPrivatePage(path)) clear()
+    else schedule()
+  }
+  window.addEventListener("popstate", navigate)
+  const navigation = window.setInterval(navigate, 500)
+  const expiry = window.setInterval(() => {
+    previous = ""
+    schedule()
+  }, 60000)
+  refresh()
+  return () => {
+    stopped = true
+    window.removeEventListener("resize", dock)
+    window.removeEventListener("popstate", navigate)
+    clearInterval(navigation)
+    clearInterval(expiry)
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    observer.disconnect()
+    theme.disconnect()
+    clear()
+  }
+}

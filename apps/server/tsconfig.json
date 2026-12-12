@@ -62,6 +62,12 @@
     },
     {
       "path": "../../core/telemetry"
+    },
+    {
+      "path": "../../modules/tide/server"
+    },
+    {
+      "path": "../../modules/tide/domain"
     }
   ],
   "compilerOptions": {

@@ -39,7 +39,7 @@ services:
     labels:
       traefik.enable: "true"
       traefik.docker.network: dokploy-network
-      traefik.http.routers.envoyos-platform.rule: Host(`api.envoyos.xyz`) || Host(`auth.envoyos.xyz`) || Host(`share.envoyos.xyz`) || Host(`mcp.envoyos.xyz`)
+      traefik.http.routers.envoyos-platform.rule: Host(`api.envoyos.xyz`) || Host(`auth.envoyos.xyz`) || Host(`share.envoyos.xyz`) || Host(`mcp.envoyos.xyz`) || Host(`tide.envoyos.xyz`)
       traefik.http.routers.envoyos-platform.entrypoints: websecure
       traefik.http.routers.envoyos-platform.tls.certresolver: ${ENVOYOS_CERT_RESOLVER:-letsencrypt}
       traefik.http.routers.envoyos-platform.service: envoyos-platform

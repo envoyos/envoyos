@@ -1,0 +1,162 @@
+{
+  "variables": {
+    "cursor": null,
+    "limit": 30,
+    "estimatedRevenueEnabled": true
+  },
+  "body": {
+    "data": {
+      "viewer_v2": {
+        "user_results": {
+          "id": "VXNlclJlc3VsdHM6MTI1NzQzNTYyMTc3MTE0MTEyMA==",
+          "result": {
+            "__typename": "User",
+            "get_media_filtered": {
+              "media_results": [
+                {
+                  "id": "QXBpTWVkaWFSZXN1bHRzOgwABAoAAR2Ml4MMG3AAAAA=",
+                  "result": {
+                    "__typename": "ApiMedia",
+                    "get_media_posts_results": [
+                      {
+                        "id": "VHdlZXRSZXN1bHRzOjIxMjkyNDUzOTA3ODg4MDUwMDM=",
+                        "rest_id": "2129245390788805003"
+                      }
+                    ],
+                    "id": "QXBpTWVkaWE6DAAECgABHYyXgwwbcAAAAA==",
+                    "media_info": {
+                      "__typename": "ApiVideo",
+                      "duration_millis": 238383,
+                      "preview_image": {
+                        "original_img_url": "https://pbs.twimg.com/amplify_video_thumb/2129243312939036672/img/RZUiUzv29Hz-07M2.jpg"
+                      }
+                    },
+                    "media_key": "13_2129243312939036672",
+                    "monetized": false,
+                    "public_video_view_count": 107
+                  }
+                },
+                {
+                  "id": "QXBpTWVkaWFSZXN1bHRzOgwABAoAAR2CjGUTGnAAAAA=",
+                  "result": {
+                    "__typename": "ApiMedia",
+                    "get_media_posts_results": [
+                      {
+                        "id": "VHdlZXRSZXN1bHRzOjIxMjY0NTg1NDk2ODExNjQ3MDc=",
+                        "rest_id": "2126458549681164707"
+                      }
+                    ],
+                    "id": "QXBpTWVkaWE6DAAECgABHYKMZRMacAAAAA==",
+                    "media_info": {
+                      "__typename": "ApiVideo",
+                      "duration_millis": 174485,
+                      "preview_image": {
+                        "original_img_url": "https://pbs.twimg.com/amplify_video_thumb/2126416339812380672/img/7Q8-uVCYDkWXzW37.jpg"
+                      }
+                    },
+                    "media_key": "13_2126416339812380672",
+                    "monetized": false,
+                    "public_video_view_count": 52
+                  }
+                },
+                {
+                  "id": "QXBpTWVkaWFSZXN1bHRzOgwABAoAAR16w/tWm5AAAAA=",
+                  "result": {
+                    "__typename": "ApiMedia",
+                    "get_media_posts_results": [
+                      {
+                        "id": "VHdlZXRSZXN1bHRzOjIxMjQyMjU2Nzk4MjcwMjYxMTc=",
+                        "rest_id": "2124225679827026117"
+                      }
+                    ],
+                    "id": "QXBpTWVkaWE6DAAECgABHXrD+1abkAAAAA==",
+                    "media_info": {
+                      "__typename": "ApiVideo",
+                      "duration_millis": 9264,
+                      "preview_image": {
+                        "original_img_url": "https://pbs.twimg.com/amplify_video_thumb/2124225658515853312/img/J9bkrQxtB6-vi6lg.jpg"
+                      }
+                    },
+                    "media_key": "13_2124225658515853312",
+                    "monetized": false,
+                    "public_video_view_count": 39
+                  }
+                },
+                {
+                  "id": "QXBpTWVkaWFSZXN1bHRzOgwABAoAAR15Ul70W2AAAAA=",
+                  "result": {
+                    "__typename": "ApiMedia",
+                    "get_media_posts_results": [
+                      {
+                        "id": "VHdlZXRSZXN1bHRzOjIxMjM4MTk3MDIwMTk2MTY5MTE=",
+                        "rest_id": "2123819702019616911"
+                      }
+                    ],
+                    "id": "QXBpTWVkaWE6DAAECgABHXlSXvRbYAAAAA==",
+                    "media_info": {
+                      "__typename": "ApiVideo",
+                      "duration_millis": 11500,
+                      "preview_image": {
+                        "original_img_url": "https://pbs.twimg.com/amplify_video_thumb/2123819267061932032/img/paJ-_RIA582eeOjy.jpg"
+                      }
+                    },
+                    "media_key": "13_2123819267061932032",
+                    "monetized": false,
+                    "public_video_view_count": 11
+                  }
+                },
+                {
+                  "id": "QXBpTWVkaWFSZXN1bHRzOgwABAoAAR1aVJR129AAAAA=",
+                  "result": {
+                    "__typename": "ApiMedia",
+                    "get_media_posts_results": [
+                      {
+                        "id": "VHdlZXRSZXN1bHRzOjIxMTUwOTYwNTE1NjQ4NzU5ODk=",
+                        "rest_id": "2115096051564875989"
+                      }
+                    ],
+                    "id": "QXBpTWVkaWE6DAAECgABHVpUlHXb0AAAAA==",
+                    "media_info": {
+                      "__typename": "ApiVideo",
+                      "duration_millis": 6850,
+                      "preview_image": {
+                        "original_img_url": "https://pbs.twimg.com/amplify_video_thumb/2115095971613102080/img/8f8WIPpSM8UcM8zB.jpg"
+                      }
+                    },
+                    "media_key": "13_2115095971613102080",
+                    "monetized": false,
+                    "public_video_view_count": 15
+                  }
+                },
+                {
+                  "id": "QXBpTWVkaWFSZXN1bHRzOgwABAoAAR1aU2rMWxAAAAA=",
+                  "result": {
+                    "__typename": "ApiMedia",
+                    "get_media_posts_results": [
+                      {
+                        "id": "VHdlZXRSZXN1bHRzOjIxMTUwOTQ5ODE0OTcyNDk5Mzk=",
+                        "rest_id": "2115094981497249939"
+                      }
+                    ],
+                    "id": "QXBpTWVkaWE6DAAECgABHVpTasxbEAAAAA==",
+                    "media_info": {
+                      "__typename": "ApiVideo",
+                      "duration_millis": 13783,
+                      "preview_image": {
+                        "original_img_url": "https://pbs.twimg.com/amplify_video_thumb/2115094693164027904/img/07TTC2ynWtBjM286.jpg"
+                      }
+                    },
+                    "media_key": "13_2115094693164027904",
+                    "monetized": false,
+                    "public_video_view_count": 56
+                  }
+                }
+              ]
+            },
+            "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+          }
+        }
+      }
+    }
+  }
+}

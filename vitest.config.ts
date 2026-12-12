@@ -3,7 +3,17 @@ import { defineConfig } from "vitest/config"
 
 const project = (name: string, include: Array<string>) => ({
   extends: true as const,
-  test: { name, include }
+  test: {
+    name,
+    include,
+    exclude: [
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/research/**",
+      "modules/tide/{ui,extension}/test/browser/**",
+      "modules/tide/server/test/integration/**"
+    ]
+  }
 })
 export default defineConfig({
   resolve: {

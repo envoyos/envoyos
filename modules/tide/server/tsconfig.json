@@ -1,0 +1,40 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "include": [
+    "src"
+  ],
+  "compilerOptions": {
+    "lib": [
+      "ES2023"
+    ],
+    "types": [
+      "node"
+    ]
+  },
+  "references": [
+    {
+      "path": "../domain"
+    },
+    {
+      "path": "../x"
+    },
+    {
+      "path": "../../../core/identity"
+    },
+    {
+      "path": "../../../core/database"
+    },
+    {
+      "path": "../../../core/storage"
+    },
+    {
+      "path": "../../../core/ai"
+    },
+    {
+      "path": "../../../core/integrations"
+    },
+    {
+      "path": "../../../packages/protocol"
+    }
+  ]
+}

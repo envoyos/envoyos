@@ -1,0 +1,168 @@
+{
+  "__typename": "Tweet",
+  "cashtag_attachments": [],
+  "core": {
+    "user_results": {
+      "result": {
+        "__typename": "User",
+        "action_counts": {
+          "favorites_count": 7583
+        },
+        "affiliates_highlighted_label": {
+          "label": {
+            "badge": {
+              "url": "https://pbs.twimg.com/profile_images/2110452337764413440/6WKZL9q3_bigger.jpg"
+            },
+            "description": "Cloudflare",
+            "url": {
+              "url": "https://twitter.com/Cloudflare",
+              "urlType": "DeepLink"
+            },
+            "userLabelDisplayType": "Badge",
+            "userLabelType": "BusinessLabel"
+          }
+        },
+        "avatar": {
+          "image_url": "https://pbs.twimg.com/profile_images/2332322635/zhx7hflmmcxdaj0tk9f8_normal.jpeg"
+        },
+        "banner": {
+          "image_url": "https://pbs.twimg.com/profile_banners/23275456/1449210443"
+        },
+        "core": {
+          "created_at": "Sun Mar 08 04:21:35 +0000 2009",
+          "name": "Matthew Prince 🌥",
+          "screen_name": "eastdakota"
+        },
+        "follow_request_sent": false,
+        "has_graduated_access": true,
+        "id": "VXNlcjoyMzI3NTQ1Ng==",
+        "is_blue_verified": true,
+        "location": {
+          "location": "New York City, NY"
+        },
+        "media_permissions": {
+          "can_media_tag": false
+        },
+        "notifications_settings": {
+          "notifications_enabled": false
+        },
+        "parody_commentary_fan_label": "None",
+        "pinned_items": {},
+        "possibly_sensitive": false,
+        "privacy": {
+          "protected": false
+        },
+        "profile_bio": {
+          "description": "A little bit geek, wonk, and nerd. Repeat entrepreneur, recovering lawyer, and former ski instructor. Co-founder & CEO of Cloudflare (NYSE: NET).",
+          "entities": {
+            "description": {},
+            "url": {
+              "urls": [
+                {
+                  "display_url": "cloudflare.com",
+                  "expanded_url": "http://www.cloudflare.com",
+                  "indices": [
+                    0,
+                    23
+                  ],
+                  "url": "https://t.co/aAUkad7vYg"
+                }
+              ]
+            }
+          }
+        },
+        "profile_description_language": "en",
+        "profile_image_shape": "Circle",
+        "profile_metadata": {
+          "profile_interstitial_type": ""
+        },
+        "profile_translation": {
+          "translator_type": "none"
+        },
+        "relationship_counts": {
+          "followers": 421719,
+          "following": 299
+        },
+        "relationship_perspectives": {
+          "blocked_by": false,
+          "blocking": false,
+          "followed_by": false,
+          "following": false,
+          "live_following": false,
+          "muting": false
+        },
+        "rest_id": "23275456",
+        "super_follow_eligible": false,
+        "super_followed_by": false,
+        "super_following": false,
+        "tweet_counts": {
+          "media_tweets": 2577,
+          "tweets": 45591
+        },
+        "verification": {
+          "verified": false
+        },
+        "verified_phone_status": false,
+        "website": {
+          "url": "https://t.co/aAUkad7vYg"
+        }
+      }
+    }
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "2130542264661561735"
+    ],
+    "editable_until_msecs": "1796799434000",
+    "edits_remaining": "5",
+    "is_edit_eligible": false
+  },
+  "grok_analysis_button": true,
+  "grok_translated_post_with_availability": {
+    "is_available": false
+  },
+  "is_translatable": false,
+  "legacy": {
+    "bookmark_count": 0,
+    "bookmarked": false,
+    "conversation_id_str": "2130514687779639790",
+    "created_at": "Wed Dec 09 05:57:14 +0000 2026",
+    "display_text_range": [
+      12,
+      119
+    ],
+    "entities": {
+      "user_mentions": [
+        {
+          "id_str": "1319144790345371648",
+          "indices": [
+            0,
+            11
+          ],
+          "name": "TGG",
+          "screen_name": "tg_cryptos"
+        }
+      ]
+    },
+    "favorite_count": 6,
+    "favorited": false,
+    "full_text": "@tg_cryptos Yes. And we, Google, and others racing to get PQ certs stood up ASAP. Think Feb/Mar is realistic timeframe.",
+    "id_str": "2130542264661561735",
+    "in_reply_to_screen_name": "tg_cryptos",
+    "in_reply_to_status_id_str": "2130516088366739643",
+    "in_reply_to_user_id_str": "1319144790345371648",
+    "is_quote_status": false,
+    "lang": "en",
+    "quote_count": 0,
+    "reply_count": 5,
+    "retweet_count": 1,
+    "retweeted": false,
+    "user_id_str": "23275456"
+  },
+  "rest_id": "2130542264661561735",
+  "unmention_data": {},
+  "views": {
+    "count": "2214",
+    "state": "EnabledWithCount"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variables": {
+    "tweet_id": "2130361566247735634"
+  },
+  "body": {
+    "data": {
+      "tweet_bookmark_put": "Done"
+    }
+  }
+}

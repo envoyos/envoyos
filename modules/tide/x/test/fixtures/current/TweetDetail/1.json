@@ -1,0 +1,2956 @@
+{
+  "variables": {
+    "cursor": null,
+    "focalTweetId": "2131076929403109449",
+    "rankingMode": null,
+    "referrer": null,
+    "withFocalTweet": true,
+    "__relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider": true,
+    "__relay_internal__pv__replydownvoteenabledrelayprovider": false,
+    "__relay_internal__pv__xclientsfeaturestweetcomponentspostctapostctafetchenabledrelayprovider": true,
+    "__relay_internal__pv__xclientsfeaturestweetcomponentsgrokanalyzepostrelayprovider": true,
+    "__relay_internal__pv__xclientsfeaturestranslationgroktranslatedpostenabledrelayprovider": true,
+    "__relay_internal__pv__xclientsfeaturestranslationnoteautotranslationenabledrelayprovider": true,
+    "__relay_internal__pv__composerv2enabledrelayprovider": false,
+    "__relay_internal__pv__xclientsfeaturestweetliveeventpostcontextliveeventpostcontextenabledrelayprovider": true,
+    "__relay_internal__pv__xclientsfeaturestweetsportspostcontextenabledrelayprovider": true,
+    "__relay_internal__pv__timelineuserbioautotranslationrelayprovider": true
+  },
+  "body": {
+    "data": {
+      "threaded_conversation_with_injections_v2": {
+        "id": "RankedRepliesProduct-Timeline",
+        "instructions": [
+          {
+            "__typename": "TimelineClearCache"
+          },
+          {
+            "__typename": "TimelineAddEntries",
+            "entries": [
+              {
+                "content": {
+                  "__typename": "TimelineTimelineItem",
+                  "client_event_info": {
+                    "component": "tweet",
+                    "element": "tweet"
+                  },
+                  "content": {
+                    "__isTimelineTimelineItemContent": "TimelineTweet",
+                    "__typename": "TimelineTweet",
+                    "display_type": "SelfThread",
+                    "tweet_results": {
+                      "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzY5Mjk0MDMxMDk0NDk=",
+                      "rest_id": "2131076929403109449",
+                      "result": {
+                        "__isTweetResult": "Tweet",
+                        "__typename": "Tweet",
+                        "cashtag_attachments": [],
+                        "conversation_muted": false,
+                        "core": {
+                          "user_results": {
+                            "id": "VXNlclJlc3VsdHM6ODgzNDc2MDkyODMyNjgxOTg0",
+                            "result": {
+                              "__typename": "User",
+                              "avatar": {
+                                "image_url": "https://pbs.twimg.com/profile_images/2094455453724119040/vzpgo4Pp_normal.jpg"
+                              },
+                              "core": {
+                                "name": "ETHGlobal",
+                                "screen_name": "ETHGlobal"
+                              },
+                              "follow_request_sent": false,
+                              "id": "VXNlcjo4ODM0NzYwOTI4MzI2ODE5ODQ=",
+                              "identity_profile_labels_highlighted_label": {},
+                              "is_followed_by": false,
+                              "is_following": true,
+                              "legacy": {
+                                "notifications": false
+                              },
+                              "location": {
+                                "location": "Decentralized"
+                              },
+                              "parody_commentary_fan_label": "None",
+                              "pinned_items": {
+                                "tweet_ids_str": [
+                                  "2131076929403109449"
+                                ]
+                              },
+                              "privacy": {
+                                "protected": false
+                              },
+                              "professional": {
+                                "id": "UHJvZmVzc2lvbmFsOjE0NzMzNDIzMDM0MjcyNTIyMjQ=",
+                                "rest_id": "1473342303427252224"
+                              },
+                              "profile_bio": {
+                                "description": "We help builders bring the vision of Ethereum to life. \nHosting @ETHConf in NYC, June 14-16, 2027.",
+                                "entities": {
+                                  "description": {
+                                    "user_mentions": [
+                                      {
+                                        "indices": [
+                                          64,
+                                          72
+                                        ],
+                                        "is_unmentioned": false,
+                                        "screen_name": "ETHConf"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "profile_image_shape": "Square",
+                              "relationship_counts": {
+                                "followers": 108208,
+                                "following": 1683
+                              },
+                              "relationship_perspectives": {
+                                "blocked_by": false,
+                                "blocking": false,
+                                "dm_blocked_by": false,
+                                "dm_blocking": false,
+                                "followed_by": false,
+                                "following": true,
+                                "muting": false
+                              },
+                              "rest_id": "883476092832681984",
+                              "super_follow_eligible": false,
+                              "super_followed_by": false,
+                              "super_following": false,
+                              "tweet_counts": {
+                                "tweets": 20707
+                              },
+                              "verification": {
+                                "is_blue_verified": true,
+                                "verified_type": "Business"
+                              }
+                            }
+                          }
+                        },
+                        "counts": {
+                          "bookmark_count": 24,
+                          "favorite_count": 77,
+                          "quote_count": 3,
+                          "reply_count": 7,
+                          "retweet_count": 7
+                        },
+                        "details": {
+                          "cashtag_entities": [],
+                          "created_at_ms": 1796923308000,
+                          "display_text_range": [
+                            0,
+                            238
+                          ],
+                          "full_text": "900 hackers. 595 projects. 7 standouts. 🦾\n\nMeet your Agentic Markets finalists:\n\n🤖 Pinsbot\n🥷 https://t.co/ssLgNAhAgv\n🛡️ Insurable\n🔥 AgentFlare\n🚈 NanoFetch\n👽 0xGeez\n💰 onchAIn\n\nCongrats to these standout teams! Learn more about each below ↓ https://t.co/GvWQzkUU0C",
+                          "hashtag_entities": [],
+                          "smarttags": []
+                        },
+                        "edit_control": {
+                          "__typename": "EditControlInitial",
+                          "edit_tweet_ids": [
+                            "2131076929403109449"
+                          ],
+                          "editable_until_msecs": "1796926908000",
+                          "edits_remaining": "5",
+                          "is_edit_eligible": false
+                        },
+                        "grok_analysis_button": true,
+                        "grok_annotations": {
+                          "is_image_editable_by_grok": true
+                        },
+                        "grok_translated_post_with_availability": {
+                          "__typename": "ApiGrokTranslateResponse",
+                          "is_available": false
+                        },
+                        "id": "VHdlZXQ6MjEzMTA3NjkyOTQwMzEwOTQ0OQ==",
+                        "is_translatable": false,
+                        "legacy": {
+                          "conversation_id_str": "2131076929403109449",
+                          "entities": {
+                            "media": [
+                              {
+                                "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/video/1"
+                              },
+                              {
+                                "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/2"
+                              },
+                              {
+                                "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/3"
+                              },
+                              {
+                                "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/4"
+                              },
+                              {
+                                "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/5"
+                              },
+                              {
+                                "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/6"
+                              },
+                              {
+                                "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/7"
+                              },
+                              {
+                                "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/8"
+                              },
+                              {
+                                "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/9"
+                              },
+                              {
+                                "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/video/10"
+                              }
+                            ],
+                            "urls": [
+                              {
+                                "expanded_url": "https://trenches.sh"
+                              }
+                            ]
+                          },
+                          "lang": "en",
+                          "possibly_sensitive": false
+                        },
+                        "media_entities2": [
+                          {
+                            "__typename": "ApiMediaEntity",
+                            "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/video/1",
+                            "ext_media_availability": {
+                              "status": "Available"
+                            },
+                            "ext_playlists": [],
+                            "features": {},
+                            "id_str": "2131076872243220481",
+                            "indices": [
+                              239,
+                              262
+                            ],
+                            "media_url_https": "https://pbs.twimg.com/media/HZMbH9cbkAEJvWP.jpg",
+                            "original_info": {
+                              "height": 1350,
+                              "width": 1080
+                            },
+                            "type": "photo"
+                          },
+                          {
+                            "__typename": "ApiMediaEntity",
+                            "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/2",
+                            "ext_media_availability": {
+                              "status": "Available"
+                            },
+                            "ext_playlists": [],
+                            "features": {},
+                            "id_str": "2131076875246325760",
+                            "indices": [
+                              239,
+                              262
+                            ],
+                            "media_url_https": "https://pbs.twimg.com/media/HZMbIIobUAA67-p.jpg",
+                            "original_info": {
+                              "height": 1350,
+                              "width": 1080
+                            },
+                            "type": "photo"
+                          },
+                          {
+                            "__typename": "ApiMediaEntity",
+                            "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/3",
+                            "ext_media_availability": {
+                              "status": "Available"
+                            },
+                            "ext_playlists": [],
+                            "features": {},
+                            "id_str": "2131076878144614400",
+                            "indices": [
+                              239,
+                              262
+                            ],
+                            "media_url_https": "https://pbs.twimg.com/media/HZMbITbbsAAOTWa.jpg",
+                            "original_info": {
+                              "height": 1350,
+                              "width": 1080
+                            },
+                            "type": "photo"
+                          },
+                          {
+                            "__typename": "ApiMediaEntity",
+                            "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/4",
+                            "ext_media_availability": {
+                              "status": "Available"
+                            },
+                            "ext_playlists": [],
+                            "features": {},
+                            "id_str": "2131076880954736641",
+                            "indices": [
+                              239,
+                              262
+                            ],
+                            "media_url_https": "https://pbs.twimg.com/media/HZMbId5awAEC-Ua.png",
+                            "original_info": {
+                              "height": 1350,
+                              "width": 1080
+                            },
+                            "type": "photo"
+                          },
+                          {
+                            "__typename": "ApiMediaEntity",
+                            "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/5",
+                            "ext_media_availability": {
+                              "status": "Available"
+                            },
+                            "ext_playlists": [],
+                            "features": {},
+                            "id_str": "2131076883861405696",
+                            "indices": [
+                              239,
+                              262
+                            ],
+                            "media_url_https": "https://pbs.twimg.com/media/HZMbIoubAAAX2xd.png",
+                            "original_info": {
+                              "height": 1350,
+                              "width": 1080
+                            },
+                            "type": "photo"
+                          },
+                          {
+                            "__typename": "ApiMediaEntity",
+                            "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/6",
+                            "ext_media_availability": {
+                              "status": "Available"
+                            },
+                            "ext_playlists": [],
+                            "features": {},
+                            "id_str": "2131076886570860545",
+                            "indices": [
+                              239,
+                              262
+                            ],
+                            "media_url_https": "https://pbs.twimg.com/media/HZMbIy0aAAESLmA.jpg",
+                            "original_info": {
+                              "height": 1350,
+                              "width": 1080
+                            },
+                            "type": "photo"
+                          },
+                          {
+                            "__typename": "ApiMediaEntity",
+                            "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/7",
+                            "ext_media_availability": {
+                              "status": "Available"
+                            },
+                            "ext_playlists": [],
+                            "features": {},
+                            "id_str": "2131076889125253120",
+                            "indices": [
+                              239,
+                              262
+                            ],
+                            "media_url_https": "https://pbs.twimg.com/media/HZMbI8Va8AAhqmh.jpg",
+                            "original_info": {
+                              "height": 1350,
+                              "width": 1080
+                            },
+                            "type": "photo"
+                          },
+                          {
+                            "__typename": "ApiMediaEntity",
+                            "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/8",
+                            "ext_media_availability": {
+                              "status": "Available"
+                            },
+                            "ext_playlists": [],
+                            "features": {},
+                            "id_str": "2131076891822129153",
+                            "indices": [
+                              239,
+                              262
+                            ],
+                            "media_url_https": "https://pbs.twimg.com/media/HZMbJGYaAAEZICs.png",
+                            "original_info": {
+                              "height": 1350,
+                              "width": 1080
+                            },
+                            "type": "photo"
+                          },
+                          {
+                            "__typename": "ApiMediaEntity",
+                            "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/photo/9",
+                            "ext_media_availability": {
+                              "status": "Available"
+                            },
+                            "ext_playlists": [],
+                            "features": {},
+                            "id_str": "2131076894603001856",
+                            "indices": [
+                              239,
+                              262
+                            ],
+                            "media_url_https": "https://pbs.twimg.com/media/HZMbJQvawAAGufD.png",
+                            "original_info": {
+                              "height": 1350,
+                              "width": 1080
+                            },
+                            "type": "photo"
+                          },
+                          {
+                            "__typename": "ApiMediaEntity",
+                            "additional_media_info": {
+                              "monetizable": false
+                            },
+                            "expanded_url": "https://x.com/ETHGlobal/status/2131076929403109449/video/10",
+                            "ext_media_availability": {
+                              "status": "Available"
+                            },
+                            "ext_playlists": [],
+                            "id_str": "2131076897950044161",
+                            "indices": [
+                              239,
+                              262
+                            ],
+                            "media_url_https": "https://pbs.twimg.com/amplify_video_thumb/2131076897950044161/img/Xc4f_4QvTND6YVV1.jpg",
+                            "original_info": {
+                              "height": 1350,
+                              "width": 1080
+                            },
+                            "type": "video",
+                            "video_info": {
+                              "duration_millis": 21600,
+                              "variants": [
+                                {
+                                  "content_type": "application/x-mpegURL",
+                                  "url": "https://video.twimg.com/amplify_video/2131076897950044161/pl/HORsYKuNlXC6Dhg2.m3u8?tag=16"
+                                },
+                                {
+                                  "bitrate": 632000,
+                                  "content_type": "video/mp4",
+                                  "url": "https://video.twimg.com/amplify_video/2131076897950044161/vid/avc1/320x400/ewRA-L1JSk6srZNH.mp4?tag=16"
+                                },
+                                {
+                                  "bitrate": 950000,
+                                  "content_type": "video/mp4",
+                                  "url": "https://video.twimg.com/amplify_video/2131076897950044161/vid/avc1/480x600/k0vQhQuuhr-Tp5jN.mp4?tag=16"
+                                },
+                                {
+                                  "bitrate": 2176000,
+                                  "content_type": "video/mp4",
+                                  "url": "https://video.twimg.com/amplify_video/2131076897950044161/vid/avc1/720x900/cbstRkdLNt5KIIjV.mp4?tag=16"
+                                },
+                                {
+                                  "bitrate": 10368000,
+                                  "content_type": "video/mp4",
+                                  "url": "https://video.twimg.com/amplify_video/2131076897950044161/vid/avc1/1080x1350/bUUuSW0kiGdo2Nz4.mp4?tag=16"
+                                }
+                              ]
+                            }
+                          }
+                        ],
+                        "mention_entities": [],
+                        "perspective": {
+                          "favorited": false,
+                          "retweeted": false
+                        },
+                        "quick_promote_eligibility": {
+                          "eligibility": "IneligibleTweet"
+                        },
+                        "rest_id": "2131076929403109449",
+                        "unmention_data": {
+                          "id": "VW5tZW50aW9uczoKAAEdkxstJhpASQ8AAgoAAAAAAA=="
+                        },
+                        "url_entities": [
+                          {
+                            "__typename": "UrlsEntity",
+                            "display_url": "trenches.sh",
+                            "expanded_url": "https://trenches.sh",
+                            "indices": [
+                              93,
+                              116
+                            ],
+                            "url": "https://t.co/ssLgNAhAgv"
+                          }
+                        ],
+                        "views": {
+                          "count": "4542"
+                        }
+                      }
+                    }
+                  }
+                },
+                "entry_id": "tweet-2131076929403109449",
+                "sort_index": "2131292419117809664"
+              },
+              {
+                "content": {
+                  "__typename": "TimelineTimelineModule",
+                  "client_event_info": {
+                    "component": "tweet",
+                    "details": {
+                      "conversation_details": {
+                        "conversation_section": "HighQuality"
+                      },
+                      "timelines_details": {
+                        "controller_data": "DAACDAAEDAABCgABAAAAAAAAAAEKAAIAAAAAAAAAAAoAAwAAAaJkCapeAAAAAA=="
+                      }
+                    }
+                  },
+                  "display_type": "VerticalConversation",
+                  "items": [
+                    {
+                      "entry_id": "conversationthread-2131076948583760226-tweet-2131076948583760226",
+                      "item": {
+                        "__typename": "TimelineTimelineItem",
+                        "client_event_info": {
+                          "component": "tweet",
+                          "details": {
+                            "conversation_details": {
+                              "conversation_section": "HighQuality"
+                            },
+                            "timelines_details": {
+                              "controller_data": "DAACDAAEDAABCgABAAAAAAAAAAEKAAIAAAAAAAAAAAoAAwAAAaJkCapeAAAAAA=="
+                            }
+                          },
+                          "element": "tweet"
+                        },
+                        "content": {
+                          "__isTimelineTimelineItemContent": "TimelineTweet",
+                          "__typename": "TimelineTweet",
+                          "display_type": "SelfThread",
+                          "tweet_results": {
+                            "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzY5NDg1ODM3NjAyMjY=",
+                            "rest_id": "2131076948583760226",
+                            "result": {
+                              "__isTweetResult": "Tweet",
+                              "__typename": "Tweet",
+                              "cashtag_attachments": [],
+                              "conversation_muted": false,
+                              "core": {
+                                "user_results": {
+                                  "id": "VXNlclJlc3VsdHM6ODgzNDc2MDkyODMyNjgxOTg0",
+                                  "result": {
+                                    "__typename": "User",
+                                    "avatar": {
+                                      "image_url": "https://pbs.twimg.com/profile_images/2094455453724119040/vzpgo4Pp_normal.jpg"
+                                    },
+                                    "core": {
+                                      "name": "ETHGlobal",
+                                      "screen_name": "ETHGlobal"
+                                    },
+                                    "follow_request_sent": false,
+                                    "id": "VXNlcjo4ODM0NzYwOTI4MzI2ODE5ODQ=",
+                                    "identity_profile_labels_highlighted_label": {},
+                                    "is_followed_by": false,
+                                    "is_following": true,
+                                    "legacy": {
+                                      "notifications": false
+                                    },
+                                    "location": {
+                                      "location": "Decentralized"
+                                    },
+                                    "parody_commentary_fan_label": "None",
+                                    "pinned_items": {
+                                      "tweet_ids_str": [
+                                        "2131076929403109449"
+                                      ]
+                                    },
+                                    "privacy": {
+                                      "protected": false
+                                    },
+                                    "professional": {
+                                      "id": "UHJvZmVzc2lvbmFsOjE0NzMzNDIzMDM0MjcyNTIyMjQ=",
+                                      "rest_id": "1473342303427252224"
+                                    },
+                                    "profile_bio": {
+                                      "description": "We help builders bring the vision of Ethereum to life. \nHosting @ETHConf in NYC, June 14-16, 2027.",
+                                      "entities": {
+                                        "description": {
+                                          "user_mentions": [
+                                            {
+                                              "indices": [
+                                                64,
+                                                72
+                                              ],
+                                              "is_unmentioned": false,
+                                              "screen_name": "ETHConf"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "profile_image_shape": "Square",
+                                    "relationship_counts": {
+                                      "followers": 108208,
+                                      "following": 1683
+                                    },
+                                    "relationship_perspectives": {
+                                      "blocked_by": false,
+                                      "blocking": false,
+                                      "dm_blocked_by": false,
+                                      "dm_blocking": false,
+                                      "followed_by": false,
+                                      "following": true,
+                                      "muting": false
+                                    },
+                                    "rest_id": "883476092832681984",
+                                    "super_follow_eligible": false,
+                                    "super_followed_by": false,
+                                    "super_following": false,
+                                    "tweet_counts": {
+                                      "tweets": 20707
+                                    },
+                                    "verification": {
+                                      "is_blue_verified": true,
+                                      "verified_type": "Business"
+                                    }
+                                  }
+                                }
+                              },
+                              "counts": {
+                                "bookmark_count": 2,
+                                "favorite_count": 4,
+                                "quote_count": 0,
+                                "reply_count": 2,
+                                "retweet_count": 0
+                              },
+                              "details": {
+                                "cashtag_entities": [],
+                                "created_at_ms": 1796923312000,
+                                "display_text_range": [
+                                  0,
+                                  225
+                                ],
+                                "full_text": "🤖 Agentic Markets Finalist | 🤖 Pinsbot\n\nDemocratizing Market Making and Trading The Tweet Via a speed-first X agent for decentralized perps.\n\nBuilt by @eferbarn, @ZacPrater\n\n🔗 https://t.co/YPM7acdElm\n🏆 https://t.co/HaAhGGTs16 https://t.co/YJQUomaCa1",
+                                "hashtag_entities": [],
+                                "smarttags": []
+                              },
+                              "edit_control": {
+                                "__typename": "EditControlInitial",
+                                "edit_tweet_ids": [
+                                  "2131076948583760226"
+                                ],
+                                "editable_until_msecs": "1796926912000",
+                                "edits_remaining": "5",
+                                "is_edit_eligible": false
+                              },
+                              "grok_analysis_button": true,
+                              "grok_annotations": {},
+                              "grok_translated_post_with_availability": {
+                                "__typename": "ApiGrokTranslateResponse",
+                                "is_available": false
+                              },
+                              "id": "VHdlZXQ6MjEzMTA3Njk0ODU4Mzc2MDIyNg==",
+                              "is_translatable": false,
+                              "legacy": {
+                                "conversation_id_str": "2131076929403109449",
+                                "entities": {
+                                  "media": [
+                                    {
+                                      "expanded_url": "https://x.com/ETHGlobal/status/2131076948583760226/photo/1"
+                                    }
+                                  ],
+                                  "urls": [
+                                    {
+                                      "expanded_url": "https://pinsider.bot/"
+                                    },
+                                    {
+                                      "expanded_url": "https://ethglobal.com/showcase/pinsbot-gjfsu"
+                                    }
+                                  ]
+                                },
+                                "lang": "en",
+                                "possibly_sensitive": false
+                              },
+                              "media_entities2": [
+                                {
+                                  "__typename": "ApiMediaEntity",
+                                  "expanded_url": "https://x.com/ETHGlobal/status/2131076948583760226/photo/1",
+                                  "ext_media_availability": {
+                                    "status": "Available"
+                                  },
+                                  "ext_playlists": [],
+                                  "features": {},
+                                  "id_str": "2131076944653692928",
+                                  "indices": [
+                                    226,
+                                    249
+                                  ],
+                                  "media_url_https": "https://pbs.twimg.com/media/HZMbMLMbsAATZnF.jpg",
+                                  "original_info": {
+                                    "height": 2700,
+                                    "width": 2160
+                                  },
+                                  "type": "photo"
+                                }
+                              ],
+                              "mention_entities": [
+                                {
+                                  "id_str": "4774800913",
+                                  "indices": [
+                                    151,
+                                    160
+                                  ],
+                                  "screen_name": "eferbarn"
+                                },
+                                {
+                                  "id_str": "1436765585891856386",
+                                  "indices": [
+                                    162,
+                                    172
+                                  ],
+                                  "screen_name": "ZacPrater"
+                                }
+                              ],
+                              "perspective": {
+                                "favorited": false,
+                                "retweeted": false
+                              },
+                              "quick_promote_eligibility": {
+                                "eligibility": "IneligibleTweet"
+                              },
+                              "reply_to_results": {
+                                "__typename": "TweetResults",
+                                "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzY5Mjk0MDMxMDk0NDk=",
+                                "rest_id": "2131076929403109449"
+                              },
+                              "reply_to_user_results": {
+                                "id": "VXNlclJlc3VsdHM6ODgzNDc2MDkyODMyNjgxOTg0",
+                                "rest_id": "883476092832681984",
+                                "result": {
+                                  "__typename": "User",
+                                  "core": {
+                                    "screen_name": "ETHGlobal"
+                                  },
+                                  "id": "VXNlcjo4ODM0NzYwOTI4MzI2ODE5ODQ=",
+                                  "rest_id": "883476092832681984"
+                                }
+                              },
+                              "rest_id": "2131076948583760226",
+                              "unmention_data": {
+                                "id": "VW5tZW50aW9uczoKAAEdkxstJhpASQ8AAgoAAAACAAAAARyZrhET8GqwJJcQAgA="
+                              },
+                              "url_entities": [
+                                {
+                                  "__typename": "UrlsEntity",
+                                  "display_url": "pinsider.bot",
+                                  "expanded_url": "https://pinsider.bot/",
+                                  "indices": [
+                                    176,
+                                    199
+                                  ],
+                                  "url": "https://t.co/YPM7acdElm"
+                                },
+                                {
+                                  "__typename": "UrlsEntity",
+                                  "display_url": "ethglobal.com/showcase/pinsb…",
+                                  "expanded_url": "https://ethglobal.com/showcase/pinsbot-gjfsu",
+                                  "indices": [
+                                    202,
+                                    225
+                                  ],
+                                  "url": "https://t.co/HaAhGGTs16"
+                                }
+                              ],
+                              "views": {
+                                "count": "614"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "entry_id": "conversationthread-2131076948583760226-tweet-2131076966526881998",
+                      "item": {
+                        "__typename": "TimelineTimelineItem",
+                        "client_event_info": {
+                          "component": "tweet",
+                          "details": {
+                            "conversation_details": {
+                              "conversation_section": "HighQuality"
+                            },
+                            "timelines_details": {
+                              "controller_data": "DAACDAAEDAABCgABAAAAAAAAAAEKAAIAAAAAAAAAAAoAAwAAAaJkCapeAAAAAA=="
+                            }
+                          },
+                          "element": "tweet"
+                        },
+                        "content": {
+                          "__isTimelineTimelineItemContent": "TimelineTweet",
+                          "__typename": "TimelineTweet",
+                          "display_type": "SelfThread",
+                          "tweet_results": {
+                            "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzY5NjY1MjY4ODE5OTg=",
+                            "rest_id": "2131076966526881998",
+                            "result": {
+                              "__isTweetResult": "Tweet",
+                              "__typename": "Tweet",
+                              "cashtag_attachments": [],
+                              "conversation_muted": false,
+                              "core": {
+                                "user_results": {
+                                  "id": "VXNlclJlc3VsdHM6ODgzNDc2MDkyODMyNjgxOTg0",
+                                  "result": {
+                                    "__typename": "User",
+                                    "avatar": {
+                                      "image_url": "https://pbs.twimg.com/profile_images/2094455453724119040/vzpgo4Pp_normal.jpg"
+                                    },
+                                    "core": {
+                                      "name": "ETHGlobal",
+                                      "screen_name": "ETHGlobal"
+                                    },
+                                    "follow_request_sent": false,
+                                    "id": "VXNlcjo4ODM0NzYwOTI4MzI2ODE5ODQ=",
+                                    "identity_profile_labels_highlighted_label": {},
+                                    "is_followed_by": false,
+                                    "is_following": true,
+                                    "legacy": {
+                                      "notifications": false
+                                    },
+                                    "location": {
+                                      "location": "Decentralized"
+                                    },
+                                    "parody_commentary_fan_label": "None",
+                                    "pinned_items": {
+                                      "tweet_ids_str": [
+                                        "2131076929403109449"
+                                      ]
+                                    },
+                                    "privacy": {
+                                      "protected": false
+                                    },
+                                    "professional": {
+                                      "id": "UHJvZmVzc2lvbmFsOjE0NzMzNDIzMDM0MjcyNTIyMjQ=",
+                                      "rest_id": "1473342303427252224"
+                                    },
+                                    "profile_bio": {
+                                      "description": "We help builders bring the vision of Ethereum to life. \nHosting @ETHConf in NYC, June 14-16, 2027.",
+                                      "entities": {
+                                        "description": {
+                                          "user_mentions": [
+                                            {
+                                              "indices": [
+                                                64,
+                                                72
+                                              ],
+                                              "is_unmentioned": false,
+                                              "screen_name": "ETHConf"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "profile_image_shape": "Square",
+                                    "relationship_counts": {
+                                      "followers": 108208,
+                                      "following": 1683
+                                    },
+                                    "relationship_perspectives": {
+                                      "blocked_by": false,
+                                      "blocking": false,
+                                      "dm_blocked_by": false,
+                                      "dm_blocking": false,
+                                      "followed_by": false,
+                                      "following": true,
+                                      "muting": false
+                                    },
+                                    "rest_id": "883476092832681984",
+                                    "super_follow_eligible": false,
+                                    "super_followed_by": false,
+                                    "super_following": false,
+                                    "tweet_counts": {
+                                      "tweets": 20707
+                                    },
+                                    "verification": {
+                                      "is_blue_verified": true,
+                                      "verified_type": "Business"
+                                    }
+                                  }
+                                }
+                              },
+                              "counts": {
+                                "bookmark_count": 3,
+                                "favorite_count": 2,
+                                "quote_count": 1,
+                                "reply_count": 1,
+                                "retweet_count": 1
+                              },
+                              "details": {
+                                "cashtag_entities": [],
+                                "created_at_ms": 1796923316000,
+                                "display_text_range": [
+                                  0,
+                                  223
+                                ],
+                                "full_text": "🤖 Agentic Markets Finalist | 🥷 https://t.co/ssLgNAhAgv\n\nTrenches is a trading bot you can use to place trades yourself, or let your AI agent help you.\n\nBuilt by @msakiart\n\n🔗 https://t.co/ssLgNAhAgv\n🏆 https://t.co/wZkvMWf33I https://t.co/mN4M66JEUz",
+                                "hashtag_entities": [],
+                                "smarttags": []
+                              },
+                              "edit_control": {
+                                "__typename": "EditControlInitial",
+                                "edit_tweet_ids": [
+                                  "2131076966526881998"
+                                ],
+                                "editable_until_msecs": "1796926916000",
+                                "edits_remaining": "5",
+                                "is_edit_eligible": false
+                              },
+                              "grok_analysis_button": true,
+                              "grok_annotations": {},
+                              "grok_translated_post_with_availability": {
+                                "__typename": "ApiGrokTranslateResponse",
+                                "is_available": false
+                              },
+                              "id": "VHdlZXQ6MjEzMTA3Njk2NjUyNjg4MTk5OA==",
+                              "is_translatable": false,
+                              "legacy": {
+                                "conversation_id_str": "2131076929403109449",
+                                "entities": {
+                                  "media": [
+                                    {
+                                      "expanded_url": "https://x.com/ETHGlobal/status/2131076966526881998/photo/1"
+                                    }
+                                  ],
+                                  "urls": [
+                                    {
+                                      "expanded_url": "https://trenches.sh"
+                                    },
+                                    {
+                                      "expanded_url": "https://trenches.sh"
+                                    },
+                                    {
+                                      "expanded_url": "https://ethglobal.com/showcase/trenches-sh-1x9pu"
+                                    }
+                                  ]
+                                },
+                                "lang": "en",
+                                "possibly_sensitive": false
+                              },
+                              "media_entities2": [
+                                {
+                                  "__typename": "ApiMediaEntity",
+                                  "expanded_url": "https://x.com/ETHGlobal/status/2131076966526881998/photo/1",
+                                  "ext_media_availability": {
+                                    "status": "Available"
+                                  },
+                                  "ext_playlists": [],
+                                  "features": {},
+                                  "id_str": "2131076962122907648",
+                                  "indices": [
+                                    224,
+                                    247
+                                  ],
+                                  "media_url_https": "https://pbs.twimg.com/media/HZMbNMRawAA7RAG.png",
+                                  "original_info": {
+                                    "height": 2700,
+                                    "width": 2160
+                                  },
+                                  "type": "photo"
+                                }
+                              ],
+                              "mention_entities": [
+                                {
+                                  "id_str": "1095394074838925312",
+                                  "indices": [
+                                    161,
+                                    170
+                                  ],
+                                  "screen_name": "msakiart"
+                                }
+                              ],
+                              "perspective": {
+                                "favorited": false,
+                                "retweeted": false
+                              },
+                              "quick_promote_eligibility": {
+                                "eligibility": "IneligibleTweet"
+                              },
+                              "reply_to_results": {
+                                "__typename": "TweetResults",
+                                "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzY5NDg1ODM3NjAyMjY=",
+                                "rest_id": "2131076948583760226"
+                              },
+                              "reply_to_user_results": {
+                                "id": "VXNlclJlc3VsdHM6ODgzNDc2MDkyODMyNjgxOTg0",
+                                "rest_id": "883476092832681984",
+                                "result": {
+                                  "__typename": "User",
+                                  "core": {
+                                    "screen_name": "ETHGlobal"
+                                  },
+                                  "id": "VXNlcjo4ODM0NzYwOTI4MzI2ODE5ODQ=",
+                                  "rest_id": "883476092832681984"
+                                }
+                              },
+                              "rest_id": "2131076966526881998",
+                              "unmention_data": {
+                                "id": "VW5tZW50aW9uczoKAAEdkxstJhpASQ8AAgoAAAABDzOfG3/XgAAA"
+                              },
+                              "url_entities": [
+                                {
+                                  "__typename": "UrlsEntity",
+                                  "display_url": "trenches.sh",
+                                  "expanded_url": "https://trenches.sh",
+                                  "indices": [
+                                    31,
+                                    54
+                                  ],
+                                  "url": "https://t.co/ssLgNAhAgv"
+                                },
+                                {
+                                  "__typename": "UrlsEntity",
+                                  "display_url": "trenches.sh",
+                                  "expanded_url": "https://trenches.sh",
+                                  "indices": [
+                                    174,
+                                    197
+                                  ],
+                                  "url": "https://t.co/ssLgNAhAgv"
+                                },
+                                {
+                                  "__typename": "UrlsEntity",
+                                  "display_url": "ethglobal.com/showcase/trenc…",
+                                  "expanded_url": "https://ethglobal.com/showcase/trenches-sh-1x9pu",
+                                  "indices": [
+                                    200,
+                                    223
+                                  ],
+                                  "url": "https://t.co/wZkvMWf33I"
+                                }
+                              ],
+                              "views": {
+                                "count": "1571"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "entry_id": "conversationthread-2131076948583760226-tweet-2131076985124422011",
+                      "item": {
+                        "__typename": "TimelineTimelineItem",
+                        "client_event_info": {
+                          "component": "tweet",
+                          "details": {
+                            "conversation_details": {
+                              "conversation_section": "HighQuality"
+                            },
+                            "timelines_details": {
+                              "controller_data": "DAACDAAEDAABCgABAAAAAAAAAAEKAAIAAAAAAAAAAAoAAwAAAaJkCapeAAAAAA=="
+                            }
+                          },
+                          "element": "tweet"
+                        },
+                        "content": {
+                          "__isTimelineTimelineItemContent": "TimelineTweet",
+                          "__typename": "TimelineTweet",
+                          "display_type": "SelfThread",
+                          "tweet_results": {
+                            "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzY5ODUxMjQ0MjIwMTE=",
+                            "rest_id": "2131076985124422011",
+                            "result": {
+                              "__isTweetResult": "Tweet",
+                              "__typename": "Tweet",
+                              "cashtag_attachments": [],
+                              "conversation_muted": false,
+                              "core": {
+                                "user_results": {
+                                  "id": "VXNlclJlc3VsdHM6ODgzNDc2MDkyODMyNjgxOTg0",
+                                  "result": {
+                                    "__typename": "User",
+                                    "avatar": {
+                                      "image_url": "https://pbs.twimg.com/profile_images/2094455453724119040/vzpgo4Pp_normal.jpg"
+                                    },
+                                    "core": {
+                                      "name": "ETHGlobal",
+                                      "screen_name": "ETHGlobal"
+                                    },
+                                    "follow_request_sent": false,
+                                    "id": "VXNlcjo4ODM0NzYwOTI4MzI2ODE5ODQ=",
+                                    "identity_profile_labels_highlighted_label": {},
+                                    "is_followed_by": false,
+                                    "is_following": true,
+                                    "legacy": {
+                                      "notifications": false
+                                    },
+                                    "location": {
+                                      "location": "Decentralized"
+                                    },
+                                    "parody_commentary_fan_label": "None",
+                                    "pinned_items": {
+                                      "tweet_ids_str": [
+                                        "2131076929403109449"
+                                      ]
+                                    },
+                                    "privacy": {
+                                      "protected": false
+                                    },
+                                    "professional": {
+                                      "id": "UHJvZmVzc2lvbmFsOjE0NzMzNDIzMDM0MjcyNTIyMjQ=",
+                                      "rest_id": "1473342303427252224"
+                                    },
+                                    "profile_bio": {
+                                      "description": "We help builders bring the vision of Ethereum to life. \nHosting @ETHConf in NYC, June 14-16, 2027.",
+                                      "entities": {
+                                        "description": {
+                                          "user_mentions": [
+                                            {
+                                              "indices": [
+                                                64,
+                                                72
+                                              ],
+                                              "is_unmentioned": false,
+                                              "screen_name": "ETHConf"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "profile_image_shape": "Square",
+                                    "relationship_counts": {
+                                      "followers": 108208,
+                                      "following": 1683
+                                    },
+                                    "relationship_perspectives": {
+                                      "blocked_by": false,
+                                      "blocking": false,
+                                      "dm_blocked_by": false,
+                                      "dm_blocking": false,
+                                      "followed_by": false,
+                                      "following": true,
+                                      "muting": false
+                                    },
+                                    "rest_id": "883476092832681984",
+                                    "super_follow_eligible": false,
+                                    "super_followed_by": false,
+                                    "super_following": false,
+                                    "tweet_counts": {
+                                      "tweets": 20707
+                                    },
+                                    "verification": {
+                                      "is_blue_verified": true,
+                                      "verified_type": "Business"
+                                    }
+                                  }
+                                }
+                              },
+                              "counts": {
+                                "bookmark_count": 0,
+                                "favorite_count": 0,
+                                "quote_count": 0,
+                                "reply_count": 1,
+                                "retweet_count": 0
+                              },
+                              "details": {
+                                "cashtag_entities": [],
+                                "created_at_ms": 1796923321000,
+                                "display_text_range": [
+                                  0,
+                                  211
+                                ],
+                                "full_text": "🤖 Agentic Markets Finalist | 🛡️ Insurable\n\nAgents and people say what they fear losing. Insurable answers with a price, or with a reason.\n\nBuilt by @raouf2ouf\n\n🔗 https://t.co/XLfExefMrv\n🏆 https://t.co/BSbVBD5eB1 https://t.co/38jwPrrbUU",
+                                "hashtag_entities": [],
+                                "smarttags": []
+                              },
+                              "edit_control": {
+                                "__typename": "EditControlInitial",
+                                "edit_tweet_ids": [
+                                  "2131076985124422011"
+                                ],
+                                "editable_until_msecs": "1796926921000",
+                                "edits_remaining": "5",
+                                "is_edit_eligible": false
+                              },
+                              "grok_analysis_button": true,
+                              "grok_annotations": {},
+                              "grok_translated_post_with_availability": {
+                                "__typename": "ApiGrokTranslateResponse",
+                                "is_available": false
+                              },
+                              "id": "VHdlZXQ6MjEzMTA3Njk4NTEyNDQyMjAxMQ==",
+                              "is_translatable": false,
+                              "legacy": {
+                                "conversation_id_str": "2131076929403109449",
+                                "entities": {
+                                  "media": [
+                                    {
+                                      "expanded_url": "https://x.com/ETHGlobal/status/2131076985124422011/photo/1"
+                                    }
+                                  ],
+                                  "urls": [
+                                    {
+                                      "expanded_url": "https://insurable.ifys.fun"
+                                    },
+                                    {
+                                      "expanded_url": "https://ethglobal.com/showcase/insurable-vhsiv"
+                                    }
+                                  ]
+                                },
+                                "lang": "en",
+                                "possibly_sensitive": false
+                              },
+                              "media_entities2": [
+                                {
+                                  "__typename": "ApiMediaEntity",
+                                  "expanded_url": "https://x.com/ETHGlobal/status/2131076985124422011/photo/1",
+                                  "ext_media_availability": {
+                                    "status": "Available"
+                                  },
+                                  "ext_playlists": [],
+                                  "features": {},
+                                  "id_str": "2131076980716228609",
+                                  "indices": [
+                                    212,
+                                    235
+                                  ],
+                                  "media_url_https": "https://pbs.twimg.com/media/HZMbORiaUAEskcY.png",
+                                  "original_info": {
+                                    "height": 2700,
+                                    "width": 2160
+                                  },
+                                  "type": "photo"
+                                }
+                              ],
+                              "mention_entities": [
+                                {
+                                  "id_str": "2168432106",
+                                  "indices": [
+                                    148,
+                                    158
+                                  ],
+                                  "screen_name": "raouf2ouf"
+                                }
+                              ],
+                              "perspective": {
+                                "favorited": false,
+                                "retweeted": false
+                              },
+                              "quick_promote_eligibility": {
+                                "eligibility": "IneligibleTweet"
+                              },
+                              "reply_to_results": {
+                                "__typename": "TweetResults",
+                                "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzY5NjY1MjY4ODE5OTg=",
+                                "rest_id": "2131076966526881998"
+                              },
+                              "reply_to_user_results": {
+                                "id": "VXNlclJlc3VsdHM6ODgzNDc2MDkyODMyNjgxOTg0",
+                                "rest_id": "883476092832681984",
+                                "result": {
+                                  "__typename": "User",
+                                  "core": {
+                                    "screen_name": "ETHGlobal"
+                                  },
+                                  "id": "VXNlcjo4ODM0NzYwOTI4MzI2ODE5ODQ=",
+                                  "rest_id": "883476092832681984"
+                                }
+                              },
+                              "rest_id": "2131076985124422011",
+                              "unmention_data": {
+                                "id": "VW5tZW50aW9uczoKAAEdkxstJhpASQ8AAgoAAAABAAAAAIE/peoA"
+                              },
+                              "url_entities": [
+                                {
+                                  "__typename": "UrlsEntity",
+                                  "display_url": "insurable.ifys.fun",
+                                  "expanded_url": "https://insurable.ifys.fun",
+                                  "indices": [
+                                    162,
+                                    185
+                                  ],
+                                  "url": "https://t.co/XLfExefMrv"
+                                },
+                                {
+                                  "__typename": "UrlsEntity",
+                                  "display_url": "ethglobal.com/showcase/insur…",
+                                  "expanded_url": "https://ethglobal.com/showcase/insurable-vhsiv",
+                                  "indices": [
+                                    188,
+                                    211
+                                  ],
+                                  "url": "https://t.co/BSbVBD5eB1"
+                                }
+                              ],
+                              "views": {
+                                "count": "392"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "metadata": {
+                    "conversation_metadata": {
+                      "all_tweet_ids": [
+                        "2131076985124422011"
+                      ]
+                    }
+                  }
+                },
+                "entry_id": "conversationthread-2131076948583760226",
+                "sort_index": "2131292419117809654"
+              },
+              {
+                "content": {
+                  "__typename": "TimelineTimelineModule",
+                  "client_event_info": {
+                    "component": "tweet",
+                    "details": {
+                      "conversation_details": {
+                        "conversation_section": "HighQuality"
+                      },
+                      "timelines_details": {
+                        "controller_data": "DAACDAAEDAABCgABAAAAAAAAAAEKAAIAAAAAAAAAAAoAAwAAAaJkCaqbAAAAAA=="
+                      }
+                    }
+                  },
+                  "display_type": "VerticalConversation",
+                  "items": [
+                    {
+                      "entry_id": "conversationthread-2079014981585232045-promoted-tweet-2079014981585232045-320472a97878c31a",
+                      "item": {
+                        "__typename": "TimelineTimelineItem",
+                        "client_event_info": {
+                          "component": "tweet",
+                          "details": {
+                            "conversation_details": {
+                              "conversation_section": "HighQuality"
+                            },
+                            "timelines_details": {
+                              "controller_data": "DAACDAAEDAABCgABAAAAAAAAAAEKAAIAAAAAAAAAAAoAAwAAAaJkCaqbAAAAAA=="
+                            }
+                          },
+                          "element": "tweet"
+                        },
+                        "content": {
+                          "__isTimelineTimelineItemContent": "TimelineTweet",
+                          "__typename": "TimelineTweet",
+                          "display_type": "Tweet",
+                          "promotedMetadata": {
+                            "adMetadataContainer": {
+                              "allow_spine_clicks": true,
+                              "is_quick_promote": false,
+                              "render_legacy_website_card": false,
+                              "render_sales_cta_website_card": false,
+                              "show_overlay_on_first_card": true
+                            },
+                            "advertiser_results": {
+                              "id": "VXNlclJlc3VsdHM6OTYxODI3NTY3NzQwMjM5ODcy",
+                              "result": {
+                                "__typename": "User",
+                                "core": {
+                                  "name": "Travala",
+                                  "screen_name": "travalacom"
+                                },
+                                "id": "VXNlcjo5NjE4Mjc1Njc3NDAyMzk4NzI=",
+                                "rest_id": "961827567740239872"
+                              }
+                            },
+                            "click_tracking_info": {
+                              "url_params": [
+                                {
+                                  "key": "twclid",
+                                  "value": "29uaoavqypjnyn0kkhcvbee4xx"
+                                }
+                              ]
+                            },
+                            "impression_id": "320472a97878c31a"
+                          },
+                          "tweet_results": {
+                            "id": "VHdlZXRSZXN1bHRzOjIwNzkwMTQ5ODE1ODUyMzIwNDU=",
+                            "rest_id": "2079014981585232045",
+                            "result": {
+                              "__isTweetResult": "Tweet",
+                              "__typename": "Tweet",
+                              "card": {
+                                "__typename": "Card",
+                                "id": "Q2FyZDpjYXJkOi8vMjA3OTAxNDk3OTM1Mzk0ODE2MA==",
+                                "legacy": {
+                                  "__typename": "LegacyCard",
+                                  "binding_values": [
+                                    {
+                                      "key": "unified_card",
+                                      "value": {
+                                        "string_value": "{\"type\":\"image_website\",\"component_objects\":{\"details_1\":{\"type\":\"details\",\"data\":{\"title\":{\"content\":\"Crypto Travel Freedom\",\"is_rtl\":false},\"subtitle\":{\"content\":\"travala.com\",\"is_rtl\":false},\"destination\":\"browser_1\"}},\"media_1\":{\"type\":\"media\",\"data\":{\"id\":\"3_2077589009845661696\",\"destination\":\"browser_1\"}}},\"destination_objects\":{\"browser_1\":{\"type\":\"browser\",\"data\":{\"url_data\":{\"url\":\"https://www.travala.com/cars\",\"vanity\":\"travala.com\"}}}},\"components\":[\"media_1\",\"details_1\"],\"media_entities\":{\"3_2077589009845661696\":{\"id\":2077589009845661696,\"id_str\":\"2077589009845661696\",\"indices\":[0,0],\"media_url\":\"\",\"media_url_https\":\"https://pbs.twimg.com/media/HNUUMmkbMAAhq1U.jpg\",\"url\":\"\",\"display_url\":\"\",\"expanded_url\":\"\",\"type\":\"photo\",\"original_info\":{\"width\":1080,\"height\":1080,\"focus_rects\":[{\"x\":0,\"y\":211,\"h\":605,\"w\":1080},{\"x\":0,\"y\":0,\"h\":1080,\"w\":1080},{\"x\":0,\"y\":0,\"h\":1080,\"w\":947},{\"x\":0,\"y\":0,\"h\":1080,\"w\":540},{\"x\":0,\"y\":0,\"h\":1080,\"w\":1080}]},\"sizes\":{\"small\":{\"w\":680,\"h\":680,\"resize\":\"fit\"},\"medium\":{\"w\":1080,\"h\":1080,\"resize\":\"fit\"},\"thumb\":{\"w\":150,\"h\":150,\"resize\":\"crop\"},\"large\":{\"w\":1080,\"h\":1080,\"resize\":\"fit\"}},\"source_user_id\":961827567740239872,\"source_user_id_str\":\"961827567740239872\",\"media_key\":\"3_2077589009845661696\",\"ext\":{\"mediaColor\":{\"r\":{\"ok\":{\"palette\":[{\"rgb\":{\"red\":59,\"green\":52,\"blue\":83},\"percentage\":31.54},{\"rgb\":{\"red\":154,\"green\":126,\"blue\":122},\"percentage\":22.17},{\"rgb\":{\"red\":85,\"green\":62,\"blue\":69},\"percentage\":7.65},{\"rgb\":{\"red\":89,\"green\":61,\"blue\":105},\"percentage\":5.69},{\"rgb\":{\"red\":11,\"green\":39,\"blue\":54},\"percentage\":3.69}]}},\"ttl\":-1}}}}}",
+                                        "type": "STRING"
+                                      }
+                                    },
+                                    {
+                                      "key": "card_url",
+                                      "value": {
+                                        "string_value": "https://twitter.com",
+                                        "type": "STRING"
+                                      }
+                                    }
+                                  ],
+                                  "name": "unified_card",
+                                  "url": "card://2079014979353948160"
+                                }
+                              },
+                              "cashtag_attachments": [],
+                              "conversation_muted": false,
+                              "core": {
+                                "user_results": {
+                                  "id": "VXNlclJlc3VsdHM6OTYxODI3NTY3NzQwMjM5ODcy",
+                                  "result": {
+                                    "__typename": "User",
+                                    "avatar": {
+                                      "image_url": "https://pbs.twimg.com/profile_images/2031956885600157700/4iWsUjas_normal.jpg"
+                                    },
+                                    "core": {
+                                      "name": "Travala",
+                                      "screen_name": "travalacom"
+                                    },
+                                    "follow_request_sent": false,
+                                    "id": "VXNlcjo5NjE4Mjc1Njc3NDAyMzk4NzI=",
+                                    "identity_profile_labels_highlighted_label": {},
+                                    "is_followed_by": false,
+                                    "is_following": false,
+                                    "legacy": {
+                                      "notifications": false
+                                    },
+                                    "location": {
+                                      "location": ""
+                                    },
+                                    "parody_commentary_fan_label": "None",
+                                    "pinned_items": {
+                                      "tweet_ids_str": [
+                                        "2128112034629750988"
+                                      ]
+                                    },
+                                    "privacy": {
+                                      "protected": false
+                                    },
+                                    "profile_bio": {
+                                      "description": "World's leading crypto travel platform. Book 3M+ hotels, flights, cars & activities with 100+ cryptos. Save up to 13% via @AVAFoundation with AVA & $BTC rewards",
+                                      "entities": {
+                                        "description": {
+                                          "symbols": [
+                                            {
+                                              "indices": [
+                                                148,
+                                                152
+                                              ],
+                                              "text": "BTC"
+                                            }
+                                          ],
+                                          "user_mentions": [
+                                            {
+                                              "indices": [
+                                                122,
+                                                136
+                                              ],
+                                              "is_unmentioned": false,
+                                              "screen_name": "AVAFoundation"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "profile_image_shape": "Square",
+                                    "relationship_counts": {
+                                      "followers": 224146,
+                                      "following": 1002
+                                    },
+                                    "relationship_perspectives": {
+                                      "blocked_by": false,
+                                      "blocking": false,
+                                      "dm_blocked_by": false,
+                                      "dm_blocking": false,
+                                      "followed_by": false,
+                                      "following": false,
+                                      "muting": false
+                                    },
+                                    "rest_id": "961827567740239872",
+                                    "super_follow_eligible": false,
+                                    "super_followed_by": false,
+                                    "super_following": false,
+                                    "tweet_counts": {
+                                      "tweets": 13093
+                                    },
+                                    "verification": {
+                                      "is_blue_verified": false,
+                                      "verified_type": "Business"
+                                    }
+                                  }
+                                }
+                              },
+                              "counts": {
+                                "bookmark_count": 211,
+                                "favorite_count": 2070,
+                                "quote_count": 24,
+                                "reply_count": 201,
+                                "retweet_count": 334
+                              },
+                              "details": {
+                                "cashtag_entities": [],
+                                "created_at_ms": 1784510772000,
+                                "display_text_range": [
+                                  0,
+                                  75
+                                ],
+                                "full_text": "Book from 50,000+ car rental locations with 100+ crypto options on Travala!",
+                                "hashtag_entities": [],
+                                "smarttags": []
+                              },
+                              "edit_control": {
+                                "__typename": "EditControlInitial",
+                                "edit_tweet_ids": [
+                                  "2079014981585232045"
+                                ],
+                                "editable_until_msecs": "1784514372000",
+                                "edits_remaining": "5",
+                                "is_edit_eligible": false
+                              },
+                              "grok_analysis_button": true,
+                              "grok_annotations": {
+                                "is_image_editable_by_grok": true
+                              },
+                              "grok_translated_post_with_availability": {
+                                "__typename": "ApiGrokTranslateResponse",
+                                "is_available": false
+                              },
+                              "id": "VHdlZXQ6MjA3OTAxNDk4MTU4NTIzMjA0NQ==",
+                              "is_translatable": false,
+                              "legacy": {
+                                "conversation_id_str": "2079014981585232045",
+                                "entities": {},
+                                "lang": "en"
+                              },
+                              "media_entities2": [],
+                              "mention_entities": [],
+                              "perspective": {
+                                "favorited": false,
+                                "retweeted": false
+                              },
+                              "quick_promote_eligibility": {
+                                "eligibility": "IneligibleTweet"
+                              },
+                              "rest_id": "2079014981585232045",
+                              "unmention_data": {
+                                "id": "VW5tZW50aW9uczoKAAEc2iUcVBpgrQ8AAgoAAAAAAA=="
+                              },
+                              "url_entities": [],
+                              "views": {
+                                "count": "29913662"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "entry_id": "conversationthread-2079014981585232045",
+                "sort_index": "2131292419117809644"
+              },
+              {
+                "content": {
+                  "__typename": "TimelineTimelineModule",
+                  "client_event_info": {
+                    "component": "tweet",
+                    "details": {
+                      "conversation_details": {
+                        "conversation_section": "HighQuality"
+                      },
+                      "timelines_details": {
+                        "controller_data": "DAACDAAEDAABCgABAAAAAAAAAAEKAAIAAAAAAAAAAAoAAwAAAaJkCapeAAAAAA=="
+                      }
+                    }
+                  },
+                  "display_type": "VerticalConversation",
+                  "items": [
+                    {
+                      "entry_id": "conversationthread-2131090867725451363-tweet-2131090867725451363",
+                      "item": {
+                        "__typename": "TimelineTimelineItem",
+                        "client_event_info": {
+                          "component": "tweet",
+                          "details": {
+                            "conversation_details": {
+                              "conversation_section": "HighQuality"
+                            },
+                            "timelines_details": {
+                              "controller_data": "DAACDAAEDAABCgABAAAAAAAAAAEKAAIAAAAAAAAAAAoAAwAAAaJkCapeAAAAAA=="
+                            }
+                          },
+                          "element": "tweet"
+                        },
+                        "content": {
+                          "__isTimelineTimelineItemContent": "TimelineTweet",
+                          "__typename": "TimelineTweet",
+                          "display_type": "Tweet",
+                          "tweet_results": {
+                            "id": "VHdlZXRSZXN1bHRzOjIxMzEwOTA4Njc3MjU0NTEzNjM=",
+                            "rest_id": "2131090867725451363",
+                            "result": {
+                              "__isTweetResult": "Tweet",
+                              "__typename": "Tweet",
+                              "cashtag_attachments": [],
+                              "conversation_muted": false,
+                              "core": {
+                                "user_results": {
+                                  "id": "VXNlclJlc3VsdHM6ODcwODYwNTAwNzA3NDMwNDAw",
+                                  "result": {
+                                    "__typename": "User",
+                                    "avatar": {
+                                      "image_url": "https://pbs.twimg.com/profile_images/871686334347268096/Q4Se__mF_normal.jpg"
+                                    },
+                                    "core": {
+                                      "name": "Nizar Syahmi",
+                                      "screen_name": "nizarsyahmi37"
+                                    },
+                                    "follow_request_sent": false,
+                                    "id": "VXNlcjo4NzA4NjA1MDA3MDc0MzA0MDA=",
+                                    "identity_profile_labels_highlighted_label": {},
+                                    "is_followed_by": false,
+                                    "is_following": false,
+                                    "legacy": {
+                                      "notifications": false
+                                    },
+                                    "location": {
+                                      "location": ""
+                                    },
+                                    "parody_commentary_fan_label": "None",
+                                    "pinned_items": {
+                                      "tweet_ids_str": [
+                                        "2006397858954789298"
+                                      ]
+                                    },
+                                    "privacy": {
+                                      "protected": false
+                                    },
+                                    "professional": {
+                                      "id": "UHJvZmVzc2lvbmFsOjE0Njk5MTU5OTY3MTg2NTM0NTU=",
+                                      "rest_id": "1469915996718653455"
+                                    },
+                                    "profile_bio": {
+                                      "description": "Building @fractionaxapp ; Multidisciplinary Builder | Developer of Scalable Tech | Creative Force in Design & Strategy\n#KnowledgeIsPower",
+                                      "entities": {
+                                        "description": {
+                                          "hashtags": [
+                                            {
+                                              "indices": [
+                                                119,
+                                                136
+                                              ],
+                                              "text": "KnowledgeIsPower"
+                                            }
+                                          ],
+                                          "user_mentions": [
+                                            {
+                                              "indices": [
+                                                9,
+                                                23
+                                              ],
+                                              "is_unmentioned": false,
+                                              "screen_name": "fractionaxapp"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "profile_image_shape": "Circle",
+                                    "relationship_counts": {
+                                      "followers": 306,
+                                      "following": 467
+                                    },
+                                    "relationship_perspectives": {
+                                      "blocked_by": false,
+                                      "blocking": false,
+                                      "dm_blocked_by": false,
+                                      "dm_blocking": false,
+                                      "followed_by": false,
+                                      "following": false,
+                                      "muting": false
+                                    },
+                                    "rest_id": "870860500707430400",
+                                    "super_follow_eligible": false,
+                                    "super_followed_by": false,
+                                    "super_following": false,
+                                    "tweet_counts": {
+                                      "tweets": 1628
+                                    },
+                                    "verification": {
+                                      "is_blue_verified": true
+                                    }
+                                  }
+                                }
+                              },
+                              "counts": {
+                                "bookmark_count": 0,
+                                "favorite_count": 1,
+                                "quote_count": 0,
+                                "reply_count": 0,
+                                "retweet_count": 0
+                              },
+                              "details": {
+                                "cashtag_entities": [],
+                                "created_at_ms": 1796926631000,
+                                "display_text_range": [
+                                  11,
+                                  72
+                                ],
+                                "full_text": "@ETHGlobal Congratulations to all the finalists 🎉🎉🎉\n\nA toast to you guys https://t.co/WMVvMqy96H",
+                                "hashtag_entities": [],
+                                "smarttags": []
+                              },
+                              "edit_control": {
+                                "__typename": "EditControlInitial",
+                                "edit_tweet_ids": [
+                                  "2131090867725451363"
+                                ],
+                                "editable_until_msecs": "1796930231000",
+                                "edits_remaining": "5",
+                                "is_edit_eligible": false
+                              },
+                              "grok_analysis_button": true,
+                              "grok_annotations": {},
+                              "grok_translated_post_with_availability": {
+                                "__typename": "ApiGrokTranslateResponse",
+                                "is_available": false
+                              },
+                              "id": "VHdlZXQ6MjEzMTA5MDg2NzcyNTQ1MTM2Mw==",
+                              "is_translatable": false,
+                              "legacy": {
+                                "conversation_id_str": "2131076929403109449",
+                                "entities": {
+                                  "media": [
+                                    {
+                                      "expanded_url": "https://x.com/nizarsyahmi37/status/2131090867725451363/photo/1"
+                                    }
+                                  ]
+                                },
+                                "lang": "en",
+                                "possibly_sensitive": false
+                              },
+                              "media_entities2": [
+                                {
+                                  "__typename": "ApiMediaEntity",
+                                  "expanded_url": "https://x.com/nizarsyahmi37/status/2131090867725451363/photo/1",
+                                  "ext_media_availability": {
+                                    "status": "Available"
+                                  },
+                                  "ext_playlists": [],
+                                  "id_str": "2131090795629608960",
+                                  "indices": [
+                                    73,
+                                    96
+                                  ],
+                                  "media_url_https": "https://pbs.twimg.com/tweet_video_thumb/HZMnyaGbgAAl7Rp.jpg",
+                                  "original_info": {
+                                    "height": 270,
+                                    "width": 480
+                                  },
+                                  "type": "animated_gif",
+                                  "video_info": {
+                                    "variants": [
+                                      {
+                                        "bitrate": 0,
+                                        "content_type": "video/mp4",
+                                        "url": "https://video.twimg.com/tweet_video/HZMnyaGbgAAl7Rp.mp4"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ],
+                              "mention_entities": [
+                                {
+                                  "id_str": "883476092832681984",
+                                  "indices": [
+                                    0,
+                                    10
+                                  ],
+                                  "screen_name": "ETHGlobal"
+                                }
+                              ],
+                              "perspective": {
+                                "favorited": false,
+                                "retweeted": false
+                              },
+                              "quick_promote_eligibility": {
+                                "eligibility": "IneligibleTweet"
+                              },
+                              "reply_to_results": {
+                                "__typename": "TweetResults",
+                                "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzY5Mjk0MDMxMDk0NDk=",
+                                "rest_id": "2131076929403109449"
+                              },
+                              "reply_to_user_results": {
+                                "id": "VXNlclJlc3VsdHM6ODgzNDc2MDkyODMyNjgxOTg0",
+                                "rest_id": "883476092832681984",
+                                "result": {
+                                  "__typename": "User",
+                                  "core": {
+                                    "screen_name": "ETHGlobal"
+                                  },
+                                  "id": "VXNlcjo4ODM0NzYwOTI4MzI2ODE5ODQ=",
+                                  "rest_id": "883476092832681984"
+                                }
+                              },
+                              "rest_id": "2131090867725451363",
+                              "unmention_data": {
+                                "id": "VW5tZW50aW9uczoKAAEdkxstJhpASQ8AAgoAAAABDEK801jXkAAA"
+                              },
+                              "url_entities": [],
+                              "views": {
+                                "count": "93"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "metadata": {
+                    "conversation_metadata": {
+                      "all_tweet_ids": [
+                        "2131090867725451363"
+                      ]
+                    }
+                  }
+                },
+                "entry_id": "conversationthread-2131090867725451363",
+                "sort_index": "2131292419117809634"
+              },
+              {
+                "content": {
+                  "__typename": "TimelineTimelineModule",
+                  "client_event_info": {
+                    "component": "tweet",
+                    "details": {
+                      "conversation_details": {
+                        "conversation_section": "HighQuality"
+                      },
+                      "timelines_details": {
+                        "controller_data": "DAACDAAEDAABCgABAAAAAAAAAAEKAAIAAAAAAAAAAAoAAwAAAaJkCapeAAAAAA=="
+                      }
+                    }
+                  },
+                  "display_type": "VerticalConversation",
+                  "items": [
+                    {
+                      "entry_id": "conversationthread-2131104204207030442-tweet-2131104204207030442",
+                      "item": {
+                        "__typename": "TimelineTimelineItem",
+                        "client_event_info": {
+                          "component": "tweet",
+                          "details": {
+                            "conversation_details": {
+                              "conversation_section": "HighQuality"
+                            },
+                            "timelines_details": {
+                              "controller_data": "DAACDAAEDAABCgABAAAAAAAAAAEKAAIAAAAAAAAAAAoAAwAAAaJkCapeAAAAAA=="
+                            }
+                          },
+                          "element": "tweet"
+                        },
+                        "content": {
+                          "__isTimelineTimelineItemContent": "TimelineTweet",
+                          "__typename": "TimelineTweet",
+                          "display_type": "Tweet",
+                          "tweet_results": {
+                            "id": "VHdlZXRSZXN1bHRzOjIxMzExMDQyMDQyMDcwMzA0NDI=",
+                            "rest_id": "2131104204207030442",
+                            "result": {
+                              "__isTweetResult": "Tweet",
+                              "__typename": "Tweet",
+                              "cashtag_attachments": [],
+                              "conversation_muted": false,
+                              "core": {
+                                "user_results": {
+                                  "id": "VXNlclJlc3VsdHM6MTUwMTU3NzUyNjAzMjA5MzE4Nw==",
+                                  "result": {
+                                    "__typename": "User",
+                                    "avatar": {
+                                      "image_url": "https://pbs.twimg.com/profile_images/2092337885106307072/qEItS1Mi_normal.jpg"
+                                    },
+                                    "core": {
+                                      "name": "Wajiha Kulsum",
+                                      "screen_name": "KulsumWajiha"
+                                    },
+                                    "follow_request_sent": false,
+                                    "id": "VXNlcjoxNTAxNTc3NTI2MDMyMDkzMTg3",
+                                    "identity_profile_labels_highlighted_label": {},
+                                    "is_followed_by": false,
+                                    "is_following": false,
+                                    "legacy": {
+                                      "notifications": false
+                                    },
+                                    "location": {
+                                      "location": "Mumbai"
+                                    },
+                                    "parody_commentary_fan_label": "None",
+                                    "pinned_items": {
+                                      "tweet_ids_str": [
+                                        "2129581853170606220"
+                                      ]
+                                    },
+                                    "privacy": {
+                                      "protected": false
+                                    },
+                                    "profile_bio": {
+                                      "description": "Product designer who ships the code. Figma → React for AI & web3 products. 🏆 ETHMumbai '26 winner · @shefiorg S15 · Open to projects ↓",
+                                      "entities": {
+                                        "description": {
+                                          "user_mentions": [
+                                            {
+                                              "indices": [
+                                                100,
+                                                109
+                                              ],
+                                              "is_unmentioned": false,
+                                              "screen_name": "shefiorg"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "profile_image_shape": "Circle",
+                                    "relationship_counts": {
+                                      "followers": 218,
+                                      "following": 349
+                                    },
+                                    "relationship_perspectives": {
+                                      "blocked_by": false,
+                                      "blocking": false,
+                                      "dm_blocked_by": false,
+                                      "dm_blocking": false,
+                                      "followed_by": false,
+                                      "following": false,
+                                      "muting": false
+                                    },
+                                    "rest_id": "1501577526032093187",
+                                    "super_follow_eligible": false,
+                                    "super_followed_by": false,
+                                    "super_following": false,
+                                    "tweet_counts": {
+                                      "tweets": 428
+                                    },
+                                    "verification": {
+                                      "is_blue_verified": false
+                                    }
+                                  }
+                                }
+                              },
+                              "counts": {
+                                "bookmark_count": 0,
+                                "favorite_count": 0,
+                                "quote_count": 0,
+                                "reply_count": 0,
+                                "retweet_count": 0
+                              },
+                              "details": {
+                                "cashtag_entities": [],
+                                "created_at_ms": 1796929810000,
+                                "display_text_range": [
+                                  11,
+                                  63
+                                ],
+                                "full_text": "@ETHGlobal congrats to all the finalists 🦾 595 projects is wild",
+                                "hashtag_entities": [],
+                                "smarttags": []
+                              },
+                              "edit_control": {
+                                "__typename": "EditControlInitial",
+                                "edit_tweet_ids": [
+                                  "2131104204207030442"
+                                ],
+                                "editable_until_msecs": "1796933410000",
+                                "edits_remaining": "5",
+                                "is_edit_eligible": false
+                              },
+                              "grok_analysis_button": true,
+                              "grok_annotations": {},
+                              "grok_translated_post_with_availability": {
+                                "__typename": "ApiGrokTranslateResponse",
+                                "is_available": false
+                              },
+                              "id": "VHdlZXQ6MjEzMTEwNDIwNDIwNzAzMDQ0Mg==",
+                              "is_translatable": false,
+                              "legacy": {
+                                "conversation_id_str": "2131076929403109449",
+                                "entities": {},
+                                "lang": "en"
+                              },
+                              "media_entities2": [],
+                              "mention_entities": [
+                                {
+                                  "id_str": "883476092832681984",
+                                  "indices": [
+                                    0,
+                                    10
+                                  ],
+                                  "screen_name": "ETHGlobal"
+                                }
+                              ],
+                              "perspective": {
+                                "favorited": false,
+                                "retweeted": false
+                              },
+                              "quick_promote_eligibility": {
+                                "eligibility": "IneligibleTweet"
+                              },
+                              "reply_to_results": {
+                                "__typename": "TweetResults",
+                                "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzY5Mjk0MDMxMDk0NDk=",
+                                "rest_id": "2131076929403109449"
+                              },
+                              "reply_to_user_results": {
+                                "id": "VXNlclJlc3VsdHM6ODgzNDc2MDkyODMyNjgxOTg0",
+                                "rest_id": "883476092832681984",
+                                "result": {
+                                  "__typename": "User",
+                                  "core": {
+                                    "screen_name": "ETHGlobal"
+                                  },
+                                  "id": "VXNlcjo4ODM0NzYwOTI4MzI2ODE5ODQ=",
+                                  "rest_id": "883476092832681984"
+                                }
+                              },
+                              "rest_id": "2131104204207030442",
+                              "unmention_data": {
+                                "id": "VW5tZW50aW9uczoKAAEdkxstJhpASQ8AAgoAAAABDEK801jXkAAA"
+                              },
+                              "url_entities": [],
+                              "views": {
+                                "count": "54"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "metadata": {
+                    "conversation_metadata": {
+                      "all_tweet_ids": [
+                        "2131104204207030442"
+                      ]
+                    }
+                  }
+                },
+                "entry_id": "conversationthread-2131104204207030442",
+                "sort_index": "2131292419117809624"
+              },
+              {
+                "content": {
+                  "__typename": "TimelineTimelineModule",
+                  "client_event_info": {
+                    "component": "related_tweet",
+                    "details": {
+                      "conversation_details": {
+                        "conversation_section": "RelatedTweet"
+                      }
+                    }
+                  },
+                  "display_type": "Vertical",
+                  "header": {
+                    "text": "Discover more"
+                  },
+                  "items": [
+                    {
+                      "entry_id": "tweetdetailrelatedtweets-2131096604669333784-tweet-2131096604669333784",
+                      "item": {
+                        "__typename": "TimelineTimelineItem",
+                        "client_event_info": {
+                          "component": "related_tweet",
+                          "details": {
+                            "conversation_details": {
+                              "conversation_section": "RelatedTweet"
+                            }
+                          },
+                          "element": "tweet"
+                        },
+                        "content": {
+                          "__isTimelineTimelineItemContent": "TimelineTweet",
+                          "__typename": "TimelineTweet",
+                          "display_type": "Tweet",
+                          "tweet_results": {
+                            "id": "VHdlZXRSZXN1bHRzOjIxMzEwOTY2MDQ2NjkzMzM3ODQ=",
+                            "rest_id": "2131096604669333784",
+                            "result": {
+                              "__isTweetResult": "Tweet",
+                              "__typename": "Tweet",
+                              "cashtag_attachments": [],
+                              "conversation_muted": false,
+                              "core": {
+                                "user_results": {
+                                  "id": "VXNlclJlc3VsdHM6MTk4MDkzMzM=",
+                                  "result": {
+                                    "__typename": "User",
+                                    "avatar": {
+                                      "image_url": "https://pbs.twimg.com/profile_images/1344947665155497984/9fIr8EGZ_normal.jpg"
+                                    },
+                                    "core": {
+                                      "name": "Saito Hiroyuki",
+                                      "screen_name": "psyto"
+                                    },
+                                    "follow_request_sent": false,
+                                    "id": "VXNlcjoxOTgwOTMzMw==",
+                                    "identity_profile_labels_highlighted_label": {},
+                                    "is_followed_by": false,
+                                    "is_following": false,
+                                    "legacy": {
+                                      "notifications": false
+                                    },
+                                    "location": {
+                                      "location": "Tokyo, Japan"
+                                    },
+                                    "parody_commentary_fan_label": "None",
+                                    "pinned_items": {
+                                      "tweet_ids_str": [
+                                        "2131096604669333784"
+                                      ]
+                                    },
+                                    "privacy": {
+                                      "protected": false
+                                    },
+                                    "professional": {
+                                      "id": "UHJvZmVzc2lvbmFsOjE0OTk5NDU3NDUwNTQ1Mjc0ODk=",
+                                      "rest_id": "1499945745054527489"
+                                    },
+                                    "profile_bio": {
+                                      "description": "Founder @fabrknt | 15y core banking | Onchain finance: Hyperliquid, Reth, Uniswap, Solana | 🏆 ETHGlobal: Uniswap 2nd & 3rd | Solana Cypherpunk: Docomo R&D 3rd",
+                                      "entities": {
+                                        "description": {
+                                          "user_mentions": [
+                                            {
+                                              "indices": [
+                                                8,
+                                                16
+                                              ],
+                                              "is_unmentioned": false,
+                                              "screen_name": "fabrknt"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "profile_image_shape": "Circle",
+                                    "relationship_counts": {
+                                      "followers": 134,
+                                      "following": 924
+                                    },
+                                    "relationship_perspectives": {
+                                      "blocked_by": false,
+                                      "blocking": false,
+                                      "dm_blocked_by": false,
+                                      "dm_blocking": false,
+                                      "followed_by": false,
+                                      "following": false,
+                                      "muting": false
+                                    },
+                                    "rest_id": "19809333",
+                                    "super_follow_eligible": false,
+                                    "super_followed_by": false,
+                                    "super_following": false,
+                                    "tweet_counts": {
+                                      "tweets": 518
+                                    },
+                                    "verification": {
+                                      "is_blue_verified": true
+                                    }
+                                  }
+                                }
+                              },
+                              "counts": {
+                                "bookmark_count": 2,
+                                "favorite_count": 25,
+                                "quote_count": 0,
+                                "reply_count": 1,
+                                "retweet_count": 0
+                              },
+                              "details": {
+                                "cashtag_entities": [],
+                                "created_at_ms": 1796927999000,
+                                "display_text_range": [
+                                  0,
+                                  140
+                                ],
+                                "full_text": "hookpit won 2nd place in the Partner Prize – Uniswap Continuity at Agentic Markets hosted by @ethglobal. Thank you so much for your support! https://t.co/S38ENCdEls",
+                                "hashtag_entities": [],
+                                "smarttags": []
+                              },
+                              "edit_control": {
+                                "__typename": "EditControlInitial",
+                                "edit_tweet_ids": [
+                                  "2131096604669333784"
+                                ],
+                                "editable_until_msecs": "1796931599000",
+                                "edits_remaining": "5",
+                                "is_edit_eligible": true
+                              },
+                              "grok_analysis_button": true,
+                              "grok_annotations": {
+                                "is_image_editable_by_grok": true
+                              },
+                              "grok_translated_post_with_availability": {
+                                "__typename": "ApiGrokTranslateResponse",
+                                "is_available": false
+                              },
+                              "id": "VHdlZXQ6MjEzMTA5NjYwNDY2OTMzMzc4NA==",
+                              "is_translatable": false,
+                              "legacy": {
+                                "conversation_id_str": "2131096604669333784",
+                                "entities": {
+                                  "media": [
+                                    {
+                                      "expanded_url": "https://x.com/psyto/status/2131096604669333784/photo/1"
+                                    }
+                                  ]
+                                },
+                                "lang": "en",
+                                "possibly_sensitive": false
+                              },
+                              "media_entities2": [
+                                {
+                                  "__typename": "ApiMediaEntity",
+                                  "expanded_url": "https://x.com/psyto/status/2131096604669333784/photo/1",
+                                  "ext_media_availability": {
+                                    "status": "Available"
+                                  },
+                                  "ext_playlists": [],
+                                  "features": {},
+                                  "id_str": "2131096599388618752",
+                                  "indices": [
+                                    141,
+                                    164
+                                  ],
+                                  "media_url_https": "https://pbs.twimg.com/media/HZMtEOyaAAA8o7J.jpg",
+                                  "original_info": {
+                                    "height": 825,
+                                    "width": 1440
+                                  },
+                                  "type": "photo"
+                                }
+                              ],
+                              "mention_entities": [
+                                {
+                                  "id_str": "883476092832681984",
+                                  "indices": [
+                                    93,
+                                    103
+                                  ],
+                                  "screen_name": "ETHGlobal"
+                                }
+                              ],
+                              "perspective": {
+                                "favorited": false,
+                                "retweeted": false
+                              },
+                              "place": {
+                                "full_name": "Minato-ku, Tokyo",
+                                "id": "594fa6c6bc5b5ba9"
+                              },
+                              "quick_promote_eligibility": {
+                                "eligibility": "IneligibleTweet"
+                              },
+                              "rest_id": "2131096604669333784",
+                              "unmention_data": {
+                                "id": "VW5tZW50aW9uczoKAAEdky0SJ1tRGA8AAgoAAAABDEK801jXkAAA"
+                              },
+                              "url_entities": [],
+                              "views": {
+                                "count": "712"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "entry_id": "tweetdetailrelatedtweets-2131096604669333784-tweet-2131060986240995539",
+                      "item": {
+                        "__typename": "TimelineTimelineItem",
+                        "client_event_info": {
+                          "component": "related_tweet",
+                          "details": {
+                            "conversation_details": {
+                              "conversation_section": "RelatedTweet"
+                            }
+                          },
+                          "element": "tweet"
+                        },
+                        "content": {
+                          "__isTimelineTimelineItemContent": "TimelineTweet",
+                          "__typename": "TimelineTweet",
+                          "display_type": "Tweet",
+                          "tweet_results": {
+                            "id": "VHdlZXRSZXN1bHRzOjIxMzEwNjA5ODYyNDA5OTU1Mzk=",
+                            "rest_id": "2131060986240995539",
+                            "result": {
+                              "__isTweetResult": "Tweet",
+                              "__typename": "Tweet",
+                              "cashtag_attachments": [],
+                              "conversation_muted": false,
+                              "core": {
+                                "user_results": {
+                                  "id": "VXNlclJlc3VsdHM6MTI5MjE5NDk2ODE0NTE5OTEwNA==",
+                                  "result": {
+                                    "__typename": "User",
+                                    "avatar": {
+                                      "image_url": "https://pbs.twimg.com/profile_images/2039519312046587905/M1qFY_j4_normal.jpg"
+                                    },
+                                    "core": {
+                                      "name": "Nostalgic Hubb",
+                                      "screen_name": "NostalgicHubb"
+                                    },
+                                    "follow_request_sent": false,
+                                    "id": "VXNlcjoxMjkyMTk0OTY4MTQ1MTk5MTA0",
+                                    "identity_profile_labels_highlighted_label": {},
+                                    "is_followed_by": false,
+                                    "is_following": false,
+                                    "legacy": {
+                                      "notifications": false
+                                    },
+                                    "location": {
+                                      "location": ""
+                                    },
+                                    "parody_commentary_fan_label": "None",
+                                    "pinned_items": {},
+                                    "privacy": {
+                                      "protected": false
+                                    },
+                                    "profile_bio": {
+                                      "description": "78032",
+                                      "entities": {
+                                        "description": {}
+                                      }
+                                    },
+                                    "profile_image_shape": "Circle",
+                                    "relationship_counts": {
+                                      "followers": 132483,
+                                      "following": 7150
+                                    },
+                                    "relationship_perspectives": {
+                                      "blocked_by": false,
+                                      "blocking": false,
+                                      "dm_blocked_by": false,
+                                      "dm_blocking": false,
+                                      "followed_by": false,
+                                      "following": false,
+                                      "muting": false
+                                    },
+                                    "rest_id": "1292194968145199104",
+                                    "super_follow_eligible": false,
+                                    "super_followed_by": false,
+                                    "super_following": false,
+                                    "tweet_counts": {
+                                      "tweets": 131787
+                                    },
+                                    "verification": {
+                                      "is_blue_verified": true
+                                    }
+                                  }
+                                }
+                              },
+                              "counts": {
+                                "bookmark_count": 658,
+                                "favorite_count": 9258,
+                                "quote_count": 33,
+                                "reply_count": 836,
+                                "retweet_count": 369
+                              },
+                              "details": {
+                                "cashtag_entities": [],
+                                "created_at_ms": 1796919506000,
+                                "display_text_range": [
+                                  0,
+                                  138
+                                ],
+                                "full_text": "Shameless Leonardo DiCaprio (51) was caught on a luxury yacht in St. Barts late evening with his 19-year-old girlfriend. What a pervert 😭😭 https://t.co/cTTnu8dGJA",
+                                "hashtag_entities": [],
+                                "smarttags": []
+                              },
+                              "edit_control": {
+                                "__typename": "EditControlInitial",
+                                "edit_tweet_ids": [
+                                  "2131060986240995539"
+                                ],
+                                "editable_until_msecs": "1796923106000",
+                                "edits_remaining": "5",
+                                "is_edit_eligible": false
+                              },
+                              "grok_analysis_button": true,
+                              "grok_annotations": {
+                                "is_image_editable_by_grok": true
+                              },
+                              "grok_translated_post_with_availability": {
+                                "__typename": "ApiGrokTranslateResponse",
+                                "is_available": false
+                              },
+                              "id": "VHdlZXQ6MjEzMTA2MDk4NjI0MDk5NTUzOQ==",
+                              "is_translatable": false,
+                              "legacy": {
+                                "conversation_id_str": "2131060986240995539",
+                                "entities": {
+                                  "media": [
+                                    {
+                                      "expanded_url": "https://x.com/NostalgicHubb/status/2131060986240995539/video/1"
+                                    }
+                                  ]
+                                },
+                                "lang": "en",
+                                "possibly_sensitive": false
+                              },
+                              "media_entities2": [
+                                {
+                                  "__typename": "ApiMediaEntity",
+                                  "additional_media_info": {
+                                    "monetizable": false
+                                  },
+                                  "allow_download_status": {
+                                    "allow_download": true
+                                  },
+                                  "expanded_url": "https://x.com/NostalgicHubb/status/2131060986240995539/video/1",
+                                  "ext_media_availability": {
+                                    "status": "Available"
+                                  },
+                                  "ext_playlists": [],
+                                  "id_str": "2131056452026486784",
+                                  "indices": [
+                                    139,
+                                    162
+                                  ],
+                                  "media_url_https": "https://pbs.twimg.com/amplify_video_thumb/2131056452026486784/img/l0F3njPMCWSr1zwO.jpg",
+                                  "original_info": {
+                                    "height": 576,
+                                    "width": 768
+                                  },
+                                  "type": "video",
+                                  "video_info": {
+                                    "duration_millis": 13041,
+                                    "variants": [
+                                      {
+                                        "content_type": "application/x-mpegURL",
+                                        "url": "https://video.twimg.com/amplify_video/2131056452026486784/pl/tU6QtZ5avykvrqtQ.m3u8?tag=29&v=cfc"
+                                      },
+                                      {
+                                        "bitrate": 256000,
+                                        "content_type": "video/mp4",
+                                        "url": "https://video.twimg.com/amplify_video/2131056452026486784/vid/avc1/360x270/IXZMfun8avxJvDWW.mp4?tag=29"
+                                      },
+                                      {
+                                        "bitrate": 832000,
+                                        "content_type": "video/mp4",
+                                        "url": "https://video.twimg.com/amplify_video/2131056452026486784/vid/avc1/480x360/Yrm5w5JisYIj_hL7.mp4?tag=29"
+                                      },
+                                      {
+                                        "bitrate": 2176000,
+                                        "content_type": "video/mp4",
+                                        "url": "https://video.twimg.com/amplify_video/2131056452026486784/vid/avc1/768x576/Crd5K-72eHWMK8Bc.mp4?tag=29"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ],
+                              "mention_entities": [],
+                              "perspective": {
+                                "bookmarked": false,
+                                "favorited": false,
+                                "retweeted": false
+                              },
+                              "quick_promote_eligibility": {
+                                "eligibility": "IneligibleTweet"
+                              },
+                              "rest_id": "2131060986240995539",
+                              "unmention_data": {
+                                "id": "VW5tZW50aW9uczoKAAEdkwytF5aQ0w8AAgoAAAAAAA=="
+                              },
+                              "url_entities": [],
+                              "views": {
+                                "count": "1309989"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "entry_id": "tweetdetailrelatedtweets-2131096604669333784-tweet-2131080972959723836",
+                      "item": {
+                        "__typename": "TimelineTimelineItem",
+                        "client_event_info": {
+                          "component": "related_tweet",
+                          "details": {
+                            "conversation_details": {
+                              "conversation_section": "RelatedTweet"
+                            }
+                          },
+                          "element": "tweet"
+                        },
+                        "content": {
+                          "__isTimelineTimelineItemContent": "TimelineTweet",
+                          "__typename": "TimelineTweet",
+                          "display_type": "Tweet",
+                          "tweet_results": {
+                            "id": "VHdlZXRSZXN1bHRzOjIxMzEwODA5NzI5NTk3MjM4MzY=",
+                            "rest_id": "2131080972959723836",
+                            "result": {
+                              "__isTweetResult": "Tweet",
+                              "__typename": "Tweet",
+                              "cashtag_attachments": [],
+                              "conversation_muted": false,
+                              "core": {
+                                "user_results": {
+                                  "id": "VXNlclJlc3VsdHM6MTM3MDYxNTcwMDYzNzcxNjQ4Mg==",
+                                  "result": {
+                                    "__typename": "User",
+                                    "avatar": {
+                                      "image_url": "https://pbs.twimg.com/profile_images/2064419701825081344/W9XTDMpv_normal.jpg"
+                                    },
+                                    "core": {
+                                      "name": "Etisha Garg",
+                                      "screen_name": "GargEtisha"
+                                    },
+                                    "follow_request_sent": false,
+                                    "id": "VXNlcjoxMzcwNjE1NzAwNjM3NzE2NDgy",
+                                    "identity_profile_labels_highlighted_label": {},
+                                    "is_followed_by": false,
+                                    "is_following": false,
+                                    "legacy": {
+                                      "notifications": false
+                                    },
+                                    "location": {
+                                      "location": "San Francisco, CA"
+                                    },
+                                    "parody_commentary_fan_label": "None",
+                                    "pinned_items": {
+                                      "tweet_ids_str": [
+                                        "2131080972959723836"
+                                      ]
+                                    },
+                                    "privacy": {
+                                      "protected": false
+                                    },
+                                    "professional": {
+                                      "id": "UHJvZmVzc2lvbmFsOjE1MDY5MTQzNzA3MzQ4ODY5MTM=",
+                                      "rest_id": "1506914370734886913"
+                                    },
+                                    "profile_bio": {
+                                      "description": "cofounder @longhorizonx • developer marketing & growth • ex - cline, mem0 (YC S24) • iit guwahati • youtube (84k+ subs)",
+                                      "entities": {
+                                        "description": {
+                                          "user_mentions": [
+                                            {
+                                              "indices": [
+                                                10,
+                                                23
+                                              ],
+                                              "is_unmentioned": false,
+                                              "screen_name": "longhorizonx"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "profile_image_shape": "Circle",
+                                    "relationship_counts": {
+                                      "followers": 7002,
+                                      "following": 1258
+                                    },
+                                    "relationship_perspectives": {
+                                      "blocked_by": false,
+                                      "blocking": false,
+                                      "dm_blocked_by": false,
+                                      "dm_blocking": false,
+                                      "followed_by": false,
+                                      "following": false,
+                                      "muting": false
+                                    },
+                                    "rest_id": "1370615700637716482",
+                                    "super_follow_eligible": false,
+                                    "super_followed_by": false,
+                                    "super_following": false,
+                                    "tweet_counts": {
+                                      "tweets": 3428
+                                    },
+                                    "verification": {
+                                      "is_blue_verified": true
+                                    }
+                                  }
+                                }
+                              },
+                              "counts": {
+                                "bookmark_count": 26,
+                                "favorite_count": 135,
+                                "quote_count": 2,
+                                "reply_count": 32,
+                                "retweet_count": 9
+                              },
+                              "details": {
+                                "cashtag_entities": [],
+                                "created_at_ms": 1796924272000,
+                                "display_text_range": [
+                                  0,
+                                  277
+                                ],
+                                "full_text": "A little life update :)\n\nI’m joining @LongHorizonX as a cofounder!\n\nA lot of you would have seen my posts over the last couple of weeks, so here’s a bit about me:\n\n- I grew up in a small town in India\n\n- Started my entrepreneurial journey by building Swift Anytime - an ios dev https://t.co/SHc3fx13Uj",
+                                "hashtag_entities": [],
+                                "smarttags": []
+                              },
+                              "edit_control": {
+                                "__typename": "EditControlInitial",
+                                "edit_tweet_ids": [
+                                  "2131080972959723836"
+                                ],
+                                "editable_until_msecs": "1796927872000",
+                                "edits_remaining": "5",
+                                "is_edit_eligible": true
+                              },
+                              "grok_analysis_button": true,
+                              "grok_annotations": {
+                                "is_image_editable_by_grok": true
+                              },
+                              "grok_translated_post_with_availability": {
+                                "__typename": "ApiGrokTranslateResponse",
+                                "is_available": false
+                              },
+                              "id": "VHdlZXQ6MjEzMTA4MDk3Mjk1OTcyMzgzNg==",
+                              "is_translatable": false,
+                              "legacy": {
+                                "conversation_id_str": "2131080972959723836",
+                                "entities": {
+                                  "media": [
+                                    {
+                                      "expanded_url": "https://x.com/GargEtisha/status/2131080972959723836/video/1"
+                                    }
+                                  ]
+                                },
+                                "lang": "en",
+                                "possibly_sensitive": false
+                              },
+                              "media_entities2": [
+                                {
+                                  "__typename": "ApiMediaEntity",
+                                  "additional_media_info": {
+                                    "monetizable": false
+                                  },
+                                  "allow_download_status": {
+                                    "allow_download": true
+                                  },
+                                  "expanded_url": "https://x.com/GargEtisha/status/2131080972959723836/video/1",
+                                  "ext_media_availability": {
+                                    "status": "Available"
+                                  },
+                                  "ext_playlists": [],
+                                  "id_str": "2131080907906023424",
+                                  "indices": [
+                                    278,
+                                    301
+                                  ],
+                                  "media_url_https": "https://pbs.twimg.com/amplify_video_thumb/2131080907906023424/img/7h1rB4VStD2by-V2.jpg",
+                                  "original_info": {
+                                    "height": 1080,
+                                    "width": 1920
+                                  },
+                                  "type": "video",
+                                  "video_info": {
+                                    "duration_millis": 58000,
+                                    "variants": [
+                                      {
+                                        "content_type": "application/x-mpegURL",
+                                        "url": "https://video.twimg.com/amplify_video/2131080907906023424/pl/qgvSshEu3bnUUs1w.m3u8?tag=29&v=45b"
+                                      },
+                                      {
+                                        "bitrate": 256000,
+                                        "content_type": "video/mp4",
+                                        "url": "https://video.twimg.com/amplify_video/2131080907906023424/vid/avc1/480x270/hhPUt-sodlUdA2CJ.mp4?tag=29"
+                                      },
+                                      {
+                                        "bitrate": 832000,
+                                        "content_type": "video/mp4",
+                                        "url": "https://video.twimg.com/amplify_video/2131080907906023424/vid/avc1/640x360/9bFIOD5g3TIXBMcd.mp4?tag=29"
+                                      },
+                                      {
+                                        "bitrate": 2176000,
+                                        "content_type": "video/mp4",
+                                        "url": "https://video.twimg.com/amplify_video/2131080907906023424/vid/avc1/1280x720/jaIz2PBmLEcsWMT7.mp4?tag=29"
+                                      },
+                                      {
+                                        "bitrate": 10368000,
+                                        "content_type": "video/mp4",
+                                        "url": "https://video.twimg.com/amplify_video/2131080907906023424/vid/avc1/1920x1080/AwpaPZBVHS7LY3V_.mp4?tag=29"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ],
+                              "mention_entities": [
+                                {
+                                  "id_str": "2087198049626112000",
+                                  "indices": [
+                                    37,
+                                    50
+                                  ],
+                                  "screen_name": "LongHorizonX"
+                                }
+                              ],
+                              "note_tweet": {
+                                "is_expandable": true,
+                                "note_tweet_results": {
+                                  "id": "Tm90ZVR3ZWV0UmVzdWx0czoyMTMxMDgwOTcyODUwNTc3NDA4",
+                                  "result": {
+                                    "__typename": "NoteTweet",
+                                    "entity_set": {
+                                      "hashtags": [],
+                                      "smarttags": [],
+                                      "symbols": [],
+                                      "timestamps": [],
+                                      "urls": [],
+                                      "user_mentions": [
+                                        {
+                                          "id_str": "2087198049626112000",
+                                          "indices": [
+                                            37,
+                                            50
+                                          ],
+                                          "screen_name": "LongHorizonX"
+                                        }
+                                      ]
+                                    },
+                                    "id": "Tm90ZVR3ZWV0OjIxMzEwODA5NzI4NTA1Nzc0MDg=",
+                                    "text": "A little life update :)\n\nI’m joining @LongHorizonX as a cofounder!\n\nA lot of you would have seen my posts over the last couple of weeks, so here’s a bit about me:\n\n- I grew up in a small town in India\n\n- Started my entrepreneurial journey by building Swift Anytime - an ios dev community and grew it to 20k global devs\n\n- somehow found my way into devrel and marketing because of my love for tech and content\n\n- spent 6 years working with some incredible startups \n\n- built a YouTube channel with 84k+ subscribers and a community of 100K+ across platforms \n\nAnd now, I’m starting a new chapter building Long Horizon Media\n\nSame passion for helping tech companies grow, just a bigger vision and a lot more to build."
+                                  }
+                                }
+                              },
+                              "perspective": {
+                                "favorited": false,
+                                "retweeted": false
+                              },
+                              "quick_promote_eligibility": {
+                                "eligibility": "IneligibleTweet"
+                              },
+                              "rest_id": "2131080972959723836",
+                              "unmention_data": {
+                                "id": "VW5tZW50aW9uczoKAAEdkx7anNuxPA8AAgoAAAABHPc3kVPaQAAA"
+                              },
+                              "url_entities": [],
+                              "views": {
+                                "count": "6258"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "entry_id": "tweetdetailrelatedtweets-2131096604669333784",
+                "sort_index": "2131292419117809614"
+              }
+            ]
+          },
+          {
+            "__typename": "TimelineTerminateTimeline",
+            "direction": "Top"
+          }
+        ]
+      },
+      "tweet_result_by_rest_id": {
+        "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzY5Mjk0MDMxMDk0NDk=",
+        "rest_id": "2131076929403109449",
+        "result": {
+          "__typename": "Tweet",
+          "core": {
+            "user_results": {
+              "id": "VXNlclJlc3VsdHM6ODgzNDc2MDkyODMyNjgxOTg0",
+              "result": {
+                "__typename": "User",
+                "avatar": {
+                  "image_url": "https://pbs.twimg.com/profile_images/2094455453724119040/vzpgo4Pp_normal.jpg"
+                },
+                "core": {
+                  "name": "ETHGlobal",
+                  "screen_name": "ETHGlobal"
+                },
+                "id": "VXNlcjo4ODM0NzYwOTI4MzI2ODE5ODQ=",
+                "location": {
+                  "location": "Decentralized"
+                },
+                "profile_bio": {
+                  "description": "We help builders bring the vision of Ethereum to life. \nHosting @ETHConf in NYC, June 14-16, 2027.",
+                  "entities": {
+                    "description": {
+                      "user_mentions": [
+                        {
+                          "indices": [
+                            64,
+                            72
+                          ],
+                          "is_unmentioned": false,
+                          "screen_name": "ETHConf"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "rest_id": "883476092832681984",
+                "verification": {
+                  "is_blue_verified": true,
+                  "verified_type": "Business"
+                }
+              }
+            }
+          },
+          "counts": {
+            "favorite_count": 77,
+            "quote_count": 3,
+            "reply_count": 7,
+            "retweet_count": 7
+          },
+          "details": {
+            "created_at_ms": 1796923308000,
+            "full_text": "900 hackers. 595 projects. 7 standouts. 🦾\n\nMeet your Agentic Markets finalists:\n\n🤖 Pinsbot\n🥷 https://t.co/ssLgNAhAgv\n🛡️ Insurable\n🔥 AgentFlare\n🚈 NanoFetch\n👽 0xGeez\n💰 onchAIn\n\nCongrats to these standout teams! Learn more about each below ↓ https://t.co/GvWQzkUU0C",
+            "hashtag_entities": [],
+            "smarttags": []
+          },
+          "edit_control": {
+            "__typename": "EditControlInitial",
+            "edit_tweet_ids": [
+              "2131076929403109449"
+            ]
+          },
+          "id": "VHdlZXQ6MjEzMTA3NjkyOTQwMzEwOTQ0OQ==",
+          "legacy": {
+            "possibly_sensitive": false
+          },
+          "media_entities2": [
+            {
+              "indices": [
+                239,
+                262
+              ],
+              "media_url_https": "https://pbs.twimg.com/media/HZMbH9cbkAEJvWP.jpg",
+              "original_info": {
+                "height": 1350,
+                "width": 1080
+              },
+              "type": "photo"
+            },
+            {
+              "indices": [
+                239,
+                262
+              ],
+              "media_url_https": "https://pbs.twimg.com/media/HZMbIIobUAA67-p.jpg",
+              "original_info": {
+                "height": 1350,
+                "width": 1080
+              },
+              "type": "photo"
+            },
+            {
+              "indices": [
+                239,
+                262
+              ],
+              "media_url_https": "https://pbs.twimg.com/media/HZMbITbbsAAOTWa.jpg",
+              "original_info": {
+                "height": 1350,
+                "width": 1080
+              },
+              "type": "photo"
+            },
+            {
+              "indices": [
+                239,
+                262
+              ],
+              "media_url_https": "https://pbs.twimg.com/media/HZMbId5awAEC-Ua.png",
+              "original_info": {
+                "height": 1350,
+                "width": 1080
+              },
+              "type": "photo"
+            },
+            {
+              "indices": [
+                239,
+                262
+              ],
+              "media_url_https": "https://pbs.twimg.com/media/HZMbIoubAAAX2xd.png",
+              "original_info": {
+                "height": 1350,
+                "width": 1080
+              },
+              "type": "photo"
+            },
+            {
+              "indices": [
+                239,
+                262
+              ],
+              "media_url_https": "https://pbs.twimg.com/media/HZMbIy0aAAESLmA.jpg",
+              "original_info": {
+                "height": 1350,
+                "width": 1080
+              },
+              "type": "photo"
+            },
+            {
+              "indices": [
+                239,
+                262
+              ],
+              "media_url_https": "https://pbs.twimg.com/media/HZMbI8Va8AAhqmh.jpg",
+              "original_info": {
+                "height": 1350,
+                "width": 1080
+              },
+              "type": "photo"
+            },
+            {
+              "indices": [
+                239,
+                262
+              ],
+              "media_url_https": "https://pbs.twimg.com/media/HZMbJGYaAAEZICs.png",
+              "original_info": {
+                "height": 1350,
+                "width": 1080
+              },
+              "type": "photo"
+            },
+            {
+              "indices": [
+                239,
+                262
+              ],
+              "media_url_https": "https://pbs.twimg.com/media/HZMbJQvawAAGufD.png",
+              "original_info": {
+                "height": 1350,
+                "width": 1080
+              },
+              "type": "photo"
+            },
+            {
+              "indices": [
+                239,
+                262
+              ],
+              "media_url_https": "https://pbs.twimg.com/amplify_video_thumb/2131076897950044161/img/Xc4f_4QvTND6YVV1.jpg",
+              "original_info": {
+                "height": 1350,
+                "width": 1080
+              },
+              "type": "video"
+            }
+          ],
+          "rest_id": "2131076929403109449",
+          "url_entities": [
+            {
+              "display_url": "trenches.sh",
+              "expanded_url": "https://trenches.sh",
+              "indices": [
+                93,
+                116
+              ],
+              "url": "https://t.co/ssLgNAhAgv"
+            }
+          ],
+          "views": {
+            "count": "4542"
+          }
+        }
+      }
+    }
+  }
+}

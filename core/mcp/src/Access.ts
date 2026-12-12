@@ -24,6 +24,7 @@ import { clients, invocations, sessions } from "./Schema.ts"
 export class Current extends Context.Service<Current, {
   readonly id: string
   readonly app: string
+  readonly native: "read" | "write" | null
   readonly principal: Principal
   readonly prompts: boolean
   readonly resources: boolean
@@ -150,6 +151,7 @@ export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
         const identity = Current.of({
           id: client.id,
           app: client.app,
+          native: client.native,
           resources: client.resources,
           prompts: client.prompts,
           principal: { owner: client.owner, apps: [client.app], fresh: false, trace },

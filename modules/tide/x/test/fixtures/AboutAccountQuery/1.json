@@ -1,0 +1,53 @@
+{
+  "variables": {
+    "screenName": "namera_ai"
+  },
+  "body": {
+    "data": {
+      "user_result_by_screen_name": {
+        "id": "VXNlclJlc3VsdHM6MjAzMzIzNjg1OTE3OTE1OTU1Mg==",
+        "result": {
+          "__typename": "User",
+          "about_profile": {
+            "account_based_in": "France",
+            "created_country_accurate": true,
+            "learn_more_url": "https://help.twitter.com/managing-your-account/about-twitter-verified-accounts",
+            "location_accurate": true,
+            "source": "Serbia App Store",
+            "username_changes": {
+              "count": "1",
+              "last_changed_at_msec": "1773596441305"
+            }
+          },
+          "affiliates_highlighted_label": {},
+          "avatar": {
+            "image_url": "https://pbs.twimg.com/profile_images/2130525821941194752/_RB3UYEy_normal.jpg"
+          },
+          "core": {
+            "created_at": "Sun Mar 15 17:40:28 +0000 2026",
+            "name": "Namera",
+            "screen_name": "namera_ai"
+          },
+          "id": "VXNlcjoyMDMzMjM2ODU5MTc5MTU5NTUy",
+          "identity_profile_labels_highlighted_label": {},
+          "is_blue_verified": true,
+          "privacy": {
+            "protected": false
+          },
+          "profile_image_shape": "Circle",
+          "rest_id": "2033236859179159552",
+          "verification": {
+            "verified": false
+          },
+          "verification_info": {
+            "id": "VXNlclZlcmlmaWNhdGlvbkluZm86MjAzMzIzNjg1OTE3OTE1OTU1Mg==",
+            "is_identity_verified": false,
+            "reason": {
+              "verified_since_msec": "1775753498039"
+            }
+          }
+        }
+      }
+    }
+  }
+}

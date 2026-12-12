@@ -1,0 +1,448 @@
+{
+  "variables": {},
+  "body": {
+    "data": {
+      "explore_sidebar": {
+        "timeline": {
+          "instructions": [
+            {
+              "type": "TimelineClearCache"
+            },
+            {
+              "direction": "Bottom",
+              "type": "TimelineTerminateTimeline"
+            },
+            {
+              "entries": [
+                {
+                  "content": {
+                    "__typename": "TimelineTimelineModule",
+                    "clientEventInfo": {
+                      "component": "unified_events"
+                    },
+                    "displayType": "Vertical",
+                    "entryType": "TimelineTimelineModule",
+                    "footer": {
+                      "displayType": "Classic",
+                      "landingUrl": {
+                        "url": "https://twitter.com/explore/tabs/for-you",
+                        "urlType": "ExternalUrl"
+                      },
+                      "text": "Show more"
+                    },
+                    "header": {
+                      "displayType": "Classic",
+                      "text": "What’s happening"
+                    },
+                    "items": [
+                      {
+                        "entryId": "trend-2130561255990099968-trend-120543",
+                        "item": {
+                          "clientEventInfo": {
+                            "component": "unified_events",
+                            "details": {
+                              "timelinesDetails": {
+                                "controllerData": "DAACDAAQDAABCgABS/8H+tJwUv8KAAIAAAGiWaW1ywAAAAA="
+                              }
+                            },
+                            "element": "promoted_trend"
+                          },
+                          "feedbackInfo": {
+                            "clientEventInfo": {
+                              "action": "click",
+                              "component": "trends",
+                              "element": "feedback"
+                            },
+                            "feedbackKeys": [
+                              "-1336659320",
+                              "1628041751",
+                              "15718569",
+                              "-619311538",
+                              "-1457103155",
+                              "2103484841",
+                              "-926942163"
+                            ],
+                            "feedbackMetadata": "DwABCwAAAAEAAAAMWEVWOWVTVElMVVhFCAAGAAAAAgA="
+                          },
+                          "itemContent": {
+                            "__typename": "TimelineTrend",
+                            "description": "Style makes a statement",
+                            "itemType": "TimelineTrend",
+                            "name": "XEV9eSTILUXE",
+                            "promoted_metadata": {
+                              "advertiser_results": {
+                                "result": {
+                                  "__typename": "User",
+                                  "action_counts": {
+                                    "favorites_count": 122
+                                  },
+                                  "affiliates_highlighted_label": {},
+                                  "avatar": {
+                                    "image_url": "https://pbs.twimg.com/profile_images/1853298634911301632/YkggJKjG_normal.jpg"
+                                  },
+                                  "banner": {
+                                    "image_url": "https://pbs.twimg.com/profile_banners/1491820092677832706/1786794622"
+                                  },
+                                  "core": {
+                                    "created_at": "Thu Feb 10 17:03:36 +0000 2022",
+                                    "name": "Mahindra Electric Origin SUVs",
+                                    "screen_name": "mahindraesuvs"
+                                  },
+                                  "follow_request_sent": false,
+                                  "has_graduated_access": true,
+                                  "id": "VXNlcjoxNDkxODIwMDkyNjc3ODMyNzA2",
+                                  "is_blue_verified": true,
+                                  "location": {
+                                    "location": ""
+                                  },
+                                  "media_permissions": {
+                                    "can_media_tag": true
+                                  },
+                                  "notifications_settings": {
+                                    "notifications_enabled": false
+                                  },
+                                  "parody_commentary_fan_label": "None",
+                                  "pinned_items": {},
+                                  "possibly_sensitive": false,
+                                  "privacy": {
+                                    "protected": false
+                                  },
+                                  "professional": {
+                                    "category": [
+                                      {
+                                        "icon_name": "IconBriefcaseStroke",
+                                        "id": 53,
+                                        "name": "Automotive"
+                                      }
+                                    ],
+                                    "professional_type": "Business",
+                                    "rest_id": "2032685715499491623"
+                                  },
+                                  "profile_bio": {
+                                    "description": "Step into the world of Mahindra eSUVs. Official X handle.",
+                                    "entities": {
+                                      "description": {},
+                                      "url": {
+                                        "urls": [
+                                          {
+                                            "display_url": "mahindraelectricsuv.com/esuv/xev-9e/ci…",
+                                            "expanded_url": "https://www.mahindraelectricsuv.com/esuv/xev-9e/cineluxe.html",
+                                            "indices": [
+                                              0,
+                                              23
+                                            ],
+                                            "url": "https://t.co/llWlrcMD0P"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "profile_description_language": "en",
+                                  "profile_image_shape": "Circle",
+                                  "profile_metadata": {
+                                    "profile_interstitial_type": ""
+                                  },
+                                  "profile_translation": {
+                                    "translator_type": "none"
+                                  },
+                                  "relationship_counts": {
+                                    "followers": 27989,
+                                    "following": 3
+                                  },
+                                  "relationship_perspectives": {
+                                    "blocked_by": false,
+                                    "blocking": false,
+                                    "followed_by": false,
+                                    "following": false,
+                                    "live_following": false,
+                                    "muting": false
+                                  },
+                                  "rest_id": "1491820092677832706",
+                                  "super_follow_eligible": false,
+                                  "super_followed_by": false,
+                                  "super_following": false,
+                                  "tweet_counts": {
+                                    "media_tweets": 725,
+                                    "tweets": 1288
+                                  },
+                                  "verification": {
+                                    "verified": false
+                                  },
+                                  "verified_phone_status": false,
+                                  "website": {
+                                    "url": "https://t.co/llWlrcMD0P"
+                                  }
+                                }
+                              },
+                              "disclosureType": "NoDisclosure",
+                              "impressionId": "2cd2df78c48653e7",
+                              "impressionString": "2cd2df78c48653e7",
+                              "promotedTrend": {
+                                "rest_id": "120543"
+                              },
+                              "promotedTrendDescription": "Style makes a statement",
+                              "promotedTrendName": "XEV9eSTILUXE",
+                              "promotedTrendQueryTerm": "XEV9eSTILUXE"
+                            },
+                            "trend_metadata": {
+                              "meta_description": "Promoted by Mahindra Electric Origin SUVs",
+                              "url": {
+                                "url": "twitter://search/?query=XEV9eSTILUXE&src=promoted_trend_click&pc=true&vertical=trends",
+                                "urlType": "DeepLink",
+                                "urtEndpointOptions": {
+                                  "requestParams": [
+                                    {
+                                      "key": "cd",
+                                      "value": "HBgMWEVWOWVTVElMVVhFAAA="
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "trend_url": {
+                              "url": "twitter://search/?query=XEV9eSTILUXE&src=promoted_trend_click&pc=true&vertical=trends",
+                              "urlType": "DeepLink",
+                              "urtEndpointOptions": {
+                                "requestParams": [
+                                  {
+                                    "key": "cd",
+                                    "value": "HBgMWEVWOWVTVElMVVhFAAA="
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entryId": "trend-2130561255990099968-trend-#CycloneKaani",
+                        "item": {
+                          "clientEventInfo": {
+                            "component": "unified_events",
+                            "details": {
+                              "timelinesDetails": {
+                                "controllerData": "DAACDAAQDAABCgABS/8H+tJwUv8KAAIAAAGiWaW2BgAAAAA="
+                              }
+                            },
+                            "element": "trend"
+                          },
+                          "feedbackInfo": {
+                            "clientEventInfo": {
+                              "action": "click",
+                              "component": "trends",
+                              "element": "feedback"
+                            },
+                            "feedbackKeys": [
+                              "-1336659320",
+                              "1628041751",
+                              "15718569",
+                              "-619311538",
+                              "-1457103155",
+                              "2103484841"
+                            ],
+                            "feedbackMetadata": "DwABCwAAAAEAAAANI0N5Y2xvbmVLYWFuaQoAA7hQwb/TjzDgBgAEAAEIAAYAAAACAA=="
+                          },
+                          "itemContent": {
+                            "__typename": "TimelineTrend",
+                            "itemType": "TimelineTrend",
+                            "name": "#CycloneKaani",
+                            "trend_metadata": {
+                              "domain_context": "Trending in India",
+                              "url": {
+                                "url": "twitter://search/?query=%23CycloneKaani&src=trend_click&pc=true&vertical=trends",
+                                "urlType": "DeepLink",
+                                "urtEndpointOptions": {
+                                  "requestParams": [
+                                    {
+                                      "key": "cd",
+                                      "value": "HBgNI0N5Y2xvbmVLYWFuaQAA"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "trend_url": {
+                              "url": "twitter://search/?query=%23CycloneKaani&src=trend_click&pc=true&vertical=trends",
+                              "urlType": "DeepLink",
+                              "urtEndpointOptions": {
+                                "requestParams": [
+                                  {
+                                    "key": "cd",
+                                    "value": "HBgNI0N5Y2xvbmVLYWFuaQAA"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "entryId": "trend-2130561255990099968-trend-Cameron Green",
+                        "item": {
+                          "clientEventInfo": {
+                            "component": "unified_events",
+                            "details": {
+                              "timelinesDetails": {
+                                "controllerData": "DAACDAAQDAABCgABS/8H+tJwUv8KAAIAAAGiWaW2BgAAAAA="
+                              }
+                            },
+                            "element": "trend"
+                          },
+                          "feedbackInfo": {
+                            "clientEventInfo": {
+                              "action": "click",
+                              "component": "trends",
+                              "element": "feedback"
+                            },
+                            "feedbackKeys": [
+                              "-1336659320",
+                              "1628041751",
+                              "15718569",
+                              "-619311538",
+                              "-1457103155",
+                              "2103484841"
+                            ],
+                            "feedbackMetadata": "DwABCwAAAAEAAAANQ2FtZXJvbiBHcmVlbgoAA7hQwb/TjzDgBgAEAAIIAAYAAAACAA=="
+                          },
+                          "itemContent": {
+                            "__typename": "TimelineTrend",
+                            "itemType": "TimelineTrend",
+                            "name": "Cameron Green",
+                            "trend_metadata": {
+                              "domain_context": "Sports · Trending",
+                              "url": {
+                                "url": "twitter://search/?query=%22Cameron+Green%22&src=trend_click&pc=true&vertical=trends",
+                                "urlType": "DeepLink",
+                                "urtEndpointOptions": {
+                                  "requestParams": [
+                                    {
+                                      "key": "cd",
+                                      "value": "HBgNQ2FtZXJvbiBHcmVlbgAA"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "trend_url": {
+                              "url": "twitter://search/?query=%22Cameron+Green%22&src=trend_click&pc=true&vertical=trends",
+                              "urlType": "DeepLink",
+                              "urtEndpointOptions": {
+                                "requestParams": [
+                                  {
+                                    "key": "cd",
+                                    "value": "HBgNQ2FtZXJvbiBHcmVlbgAA"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "entryId": "trend-2130561255990099968",
+                  "sortIndex": "2130561255990099968"
+                },
+                {
+                  "content": {
+                    "__typename": "TimelineTimelineCursor",
+                    "cursorType": "Top",
+                    "entryType": "TimelineTimelineCursor",
+                    "value": "DAAJAAA"
+                  },
+                  "entryId": "cursor-top-2130561255990099969",
+                  "sortIndex": "2130561255990099969"
+                }
+              ],
+              "type": "TimelineAddEntries"
+            }
+          ],
+          "responseObjects": {
+            "feedbackActions": [
+              {
+                "key": "-619311538",
+                "value": {
+                  "confirmation": "Thanks. Refresh this page to update these trends.",
+                  "confirmationDisplayType": "Inline",
+                  "feedbackType": "SeeFewer",
+                  "feedbackUrl": "/2/guide/insert_feedback/trend_not_interested_in_this_feedback_key.json",
+                  "hasUndoAction": false,
+                  "prompt": "Not interested in this"
+                }
+              },
+              {
+                "key": "15718569",
+                "value": {
+                  "confirmation": "Thanks. Refresh this page to update these trends.",
+                  "confirmationDisplayType": "Inline",
+                  "feedbackType": "SeeFewer",
+                  "feedbackUrl": "/2/guide/insert_feedback/trend_abusive_feedback_key.json",
+                  "hasUndoAction": false,
+                  "prompt": "This trend is abusive or harmful"
+                }
+              },
+              {
+                "key": "-1457103155",
+                "value": {
+                  "confirmation": "Thanks. Refresh this page to update these trends.",
+                  "confirmationDisplayType": "Inline",
+                  "feedbackType": "SeeFewer",
+                  "feedbackUrl": "/2/guide/insert_feedback/trend_duplicate_feedback_key.json",
+                  "hasUndoAction": false,
+                  "prompt": "This trend is a duplicate"
+                }
+              },
+              {
+                "key": "-1336659320",
+                "value": {
+                  "confirmation": "Thanks. Refresh this page to update these trends.",
+                  "confirmationDisplayType": "BottomSheet",
+                  "feedbackType": "SeeFewer",
+                  "feedbackUrl": "/2/guide/insert_feedback/trend_irrelevant_content_feedback_key.json",
+                  "hasUndoAction": false,
+                  "prompt": "The associated content is not relevant"
+                }
+              },
+              {
+                "key": "1628041751",
+                "value": {
+                  "confirmation": "Thanks. Refresh this page to update these trends.",
+                  "confirmationDisplayType": "Inline",
+                  "feedbackType": "SeeFewer",
+                  "feedbackUrl": "/2/guide/insert_feedback/trend_spam_feedback_key.json",
+                  "hasUndoAction": false,
+                  "prompt": "This trend is spam"
+                }
+              },
+              {
+                "key": "2103484841",
+                "value": {
+                  "confirmation": "Thanks. Refresh this page to update these trends.",
+                  "confirmationDisplayType": "BottomSheet",
+                  "feedbackType": "SeeFewer",
+                  "feedbackUrl": "/2/guide/insert_feedback/trend_abusive_or_harmful_feedback_key.json",
+                  "hasUndoAction": false,
+                  "prompt": "This trend is harmful or spammy"
+                }
+              },
+              {
+                "key": "-926942163",
+                "value": {
+                  "clientEventInfo": {
+                    "action": "click",
+                    "element": "promoted_trend_feedback"
+                  },
+                  "confirmation": "Thanks. Refresh this page to update these trends.",
+                  "confirmationDisplayType": "BottomSheet",
+                  "feedbackType": "Dismiss",
+                  "hasUndoAction": false,
+                  "prompt": "Don't want to see this ad"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

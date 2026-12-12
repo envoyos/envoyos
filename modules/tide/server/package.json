@@ -1,0 +1,36 @@
+{
+  "name": "@envoyos/tide-server",
+  "version": "0.0.1",
+  "private": true,
+  "description": "tide API server.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    "./*": {
+      "envoyos-source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "@effect/ai-anthropic": "4.2.1",
+    "@effect/chat-telegram": "4.2.1",
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-pg": "catalog:",
+    "@envoyos/ai": "workspace:*",
+    "@envoyos/database": "workspace:*",
+    "@envoyos/identity": "workspace:*",
+    "@envoyos/integrations": "workspace:*",
+    "@envoyos/protocol": "workspace:*",
+    "@envoyos/storage": "workspace:*",
+    "@envoyos/tide-domain": "workspace:*",
+    "@envoyos/tide-x": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "typeid-js": "1.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}

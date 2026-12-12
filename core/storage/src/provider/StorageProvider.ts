@@ -1,3 +1,4 @@
+import { productObjects } from "./ProductObjects.ts"
 /**
  * Object operations and short-lived transfer URLs across configured storage locations.
  *
@@ -224,6 +225,7 @@ const make = Effect.gen(function*() {
   })
 
   return {
+    product: (app: string) => productObjects(resolve, entries[0]?.id ?? "primary", app),
     primary: entries[0]?.id ?? "primary",
     isolatedBucket: (id: string) => {
       const selected = entries.find((entry) => entry.id === id)

@@ -1,0 +1,298 @@
+{
+  "__isTweetResult": "Tweet",
+  "__typename": "Tweet",
+  "cashtag_attachments": [],
+  "core": {
+    "user_results": {
+      "id": "VXNlclJlc3VsdHM6MTAyOTIzMDY0MzUxMzY3OTg3Mg==",
+      "rest_id": "1029230643513679872",
+      "result": {
+        "__typename": "User",
+        "avatar": {
+          "image_url": "https://pbs.twimg.com/profile_images/1463738500591894529/eQbV2qir_normal.jpg"
+        },
+        "core": {
+          "name": "Dev",
+          "screen_name": "zkDragon"
+        },
+        "id": "VXNlcjoxMDI5MjMwNjQzNTEzNjc5ODcy",
+        "identity_profile_labels_highlighted_label": {},
+        "location": {
+          "location": ""
+        },
+        "parody_commentary_fan_label": "None",
+        "privacy": {
+          "protected": false
+        },
+        "profile_bio": {
+          "description": "Building for a free world.\n\nMaking @zcash win, with @valargroup\n\nFounder of @osmosiszone",
+          "entities": {
+            "description": {
+              "user_mentions": [
+                {
+                  "indices": [
+                    35,
+                    41
+                  ],
+                  "is_unmentioned": false,
+                  "screen_name": "zcash"
+                },
+                {
+                  "indices": [
+                    52,
+                    63
+                  ],
+                  "is_unmentioned": false,
+                  "screen_name": "valargroup"
+                },
+                {
+                  "indices": [
+                    76,
+                    88
+                  ],
+                  "is_unmentioned": false,
+                  "screen_name": "osmosiszone"
+                }
+              ]
+            }
+          }
+        },
+        "profile_image_shape": "Circle",
+        "relationship_counts": {
+          "followers": 15660,
+          "following": 1672
+        },
+        "relationship_perspectives": {
+          "followed_by": false,
+          "following": false
+        },
+        "rest_id": "1029230643513679872",
+        "super_follow_eligible": false,
+        "super_followed_by": false,
+        "super_following": false,
+        "tweet_counts": {
+          "tweets": 11072
+        },
+        "verification": {
+          "is_blue_verified": true
+        }
+      }
+    }
+  },
+  "counts": {
+    "favorite_count": 71,
+    "quote_count": 5,
+    "reply_count": 7,
+    "retweet_count": 14
+  },
+  "details": {
+    "cashtag_entities": [],
+    "created_at_ms": 1796970028000,
+    "display_text_range": [
+      0,
+      234
+    ],
+    "full_text": "The official Zcash testnet has officially updated for NU8!\n\nUse the latest @ZakuraZcash node, v1.9.3, to get synced and test it out all out!\n\nMainnet upgrades next week officially solving the ECDLP fear for all transparent user funds. https://t.co/CeycwBRKca",
+    "hashtag_entities": [],
+    "smarttags": []
+  },
+  "edit_control": {
+    "__typename": "EditControlEdit",
+    "edit_control_initial": {
+      "edit_tweet_ids": [
+        "2131272053475209359",
+        "2131272890414678199"
+      ]
+    }
+  },
+  "grok_annotations": {
+    "is_image_editable_by_grok": false
+  },
+  "grok_translated_post_with_availability": {
+    "__typename": "ApiGrokTranslateResponse",
+    "is_available": false
+  },
+  "id": "VHdlZXQ6MjEzMTI3Mjg5MDQxNDY3ODE5OQ==",
+  "legacy": {
+    "entities": {
+      "media": [
+        {
+          "expanded_url": "https://x.com/zkDragon/status/2131272890414678199/photo/1"
+        }
+      ]
+    },
+    "lang": "en",
+    "possibly_sensitive": false
+  },
+  "media_entities2": [
+    {
+      "__typename": "ApiMediaEntity",
+      "allow_download_status": {
+        "allow_download": true
+      },
+      "expanded_url": "https://x.com/zkDragon/status/2131272890414678199/photo/1",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "ext_playlists": [],
+      "id_str": "2131272881795399680",
+      "indices": [
+        235,
+        258
+      ],
+      "media_url_https": "https://pbs.twimg.com/media/HZPNZN7WgAA9B0J.jpg",
+      "original_info": {
+        "height": 836,
+        "width": 2048
+      },
+      "type": "photo"
+    }
+  ],
+  "mention_entities": [
+    {
+      "id_str": "2069829843517403136",
+      "indices": [
+        75,
+        87
+      ],
+      "screen_name": "ZakuraZcash"
+    }
+  ],
+  "nested_quoted_tweet_results": {
+    "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzMxNDIyMDI0NjY3OTk=",
+    "rest_id": "2131073142202466799",
+    "result": {
+      "__typename": "Tweet",
+      "core": {
+        "user_results": {
+          "id": "VXNlclJlc3VsdHM6MTAyOTIzMDY0MzUxMzY3OTg3Mg==",
+          "result": {
+            "__typename": "User",
+            "avatar": {
+              "image_url": "https://pbs.twimg.com/profile_images/1463738500591894529/eQbV2qir_normal.jpg"
+            },
+            "core": {
+              "name": "Dev",
+              "screen_name": "zkDragon"
+            },
+            "id": "VXNlcjoxMDI5MjMwNjQzNTEzNjc5ODcy",
+            "identity_profile_labels_highlighted_label": {},
+            "privacy": {
+              "protected": false
+            },
+            "profile_image_shape": "Circle",
+            "relationship_perspectives": {
+              "followed_by": false,
+              "following": false
+            },
+            "rest_id": "1029230643513679872",
+            "super_follow_eligible": false,
+            "super_followed_by": false,
+            "super_following": false,
+            "verification": {
+              "is_blue_verified": true
+            }
+          }
+        }
+      },
+      "counts": {
+        "favorite_count": 192,
+        "quote_count": 8,
+        "reply_count": 10,
+        "retweet_count": 21
+      },
+      "details": {
+        "cashtag_entities": [],
+        "created_at_ms": 1796922405000,
+        "display_text_range": [
+          0,
+          116
+        ],
+        "full_text": "Zcash official testnet upgrade has been locked in, for tomorrow!\n\nOfficial Testnet upgrade Height for NU8: 4,726,000",
+        "hashtag_entities": [],
+        "smarttags": []
+      },
+      "edit_control": {
+        "__typename": "EditControlInitial",
+        "edit_tweet_ids": [
+          "2131073142202466799"
+        ]
+      },
+      "grok_translated_post_with_availability": {
+        "__typename": "ApiGrokTranslateResponse",
+        "is_available": false
+      },
+      "id": "VHdlZXQ6MjEzMTA3MzE0MjIwMjQ2Njc5OQ==",
+      "legacy": {
+        "entities": {},
+        "lang": "en"
+      },
+      "media_entities2": [],
+      "mention_entities": [],
+      "quoted_tweet_results": {
+        "id": "VHdlZXRSZXN1bHRzOjIxMzA5MDU1ODIyNjE3Mzk2MjM=",
+        "rest_id": "2130905582261739623",
+        "result": {
+          "__typename": "Tweet",
+          "core": {
+            "user_results": {
+              "id": "VXNlclJlc3VsdHM6MTAyOTIzMDY0MzUxMzY3OTg3Mg==",
+              "result": {
+                "__typename": "User",
+                "id": "VXNlcjoxMDI5MjMwNjQzNTEzNjc5ODcy",
+                "rest_id": "1029230643513679872"
+              }
+            }
+          },
+          "id": "VHdlZXQ6MjEzMDkwNTU4MjI2MTczOTYyMw==",
+          "rest_id": "2130905582261739623"
+        }
+      },
+      "rest_id": "2131073142202466799",
+      "unmention_data": {
+        "id": "VW5tZW50aW9uczoKAAEdkxe7X1qB7w8AAgoAAAAAAA=="
+      },
+      "url_entities": [],
+      "views": {
+        "count": "9461"
+      }
+    }
+  },
+  "quoted_tweet_results": {
+    "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzMxNDIyMDI0NjY3OTk=",
+    "rest_id": "2131073142202466799",
+    "result": {
+      "__typename": "Tweet",
+      "core": {
+        "user_results": {
+          "id": "VXNlclJlc3VsdHM6MTAyOTIzMDY0MzUxMzY3OTg3Mg==",
+          "result": {
+            "__typename": "User",
+            "core": {
+              "screen_name": "zkDragon"
+            },
+            "id": "VXNlcjoxMDI5MjMwNjQzNTEzNjc5ODcy",
+            "rest_id": "1029230643513679872"
+          }
+        }
+      },
+      "edit_control": {
+        "__typename": "EditControlInitial",
+        "edit_tweet_ids": [
+          "2131073142202466799"
+        ]
+      },
+      "id": "VHdlZXQ6MjEzMTA3MzE0MjIwMjQ2Njc5OQ==",
+      "legacy": {},
+      "rest_id": "2131073142202466799"
+    }
+  },
+  "rest_id": "2131272890414678199",
+  "unmention_data": {
+    "id": "VW5tZW50aW9uczoKAAEdk81m4JZAtw8AAgoAAAABHLmDRrhbcAAA"
+  },
+  "url_entities": [],
+  "views": {
+    "count": "11845"
+  }
+}

@@ -11,6 +11,17 @@ import type { createWorld } from "./world/console.ts"
  */
 export function previewActions({ fixtures, runs }: ReturnType<typeof createWorld>) {
   return (action: Change["action"]) => ({ row, value }: Pick<Change, "row" | "value">) => Effect.sync(() => {
+    if (action === "issueTide") {
+      const client = {
+        ...row,
+        id: crypto.randomUUID(),
+        section: "Clients",
+        audience: "https://mcp.example.invalid/mcp",
+        revoked: false
+      }
+      fixtures.mcp.unshift(client)
+      return { client, token: "preview-only" }
+    }
     if (action === "previewReplay") return ["Search index"]
     const records = Object.values(fixtures).flat()
     const item = records.find((entry) => entry === row) ?? records.find((entry) => entry.id && entry.id === row.id)

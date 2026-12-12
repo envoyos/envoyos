@@ -1,0 +1,274 @@
+{
+  "body": {
+    "users": [
+      {
+        "id": 2024541987765178400,
+        "id_str": "2024541987765178368",
+        "name": "1Claw AI",
+        "screen_name": "1clawAI",
+        "location": "San Francisco, California",
+        "description": "Secure Infrastructure for AI Agents & Robotics 🦞\n\nJoin the Telegram ➤ https://t.co/5pfcL162U4\n\n0x61d91CFF0FC9fbBDB89F505cf8a7422BF95fdba3",
+        "url": "https://t.co/mcoSNfqp5t",
+        "entities": {
+          "url": {
+            "urls": [
+              {
+                "url": "https://t.co/mcoSNfqp5t",
+                "expanded_url": "https://1claw.co",
+                "display_url": "1claw.co",
+                "indices": [
+                  0,
+                  23
+                ]
+              }
+            ]
+          },
+          "description": {
+            "urls": [
+              {
+                "url": "https://t.co/5pfcL162U4",
+                "expanded_url": "https://1claw.co/telegram",
+                "display_url": "1claw.co/telegram",
+                "indices": [
+                  70,
+                  93
+                ]
+              }
+            ]
+          }
+        },
+        "protected": false,
+        "followers_count": 2171,
+        "fast_followers_count": 0,
+        "normal_followers_count": 2171,
+        "friends_count": 1314,
+        "listed_count": 10,
+        "created_at": "Thu Feb 19 17:50:13 +0000 2026",
+        "favourites_count": 14530,
+        "utc_offset": null,
+        "time_zone": null,
+        "geo_enabled": false,
+        "verified": false,
+        "statuses_count": 3555,
+        "media_count": 163,
+        "lang": null,
+        "contributors_enabled": false,
+        "is_translator": false,
+        "is_translation_enabled": false,
+        "profile_background_color": "F5F8FA",
+        "profile_background_image_url": null,
+        "profile_background_image_url_https": null,
+        "profile_background_tile": false,
+        "profile_image_url": "http://pbs.twimg.com/profile_images/2075593061845827585/VhaoClyz_normal.jpg",
+        "profile_image_url_https": "https://pbs.twimg.com/profile_images/2075593061845827585/VhaoClyz_normal.jpg",
+        "profile_banner_url": "https://pbs.twimg.com/profile_banners/2024541987765178368/1782495072",
+        "profile_link_color": "1DA1F2",
+        "profile_sidebar_border_color": "C0DEED",
+        "profile_sidebar_fill_color": "DDEEF6",
+        "profile_text_color": "333333",
+        "profile_use_background_image": true,
+        "has_extended_profile": true,
+        "default_profile": true,
+        "default_profile_image": false,
+        "pinned_tweet_ids": [
+          2077837620646674700
+        ],
+        "pinned_tweet_ids_str": [
+          "2077837620646674608"
+        ],
+        "has_custom_timelines": false,
+        "can_dm": null,
+        "can_media_tag": true,
+        "following": true,
+        "live_following": false,
+        "follow_request_sent": false,
+        "notifications": false,
+        "muting": false,
+        "blocking": false,
+        "blocked_by": false,
+        "want_retweets": true,
+        "advertiser_account_type": "none",
+        "advertiser_account_service_levels": [],
+        "profile_interstitial_type": "",
+        "business_profile_state": "none",
+        "translator_type": "none",
+        "withheld_in_countries": [],
+        "followed_by": true,
+        "ext_is_blue_verified": true,
+        "ext_profile_image_shape": "Circle",
+        "require_some_consent": false
+      },
+      {
+        "id": 1977005436953088000,
+        "id_str": "1977005436953088000",
+        "name": "agent.eth",
+        "screen_name": "AgentNameServ",
+        "location": "",
+        "description": "Agent Name Service\nhttps://t.co/3YFeddkArL\nagent.umbra.eth",
+        "url": null,
+        "entities": {
+          "description": {
+            "urls": [
+              {
+                "url": "https://t.co/3YFeddkArL",
+                "expanded_url": "http://agent.zk.money",
+                "display_url": "agent.zk.money",
+                "indices": [
+                  19,
+                  42
+                ]
+              }
+            ]
+          }
+        },
+        "protected": false,
+        "followers_count": 123,
+        "fast_followers_count": 0,
+        "normal_followers_count": 123,
+        "friends_count": 70,
+        "listed_count": 4,
+        "created_at": "Sat Oct 11 13:36:52 +0000 2025",
+        "favourites_count": 1234,
+        "utc_offset": null,
+        "time_zone": null,
+        "geo_enabled": false,
+        "verified": false,
+        "statuses_count": 199,
+        "media_count": 7,
+        "lang": null,
+        "contributors_enabled": false,
+        "is_translator": false,
+        "is_translation_enabled": false,
+        "profile_background_color": "F5F8FA",
+        "profile_background_image_url": null,
+        "profile_background_image_url_https": null,
+        "profile_background_tile": false,
+        "profile_image_url": "http://pbs.twimg.com/profile_images/2014461022971506688/pj8TvVYe_normal.jpg",
+        "profile_image_url_https": "https://pbs.twimg.com/profile_images/2014461022971506688/pj8TvVYe_normal.jpg",
+        "profile_link_color": "1DA1F2",
+        "profile_sidebar_border_color": "C0DEED",
+        "profile_sidebar_fill_color": "DDEEF6",
+        "profile_text_color": "333333",
+        "profile_use_background_image": true,
+        "has_extended_profile": true,
+        "default_profile": true,
+        "default_profile_image": false,
+        "pinned_tweet_ids": [],
+        "pinned_tweet_ids_str": [],
+        "has_custom_timelines": false,
+        "can_dm": null,
+        "can_media_tag": true,
+        "following": true,
+        "live_following": false,
+        "follow_request_sent": false,
+        "notifications": false,
+        "muting": false,
+        "blocking": false,
+        "blocked_by": false,
+        "want_retweets": true,
+        "advertiser_account_type": "none",
+        "advertiser_account_service_levels": [],
+        "profile_interstitial_type": "",
+        "business_profile_state": "none",
+        "translator_type": "none",
+        "withheld_in_countries": [],
+        "followed_by": true,
+        "ext_is_blue_verified": true,
+        "ext_profile_image_shape": "Circle",
+        "require_some_consent": false
+      },
+      {
+        "id": 1830340867737178000,
+        "id_str": "1830340867737178112",
+        "name": "Shaw",
+        "screen_name": "shawmakesmagic",
+        "location": "the internet",
+        "description": "performance artist & software developer",
+        "url": "https://t.co/uK1u8YBbv7",
+        "entities": {
+          "url": {
+            "urls": [
+              {
+                "url": "https://t.co/uK1u8YBbv7",
+                "expanded_url": "http://shawmakesmagic.com",
+                "display_url": "shawmakesmagic.com",
+                "indices": [
+                  0,
+                  23
+                ]
+              }
+            ]
+          },
+          "description": {
+            "urls": []
+          }
+        },
+        "protected": false,
+        "followers_count": 165453,
+        "fast_followers_count": 0,
+        "normal_followers_count": 165453,
+        "friends_count": 2199,
+        "listed_count": 2615,
+        "created_at": "Sun Sep 01 20:24:15 +0000 2024",
+        "favourites_count": 9494,
+        "utc_offset": null,
+        "time_zone": null,
+        "geo_enabled": false,
+        "verified": false,
+        "statuses_count": 16871,
+        "media_count": 880,
+        "lang": null,
+        "contributors_enabled": false,
+        "is_translator": false,
+        "is_translation_enabled": false,
+        "profile_background_color": "F5F8FA",
+        "profile_background_image_url": null,
+        "profile_background_image_url_https": null,
+        "profile_background_tile": false,
+        "profile_image_url": "http://pbs.twimg.com/profile_images/2106063760666263552/SOOrPZcT_normal.jpg",
+        "profile_image_url_https": "https://pbs.twimg.com/profile_images/2106063760666263552/SOOrPZcT_normal.jpg",
+        "profile_banner_url": "https://pbs.twimg.com/profile_banners/1830340867737178112/1794540451",
+        "profile_link_color": "1DA1F2",
+        "profile_sidebar_border_color": "C0DEED",
+        "profile_sidebar_fill_color": "DDEEF6",
+        "profile_text_color": "333333",
+        "profile_use_background_image": true,
+        "has_extended_profile": true,
+        "default_profile": true,
+        "default_profile_image": false,
+        "pinned_tweet_ids": [
+          2128013483530998000
+        ],
+        "pinned_tweet_ids_str": [
+          "2128013483530998084"
+        ],
+        "has_custom_timelines": false,
+        "can_dm": null,
+        "can_media_tag": true,
+        "following": true,
+        "live_following": false,
+        "follow_request_sent": false,
+        "notifications": false,
+        "muting": false,
+        "blocking": false,
+        "blocked_by": false,
+        "want_retweets": true,
+        "advertiser_account_type": "none",
+        "advertiser_account_service_levels": [],
+        "profile_interstitial_type": "",
+        "business_profile_state": "none",
+        "translator_type": "none",
+        "withheld_in_countries": [],
+        "followed_by": false,
+        "ext_is_blue_verified": true,
+        "ext_profile_image_shape": "Circle",
+        "require_some_consent": false
+      }
+    ],
+    "next_cursor": 0,
+    "next_cursor_str": "0",
+    "previous_cursor": 0,
+    "previous_cursor_str": "0",
+    "total_count": 63
+  }
+}

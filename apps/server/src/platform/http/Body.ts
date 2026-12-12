@@ -19,10 +19,18 @@ const generation = /^\/[a-z][a-z0-9-]*\/ai\/(?:generate|structured|stream|prompt
  */
 export const acceptsBody = (request: HttpServerRequest.HttpServerRequest) => {
   const path = request.url.split("?")[0]
-  const limit = generation.test(path) ? 13 * 1024 * 1024 : path === "/system/telemetry/webhook" ? 128 * 1024 : 64 * 1024
+  const limit = path === "/tide/ingest" && request.method === "POST"
+    ? 8 * 1024 * 1024
+    : generation.test(path)
+    ? 13 * 1024 * 1024
+    : path.startsWith("/tide/")
+    ? 256 * 1024
+    : path === "/system/telemetry/webhook"
+    ? 128 * 1024
+    : 64 * 1024
 
   if (Number(request.headers["content-length"]) > limit) return Effect.succeed(false)
-  if (request.method !== "POST") return Effect.succeed(true)
+  if (request.method === "GET") return Effect.succeed(true)
 
   return request.arrayBuffer.pipe(
     Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(limit)),

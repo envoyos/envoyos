@@ -3,6 +3,8 @@ import { defineConfig } from "drizzle-kit"
 export default defineConfig({
   dialect: "postgresql",
   schema: [
+    "./modules/tide/server/src/platform/db/TideSchema.ts",
+    "./modules/tide/server/src/modules/**/tables.ts",
     "./core/database/src/schema/Idempotency.ts",
     "./core/identity/src/**/Schema.ts",
     "./core/sharing/src/Schema.ts",

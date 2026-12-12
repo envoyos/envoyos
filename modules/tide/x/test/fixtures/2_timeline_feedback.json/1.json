@@ -1,0 +1,7 @@
+{
+  "requestBody": "feedback_type=DontLike&undo=false",
+  "body": {
+    "objects": {},
+    "response": {}
+  }
+}

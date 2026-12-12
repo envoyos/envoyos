@@ -1,0 +1,93 @@
+/*
+ * Dark theme: the same semantic tokens, re-valued, applied by `.dark` on <html> (see `theme.tsx`).
+ * Raised surfaces use a fine edge on black. Menus cast a dark shadow over the content underneath.
+ * Secondary text is a step lighter than X's #71767b, which falls under 4.5:1 on the raised surfaces.
+ * `ink` flips to X's near-white (text and primary fills); text on ink fills uses `on-ink`.
+ */
+
+.dark {
+  color-scheme: dark;
+
+  --color-ink: #fafafa;
+  --color-ink-hover: #d7dbdc;
+  --color-on-ink: #090909;
+  --color-fg: #ededed;
+  --color-fg-muted: #999999;
+  --color-fg-subtle: #909090;
+  --color-fg-faint: #404040;
+  --color-icon: #909090;
+  --color-icon-strong: #ededed;
+
+  --color-bg: #000000;
+  --color-bg-2: #0d0d0d;
+  /* Controls sit one step above the raised surface so secondary buttons read on cards and in menus. */
+  --color-bg-3: #1c1c1c;
+  --color-bg-3-hover: #262626;
+  --color-field: #141414;
+  --color-field-2: #2c2c2c;
+  --color-hairline: #2c2c2c;
+  /* Quieter than X's hairline on black, so a long timeline's rails and rows don't read as a grid. */
+  --color-divider: #202020;
+  --color-border: #2c2c2c;
+  --color-border-strong: #404040;
+  --color-overlay: #141414;
+  --color-scrim: rgb(0 0 0 / 0.56);
+  --color-popover: #141414;
+  --color-tooltip: #2c2c2c;
+  --color-tooltip-fg: #ededed;
+  --color-hover: rgb(255 255 255 / 0.06);
+  --color-pressed: rgb(255 255 255 / 0.1);
+
+  --color-beige: #141414;
+  --color-pill: #1c1c1c;
+  --color-pill-hover: #262626;
+  --color-outline: #383838;
+
+  /* X's blue on black: the accent itself is 7:1, its tints are the blue over black. */
+  --color-accent-50: #031018;
+  --color-accent-100: #041724;
+  --color-accent-200: #07273c;
+  --color-accent-300: #0d466c;
+  --color-accent-400: #1679bb;
+  --color-accent: #1d9bf0;
+  --color-accent-600: #4cb0f3;
+  --color-accent-700: #79c3f5;
+  --color-accent-800: #c4e5fb;
+  --color-accent-fg: #000000;
+  --color-accent-solid: #0f76c4;
+  --color-accent-solid-hover: #0e6aaf;
+
+  --color-valid: #32d15f;
+  --color-valid-fg: #c2e4c3;
+  --color-valid-tint: rgb(50 209 95 / 0.15);
+  --color-valid-solid: #1a8f3f;
+  --color-warning: #ff9f0a;
+  --color-warning-fg: #ffdca8;
+  --color-warning-tint: rgb(255 159 10 / 0.15);
+  --color-warning-solid: #b86200;
+  --color-danger: #ff453a;
+  --color-danger-fg: #fbb4af;
+  --color-danger-tint: rgb(255 69 58 / 0.15);
+  --color-danger-solid: #d63a30;
+  --color-info: #409cff;
+  --color-info-fg: #a9e2fb;
+  --color-info-tint: rgb(64 156 255 / 0.15);
+  --color-info-solid: #1f78dd;
+  --color-x-link: #1d9bf0;
+  --color-chart-1: #1d9bf0;
+  --color-chart-2: #d95926;
+  --color-chart-3: #199e70;
+
+  --elevation-hairline: 0 0 0 1px var(--color-border);
+  --elevation-card: 0 0 0 1px var(--color-divider);
+  --elevation-raised: 0 0 0 1px var(--color-border);
+  --elevation-popover: 0 0 0 1px var(--color-border), 0 8px 24px rgb(0 0 0 / 0.55);
+  --elevation-overlay: 0 0 0 1px var(--color-border), 0 16px 48px rgb(0 0 0 / 0.6);
+  --elevation-menu: 0 0 0 1px var(--color-border), 0 8px 24px rgb(0 0 0 / 0.55);
+  --elevation-knob: 0 1px 2px rgb(0 0 0 / 0.45), 0 0 0 0.5px rgb(0 0 0 / 0.3);
+}
+
+.dark ::selection {
+  color: var(--color-on-ink);
+  background: rgb(239 243 244 / 0.85);
+}

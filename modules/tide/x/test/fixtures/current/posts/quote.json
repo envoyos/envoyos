@@ -1,0 +1,276 @@
+{
+  "__isTweetResult": "Tweet",
+  "__typename": "Tweet",
+  "cashtag_attachments": [],
+  "conversation_muted": false,
+  "core": {
+    "user_results": {
+      "id": "VXNlclJlc3VsdHM6MzEyMzczMDYwNw==",
+      "result": {
+        "__typename": "User",
+        "avatar": {
+          "image_url": "https://pbs.twimg.com/profile_images/1672283453193109519/SjocMjXw_normal.jpg"
+        },
+        "core": {
+          "name": "Bitcoin Gus ⚡️",
+          "screen_name": "BitcoinGustavo"
+        },
+        "follow_request_sent": false,
+        "id": "VXNlcjozMTIzNzMwNjA3",
+        "identity_profile_labels_highlighted_label": {},
+        "is_following": false,
+        "location": {
+          "location": "🇺🇸🇨🇴🇨🇷🇵🇪"
+        },
+        "parody_commentary_fan_label": "None",
+        "pinned_items": {
+          "tweet_ids_str": [
+            "2124692820045004810"
+          ]
+        },
+        "privacy": {
+          "protected": false
+        },
+        "profile_bio": {
+          "description": "Maximalist on a Path to Live Life as a Minimalist | ALL-IN | Self-Sovereign ₿oomer | 4X Ironman 140.6 | 4X Alcatraz Escapee | ₿ is Life | ¡Viva el bitcóin!"
+        },
+        "profile_image_shape": "Circle",
+        "relationship_counts": {
+          "followers": 3579,
+          "following": 858
+        },
+        "relationship_perspectives": {
+          "blocking": false,
+          "followed_by": false,
+          "following": false,
+          "muting": false
+        },
+        "rest_id": "3123730607",
+        "super_follow_eligible": false,
+        "super_followed_by": false,
+        "super_following": false,
+        "tweet_counts": {
+          "tweets": 26432
+        },
+        "verification": {
+          "is_blue_verified": true
+        }
+      }
+    }
+  },
+  "counts": {
+    "bookmark_count": 85,
+    "favorite_count": 153,
+    "quote_count": 1,
+    "reply_count": 10,
+    "retweet_count": 7
+  },
+  "details": {
+    "cashtag_entities": [],
+    "created_at_ms": 1796907432000,
+    "display_text_range": [
+      0,
+      278
+    ],
+    "full_text": "Imagine the audacity. The sheer nerve of Satoshi Nakamoto, choosing an elliptic curve for public/private key cryptography without even the courtesy of a backdoor. How dare he!\n\nThe curve on the left secp256k1 was defined by the SECG (Standards for Efficient Cryptography Group),",
+    "hashtag_entities": [],
+    "smarttags": []
+  },
+  "edit_control": {
+    "__typename": "EditControlInitial",
+    "edit_tweet_ids": [
+      "2131010341995778090"
+    ],
+    "editable_until_msecs": "1796911032000",
+    "edits_remaining": "5",
+    "is_edit_eligible": true
+  },
+  "grok_analysis_button": true,
+  "grok_annotations": {
+    "is_image_editable_by_grok": true
+  },
+  "grok_translated_post_with_availability": {
+    "__typename": "ApiGrokTranslateResponse",
+    "is_available": false
+  },
+  "id": "VHdlZXQ6MjEzMTAxMDM0MTk5NTc3ODA5MA==",
+  "legacy": {
+    "conversation_id_str": "2131010341995778090",
+    "entities": {},
+    "lang": "en",
+    "quoted_status_permalink": {
+      "expanded": "https://twitter.com/PiusSprenger/status/2130967339881361563"
+    }
+  },
+  "media_entities2": [],
+  "mention_entities": [],
+  "note_tweet": {
+    "is_expandable": true,
+    "note_tweet_results": {
+      "id": "Tm90ZVR3ZWV0UmVzdWx0czoyMTMxMDEwMzQxOTI4NjA3NzQ2",
+      "result": {
+        "__typename": "NoteTweet",
+        "entity_set": {
+          "hashtags": [
+            {
+              "indices": [
+                469,
+                477
+              ],
+              "text": "Bitcoin"
+            }
+          ],
+          "smarttags": [],
+          "symbols": [],
+          "urls": [],
+          "user_mentions": []
+        },
+        "id": "Tm90ZVR3ZWV0OjIxMzEwMTAzNDE5Mjg2MDc3NDY=",
+        "text": "Imagine the audacity. The sheer nerve of Satoshi Nakamoto, choosing an elliptic curve for public/private key cryptography without even the courtesy of a backdoor. How dare he!\n\nThe curve on the left secp256k1 was defined by the SECG (Standards for Efficient Cryptography Group), not NIST. Its constants have a simple, predictable structure, so there's little room to hide a weakness in them.  The curve on the right secp256r1, the NIST curve drew (draws) suspicion.  \n\n#Bitcoin"
+      }
+    }
+  },
+  "perspective": {
+    "favorited": false,
+    "retweeted": false
+  },
+  "quick_promote_eligibility": {
+    "eligibility": "IneligibleTweet"
+  },
+  "quoted_tweet_results": {
+    "__typename": "TweetResults",
+    "id": "VHdlZXRSZXN1bHRzOjIxMzA5NjczMzk4ODEzNjE1NjM=",
+    "rest_id": "2130967339881361563",
+    "result": {
+      "__isTweetResult": "Tweet",
+      "__typename": "Tweet",
+      "cashtag_attachments": [],
+      "core": {
+        "user_results": {
+          "id": "VXNlclJlc3VsdHM6MTEwNDc3MjUxNA==",
+          "result": {
+            "__typename": "User",
+            "avatar": {
+              "image_url": "https://pbs.twimg.com/profile_images/1761366066951839744/5WydPqIO_normal.jpg"
+            },
+            "core": {
+              "name": "Pius the Banker",
+              "screen_name": "PiusSprenger"
+            },
+            "id": "VXNlcjoxMTA0NzcyNTE0",
+            "identity_profile_labels_highlighted_label": {},
+            "location": {
+              "location": ""
+            },
+            "parody_commentary_fan_label": "None",
+            "privacy": {
+              "protected": false
+            },
+            "profile_bio": {
+              "description": "Ex-Wall St trader | Math PhD | Bitcoin, money & science. Facts central planners hate."
+            },
+            "profile_image_shape": "Circle",
+            "relationship_counts": {
+              "followers": 15449,
+              "following": 1261
+            },
+            "relationship_perspectives": {
+              "followed_by": false,
+              "following": false
+            },
+            "rest_id": "1104772514",
+            "super_follow_eligible": false,
+            "super_followed_by": false,
+            "super_following": false,
+            "tweet_counts": {
+              "tweets": 11859
+            },
+            "verification": {
+              "is_blue_verified": true
+            }
+          }
+        }
+      },
+      "counts": {
+        "favorite_count": 2764,
+        "quote_count": 75,
+        "reply_count": 200,
+        "retweet_count": 247
+      },
+      "details": {
+        "cashtag_entities": [],
+        "created_at_ms": 1796897179000,
+        "display_text_range": [
+          0,
+          121
+        ],
+        "full_text": "Bitcoin runs on one elliptic curve, governments and banks on another, designed by the NSA. \n\nWhich one do you trust more? https://t.co/TqLgIz6Tgr",
+        "hashtag_entities": [],
+        "smarttags": []
+      },
+      "edit_control": {
+        "__typename": "EditControlInitial",
+        "edit_tweet_ids": [
+          "2130967339881361563"
+        ]
+      },
+      "grok_annotations": {
+        "is_image_editable_by_grok": true
+      },
+      "grok_translated_post_with_availability": {
+        "__typename": "ApiGrokTranslateResponse",
+        "is_available": false
+      },
+      "id": "VHdlZXQ6MjEzMDk2NzMzOTg4MTM2MTU2Mw==",
+      "legacy": {
+        "entities": {
+          "media": [
+            {
+              "expanded_url": "https://x.com/PiusSprenger/status/2130967339881361563/photo/1"
+            }
+          ]
+        },
+        "lang": "en",
+        "possibly_sensitive": false
+      },
+      "media_entities2": [
+        {
+          "__typename": "ApiMediaEntity",
+          "expanded_url": "https://x.com/PiusSprenger/status/2130967339881361563/photo/1",
+          "ext_media_availability": {
+            "status": "Available"
+          },
+          "ext_playlists": [],
+          "id_str": "2130967330167328768",
+          "indices": [
+            122,
+            145
+          ],
+          "media_url_https": "https://pbs.twimg.com/media/HZK3fxaWEAAQ48t.jpg",
+          "original_info": {
+            "height": 1152,
+            "width": 2048
+          },
+          "type": "photo"
+        }
+      ],
+      "mention_entities": [],
+      "rest_id": "2130967339881361563",
+      "unmention_data": {
+        "id": "VW5tZW50aW9uczoKAAEdkreBWZZwmw8AAgoAAAAAAA=="
+      },
+      "url_entities": [],
+      "views": {
+        "count": "362118"
+      }
+    }
+  },
+  "rest_id": "2131010341995778090",
+  "unmention_data": {
+    "id": "VW5tZW50aW9uczoKAAEdkt6dj1eQKg8AAgoAAAAAAA=="
+  },
+  "url_entities": [],
+  "views": {
+    "count": "45522"
+  }
+}

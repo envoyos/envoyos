@@ -87,7 +87,7 @@ export const engine = <E = never, R = never>(
       role === "worker" ? Layer.empty : scheduler(operations.tick),
       role === "scheduler" ? Layer.empty : worker(operations.execute, runner)
     ).pipe(
-      Layer.provide(cluster(address, groups)),
+      Layer.provideMerge(cluster(address, groups)),
       Layer.tap(() => Effect.logInfo("Runner registered").pipe(Effect.annotateLogs({ runner, groups, role })))
     )
   }))

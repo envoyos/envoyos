@@ -1,0 +1,315 @@
+@import "./dark.css";
+@import "./scrollbars.css";
+
+/*
+ * tide's tokens. Load after `@ui-sdk/core/layer.css` and `tailwindcss`, and add the package's `src`
+ * as a Tailwind `@source` so component classes are generated.
+ * Surfaces follow X's own themes (light, and "Lights out" in dark.css): flat, hairlines instead of shadows,
+ * one grey for secondary text. Controls use tighter corners than menus and dialogs.
+ */
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --color-ink: #111111;
+  --color-ink-hover: #303030;
+  /* Text and icons on an `ink` fill. */
+  --color-on-ink: #ffffff;
+  --color-fg: #050505;
+  --color-fg-muted: #636363;
+  --color-fg-subtle: #696969;
+  --color-fg-faint: #adadad;
+  --color-icon: #636363;
+  --color-icon-strong: #111111;
+
+  --color-bg: #ffffff;
+  --color-bg-2: #f6f6f6;
+  --color-bg-3: #f1f1f1;
+  --color-bg-3-hover: #e7e7e7;
+  --color-field: #f5f5f5;
+  --color-field-2: #e4e4e4;
+  --color-hairline: #ededed;
+  /* A timeline's rails and the lines between its rows: as quiet as a hairline can be and still read. */
+  --color-divider: #e6e6e6;
+  --color-border: #dedede;
+  --color-border-strong: #cccccc;
+  --color-overlay: #111111;
+  --color-scrim: rgb(0 0 0 / 0.2);
+  /* Menus, popovers, selects and dialogs stay in the page theme, raised by shadow-menu. */
+  --color-popover: #ffffff;
+  /* Tooltips sit one grey step off the page, with a ring, instead of inverting. */
+  --color-tooltip: #f1f1f1;
+  --color-tooltip-fg: #111111;
+  /* State layers laid over any surface: hover, pressed or selected. */
+  --color-hover: rgb(0 0 0 / 0.05);
+  --color-pressed: rgb(0 0 0 / 0.1);
+
+  --color-beige: #f6f6f6;
+  --color-pill: #f1f1f1;
+  --color-pill-hover: #e7e7e7;
+  --color-outline: #868686;
+
+  /* X's blue. Text in the accent uses 700 (5.3:1 on white); white text sits on `accent-solid` (4.8:1), since white
+   on #1d9bf0 itself is 3.0:1, which X keeps to large bold buttons. */
+  --color-accent-50: #f4fafe;
+  --color-accent-100: #e8f5fd;
+  --color-accent-200: #c7e6fb;
+  --color-accent-300: #8ecdf7;
+  --color-accent-400: #4fb3f3;
+  --color-accent: #1d9bf0;
+  --color-accent-600: #1a8cd8;
+  --color-accent-700: #0f6fb3;
+  --color-accent-800: #0b4f80;
+  --color-accent-fg: #ffffff;
+  /* Accent fills that carry white text (buttons, chips). */
+  --color-accent-solid: #0f76c4;
+  --color-accent-solid-hover: #0e6aaf;
+
+  --color-valid: #34c759;
+  --color-valid-fg: #166a2e;
+  --color-valid-tint: rgb(52 199 89 / 0.14);
+  /* Status fills that carry white icons or text (the bright mains fail contrast with white). */
+  --color-valid-solid: #1a8f3f;
+  --color-warning: #ff8e00;
+  --color-warning-fg: #8a4d00;
+  --color-warning-tint: rgb(255 142 0 / 0.14);
+  --color-warning-solid: #b86200;
+  --color-danger: #dc2f26;
+  --color-danger-fg: #b32922;
+  --color-danger-tint: #ffebea;
+  --color-danger-solid: #dc2f26;
+  --color-info: #0b6fd6;
+  --color-info-fg: #0b5db3;
+  --color-info-tint: #e8f4ff;
+  --color-info-solid: #0b6fd6;
+  /* Links, mentions and tags inside a post shown as X will show it: X's blue, darkened to keep 4.5:1. */
+  --color-x-link: #0f6fb3;
+
+  --color-sky: #4dafff;
+  --color-leaf: #44c67f;
+  --color-sun: #f5b442;
+  --color-ember: #ff5310;
+
+  /*
+   * Chart series, in fixed order (dataviz skill: validated for lightness, chroma and colour-blind separation
+   * against each theme's surface). Slot 1 is the accent, X's blue (one step darker in light to keep 3:1 on white);
+   * 2 and 3 a warm and a green pole.
+   */
+  --color-chart-1: #1a8cd8;
+  --color-chart-2: #eb6834;
+  --color-chart-3: #1baf7a;
+
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 16px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+
+  --shadow-hairline: var(--elevation-hairline);
+  --shadow-card: var(--elevation-card);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-popover: var(--elevation-popover);
+  --shadow-overlay: var(--elevation-overlay);
+  --shadow-menu: var(--elevation-menu);
+  --shadow-knob: var(--elevation-knob);
+  /* One step deeper than the accent, so the ring keeps 3:1 on white (the accent itself is 3.0:1). */
+  --shadow-focus: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-accent-600);
+
+  --ease-swift: cubic-bezier(0.175, 0.885, 0.32, 1.1);
+  --ease-snappy: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-overshoot: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --ease-anticipate: cubic-bezier(1, -0.4, 0.35, 0.95);
+  --ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-sheet: cubic-bezier(0.15, 1.15, 0.6, 1);
+  --ease-quick-out: cubic-bezier(0, 0, 0.2, 1);
+
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-shimmer: shimmer 1.6s var(--ease-in-out) infinite;
+  --animate-shake: shake 0.32s var(--ease-in-out);
+  --animate-pop-in: pop-in 0.45s var(--ease-overshoot) both;
+
+  @keyframes shimmer {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -50% 0;
+    }
+  }
+
+  @keyframes shake {
+    0%,
+    100% {
+      translate: 0;
+    }
+    25% {
+      translate: 4px;
+    }
+    50% {
+      translate: -4px;
+    }
+    75% {
+      translate: 2px;
+    }
+  }
+
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
+}
+
+
+/*
+ * Shadow values live outside @theme: Tailwind copies @theme shadow values into the generated
+ * `shadow-*` classes, so a `.dark` override of `--shadow-*` would never apply. The classes read
+ * `var(--elevation-*)` instead, which dark.css re-values. `:where` keeps these defaults at zero
+ * specificity so `.dark` wins wherever it appears.
+ */
+:where(:root) {
+  --elevation-hairline: 0 0 0 1px var(--color-border);
+  --elevation-card: 0 0 0 1px var(--color-border);
+  --elevation-raised: 0 0 0 1px var(--color-border-strong);
+  --elevation-popover: 0 0 0 1px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.08);
+  --elevation-overlay: 0 0 0 1px rgb(0 0 0 / 0.06), 0 16px 40px rgb(0 0 0 / 0.12);
+  --elevation-menu: 0 0 0 1px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.1);
+  --elevation-knob: 0 1px 2px rgb(0 0 0 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-bg);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.4;
+    letter-spacing: -0.008em;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    color: #fff;
+    background: rgb(0 0 0 / 0.85);
+  }
+
+  ::placeholder {
+    color: var(--color-fg-subtle);
+  }
+
+  :focus-visible {
+    outline: none;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: default;
+  }
+}
+
+@utility focus-ring {
+  &:focus-visible {
+    box-shadow: var(--shadow-focus);
+  }
+}
+
+/* A press sinks quickly and settles back with a small overshoot, so it feels physical; colour changes
+   keep their own plain ease so the overshoot never flickers a fill. */
+@utility press {
+  transition:
+    scale 320ms cubic-bezier(0.3, 1.6, 0.5, 1),
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+  &:active:not(:disabled, [aria-disabled="true"], [data-pending]) {
+    scale: 0.96;
+    transition:
+      scale 90ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 150ms ease,
+      color 150ms ease,
+      box-shadow 150ms ease,
+      opacity 150ms ease;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant pending (&[data-pending]);
+@custom-variant open (&[data-open]);
+@custom-variant starting (&[data-starting-style]);
+@custom-variant ending (&[data-ending-style]);
+
+/* Outside @theme so they ship even though only arbitrary animate-[…] classes name them. */
+@keyframes progress-sweep {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 250% 0;
+  }
+}
+
+@keyframes timeline-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="progress-indicator"][data-indeterminate] {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+}
+
+.ts-chart:focus:not(:focus-visible),
+.ts-chart-host:focus:not(:focus-visible) {
+  outline: none;
+}
+
+[data-swatch="blue"] { --swatch: #1d9bf0; }
+[data-swatch="yellow"], :root[data-accent="yellow"] { --swatch: #ffd400; }
+[data-swatch="pink"], :root[data-accent="pink"] { --swatch: #f91880; }
+[data-swatch="purple"], :root[data-accent="purple"] { --swatch: #7856ff; }
+[data-swatch="orange"], :root[data-accent="orange"] { --swatch: #ff7a00; }
+[data-swatch="green"], :root[data-accent="green"] { --swatch: #00ba7c; }
+
+:root:is([data-accent="yellow"],[data-accent="pink"],[data-accent="purple"],[data-accent="orange"],[data-accent="green"]) {
+  --color-accent: var(--swatch);
+  --color-accent-50: color-mix(in srgb, var(--swatch) 6%, var(--color-bg));
+  --color-accent-100: color-mix(in srgb, var(--swatch) 12%, var(--color-bg));
+  --color-accent-200: color-mix(in srgb, var(--swatch) 22%, var(--color-bg));
+  --color-accent-300: color-mix(in srgb, var(--swatch) 42%, var(--color-bg));
+  --color-accent-400: color-mix(in srgb, var(--swatch) 68%, var(--color-bg));
+  --color-accent-600: color-mix(in srgb, var(--swatch) 75%, var(--color-fg));
+  --color-accent-700: color-mix(in srgb, var(--swatch) 52%, var(--color-fg));
+  --color-accent-800: color-mix(in srgb, var(--swatch) 36%, var(--color-fg));
+  --color-accent-solid: color-mix(in srgb, var(--swatch) 52%, black);
+  --color-accent-solid-hover: color-mix(in srgb, var(--swatch) 44%, black);
+  --color-x-link: var(--color-accent-700);
+}

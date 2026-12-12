@@ -1,0 +1,308 @@
+{
+  "__typename": "Tweet",
+  "cashtag_attachments": [],
+  "core": {
+    "user_results": {
+      "result": {
+        "__typename": "User",
+        "action_counts": {
+          "favorites_count": 38792
+        },
+        "affiliates_highlighted_label": {},
+        "avatar": {
+          "image_url": "https://pbs.twimg.com/profile_images/1693772441149911040/qxWA0LXi_normal.jpg"
+        },
+        "banner": {
+          "image_url": "https://pbs.twimg.com/profile_banners/1206286717071831042/1755564226"
+        },
+        "core": {
+          "created_at": "Sun Dec 15 18:55:51 +0000 2019",
+          "name": "zam",
+          "screen_name": "zamdoteth"
+        },
+        "follow_request_sent": false,
+        "has_graduated_access": true,
+        "id": "VXNlcjoxMjA2Mjg2NzE3MDcxODMxMDQy",
+        "is_blue_verified": true,
+        "location": {
+          "location": "Everywhere"
+        },
+        "media_permissions": {
+          "can_media_tag": true
+        },
+        "notifications_settings": {
+          "notifications_enabled": false
+        },
+        "parody_commentary_fan_label": "None",
+        "pinned_items": {
+          "tweet_ids_str": [
+            "2042621515317838218"
+          ]
+        },
+        "possibly_sensitive": false,
+        "privacy": {
+          "protected": false
+        },
+        "profile_bio": {
+          "description": "Omnipresent | Angel investment | contributor @ValetTrading",
+          "entities": {
+            "description": {}
+          }
+        },
+        "profile_image_shape": "Circle",
+        "profile_metadata": {
+          "profile_interstitial_type": ""
+        },
+        "profile_translation": {
+          "translator_type": "none"
+        },
+        "relationship_counts": {
+          "followers": 6712,
+          "following": 744
+        },
+        "relationship_perspectives": {
+          "blocked_by": false,
+          "blocking": false,
+          "followed_by": false,
+          "following": false,
+          "live_following": false,
+          "muting": false
+        },
+        "rest_id": "1206286717071831042",
+        "super_follow_eligible": false,
+        "super_followed_by": false,
+        "super_following": false,
+        "tweet_counts": {
+          "media_tweets": 710,
+          "tweets": 33019
+        },
+        "verification": {
+          "verified": false
+        },
+        "verified_phone_status": false,
+        "website": {
+          "url": ""
+        }
+      }
+    }
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "2130431155363107112"
+    ],
+    "editable_until_msecs": "1796772943000",
+    "edits_remaining": "5",
+    "is_edit_eligible": true
+  },
+  "grok_analysis_button": true,
+  "grok_annotations": {
+    "is_image_editable_by_grok": false
+  },
+  "grok_translated_post_with_availability": {
+    "is_available": false
+  },
+  "is_translatable": false,
+  "legacy": {
+    "bookmark_count": 5,
+    "bookmarked": false,
+    "conversation_id_str": "2130431155363107112",
+    "created_at": "Tue Dec 08 22:35:43 +0000 2026",
+    "display_text_range": [
+      0,
+      18
+    ],
+    "entities": {},
+    "favorite_count": 18,
+    "favorited": false,
+    "full_text": "State of crypto😭😭😭",
+    "id_str": "2130431155363107112",
+    "is_quote_status": true,
+    "lang": "en",
+    "quote_count": 0,
+    "quoted_status_id_str": "2130349892216475852",
+    "quoted_status_permalink": {
+      "display": "x.com/mrharry_com/st…",
+      "expanded": "https://twitter.com/mrharry_com/status/2130349892216475852",
+      "url": "https://t.co/inqSIIEFv4"
+    },
+    "reply_count": 3,
+    "retweet_count": 0,
+    "retweeted": false,
+    "user_id_str": "1206286717071831042"
+  },
+  "quoted_status_result": {
+    "result": {
+      "__typename": "Tweet",
+      "core": {
+        "user_results": {
+          "result": {
+            "__typename": "User",
+            "action_counts": {
+              "favorites_count": 2861
+            },
+            "affiliates_highlighted_label": {},
+            "avatar": {
+              "image_url": "https://pbs.twimg.com/profile_images/2039947040281829377/hLgpjC5m_normal.jpg"
+            },
+            "banner": {
+              "image_url": "https://pbs.twimg.com/profile_banners/1974950610832437249/1786918768"
+            },
+            "core": {
+              "created_at": "Sun Oct 05 21:32:55 +0000 2025",
+              "name": "Harry",
+              "screen_name": "MrHarry_Com"
+            },
+            "follow_request_sent": false,
+            "has_graduated_access": true,
+            "id": "VXNlcjoxOTc0OTUwNjEwODMyNDM3MjQ5",
+            "is_blue_verified": false,
+            "location": {
+              "location": ""
+            },
+            "media_permissions": {
+              "can_media_tag": true
+            },
+            "notifications_settings": {
+              "notifications_enabled": false
+            },
+            "parody_commentary_fan_label": "None",
+            "pinned_items": {},
+            "possibly_sensitive": false,
+            "privacy": {
+              "protected": false
+            },
+            "professional": {
+              "professional_type": "Business",
+              "rest_id": "1974952992333066535"
+            },
+            "profile_bio": {
+              "description": "Marketing BD of Crypto Exchange",
+              "entities": {
+                "description": {},
+                "url": {
+                  "urls": [
+                    {
+                      "display_url": "t.me/onlineincomexxx",
+                      "expanded_url": "https://t.me/onlineincomexxx",
+                      "indices": [
+                        0,
+                        23
+                      ],
+                      "url": "https://t.co/hjI6UAkorz"
+                    }
+                  ]
+                }
+              }
+            },
+            "profile_description_language": "en",
+            "profile_image_shape": "Circle",
+            "profile_metadata": {
+              "profile_interstitial_type": ""
+            },
+            "profile_translation": {
+              "translator_type": "none"
+            },
+            "relationship_counts": {
+              "followers": 426,
+              "following": 733
+            },
+            "relationship_perspectives": {
+              "blocked_by": false,
+              "blocking": false,
+              "followed_by": false,
+              "following": false,
+              "live_following": false,
+              "muting": false
+            },
+            "rest_id": "1974950610832437249",
+            "super_follow_eligible": false,
+            "super_followed_by": false,
+            "super_following": false,
+            "tweet_counts": {
+              "media_tweets": 214,
+              "tweets": 899
+            },
+            "verification": {
+              "verified": false
+            },
+            "verified_phone_status": false,
+            "website": {
+              "url": "https://t.co/hjI6UAkorz"
+            }
+          }
+        }
+      },
+      "edit_control": {
+        "edit_tweet_ids": [
+          "2130349892216475852"
+        ],
+        "editable_until_msecs": "1796753568000",
+        "edits_remaining": "5",
+        "is_edit_eligible": true
+      },
+      "grok_analysis_button": true,
+      "grok_translated_post_with_availability": {
+        "is_available": false
+      },
+      "is_translatable": false,
+      "legacy": {
+        "bookmark_count": 9,
+        "bookmarked": false,
+        "conversation_id_str": "2130349892216475852",
+        "created_at": "Tue Dec 08 17:12:48 +0000 2026",
+        "display_text_range": [
+          0,
+          218
+        ],
+        "entities": {
+          "hashtags": [
+            {
+              "indices": [
+                193,
+                204
+              ],
+              "text": "CryptoJobs"
+            },
+            {
+              "indices": [
+                205,
+                212
+              ],
+              "text": "Hiring"
+            },
+            {
+              "indices": [
+                213,
+                218
+              ],
+              "text": "Web3"
+            }
+          ]
+        },
+        "favorite_count": 37,
+        "favorited": false,
+        "full_text": "Hiring: Marketing BD – Crypto Exchange\n\nLooking for experienced BDs who can generate $20M+ monthly trading volume.\n\n💰 Monthly Salary: $500\n\nInterested? Comment \"Interested\" or DM me directly!\n\n#CryptoJobs #Hiring #Web3",
+        "id_str": "2130349892216475852",
+        "is_quote_status": false,
+        "lang": "en",
+        "quote_count": 1,
+        "reply_count": 26,
+        "retweet_count": 1,
+        "retweeted": false,
+        "user_id_str": "1974950610832437249"
+      },
+      "rest_id": "2130349892216475852",
+      "unmention_data": {},
+      "views": {
+        "count": "15748",
+        "state": "EnabledWithCount"
+      }
+    }
+  },
+  "rest_id": "2130431155363107112",
+  "unmention_data": {},
+  "views": {
+    "count": "4718",
+    "state": "EnabledWithCount"
+  }
+}

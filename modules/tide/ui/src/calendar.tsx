@@ -1,0 +1,142 @@
+import { type ComponentProps, useCallback, useMemo, useState } from "react"
+
+import {
+  Calendar as CalendarRoot,
+  CalendarDay,
+  CalendarGrid,
+  CalendarHeading,
+  CalendarNext,
+  CalendarPrevious,
+  CalendarWeekday,
+  CalendarWeekdays,
+  CalendarWeeks
+} from "@ui-sdk/react/calendar"
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+import { motion, useReducedMotion } from "motion/react"
+
+import { useHaptics } from "./haptics.tsx"
+import { cn } from "./lib/cn.ts"
+import { ease } from "./lib/motion.ts"
+
+type RootProps = ComponentProps<typeof CalendarRoot>
+
+export type CalendarProps = Omit<RootProps, "className" | "children"> & {
+  readonly className?: string
+  /** Drop the card surface, for use inside a popup. */
+  readonly bare?: boolean
+}
+
+export const navButton =
+  "grid size-9 place-items-center rounded-[10px] text-icon-strong outline-none transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring data-disabled:pointer-events-none data-disabled:opacity-30"
+
+/**
+ * Days sit on state layers, so they read the same on a card or inside a popover. Range ends are ink
+ * squares joined by a pressed-layer band; today is accent-600 (it must read on the range band too) with a dot that follows the text colour.
+ * The pick fades in rather than popping, so paging months and first render stay still.
+ */
+export const dayClass = [
+  "relative table-cell size-10 rounded-[12px] p-0 max-[380px]:size-9 text-center align-middle text-[15px] font-medium tabular outline-none select-none",
+  "transition-[background-color,color,scale] duration-150 hover:bg-hover active:scale-90 focus-ring",
+  "data-today:text-accent-600 data-today:after:absolute data-today:after:bottom-1.5 data-today:after:left-1/2 data-today:after:size-1 data-today:after:-translate-x-1/2 data-today:after:rounded-full data-today:after:bg-current",
+  "data-outside:text-fg-subtle data-disabled:pointer-events-none data-disabled:text-fg-faint",
+  "data-unavailable:text-fg-faint data-unavailable:line-through data-unavailable:hover:bg-transparent",
+  "data-range-middle:rounded-none data-range-middle:bg-pressed data-preview:bg-pressed",
+  "data-selected:not-data-range-middle:bg-ink data-selected:not-data-range-middle:text-on-ink",
+  "data-range-start:not-data-range-end:rounded-e-none data-range-end:not-data-range-start:rounded-s-none",
+  // The band rounds off where a week wraps, so each row reads as its own segment.
+  "data-range-middle:first:rounded-s-[12px] data-range-middle:last:rounded-e-[12px] data-range-start:last:rounded-e-[12px] data-range-end:first:rounded-s-[12px]"
+].join(" ")
+
+export const weekdayClass =
+  "table-cell h-8 w-10 p-0 max-[380px]:w-9 text-center align-middle text-[12px] font-medium text-fg-subtle [&_abbr]:no-underline"
+
+function renderWeekday(index: number) {
+  return (
+    <CalendarWeekday
+      index={index}
+      className={weekdayClass}
+    />
+  )
+}
+
+function renderDay(cell: { readonly date: string }) {
+  return <CalendarDay value={cell.date} className={dayClass} />
+}
+
+const STILL = { opacity: 1, x: 0 } as const
+const ENTER = { duration: 0.35, ease: ease.snappy } as const
+
+/** Months slide in from the side you paged towards. */
+export function Calendar({
+  className,
+  bare = false,
+  onMonthChange,
+  onValueChange,
+  ...props
+}: CalendarProps) {
+  const haptic = useHaptics()
+  const reduced = useReducedMotion()
+  // The month on screen and which side it paged in from, updated together.
+  const [paging, setPaging] = useState<{ readonly month: string | undefined; readonly direction: number }>({
+    month: props.month ?? props.defaultMonth,
+    direction: 0
+  })
+  const { month, direction } = paging
+
+  const changeMonth = useCallback<NonNullable<RootProps["onMonthChange"]>>(
+    (next, details) => {
+      setPaging((previous) => ({
+        month: next,
+        direction: previous.month && next < previous.month ? -1 : 1
+      }))
+      onMonthChange?.(next, details)
+    },
+    [onMonthChange]
+  )
+
+  const changeValue = useCallback<NonNullable<RootProps["onValueChange"]>>(
+    (value, details) => {
+      haptic("selection")
+      onValueChange?.(value, details)
+    },
+    [haptic, onValueChange]
+  )
+
+  const initial = useMemo(
+    () => (reduced || month === undefined ? false : { opacity: 0, x: direction * 16 }),
+    [direction, month, reduced]
+  )
+
+  return (
+    <CalendarRoot
+      {...props}
+      onMonthChange={changeMonth}
+      onValueChange={changeValue}
+      className={cn(
+        "inline-grid grid-cols-[auto_1fr_auto] items-center gap-y-3 text-fg",
+        !bare && "rounded-2xl bg-bg p-3 shadow-card",
+        className
+      )}
+    >
+      <CalendarPrevious className={navButton}>
+        <ChevronLeftIcon aria-hidden="true" className="size-[18px]" />
+      </CalendarPrevious>
+      <CalendarHeading className="m-0 text-center text-[15px] font-semibold tracking-[-0.01em]" />
+      <CalendarNext className={navButton}>
+        <ChevronRightIcon aria-hidden="true" className="size-[18px]" />
+      </CalendarNext>
+      <motion.div
+        key={month ?? "initial"}
+        initial={initial}
+        animate={STILL}
+        transition={ENTER}
+        className="col-span-3"
+      >
+        <CalendarGrid className="border-separate border-spacing-x-0 border-spacing-y-0.5">
+          <CalendarWeekdays>{renderWeekday}</CalendarWeekdays>
+          <CalendarWeeks>{renderDay}</CalendarWeeks>
+        </CalendarGrid>
+      </motion.div>
+    </CalendarRoot>
+  )
+}

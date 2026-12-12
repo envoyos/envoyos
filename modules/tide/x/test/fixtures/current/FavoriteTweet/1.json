@@ -1,0 +1,11 @@
+{
+  "variables": {
+    "tweetId": "2131069131655200812",
+    "engagementRequest": null
+  },
+  "body": {
+    "data": {
+      "favorite_tweet": "Done"
+    }
+  }
+}

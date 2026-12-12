@@ -56,7 +56,7 @@ export const routes = (config: ServerConfig, readiness: Effect.Effect<boolean>) 
  * @category layers
  * @since 0.0.1
  */
-export const platform = (config: ServerConfig) =>
+export const platform = <E = never, R = never>(config: ServerConfig, product: Layer.Layer<never, E, R> = Layer.empty) =>
   Layer.unwrap(Effect.gen(function*() {
     const db = yield* Database
     const ready = yield* Ref.make(false)
@@ -70,7 +70,10 @@ export const platform = (config: ServerConfig) =>
       )
     })
 
-    return HttpRouter.serve(routes(config, readiness), { disableLogger: true, disableListenLog: true }).pipe(
+    return HttpRouter.serve(Layer.merge(routes(config, readiness), product), {
+      disableLogger: true,
+      disableListenLog: true
+    }).pipe(
       Layer.provide([Items.layer, StorageProvider.layer, ReadCache.layer]),
       Layer.provide(NodeHttpServer.layer(() => {
         const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 })

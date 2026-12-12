@@ -1,0 +1,23 @@
+{
+  "variables": {
+    "cursor": null,
+    "limit": 30
+  },
+  "body": {
+    "data": {
+      "viewer_v2": {
+        "user_results": {
+          "id": "VXNlclJlc3VsdHM6MTI1NzQzNTYyMTc3MTE0MTEyMA==",
+          "result": {
+            "__typename": "User",
+            "created_spaces_slice": {
+              "items": [],
+              "slice_info": {}
+            },
+            "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+          }
+        }
+      }
+    }
+  }
+}

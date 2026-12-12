@@ -1,0 +1,175 @@
+import type { ComponentProps, ReactNode } from "react"
+
+import {
+  Progress as ProgressRoot,
+  ProgressIndicator,
+  ProgressLabel,
+  ProgressTrack,
+  ProgressValue
+} from "@ui-sdk/react/progress"
+import { cva, type VariantProps } from "class-variance-authority"
+import { AnimatePresence, motion, MotionConfig } from "motion/react"
+
+import { cn } from "./lib/cn.ts"
+import type { WithClass } from "./lib/display-types.ts"
+import { ease } from "./lib/motion.ts"
+import { Spinner } from "./spinner.tsx"
+
+const trackVariants = cva("relative w-full overflow-hidden rounded-full bg-field-2", {
+  variants: {
+    size: { sm: "h-1", md: "h-1.5", lg: "h-2.5" }
+  },
+  defaultVariants: { size: "md" }
+})
+
+const indicatorVariants = cva(
+  "absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 ease-snappy data-complete:bg-valid motion-reduce:transition-none",
+  {
+    variants: {
+      tone: { ink: "bg-ink", accent: "bg-accent", valid: "bg-valid" }
+    },
+    defaultVariants: { tone: "accent" }
+  }
+)
+
+export type ProgressProps =
+  & WithClass<Omit<ComponentProps<typeof ProgressRoot>, "children">>
+  & VariantProps<typeof trackVariants>
+  & VariantProps<typeof indicatorVariants>
+  & {
+    readonly label?: ReactNode
+    /** Shows the formatted value beside the label. */
+    readonly showValue?: boolean
+  }
+
+/** `value={null}` is indeterminate: a short bar sweeps the track until a number arrives. */
+export function Progress({
+  label,
+  showValue = false,
+  size,
+  tone,
+  className,
+  ...props
+}: ProgressProps) {
+  return (
+    <ProgressRoot {...props} className={cn("flex w-full flex-col gap-2", className)}>
+      {label || showValue ?
+        (
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            {label ? <ProgressLabel className="font-medium text-fg">{label}</ProgressLabel> : <span />}
+            {showValue ? <ProgressValue className="shrink-0 text-fg-muted tabular" /> : null}
+          </div>
+        ) :
+        null}
+      <ProgressTrack className={trackVariants({ size })}>
+        <ProgressIndicator
+          className={cn(
+            indicatorVariants({ tone }),
+            "data-indeterminate:w-2/5 data-indeterminate:animate-[progress-sweep_1.4s_var(--ease-in-out)_infinite]"
+          )}
+        />
+      </ProgressTrack>
+    </ProgressRoot>
+  )
+}
+
+export type StepStatus = "pending" | "active" | "done" | "error"
+
+export interface Step {
+  readonly id: string
+  readonly label: ReactNode
+  /** Right-aligned detail, like the network a step lands on. */
+  readonly meta?: ReactNode
+  readonly status: StepStatus
+}
+
+const POP_IN = { opacity: 0, scale: 0.3 } as const
+const POP = { opacity: 1, scale: 1 } as const
+const POP_OUT = { opacity: 0, scale: 0.6 } as const
+const POP_SPRING = { duration: 0.45, ease: ease.overshoot } as const
+
+function StepIcon({ status }: { readonly status: StepStatus }) {
+  return (
+    <span className="relative grid size-[22px] shrink-0 place-items-center">
+      {/* Under reduced motion the icons cross-fade without the pop. */}
+      <MotionConfig reducedMotion="user">
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.span
+            key={status}
+            initial={POP_IN}
+            animate={POP}
+            exit={POP_OUT}
+            transition={POP_SPRING}
+            className="absolute inset-0 grid place-items-center"
+          >
+            {status === "pending" ?
+              <span className="size-[22px] rounded-full shadow-[inset_0_0_0_2px_var(--color-field-2)]" /> :
+              null}
+            {status === "active" ? <Spinner size={22} className="text-accent" /> : null}
+            {status === "done" ?
+              (
+                <span className="grid size-[22px] place-items-center rounded-full bg-valid-solid text-white">
+                  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                    <path
+                      d="M2.5 6.2 5 8.6l4.6-5.1"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      fill="none"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
+              ) :
+              null}
+            {status === "error" ?
+              (
+                <span className="grid size-[22px] place-items-center rounded-full bg-danger-solid text-[13px] leading-none font-bold text-white">
+                  !
+                </span>
+              ) :
+              null}
+          </motion.span>
+        </AnimatePresence>
+      </MotionConfig>
+    </span>
+  )
+}
+
+const STATUS_TEXT: Record<StepStatus, string> = {
+  pending: "Waiting",
+  active: "In progress",
+  done: "Done",
+  error: "Failed"
+}
+
+/** The "Going live" checklist: each row moves from ring to spinner to a check that pops in. */
+export function ProgressSteps({
+  steps,
+  className,
+  ...props
+}: Omit<ComponentProps<"ol">, "children"> & { readonly steps: ReadonlyArray<Step> }) {
+  return (
+    <ol {...props} className={cn("overflow-hidden rounded-xl bg-bg shadow-hairline", className)}>
+      {steps.map((step) => (
+        <li
+          key={step.id}
+          className="flex h-14 items-center gap-3 px-4 [&+&]:shadow-[inset_0_1px_0_var(--color-hairline)]"
+        >
+          <StepIcon status={step.status} />
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate font-medium transition-colors duration-300",
+              step.status === "pending" ? "text-fg-subtle" : "text-fg",
+              step.status === "error" && "text-danger-fg"
+            )}
+          >
+            {step.label}
+            <span className="sr-only">, {STATUS_TEXT[step.status]}</span>
+          </span>
+          {step.meta ? <span className="max-w-[40%] shrink-0 truncate text-sm text-fg-muted">{step.meta}</span> : null}
+        </li>
+      ))}
+    </ol>
+  )
+}

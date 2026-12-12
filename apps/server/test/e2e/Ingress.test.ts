@@ -36,3 +36,31 @@ it.effect("admits a payload at the byte limit and rejects the next byte", () => 
   assert.strictEqual((yield* post(limit)).status, 200)
   assert.strictEqual((yield* post(limit + " ")).status, 413)
 }))
+
+it.effect("restricts the Tide extension to device routes without browser credentials", () =>
+  Effect.gen(function*() {
+    const client = yield* http()
+    const origin = "chrome-extension://" + "a".repeat(32)
+    const headers = { host: api, origin }
+    const preflight = (path: string) => HttpClientRequest.make("OPTIONS")(path, { headers })
+
+    const accepted = yield* client.execute(preflight("/tide/ingest"))
+    assert.strictEqual(accepted.status, 204)
+    assert.strictEqual(accepted.headers["access-control-allow-origin"], origin)
+    assert.isUndefined(accepted.headers["access-control-allow-credentials"])
+    assert.include(accepted.headers["access-control-allow-headers"], "X-Contract-Version")
+
+    for (const path of ["/tide/session", "/tide/accounts", "/tide/devices/pairings", "/alpha/example"]) {
+      assert.strictEqual((yield* client.execute(preflight(path))).status, 403)
+    }
+
+    const cookie = yield* client.get("/tide/devices/me", { headers: { ...headers, cookie: "session=invalid" } })
+    assert.strictEqual(cookie.status, 403)
+    const other = yield* client.get("/tide/devices/me", {
+      headers: { ...headers, origin: "chrome-extension://" + "b".repeat(32) }
+    })
+    assert.strictEqual(other.status, 403)
+
+    const disabled = yield* http("tide")
+    assert.strictEqual((yield* disabled.execute(preflight("/tide/ingest"))).status, 403)
+  }))

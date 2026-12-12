@@ -1,0 +1,1097 @@
+{
+  "variables": {
+    "cursor": ""
+  },
+  "body": {
+    "data": {
+      "explore_page": {
+        "body": {
+          "__typename": "SegmentedTimelines",
+          "initialTimeline": {
+            "id": "for_you",
+            "labelText": "Explore",
+            "refreshIntervalSec": 1200,
+            "scribeConfig": {
+              "page": "explore",
+              "section": "for_you"
+            },
+            "timeline": {
+              "timeline": {
+                "instructions": [
+                  {
+                    "type": "TimelineClearCache"
+                  },
+                  {
+                    "entries": [
+                      {
+                        "content": {
+                          "__typename": "TimelineTimelineItem",
+                          "clientEventInfo": {
+                            "component": "promoted_trend_spotlight",
+                            "element": "event"
+                          },
+                          "entryType": "TimelineTimelineItem",
+                          "feedbackInfo": {
+                            "clientEventInfo": {
+                              "action": "click",
+                              "component": "promoted",
+                              "element": "feedback"
+                            },
+                            "feedbackKeys": [
+                              "-926942163"
+                            ]
+                          },
+                          "itemContent": {
+                            "__typename": "TimelineEventSummary",
+                            "event": {
+                              "rest_id": "120543"
+                            },
+                            "eventSummaryDisplayType": "Hero",
+                            "eventSummaryUrl": {
+                              "url": "twitter://search/?query=XEV9eSTILUXE&src=promoted_trend_click&pc=true",
+                              "urlType": "DeepLink"
+                            },
+                            "itemType": "TimelineEventSummary",
+                            "media": {
+                              "mediaEntity": {
+                                "tweet_results": {
+                                  "result": {
+                                    "__typename": "Tweet",
+                                    "cashtag_attachments": [],
+                                    "core": {
+                                      "user_results": {
+                                        "result": {
+                                          "__typename": "User",
+                                          "action_counts": {
+                                            "favorites_count": 122
+                                          },
+                                          "affiliates_highlighted_label": {},
+                                          "avatar": {
+                                            "image_url": "https://pbs.twimg.com/profile_images/1853298634911301632/YkggJKjG_normal.jpg"
+                                          },
+                                          "banner": {
+                                            "image_url": "https://pbs.twimg.com/profile_banners/1491820092677832706/1786794622"
+                                          },
+                                          "core": {
+                                            "created_at": "Thu Feb 10 17:03:36 +0000 2022",
+                                            "name": "Mahindra Electric Origin SUVs",
+                                            "screen_name": "mahindraesuvs"
+                                          },
+                                          "follow_request_sent": false,
+                                          "has_graduated_access": true,
+                                          "id": "VXNlcjoxNDkxODIwMDkyNjc3ODMyNzA2",
+                                          "is_blue_verified": true,
+                                          "location": {
+                                            "location": ""
+                                          },
+                                          "media_permissions": {
+                                            "can_media_tag": true
+                                          },
+                                          "notifications_settings": {
+                                            "notifications_enabled": false
+                                          },
+                                          "parody_commentary_fan_label": "None",
+                                          "pinned_items": {},
+                                          "possibly_sensitive": false,
+                                          "privacy": {
+                                            "protected": false
+                                          },
+                                          "professional": {
+                                            "category": [
+                                              {
+                                                "icon_name": "IconBriefcaseStroke",
+                                                "id": 53,
+                                                "name": "Automotive"
+                                              }
+                                            ],
+                                            "professional_type": "Business",
+                                            "rest_id": "2032685715499491623"
+                                          },
+                                          "profile_bio": {
+                                            "description": "Step into the world of Mahindra eSUVs. Official X handle.",
+                                            "entities": {
+                                              "description": {},
+                                              "url": {
+                                                "urls": [
+                                                  {
+                                                    "display_url": "mahindraelectricsuv.com/esuv/xev-9e/ci…",
+                                                    "expanded_url": "https://www.mahindraelectricsuv.com/esuv/xev-9e/cineluxe.html",
+                                                    "indices": [
+                                                      0,
+                                                      23
+                                                    ],
+                                                    "url": "https://t.co/llWlrcMD0P"
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "profile_description_language": "en",
+                                          "profile_image_shape": "Circle",
+                                          "profile_metadata": {
+                                            "profile_interstitial_type": ""
+                                          },
+                                          "profile_translation": {
+                                            "translator_type": "none"
+                                          },
+                                          "relationship_counts": {
+                                            "followers": 27990,
+                                            "following": 3
+                                          },
+                                          "relationship_perspectives": {
+                                            "blocked_by": false,
+                                            "blocking": false,
+                                            "followed_by": false,
+                                            "following": false,
+                                            "live_following": false,
+                                            "muting": false
+                                          },
+                                          "rest_id": "1491820092677832706",
+                                          "super_follow_eligible": false,
+                                          "super_followed_by": false,
+                                          "super_following": false,
+                                          "tweet_counts": {
+                                            "media_tweets": 725,
+                                            "tweets": 1288
+                                          },
+                                          "verification": {
+                                            "verified": false
+                                          },
+                                          "verified_phone_status": false,
+                                          "website": {
+                                            "url": "https://t.co/llWlrcMD0P"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "edit_control": {
+                                      "edit_tweet_ids": [
+                                        "2130243595638649029"
+                                      ],
+                                      "editable_until_msecs": "1796728225000",
+                                      "edits_remaining": "5",
+                                      "is_edit_eligible": false
+                                    },
+                                    "grok_analysis_button": true,
+                                    "grok_annotations": {},
+                                    "grok_translated_post_with_availability": {
+                                      "is_available": false
+                                    },
+                                    "is_translatable": false,
+                                    "legacy": {
+                                      "bookmark_count": 0,
+                                      "bookmarked": false,
+                                      "conversation_id_str": "2130243595638649029",
+                                      "created_at": "Tue Dec 08 10:10:25 +0000 2026",
+                                      "display_text_range": [
+                                        0,
+                                        0
+                                      ],
+                                      "entities": {
+                                        "media": [
+                                          {
+                                            "additional_media_info": {
+                                              "monetizable": false
+                                            },
+                                            "display_url": "pic.x.com/juM2hbbclM",
+                                            "expanded_url": "https://x.com/mahindraesuvs/status/2130243595638649029/video/1",
+                                            "ext_media_availability": {
+                                              "status": "Available"
+                                            },
+                                            "id_str": "2130242795923525632",
+                                            "indices": [
+                                              0,
+                                              23
+                                            ],
+                                            "media_key": "13_2130242795923525632",
+                                            "media_results": {
+                                              "result": {
+                                                "media_key": "13_2130242795923525632"
+                                              }
+                                            },
+                                            "media_url_https": "https://pbs.twimg.com/amplify_video_thumb/2130242795923525632/img/GZR7DKp5FJ604KuE.jpg",
+                                            "original_info": {
+                                              "focus_rects": [],
+                                              "height": 1080,
+                                              "width": 1920
+                                            },
+                                            "sizes": {
+                                              "large": {
+                                                "h": 1080,
+                                                "resize": "fit",
+                                                "w": 1920
+                                              },
+                                              "medium": {
+                                                "h": 675,
+                                                "resize": "fit",
+                                                "w": 1200
+                                              },
+                                              "small": {
+                                                "h": 383,
+                                                "resize": "fit",
+                                                "w": 680
+                                              },
+                                              "thumb": {
+                                                "h": 150,
+                                                "resize": "crop",
+                                                "w": 150
+                                              }
+                                            },
+                                            "type": "video",
+                                            "url": "https://t.co/juM2hbbclM",
+                                            "video_info": {
+                                              "aspect_ratio": [
+                                                16,
+                                                9
+                                              ],
+                                              "duration_millis": 60000,
+                                              "variants": [
+                                                {
+                                                  "content_type": "application/x-mpegURL",
+                                                  "url": "https://video.twimg.com/amplify_video/2130242795923525632/pl/C5B_7gnZT21SBkuV.m3u8?tag=16"
+                                                },
+                                                {
+                                                  "bitrate": 288000,
+                                                  "content_type": "video/mp4",
+                                                  "url": "https://video.twimg.com/amplify_video/2130242795923525632/vid/avc1/480x270/53r90aLwrqeYtFrW.mp4?tag=16"
+                                                },
+                                                {
+                                                  "bitrate": 832000,
+                                                  "content_type": "video/mp4",
+                                                  "url": "https://video.twimg.com/amplify_video/2130242795923525632/vid/avc1/640x360/3hg0DTPsGZ3dhynF.mp4?tag=16"
+                                                },
+                                                {
+                                                  "bitrate": 2176000,
+                                                  "content_type": "video/mp4",
+                                                  "url": "https://video.twimg.com/amplify_video/2130242795923525632/vid/avc1/1280x720/A0k6a5nYslHL0Fe3.mp4?tag=16"
+                                                },
+                                                {
+                                                  "bitrate": 10368000,
+                                                  "content_type": "video/mp4",
+                                                  "url": "https://video.twimg.com/amplify_video/2130242795923525632/vid/avc1/1920x1080/UY50WcYF7G_xuzNb.mp4?tag=16"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "extended_entities": {
+                                        "media": [
+                                          {
+                                            "additional_media_info": {
+                                              "monetizable": false
+                                            },
+                                            "display_url": "pic.x.com/juM2hbbclM",
+                                            "expanded_url": "https://x.com/mahindraesuvs/status/2130243595638649029/video/1",
+                                            "ext_media_availability": {
+                                              "status": "Available"
+                                            },
+                                            "id_str": "2130242795923525632",
+                                            "indices": [
+                                              0,
+                                              23
+                                            ],
+                                            "media_key": "13_2130242795923525632",
+                                            "media_results": {
+                                              "result": {
+                                                "media_key": "13_2130242795923525632"
+                                              }
+                                            },
+                                            "media_url_https": "https://pbs.twimg.com/amplify_video_thumb/2130242795923525632/img/GZR7DKp5FJ604KuE.jpg",
+                                            "original_info": {
+                                              "focus_rects": [],
+                                              "height": 1080,
+                                              "width": 1920
+                                            },
+                                            "sizes": {
+                                              "large": {
+                                                "h": 1080,
+                                                "resize": "fit",
+                                                "w": 1920
+                                              },
+                                              "medium": {
+                                                "h": 675,
+                                                "resize": "fit",
+                                                "w": 1200
+                                              },
+                                              "small": {
+                                                "h": 383,
+                                                "resize": "fit",
+                                                "w": 680
+                                              },
+                                              "thumb": {
+                                                "h": 150,
+                                                "resize": "crop",
+                                                "w": 150
+                                              }
+                                            },
+                                            "type": "video",
+                                            "url": "https://t.co/juM2hbbclM",
+                                            "video_info": {
+                                              "aspect_ratio": [
+                                                16,
+                                                9
+                                              ],
+                                              "duration_millis": 60000,
+                                              "variants": [
+                                                {
+                                                  "content_type": "application/x-mpegURL",
+                                                  "url": "https://video.twimg.com/amplify_video/2130242795923525632/pl/C5B_7gnZT21SBkuV.m3u8?tag=16"
+                                                },
+                                                {
+                                                  "bitrate": 288000,
+                                                  "content_type": "video/mp4",
+                                                  "url": "https://video.twimg.com/amplify_video/2130242795923525632/vid/avc1/480x270/53r90aLwrqeYtFrW.mp4?tag=16"
+                                                },
+                                                {
+                                                  "bitrate": 832000,
+                                                  "content_type": "video/mp4",
+                                                  "url": "https://video.twimg.com/amplify_video/2130242795923525632/vid/avc1/640x360/3hg0DTPsGZ3dhynF.mp4?tag=16"
+                                                },
+                                                {
+                                                  "bitrate": 2176000,
+                                                  "content_type": "video/mp4",
+                                                  "url": "https://video.twimg.com/amplify_video/2130242795923525632/vid/avc1/1280x720/A0k6a5nYslHL0Fe3.mp4?tag=16"
+                                                },
+                                                {
+                                                  "bitrate": 10368000,
+                                                  "content_type": "video/mp4",
+                                                  "url": "https://video.twimg.com/amplify_video/2130242795923525632/vid/avc1/1920x1080/UY50WcYF7G_xuzNb.mp4?tag=16"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "favorite_count": 0,
+                                      "favorited": false,
+                                      "full_text": "https://t.co/juM2hbbclM",
+                                      "id_str": "2130243595638649029",
+                                      "is_quote_status": false,
+                                      "lang": "zxx",
+                                      "possibly_sensitive": false,
+                                      "possibly_sensitive_editable": true,
+                                      "quote_count": 0,
+                                      "reply_count": 0,
+                                      "retweet_count": 0,
+                                      "retweeted": false,
+                                      "scopes": {
+                                        "followers": false
+                                      },
+                                      "user_id_str": "1491820092677832706"
+                                    },
+                                    "rest_id": "2130243595638649029",
+                                    "unmention_data": {},
+                                    "views": {
+                                      "count": "4",
+                                      "state": "EnabledWithCount"
+                                    }
+                                  }
+                                },
+                                "type": "TimelineTweetMedia"
+                              },
+                              "mediaKey": {
+                                "category": 13,
+                                "id": "2130242795923525632"
+                              }
+                            },
+                            "promotedMetadata": {
+                              "adMetadataContainer": {
+                                "allowSpineClicks": false,
+                                "isQuickPromote": false,
+                                "renderSalesCtaWebsiteCard": false,
+                                "showOverlayOnFirstCard": true
+                              },
+                              "advertiser_results": {
+                                "result": {
+                                  "__typename": "User",
+                                  "action_counts": {
+                                    "favorites_count": 122
+                                  },
+                                  "affiliates_highlighted_label": {},
+                                  "avatar": {
+                                    "image_url": "https://pbs.twimg.com/profile_images/1853298634911301632/YkggJKjG_normal.jpg"
+                                  },
+                                  "banner": {
+                                    "image_url": "https://pbs.twimg.com/profile_banners/1491820092677832706/1786794622"
+                                  },
+                                  "core": {
+                                    "created_at": "Thu Feb 10 17:03:36 +0000 2022",
+                                    "name": "Mahindra Electric Origin SUVs",
+                                    "screen_name": "mahindraesuvs"
+                                  },
+                                  "follow_request_sent": false,
+                                  "has_graduated_access": true,
+                                  "id": "VXNlcjoxNDkxODIwMDkyNjc3ODMyNzA2",
+                                  "is_blue_verified": true,
+                                  "location": {
+                                    "location": ""
+                                  },
+                                  "media_permissions": {
+                                    "can_media_tag": true
+                                  },
+                                  "notifications_settings": {
+                                    "notifications_enabled": false
+                                  },
+                                  "parody_commentary_fan_label": "None",
+                                  "pinned_items": {},
+                                  "possibly_sensitive": false,
+                                  "privacy": {
+                                    "protected": false
+                                  },
+                                  "professional": {
+                                    "category": [
+                                      {
+                                        "icon_name": "IconBriefcaseStroke",
+                                        "id": 53,
+                                        "name": "Automotive"
+                                      }
+                                    ],
+                                    "professional_type": "Business",
+                                    "rest_id": "2032685715499491623"
+                                  },
+                                  "profile_bio": {
+                                    "description": "Step into the world of Mahindra eSUVs. Official X handle.",
+                                    "entities": {
+                                      "description": {},
+                                      "url": {
+                                        "urls": [
+                                          {
+                                            "display_url": "mahindraelectricsuv.com/esuv/xev-9e/ci…",
+                                            "expanded_url": "https://www.mahindraelectricsuv.com/esuv/xev-9e/cineluxe.html",
+                                            "indices": [
+                                              0,
+                                              23
+                                            ],
+                                            "url": "https://t.co/llWlrcMD0P"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "profile_description_language": "en",
+                                  "profile_image_shape": "Circle",
+                                  "profile_metadata": {
+                                    "profile_interstitial_type": ""
+                                  },
+                                  "profile_translation": {
+                                    "translator_type": "none"
+                                  },
+                                  "relationship_counts": {
+                                    "followers": 27990,
+                                    "following": 3
+                                  },
+                                  "relationship_perspectives": {
+                                    "blocked_by": false,
+                                    "blocking": false,
+                                    "followed_by": false,
+                                    "following": false,
+                                    "live_following": false,
+                                    "muting": false
+                                  },
+                                  "rest_id": "1491820092677832706",
+                                  "super_follow_eligible": false,
+                                  "super_followed_by": false,
+                                  "super_following": false,
+                                  "tweet_counts": {
+                                    "media_tweets": 725,
+                                    "tweets": 1288
+                                  },
+                                  "verification": {
+                                    "verified": false
+                                  },
+                                  "verified_phone_status": false,
+                                  "website": {
+                                    "url": "https://t.co/llWlrcMD0P"
+                                  }
+                                }
+                              },
+                              "disclosureType": "NoDisclosure",
+                              "impressionId": "2cd60b0614751a98",
+                              "impressionString": "2cd60b0614751a98",
+                              "promotedTrend": {
+                                "rest_id": "120543"
+                              },
+                              "promotedTrendDescription": "Style makes a statement",
+                              "promotedTrendName": "XEV9eSTILUXE",
+                              "promotedTrendQueryTerm": "XEV9eSTILUXE"
+                            },
+                            "title": "XEV9eSTILUXE"
+                          }
+                        },
+                        "entryId": "eventsummary-120543",
+                        "sortIndex": "2130563247013625856"
+                      },
+                      {
+                        "content": {
+                          "__typename": "TimelineTimelineModule",
+                          "clientEventInfo": {
+                            "component": "stories"
+                          },
+                          "displayType": "Vertical",
+                          "entryType": "TimelineTimelineModule",
+                          "header": {
+                            "displayType": "Classic",
+                            "sticky": false,
+                            "text": "Today's News"
+                          },
+                          "items": [
+                            {
+                              "entryId": "stories-2130563247013625857-trend-2130551574392910225",
+                              "item": {
+                                "clientEventInfo": {
+                                  "component": "stories",
+                                  "element": "ai_trend"
+                                },
+                                "itemContent": {
+                                  "__typename": "TimelineTrend",
+                                  "images": [
+                                    {
+                                      "url": "https://pbs.twimg.com/media/HZEXu2hWAAAk-DC.jpg?name=orig"
+                                    }
+                                  ],
+                                  "is_ai_trend": true,
+                                  "itemType": "TimelineTrend",
+                                  "name": "Monad Co-Founder Open-Sources Monte Trading Framework",
+                                  "social_context": {
+                                    "contextImageUrls": [
+                                      "https://pbs.twimg.com/profile_images/2129338167002062848/Uf-xebEW_normal.jpg",
+                                      "https://pbs.twimg.com/profile_images/2128998461068410880/ac64wV79_normal.jpg",
+                                      "https://pbs.twimg.com/profile_images/2130349961242189824/Gk-4hdvh_normal.jpg"
+                                    ],
+                                    "contextType": "Facepile",
+                                    "text": "Trending now · News · 207 posts",
+                                    "type": "TimelineGeneralContext"
+                                  },
+                                  "thumbnail_image": {
+                                    "original_img_height": 1940,
+                                    "original_img_url": "https://pbs.twimg.com/media/HZEXu2hWAAAk-DC.jpg?name=orig",
+                                    "original_img_width": 1052
+                                  },
+                                  "trend_metadata": {
+                                    "url": {
+                                      "url": "twitter://trending/2130551574392910225",
+                                      "urlType": "DeepLink"
+                                    }
+                                  },
+                                  "trend_url": {
+                                    "url": "twitter://trending/2130551574392910225",
+                                    "urlType": "DeepLink"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "entryId": "stories-2130563247013625857-trend-2130042373052784844",
+                              "item": {
+                                "clientEventInfo": {
+                                  "component": "stories",
+                                  "element": "ai_trend"
+                                },
+                                "itemContent": {
+                                  "__typename": "TimelineTrend",
+                                  "images": [
+                                    {
+                                      "url": "https://pbs.twimg.com/media/HY9buhXXwAADRUA.jpg?name=orig"
+                                    }
+                                  ],
+                                  "is_ai_trend": true,
+                                  "itemType": "TimelineTrend",
+                                  "name": "Paul Graham and Elon Musk Spar Over AI Fact-Checking Retweets",
+                                  "social_context": {
+                                    "contextImageUrls": [
+                                      "https://pbs.twimg.com/profile_images/2057885623374290944/lmj0pawP_normal.jpg",
+                                      "https://pbs.twimg.com/profile_images/2122506092437504001/NSS4RHyZ_normal.jpg",
+                                      "https://pbs.twimg.com/profile_images/1934621888950726656/TRJw1u1F_normal.jpg"
+                                    ],
+                                    "contextType": "Facepile",
+                                    "text": "1 day ago · Entertainment · 9.9K posts",
+                                    "type": "TimelineGeneralContext"
+                                  },
+                                  "thumbnail_image": {
+                                    "original_img_height": 1394,
+                                    "original_img_url": "https://pbs.twimg.com/media/HY9buhXXwAADRUA.jpg?name=orig",
+                                    "original_img_width": 1178
+                                  },
+                                  "trend_metadata": {
+                                    "url": {
+                                      "url": "twitter://trending/2130042373052784844",
+                                      "urlType": "DeepLink"
+                                    }
+                                  },
+                                  "trend_url": {
+                                    "url": "twitter://trending/2130042373052784844",
+                                    "urlType": "DeepLink"
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "entryId": "stories-2130563247013625857-trend-2129589975884906613",
+                              "item": {
+                                "clientEventInfo": {
+                                  "component": "stories",
+                                  "element": "ai_trend"
+                                },
+                                "itemContent": {
+                                  "__typename": "TimelineTrend",
+                                  "images": [
+                                    {
+                                      "url": "https://pbs.twimg.com/media/HY3NjZjWsAA9Y6u.jpg?name=orig"
+                                    }
+                                  ],
+                                  "is_ai_trend": true,
+                                  "itemType": "TimelineTrend",
+                                  "name": "Developers Embrace Gemini 4 Neon and Antigravity Platform",
+                                  "social_context": {
+                                    "contextImageUrls": [
+                                      "https://pbs.twimg.com/profile_images/1658293192549339138/V0Y7u33__normal.jpg",
+                                      "https://pbs.twimg.com/profile_images/2093807917833281537/2yBgpwVV_normal.jpg",
+                                      "https://pbs.twimg.com/profile_images/2093715898204884992/goERjC9G_normal.jpg"
+                                    ],
+                                    "contextType": "Facepile",
+                                    "text": "2 days ago · Other · 41K posts",
+                                    "type": "TimelineGeneralContext"
+                                  },
+                                  "thumbnail_image": {
+                                    "original_img_height": 2048,
+                                    "original_img_url": "https://pbs.twimg.com/media/HY3NjZjWsAA9Y6u.jpg?name=orig",
+                                    "original_img_width": 1638
+                                  },
+                                  "trend_metadata": {
+                                    "url": {
+                                      "url": "twitter://trending/2129589975884906613",
+                                      "urlType": "DeepLink"
+                                    }
+                                  },
+                                  "trend_url": {
+                                    "url": "twitter://trending/2129589975884906613",
+                                    "urlType": "DeepLink"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        "entryId": "stories-2130563247013625857",
+                        "sortIndex": "2130563247013625855"
+                      },
+                      {
+                        "content": {
+                          "__typename": "TimelineTimelineItem",
+                          "clientEventInfo": {
+                            "component": "unified_events",
+                            "details": {
+                              "timelinesDetails": {
+                                "controllerData": "DAACDAAQDAABCgABs4ozz7sqN+4KAAIAAAGiWazzfQAAAAA="
+                              }
+                            },
+                            "element": "trend"
+                          },
+                          "entryType": "TimelineTimelineItem",
+                          "feedbackInfo": {
+                            "clientEventInfo": {
+                              "action": "click",
+                              "component": "trends",
+                              "element": "feedback"
+                            },
+                            "feedbackKeys": [
+                              "-1336659320",
+                              "1628041751",
+                              "15718569",
+                              "-619311538",
+                              "-1457103155",
+                              "2103484841"
+                            ],
+                            "feedbackMetadata": "DwABCwAAAAEAAAAKTWF0dCBIZW5yeQoAA7hQwb/TjzDgBgAEAAEIAAYAAAACAA=="
+                          },
+                          "itemContent": {
+                            "__typename": "TimelineTrend",
+                            "itemType": "TimelineTrend",
+                            "name": "Matt Henry",
+                            "trend_metadata": {
+                              "domain_context": "Sports · Trending",
+                              "url": {
+                                "url": "twitter://search/?query=%22Matt+Henry%22&src=trend_click&pc=true&vertical=trends",
+                                "urlType": "DeepLink",
+                                "urtEndpointOptions": {
+                                  "requestParams": [
+                                    {
+                                      "key": "cd",
+                                      "value": "HBgKTWF0dCBIZW5yeQAA"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "trend_url": {
+                              "url": "twitter://search/?query=%22Matt+Henry%22&src=trend_click&pc=true&vertical=trends",
+                              "urlType": "DeepLink",
+                              "urtEndpointOptions": {
+                                "requestParams": [
+                                  {
+                                    "key": "cd",
+                                    "value": "HBgKTWF0dCBIZW5yeQAA"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "trend-Matt Henry",
+                        "sortIndex": "2130563247013625854"
+                      },
+                      {
+                        "content": {
+                          "__typename": "TimelineTimelineItem",
+                          "clientEventInfo": {
+                            "component": "unified_events",
+                            "details": {
+                              "timelinesDetails": {
+                                "controllerData": "DAACDAAQDAABCgABs4ozz7sqN+4KAAIAAAGiWazzfQAAAAA="
+                              }
+                            },
+                            "element": "trend"
+                          },
+                          "entryType": "TimelineTimelineItem",
+                          "feedbackInfo": {
+                            "clientEventInfo": {
+                              "action": "click",
+                              "component": "trends",
+                              "element": "feedback"
+                            },
+                            "feedbackKeys": [
+                              "-1336659320",
+                              "1628041751",
+                              "15718569",
+                              "-619311538",
+                              "-1457103155",
+                              "2103484841"
+                            ],
+                            "feedbackMetadata": "DwABCwAAAAEAAAATI1JhdmluZHJhU2luZ2hCaGF0aQoAA7hQwb/TjzDgBgAEAAIIAAYAAAACAA=="
+                          },
+                          "itemContent": {
+                            "__typename": "TimelineTrend",
+                            "itemType": "TimelineTrend",
+                            "name": "#RavindraSinghBhati",
+                            "trend_metadata": {
+                              "domain_context": "Trending in India",
+                              "url": {
+                                "url": "twitter://search/?query=%23RavindraSinghBhati&src=trend_click&pc=true&vertical=trends",
+                                "urlType": "DeepLink",
+                                "urtEndpointOptions": {
+                                  "requestParams": [
+                                    {
+                                      "key": "cd",
+                                      "value": "HBgTI1JhdmluZHJhU2luZ2hCaGF0aQAA"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "trend_url": {
+                              "url": "twitter://search/?query=%23RavindraSinghBhati&src=trend_click&pc=true&vertical=trends",
+                              "urlType": "DeepLink",
+                              "urtEndpointOptions": {
+                                "requestParams": [
+                                  {
+                                    "key": "cd",
+                                    "value": "HBgTI1JhdmluZHJhU2luZ2hCaGF0aQAA"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "trend-#RavindraSinghBhati",
+                        "sortIndex": "2130563247013625853"
+                      },
+                      {
+                        "content": {
+                          "__typename": "TimelineTimelineItem",
+                          "clientEventInfo": {
+                            "component": "unified_events",
+                            "details": {
+                              "timelinesDetails": {
+                                "controllerData": "DAACDAAQDAABCgABs4ozz7sqN+4KAAIAAAGiWazzfQAAAAA="
+                              }
+                            },
+                            "element": "trend"
+                          },
+                          "entryType": "TimelineTimelineItem",
+                          "feedbackInfo": {
+                            "clientEventInfo": {
+                              "action": "click",
+                              "component": "trends",
+                              "element": "feedback"
+                            },
+                            "feedbackKeys": [
+                              "-1336659320",
+                              "1628041751",
+                              "15718569",
+                              "-619311538",
+                              "-1457103155",
+                              "2103484841"
+                            ],
+                            "feedbackMetadata": "DwABCwAAAAEAAAAOI0luTW9iaUx1Y2tub3cKAAO4UMG/048w4AYABAADCAAGAAAAAgA="
+                          },
+                          "itemContent": {
+                            "__typename": "TimelineTrend",
+                            "itemType": "TimelineTrend",
+                            "name": "#InMobiLucknow",
+                            "trend_metadata": {
+                              "domain_context": "Technology · Trending",
+                              "url": {
+                                "url": "twitter://search/?query=%23InMobiLucknow&src=trend_click&pc=true&vertical=trends",
+                                "urlType": "DeepLink",
+                                "urtEndpointOptions": {
+                                  "requestParams": [
+                                    {
+                                      "key": "cd",
+                                      "value": "HBgOI0luTW9iaUx1Y2tub3cAAA=="
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "trend_url": {
+                              "url": "twitter://search/?query=%23InMobiLucknow&src=trend_click&pc=true&vertical=trends",
+                              "urlType": "DeepLink",
+                              "urtEndpointOptions": {
+                                "requestParams": [
+                                  {
+                                    "key": "cd",
+                                    "value": "HBgOI0luTW9iaUx1Y2tub3cAAA=="
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "trend-#InMobiLucknow",
+                        "sortIndex": "2130563247013625852"
+                      },
+                      {
+                        "content": {
+                          "__typename": "TimelineTimelineItem",
+                          "clientEventInfo": {
+                            "component": "unified_events",
+                            "details": {
+                              "timelinesDetails": {
+                                "controllerData": "DAACDAAQDAABCgABs4ozz7sqN+4KAAIAAAGiWazzfQAAAAA="
+                              }
+                            },
+                            "element": "trend"
+                          },
+                          "entryType": "TimelineTimelineItem",
+                          "feedbackInfo": {
+                            "clientEventInfo": {
+                              "action": "click",
+                              "component": "trends",
+                              "element": "feedback"
+                            },
+                            "feedbackKeys": [
+                              "-1336659320",
+                              "1628041751",
+                              "15718569",
+                              "-619311538",
+                              "-1457103155",
+                              "2103484841"
+                            ],
+                            "feedbackMetadata": "DwABCwAAAAEAAAANI0N5Y2xvbmVLYWFuaQoAA7hQwb/TjzDgBgAEAAQIAAYAAAACAA=="
+                          },
+                          "itemContent": {
+                            "__typename": "TimelineTrend",
+                            "itemType": "TimelineTrend",
+                            "name": "#CycloneKaani",
+                            "trend_metadata": {
+                              "domain_context": "Trending in India",
+                              "url": {
+                                "url": "twitter://search/?query=%23CycloneKaani&src=trend_click&pc=true&vertical=trends",
+                                "urlType": "DeepLink",
+                                "urtEndpointOptions": {
+                                  "requestParams": [
+                                    {
+                                      "key": "cd",
+                                      "value": "HBgNI0N5Y2xvbmVLYWFuaQAA"
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "trend_url": {
+                              "url": "twitter://search/?query=%23CycloneKaani&src=trend_click&pc=true&vertical=trends",
+                              "urlType": "DeepLink",
+                              "urtEndpointOptions": {
+                                "requestParams": [
+                                  {
+                                    "key": "cd",
+                                    "value": "HBgNI0N5Y2xvbmVLYWFuaQAA"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "entryId": "trend-#CycloneKaani",
+                        "sortIndex": "2130563247013625851"
+                      }
+                    ],
+                    "type": "TimelineAddEntries"
+                  }
+                ],
+                "responseObjects": {
+                  "feedbackActions": [
+                    {
+                      "key": "-619311538",
+                      "value": {
+                        "confirmation": "Thanks. Refresh this page to update these trends.",
+                        "confirmationDisplayType": "Inline",
+                        "feedbackType": "SeeFewer",
+                        "feedbackUrl": "/2/guide/insert_feedback/trend_not_interested_in_this_feedback_key.json",
+                        "hasUndoAction": false,
+                        "prompt": "Not interested in this"
+                      }
+                    },
+                    {
+                      "key": "15718569",
+                      "value": {
+                        "confirmation": "Thanks. Refresh this page to update these trends.",
+                        "confirmationDisplayType": "Inline",
+                        "feedbackType": "SeeFewer",
+                        "feedbackUrl": "/2/guide/insert_feedback/trend_abusive_feedback_key.json",
+                        "hasUndoAction": false,
+                        "prompt": "This trend is abusive or harmful"
+                      }
+                    },
+                    {
+                      "key": "-1457103155",
+                      "value": {
+                        "confirmation": "Thanks. Refresh this page to update these trends.",
+                        "confirmationDisplayType": "Inline",
+                        "feedbackType": "SeeFewer",
+                        "feedbackUrl": "/2/guide/insert_feedback/trend_duplicate_feedback_key.json",
+                        "hasUndoAction": false,
+                        "prompt": "This trend is a duplicate"
+                      }
+                    },
+                    {
+                      "key": "-1336659320",
+                      "value": {
+                        "confirmation": "Thanks. Refresh this page to update these trends.",
+                        "confirmationDisplayType": "BottomSheet",
+                        "feedbackType": "SeeFewer",
+                        "feedbackUrl": "/2/guide/insert_feedback/trend_irrelevant_content_feedback_key.json",
+                        "hasUndoAction": false,
+                        "prompt": "The associated content is not relevant"
+                      }
+                    },
+                    {
+                      "key": "1628041751",
+                      "value": {
+                        "confirmation": "Thanks. Refresh this page to update these trends.",
+                        "confirmationDisplayType": "Inline",
+                        "feedbackType": "SeeFewer",
+                        "feedbackUrl": "/2/guide/insert_feedback/trend_spam_feedback_key.json",
+                        "hasUndoAction": false,
+                        "prompt": "This trend is spam"
+                      }
+                    },
+                    {
+                      "key": "2103484841",
+                      "value": {
+                        "confirmation": "Thanks. Refresh this page to update these trends.",
+                        "confirmationDisplayType": "BottomSheet",
+                        "feedbackType": "SeeFewer",
+                        "feedbackUrl": "/2/guide/insert_feedback/trend_abusive_or_harmful_feedback_key.json",
+                        "hasUndoAction": false,
+                        "prompt": "This trend is harmful or spammy"
+                      }
+                    },
+                    {
+                      "key": "-926942163",
+                      "value": {
+                        "clientEventInfo": {
+                          "action": "click",
+                          "element": "promoted_trend_feedback"
+                        },
+                        "confirmation": "Thanks. Refresh this page to update these trends.",
+                        "confirmationDisplayType": "BottomSheet",
+                        "feedbackType": "Dismiss",
+                        "hasUndoAction": false,
+                        "prompt": "Don't want to see this ad"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "timelines": [
+            {
+              "id": "for_you",
+              "labelText": "Explore",
+              "refreshIntervalSec": 1200,
+              "scribeConfig": {
+                "page": "explore",
+                "section": "for_you"
+              },
+              "timeline": {
+                "id": "VGltZWxpbmU6DAC2CwABAAAAB2Zvcl95b3UAAA=="
+              }
+            },
+            {
+              "id": "trending",
+              "labelText": "Trending",
+              "refreshIntervalSec": 1200,
+              "scribeConfig": {
+                "page": "explore",
+                "section": "trending"
+              },
+              "timeline": {
+                "id": "VGltZWxpbmU6DAC2CwABAAAACHRyZW5kaW5nAAA="
+              }
+            },
+            {
+              "id": "news",
+              "labelText": "News",
+              "refreshIntervalSec": 1200,
+              "scribeConfig": {
+                "page": "explore",
+                "section": "news"
+              },
+              "timeline": {
+                "id": "VGltZWxpbmU6DAC2CwABAAAABG5ld3MAAA=="
+              }
+            },
+            {
+              "id": "sports",
+              "labelText": "Sports",
+              "refreshIntervalSec": 1200,
+              "scribeConfig": {
+                "page": "explore",
+                "section": "sports"
+              },
+              "timeline": {
+                "id": "VGltZWxpbmU6DAC2CwABAAAABnNwb3J0cwAA"
+              }
+            },
+            {
+              "id": "entertainment",
+              "labelText": "Entertainment",
+              "refreshIntervalSec": 1200,
+              "scribeConfig": {
+                "page": "explore",
+                "section": "entertainment"
+              },
+              "timeline": {
+                "id": "VGltZWxpbmU6DAC2CwABAAAADWVudGVydGFpbm1lbnQAAA=="
+              }
+            }
+          ]
+        },
+        "id": "ExplorePageProduct-Page"
+      }
+    }
+  }
+}

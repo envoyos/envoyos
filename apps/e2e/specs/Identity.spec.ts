@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto"
 import { kitJourney } from "../fixtures/Kit.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { storageJourney } from "../fixtures/Storage.ts"
+import { tideJourney } from "../fixtures/Tide.ts"
 import { workspaceJourney } from "../fixtures/Workspace.ts"
 
 const auth = origins.api.replace("api.", "auth.")
@@ -262,6 +263,7 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await expect(visitor.locator("#preview")).toHaveText(data.message)
   await expect(visitor).toHaveURL(share + "/")
 
+  await tideJourney(page)
   await kitJourney(page)
   await storageJourney(page, api, auth, share)
 

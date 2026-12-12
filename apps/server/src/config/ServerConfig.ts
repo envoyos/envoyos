@@ -42,7 +42,22 @@ export const serverConfig = Effect.gen(function*() {
     )
   )
 
-  return { role, bind, revision, domain, port, fixtures, suffix: https === 443 ? "" : ":" + https, apps }
+  const extension = yield* Config.schema(
+    Schema.String.check(Schema.isPattern(/^chrome-extension:\/\/[a-p]{32}$/)),
+    "ENVOYOS_TIDE_EXTENSION_ORIGIN"
+  ).pipe(Config.withDefault(""))
+
+  return {
+    ...(extension ? { tideExtensionOrigin: extension } : {}),
+    role,
+    bind,
+    revision,
+    domain,
+    port,
+    fixtures,
+    suffix: https === 443 ? "" : ":" + https,
+    apps
+  }
 })
 
 /**

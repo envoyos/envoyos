@@ -71,6 +71,7 @@ export function Confirm(
     "unpublish",
     "reset",
     "revoke",
+    "revokeClient",
     "disconnect",
     "unbind",
     "stop",

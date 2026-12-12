@@ -9,8 +9,34 @@ http://mcp.envoyos.xyz:8080 {
 
 http://api.envoyos.xyz:8080, http://auth.envoyos.xyz:8080, http://share.envoyos.xyz:8080 {
   @buffered {
-    not path /*/live
+    not path /*/live /tide/events /tide/ask/run
   }
   encode @buffered gzip
   reverse_proxy server:8080
+}
+
+http://tide.envoyos.xyz:8080 {
+  root * /srv/products/tide
+  header X-Content-Type-Options nosniff
+  handle /assets/* {
+    header Cache-Control "public, max-age=31536000, immutable"
+    file_server
+  }
+  @navigation {
+    method GET HEAD
+    path_regexp ^/([^.]*)$
+    not path /api /api/*
+  }
+  handle @navigation {
+    header Cache-Control "no-cache"
+    rewrite * /index.html
+    file_server
+  }
+  handle /index.html {
+    header Cache-Control "no-cache"
+    file_server
+  }
+  handle {
+    respond 404
+  }
 }

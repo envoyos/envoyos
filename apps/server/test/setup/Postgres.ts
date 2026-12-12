@@ -59,10 +59,11 @@ const start = Effect.fnUntraced(function*(storage: boolean) {
   const endpoint = storage ? yield* compose(["port", "seaweedfs", "8333"]) : undefined
   if (endpoint && !/^127\.0\.0\.1:\d+$/.test(endpoint)) return yield* Effect.fail("Expected loopback storage")
 
-  const settings = ConfigProvider.fromUnknown({
+  const connection = {
     ...(endpoint ? { ENVOYOS_S3_PORT: endpoint.split(":")[1], ENVOYOS_S3_SECRET: env.ENVOYOS_S3_SECRET } : {}),
     ENVOYOS_DATABASE_URL: "postgresql://envoyos_runtime:" + env.ENVOYOS_RUNTIME_PASSWORD + "@" + address + "/envoyos"
-  })
+  }
+  const settings = ConfigProvider.fromUnknown(connection)
   const runtime = Layer.merge(Items.layer, StorageProvider.layer).pipe(
     Layer.provideMerge(Database.layer),
     Layer.provide([ConfigProvider.layer(settings), NodeServices.layer])
@@ -79,7 +80,7 @@ const start = Effect.fnUntraced(function*(storage: boolean) {
     ])
   )
 
-  return { reports, runtime, backup }
+  return { reports, runtime, backup, connection }
 })
 
 export class Postgres extends Context.Service<Postgres, Effect.Success<ReturnType<typeof start>>>()("test/Postgres") {

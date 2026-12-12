@@ -36,7 +36,7 @@
 api.envoyos.localhost, auth.envoyos.localhost, share.envoyos.localhost {
   tls internal
   @buffered {
-    not path /*/live
+    not path /*/live /tide/events /tide/ask/run
   }
   encode @buffered gzip
   reverse_proxy server:8080
@@ -57,7 +57,7 @@ storage.envoyos.localhost {
   }
   @foreign {
     header Origin *
-    not header_regexp Origin ^https://(alpha|beta|share)\.envoyos\.localhost:{$ENVOYOS_HTTPS_PORT}$
+    not header_regexp Origin ^https://(alpha|beta|tide|share)\.envoyos\.localhost:{$ENVOYOS_HTTPS_PORT}$
   }
   @origin header Origin *
   @preflight {

@@ -1,0 +1,162 @@
+{
+  "variables": {
+    "screenName": "JoelKatz",
+    "withIdentity": true,
+    "__relay_internal__pv__xclientsfeaturesappviewercansendmoneyrelayprovider": false,
+    "__relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider": true
+  },
+  "body": {
+    "data": {
+      "user_result_by_screen_name": {
+        "id": "VXNlclJlc3VsdHM6MzU3NDk5NDk=",
+        "result": {
+          "__typename": "User",
+          "affiliates_highlighted_label": {
+            "label": {
+              "description": "Ripple"
+            }
+          },
+          "avatar": {
+            "image_url": "https://pbs.twimg.com/profile_images/2123497772229996544/uD75i0MQ_normal.jpg"
+          },
+          "banner": {
+            "image_url": "https://pbs.twimg.com/profile_banners/35749949/1677030610"
+          },
+          "business_account": {},
+          "can_view_expanded_profile": false,
+          "core": {
+            "created_at_ms": 1240841473000,
+            "name": "David 'JoelKatz' Schwartz",
+            "screen_name": "JoelKatz"
+          },
+          "creator_subscriptions_count": 0,
+          "follow_request_sent": false,
+          "grok_translated_bio_with_availability": {
+            "is_available": false
+          },
+          "has_hidden_subscriptions_on_profile": false,
+          "highlights_info": {
+            "can_highlight_tweets": true,
+            "highlighted_tweets": "7"
+          },
+          "id": "VXNlcjozNTc0OTk0OQ==",
+          "identity_profile_labels_highlighted_label": {
+            "label": {
+              "badge": {
+                "url": "https://pbs.twimg.com/profile_images/1890459435207913472/MyH2IKhR_bigger.jpg"
+              },
+              "description": "Ripple",
+              "url": {
+                "url": "https://twitter.com/Ripple"
+              },
+              "user_label_display_type": "Badge",
+              "user_label_type": "BusinessLabel"
+            }
+          },
+          "is_followed_by": false,
+          "is_following": false,
+          "is_profile_translatable": false,
+          "legacy": {
+            "can_dm": true,
+            "notifications": false,
+            "want_retweets": false,
+            "withheld_scope": ""
+          },
+          "legacy_extended_profile": {
+            "birthdate": {
+              "visibility": "MutualFollow",
+              "year": 1969,
+              "year_visibility": "Public"
+            }
+          },
+          "location": {
+            "location": "San Francisco, CA"
+          },
+          "parody_commentary_fan_label": "None",
+          "possibly_sensitive": false,
+          "privacy": {
+            "protected": false
+          },
+          "profile_bio": {
+            "description": "Replacing TradFi with decentralized, censorship-resistant blockchain tech. CTO Emeritus at Ripple; one of the original architects of the XRP ledger.",
+            "entities": {
+              "description": {},
+              "url": {
+                "urls": [
+                  {
+                    "display_url": "distributedagreement.com",
+                    "expanded_url": "https://distributedagreement.com",
+                    "url": "https://t.co/5smWKlh42F"
+                  }
+                ]
+              }
+            }
+          },
+          "profile_description_language": "en",
+          "profile_image_shape": "Circle",
+          "profile_metadata": {
+            "profile_interstitial_type": ""
+          },
+          "profilemodules": {
+            "v1": []
+          },
+          "relationship_counts": {
+            "followers": 715416,
+            "following": 1378
+          },
+          "relationship_perspectives": {
+            "blocked_by": false,
+            "blocking": false,
+            "followed_by": false,
+            "following": false,
+            "muting": false
+          },
+          "rest_id": "35749949",
+          "subscribers_count": 898,
+          "super_follow_eligible": true,
+          "super_followed_by": false,
+          "super_following": false,
+          "tweet_counts": {
+            "media_tweets": 4918,
+            "tweets": 58066
+          },
+          "user_seed_tweet_count": 1,
+          "verification": {
+            "is_blue_verified": true
+          },
+          "verification_info": {
+            "id": "VXNlclZlcmlmaWNhdGlvbkluZm86MzU3NDk5NDk=",
+            "reason": {
+              "description": {
+                "entities": [
+                  {
+                    "from_index": 54,
+                    "ref": {
+                      "__typename": "TimelineUrl",
+                      "url": "https://twitter.com/Ripple"
+                    },
+                    "to_index": 61
+                  },
+                  {
+                    "from_index": 68,
+                    "ref": {
+                      "__typename": "TimelineUrl",
+                      "url": "https://help.twitter.com/en/rules-and-policies/profile-labels"
+                    },
+                    "to_index": 78
+                  }
+                ],
+                "text": "This account is verified because it's an affiliate of @Ripple on X. Learn more"
+              },
+              "verified_since_msec": "1624294390392"
+            }
+          },
+          "verified_phone_status": false,
+          "work_experience": {
+            "entries": []
+          }
+        }
+      }
+    }
+  }
+}

@@ -5,11 +5,16 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
+import { registration } from "@envoyos/protocol/Mcp"
+import { Effect, Schema } from "effect"
+import { Atom } from "effect/reactivity"
 
 import type { Operation } from "../../../atoms/operation.ts"
 
 const agentsCancelAtom = EnvoyosApiClient.mutation("agents", "cancel")
 
+const issueAtom = EnvoyosApiClient.mutation("mcp", "issue").pipe(Atom.setIdleTTL(0))
+const revokeAtom = EnvoyosApiClient.mutation("mcp", "revoke")
 const mcpCloseAtom = EnvoyosApiClient.mutation("mcp", "close")
 
 const intelligenceBudgetAtom = EnvoyosApiClient.mutation("intelligence", "budget")
@@ -25,6 +30,15 @@ export const intelligenceCommands = {
     reactivityKeys: [...queryKeys.intelligence.changed(params.id), ...queryKeys.runs.invalidate],
     params
   }),
+
+  issueTide: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(registration)(row)
+
+    return yield* get.setResult(issueAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
+  }),
+
+  revokeClient: ({ params }, get) =>
+    get.setResult(revokeAtom, { reactivityKeys: queryKeys.intelligence.invalidate, params }),
 
   close: ({ params }, get) =>
     get.setResult(mcpCloseAtom, { reactivityKeys: queryKeys.intelligence.invalidate, params }),

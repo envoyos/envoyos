@@ -66,6 +66,7 @@ export const ingress = (config: ServerConfig) =>
 
           span.attribute("app", app)
 
+          const tide = path.startsWith("/tide/") && config.apps.some(({ id }) => id === "tide")
           const fallback = known.has(path)
             ? path
             : path.startsWith("/system/applications/")
@@ -90,7 +91,9 @@ export const ingress = (config: ServerConfig) =>
             allowed(host, path, origin)
 
           const dispatch = Effect.gen(function*() {
-            if (!trusted) return reject(403, "Forbidden")
+            if (!trusted || (origin && origin === config.tideExtensionOrigin && request.headers.cookie)) {
+              return reject(403, "Forbidden")
+            }
 
             const retry = admit(method, path, start)
             if (retry) return HttpServerResponse.setHeader(reject(429, "RateLimited"), "retry-after", String(retry))
@@ -99,14 +102,18 @@ export const ingress = (config: ServerConfig) =>
               return HttpServerResponse.empty({
                 status: 204,
                 headers: {
-                  "access-control-allow-methods": "GET, POST",
+                  "access-control-allow-methods": tide ? "GET, POST, PUT, PATCH, DELETE" : "GET, POST",
                   "access-control-allow-headers":
-                    "Content-Type, Authorization, Idempotency-Key, X-EnvoyOS-CSRF, X-EnvoyOS-Share, Range, traceparent, b3"
+                    "Content-Type, Authorization, Idempotency-Key, X-EnvoyOS-CSRF, X-EnvoyOS-Share, Range, traceparent, b3" +
+                    (tide ? ", X-Contract-Version" : "")
                 }
               })
             }
 
-            if (method !== "GET" && method !== "POST" && !(path === "/mcp" && method === "DELETE")) {
+            if (
+              method !== "GET" && method !== "POST" && !(tide && ["PUT", "PATCH", "DELETE"].includes(method)) &&
+              !(path === "/mcp" && method === "DELETE")
+            ) {
               return reject(405, "MethodNotAllowed")
             }
 
@@ -153,7 +160,7 @@ export const ingress = (config: ServerConfig) =>
             vary: "Origin",
             ...(trusted && origin
               ? {
-                "access-control-allow-credentials": "true",
+                ...(origin === config.tideExtensionOrigin ? {} : { "access-control-allow-credentials": "true" }),
                 "access-control-allow-origin": origin,
                 "access-control-expose-headers":
                   "X-Request-Id, X-EnvoyOS-Trace-Id, Content-Disposition, Content-Range, Accept-Ranges, Retry-After"

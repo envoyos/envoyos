@@ -1,3 +1,5 @@
+import { cluster, runnerAddress } from "@envoyos/workflows/engine/Cluster"
+import { tide } from "./modules/tide/Runtime.ts"
 /**
  * Server role selection after database compatibility checks.
  *
@@ -60,7 +62,11 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
 
     yield* admit(config.role === "recovery")
 
-    if (config.role === "api" || config.role === "recovery") return platform(config)
+    const enabled = config.role !== "recovery" && config.apps.some(({ id }) => id === "tide")
+    if (config.role === "recovery") return platform(config)
+    if (config.role === "api") {
+      return enabled ? tide(config).pipe(Layer.provide(cluster(yield* runnerAddress, []))) : platform(config)
+    }
 
     const apps = config.apps.map((app) => app.id)
 
@@ -88,5 +94,9 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
 
     const execution = engine(config.role, operations, agents(config.role, apps))
 
-    return config.role === "all" ? platform(config).pipe(Layer.provide(execution)) : execution
+    if (enabled) return tide(config).pipe(Layer.provide(execution))
+
+    return config.role === "all"
+      ? platform(config).pipe(Layer.provide(execution))
+      : Layer.empty.pipe(Layer.provide(execution))
   }))

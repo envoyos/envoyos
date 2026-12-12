@@ -68,17 +68,23 @@ export const intelligenceQueries = {
   "agents": (_view, get) => get.result(agentsListAtom),
   "agent-runs": (_view, get) => get.result(agentsHistoryAtom).pipe(Effect.map(rows)),
   "mcp": Effect.fnUntraced(function*(_view, get) {
+    const clients = yield* get.result(mcpClientsAtom)
+    const names = new Map(clients.map((client) => [client.id, client.name]))
+
     return [
-      ...(yield* get.result(mcpClientsAtom)).map((item) => ({
+      ...clients.map((item) => ({
         ...item,
         section: "Clients"
       })),
       ...(yield* get.result(mcpSessionsAtom)).map((item) => ({
         ...item,
+        name: names.get(item.client) ?? "Unknown client",
+        status: item.closed ? "Closed" : "Connected",
         section: "Sessions"
       })),
       ...(yield* get.result(mcpHistoryAtom)).map((item) => ({
         ...item,
+        clientName: names.get(item.client),
         section: "Invocations"
       }))
     ]

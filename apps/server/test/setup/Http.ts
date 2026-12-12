@@ -24,6 +24,7 @@ export const http = Effect.fnUntraced(
       ENVOYOS_DOMAIN: domain,
       ENVOYOS_ROLE: role,
       ENVOYOS_FIXTURES: "true",
+      ENVOYOS_TIDE_EXTENSION_ORIGIN: "chrome-extension://" + "a".repeat(32),
       ENVOYOS_REVISION: "test-release",
       ENVOYOS_DISABLED: disabled
     }))))

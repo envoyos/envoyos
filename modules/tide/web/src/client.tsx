@@ -1,0 +1,52 @@
+import "./styles.css"
+import { session } from "@envoyos/react/Runtime"
+import { initializeTheme } from "@envoyos/tide-ui/theme"
+import { RouterProvider } from "@tanstack/react-router"
+import { Effect } from "effect"
+import { StrictMode } from "react"
+import { createRoot } from "react-dom/client"
+import { Access } from "./components/Access.tsx"
+import { apiOrigin } from "./lib/api/origins.ts"
+import { bind } from "./lib/atomRegistry.ts"
+import { restoreRoute } from "./lib/returnRoute.ts"
+import { getRouter } from "./router.tsx"
+
+initializeTheme()
+const root = createRoot(document.getElementById("root")!)
+
+function mount(principal: string, csrf: string) {
+  const Boundary = bind(principal, csrf)
+  const router = getRouter()
+
+  root.render(
+    <StrictMode>
+      <Boundary denied={<Access />}>
+        <RouterProvider router={router} />
+      </Boundary>
+    </StrictMode>
+  )
+}
+
+const start = Effect.gen(function*() {
+  if (import.meta.env.DEV) {
+    const { previewScenario } = yield* Effect.tryPromise(() => import("./preview/activation.ts"))
+    const scenario = previewScenario()
+
+    if (scenario) {
+      const { install } = yield* Effect.tryPromise(() => import("./preview/install.ts"))
+      install(scenario)
+      return mount("preview", "")
+    }
+  }
+
+  if (location.hostname === "localhost") return root.render(<Access />)
+
+  const { actor, csrf } = yield* session(apiOrigin + "/tide")
+  if (actor.kind !== "owner") return root.render(<Access />)
+
+  yield* restoreRoute
+  mount(actor.id, csrf)
+})
+
+root.render(<main role="status" className="grid min-h-dvh place-content-center">Opening tide…</main>)
+Effect.runFork(start.pipe(Effect.catch(() => Effect.sync(() => root.render(<Access />)))))

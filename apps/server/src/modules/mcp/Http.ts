@@ -9,12 +9,13 @@ import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import * as Clients from "@envoyos/mcp/Clients"
 import { server } from "@envoyos/mcp/Server"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { session } from "../identity/BrowserSession.ts"
 import { failure } from "../system/Access.ts"
+import { tideRegistrations } from "./Tide.ts"
 
 const audience = (config: ServerConfig) => "https://mcp." + config.domain + config.suffix + "/mcp"
 
@@ -25,7 +26,12 @@ const audience = (config: ServerConfig) => "https://mcp." + config.domain + conf
  * @category layers
  * @since 0.0.1
  */
-export const endpoint = (config: ServerConfig) => server(audience(config), config.apps.map((app) => app.id))
+export const endpoint = (config: ServerConfig) =>
+  server(
+    audience(config),
+    config.apps.map((app) => app.id),
+    config.apps.some((app) => app.id === "tide") ? tideRegistrations : Layer.empty
+  )
 
 /**
  * Issues a new token only to a recently verified owner.
@@ -48,7 +54,7 @@ export const mcpRoutes = (config: ServerConfig) => {
 
   const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(mcp), "mcp", (handlers) => handlers.handleAll({
     clients: () => owner((actor) => Clients.list(actor.owner)),
-    issue: ({ payload }) => owner((actor) => Clients.issue(actor, audience(config), payload)),
+    issue: ({ payload }) => owner((actor) => Clients.issue(actor, audience(config), payload, ["tide"])),
     revoke: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "client")),
     sessions: () => owner((actor) => Clients.sessions(actor.owner)),
     close: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "session")),

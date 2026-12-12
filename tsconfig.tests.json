@@ -1,6 +1,9 @@
 {
   "extends": "./tsconfig.base.json",
   "references": [
+    { "path": "modules/tide/server" },
+    { "path": "modules/tide/domain" },
+    { "path": "modules/tide/x" },
     { "path": "packages/react" },
     {
       "path": "core/database"
@@ -70,6 +73,7 @@
     }
   ],
   "include": [
+    "modules/tide/server/test/**/*.ts",
     "*.config.ts",
     "scripts/test/**/*.ts",
     "apps/*/test/**/*.ts",
@@ -77,6 +81,7 @@
   ],
   "compilerOptions": {
     "rootDir": ".",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "rewriteRelativeImportExtensions": false,
     "allowImportingTsExtensions": true,
     "noEmit": true,

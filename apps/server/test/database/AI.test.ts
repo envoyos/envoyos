@@ -9,11 +9,15 @@ import * as Compare from "@envoyos/ai/evaluations/Compare"
 import { generate, stream } from "@envoyos/ai/Gateway"
 import * as Models from "@envoyos/ai/Models"
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
+import { owner as identityOwner } from "@envoyos/identity/passkeys/Schema"
 import type * as AI from "@envoyos/protocol/AI"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
+import { meteredClient } from "@envoyos/tide-server/platform/models/Anthropic"
 import { ConfigProvider, Effect, FileSystem, Layer, Redacted, Stream } from "effect"
+import { HttpClient, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomBytes, randomUUID } from "node:crypto"
 import { createServer } from "node:http"
@@ -120,6 +124,60 @@ const receiver = Effect.gen(function*() {
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
+  it.effect("authorizes every Tide model request and settles the shared reservation", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services, token } = yield* receiver
+      const principal = { ...actor, apps: ["tide"] }
+      let calls = 0
+      const client = HttpClient.make((request) => {
+        calls++
+        assert.isTrue(request.headers["x-api-key"] === token)
+        return Effect.succeed(HttpClientResponse.fromWeb(
+          request,
+          Response.json({
+            id: "msg_test",
+            type: "message",
+            model: "test",
+            role: "assistant",
+            content: [{ type: "text", text: "Done", citations: null }],
+            stop_reason: "end_turn",
+            stop_sequence: null,
+            usage: { input_tokens: 7, output_tokens: 4 }
+          })
+        ))
+      })
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        yield* db.insert(identityOwner).values({ id: principal.owner })
+        const { id } = yield* Models.connect(principal, { provider: "anthropic", key: Redacted.make(token) })
+        const model = yield* meteredClient("tide-small")
+        const send = model.createMessage({
+          payload: { model: "test", max_tokens: 80, messages: [{ role: "user", content: "hi" }] }
+        })
+
+        assert.isTrue(yield* Effect.isFailure(send))
+        assert.strictEqual(calls, 0)
+
+        yield* Models.configure(principal, {
+          ...profile,
+          name: "tide-small",
+          provider: "anthropic",
+          apps: ["tide"],
+          modes: ["text"],
+          privacy: ["internal"],
+          connection: id
+        })
+        yield* Budgets.configure(principal, { period: "day", limit: 4096 })
+        yield* send
+        const [row] = yield* Budgets.usage(principal)
+        assert.strictEqual(row.cost, 11)
+        assert.isTrue(yield* Effect.isFailure(send))
+        assert.strictEqual(calls, 1)
+      }).pipe(Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)]))
+    }))
+
   it.effect("serializes app and owner ceilings, releases settled funds and rejects duplicate request keys", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

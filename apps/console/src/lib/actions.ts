@@ -37,6 +37,8 @@ export const labels = {
   resolve: "Resolve",
   silence: "Silence for 1 hour",
   close: "Close session",
+  issueTide: "Create Tide client",
+  revokeClient: "Revoke client",
   stop: "Cancel agent run",
   disable: "Disable channel",
   previewReplay: "Review deliveries",
@@ -102,6 +104,7 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
     case "incidents":
       return row.resolved ? [] : [...(row.acknowledged ? [] : ["acknowledge" as const]), "resolve", "silence"]
     case "mcp":
+      if (row.section === "Clients" && !row.revoked) return ["revokeClient"]
       return row.section === "Sessions" && !row.closed ? ["close"] : []
     case "agent-runs":
       return ["running", "waiting", "queued"].includes(status) ? ["stop"] : []

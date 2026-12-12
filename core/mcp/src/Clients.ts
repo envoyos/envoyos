@@ -19,6 +19,7 @@ import * as Tables from "./Schema.ts"
 const summary = (row: typeof Tables.clients.$inferSelect) => ({
   id: row.id,
   app: row.app,
+  native: row.native,
   name: row.name,
   audience: row.audience,
   prompts: row.prompts,
@@ -36,7 +37,12 @@ const summary = (row: typeof Tables.clients.$inferSelect) => ({
  * @since 0.0.1
  */
 export const issue = Effect.fn("Mcp.issue")(
-  function*(principal: Principal, audience: string, input: typeof registration.Type) {
+  function*(
+    principal: Principal,
+    audience: string,
+    input: typeof registration.Type,
+    nativeApps: ReadonlyArray<string> = []
+  ) {
     yield* fresh(principal)
 
     const db = yield* Database
@@ -45,6 +51,8 @@ export const issue = Effect.fn("Mcp.issue")(
     const unique = new Set(grants.map((item) => item.binding + "." + item.operation))
 
     if (unique.size !== grants.length) return yield* denied
+    if (input.native === undefined && grants.length === 0) return yield* denied
+    if (input.native && (!principal.apps.includes(input.app) || !nativeApps.includes(input.app))) return yield* denied
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const call = yield* context(tx, principal)
@@ -65,7 +73,10 @@ export const issue = Effect.fn("Mcp.issue")(
         window: call.now
       }).returning()
 
-      yield* tx.insert(Tables.grants).values(grants.map((grant) => ({ ...grant, client: row.id })))
+      if (grants.length > 0) {
+        yield* tx.insert(Tables.grants).values(grants.map((grant) => ({ ...grant, client: row.id })))
+      }
+
       yield* audit(call, "mcp.issue", row.id)
 
       return { client: summary(row), token }

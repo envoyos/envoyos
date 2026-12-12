@@ -23,6 +23,8 @@
     "@envoyos/sharing": "workspace:*",
     "@envoyos/storage": "workspace:*",
     "@envoyos/telemetry": "workspace:*",
+    "@envoyos/tide-domain": "workspace:*",
+    "@envoyos/tide-server": "workspace:*",
     "@envoyos/workflows": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",

@@ -1,0 +1,35 @@
+{
+  "name": "@envoyos/tide-uikit",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Documentation site for @envoyos/tide-ui: foundations, components and tide's screens with live demos",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --port 4006",
+    "build": "vite build",
+    "build:artifact": "vite build --mode artifact --outDir dist-artifact",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@envoyos/tide-domain": "workspace:*",
+    "@envoyos/tide-ui": "workspace:*",
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/react-router": "1.171.0",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "effect": "catalog:",
+    "lucide-react": "1.89.0",
+    "motion": "15.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sugar-high": "2.7.0",
+    "tailwindcss": "4.3.5",
+    "torph": "0.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "catalog:"
+  }
+}

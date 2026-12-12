@@ -61,7 +61,7 @@
     {
       "files": [
         "apps/{auth,share,home,console,uikit}/src/*.tsx",
-        "modules/*/web/src/**/*.tsx"
+        "modules/*/{web,uikit,extension}/src/**/*.tsx"
       ],
       "rules": {
         "import/no-unassigned-import": [

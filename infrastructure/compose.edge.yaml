@@ -21,6 +21,8 @@ services:
         required: false
       - path: ../.env.integrations.local
         required: false
+      - path: ../.env.tide.local
+        required: false
     image: ${COMPOSE_PROJECT_NAME}-server
     depends_on:
       seaweedfs:

@@ -1,0 +1,295 @@
+{
+  "__typename": "Tweet",
+  "cashtag_attachments": [],
+  "core": {
+    "user_results": {
+      "result": {
+        "__typename": "User",
+        "action_counts": {
+          "favorites_count": 1598
+        },
+        "affiliates_highlighted_label": {},
+        "avatar": {
+          "image_url": "https://pbs.twimg.com/profile_images/1798110641414443008/XP8gyBaY_normal.jpg"
+        },
+        "banner": {
+          "image_url": "https://pbs.twimg.com/profile_banners/1353836358901501952/1795106207"
+        },
+        "core": {
+          "created_at": "Mon Jan 25 22:45:28 +0000 2021",
+          "name": "Anthropic",
+          "screen_name": "AnthropicAI"
+        },
+        "follow_request_sent": false,
+        "has_graduated_access": true,
+        "id": "VXNlcjoxMzUzODM2MzU4OTAxNTAxOTUy",
+        "is_blue_verified": true,
+        "location": {
+          "location": ""
+        },
+        "media_permissions": {
+          "can_media_tag": true
+        },
+        "notifications_settings": {
+          "notifications_enabled": false
+        },
+        "parody_commentary_fan_label": "None",
+        "pinned_items": {},
+        "possibly_sensitive": false,
+        "privacy": {
+          "protected": false
+        },
+        "profile_bio": {
+          "description": "We're an AI safety and research company that builds reliable, interpretable, and steerable AI systems. Talk to our AI assistant @claudeai on https://t.co/FhDI3KQh0n.",
+          "entities": {
+            "description": {
+              "urls": [
+                {
+                  "display_url": "claude.ai",
+                  "expanded_url": "https://claude.ai",
+                  "indices": [
+                    141,
+                    164
+                  ],
+                  "url": "https://t.co/FhDI3KQh0n"
+                }
+              ]
+            },
+            "url": {
+              "urls": [
+                {
+                  "display_url": "anthropic.com",
+                  "expanded_url": "https://anthropic.com",
+                  "indices": [
+                    0,
+                    23
+                  ],
+                  "url": "https://t.co/w94SABjAXZ"
+                }
+              ]
+            }
+          }
+        },
+        "profile_description_language": "en",
+        "profile_image_shape": "Square",
+        "profile_metadata": {
+          "profile_interstitial_type": ""
+        },
+        "profile_translation": {
+          "translator_type": "none"
+        },
+        "relationship_counts": {
+          "followers": 2084779,
+          "following": 2
+        },
+        "relationship_perspectives": {
+          "blocked_by": false,
+          "blocking": false,
+          "followed_by": false,
+          "following": false,
+          "live_following": false,
+          "muting": false
+        },
+        "rest_id": "1353836358901501952",
+        "super_follow_eligible": false,
+        "super_followed_by": false,
+        "super_following": false,
+        "tweet_counts": {
+          "media_tweets": 665,
+          "tweets": 1769
+        },
+        "verification": {
+          "verified": false,
+          "verified_type": "Business"
+        },
+        "verified_phone_status": false,
+        "website": {
+          "url": "https://t.co/w94SABjAXZ"
+        }
+      }
+    }
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "2130380794904317956"
+    ],
+    "editable_until_msecs": "1796760936000",
+    "edits_remaining": "5",
+    "is_edit_eligible": false
+  },
+  "grok_analysis_button": true,
+  "grok_annotations": {
+    "is_image_editable_by_grok": true
+  },
+  "grok_translated_post_with_availability": {
+    "is_available": false
+  },
+  "is_translatable": false,
+  "legacy": {
+    "bookmark_count": 3473,
+    "bookmarked": false,
+    "conversation_id_str": "2130380794904317956",
+    "created_at": "Tue Dec 08 19:15:36 +0000 2026",
+    "display_text_range": [
+      0,
+      273
+    ],
+    "entities": {
+      "media": [
+        {
+          "allow_download_status": {
+            "allow_download": true
+          },
+          "display_url": "pic.x.com/ASABIMxYcz",
+          "expanded_url": "https://x.com/AnthropicAI/status/2130380794904317956/photo/1",
+          "ext_alt_text": "The dwarf planet candidate during a 50-minute period of archival images taken in 2014. The planet moves between images while the bright star to its right stays still.",
+          "ext_media_availability": {
+            "status": "Available"
+          },
+          "id_str": "2130379906194264064",
+          "indices": [
+            274,
+            297
+          ],
+          "media_key": "16_2130379906194264064",
+          "media_results": {
+            "result": {
+              "media_key": "16_2130379906194264064"
+            }
+          },
+          "media_url_https": "https://pbs.twimg.com/tweet_video_thumb/HZChPMlW0AAQrpg.jpg",
+          "original_info": {
+            "focus_rects": [],
+            "height": 1454,
+            "width": 2048
+          },
+          "sizes": {
+            "large": {
+              "h": 1454,
+              "resize": "fit",
+              "w": 2048
+            },
+            "medium": {
+              "h": 852,
+              "resize": "fit",
+              "w": 1200
+            },
+            "small": {
+              "h": 483,
+              "resize": "fit",
+              "w": 680
+            },
+            "thumb": {
+              "h": 150,
+              "resize": "crop",
+              "w": 150
+            }
+          },
+          "type": "animated_gif",
+          "url": "https://t.co/ASABIMxYcz",
+          "video_info": {
+            "aspect_ratio": [
+              1024,
+              727
+            ],
+            "variants": [
+              {
+                "bitrate": 0,
+                "content_type": "video/mp4",
+                "url": "https://video.twimg.com/tweet_video/HZChPMlW0AAQrpg.mp4"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "extended_entities": {
+      "media": [
+        {
+          "allow_download_status": {
+            "allow_download": true
+          },
+          "display_url": "pic.x.com/ASABIMxYcz",
+          "expanded_url": "https://x.com/AnthropicAI/status/2130380794904317956/photo/1",
+          "ext_alt_text": "The dwarf planet candidate during a 50-minute period of archival images taken in 2014. The planet moves between images while the bright star to its right stays still.",
+          "ext_media_availability": {
+            "status": "Available"
+          },
+          "id_str": "2130379906194264064",
+          "indices": [
+            274,
+            297
+          ],
+          "media_key": "16_2130379906194264064",
+          "media_results": {
+            "result": {
+              "media_key": "16_2130379906194264064"
+            }
+          },
+          "media_url_https": "https://pbs.twimg.com/tweet_video_thumb/HZChPMlW0AAQrpg.jpg",
+          "original_info": {
+            "focus_rects": [],
+            "height": 1454,
+            "width": 2048
+          },
+          "sizes": {
+            "large": {
+              "h": 1454,
+              "resize": "fit",
+              "w": 2048
+            },
+            "medium": {
+              "h": 852,
+              "resize": "fit",
+              "w": 1200
+            },
+            "small": {
+              "h": 483,
+              "resize": "fit",
+              "w": 680
+            },
+            "thumb": {
+              "h": 150,
+              "resize": "crop",
+              "w": 150
+            }
+          },
+          "type": "animated_gif",
+          "url": "https://t.co/ASABIMxYcz",
+          "video_info": {
+            "aspect_ratio": [
+              1024,
+              727
+            ],
+            "variants": [
+              {
+                "bitrate": 0,
+                "content_type": "video/mp4",
+                "url": "https://video.twimg.com/tweet_video/HZChPMlW0AAQrpg.mp4"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "favorite_count": 18924,
+    "favorited": false,
+    "full_text": "Astronomers have found thousands of planets around other stars, but only a few dozen large bodies in our solar system beyond Neptune. Using Claude, Nolan Koblischke, a PhD student who studies galaxies, has found a new dwarf planet candidate hidden in public telescope data. https://t.co/ASABIMxYcz",
+    "id_str": "2130380794904317956",
+    "is_quote_status": false,
+    "lang": "en",
+    "possibly_sensitive": false,
+    "possibly_sensitive_editable": true,
+    "quote_count": 723,
+    "reply_count": 658,
+    "retweet_count": 1856,
+    "retweeted": false,
+    "user_id_str": "1353836358901501952"
+  },
+  "rest_id": "2130380794904317956",
+  "unmention_data": {},
+  "views": {
+    "count": "3189708",
+    "state": "EnabledWithCount"
+  }
+}

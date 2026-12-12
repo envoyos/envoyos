@@ -1,0 +1,382 @@
+{
+  "__isTweetResult": "Tweet",
+  "__typename": "Tweet",
+  "cashtag_attachments": [],
+  "conversation_muted": false,
+  "core": {
+    "user_results": {
+      "id": "VXNlclJlc3VsdHM6MjQ1NTQ3MzUyMg==",
+      "result": {
+        "__typename": "User",
+        "avatar": {
+          "image_url": "https://pbs.twimg.com/profile_images/1904336598713724928/LXIG9q3-_normal.jpg"
+        },
+        "core": {
+          "name": "Smakosh",
+          "screen_name": "smakosh"
+        },
+        "follow_request_sent": false,
+        "id": "VXNlcjoyNDU1NDczNTIy",
+        "identity_profile_labels_highlighted_label": {},
+        "is_following": true,
+        "location": {
+          "location": "Lund, Sweden"
+        },
+        "parody_commentary_fan_label": "None",
+        "pinned_items": {
+          "tweet_ids_str": [
+            "2100916423161680163"
+          ]
+        },
+        "privacy": {
+          "protected": false
+        },
+        "professional": {
+          "id": "UHJvZmVzc2lvbmFsOjE1ODYzMDY3NTMwOTE3NTYwMzQ=",
+          "rest_id": "1586306753091756034"
+        },
+        "profile_bio": {
+          "description": "Co-founder @llmgateway - https://t.co/x6hKBl3wR8 - https://t.co/2nZ673IQrF - https://t.co/UowA3A1BF8"
+        },
+        "profile_image_shape": "Circle",
+        "relationship_counts": {
+          "followers": 7769,
+          "following": 1495
+        },
+        "relationship_perspectives": {
+          "blocking": false,
+          "followed_by": false,
+          "following": true,
+          "muting": false
+        },
+        "rest_id": "2455473522",
+        "super_follow_eligible": false,
+        "super_followed_by": false,
+        "super_following": false,
+        "tweet_counts": {
+          "tweets": 26489
+        },
+        "verification": {
+          "is_blue_verified": true
+        }
+      }
+    }
+  },
+  "counts": {
+    "bookmark_count": 0,
+    "favorite_count": 0,
+    "quote_count": 0,
+    "reply_count": 0,
+    "retweet_count": 572
+  },
+  "details": {
+    "cashtag_entities": [],
+    "created_at_ms": 1796941504000,
+    "display_text_range": [
+      0,
+      139
+    ],
+    "full_text": "RT @finnardley: fuck it.. 1 month ago i killed kurzgesagt with 1 prompt\n\nnow he is crying about it in public after everyone on X copied me…",
+    "hashtag_entities": [],
+    "smarttags": []
+  },
+  "edit_control": {
+    "__typename": "EditControlInitial",
+    "edit_tweet_ids": [
+      "2131153252079349798"
+    ],
+    "editable_until_msecs": "1796945104865",
+    "edits_remaining": "5",
+    "is_edit_eligible": false
+  },
+  "grok_analysis_button": true,
+  "grok_annotations": {},
+  "grok_translated_post_with_availability": {
+    "__typename": "ApiGrokTranslateResponse",
+    "is_available": false
+  },
+  "id": "VHdlZXQ6MjEzMTE1MzI1MjA3OTM0OTc5OA==",
+  "legacy": {
+    "conversation_id_str": "2131153252079349798",
+    "entities": {},
+    "lang": "en",
+    "retweeted_status_results": {
+      "id": "VHdlZXRSZXN1bHRzOjIxMzEwMTkyNDU2ODEwNTAwNzU=",
+      "rest_id": "2131019245681050075",
+      "result": {
+        "__typename": "Tweet",
+        "cashtag_attachments": [],
+        "conversation_muted": false,
+        "core": {
+          "user_results": {
+            "id": "VXNlclJlc3VsdHM6MjAzOTYzMTM5MzM1Nzk2MzI2NA==",
+            "result": {
+              "__typename": "User",
+              "avatar": {
+                "image_url": "https://pbs.twimg.com/profile_images/2112026983429271552/H29UtM5d_normal.jpg"
+              },
+              "core": {
+                "name": "Finn",
+                "screen_name": "finnardley"
+              },
+              "follow_request_sent": false,
+              "id": "VXNlcjoyMDM5NjMxMzkzMzU3OTYzMjY0",
+              "identity_profile_labels_highlighted_label": {},
+              "is_following": false,
+              "location": {
+                "location": ""
+              },
+              "parody_commentary_fan_label": "None",
+              "pinned_items": {
+                "tweet_ids_str": [
+                  "2129835160669446371"
+                ]
+              },
+              "privacy": {
+                "protected": false
+              },
+              "profile_bio": {
+                "description": "Content distributor"
+              },
+              "profile_image_shape": "Circle",
+              "relationship_counts": {
+                "followers": 19030,
+                "following": 141
+              },
+              "relationship_perspectives": {
+                "blocking": false,
+                "followed_by": false,
+                "following": false,
+                "muting": false
+              },
+              "rest_id": "2039631393357963264",
+              "super_follow_eligible": false,
+              "super_followed_by": false,
+              "super_following": false,
+              "tweet_counts": {
+                "tweets": 551
+              },
+              "verification": {
+                "is_blue_verified": true
+              }
+            }
+          }
+        },
+        "counts": {
+          "bookmark_count": 13251,
+          "favorite_count": 14369,
+          "quote_count": 63,
+          "reply_count": 344,
+          "retweet_count": 572
+        },
+        "details": {
+          "cashtag_entities": [],
+          "created_at_ms": 1796909555000,
+          "display_text_range": [
+            0,
+            278
+          ],
+          "full_text": "fuck it.. 1 month ago i killed kurzgesagt with 1 prompt\n\nnow he is crying about it in public after everyone on X copied me\n\nthis time its over for Vox (12.7M subs, 4B+ views)\n\nreplaced their whole animator team with a Claude skill im giving out for free: https://t.co/WZ2pdfxwJd https://t.co/2tjE298xgd",
+          "hashtag_entities": [],
+          "smarttags": []
+        },
+        "edit_control": {
+          "__typename": "EditControlInitial",
+          "edit_tweet_ids": [
+            "2131019245681050075"
+          ],
+          "editable_until_msecs": "1796913155000",
+          "edits_remaining": "5",
+          "is_edit_eligible": true
+        },
+        "grok_analysis_button": true,
+        "grok_annotations": {
+          "is_image_editable_by_grok": true
+        },
+        "grok_translated_post_with_availability": {
+          "__typename": "ApiGrokTranslateResponse",
+          "is_available": false
+        },
+        "id": "VHdlZXQ6MjEzMTAxOTI0NTY4MTA1MDA3NQ==",
+        "legacy": {
+          "conversation_id_str": "2131019245681050075",
+          "entities": {
+            "media": [
+              {
+                "expanded_url": "https://x.com/finnardley/status/2131019245681050075/video/1"
+              },
+              {
+                "expanded_url": "https://x.com/finnardley/status/2131019245681050075/photo/2"
+              }
+            ],
+            "urls": [
+              {
+                "expanded_url": "https://finnardley.com/kits"
+              }
+            ]
+          },
+          "lang": "en",
+          "possibly_sensitive": false
+        },
+        "media_entities2": [
+          {
+            "__typename": "ApiMediaEntity",
+            "additional_media_info": {
+              "monetizable": false
+            },
+            "allow_download_status": {
+              "allow_download": true
+            },
+            "expanded_url": "https://x.com/finnardley/status/2131019245681050075/video/1",
+            "ext_media_availability": {
+              "status": "Available"
+            },
+            "ext_playlists": [],
+            "id_str": "2131018704670306305",
+            "indices": [
+              279,
+              302
+            ],
+            "media_url_https": "https://pbs.twimg.com/amplify_video_thumb/2131018704670306305/img/4GAwQfMQuroBivxQ.jpg",
+            "original_info": {
+              "height": 1080,
+              "width": 1920
+            },
+            "type": "video",
+            "video_info": {
+              "duration_millis": 34000,
+              "variants": [
+                {
+                  "content_type": "application/x-mpegURL",
+                  "url": "https://video.twimg.com/amplify_video/2131018704670306305/pl/lhK5F0665lwWnvMa.m3u8?tag=29&v=a47"
+                },
+                {
+                  "bitrate": 256000,
+                  "content_type": "video/mp4",
+                  "url": "https://video.twimg.com/amplify_video/2131018704670306305/vid/avc1/480x270/lHY26wml-IC81WcB.mp4?tag=29"
+                },
+                {
+                  "bitrate": 832000,
+                  "content_type": "video/mp4",
+                  "url": "https://video.twimg.com/amplify_video/2131018704670306305/vid/avc1/640x360/4A8aTaYbd8D9UaVM.mp4?tag=29"
+                },
+                {
+                  "bitrate": 2176000,
+                  "content_type": "video/mp4",
+                  "url": "https://video.twimg.com/amplify_video/2131018704670306305/vid/avc1/1280x720/7b7aOSFhdUPtNHtt.mp4?tag=29"
+                },
+                {
+                  "bitrate": 10368000,
+                  "content_type": "video/mp4",
+                  "url": "https://video.twimg.com/amplify_video/2131018704670306305/vid/avc1/1920x1080/QyBQzj5tGj6x9Ao5.mp4?tag=29"
+                }
+              ]
+            }
+          },
+          {
+            "__typename": "ApiMediaEntity",
+            "expanded_url": "https://x.com/finnardley/status/2131019245681050075/photo/2",
+            "ext_media_availability": {
+              "status": "Available"
+            },
+            "ext_playlists": [],
+            "features": {},
+            "id_str": "2131017725069676544",
+            "indices": [
+              279,
+              302
+            ],
+            "media_url_https": "https://pbs.twimg.com/media/HZLlVJDW0AAy4bj.jpg",
+            "original_info": {
+              "height": 2300,
+              "width": 1260
+            },
+            "type": "photo"
+          }
+        ],
+        "mention_entities": [],
+        "note_tweet": {
+          "is_expandable": true,
+          "note_tweet_results": {
+            "id": "Tm90ZVR3ZWV0UmVzdWx0czoyMTMxMDE5MjQ1NTQ2ODYwNTQ0",
+            "result": {
+              "__typename": "NoteTweet",
+              "entity_set": {
+                "hashtags": [],
+                "smarttags": [],
+                "symbols": [],
+                "urls": [
+                  {
+                    "display_url": "finnardley.com/kits",
+                    "expanded_url": "https://finnardley.com/kits",
+                    "indices": [
+                      255,
+                      278
+                    ],
+                    "url": "https://t.co/TlpzlaZog2"
+                  }
+                ],
+                "user_mentions": []
+              },
+              "id": "Tm90ZVR3ZWV0OjIxMzEwMTkyNDU1NDY4NjA1NDQ=",
+              "text": "fuck it.. 1 month ago i killed kurzgesagt with 1 prompt\n\nnow he is crying about it in public after everyone on X copied me\n\nthis time its over for Vox (12.7M subs, 4B+ views)\n\nreplaced their whole animator team with a Claude skill im giving out for free: https://t.co/TlpzlaZog2\n\ni made this video below fully with $0 in ai generations btw"
+            }
+          }
+        },
+        "perspective": {
+          "favorited": false,
+          "retweeted": false
+        },
+        "quick_promote_eligibility": {
+          "eligibility": "IneligibleTweet"
+        },
+        "rest_id": "2131019245681050075",
+        "unmention_data": {
+          "id": "VW5tZW50aW9uczoKAAEdkua2nFcB2w8AAgoAAAAAAA=="
+        },
+        "url_entities": [
+          {
+            "__typename": "UrlsEntity",
+            "display_url": "finnardley.com/kits",
+            "expanded_url": "https://finnardley.com/kits",
+            "indices": [
+              255,
+              278
+            ],
+            "url": "https://t.co/WZ2pdfxwJd"
+          }
+        ],
+        "views": {
+          "count": "692414"
+        }
+      }
+    }
+  },
+  "media_entities2": [],
+  "mention_entities": [
+    {
+      "id_str": "2039631393357963264",
+      "indices": [
+        3,
+        14
+      ],
+      "screen_name": "finnardley"
+    }
+  ],
+  "perspective": {
+    "bookmarked": false,
+    "favorited": false,
+    "retweeted": false
+  },
+  "quick_promote_eligibility": {
+    "eligibility": "IneligibleTweet"
+  },
+  "rest_id": "2131153252079349798",
+  "unmention_data": {
+    "id": "VW5tZW50aW9uczoKAAEdk2CXaBuwJg8AAgoAAAABHE458iHWIAAA"
+  },
+  "url_entities": [],
+  "views": {
+    "count": "30"
+  }
+}

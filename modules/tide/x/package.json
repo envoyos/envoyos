@@ -1,0 +1,21 @@
+{
+  "name": "@envoyos/tide-x",
+  "version": "0.0.1",
+  "private": true,
+  "description": "X's web API responses, read into tide's domain: posts, people, feeds, and which operations tide keeps.",
+  "license": "Apache-2.0",
+  "sideEffects": [],
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    "./*": {
+      "envoyos-source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "@envoyos/tide-domain": "workspace:*",
+    "effect": "catalog:"
+  }
+}

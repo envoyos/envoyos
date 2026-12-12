@@ -29,6 +29,7 @@ export const clients = mcp.table("clients", {
   owner: uuid().notNull(),
   name: text().notNull(),
   app: text().notNull(),
+  native: text().$type<"read" | "write">(),
   audience: text().notNull(),
   digest: text().notNull().unique(),
   prompts: boolean().notNull(),

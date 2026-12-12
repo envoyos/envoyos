@@ -1,0 +1,6 @@
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
+@import "@envoyos/tide-ui/styles.css";
+
+@source "../../../ui/src";
+@source "../";

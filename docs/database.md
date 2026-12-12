@@ -1,5 +1,58 @@
 # EnvoyOS database
 
+## Run locally
+
+Run `pnpm dev`. Compose verifies database roles and runs a one-shot migrator before the API starts. Keep `.env.dev.local` with its volume. Repeated starts preserve existing credentials and rows.
+
+| Command                                    | Purpose                                                     |
+| ------------------------------------------ | ----------------------------------------------------------- |
+| `pnpm db:status --local`                   | List applied and pending migrations without writes.         |
+| `pnpm db:generate --name feature`          | Generate application SQL and a snapshot for review.         |
+| `pnpm db:generate:fixtures --name example` | Generate a change for local fixtures.                       |
+| `pnpm db:migrate --local`                  | Apply pending application and fixture migrations.           |
+| `pnpm db:check --local`                    | Check that the target has the expected history.             |
+| `pnpm test:database`                       | Test transactions in a disposable Docker project.           |
+| `pnpm db:rehearse`                         | Rehearse a backfill and compare clean and upgraded schemas. |
+
+Without `--local`, provide `ENVOYOS_DATABASE_MIGRATION_URL` through the environment. Use the migrator login. Fixture migrations require `ENVOYOS_FIXTURES=true`. Run from the repository root so Drizzle can find the migration directories.
+
+## Ownership
+
+One PostgreSQL 19 instance hosts two logical databases. Privileged provisioning installs vector and pg_trgm in `envoyos`. The `envoyos_migrator` role owns application schemas. The API uses `envoyos_runtime` with explicit object grants. The engine has its own login and database, both named `envoyos_engine`. Engine tables arrive in Phase 07.
+
+Register module schema files explicitly in [drizzle.config.ts](../drizzle.config.ts). Use a stable schema identifier independent of the display name and hostname. Review generated SQL and add schema usage, table grants and any sequence privileges to the migration. Disabling a module preserves its rows. A shared runtime role trusts first-party code and cannot isolate malicious extensions.
+
+The server constructs one `@envoyos/database` Layer. Use `yield* Database`, Drizzle relational queries and typed builders. Register relational tables in the database relation map for `db.query`. Pass the transaction handle to every participating write. The current adapter can rank by vector distance but cannot decode binary vector columns reliably. Select IDs or computed distances.
+
+## Migration checks
+
+Drizzle Kit generates SQL. The native Effect PostgreSQL migrator executes it and maintains `envoyos_metadata.migrations`. Local examples have a separate `fixture_migrations` journal. Drizzle records the name, source hash, generation timestamp and application time. EnvoyOS verifies the target database and role, checks the applied history and takes a transaction-scoped advisory lock before running the migrator.
+
+If a transactional migration fails, PostgreSQL rolls back the pending batch and journal writes. Check status and correct the unapplied change before retrying. For divergent history, restore the original files from the matching release and inspect the target. Never edit a journal to force a match.
+
+Run nontransactional operations separately. For a concurrent index, inspect its definition and validity in `pg_indexes` and `pg_index` after interruption. Reuse a matching valid index. Remove an invalid candidate only after confirming its identity, then retry the concurrent build and verify validity before advancing the release.
+
+## Server settings
+
+Supply `ENVOYOS_DATABASE_URL` with the runtime login. Private Compose mounts separate credentials for migration and runtime. The web process checks the exact migration history before listening. An older binary with a shorter history will refuse startup even after an additive change. Prepare a rollback build with the current migration files and verify its readers first.
+
+| Variable                             | Default                            |
+| ------------------------------------ | ---------------------------------- |
+| `ENVOYOS_DATABASE_POOL_MAX`          | 10 connections, allowed range 1–64 |
+| `ENVOYOS_DATABASE_ACQUIRE_TIMEOUT`   | `5 seconds`                        |
+| `ENVOYOS_DATABASE_STATEMENT_TIMEOUT` | `15 seconds`                       |
+| `ENVOYOS_DATABASE_IDLE_TIMEOUT`      | `60 seconds`                       |
+
+Use Effect durations such as `250 millis` or `5 seconds`. Budget the pool limit per process, including overlapping releases. Reserve one connection for migrations, headroom for maintenance and recovery, and a separate engine budget before enabling workers. Inspect `pg_stat_activity` and acquisition delays before raising limits.
+
+Readiness performs a database read with a one-second deadline. It returns 503 when the database is blocked or unavailable. Liveness stays independent. A later successful read restores readiness.
+
+## Retry a local write
+
+Send `POST /alpha/items` or `POST /beta/items` to the central API with a UUID `id`, a nonblank `message` up to 256 characters and an `Idempotency-Key` header. Use a random UUID for each new key. These endpoints share a development principal and persist test records. Keep private content out of them.
+
+The database enforces uniqueness across principal, application, operation and key digest. A transaction commits the item and result reference together. Retries check authority again and return the same ID. A changed payload under that key or a conflicting item ID returns 409. External operations need durable dispatch in Phase 08.
+
 ## Upgrade a schema while old clients still run
 
 1. Record the current migration IDs and a baseline for row counts and values. Check which releases can run against each planned schema.

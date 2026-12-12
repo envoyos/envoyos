@@ -24,7 +24,7 @@ Staging reads every declared chunk, including dynamic imports, before installing
 
 ## Activate and verify
 
-For the isolated rehearsal only, set `ENVOYOS_FIXTURES=true`. Start the candidate backend by its recorded digest with the same revision, `ENVOYOS_DOMAIN`, HTTPS port and disabled applications as the edge. Verify readiness and compare the image ID with the manifest. Check that the routing map matches Caddy and that the server remains compatible with already open clients. Keep the previous compatible backend available. The release command switches only the static site.
+For the isolated rehearsal only, set `ENVOYOS_FIXTURES=true`. Apply both migration streams to a disposable database and give each backend its runtime URL as described in [database operations](../database.md). Start the candidate backend by its recorded digest with the same revision, `ENVOYOS_DOMAIN`, HTTPS port and disabled applications as the edge. Verify readiness and compare the image ID with the manifest. Check that the routing map matches Caddy and that the server remains compatible with already open clients. Keep the previous compatible backend available. The release command switches only the static site.
 
 Mount the whole release directory in Caddy. Resolve each app under `current/<id>`. A mount of the resolved `current` directory alone would stay on the old revision.
 
@@ -41,6 +41,13 @@ Select a known good revision and verify its backend image, schema compatibility 
 
 ## Private runtime
 
-Combine `infrastructure/compose.yaml` with `infrastructure/compose.runtime.yaml`. Set `ENVOYOS_IMAGE` to the verified image reference pinned by digest. Validate with `docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --quiet`. The runtime publishes no host ports. It has no fixtures or database access. Attach the tunnel connector to the edge network and preserve the incoming Host. The example in `infrastructure/cloudflared/config.example.yaml` allows only `api.envoyos.xyz`. Configure DNS and credentials separately.
+Combine `infrastructure/compose.yaml` with `infrastructure/compose.runtime.yaml`. Set `ENVOYOS_IMAGE` to the verified image reference pinned by digest. Validate with `docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --quiet`. The runtime publishes no host ports. It uses only the runtime password and excludes fixture routes and migrations. After [host provisioning](host.md), run the migration container from the same release before starting the API. Use the same Compose project and volume as the provisioned database.
 
-Before rolling back a database-backed release, check the previous server can read and write the current schema. Stop if compatibility is unknown. Phase 003 adds migration checks.
+```sh
+docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml run --rm -T migrate
+docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml up -d --wait server edge
+```
+
+Attach the tunnel connector to the edge network and preserve the incoming Host. The example in `infrastructure/cloudflared/config.example.yaml` allows only `api.envoyos.xyz`. Configure DNS and credentials separately.
+
+Before rolling back a database-backed release, check the previous server can read and write the current schema. Stop if compatibility is unknown. The startup check rejects a different migration history. Rehearse a rollback build with matching migration files and compatible readers.

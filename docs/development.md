@@ -21,11 +21,14 @@ ENVOYOS_PG_PORT=<postgres-port>
 ENVOYOS_S3_PORT=<s3-port>
 ENVOYOS_VALKEY_PORT=<valkey-port>
 ENVOYOS_PG_PASSWORD=<redacted>
+ENVOYOS_RUNTIME_PASSWORD=<redacted>
+ENVOYOS_MIGRATOR_PASSWORD=<redacted>
+ENVOYOS_ENGINE_PASSWORD=<redacted>
 ENVOYOS_S3_SECRET=<redacted>
 ENVOYOS_VALKEY_PASSWORD=<redacted>
 ```
 
-- PostgreSQL 19 has user `envoyos`, database `envoyos` with the vector extension, and a separate `envoyos_engine` database. This local bootstrap user has administrative privileges.
+- PostgreSQL 19 has user `envoyos`, database `envoyos` with the vector extension, and a separate `envoyos_engine` database. This local bootstrap user has administrative privileges. The API connects as `envoyos_runtime`. See [database operations](database.md) for roles and migrations.
 - Use path-style S3 requests over HTTP with access key `envoyos`, region `us-east-1` and bucket `envoyos`.
 - Valkey uses the default user and the generated password. Treat cached entries as disposable.
 
@@ -64,6 +67,6 @@ Scalar runs at `/docs` on the API host. Owner routes return 401 until identity i
 
 ## Run the server and tests
 
-Run `pnpm build` then `pnpm start` for the API alone. Defaults are `ENVOYOS_BIND=127.0.0.1`, `ENVOYOS_PORT=8080`, `ENVOYOS_DOMAIN=envoyos.localhost`, `ENVOYOS_HTTPS_PORT=443`, `ENVOYOS_ROLE=all`, `ENVOYOS_REVISION=development` and `ENVOYOS_FIXTURES=false`. Set the HTTP Host to the configured API host. SIGTERM stops admission and allows five seconds for active requests.
+For the standalone API, set `ENVOYOS_DATABASE_URL` for the runtime role on a migrated database. Run `pnpm build` then `pnpm start`. Defaults are `ENVOYOS_BIND=127.0.0.1`, `ENVOYOS_PORT=8080`, `ENVOYOS_DOMAIN=envoyos.localhost`, `ENVOYOS_HTTPS_PORT=443`, `ENVOYOS_ROLE=all`, `ENVOYOS_REVISION=development` and `ENVOYOS_FIXTURES=false`. Set the HTTP Host to the configured API host. SIGTERM stops admission and allows five seconds for active requests.
 
-Run `pnpm test:unit`, `pnpm test:integration` or `pnpm test:http` for a server suite. Run `pnpm test` for all Vitest suites. To run Chromium, install it once with `pnpm --filter @envoyos/e2e exec playwright install chromium --only-shell`, then run `pnpm dev` and `pnpm test:browser`. The tests accept the local certificate and expect both apps. Failure traces stay under `research/scratchpad/playwright`.
+Run `pnpm test:unit`, `pnpm test:integration` or `pnpm test:http` for a server suite. Run `pnpm test` for the Docker-free suites. Run `pnpm test:database` for disposable PostgreSQL tests. To run Chromium, install it once with `pnpm --filter @envoyos/e2e exec playwright install chromium --only-shell`, then run `pnpm dev` and `pnpm test:browser`. The tests accept the local certificate and expect both apps. Failure traces stay under `research/scratchpad/playwright`.

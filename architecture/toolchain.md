@@ -11,7 +11,7 @@ Use the stable Node release in `.node-version`. Keep the mise pin in `.tool-vers
 | Effect tsgo                             | 0.77.1           | Report Effect diagnostics                |
 | Vitest and Vite                         | 5.1.2 and 8.4.2  | Run tests and resolve browser imports    |
 
-The compatibility probe compiled and ran an Effect service on Node with Effect SQL PostgreSQL 4.2.1 and the PostgreSQL schema entry of Drizzle 0.45.4. Stable Drizzle 0.45.4 does not export `drizzle-orm/effect-postgres`. Resolve that adapter choice when database work begins. Avoid parallel connection pools. Database and UI candidates stay outside runtime dependencies until a product uses them.
+EnvoyOS uses `@effect/sql-pg` 4.2.1 with Drizzle ORM and Kit 1.0.0-rc.6. The release candidate provides native Effect queries, transactions and migrations. Stable 0.45.4 lacks the Effect PostgreSQL adapter. Run both generation commands, the database tests and the upgrade rehearsal before changing these pins.
 
 Review stable versions together before each dependency update. Check the peer graph, run a frozen install on a clean checkout and execute the built command. A private workspace package uses the `@envoyos` scope. No registry publication is required.
 

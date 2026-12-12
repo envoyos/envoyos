@@ -16,8 +16,16 @@ const scenarios = { home: "Workspace", launcher: "Launcher" }
 const scenario = previewState("home", scenarios)
 
 createRoot(document.getElementById("root")!).render(
-  <>
-    <Home scenario={scenario} />
-    {scenario && <PreviewPanel app="Home" scenarios={scenarios} state={scenario} />}
-  </>
+  !scenario && import.meta.env.DEV && location.hostname === "localhost" ?
+    (
+      <main className="grid min-h-dvh place-items-center">
+        <a href="?preview">Preview Home</a>
+      </main>
+    ) :
+    (
+      <>
+        <Home scenario={scenario} />
+        {scenario && <PreviewPanel app="Home" scenarios={scenarios} state={scenario} />}
+      </>
+    )
 )

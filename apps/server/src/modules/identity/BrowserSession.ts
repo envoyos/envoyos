@@ -50,8 +50,13 @@ export const cookie = (name: string, value: string, age: Duration.Input = "7 day
  */
 export const context = Effect.fnUntraced(function*(tx: Transaction, request: Request, apps: ReadonlyArray<string>) {
   const now = yield* Clock.currentTimeMillis
-  const { traceId } = yield* Effect.orDie(Effect.currentSpan)
-  if (request.method !== "GET") yield* tx.execute(sql`select set_config('envoyos.trace',${traceId},true)`)
+  const { traceId, spanId } = yield* Effect.orDie(Effect.currentSpan)
+
+  if (request.method !== "GET") {
+    yield* tx.execute(sql`select set_config('envoyos.trace',${traceId},true),
+      set_config('envoyos.originating_span',${traceId + ":" + spanId},true)`)
+  }
+
   return { tx, now, traceId, actor: undefined, apps, origin: "https://" + request.headers.host } satisfies Call
 })
 

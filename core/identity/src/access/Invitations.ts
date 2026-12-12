@@ -73,20 +73,22 @@ export const guestActive = Effect.fnUntraced(function*(call: Call, id: string) {
  * @category mutations
  * @since 0.0.1
  */
-export const claimInvitation = Effect.fnUntraced(function*(call: Call, invitationDigest: string, guestId: string) {
-  if (call.actor && (call.actor.kind !== "guest" || call.actor.id !== guestId)) return yield* denied
-  if (!(yield* invitationValid(call, invitationDigest))) return yield* denied
+export const claimInvitation = Effect.fn("Invitations.claim")(
+  function*(call: Call, invitationDigest: string, guestId: string) {
+    if (call.actor && (call.actor.kind !== "guest" || call.actor.id !== guestId)) return yield* denied
+    if (!(yield* invitationValid(call, invitationDigest))) return yield* denied
 
-  yield* call.tx.insert(guests).values({ id: guestId }).onConflictDoNothing()
-  if (!(yield* guestActive(call, guestId))) return yield* denied
+    yield* call.tx.insert(guests).values({ id: guestId }).onConflictDoNothing()
+    if (!(yield* guestActive(call, guestId))) return yield* denied
 
-  const [claim] = yield* call.tx.update(invitations).set({ guestId, digest: null })
-    .where(redeemable(call, invitationDigest)).returning({ id: invitations.id })
-  if (!claim) return yield* denied
+    const [claim] = yield* call.tx.update(invitations).set({ guestId, digest: null })
+      .where(redeemable(call, invitationDigest)).returning({ id: invitations.id })
+    if (!claim) return yield* denied
 
-  yield* audit(call, "invitation.claim", claim.id)
-  return claim
-})
+    yield* audit(call, "invitation.claim", claim.id)
+    return claim
+  }
+)
 
 const eligible = (call: Call, id: string, app: string) =>
   and(
@@ -150,7 +152,7 @@ const demo = Effect.fnUntraced(function*(call: Call, body: unknown) {
  * @category mutations
  * @since 0.0.1
  */
-export const invite = Effect.fnUntraced(function*(call: Call, input: unknown) {
+export const invite = Effect.fn("Invitations.create")(function*(call: Call, input: unknown) {
   if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
 
   const owner = call.actor.id

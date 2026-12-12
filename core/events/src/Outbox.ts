@@ -37,17 +37,19 @@ export const publish = Effect.fn("Events.publish")(
     ) return yield* new EventError({ reason: "Invalid" })
 
     const span = yield* Effect.currentSpan.pipe(Effect.option)
+    const origin = span._tag === "Some" ? span.value.traceId + ":" + span.value.spanId : ""
     const trace = change.trace ?? (span._tag === "Some" ? span.value.traceId : null)
 
     // Conditional subscribers are resolved by a database trigger for every publication path.
     const direct = contract.subscribers.filter((id) => id !== "webhooks" && id !== "inbox")
 
     const { rows: [row] } = yield* tx.execute<{ id: string }>(sql`
+      with submission as materialized (select set_config('envoyos.originating_span',${origin}, true))
       select events.publish(
         ${change.app}, ${change.name}, ${contract.resource}, ${change.id},
         ${change.revision ?? null}::bigint, ${trace}, ${change.parent?.correlation ?? null}::uuid,
         ${change.parent?.id ?? null}::uuid, ${contract.version}, ${JSON.stringify(direct)}::jsonb
-      ) as id
+      ) as id from submission
     `)
 
     return row.id

@@ -82,6 +82,8 @@ export const send = Effect.fn("Provider.send")(function*(
   request: Request,
   write = false
 ) {
+  yield* Effect.annotateCurrentSpan("provider", provider)
+
   const origin = yield* base(provider, credential.origin, host)
   const url = URL.parse(request.path, origin)
 

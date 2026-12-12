@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { submissionTrace } from "@envoyos/database/TraceContext"
 import { audit, digest } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
@@ -90,6 +91,7 @@ export const enqueue = Effect.fnUntraced(function*(
     const waiting = child ? position >= (row.policy.parallelism ?? 1) : selected.length > 0
 
     const [created] = yield* tx.insert(runs).values({
+      originatingSpan: yield* submissionTrace,
       id,
       owner,
       app,

@@ -47,14 +47,14 @@ const make = Effect.gen(function*() {
 
   const uploads = multipart(resolve)
 
-  const put = Effect.fnUntraced(function*(id: string, key: string, bytes: Uint8Array) {
+  const put = Effect.fn("Storage.put")(function*(id: string, key: string, bytes: Uint8Array) {
     const { s3, bucket, prefix } = yield* resolve(id, key)
     const command = new PutObjectCommand({ Bucket: bucket, Key: prefix + key, Body: bytes, ...attachment })
 
     yield* send((abortSignal) => s3.send(command, { abortSignal }))
   })
 
-  const head = Effect.fnUntraced(function*(id: string, key: string) {
+  const head = Effect.fn("Storage.head")(function*(id: string, key: string) {
     const { s3, bucket, prefix } = yield* resolve(id, key)
     const command = new HeadObjectCommand({ Bucket: bucket, Key: prefix + key })
     const result = yield* send((abortSignal) => s3.send(command, { abortSignal }))
@@ -63,7 +63,7 @@ const make = Effect.gen(function*() {
     return { size: result.ContentLength }
   })
 
-  const body = Effect.fnUntraced(function*(id: string, key: string, range?: Range) {
+  const body = Effect.fn("Storage.body")(function*(id: string, key: string, range?: Range) {
     const { s3, bucket, prefix } = yield* resolve(id, key)
     const command = new GetObjectCommand({
       Bucket: bucket,
@@ -91,14 +91,14 @@ const make = Effect.gen(function*() {
       )
     )
 
-  const read = Effect.fnUntraced(function*(id: string, key: string, range?: Range) {
+  const read = Effect.fn("Storage.read")(function*(id: string, key: string, range?: Range) {
     const { size } = yield* head(id, key)
 
     if (range && (range.start < 0 || range.end < range.start || range.end >= size)) return yield* invalid
     return stream(id, key, range)
   })
 
-  const verify = Effect.fnUntraced(function*(id: string, key: string) {
+  const verify = Effect.fn("Storage.verify")(function*(id: string, key: string) {
     const hash = createHash("sha256")
     let size = 0
 
@@ -110,71 +110,78 @@ const make = Effect.gen(function*() {
     return { size, sha256: hash.digest("hex") }
   })
 
-  const copy = Effect.fnUntraced(function*(from: string, key: string, to: string, target: string, size: number) {
-    const { s3, bucket, prefix } = yield* resolve(to, target)
-    const destination = { Bucket: bucket, Key: prefix + target }
+  const copy = Effect.fn("Storage.copy")(
+    function*(from: string, key: string, to: string, target: string, size: number) {
+      const { s3, bucket, prefix } = yield* resolve(to, target)
+      const destination = { Bucket: bucket, Key: prefix + target }
 
-    if (from === to && size <= 4 * 1024 ** 3) {
-      yield* resolve(from, key)
-      const command = new CopyObjectCommand({
-        ...destination,
-        CopySource: bucket + "/" + prefix + key,
-        MetadataDirective: "REPLACE",
-        ...attachment
-      })
+      if (from === to && size <= 4 * 1024 ** 3) {
+        yield* resolve(from, key)
+        const command = new CopyObjectCommand({
+          ...destination,
+          CopySource: bucket + "/" + prefix + key,
+          MetadataDirective: "REPLACE",
+          ...attachment
+        })
 
-      yield* send((abortSignal) => s3.send(command, { abortSignal }))
-      return
-    }
+        yield* send((abortSignal) => s3.send(command, { abortSignal }))
+        return
+      }
 
-    if (size === 0) {
-      yield* head(from, key)
-      return yield* put(to, target, new Uint8Array())
-    }
+      if (size === 0) {
+        yield* head(from, key)
+        return yield* put(to, target, new Uint8Array())
+      }
 
-    // A location can use unrelated credentials. Ferry one bounded part at a time.
-    const chunk = Math.max(8 * 1024 ** 2, Math.ceil(size / 10000))
+      // A location can use unrelated credentials. Ferry one bounded part at a time.
+      const chunk = Math.max(8 * 1024 ** 2, Math.ceil(size / 10000))
 
-    yield* Effect.acquireUseRelease(
-      uploads.initiate(to, target),
-      Effect.fnUntraced(function*(uploadId) {
-        const parts: Array<{ number: number; etag: string }> = []
+      yield* Effect.acquireUseRelease(
+        uploads.initiate(to, target),
+        Effect.fnUntraced(function*(uploadId) {
+          const parts: Array<{ number: number; etag: string }> = []
 
-        for (let start = 0; start < size; start += chunk) {
-          const end = Math.min(start + chunk, size) - 1
-          const bytes = yield* Effect.scoped(
-            body(from, key, { start, end }).pipe(
-              Effect.flatMap((source) => send(() => source.transformToByteArray()))
+          for (let start = 0; start < size; start += chunk) {
+            const end = Math.min(start + chunk, size) - 1
+            const bytes = yield* Effect.scoped(
+              body(from, key, { start, end }).pipe(
+                Effect.flatMap((source) => send(() => source.transformToByteArray()))
+              )
             )
+
+            if (bytes.byteLength !== end - start + 1) return yield* invalid
+
+            const number = parts.length + 1
+            const command = new UploadPartCommand({
+              ...destination,
+              UploadId: uploadId,
+              PartNumber: number,
+              Body: bytes
+            })
+            const result = yield* send((abortSignal) => s3.send(command, { abortSignal }))
+
+            if (!result.ETag) return yield* invalid
+            parts.push({ number, etag: result.ETag })
+          }
+
+          yield* uploads.complete(to, target, uploadId, parts)
+        }),
+        (uploadId, exit) =>
+          Exit.isSuccess(exit) ? Effect.void : uploads.abort(to, target, uploadId).pipe(
+            Effect.catch((error) => Effect.logWarning("Storage copy abort failed", error.reason))
           )
+      )
+    }
+  )
 
-          if (bytes.byteLength !== end - start + 1) return yield* invalid
-
-          const number = parts.length + 1
-          const command = new UploadPartCommand({ ...destination, UploadId: uploadId, PartNumber: number, Body: bytes })
-          const result = yield* send((abortSignal) => s3.send(command, { abortSignal }))
-
-          if (!result.ETag) return yield* invalid
-          parts.push({ number, etag: result.ETag })
-        }
-
-        yield* uploads.complete(to, target, uploadId, parts)
-      }),
-      (uploadId, exit) =>
-        Exit.isSuccess(exit) ? Effect.void : uploads.abort(to, target, uploadId).pipe(
-          Effect.catch((error) => Effect.logWarning("Storage copy abort failed", error.reason))
-        )
-    )
-  })
-
-  const remove = Effect.fnUntraced(function*(id: string, key: string) {
+  const remove = Effect.fn("Storage.remove")(function*(id: string, key: string) {
     const { s3, bucket, prefix } = yield* resolve(id, key)
     const command = new DeleteObjectCommand({ Bucket: bucket, Key: prefix + key })
 
     yield* send((abortSignal) => s3.send(command, { abortSignal })).pipe(Effect.catch(removed))
   })
 
-  const list = Effect.fnUntraced(function*(id: string, path: string, cursor?: string) {
+  const list = Effect.fn("Storage.list")(function*(id: string, path: string, cursor?: string) {
     const { s3, bucket, prefix } = yield* resolve(id, path)
     const command = new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix + path, ContinuationToken: cursor })
     const result = yield* send((abortSignal) => s3.send(command, { abortSignal }))
@@ -194,7 +201,7 @@ const make = Effect.gen(function*() {
     return { items, next: result.NextContinuationToken }
   })
 
-  const signWrite = Effect.fnUntraced(function*(id: string, key: string, size: number) {
+  const signWrite = Effect.fn("Storage.signWrite")(function*(id: string, key: string, size: number) {
     const { bucket, prefix, signer } = yield* resolve(id, key)
     const command = new PutObjectCommand({ Bucket: bucket, Key: prefix + key, ContentLength: size })
 

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { submissionTrace } from "@envoyos/database/TraceContext"
 import { digest } from "@envoyos/identity/Contract"
 import { imageInput, reportInput } from "@envoyos/protocol/Workflows"
 import { and, asc, count, desc, eq, notInArray, sql } from "drizzle-orm"
@@ -76,6 +77,7 @@ const accept = Effect.fnUntraced(function*(tx: Transaction, request: Submission,
 
   const now = yield* Clock.currentTimeMillis
   const [row] = yield* tx.insert(runs).values({
+    originatingSpan: yield* submissionTrace,
     ...scope,
     key,
     digest: hash,

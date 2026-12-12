@@ -142,7 +142,7 @@ const resource = Effect.fnUntraced(function*(row: Share, resolve: Resolve) {
   return message
 })
 
-const redeem = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: Resolve) {
+const redeem = Effect.fn("Sharing.redeem")(function*(call: Call, input: unknown, resolve: Resolve) {
   if (!Schema.is(redeemInput)(input)) return yield* denied
 
   const parts = input.fragment.split(".")

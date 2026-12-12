@@ -4,8 +4,9 @@ import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { devices } from "@envoyos/identity/access/Schema"
 import { digest, secret } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
 import { cosineDistance, eq } from "drizzle-orm"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Tracer } from "effect"
 import { HttpBody, HttpServerRequest } from "effect/http"
 import { randomUUID } from "node:crypto"
 
@@ -68,7 +69,26 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
       assert.strictEqual((yield* send("changed")).status, 409)
     })
 
-    yield* request.pipe(Effect.provide(Layer.fresh(runtime)), Effect.scoped)
+    const spans: Array<object> = []
+    const tracer = waterfall({ sample: 1, slowMs: 60000, emit: (span) => spans.push(span) })
+
+    yield* request.pipe(
+      Effect.provide(Layer.fresh(runtime)),
+      Effect.scoped,
+      Effect.provideService(Tracer.Tracer, tracer)
+    )
+
+    const exported = JSON.stringify(spans)
+
+    assert.include(exported, "POST /alpha/items")
+    assert.include(exported, "FixtureItems.create")
+    assert.include(exported, "db.query.count")
+    assert.notInclude(exported, "sql.transaction")
+    assert.notInclude(exported, "db.query.text")
+    assert.notInclude(exported, "PostgreSQL SELECT")
+    assert.notInclude(exported, headers.authorization)
+    assert.notInclude(exported, id)
+
     yield* request.pipe(Effect.provide(Layer.fresh(runtime)), Effect.scoped)
     yield* Effect.gen(function*() {
       const db = yield* Database

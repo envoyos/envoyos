@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import { attemptSpan } from "@envoyos/database/TraceContext"
 import { echoInput, repairInput } from "@envoyos/protocol/Workflows"
 import { SearchError } from "@envoyos/search/Providers"
 import { rebuild } from "@envoyos/search/Rebuild"
@@ -85,7 +86,7 @@ export const execute = (config: ServerConfig, storage: StorageProvider["Service"
           )
       )
     )
-    yield* perform(row, apps, work)
+    yield* perform(row, apps, work).pipe(attemptSpan("Workflows.attempt", row.originatingSpan, row.app, generation))
   })
 
 /**

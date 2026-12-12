@@ -75,6 +75,7 @@ const run = Effect.fn("AI.generate")(function*(
       const response = yield* Effect.exit(restore(
         dispatch(prepared.success, input, checks, onText).pipe(
           Effect.timeout(profile.timeoutMs ?? 60000),
+          Effect.withSpan("AI.dispatch", { kind: "client", attributes: { app, provider: profile.provider, attempt } }),
           Effect.mapError((error) => error instanceof AIError ? error : reject("Unknown"))
         )
       ))

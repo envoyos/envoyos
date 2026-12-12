@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { attemptSpan } from "@envoyos/database/TraceContext"
 import { and, count, eq, gt, inArray, lte, min } from "drizzle-orm"
 import { Clock, Effect, Metric, Random } from "effect"
 import { type Envelope, supports } from "./Events.ts"
@@ -215,8 +216,11 @@ export const dispatch = Effect.fn("Events.dispatch")(function*(consumers: Readon
             Effect.catch(() => Effect.succeed<Result>(replaySafe.has(id) ? "retry" : "unknown"))
           )
           : "quarantined"
+        yield* Effect.annotateCurrentSpan({ subscriber: id, outcome: result })
         yield* acknowledge(claim, result)
-      }).pipe(Effect.withSpan("Events.deliver", { attributes: { event: claim.event.id, subscriber: id } })), {
+      }).pipe(
+        attemptSpan("Events.deliver", claim.event.originatingSpan, claim.event.app, claim.generation)
+      ), {
       concurrency: Math.min(64, Math.max(1, claims.length)),
       discard: true
     })

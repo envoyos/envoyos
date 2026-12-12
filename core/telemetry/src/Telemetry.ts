@@ -1,0 +1,148 @@
+/**
+ * Install one scoped Effect tracer, structured logger and OTLP exporter per server process.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Config, Effect, Layer, Logger, Metric, References, Schema, Tracer } from "effect"
+import { FetchHttpClient } from "effect/http"
+
+import { attributes, failureCode, fields } from "./Attributes.ts"
+import { delivery } from "./export/Delivery.ts"
+import { waterfall } from "./tracing/Waterfall.ts"
+
+const enabledUrl = Schema.String.check(Schema.isPattern(/^https?:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/))
+
+const latency = Metric.histogram("envoyos_http_duration_seconds", {
+  boundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60]
+})
+
+const requests = Metric.counter("envoyos_http_requests_total", { incremental: true })
+
+const operations = Metric.counter("envoyos_operations_total", { incremental: true })
+
+const duration = Metric.histogram("envoyos_operation_duration_seconds", {
+  boundaries: [0.001, 0.005, 0.025, 0.1, 0.5, 1, 5, 30, 60]
+})
+
+const severity = { Trace: 1, Debug: 5, Info: 9, Warn: 13, Error: 17, Fatal: 21, All: 1, None: 0 }
+
+const messages = new Set([
+  "http",
+  "draining",
+  "ready",
+  "request-failure",
+  "database-write-failed",
+  "identity-command-failed",
+  "Agent step failed",
+  "Agent scheduler pass failed",
+  "Workflow dispatch failed",
+  "Event dispatch failed",
+  "Schedule submission failed",
+  "Notification channel unavailable",
+  "Runner registered",
+  "workflow attempt",
+  "Storage copy abort failed",
+  "Storage quota exceeded",
+  "live authorization unavailable",
+  "live transport unavailable",
+  "Scheduler pass failed. Retrying on the next pass.",
+  "Memory.expire failed",
+  "Integrations.sync failed",
+  "Integrations.recover failed",
+  "Integrations.health failed",
+  "Webhooks.deliver failed",
+  "Notifications.deliver failed",
+  "Telemetry.collect failed"
+])
+
+/**
+ * Record route templates and status classes without caller identifiers.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const observeHttp = (app: string, operation: string, status: number, ms: number) => {
+  const labels = { app, operation, status: Math.floor(status / 100) + "xx" }
+
+  return Effect.all([
+    Metric.update(Metric.withAttributes(requests, labels), 1),
+    Metric.update(Metric.withAttributes(latency, labels), ms / 1000)
+  ], { discard: true })
+}
+
+/**
+ * Default to local structured output. Export only when the operator configures a collector.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const telemetry = (config: { revision: string; role: string }) =>
+  Layer.unwrap(Effect.gen(function*() {
+    const endpoint = yield* Config.schema(enabledUrl, "ENVOYOS_TELEMETRY_ENDPOINT").pipe(Config.withDefault(""))
+    const sample = yield* Config.schema(
+      Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+      "ENVOYOS_TRACE_SAMPLE"
+    ).pipe(Config.withDefault(1))
+    const slowMs = yield* Config.schema(
+      Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 60000 })),
+      "ENVOYOS_SLOW_QUERY_MS"
+    ).pipe(Config.withDefault(100))
+    const environment = yield* Config.String("ENVOYOS_ENVIRONMENT").pipe(Config.withDefault("development"))
+    const resource = {
+      "service.name": "envoyos-server",
+      "service.version": "0.0.1",
+      "deployment.environment.name": environment,
+      revision: config.revision,
+      role: config.role
+    }
+
+    const destination = endpoint ? yield* delivery(endpoint, resource) : undefined
+    const context = yield* Effect.context<never>()
+    const tracer = waterfall({
+      sample,
+      slowMs,
+      emit: (span) => destination?.span(span),
+      observe(operation, elapsed, outcome) {
+        Metric.withAttributes(operations, { operation, outcome }).updateUnsafe(1, context)
+        Metric.withAttributes(duration, { operation }).updateUnsafe(elapsed / 1000, context)
+      }
+    })
+
+    const logger = Logger.make<unknown, string>(({ message, fiber, logLevel, date, cause }) => {
+      const first = Array.isArray(message) ? message[0] : message
+      const text = typeof first === "string" && messages.has(first) ? first : "runtime"
+      const metadata = fields(Object.entries(fiber.getRef(References.CurrentLogAnnotations)))
+      const span = fiber.cache.span
+
+      if (cause.reasons.length) metadata.reason = failureCode(cause)
+
+      const traceId = span?.traceId
+      const spanId = span?.spanId
+      const entry = {
+        timestamp: date.toISOString(),
+        level: logLevel,
+        message: text,
+        ...resource,
+        ...metadata,
+        traceId,
+        spanId
+      }
+
+      destination?.log({
+        timeUnixNano: String(BigInt(date.getTime()) * BigInt(1000000)),
+        severityText: logLevel,
+        severityNumber: severity[logLevel],
+        body: { stringValue: text },
+        attributes: attributes(metadata),
+        traceId,
+        spanId
+      })
+
+      return JSON.stringify(entry)
+    }).pipe(Logger.withConsoleLog)
+
+    return Layer.merge(Layer.succeed(Tracer.Tracer, tracer), Logger.layer([logger]))
+  })).pipe(Layer.provide(FetchHttpClient.layer))

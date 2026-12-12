@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 
 import { origins } from "./Origins.ts"
+import { workflowJourney } from "./Workflows.ts"
 
 const api = origins.api + "/alpha"
 const system = origins.api + "/system"
@@ -52,6 +53,7 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
 
   const session = await (await request.get(system + "/session")).json()
   const admin = { origin: origins.api, "x-envoyos-csrf": session.csrf }
+  await workflowJourney(page, guest, csrf, admin)
   const guestSession = await (await guest.request.get(api + "/session")).json()
   const restricted = { origin: origins.alpha, "x-envoyos-csrf": guestSession.csrf }
   expect(

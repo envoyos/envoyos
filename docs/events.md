@@ -90,4 +90,4 @@ Register the name, version and target consumers in [the event registry](../core/
 
 Register the subscriber's admission policy in a migration and its implementation in [the server dispatcher](../apps/server/src/modules/events/Dispatch.ts). Use the supplied idempotency key for remote writes. Return an unknown outcome if the provider may have accepted a write. Keep older decoders while retained envelopes use them. New consumers receive future publications. Plan an explicit backfill for historical data.
 
-Inspect metrics prefixed with `envoyos_events_` and `envoyos_live_` for backlog age, attempts, failures, replay, dropped hints, connections and transport health. Delivery spans include the event ID. Metric labels exclude resource and event IDs.
+Inspect metrics prefixed with `envoyos_events_` and `envoyos_live_` for backlog age, attempts, failures, replay, dropped hints, connections and transport health. Use the owner event record for the event ID. When a submitting span exists, the delivery trace links back to it. See the [waterfall guide](operations/tracing.md). Metric labels exclude resource and event IDs.

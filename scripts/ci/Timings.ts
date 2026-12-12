@@ -1,0 +1,135 @@
+import { Console, DateTime, Effect, Schema } from "effect"
+import { Command } from "effect/cli"
+import { execFile } from "node:child_process"
+import { promisify } from "node:util"
+
+const Run = Schema.Struct({
+  id: Schema.Int,
+  head_sha: Schema.String,
+  run_started_at: Schema.DateTimeUtcFromString,
+  updated_at: Schema.DateTimeUtcFromString
+})
+const Job = Schema.Struct({
+  name: Schema.String,
+  labels: Schema.Array(Schema.String),
+  created_at: Schema.DateTimeUtcFromString,
+  started_at: Schema.DateTimeUtcFromString,
+  completed_at: Schema.DateTimeUtcFromString,
+  steps: Schema.Array(Schema.Struct({
+    name: Schema.String,
+    started_at: Schema.NullOr(Schema.DateTimeUtcFromString),
+    completed_at: Schema.NullOr(Schema.DateTimeUtcFromString)
+  }))
+})
+const decodeRuns = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Run)))
+const decodeJobs = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.NonEmptyArray(Job)))
+
+const exec = promisify(execFile)
+const api = Effect.fn("Timings.api")(function*(path: string, query: string) {
+  const output = yield* Effect.tryPromise((signal) =>
+    exec(
+      "gh",
+      ["api", "repos/{owner}/{repo}/actions/" + path, "--jq", query],
+      { signal, maxBuffer: 16 * 1024 * 1024 }
+    )
+  )
+  return output.stdout
+})
+
+const seconds = (from: DateTime.Utc, to: DateTime.Utc) =>
+  Math.max(0, DateTime.toEpochMillis(to) - DateTime.toEpochMillis(from)) / 1000
+
+const measure = (job: typeof Job.Type) => {
+  let setup = 0
+  let work = 0
+  let cache = "unknown"
+  for (const step of job.steps) {
+    if (step.started_at === null || step.completed_at === null || /^(Post |Complete job)/i.test(step.name)) continue
+    const duration = seconds(step.started_at, step.completed_at)
+    if (/^(Set up job|Run actions\/checkout|Run \.\/\.github\/actions\/setup)/i.test(step.name)) setup += duration
+    else work += duration
+    if (step.name === "Check (warm)") cache = "warm"
+    if (step.name === "Check (cold)") cache = "cold"
+  }
+  return {
+    name: job.name,
+    runner: job.labels.join(","),
+    cache,
+    wait: seconds(job.created_at, job.started_at),
+    setup,
+    work,
+    total: seconds(job.created_at, job.completed_at)
+  }
+}
+
+// Match Faster CI's observed percentiles so the scheduled report and local investigation agree.
+const summarize = (values: Array<number>) => {
+  values.sort((a, b) => a - b)
+  return {
+    min: values[0],
+    p50: values[Math.floor(values.length * 0.5)],
+    p95: values[Math.floor(values.length * 0.95)],
+    max: values.at(-1)
+  }
+}
+
+const sample = Effect.fn("Timings.sample")(function*(run: typeof Run.Type) {
+  const jobs = yield* decodeJobs(
+    yield* api(
+      `runs/${run.id}/jobs?per_page=100`,
+      "[.jobs[] | select(.conclusion == \"success\")]"
+    )
+  )
+  const last = jobs.reduce((a, b) =>
+    DateTime.toEpochMillis(a.completed_at) > DateTime.toEpochMillis(b.completed_at) ? a : b
+  )
+  return { wall: seconds(run.run_started_at, run.updated_at), last: last.name, jobs: jobs.map(measure) }
+})
+
+const runTimings = Effect.fn("Timings.run")(function*() {
+  const runs: Array<typeof Run.Type> = []
+  for (const page of [1, 2]) {
+    const batch = yield* decodeRuns(
+      yield* api(
+        `workflows/ci.yml/runs?event=push&status=success&branch=main&per_page=100&page=${page}`,
+        ".workflow_runs"
+      )
+    )
+    runs.push(...batch.slice(0, 150 - runs.length))
+    if (batch.length < 100) break
+  }
+  if (runs.length === 0) return yield* Console.log("Baseline unavailable. No successful CI pushes to main.")
+
+  const samples = yield* Effect.forEach(runs, sample, { concurrency: 4 })
+  const wall = summarize(samples.map((row) => row.wall))
+  const jobs = samples.flatMap((row) => row.jobs)
+  const report = {
+    count: samples.length,
+    oldest: runs.at(-1)?.head_sha,
+    newest: runs[0].head_sha,
+    wall,
+    jobs: Array.from(new Set(jobs.map((row) => row.name)), (name) => {
+      const rows = jobs.filter((row) => row.name === name)
+      return {
+        name,
+        runners: Array.from(new Set(rows.map((row) => row.runner))),
+        cold: rows.filter((row) => row.cache === "cold").length,
+        warm: rows.filter((row) => row.cache === "warm").length,
+        wait: summarize(rows.map((row) => row.wait)),
+        setup: summarize(rows.map((row) => row.setup)),
+        work: summarize(rows.map((row) => row.work)),
+        total: summarize(rows.map((row) => row.total)),
+        lastToFinish: samples.filter((row) => row.last === name).length
+      }
+    })
+  }
+  yield* Console.log(JSON.stringify(report, null, 2))
+  if (wall.p50 >= 60 || wall.p95 >= 120) {
+    return yield* Effect.fail("CI exceeded the time budget. Keep p50 below 60s and p95 below 120s.")
+  }
+})
+
+export const timings = Command.make("ci-timings").pipe(
+  Command.withDescription("Measure successful main builds against the CI time budget"),
+  Command.withHandler(() => runTimings())
+)

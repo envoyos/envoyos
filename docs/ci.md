@@ -1,0 +1,19 @@
+# Check a change
+
+Run `pnpm install --frozen-lockfile`, then `pnpm check` and `pnpm build`. Pull requests, merge groups and pushes to main run the same commands on Ubuntu. A new commit cancels the older run for that pull request. A failed step fails the job.
+
+Only pushes to main can save the pnpm store. Every run can restore it. The key covers the runner OS and architecture, Node, pnpm, workspace manifests, lockfile, pnpm settings and patches. CI regenerates every build and test result from the checked out source.
+
+## Measure the baseline
+
+Run `node scripts/bin.ts ci-timings` with GitHub CLI authenticated against this repository. Set `GH_REPO=owner/name` to override the remote. The CI performance workflow runs this command each Monday at 04:27 UTC. You can also dispatch it manually.
+
+The command reads up to 150 successful main pushes. Inspect the revision range, runner labels, store cache state and elapsed seconds. The wall time covers workflow start through completion. Job wait starts at job creation. Setup includes checkout and dependency installation. Work excludes post-job cleanup. The last job to finish identifies where to investigate first.
+
+Keep the median below 60 seconds and p95 below 120 seconds. The separate performance workflow fails at either limit. No successful runs means there is no baseline. A GitHub API error fails the measurement.
+
+## Check a proposed speedup
+
+1. Compare at least five similar successful runs per revision on the same runner class. Separate cold and warm stores. Record the sample size, median and spread.
+2. Check wait and setup before profiling work. Change one cause at a time. For cache changes compare the artifacts from cold and warm builds of the same commit.
+3. Verify the same checks run. Never hide failures with retries, quarantine, ignored steps or extra timeouts. If selecting PR tests later, run the full suite when configuration, dependencies, fixtures or generated inputs change. Keep the full main and merge queue checks.

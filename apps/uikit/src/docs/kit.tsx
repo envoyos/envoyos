@@ -41,9 +41,9 @@ export function Section({
 }
 
 const STAGES = {
-  plain: "bg-panel",
+  plain: "bg-bg",
   beige: "bg-bg",
-  white: "bg-bg",
+  white: "bg-panel",
   // The table header's tint: a demo that needs to stand off the page without a raised card colour.
   tinted: "bg-bg-2/50",
   dots: "bg-bg bg-[radial-gradient(circle,var(--color-border-strong)_1px,transparent_1px)] [background-size:16px_16px]"

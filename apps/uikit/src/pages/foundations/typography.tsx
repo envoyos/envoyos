@@ -10,21 +10,21 @@ export const meta: PageMeta = {
   title: "Typography",
   group: "Basics",
   order: 2,
-  lead: "Inter for everything you read and press, Inter Tight for display headlines. Tracking tightens as size grows.",
-  uses: ["Inter", "Inter Tight", "JetBrains Mono"]
+  lead: "Inter for interface text and headings. JetBrains Mono for code and identifiers.",
+  uses: ["Inter", "JetBrains Mono"]
 }
 
 const SCALE = [
   {
     name: "Display",
-    spec: "Inter Tight 500, 72/78, −1.6",
+    spec: "Inter 500, 72/78, −1.6",
     className: "font-display text-[72px] leading-[78px] font-medium tracking-[-0.022em] text-fg",
     sample: "Make it feel right."
   },
   {
     name: "Headline",
-    spec: "Inter Tight 500, 44/48, −1.35",
-    className: "font-display text-[44px] leading-[48px] font-medium tracking-[-0.03em] text-fg",
+    spec: "Inter 590, 44/44, −0.44",
+    className: "font-display text-[44px] leading-[44px] font-[590] tracking-[-0.01em] text-fg",
     sample: "Details that matter."
   },
   {
@@ -41,14 +41,14 @@ const SCALE = [
   },
   {
     name: "Row",
-    spec: "Inter 500, 16/20, −0.13",
-    className: "text-base leading-5 font-medium tracking-[-0.008em]",
+    spec: "Inter 500, 13/20",
+    className: "text-[13px] leading-5 font-medium",
     sample: "Jane Cooper"
   },
   {
     name: "Button",
-    spec: "Inter 550, 16, −0.16",
-    className: "text-base font-[550] tracking-[-0.01em]",
+    spec: "Inter 500, 12/16",
+    className: "text-xs font-medium",
     sample: "Save changes"
   },
   {

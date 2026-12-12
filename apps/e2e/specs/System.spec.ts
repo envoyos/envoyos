@@ -23,7 +23,7 @@ test("catalog keeps the selected theme across deep links and reloads", async ({ 
   await page.getByLabel("Dark", { exact: true }).click()
   await page.reload()
 
-  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(15, 16, 17)")
+  await expect(page.locator("html")).toHaveCSS("background-color", "lch(5.52 0.4 272)")
   await expect(page.getByRole("button", { name: "Show code" }).first()).toBeVisible()
   const inset = page.getByRole("main").first()
   await inset.evaluate((element) => element.scrollTop = 200)
@@ -34,7 +34,7 @@ test("catalog keeps the selected theme across deep links and reloads", async ({ 
   await expect(page.getByRole("button", { name: "Hide code" })).toBeVisible()
 
   await page.getByLabel("Light", { exact: true }).click()
-  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(255, 255, 255)")
+  await expect(page.locator("html")).toHaveCSS("background-color", "lch(97.94 0.5 282)")
 })
 
 test("mobile catalog search opens a page and returns focus on Escape", async ({ page }) => {

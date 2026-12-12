@@ -1,4 +1,4 @@
-import { Swatch, type Token } from "../../docs/foundations-swatch.tsx"
+import { colorToken, Swatch, type Token } from "../../docs/foundations-swatch.tsx"
 import { Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
 
@@ -9,102 +9,97 @@ export const meta: PageMeta = {
   lead: "Indigo and neutral surfaces. Select a color to copy its token."
 }
 
-const t = (name: string, variable: string, light: string, dark: string = light): Token => ({
-  name,
-  variable,
-  light,
-  dark
-})
-
 const TEXT = [
-  t("Ink", "--color-ink", "#191a1d", "#f7f8f8"),
-  t("On ink", "--color-on-ink", "#ffffff", "#08090a"),
-  t("Foreground", "--color-fg", "#232427", "#e6e7e9"),
-  t("Muted", "--color-fg-muted", "#525458", "#b2b5ba"),
-  t("Subtle", "--color-fg-subtle", "#66696f", "#96999f"),
-  t("Faint", "--color-fg-faint", "#a3a5aa", "#62666d"),
-  t("Icon", "--color-icon", "#65676d", "#96999f"),
-  t("Icon strong", "--color-icon-strong", "#28292c", "#d0d6e0")
+  colorToken("Ink", "--color-ink"),
+  colorToken("On ink", "--color-on-ink"),
+  colorToken("Foreground", "--color-fg"),
+  colorToken("Muted", "--color-fg-muted"),
+  colorToken("Subtle", "--color-fg-subtle"),
+  colorToken("Faint", "--color-fg-faint"),
+  colorToken("Icon", "--color-icon"),
+  colorToken("Icon strong", "--color-icon-strong")
 ]
 
 const SURFACES = [
-  t("Panel", "--color-panel", "#fcfcfc", "#121314"),
-  t("Selected", "--color-selected", "#ebebee", "#1e2023"),
-  t("Control border", "--color-control-border", "#dcdde0", "#34343a"),
-  t("Control hover", "--color-control-hover", "#f4f4f5", "#292a2e"),
-  t("Control active", "--color-control-active", "#ebebed", "#202125"),
-  t("Text secondary", "--color-text-secondary", "#45474b", "#d0d6e0"),
-  t("Text primary", "--color-text-primary", "#141517", "#f7f8f8"),
-  t("Icon muted", "--color-icon-muted", "#73767b", "#8a8f98"),
-  t("Focus", "--color-focus", "#505dc1", "#919aff"),
+  colorToken("Action", "--color-action"),
+  colorToken("Switch", "--color-switch"),
+  colorToken("Panel", "--color-panel"),
+  colorToken("Selected", "--color-selected"),
+  colorToken("Control border", "--color-control-border"),
+  colorToken("Control hover", "--color-control-hover"),
+  colorToken("Control active", "--color-control-active"),
+  colorToken("Text secondary", "--color-text-secondary"),
+  colorToken("Text primary", "--color-text-primary"),
+  colorToken("Icon muted", "--color-icon-muted"),
+  colorToken("Focus", "--color-focus"),
 
-  t("Sidebar", "--color-sidebar", "#f6f6f7", "#08090a"),
-  t("Background", "--color-bg", "#ffffff", "#0f1011"),
-  t("Surface 2", "--color-bg-2", "#fafafa", "#141516"),
-  t("Surface 3", "--color-bg-3", "#efeff0", "#232326"),
-  t("Surface 3 hover", "--color-bg-3-hover", "#e8e8ea", "#2c2d30"),
-  t("Field", "--color-field", "#f3f3f4", "#191a1b"),
-  t("Field 2", "--color-field-2", "#e8e8ea", "#28282c"),
-  t("Popover", "--color-popover", "#ffffff", "#1c1c1f"),
-  t("Tooltip", "--color-tooltip", "#f0f0f2", "#28282c"),
-  t("Overlay", "--color-overlay", "#191a1f", "#141416"),
-  t("Scrim", "--color-scrim", "rgb(0 0 0 / 0.2)", "rgb(0 0 0 / 0.56)")
+  colorToken("Sidebar", "--color-sidebar"),
+  colorToken("Background", "--color-bg"),
+  colorToken("Surface 2", "--color-bg-2"),
+  colorToken("Surface 3", "--color-bg-3"),
+  colorToken("Surface 3 hover", "--color-bg-3-hover"),
+  colorToken("Field", "--color-field"),
+  colorToken("Field 2", "--color-field-2"),
+  colorToken("Popover", "--color-popover"),
+  colorToken("Tooltip", "--color-tooltip"),
+  colorToken("Overlay", "--color-overlay"),
+  colorToken("Scrim", "--color-scrim")
 ]
 
 const LINES = [
-  t("Hairline", "--color-hairline", "#e8e8ea", "#23252a"),
-  t("Border", "--color-border", "#dcdde0", "#303135"),
-  t("Border strong", "--color-border-strong", "#bdbfc4", "#44464a"),
-  t("Hover", "--color-hover", "rgb(0 0 0 / 0.05)", "rgb(255 255 255 / 0.06)"),
-  t("Pressed", "--color-pressed", "rgb(0 0 0 / 0.1)", "rgb(255 255 255 / 0.1)")
+  colorToken("Hairline", "--color-hairline"),
+  colorToken("Border", "--color-border"),
+  colorToken("Border strong", "--color-border-strong"),
+  colorToken("Hover", "--color-hover"),
+  colorToken("Pressed", "--color-pressed")
 ]
 
 const SOFT = [
-  t("Beige", "--color-beige", "#f8f8fa", "#18191d"),
-  t("Pill", "--color-pill", "#f1f1f2", "#1c1d20"),
-  t("Outline", "--color-outline", "#777a87", "#737684")
+  colorToken("Beige", "--color-beige"),
+  colorToken("Pill", "--color-pill"),
+  colorToken("Outline", "--color-outline")
 ]
 
 const ACCENT = [
-  t("50", "--color-accent-50", "#f5f5ff", "#191b2b"),
-  t("100", "--color-accent-100", "#ecedff", "#212137"),
-  t("200", "--color-accent-200", "#daddff", "#30345c"),
-  t("300", "--color-accent-300", "#bcc1ff", "#434b93"),
-  t("400", "--color-accent-400", "#9098f9", "#6972da"),
-  t("Indigo", "--color-accent", "#535bc9", "#9ba4ff"),
-  t("600", "--color-accent-600", "#4e55be", "#b1b8ff"),
-  t("700", "--color-accent-700", "#4349a5", "#c6cbff"),
-  t("800", "--color-accent-800", "#32377c", "#dee0ff"),
-  t("Solid", "--color-accent-solid", "#555ec9", "#5962ce")
+  colorToken("50", "--color-accent-50"),
+  colorToken("100", "--color-accent-100"),
+  colorToken("200", "--color-accent-200"),
+  colorToken("300", "--color-accent-300"),
+  colorToken("400", "--color-accent-400"),
+  colorToken("Indigo", "--color-accent"),
+  colorToken("600", "--color-accent-600"),
+  colorToken("700", "--color-accent-700"),
+  colorToken("800", "--color-accent-800"),
+  colorToken("Solid", "--color-accent-solid")
 ]
 
 const STATUS = [
-  t("Valid", "--color-valid", "#34c759", "#32d15f"),
-  t("Valid text", "--color-valid-fg", "#166a2e", "#c2e4c3"),
-  t("Valid tint", "--color-valid-tint", "rgb(52 199 89 / 0.14)", "rgb(50 209 95 / 0.15)"),
-  t("Valid solid", "--color-valid-solid", "#1a8f3f"),
-  t("Warning", "--color-warning", "#ff8e00", "#ff9f0a"),
-  t("Warning text", "--color-warning-fg", "#8a4d00", "#ffdca8"),
-  t("Warning tint", "--color-warning-tint", "rgb(255 142 0 / 0.14)", "rgb(255 159 10 / 0.15)"),
-  t("Warning solid", "--color-warning-solid", "#b86200"),
-  t("Danger", "--color-danger", "#dc2f26", "#ff453a"),
-  t("Danger text", "--color-danger-fg", "#b32922", "#fbb4af"),
-  t("Danger tint", "--color-danger-tint", "#ffebea", "rgb(255 69 58 / 0.15)"),
-  t("Danger solid", "--color-danger-solid", "#dc2f26", "#d63a30"),
-  t("Info", "--color-info", "#0b6fd6", "#409cff"),
-  t("Info text", "--color-info-fg", "#0b5db3", "#a9e2fb"),
-  t("Info tint", "--color-info-tint", "#e8f4ff", "rgb(64 156 255 / 0.15)"),
-  t("Info solid", "--color-info-solid", "#0b6fd6", "#1f78dd")
+  colorToken("Valid", "--color-valid"),
+  colorToken("Valid text", "--color-valid-fg"),
+  colorToken("Valid tint", "--color-valid-tint"),
+  colorToken("Valid solid", "--color-valid-solid"),
+  colorToken("Warning", "--color-warning"),
+  colorToken("Warning text", "--color-warning-fg"),
+  colorToken("Warning tint", "--color-warning-tint"),
+  colorToken("Warning solid", "--color-warning-solid"),
+  colorToken("Danger", "--color-danger"),
+  colorToken("Danger text", "--color-danger-fg"),
+  colorToken("Danger tint", "--color-danger-tint"),
+  colorToken("Danger solid", "--color-danger-solid"),
+  colorToken("Info", "--color-info"),
+  colorToken("Info text", "--color-info-fg"),
+  colorToken("Info tint", "--color-info-tint"),
+  colorToken("Info solid", "--color-info-solid")
 ]
 
 const GRAPHIC = [
-  t("Series 1", "--color-chart-1", "#636cde", "#9099ff"),
-  t("Series 2", "--color-chart-2", "#eb6834", "#d95926"),
-  t("Series 3", "--color-chart-3", "#29998a", "#56c4b2"),
-  t("Sky", "--color-sky", "#4dafff"),
-  t("Leaf", "--color-leaf", "#44c67f"),
-  t("Sun", "--color-sun", "#f5b442"),
-  t("Ember", "--color-ember", "#ff5310")
+  colorToken("Series 1", "--color-chart-1"),
+  colorToken("Series 2", "--color-chart-2"),
+  colorToken("Series 3", "--color-chart-3"),
+  colorToken("Sky", "--color-sky"),
+  colorToken("Leaf", "--color-leaf"),
+  colorToken("Sun", "--color-sun"),
+  colorToken("Ember", "--color-ember")
 ]
 
 function Grid({ tokens }: { readonly tokens: ReadonlyArray<Token> }) {

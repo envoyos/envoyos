@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from "react"
 
+import darkTheme from "@envoyos/ui/dark.css?raw"
 import { useHaptics } from "@envoyos/ui/haptics"
 import { CheckIcon } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
+import lightTheme from "@envoyos/ui/styles.css?raw"
 
 export interface Token {
   readonly name: string
@@ -11,9 +13,29 @@ export interface Token {
   readonly dark: string
 }
 
-/** Page backgrounds of each theme, so alpha tokens show as they land on the page. */
-const LIGHT_PAGE = "#ffffff"
-const DARK_PAGE = "#0f1011"
+// Keep both samples independent of the active theme and any local accent overrides.
+function defaults(css: string) {
+  const values = new Map<string, string>()
+
+  for (const [, key, value] of css.matchAll(/(--color-[\w-]+):\s*([^;]+);/g)) {
+    if (key && value && !values.has(key)) values.set(key, value)
+  }
+
+  return values
+}
+
+const light = defaults(lightTheme)
+const dark = defaults(darkTheme)
+
+export function colorToken(name: string, variable: string): Token {
+  const value = light.get(variable)
+  if (!value) throw new Error("Missing color " + variable)
+
+  return { name, variable, light: value, dark: dark.get(variable) ?? value }
+}
+
+const LIGHT_PAGE = light.get("--color-bg")!
+const DARK_PAGE = dark.get("--color-bg")!
 
 function Half({ page, value, theme }: { readonly page: string; readonly value: string; readonly theme: string }) {
   const base = useMemo(() => ({ background: page }), [page])

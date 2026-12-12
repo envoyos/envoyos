@@ -185,8 +185,8 @@ export function SidebarMenuItem({
 }
 
 const menuButton = cn(
-  "peer/menu-button relative isolate flex w-full min-w-0 items-center gap-2.5 overflow-hidden text-left font-medium whitespace-nowrap text-text-secondary outline-none select-none",
-  "transition-[color,background-color] duration-150 ease-out hover:bg-hover hover:text-fg focus-ring active:bg-pressed",
+  "peer/menu-button relative isolate flex w-full min-w-0 items-center gap-2 overflow-hidden text-left font-medium whitespace-nowrap text-text-secondary outline-none select-none",
+  "transition-[color,background-color] duration-150 ease-out hover:duration-0 hover:bg-hover hover:text-fg focus-ring active:bg-pressed",
   "data-active:text-ink data-active:hover:bg-transparent",
   "disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45",
   "[&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon [&>svg]:transition-colors hover:[&>svg]:text-fg data-active:[&>svg]:text-current",
@@ -195,10 +195,10 @@ const menuButton = cn(
 )
 
 const MENU_SIZES = {
-  sm: "h-8 rounded-sm px-3 text-[13px]",
+  sm: "h-7 rounded-md px-2 text-[13px]",
   // Phones get 44px rows, a comfortable touch target.
   md:
-    "h-8 rounded-sm px-3 text-[13px] group-data-[mobile]/sidebar:h-11 group-data-[mobile]/sidebar:rounded-md group-data-[mobile]/sidebar:text-base",
+    "h-7 rounded-md px-2 text-[13px] group-data-[mobile]/sidebar:h-11 group-data-[mobile]/sidebar:rounded-md group-data-[mobile]/sidebar:text-base",
   lg: "h-12 rounded-md px-3 text-base [&>svg]:size-5"
 } as const
 
@@ -211,7 +211,7 @@ function ActivePill({ pillId }: { readonly pillId: string }) {
       // Collapsing the rail or a group moves the button; only a change of active item should animate.
       layoutDependency={pillId}
       transition={reduced ? INSTANT : spring.layout}
-      className="absolute inset-0 -z-10 rounded-[inherit] bg-bg-3"
+      className="absolute inset-0 -z-10 rounded-[inherit] bg-selected"
     />
   )
 }
@@ -426,8 +426,8 @@ export function SidebarMenuSubButton({
     "aria-current": isActive ? "page" : undefined,
     onClick: press,
     className: cn(
-      "relative isolate flex w-full min-w-0 items-center gap-2.5 rounded-sm px-2.5 font-medium whitespace-nowrap text-text-secondary outline-none select-none",
-      "transition-[color,background-color] duration-150 ease-out hover:bg-hover hover:text-fg focus-ring active:bg-pressed",
+      "relative isolate flex w-full min-w-0 items-center gap-2 rounded-md px-2 font-medium whitespace-nowrap text-text-secondary outline-none select-none",
+      "transition-[color,background-color] duration-150 ease-out hover:duration-0 hover:bg-hover hover:text-fg focus-ring active:bg-pressed",
       "data-active:text-ink data-active:hover:bg-transparent [&>span]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon data-active:[&>svg]:text-current",
       size === "sm"
         ? "h-7 text-[13px] group-data-[mobile]/sidebar:h-9"

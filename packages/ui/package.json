@@ -8,6 +8,7 @@
   "type": "module",
   "exports": {
     "./*": "./src/*.tsx",
+    "./dark.css": "./src/styles/dark.css",
     "./styles.css": "./src/styles/index.css",
     "./lib/*": "./src/lib/*.ts",
     "./access.css": "./src/access.css",

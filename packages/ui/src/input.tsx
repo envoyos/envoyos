@@ -40,8 +40,8 @@ export const fieldSurface = cva(
   {
     variants: {
       size: {
-        sm: "h-8 rounded-sm text-[13px]",
-        md: "h-9 rounded-md text-sm pointer-coarse:h-11 pointer-coarse:text-base",
+        sm: "h-6 rounded-sm text-xs",
+        md: "h-[30px] rounded-md text-[13px] pointer-coarse:h-11 pointer-coarse:text-base",
         lg: "h-11 rounded-lg text-base"
       }
     },

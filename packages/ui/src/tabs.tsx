@@ -37,7 +37,7 @@ export function TabsList({ className, variant = "underline", children, ...props 
         className={cn(
           "relative isolate flex w-fit max-w-full items-center overflow-x-auto [scrollbar-width:none]",
           variant === "underline" && "gap-1 shadow-[inset_0_-1px_0_var(--color-border)]",
-          variant === "pill" && "gap-0.5 rounded-md bg-field p-1",
+          variant === "pill" && "gap-1.5 p-px",
           className
         )}
       >
@@ -48,8 +48,7 @@ export function TabsList({ className, variant = "underline", children, ...props 
             "translate-x-(--active-tab-left) translate-y-(--active-tab-top) w-(--active-tab-width) h-(--active-tab-height)",
             variant === "underline" &&
               "after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-ink",
-            // In dark the thumb steps up from the track instead of casting a shadow (Aave's segmented control).
-            variant === "pill" && "rounded-sm bg-bg shadow-knob dark:bg-field-2 dark:shadow-none"
+            variant === "pill" && "rounded-full bg-control-active"
           )}
         />
       </TabsListPrimitive>
@@ -67,8 +66,9 @@ export function TabsTab({ className, ...props }: Classed<ComponentProps<typeof T
         "hover:text-fg focus-ring data-selected:text-ink data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0",
         // The list scrolls sideways when it runs out of room, which would clip an outer ring.
         variant === "underline" &&
-          "h-11 rounded-sm px-2.5 text-[15px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]",
-        variant === "pill" && "h-9 rounded-sm px-3.5 text-sm",
+          "h-9 rounded-md px-2.5 text-[13px] focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]",
+        variant === "pill" &&
+          "h-7 rounded-full px-2.5 text-xs bg-action shadow-control dark:shadow-none data-selected:bg-transparent data-selected:shadow-none hover:not-data-selected:bg-control-hover focus-visible:shadow-[inset_0_0_0_2px_var(--color-focus)]",
         className
       )}
     />

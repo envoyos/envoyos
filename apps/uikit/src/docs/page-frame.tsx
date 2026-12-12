@@ -34,12 +34,12 @@ export function PageFrame({ page }: { readonly page: DocPage }) {
       className="mx-auto w-full max-w-[960px] px-4 pt-8 pb-20 sm:px-8 lg:pt-10"
     >
       <header className="mb-8 flex flex-col gap-1.5">
-        <h1 className="font-display text-[27px] leading-9 font-[590] tracking-[-0.02em] text-ink">
+        <h1 className="font-display text-2xl leading-8 font-semibold tracking-[-0.02em] text-ink">
           {meta.title}
         </h1>
         {meta.lead ?
           (
-            <p className="max-w-[620px] text-sm leading-[22px] text-fg-muted text-pretty">
+            <p className="max-w-[620px] text-[13px] leading-5 text-fg-muted text-pretty">
               {meta.lead}
             </p>
           ) :

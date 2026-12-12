@@ -78,7 +78,7 @@ export function Checkbox({ className, onCheckedChange, ...props }: CheckboxProps
       {...props}
       onCheckedChange={change}
       className={cn(
-        "grid size-5 shrink-0 place-items-center rounded-[6px] border-[1.5px] border-icon bg-bg text-white dark:bg-transparent",
+        "grid size-4 shrink-0 place-items-center rounded-xs border-[1.25px] border-icon bg-bg text-white dark:bg-transparent",
         "transition-[background-color,border-color,box-shadow,scale] duration-200 ease-snappy focus-ring",
         "hover:border-[color-mix(in_srgb,var(--color-icon),var(--color-icon-strong)_35%)] active:scale-90 active:duration-75",
         // The solid accent keeps the white tick readable in dark, where `accent` itself turns light.

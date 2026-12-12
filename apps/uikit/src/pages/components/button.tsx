@@ -67,8 +67,8 @@ const PROPS = [
   {
     name: "shape",
     type: "\"rounded\" | \"pill\"",
-    default: "\"rounded\"",
-    description: "Pill for marketing surfaces."
+    default: "\"pill\"",
+    description: "Use rounded corners for rectangular controls."
   },
   { name: "block", type: "boolean", default: "false", description: "Fill the container width." },
   {
@@ -214,7 +214,7 @@ export default function ButtonPage() {
 
       <Section title="Sizes">
         <Preview
-          code={`<Button size="xs">Deploy</Button>\n<Button size="lg">Deploy</Button>\n<Button size="xl" shape="pill">Deploy</Button>`}
+          code={`<Button size="xs">Deploy</Button>\n<Button size="lg">Deploy</Button>\n<Button size="xl" shape="rounded">Deploy</Button>`}
         >
           {SIZES.map((size) => (
             <Specimen key={size} label={size}>
@@ -223,8 +223,8 @@ export default function ButtonPage() {
               </Button>
             </Specimen>
           ))}
-          <Specimen label="xl, pill">
-            <Button size="xl" shape="pill">
+          <Specimen label="xl, rounded">
+            <Button size="xl" shape="rounded">
               Get started
             </Button>
           </Specimen>
@@ -283,8 +283,8 @@ export default function ButtonPage() {
               <MoreHorizontalIcon aria-hidden="true" />
             </Button>
           </Specimen>
-          <Specimen label="pill">
-            <Button size="icon" shape="pill" aria-label="Add a task">
+          <Specimen label="rounded">
+            <Button size="icon" shape="rounded" aria-label="Add a task">
               <PlusIcon aria-hidden="true" />
             </Button>
           </Specimen>

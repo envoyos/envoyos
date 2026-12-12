@@ -71,8 +71,8 @@ export const fieldTrigger = cva(
   {
     variants: {
       size: {
-        sm: "h-8 rounded-sm px-3 text-[13px]",
-        md: "h-9 rounded-md px-3 text-sm pointer-coarse:h-11 pointer-coarse:text-base",
+        sm: "h-6 rounded-sm px-2 text-xs",
+        md: "h-[30px] rounded-md px-2.5 text-[13px] pointer-coarse:h-11 pointer-coarse:text-base",
         lg: "h-11 rounded-lg px-4 text-base"
       }
     },

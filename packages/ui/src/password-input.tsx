@@ -16,8 +16,8 @@ const ICON =
 // The toggle sits the same distance from the top, bottom and end of the well, and its radius is the
 // well's minus that inset, so the corners nest at every size.
 const SIZES = {
-  sm: { root: "ps-3 pe-1", toggle: "size-6 rounded-xs [&_svg]:size-4" },
-  md: { root: "ps-3 pe-1", toggle: "size-7 pointer-coarse:size-9 rounded-xs [&_svg]:size-4" },
+  sm: { root: "ps-3 pe-1", toggle: "size-5 rounded-xs [&_svg]:size-4" },
+  md: { root: "ps-3 pe-1", toggle: "size-6 pointer-coarse:size-9 rounded-xs [&_svg]:size-4" },
   lg: { root: "ps-4 pe-1", toggle: "size-9 rounded-xs [&_svg]:size-[18px]" }
 } as const
 

@@ -31,8 +31,8 @@ export function Shell() {
       <HapticsProvider>
         <SidebarProvider contained className="h-dvh" storageKey="envoyos-uikit-sidebar">
           <KitSidebar />
-          <SidebarInset className="min-h-0 overflow-y-auto overscroll-contain md:my-2 md:me-2 md:rounded-lg md:border md:border-hairline md:shadow-sm">
-            <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-hairline bg-bg/95 px-3 text-[13px] font-medium backdrop-blur-xl sm:px-5">
+          <SidebarInset className="min-h-0 overflow-y-auto overscroll-contain md:my-2 md:me-2 md:rounded-xl md:shadow-card">
+            <header className="sticky top-0 z-30 flex h-11 shrink-0 items-center gap-2 border-b border-divider bg-bg/95 px-3 text-[13px] font-medium backdrop-blur-xl sm:px-5">
               <SidebarTrigger size="icon-sm" className="md:hidden" aria-label="Open navigation">
                 <MenuIcon aria-hidden="true" />
               </SidebarTrigger>

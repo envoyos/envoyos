@@ -3,49 +3,51 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-  --color-panel: #fcfcfc;
-  --color-selected: #ebebee;
-  --color-control-border: #dcdde0;
-  --color-control-hover: #f4f4f5;
-  --color-control-active: #ebebed;
-  --color-text-secondary: #45474b;
-  --color-text-primary: #141517;
-  --color-icon-muted: #73767b;
+  --color-action: white;
+  --color-switch: lch(82.484% .054 282);
+  --color-panel: lch(100% 0 282);
+  --color-selected: lch(89.54% .5 282);
+  --color-control-border: lch(89.84% 0 282);
+  --color-control-hover: lch(96% .5 282);
+  --color-control-active: lch(93.483% .5 282);
+  --color-text-secondary: lch(18.888% 1.25 282);
+  --color-text-primary: lch(9.794% 0 282);
+  --color-icon-muted: lch(39.176% 1.25 282);
   --color-focus: #505dc1;
 
-  --color-ink: #191a1d;
+  --color-ink: lch(9.794% 0 282);
   --color-ink-hover: #303135;
   /* Text and icons on an `ink` fill. */
   --color-on-ink: #ffffff;
-  --color-fg: #232427;
-  --color-fg-muted: #525458;
-  --color-fg-subtle: #66696f;
-  --color-fg-faint: #a3a5aa;
-  --color-icon: #65676d;
-  --color-icon-strong: #28292c;
+  --color-fg: lch(19.588% 1.25 282);
+  --color-fg-muted: lch(37.776% 1.25 282);
+  --color-fg-subtle: lch(39.176% 1.25 282);
+  --color-fg-faint: lch(64.64% 1.25 282);
+  --color-icon: lch(39.176% 1.25 282);
+  --color-icon-strong: lch(19.588% 1.25 282);
 
-  --color-sidebar: #f6f6f7;
-  --color-bg: #ffffff;
-  --color-bg-2: #fafafa;
-  --color-bg-3: #efeff0;
-  --color-bg-3-hover: #e8e8ea;
-  --color-field: #f3f3f4;
-  --color-field-2: #e8e8ea;
-  --color-hairline: #e8e8ea;
+  --color-sidebar: lch(94.44% .5 282);
+  --color-bg: lch(97.94% .5 282);
+  --color-bg-2: lch(96% .5 282);
+  --color-bg-3: lch(92.44% .5 282);
+  --color-bg-3-hover: lch(90.94% .5 282);
+  --color-field: lch(100% 0 282);
+  --color-field-2: lch(92.44% .5 282);
+  --color-hairline: lch(91.9% 0 282);
   /* A timeline's rails and the lines between its rows: as quiet as a hairline can be and still read. */
-  --color-divider: #eaeaec;
-  --color-border: #dcdde0;
-  --color-border-strong: #bdbfc4;
+  --color-divider: lch(95.24% 0 282);
+  --color-border: lch(88.49% 0 282);
+  --color-border-strong: lch(84.44% 0 282);
   --color-overlay: #191a1f;
-  --color-scrim: rgb(0 0 0 / 0.2);
+  --color-scrim: rgb(0 0 0 / .25);
   /* Menus, popovers, selects and dialogs stay in the page theme, raised by shadow-menu. */
-  --color-popover: #ffffff;
+  --color-popover: lch(100% 0 282);
   /* Tooltips sit one grey step off the page, with a ring, instead of inverting. */
-  --color-tooltip: #f0f0f2;
-  --color-tooltip-fg: #202124;
+  --color-tooltip: lch(100% 0 282);
+  --color-tooltip-fg: lch(20% 1 282);
   /* State layers laid over any surface: hover, pressed or selected. */
   --color-hover: rgb(0 0 0 / 0.05);
   --color-pressed: rgb(0 0 0 / 0.1);
@@ -66,8 +68,8 @@
   --color-accent-800: #32377c;
   --color-accent-fg: #ffffff;
   /* Accent fills that carry white text (buttons, chips). */
-  --color-accent-solid: #555ec9;
-  --color-accent-solid-hover: #474fb4;
+  --color-accent-solid: lch(53% 52.26 286.91);
+  --color-accent-solid-hover: lch(47% 50.26 286.91);
 
   --color-valid: #34c759;
   --color-valid-fg: #166a2e;
@@ -171,12 +173,12 @@
  */
 :where(:root) {
   --elevation-hairline: 0 0 0 1px var(--color-border);
-  --elevation-control: inset 0 1px 0 #ffffff0a, 0 0 0 1px var(--color-control-border), 0 1px 1px #00000012, 0 3px 2px #0000000a, 0 5px 2px #00000003;
-  --elevation-card: 0 0 0 1px var(--color-divider), 0 1px 3px rgb(20 20 30 / 0.05);
+  --elevation-control: 0 3px 6px -2px #00000005, 0 1px 1px #0000000a;
+  --elevation-card: 0 0 0 .5px var(--color-control-border), var(--elevation-control);
   --elevation-raised: 0 0 0 1px var(--color-border), 0 4px 12px rgb(20 20 30 / 0.07);
-  --elevation-popover: 0 0 0 1px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.08);
-  --elevation-overlay: 0 0 0 1px rgb(0 0 0 / 0.06), 0 16px 40px rgb(0 0 0 / 0.12);
-  --elevation-menu: 0 0 0 1px rgb(0 0 0 / 0.12), 0 8px 24px rgb(0 0 0 / 0.1);
+  --elevation-popover: var(--elevation-menu);
+  --elevation-overlay: 0 9px 48px #00000014, 0 6px 24px #0000001a, 0 1px 1px #0000000a;
+  --elevation-menu: 0 0 0 .5px var(--color-hairline), 0 6px 18px #00000005, 0 3px 9px #0000000a, 0 1px 1px #0000000a;
   --elevation-knob: 0 1px 2px rgb(0 0 0 / 0.2), 0 0 0 0.5px rgb(0 0 0 / 0.04);
 }
 
@@ -192,8 +194,8 @@
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.4;
-    letter-spacing: -0.008em;
-    font-feature-settings: "cv11", "ss01";
+    letter-spacing: normal;
+    font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -209,7 +211,8 @@
   }
 
   :focus-visible {
-    outline: none;
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
 
   button,
@@ -229,23 +232,19 @@
   }
 }
 
-/* A press sinks quickly and settles back with a small overshoot, so it feels physical; colour changes
-   keep their own plain ease so the overshoot never flickers a fill. */
 @utility press {
-  transition:
-    scale 320ms cubic-bezier(0.3, 1.6, 0.5, 1),
-    background-color 150ms ease,
-    color 150ms ease,
-    box-shadow 150ms ease,
-    opacity 150ms ease;
-  &:active:not(:disabled, [aria-disabled="true"], [data-pending]) {
-    scale: 0.96;
-    transition:
-      scale 90ms cubic-bezier(0.2, 0, 0, 1),
-      background-color 150ms ease,
-      color 150ms ease,
-      box-shadow 150ms ease,
-      opacity 150ms ease;
+  transition: border-color 150ms, background-color 150ms, color 150ms, opacity 150ms;
+  &:is(:hover, :active):not(:disabled, [aria-disabled="true"], [data-pending]) {
+    transition-duration: 0s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
   }
 }
 

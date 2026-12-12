@@ -1,44 +1,46 @@
 .dark {
   color-scheme: dark;
 
-  --color-panel: #121314;
-  --color-selected: #1e2023;
-  --color-control-border: #34343a;
-  --color-control-hover: #292a2e;
-  --color-control-active: #202125;
-  --color-text-secondary: #d0d6e0;
-  --color-text-primary: #f7f8f8;
-  --color-icon-muted: #8a8f98;
+  --color-action: lch(10.149% .689 272);
+  --color-switch: lch(48.296% 1.13 272);
+  --color-panel: lch(9.232% .85 272);
+  --color-selected: lch(13.845% 1.3 272);
+  --color-control-border: lch(13.08% 1.48 272);
+  --color-control-hover: lch(14.16% 1.48 272);
+  --color-control-active: lch(16.706% .979 272);
+  --color-text-secondary: lch(90.451% 1.2 272);
+  --color-text-primary: lch(100% 0 272);
+  --color-icon-muted: lch(60.621% 1.2 272);
   --color-focus: #919aff;
 
-  --color-ink: #f7f8f8;
+  --color-ink: lch(100% 0 272);
   --color-ink-hover: #e5e5e6;
   --color-on-ink: #08090a;
-  --color-fg: #e6e7e9;
-  --color-fg-muted: #b2b5ba;
-  --color-fg-subtle: #96999f;
-  --color-fg-faint: #62666d;
-  --color-icon: #96999f;
-  --color-icon-strong: #d0d6e0;
+  --color-fg: lch(90.451% 1.2 272);
+  --color-fg-muted: lch(67% 1.2 272);
+  --color-fg-subtle: lch(61.803% 1.2 272);
+  --color-fg-faint: lch(36.975% 1.2 272);
+  --color-icon: lch(60.621% 1.2 272);
+  --color-icon-strong: lch(90.451% 1.2 272);
 
-  --color-sidebar: #08090a;
-  --color-bg: #0f1011;
-  --color-bg-2: #141516;
+  --color-sidebar: lch(2.595% .4 272);
+  --color-bg: lch(5.52% .4 272);
+  --color-bg-2: lch(7.32% .85 272);
   /* Controls sit one step above the raised surface so secondary buttons read on cards and in menus. */
-  --color-bg-3: #232326;
-  --color-bg-3-hover: #2c2d30;
-  --color-field: #191a1b;
-  --color-field-2: #28282c;
-  --color-hairline: #23252a;
+  --color-bg-3: lch(10.149% .689 272);
+  --color-bg-3-hover: lch(14.16% 1.48 272);
+  --color-field: lch(10.149% .689 272);
+  --color-field-2: lch(16.706% .979 272);
+  --color-hairline: lch(13.08% 1.48 272);
 
-  --color-divider: #1f2022;
-  --color-border: #303135;
-  --color-border-strong: #44464a;
+  --color-divider: lch(9.84% 1.48 272);
+  --color-border: lch(14.16% 1.48 272);
+  --color-border-strong: lch(25.68% 1.93 272);
   --color-overlay: #141416;
-  --color-scrim: rgb(0 0 0 / 0.56);
-  --color-popover: #1c1c1f;
-  --color-tooltip: #28282c;
-  --color-tooltip-fg: #f7f8f8;
+  --color-scrim: rgb(0 0 0 / .48);
+  --color-popover: lch(12.72% .85 272);
+  --color-tooltip: lch(12.72% .85 272);
+  --color-tooltip-fg: lch(91.178% 1.425 272);
   --color-hover: rgb(255 255 255 / 0.06);
   --color-pressed: rgb(255 255 255 / 0.1);
 
@@ -57,8 +59,8 @@
   --color-accent-700: #c6cbff;
   --color-accent-800: #dee0ff;
   --color-accent-fg: #10111a;
-  --color-accent-solid: #5962ce;
-  --color-accent-solid-hover: #4f58be;
+  --color-accent-solid: lch(47.918% 59.303 288.421);
+  --color-accent-solid-hover: lch(52.418% 61.103 288.421);
 
   --color-valid: #32d15f;
   --color-valid-fg: #c2e4c3;
@@ -82,12 +84,12 @@
   --color-chart-3: #56c4b2;
 
   --elevation-hairline: 0 0 0 1px var(--color-border);
-  --elevation-control: inset 0 1px 0 #ffffff0a, 0 0 0 1px var(--color-control-border), 0 1px 1px #00000012, 0 3px 2px #0000000a, 0 5px 2px #00000003;
-  --elevation-card: 0 0 0 1px var(--color-hairline), inset 0 1px 0 #ffffff04, 0 1px 2px #0002, 0 6px 14px #0001;
+  --elevation-control: 0 .5px 1px 1px #0000004d;
+  --elevation-card: 0 0 0 .5px var(--color-control-border), var(--elevation-control);
   --elevation-raised: 0 0 0 1px var(--color-border), 0 4px 14px rgb(0 0 0 / 0.26);
   --elevation-popover: var(--elevation-menu);
-  --elevation-overlay: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px var(--color-border), 0 24px 64px rgb(0 0 0 / 0.56);
-  --elevation-menu: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 0 0 1px #333337, 0 3px 6px rgb(0 0 0 / 0.28), 0 14px 36px rgb(0 0 0 / 0.46);
+  --elevation-overlay: 0 4px 40px #0000001a, 0 3px 20px #00000020, 0 3px 12px #00000020, 0 2px 8px #00000020, 0 1px 1px #00000020;
+  --elevation-menu: 0 0 0 .5px var(--color-border-strong), 0 3px 8px #00000020, 0 2px 5px #00000020, 0 1px 1px #00000020;
   --elevation-knob: 0 1px 2px rgb(0 0 0 / 0.45), 0 0 0 0.5px rgb(0 0 0 / 0.3);
 }
 

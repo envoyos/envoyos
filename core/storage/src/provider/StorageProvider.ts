@@ -225,6 +225,14 @@ const make = Effect.gen(function*() {
 
   return {
     primary: entries[0]?.id ?? "primary",
+    isolatedBucket: (id: string) => {
+      const selected = entries.find((entry) => entry.id === id)
+
+      return selected !== undefined &&
+        !entries.some((entry) =>
+          entry.id !== id && entry.endpoint === selected.endpoint && entry.bucket === selected.bucket
+        )
+    },
     locations: entries.map((entry) => entry.id),
     origins: [...new Set(entries.map((entry) => entry.origin))],
     put,

@@ -5,20 +5,24 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
-import { and, eq, isNull, lte, ne, or } from "drizzle-orm"
+import { and, eq, gt, isNull, lte, ne, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { mutate } from "../Objects.ts"
 import { ProviderError, StorageProvider } from "../provider/StorageProvider.ts"
 import { blobs, objects, uploads } from "../uploads/Schema.ts"
 import { expire } from "../uploads/Uploads.ts"
-import { moves } from "./Schema.ts"
+import { moves, pins } from "./Schema.ts"
 
 const grace = 86400000
 const generated = /^[a-z0-9-]+\/(objects|staging)\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
 
 const protectedKey = Effect.fnUntraced(function*(location: string, key: string, now: number) {
   const db = yield* Database
+  const pinned = yield* db.$count(pins, gt(pins.expiresAt, sql`extract(epoch from clock_timestamp()) * 1000`))
+
+  if (pinned) return true
+
   const [attempt] = yield* db.select({ id: uploads.id }).from(uploads).where(
     and(
       eq(uploads.location, location),

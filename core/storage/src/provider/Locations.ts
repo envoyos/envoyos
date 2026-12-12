@@ -90,6 +90,7 @@ const open = Effect.fnUntraced(function*(settings: Settings) {
 
   return {
     id: settings.id,
+    endpoint: settings.endpoint,
     origin: origin.origin,
     s3,
     signer,

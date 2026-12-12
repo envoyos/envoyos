@@ -1,9 +1,4 @@
-import { useCallback, useState } from "react"
-
-import { Avatar } from "@envoyos/ui/avatar"
-import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
-import { NameCard } from "@envoyos/ui/card"
 import {
   Carousel,
   CarouselContent,
@@ -15,19 +10,21 @@ import {
   CarouselViewport
 } from "@envoyos/ui/carousel"
 import {
-  ArrowRightIcon,
   BarChart3Icon,
   CalendarIcon,
   FileTextIcon,
   FolderKanbanIcon,
   MessagesSquareIcon,
-  QuoteIcon,
+  PauseIcon,
+  PlayIcon,
   ReceiptIcon
 } from "@envoyos/ui/icons"
-import { toast } from "@envoyos/ui/toast"
+import { Illustration } from "@envoyos/ui/illustration"
+import { useReducedMotion } from "motion/react"
+import { useState } from "react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
-import { avatar } from "../../docs/samples/team.ts"
+
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
@@ -38,52 +35,41 @@ export const meta: PageMeta = {
   uses: ["@ui-sdk/react/carousel"]
 }
 
-const LIVE = (
-  <Badge tone="glass" size="sm" dot="pulse">
-    Active
-  </Badge>
-)
-
 const WORKSPACES = [
-  { id: "northwind", name: "Northwind", color: "#7c3aed", members: 1947 },
-  { id: "acme", name: "Acme Inc.", color: "#0b5db3", members: 4812 },
-  { id: "fabrikam", name: "Fabrikam", color: "#0b7a52", members: 312 }
+  { name: "Design", detail: "8 projects", illustration: "Views", update: "Updated 12m ago" },
+  { name: "Engineering", detail: "14 projects", illustration: "Deployments", update: "Updated 1h ago" },
+  { name: "Operations", detail: "5 projects", illustration: "Workflows", update: "Updated yesterday" }
 ] as const
 
 function Workspaces() {
-  const [page, setPage] = useState(1)
-  const change = useCallback((next: number) => setPage(next), [])
-  const workspace = WORKSPACES[page - 1] ?? WORKSPACES[0]
-  const open = useCallback(() => toast.success(`Switched to ${workspace.name}`), [workspace.name])
   return (
-    <div className="flex w-full max-w-[360px] flex-col gap-5">
-      <Carousel aria-label="Workspaces" page={page} onPageChange={change}>
-        <CarouselViewport>
-          <CarouselContent>
-            {WORKSPACES.map((item) => (
-              <CarouselItem key={item.id}>
-                <NameCard
-                  name={item.name}
-                  color={item.color}
-                  count={item.members}
-                  countLabel="members"
-                  status={LIVE}
-                />
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-        </CarouselViewport>
-        <CarouselControls>
-          <CarouselPrevious />
-          <CarouselDots count={WORKSPACES.length} />
-          <CarouselNext />
-        </CarouselControls>
-      </Carousel>
-      <Button block onClick={open}>
-        Open {workspace.name}
-        <ArrowRightIcon aria-hidden="true" />
-      </Button>
-    </div>
+    <Carousel aria-label="Workspaces" className="max-w-sm">
+      <CarouselViewport>
+        <CarouselContent>
+          {WORKSPACES.map((item) => (
+            <CarouselItem key={item.name}>
+              <div className="overflow-hidden rounded-[10px] border border-hairline bg-panel">
+                <div className="grid h-32 place-items-center bg-linear-to-b from-bg-3 to-bg-2">
+                  <Illustration name={item.illustration} className="size-24" />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline px-4 py-3 text-xs text-fg-muted">
+                  <div className="grid gap-0.5">
+                    <strong className="text-sm font-medium text-fg">{item.name}</strong>
+                    {item.detail}
+                  </div>
+                  {item.update}
+                </div>
+              </div>
+            </CarouselItem>
+          ))}
+        </CarouselContent>
+      </CarouselViewport>
+      <CarouselControls>
+        <CarouselPrevious />
+        <CarouselDots count={WORKSPACES.length} />
+        <CarouselNext />
+      </CarouselControls>
+    </Carousel>
   )
 }
 
@@ -96,26 +82,55 @@ const FEATURES = [
   { title: "Messages", detail: "5 unread", Icon: MessagesSquareIcon, tint: "bg-field text-fg" }
 ] as const
 
-const QUOTES = [
-  {
-    quote: "We replaced three internal dashboards in a week. The tables alone saved us a sprint.",
-    name: "Lee Robinson",
-    username: "leerob",
-    role: "Developer relations"
-  },
-  {
-    quote: "Every component already looks finished, so our reviews are about the product, not the padding.",
-    name: "Emil Kowalski",
-    username: "emilkowalski",
-    role: "Design engineer"
-  },
-  {
-    quote: "Keyboard support everywhere. Our support team lives in the data table now.",
-    name: "Tanner Linsley",
-    username: "tannerlinsley",
-    role: "Library author"
-  }
+const UPDATES = [
+  { title: "Project views", detail: "Save a filter to return to the same set of projects.", icon: "Projects" },
+  { title: "File history", detail: "Restore a previous version from the file menu.", icon: "Documents" },
+  { title: "Scheduled backups", detail: "Choose when to back up each workspace.", icon: "Backups" }
 ] as const
+
+function Updates() {
+  const reduced = useReducedMotion()
+  const [playing, setPlaying] = useState(!reduced)
+
+  return (
+    <Carousel
+      aria-label="Release notes"
+      loop
+      playing={playing}
+      onPlayingChange={setPlaying}
+      interval={5000}
+      className="max-w-md"
+    >
+      <CarouselViewport>
+        <CarouselContent>
+          {UPDATES.map((item) => (
+            <CarouselItem key={item.title}>
+              <div className="flex h-full items-center gap-4 rounded-lg border border-hairline bg-panel p-4">
+                <Illustration name={item.icon} className="size-14 sm:size-20" />
+                <div>
+                  <strong className="font-medium">{item.title}</strong>
+                  <p className="mt-1 text-[13px] text-fg-muted">{item.detail}</p>
+                </div>
+              </div>
+            </CarouselItem>
+          ))}
+        </CarouselContent>
+      </CarouselViewport>
+      <CarouselControls>
+        <CarouselPrevious />
+        <CarouselDots count={UPDATES.length} />
+        <Button
+          variant="ghost"
+          aria-label={playing ? "Pause rotation" : "Start rotation"}
+          onClick={() => setPlaying(!playing)}
+        >
+          {playing ? <PauseIcon /> : <PlayIcon />}
+        </Button>
+        <CarouselNext />
+      </CarouselControls>
+    </Carousel>
+  )
+}
 
 const PROPS = [
   { name: "page / defaultPage", type: "number", description: "Carousel: current page, from 1." },
@@ -157,12 +172,12 @@ export default function CarouselPage() {
               <CarouselContent className="gap-3">
                 {FEATURES.map((item) => (
                   <CarouselItem key={item.title} className="basis-[calc((100%-1.5rem)/3)]">
-                    <div className="flex h-36 flex-col rounded-xl bg-bg p-4 shadow-hairline">
-                      <span className={`mb-auto grid size-9 place-items-center rounded-lg ${item.tint}`}>
+                    <div className="flex h-36 flex-col rounded-lg border border-hairline bg-panel p-2 sm:p-4">
+                      <span className={`mb-auto grid size-7 place-items-center rounded-md ${item.tint}`}>
                         <item.Icon aria-hidden="true" className="size-[18px]" />
                       </span>
-                      <span className="font-semibold">{item.title}</span>
-                      <span className="truncate text-sm text-fg-muted">{item.detail}</span>
+                      <span className="truncate text-[13px] font-medium">{item.title}</span>
+                      <span className="truncate text-xs text-fg-muted">{item.detail}</span>
                     </div>
                   </CarouselItem>
                 ))}
@@ -178,35 +193,11 @@ export default function CarouselPage() {
       </Section>
 
       <Section title="Autoplay" lead="Rotates on its own and pauses on hover.">
-        <Preview height="lg" code={`<Carousel loop defaultPlaying interval={5000}>…</Carousel>`}>
-          <Carousel aria-label="What teams say" loop defaultPlaying interval={5000} className="max-w-[440px]">
-            <CarouselViewport>
-              <CarouselContent>
-                {QUOTES.map((item) => (
-                  <CarouselItem key={item.username}>
-                    <figure className="flex h-full flex-col gap-4 rounded-2xl bg-bg p-6 shadow-card dark:bg-bg-2">
-                      <QuoteIcon aria-hidden="true" className="size-5 text-icon" />
-                      <blockquote className="m-0 text-[17px] leading-[26px] font-medium text-fg">
-                        {item.quote}
-                      </blockquote>
-                      <figcaption className="mt-auto flex items-center gap-3">
-                        <Avatar name={item.name} src={avatar(item.username)} />
-                        <span className="flex flex-col">
-                          <span className="text-sm font-semibold">{item.name}</span>
-                          <span className="text-sm text-fg-muted">{item.role}</span>
-                        </span>
-                      </figcaption>
-                    </figure>
-                  </CarouselItem>
-                ))}
-              </CarouselContent>
-            </CarouselViewport>
-            <CarouselControls>
-              <CarouselPrevious />
-              <CarouselDots count={QUOTES.length} />
-              <CarouselNext />
-            </CarouselControls>
-          </Carousel>
+        <Preview
+          height="lg"
+          code={`<Carousel loop playing={playing} onPlayingChange={setPlaying} interval={5000}>…</Carousel>`}
+        >
+          <Updates />
         </Preview>
       </Section>
 

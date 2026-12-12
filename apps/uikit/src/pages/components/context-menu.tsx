@@ -99,22 +99,22 @@ function ProjectCard() {
         <ContextMenuTrigger
           aria-label="Website, right-click for actions"
           className={cn(
-            "flex h-[180px] w-[300px] flex-col justify-between rounded-[22px] p-[18px] text-white shadow-raised transition-colors",
-            paused ? "bg-fg-muted" : "bg-accent-solid"
+            "flex h-32 w-full max-w-xs flex-col justify-between rounded-lg bg-panel p-4 shadow-card transition-colors",
+            paused ? "text-fg-muted" : "text-fg"
           )}
         >
           <span className="flex items-center justify-between">
-            <span className="grid size-7 place-items-center rounded-full bg-white/20">
+            <span className="grid size-7 place-items-center rounded-full bg-bg-3">
               {notifications ?
                 <BellIcon aria-label="Notifications on" className="size-4" /> :
                 <BellOffIcon aria-label="Notifications off" className="size-4" />}
             </span>
-            <span className="rounded-full bg-white/20 px-2.5 py-1 text-[12px] font-semibold">
+            <span className="rounded-full bg-bg-3 px-2.5 py-1 text-[12px] font-semibold">
               {paused ? "Paused" : "Active"}
             </span>
           </span>
           <span className="flex items-end justify-between">
-            <span className="font-display text-[26px] leading-none font-semibold tracking-[-0.02em]">
+            <span className="font-display text-base leading-none font-semibold tracking-[-0.02em]">
               Website
             </span>
             <span className="flex -space-x-1.5">
@@ -124,7 +124,7 @@ function ProjectCard() {
                   size="sm"
                   name={member.name}
                   src={avatar(member.username)}
-                  className="ring-2 ring-white/30"
+                  className="ring-2 ring-panel"
                 />
               ))}
             </span>

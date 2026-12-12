@@ -19,8 +19,8 @@ function Video() {
   const [playing, setPlaying] = useState(false)
   const toggle = useCallback(() => setPlaying((value) => !value), [])
   return (
-    <AspectRatio ratio={16 / 9} className="rounded-xl">
-      <div className="relative grid place-items-center rounded-xl bg-[linear-gradient(135deg,#1e1b4b,#0b5db3)] text-white">
+    <AspectRatio ratio={16 / 9} className="rounded-lg">
+      <div className="relative grid place-items-center rounded-lg bg-linear-to-br from-[#343844] to-[#18191d] text-white">
         <button
           type="button"
           onClick={toggle}
@@ -53,13 +53,13 @@ export default function AspectRatioPage() {
         >
           <div className="grid w-full grid-cols-1 items-end gap-6 sm:grid-cols-3">
             <Specimen label="1 / 1, avatar" className="w-full *:first:w-full">
-              <AspectRatio ratio={1} className="rounded-xl">
-                <img src={avatar("shadcn")} alt="shadcn" className="rounded-xl object-cover" />
+              <AspectRatio ratio={1} className="rounded-lg">
+                <img src={avatar("shadcn")} alt="shadcn" className="rounded-lg object-cover" />
               </AspectRatio>
             </Specimen>
             <Specimen label="4 / 3, photo" className="w-full *:first:w-full">
-              <AspectRatio ratio={4 / 3} className="rounded-xl">
-                <div className="flex flex-col items-center justify-center gap-2 rounded-xl bg-accent-100 text-accent-700">
+              <AspectRatio ratio={4 / 3} className="rounded-lg">
+                <div className="flex flex-col items-center justify-center gap-2 rounded-lg bg-accent-100 text-accent-700">
                   <ImageIcon aria-hidden="true" className="size-6" />
                   <span className="text-sm font-medium">launch-photo.jpg</span>
                 </div>

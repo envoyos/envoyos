@@ -47,7 +47,7 @@ function TeamChip({
 }) {
   const change = useCallback((next: boolean) => onToggle(team, next), [onToggle, team])
   return (
-    <Toggle variant="outline" pressed={pressed} onPressedChange={change} className="rounded-full">
+    <Toggle variant="outline" pressed={pressed} onPressedChange={change} className="rounded-md">
       {team}
     </Toggle>
   )
@@ -114,14 +114,14 @@ export default function ScrollAreaPage() {
     <>
       <Section title="Vertical">
         <Preview height="lg" code={`<ScrollArea className="h-72">…</ScrollArea>`}>
-          <ScrollArea className="h-72 w-full max-w-[340px] rounded-xl bg-bg shadow-hairline">
+          <ScrollArea className="h-72 w-full max-w-[340px] rounded-lg bg-panel shadow-card">
             <ul className="flex flex-col py-1">
               {TEAM.map((person) => (
-                <li key={person.username} className="flex h-14 items-center gap-3 px-4">
+                <li key={person.username} className="flex h-12 items-center gap-2 px-3 text-[13px] hover:bg-hover">
                   <Avatar name={person.name} src={avatar(person.username)} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-medium">{person.name}</span>
-                    <span className="truncate text-sm text-fg-muted">{person.role}</span>
+                    <span className="truncate text-xs text-fg-muted">{person.role}</span>
                   </span>
                   <Badge tone={PRESENCE[person.status].tone} dot>
                     {PRESENCE[person.status].label}

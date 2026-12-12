@@ -27,7 +27,7 @@ export function CarouselViewport({
     <CarouselViewportPrimitive
       {...props}
       className={cn(
-        "overflow-hidden rounded-2xl [scrollbar-width:none] data-dragging:cursor-grabbing",
+        "overflow-hidden rounded-[10px] [scrollbar-width:none] data-dragging:cursor-grabbing",
         className
       )}
     />
@@ -74,7 +74,7 @@ export function CarouselItem({
  * so nothing in the row moves.
  */
 const ARROW =
-  "relative grid size-8 shrink-0 place-items-center rounded-full bg-bg-3 text-fg outline-none transition-[opacity,scale,background-color] duration-180 ease-snappy hover:bg-bg-3-hover active:scale-[0.94] focus-ring data-disabled:pointer-events-none data-disabled:opacity-35 motion-reduce:active:scale-100 pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5"
+  "relative grid size-8 shrink-0 place-items-center rounded-md bg-panel shadow-control text-fg-muted outline-none transition-[opacity,scale,background-color] duration-180 ease-snappy hover:bg-control-hover hover:text-fg active:scale-[0.94] focus-ring data-disabled:pointer-events-none data-disabled:opacity-35 motion-reduce:active:scale-100 pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5"
 
 export function CarouselPrevious({
   className,
@@ -129,7 +129,7 @@ export function CarouselDots({
           page={index + 1}
           aria-label={`Page ${index + 1}`}
           // The 6px dot keeps a 24px hit area.
-          className="grid size-6 shrink-0 place-items-center rounded-full outline-none focus-ring after:h-1.5 after:w-1.5 after:rounded-full after:bg-field-2 after:transition-[width,background-color] after:duration-150 hover:after:bg-icon data-selected:after:w-5 data-selected:after:bg-ink"
+          className="grid size-6 shrink-0 place-items-center rounded-full outline-none focus-ring after:h-1 after:w-1 after:rounded-full after:bg-field-2 after:transition-[width,background-color] after:duration-150 hover:after:bg-icon data-selected:after:w-3 data-selected:after:bg-ink"
         />
       ))}
     </CarouselIndicatorGroup>

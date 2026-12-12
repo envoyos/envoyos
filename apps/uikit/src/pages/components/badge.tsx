@@ -42,7 +42,7 @@ function Counts() {
   }, [])
   return (
     <div className="flex w-full max-w-[320px] flex-col gap-4">
-      <ul className="flex flex-col rounded-xl bg-bg p-1.5 shadow-card dark:bg-bg-2">
+      <ul className="flex flex-col rounded-lg bg-bg p-1.5 shadow-card dark:bg-bg-2">
         <li className="flex h-10 items-center gap-3 px-2.5 font-medium">
           <InboxIcon aria-hidden="true" className="size-4 text-icon" />
           Inbox
@@ -151,7 +151,7 @@ export default function BadgePage() {
 
       <Section title="On colour">
         <Preview code={`<Badge tone="glass" dot="pulse">Live</Badge>`}>
-          <div className="flex h-24 w-64 items-start justify-end rounded-2xl bg-[linear-gradient(135deg,#2e2d7a,#0b5db3)] p-4">
+          <div className="flex h-24 w-64 items-start justify-end rounded-lg bg-linear-to-br from-[#343844] to-[#18191d] p-4">
             <Badge tone="glass" dot="pulse">
               Live
             </Badge>

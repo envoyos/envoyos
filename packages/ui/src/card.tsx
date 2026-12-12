@@ -98,7 +98,7 @@ export type NameCardProps = {
 /** An account as an object: the hero of an account page and the deck on the account picker. */
 export function NameCard({
   name,
-  color = "var(--color-accent-solid)",
+  color,
   status,
   count,
   countLabel = "members",
@@ -115,7 +115,10 @@ export function NameCard({
         initial={animate ? REVEAL_FROM : false}
         animate={REVEAL_TO}
         transition={REVEAL}
-        className="relative flex aspect-[1.69] w-full min-w-60 flex-col justify-between overflow-hidden rounded-[22px] p-[18px] text-white shadow-raised"
+        className={cn(
+          "relative flex h-32 w-full flex-col justify-between overflow-hidden rounded-[10px] p-4 shadow-card",
+          color ? "text-white" : "bg-panel text-fg"
+        )}
         style={surface}
       >
         {animate ?
@@ -134,13 +137,13 @@ export function NameCard({
           {status}
         </div>
         <div className="flex items-end justify-between gap-3">
-          <span className="truncate font-display text-[26px] leading-none font-semibold tracking-[-0.025em]">
+          <span className="truncate font-display text-base leading-none font-semibold tracking-[-0.025em]">
             {name}
           </span>
           {count === undefined ?
             null :
             (
-              <span className="shrink-0 text-right text-xl leading-none font-semibold tabular tracking-[-0.02em]">
+              <span className="shrink-0 text-right text-sm leading-none font-semibold tabular tracking-[-0.02em]">
                 {count}
                 <span className="mt-1 block text-xs font-medium tracking-normal opacity-80">
                   {countLabel}
@@ -156,8 +159,8 @@ export function NameCard({
 function DefaultMark() {
   return (
     <svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true">
-      <rect x="4" y="4" width="28" height="28" rx="9.5" fill="#fff" />
-      <circle cx="34" cy="34" r="8.5" fill="#fff" fillOpacity="0.6" />
+      <rect x="4" y="4" width="28" height="28" rx="9.5" fill="currentColor" />
+      <circle cx="34" cy="34" r="8.5" fill="currentColor" fillOpacity="0.6" />
     </svg>
   )
 }

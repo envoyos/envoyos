@@ -47,18 +47,18 @@ export const meta: PageMeta = {
   uses: ["motion"]
 }
 
-const NORTHWIND = { name: "Northwind", color: "#7c3aed", members: 1947 }
-const ACME = { name: "Acme Inc.", color: "#0b5db3", members: 4812 }
-const FABRIKAM = { name: "Fabrikam", color: "#0b7a52", members: 312 }
+const NORTHWIND = { name: "Northwind", members: 1947 }
+const ACME = { name: "Acme Inc.", members: 4812 }
+const FABRIKAM = { name: "Fabrikam", members: 312 }
 
 const LIVE = (
-  <Badge tone="glass" size="sm" dot="pulse">
+  <Badge tone="live" size="sm" dot="pulse">
     Active
   </Badge>
 )
 
 const PAUSED = (
-  <Badge tone="glass" size="sm" dot>
+  <Badge tone="paused" size="sm" dot>
     Paused
   </Badge>
 )
@@ -71,7 +71,6 @@ function Replay() {
       <NameCard
         key={run}
         name={NORTHWIND.name}
-        color={NORTHWIND.color}
         status={LIVE}
         count={NORTHWIND.members}
         countLabel="members"
@@ -236,13 +235,13 @@ const PROPS = [
   {
     name: "color",
     type: "string",
-    default: "accent-solid",
+    default: "panel",
     description: "NameCard: background colour."
   },
   {
     name: "status",
     type: "ReactNode",
-    description: "NameCard: top-right chip, usually a glass Badge."
+    description: "NameCard: top-right chip, usually a Badge."
   },
   { name: "count", type: "number", description: "NameCard: a count, bottom right." },
   { name: "countLabel", type: "string", default: "\"members\"", description: "NameCard: the word after the count." },
@@ -331,30 +330,27 @@ export default function CardPage() {
       <Section title="Name card">
         <Preview
           height="lg"
-          code={`<NameCard name="Acme Inc." color="#0b5db3" status={<Badge tone="glass" dot="pulse">Active</Badge>} count={4812} countLabel="members" />`}
+          code={`<NameCard name="Acme Inc." status={<Badge tone="live" dot="pulse">Active</Badge>} count={4812} countLabel="members" />`}
         >
           <NameCard
             name={ACME.name}
-            color={ACME.color}
             status={LIVE}
             count={ACME.members}
             countLabel="members"
-            className="w-[300px]"
+            className="w-full max-w-[300px]"
           />
           <NameCard
             name={FABRIKAM.name}
-            color={FABRIKAM.color}
             status={PAUSED}
             count={FABRIKAM.members}
             countLabel="members"
-            className="w-[300px]"
+            className="w-full max-w-[300px]"
           />
           <NameCard
             name="A workspace with a very long name"
-            color={NORTHWIND.color}
             count={0}
             countLabel="members"
-            className="w-[300px]"
+            className="w-full max-w-[300px]"
           />
         </Preview>
       </Section>

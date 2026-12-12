@@ -42,10 +42,10 @@ export function Section({
 }
 
 const MIN_HEIGHTS = {
-  sm: "min-h-28",
-  md: "min-h-44",
-  lg: "min-h-64",
-  xl: "min-h-[440px]"
+  sm: "min-h-24",
+  md: "min-h-36",
+  lg: "min-h-56",
+  xl: "min-h-80"
 } as const
 
 const OPEN = { rotate: 90 } as const
@@ -66,11 +66,11 @@ export function Preview({
   const [showCode, setShowCode] = useState(false)
   const toggle = useCallback(() => setShowCode((value) => !value), [])
   return (
-    <div className="overflow-hidden rounded-lg border border-hairline">
+    <div className="min-w-0 overflow-hidden rounded-[10px] border border-hairline bg-bg">
       <div
         className={cn(
-          "relative flex flex-wrap items-center justify-center gap-3 px-4 py-7 sm:px-6 sm:py-8",
-          "bg-bg",
+          "relative flex flex-wrap items-center justify-center gap-3 px-4 py-6 sm:px-7 sm:py-7",
+          "bg-sidebar",
           MIN_HEIGHTS[height],
           className
         )}
@@ -84,7 +84,7 @@ export function Preview({
               type="button"
               onClick={toggle}
               aria-expanded={showCode}
-              className="flex h-9 w-full items-center gap-2 px-4 text-xs font-medium text-fg-muted transition-colors hover:text-ink focus-ring"
+              className="flex h-9 w-full items-center gap-2 px-4 text-xs font-medium text-fg-muted transition-colors hover:bg-hover hover:text-ink focus-ring focus-visible:-outline-offset-2"
             >
               <motion.svg
                 width="12"

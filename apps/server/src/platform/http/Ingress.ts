@@ -6,6 +6,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { admission } from "../ratelimit/Admission.ts"
 import { acceptsBody } from "./Body.ts"
 import { origins } from "./Origin.ts"
+import { RequestId } from "./RequestId.ts"
 
 /** @stability unstable */
 export const ingress = (config: ServerConfig) =>
@@ -20,7 +21,7 @@ export const ingress = (config: ServerConfig) =>
         "/openapi.json",
         "/system/status",
         "/system/applications",
-        ...config.apps.map((app) => "/" + app.id + "/example")
+        ...config.apps.flatMap(({ id }) => ["/" + id + "/example", "/" + id + "/items"])
       ])
 
       return (route) =>
@@ -56,7 +57,7 @@ export const ingress = (config: ServerConfig) =>
                 status: 204,
                 headers: {
                   "access-control-allow-methods": "GET, POST",
-                  "access-control-allow-headers": "Content-Type, Authorization, traceparent, b3"
+                  "access-control-allow-headers": "Content-Type, Authorization, Idempotency-Key, traceparent, b3"
                 }
               })
             }
@@ -65,7 +66,7 @@ export const ingress = (config: ServerConfig) =>
 
             return yield* Effect.gen(function*() {
               if (!(yield* acceptsBody(request))) return reject(413, "PayloadTooLarge")
-              return yield* route
+              return yield* Effect.provideService(route, RequestId, requestId)
             }).pipe(permits.withPermitsIfAvailable(1), Effect.map(Option.getOrElse(() => reject(503, "Unavailable"))))
           })
 

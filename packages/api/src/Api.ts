@@ -67,5 +67,14 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
       payload: Schema.Struct({ message: Schema.String.check(Schema.isMaxLength(256), Schema.isPattern(/\S/)) }),
       success: Schema.Struct({ id: Schema.String, message: Schema.String }),
       error: failures
-    }).annotate(OpenApi.Summary, "Echo a nonblank message of up to 256 characters")
+    }).annotate(OpenApi.Summary, "Echo a nonblank message of up to 256 characters"),
+    HttpApiEndpoint.post("createItem", "/items", {
+      headers: Schema.Struct({ "idempotency-key": Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9._:-]{1,128}$/)) }),
+      payload: Schema.Struct({
+        id: Schema.String.check(Schema.isUUID()),
+        message: Schema.String.check(Schema.isMaxLength(256), Schema.isPattern(/\S/))
+      }),
+      success: Schema.Struct({ id: Schema.String.check(Schema.isUUID()) }),
+      error: [...protectedErrors, Schema.TaggedStruct("Conflict", {}).annotate({ httpApiStatus: 409 })]
+    }).annotate(OpenApi.Summary, "Create a local fixture item once per idempotency key")
   ).middleware(HttpApiMiddleware.ProblemDetails)

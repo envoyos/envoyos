@@ -1,0 +1,132 @@
+import { assert, layer } from "@effect/vitest"
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { checkSchema } from "@envoyos/database/migrations/Runner"
+import { cosineDistance, eq } from "drizzle-orm"
+import { Effect, Layer } from "effect"
+import { HttpBody } from "effect/http"
+import { randomUUID } from "node:crypto"
+
+import { Items } from "../../src/modules/fixtures/Items.ts"
+import { alphaItems, betaItems } from "../../src/modules/fixtures/Schema.ts"
+import { runOnce } from "../../src/platform/http/Idempotency.ts"
+
+import { domain } from "../fixtures/Applications.ts"
+import { http } from "../setup/Http.ts"
+import { Postgres } from "../setup/Postgres.ts"
+
+layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
+  it.effect("serializes competing Drizzle migrations and allows the runtime to verify both journals", () =>
+    Effect.gen(function*() {
+      const { reports, runtime } = yield* Postgres
+      const [first, second] = reports
+      assert.isTrue(first.applied.length === 0 || second.applied.length === 0)
+      assert.isAtLeast(first.applied.length + second.applied.length, 2)
+      yield* checkSchema(true).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("replays a concurrent HTTP write after reconnect and rejects changed input", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    const id = randomUUID()
+    const headers = { host: "api." + domain, "idempotency-key": randomUUID() }
+
+    const request = Effect.gen(function*() {
+      const client = yield* http("", yield* Items)
+      const send = (message: string) =>
+        client.post("/alpha/items", { headers, body: HttpBody.jsonUnsafe({ id, message }) })
+      const responses = yield* Effect.all([send("first"), send("first")], { concurrency: 2 })
+
+      assert.deepStrictEqual(yield* responses[0].json, { id })
+      assert.deepStrictEqual(yield* responses[1].json, { id })
+      assert.strictEqual((yield* send("changed")).status, 409)
+    })
+
+    yield* request.pipe(Effect.provide(Layer.fresh(runtime)), Effect.scoped)
+    yield* request.pipe(Effect.provide(Layer.fresh(runtime)), Effect.scoped)
+  }))
+
+  it.effect("rolls back the operation key on a failed item insert and keeps equal IDs in separate schemas", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const id = randomUUID()
+      const key = randomUUID()
+
+      yield* Effect.gen(function*() {
+        const items = yield* Items
+        yield* items.create("alpha", key, { id, message: "one" })
+        yield* items.create("beta", key, { id, message: "two" })
+
+        const error = yield* Effect.flip(items.create("alpha", randomUUID(), { id, message: "duplicate" }))
+        assert.strictEqual(error._tag, "Conflict")
+      }).pipe(Effect.provide(Layer.fresh(runtime)))
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const claims = yield* db.query.idempotency.findMany({ where: { resultId: id }, columns: { application: true } })
+        assert.sameMembers(claims.map((row) => row.application), ["alpha", "beta"])
+
+        const alpha = yield* db.select({ message: alphaItems.message }).from(alphaItems).where(eq(alphaItems.id, id))
+        const beta = yield* db.select({ message: betaItems.message }).from(betaItems).where(eq(betaItems.id, id))
+        assert.deepStrictEqual(alpha, [{ message: "one" }])
+        assert.deepStrictEqual(beta, [{ message: "two" }])
+      }).pipe(Effect.provide(Layer.fresh(runtime)))
+    }))
+
+  it.effect("checks authority before returning a stored result and rolls back a partially written operation", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const id = randomUUID()
+      const operation = {
+        application: "alpha",
+        operation: "fixture batch",
+        authorize: Effect.succeed("fixture"),
+        key: randomUUID(),
+        canonicalRequest: JSON.stringify([id, "first"]),
+        resultId: id
+      }
+      const write = (tx: Transaction) => tx.insert(alphaItems).values({ id, message: "first" })
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const failed = yield* Effect.flip(runOnce(db, {
+          ...operation,
+          write: (tx) => Effect.andThen(write(tx), write(tx))
+        }))
+        assert.strictEqual(failed._tag, "Conflict")
+      }).pipe(Effect.provide(Layer.fresh(runtime)))
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        assert.isUndefined(yield* db.query.idempotency.findFirst({ where: { resultId: id } }))
+        assert.deepStrictEqual(
+          yield* db.select({ id: alphaItems.id }).from(alphaItems).where(eq(alphaItems.id, id)),
+          []
+        )
+
+        assert.deepStrictEqual(yield* runOnce(db, { ...operation, write }), { id })
+        const denied = yield* Effect.flip(runOnce(db, {
+          ...operation,
+          write,
+          authorize: Effect.fail({ _tag: "Unauthorized" } as const)
+        }))
+        assert.strictEqual(denied._tag, "Unauthorized")
+      }).pipe(Effect.provide(Layer.fresh(runtime)))
+    }))
+
+  it.effect("ranks vectors in the owning schema without decoding binary vectors", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+
+    yield* Effect.gen(function*() {
+      const db = yield* Database
+      const nearest = randomUUID()
+      yield* db.insert(alphaItems).values([
+        { id: randomUUID(), message: "far", embedding: [0, 1, 0] },
+        { id: nearest, message: "near", embedding: [1, 0.1, 0] }
+      ])
+      yield* db.insert(betaItems).values({ id: randomUUID(), message: "other", embedding: [1, 0, 0] })
+
+      const rows = yield* db.select({ id: alphaItems.id }).from(alphaItems)
+        .orderBy(cosineDistance(alphaItems.embedding, [1, 0, 0])).limit(1)
+      assert.deepStrictEqual(rows, [{ id: nearest }])
+    }).pipe(Effect.provide(runtime))
+  }))
+})

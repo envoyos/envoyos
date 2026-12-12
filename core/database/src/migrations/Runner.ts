@@ -9,7 +9,8 @@ import { readMigrationFiles } from "drizzle-orm/migrator"
 import { getMigrationsToRun } from "drizzle-orm/migrator.utils"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
-import { isSqlError } from "effect/sql/SqlError"
+
+import { databaseReason } from "../DatabaseError.ts"
 
 /**
  * @stability unstable
@@ -112,8 +113,7 @@ const reconcile = Effect.fnUntraced(function*(mode: Mode, fixtures: boolean, run
     })
     yield* apply.pipe(
       Effect.mapError((failure) => {
-        const error = failure._tag === "EffectDrizzleQueryError" ? failure.cause : failure
-        const reason = isSqlError(error) ? error.reason._tag : failure._tag
+        const reason = databaseReason(failure)
         return new MigrationError({ message: "Migration failed in " + config.migrationsFolder + " (" + reason + ")" })
       })
     )

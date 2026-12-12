@@ -4,24 +4,28 @@ import { HttpRouter, HttpServer } from "effect/http"
 import { createServer } from "node:http"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
+import { Items } from "../../src/modules/fixtures/Items.ts"
 import { routes } from "../../src/Platform.ts"
 
 import { domain } from "../fixtures/Applications.ts"
 
-export const http = Effect.fnUntraced(function*(disabled = "") {
-  const config = yield* serverConfig.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
-    ENVOYOS_DOMAIN: domain,
-    ENVOYOS_FIXTURES: "true",
-    ENVOYOS_REVISION: "test-release",
-    ENVOYOS_DISABLED: disabled
-  }))))
+export const http = Effect.fnUntraced(
+  function*(disabled = "", items: Items["Service"] = { create: () => Effect.die("Unexpected database write") }) {
+    const config = yield* serverConfig.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+      ENVOYOS_DOMAIN: domain,
+      ENVOYOS_FIXTURES: "true",
+      ENVOYOS_REVISION: "test-release",
+      ENVOYOS_DISABLED: disabled
+    }))))
 
-  const server = NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })
-  const live = HttpRouter.serve(routes(config, Effect.succeed(true)), { disableListenLog: true, disableLogger: true })
-    .pipe(
-      Layer.provideMerge(server)
-    )
+    const server = NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })
+    const live = HttpRouter.serve(routes(config, Effect.succeed(true)), { disableListenLog: true, disableLogger: true })
+      .pipe(
+        Layer.provide(Layer.succeed(Items, items)),
+        Layer.provideMerge(server)
+      )
 
-  const context = yield* Layer.build(Layer.merge(live, NodeHttpClient.layerNodeHttp))
-  return yield* Effect.provide(HttpServer.makeTestClient, context)
-})
+    const context = yield* Layer.build(Layer.merge(live, NodeHttpClient.layerNodeHttp))
+    return yield* Effect.provide(HttpServer.makeTestClient, context)
+  }
+)

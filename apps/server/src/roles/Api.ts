@@ -18,7 +18,8 @@ export const apiRoutes = (apps: ReadonlyArray<Application>, revision: string) =>
     OpenApi.annotations({
       title: "EnvoyOS API",
       version: "0.0.1",
-      description: "Use the application prefix on the central API host. The examples are public and store no data."
+      description:
+        "Use the application prefix on the central API host. Local fixture items persist in the development database."
     })
   )
 

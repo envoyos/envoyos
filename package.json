@@ -22,6 +22,7 @@
     "test:unit": "vitest run --project server-unit",
     "test:integration": "vitest run --project server-integration",
     "test:http": "vitest run --project server-e2e",
+    "test:database": "vitest run --config vitest.database.config.ts",
     "start": "node apps/server/dist/main.js",
     "build:fixtures": "node --conditions=envoyos-source scripts/bin.ts build-fixtures",
     "test:browser": "pnpm --filter @envoyos/e2e test:browser",

@@ -29,10 +29,14 @@ jobs:
       - name: Validate host and local service definitions
         run: |
           sh -n infrastructure/host/provision.sh
+          sh -n infrastructure/host/start.sh
+          sh -n infrastructure/postgres/provision.sh
           docker compose -f infrastructure/compose.yaml config --quiet
           docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --no-interpolate --quiet
           docker compose -f infrastructure/compose.dev.yaml config --no-interpolate --quiet
           node scripts/dist/bin.js --version
+      - run: pnpm test:database
+      - run: pnpm db:rehearse
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15

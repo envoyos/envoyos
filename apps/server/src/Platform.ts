@@ -7,6 +7,7 @@ import { HttpRouter, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
 import type { ServerConfig } from "./config/ServerConfig.ts"
+import { Items } from "./modules/fixtures/Items.ts"
 import { ingress } from "./platform/http/Ingress.ts"
 import { apiRoutes } from "./roles/Api.ts"
 
@@ -48,6 +49,7 @@ export const platform = (config: ServerConfig) =>
     })
 
     return HttpRouter.serve(routes(config, readiness), { disableLogger: true, disableListenLog: true }).pipe(
+      Layer.provide(Items.layer),
       Layer.provide(NodeHttpServer.layer(() => {
         const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 })
         server.setTimeout(30000)

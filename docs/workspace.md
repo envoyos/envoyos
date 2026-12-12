@@ -45,7 +45,7 @@ On the share host, POST to `/search` for public file names. Listing requires a s
 
 ## Build and inspect the index
 
-Run a rebuild after adding records. New records need a rebuild to appear. Use the same runtime database, fixture and disabled-app settings as the server. In Docker, run `docker exec "$project-server-1" node apps/server/dist/Search.js status` with the Compose project name in `project`. Substitute the commands below after `Search.js` or run them from the repository with the server environment.
+New records appear after a rebuild. The [scheduler](scheduling.md) runs a repair at 03:00 UTC by default. Rebuild manually to see changes sooner. Use the same runtime database, fixture and disabled-app settings as the server. In Docker, run `docker exec "$project-server-1" node apps/server/dist/Search.js status` with the Compose project name in `project`. Substitute the commands below after `Search.js` or run them from the repository with the server environment.
 
 ```sh
 pnpm search rebuild --model fixture-v1

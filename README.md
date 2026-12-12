@@ -26,6 +26,8 @@ With Docker Compose available, run `pnpm dev` for two HTTPS sites, Scalar, Postg
 
 Follow [identity setup](docs/identity.md) to enroll the owner, pair clients, invite testers and share fixture records. See [storage](docs/storage.md) for resumable uploads, file sharing, R2 setup and recovery. See [workspace services](docs/workspace.md) for preferences, cache profiles and search rebuilds.
 
+See [workflows](docs/workflows.md) to submit jobs, approve reports, schedule work and pair machines.
+
 See [database operations](docs/database.md) for Drizzle generation, migration checks, service credentials and upgrade rehearsals.
 
 ## Rehearse a Linux host

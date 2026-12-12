@@ -18,7 +18,7 @@ Without `--local`, provide `ENVOYOS_DATABASE_MIGRATION_URL` through the environm
 
 ## Ownership
 
-One PostgreSQL 19 instance hosts two logical databases. Privileged provisioning installs vector and pg_trgm in `envoyos`. The `envoyos_migrator` role owns application schemas. The API uses `envoyos_runtime` with explicit object grants. The engine has its own login and database, both named `envoyos_engine`. Engine tables arrive in Phase 07.
+One PostgreSQL 19 instance hosts two logical databases. Privileged provisioning installs vector and pg_trgm in `envoyos`. The `envoyos_migrator` role owns application schemas. The API uses `envoyos_runtime` with explicit object grants. The engine has its own login and database, both named `envoyos_engine`. The [workflow engine](engine.md) manages its own tables and connection pool.
 
 Register module schema files explicitly in [drizzle.config.ts](../drizzle.config.ts). Use a stable schema identifier independent of the display name and hostname. Review generated SQL and add schema usage, table grants and any sequence privileges to the migration. Disabling a module preserves its rows. A shared runtime role trusts first-party code and cannot isolate malicious extensions.
 

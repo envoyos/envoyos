@@ -1,0 +1,59 @@
+# Schedule a job
+
+Use the API host with an owner session for `system`. Include the trusted origin and `X-EnvoyOS-CSRF` header on POST requests. The scheduler runs in the `all` and `scheduler` roles. At first startup it installs a daily `system` job for `search.repair` at 03:00 UTC. You can edit, pause or delete that schedule. Restarts preserve those changes.
+
+## Preview and create
+
+POST a rule to `/system/schedules/preview`.
+
+```json
+{ "rule": { "kind": "cron", "expression": "0 9 * * 1-5", "timezone": "Asia/Kolkata" } }
+```
+
+The response contains up to five UTC instants as Unix milliseconds. The preview uses the server clock. A relative interval starts when you save it.
+
+POST the full definition to `/system/schedules`. For example, on a development stack with Alpha enabled, this runs a demo job on weekday mornings.
+
+```json
+{
+  "app": "alpha",
+  "job": "demo.echo",
+  "input": { "message": "Daily check" },
+  "rule": { "kind": "cron", "expression": "0 9 * * 1-5", "timezone": "Asia/Kolkata" },
+  "misfire": "catch_up_once",
+  "allowOverlap": false
+}
+```
+
+| Rule       | Fields                   | Timing                                                                                                                                                             |
+| ---------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cron`     | `expression`, `timezone` | Five fields for minute, hour, day of month, month and weekday. Use an IANA time zone. Skip nonexistent local times and use the first occurrence of repeated times. |
+| `interval` | `everyMs`                | Fixed elapsed time from 1 second through 365 days. A late run preserves the original alignment.                                                                    |
+| `once`     | `at`                     | A future Unix timestamp in milliseconds. After its occurrence, `nextAt` becomes null.                                                                              |
+
+The server validates inputs against the registered job. Supply references for private objects. Keep secrets out of schedule definitions.
+
+## Handle missed runs
+
+The server saves each run, its scheduled instant and the next due time in one PostgreSQL transaction. A second scheduler cannot claim the same instant. If the transaction fails, the original instant remains due.
+
+- `catch_up_once` is the default. Submit the first missed occurrence and advance to the next future instant.
+- `skip` drops the backlog when an occurrence is at least one minute late or a second instant is already due.
+- `catch_up_all` submits the earliest missed occurrences up to `catchUpLimit`, then skips the rest. Set `allowOverlap` to true for this mode. The limit defaults to 10 and accepts 1 through 50.
+
+By default, an active run skips the next scheduled occurrence and blocks a manual trigger with HTTP 409. Set `allowOverlap` to true only when concurrent runs are safe.
+
+## Manage an existing schedule
+
+GET `/system/schedules` for IDs, revisions, pause state and upcoming instants. Use the following paths under `/system/schedules/:id`.
+
+| Method | Path       | Body or result                                                                                                                                             |
+| ------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/update`  | Full definition plus current `revision`. This recalculates the next instant and preserves the pause state.                                                 |
+| POST   | `/pause`   | Send `{"revision":1}` with the current revision. Existing runs continue.                                                                                   |
+| POST   | `/resume`  | Send the current revision. The missed-run policy applies to the paused period.                                                                             |
+| POST   | `/trigger` | Send `{"key":"<new UUID>"}` to run now, even when paused. Reuse that key for a retry on the same revision. The response contains the run ID.               |
+| POST   | `/delete`  | Send the current revision to stop future submissions.                                                                                                      |
+| GET    | `/runs`    | Up to 100 recent submissions with run ID, revision, scheduled time and submission time. Manual runs have a null scheduled time. History survives deletion. |
+
+After an edit conflict, read the latest revision and check the new definition before retrying.

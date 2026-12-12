@@ -1,6 +1,6 @@
 # Check a change
 
-Run `pnpm install --frozen-lockfile`, then `pnpm check` and `pnpm build`. Pull requests, merge groups and pushes to main run the same commands on Ubuntu. A new commit cancels the older run for that pull request. After the build, CI validates the provisioning script and the Compose definitions and runs the compiled CLI. It runs `pnpm test:database` and `pnpm db:rehearse` with disposable PostgreSQL containers. A parallel Chromium job starts Compose with Valkey. It checks routing, Scalar, owner recovery, file sharing, conflicting preference writes and search after revocation.
+Run `pnpm install --frozen-lockfile`, then `pnpm check` and `pnpm build`. Pull requests, merge groups and pushes to main run the same commands on Ubuntu. A new commit cancels the older run for that pull request. After the build, CI validates the provisioning script and the Compose definitions and runs the compiled CLI. It runs `pnpm test:database` and `pnpm db:rehearse` with disposable PostgreSQL containers. A parallel Chromium job starts Compose with Valkey. It checks routing, Scalar, owner recovery, file sharing, conflicting preference writes, search after revocation, duplicate job requests, approval replay and cancellation.
 
 Only pushes to main can save the pnpm store. Every run can restore it. The key covers the runner OS and architecture, Node, pnpm, workspace manifests, lockfile, pnpm settings and patches. CI regenerates every build and test result from the checked out source.
 

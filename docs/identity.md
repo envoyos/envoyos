@@ -49,6 +49,8 @@ Send JSON to `POST /identity/<operation>` on the auth origin from that origin. S
 
 ### Pair a client
 
+For an execute-only credential, follow [worker pairing](workers.md). Approve workloads separately after pairing.
+
 Call `pair` with `label`, `kind` of `device`, `service` or `agent`, `app`, an `actions` array containing `read` or `create`, and an optional `resource` UUID. Show the returned code to the owner. Keep the separate `poll` secret on the client. At the auth host review the code, app, resource and requested actions before approving.
 
 Send the poll secret to `poll` at most once every five seconds. Pairing expires after ten minutes. These two operations accept non-browser clients. An approved client receives a bearer token once. It expires in 30 days. Send it in `Authorization`. Revocation blocks new operations, including retries of completed writes.

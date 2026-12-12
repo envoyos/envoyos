@@ -24,6 +24,8 @@ See [CI](docs/ci.md) for workflow coverage, cache ownership and timing reports.
 
 With Docker Compose available, run `pnpm dev` for two HTTPS sites, Scalar, PostgreSQL and S3 storage, or `pnpm dev --valkey` to include the cache. Run `pnpm dev:stop` to stop the checkout and keep its volumes. See [local development](docs/development.md) for connection settings and port conflicts.
 
+Follow [identity setup](docs/identity.md) to enroll the owner, pair clients, invite testers and share fixture records.
+
 See [database operations](docs/database.md) for Drizzle generation, migration checks, service credentials and upgrade rehearsals.
 
 ## Rehearse a Linux host

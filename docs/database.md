@@ -49,7 +49,7 @@ Readiness performs a database read with a one-second deadline. It returns 503 wh
 
 ## Retry a local write
 
-Send `POST /alpha/items` or `POST /beta/items` to the central API with a UUID `id`, a nonblank `message` up to 256 characters and an `Idempotency-Key` header. Use a random UUID for each new key. These endpoints share a development principal and persist test records. Keep private content out of them.
+Send `POST /alpha/items` or `POST /beta/items` to the central API with a UUID `id`, a nonblank `message` up to 256 characters and an `Idempotency-Key` header. Use a random UUID for each new key. Use an authorized bearer token or an [owner app session and CSRF proof](identity.md). These endpoints persist test records. Keep private content out of them.
 
 The database enforces uniqueness across principal, application, operation and key digest. A transaction commits the item and result reference together. Retries check authority again and return the same ID. A changed payload under that key or a conflicting item ID returns 409. External operations need durable dispatch in Phase 08.
 

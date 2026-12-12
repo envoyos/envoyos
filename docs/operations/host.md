@@ -38,12 +38,18 @@ for secret in postgres runtime migrator engine; do
     --input-type binary --output-type json /dev/stdin > "$secret.sops.json.new"
   mv "$secret.sops.json.new" "$secret.sops.json"
 done
+if [ ! -e vault.sops.json ]; then
+  printf '{"current":"k1","keys":{"k1":"%s"}}' "$(openssl rand -hex 32)" |
+    sops encrypt --age "$host_recipient,${ENVOYOS_RECOVERY_RECIPIENT:?}" \
+      --input-type binary --output-type json /dev/stdin > vault.sops.json.new
+  mv vault.sops.json.new vault.sops.json
+fi
 ```
 
-Back up the four encrypted files. On the recovery device, verify decryption without printing credentials.
+Back up the five encrypted files. On the recovery device, verify decryption without printing credentials.
 
 ```sh
-for secret in postgres runtime migrator engine; do
+for secret in postgres runtime migrator engine vault; do
   SOPS_AGE_KEY_FILE=./recovery.age sops decrypt --input-type json --output-type binary "$secret.sops.json" >/dev/null || exit 1
 done
 ```

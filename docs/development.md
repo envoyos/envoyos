@@ -52,7 +52,7 @@ Start again with `pnpm dev` to initialize fresh volumes with the same local cred
 
 ## Open the local sites
 
-Run `pnpm dev` after changes. It builds both sites and the server. The command prints three HTTPS URLs. Caddy listens on the PostgreSQL port plus three. Set `ENVOYOS_HTTPS_PORT` in the shell to override it. If local DNS needs help, map `alpha.envoyos.localhost`, `beta.envoyos.localhost` and `api.envoyos.localhost` to `127.0.0.1`.
+Run `pnpm dev` after changes. It builds both sites and the server. The command prints five HTTPS URLs by default. Caddy listens on the PostgreSQL port plus three. Set `ENVOYOS_HTTPS_PORT` in the shell to override it. If local DNS needs help, map `alpha.envoyos.localhost`, `beta.envoyos.localhost`, `api.envoyos.localhost`, `auth.envoyos.localhost` and `share.envoyos.localhost` to `127.0.0.1`.
 
 Caddy issues local certificates. The CLI leaves system trust unchanged. To inspect a site with curl, copy the public development CA from your checkout's edge container. Use the project name printed by the CLI.
 
@@ -63,7 +63,7 @@ curl --cacert .envoyos/root.crt "https://api.envoyos.localhost:${port}/openapi.j
 
 Alpha calls the central API at `/alpha/example`. Beta opts into a same-origin proxy at `/api/example`. Caddy rewrites it to `/beta/example`. The server checks the host and browser origin against the enabled app's prefix. Use `ENVOYOS_DISABLED=beta pnpm dev` to remove Beta and its API. Run `pnpm dev` again to restore it.
 
-Scalar runs at `/docs` on the API host. Owner routes return 401 until identity is available. Public liveness and readiness probes expose only `ok`. The server accepts up to 64 concurrent requests and 64 KiB per JSON body. Per minute, one process allows 600 reads, 120 writes and 60 visits to Scalar.
+Scalar runs at `/docs` on the API host. Follow [identity setup](identity.md) to sign in. Owner routes require a system session. Public liveness and readiness probes expose only `ok`. The server accepts up to 64 concurrent requests and 64 KiB per JSON body. Per minute, one process allows 600 reads, 120 ordinary writes, 30 passkey or pairing verification requests and 60 visits to Scalar.
 
 ## Run the server and tests
 

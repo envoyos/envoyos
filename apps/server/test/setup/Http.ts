@@ -8,6 +8,7 @@ import { createServer } from "node:http"
 
 import { serverConfig } from "../../src/config/ServerConfig.ts"
 import { Items } from "../../src/modules/fixtures/Items.ts"
+import { LiveUpdates } from "../../src/modules/live/LiveUpdates.ts"
 import { routes } from "../../src/Platform.ts"
 
 import { domain } from "../fixtures/Applications.ts"
@@ -26,6 +27,7 @@ export const http = Effect.fnUntraced(
       .pipe(
         Layer.provide([
           Layer.succeed(Items, items),
+          LiveUpdates.layer.pipe(Layer.provide(NodeServices.layer)),
           ReadCache.layer.pipe(Layer.provide(NodeServices.layer)),
           StorageProvider.layer.pipe(Layer.provide(NodeServices.layer)),
           NodeServices.layer,

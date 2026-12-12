@@ -4,6 +4,9 @@
 }
 
 http://api.envoyos.xyz:8080, http://auth.envoyos.xyz:8080, http://share.envoyos.xyz:8080 {
-  encode gzip
+  @buffered {
+    not path /*/live
+  }
+  encode @buffered gzip
   reverse_proxy server:8080
 }

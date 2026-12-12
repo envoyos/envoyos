@@ -35,7 +35,10 @@
 
 api.envoyos.localhost, auth.envoyos.localhost, share.envoyos.localhost {
   tls internal
-  encode gzip
+  @buffered {
+    not path /*/live
+  }
+  encode @buffered gzip
   reverse_proxy server:8080
 }
 

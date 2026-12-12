@@ -7,6 +7,9 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
+import { catalogue, EventError } from "@envoyos/events/Events"
+import * as History from "@envoyos/events/History"
+import * as Replay from "@envoyos/events/Replay"
 import { type Call, denied } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import * as Approvals from "@envoyos/workflows/Approvals"
@@ -15,7 +18,7 @@ import * as Machines from "@envoyos/workflows/Machines"
 import { prune } from "@envoyos/workflows/Retention"
 import * as Runs from "@envoyos/workflows/Runs"
 import * as Schedules from "@envoyos/workflows/Schedules"
-import { Clock, ConfigProvider, Console, Effect } from "effect"
+import { Clock, Config, ConfigProvider, Console, Effect, Option } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
@@ -27,7 +30,7 @@ const print = <A, E>(work: Effect.Effect<A, E, Database>) =>
   work.pipe(
     Effect.provide(Database.layer),
     Effect.mapError((error) =>
-      error instanceof JobError
+      error instanceof JobError || error instanceof EventError
         ? error.reason
         : "Operation failed. Check the owner, permissions and database configuration."
     ),
@@ -55,7 +58,7 @@ const runs = Command.make("runs").pipe(Command.withSubcommands([
   Command.make("list", {}, () => print(Runs.list())),
   Command.make(
     "prune",
-    { days: Flag.Int("days").pipe(Flag.withDefault(90)), apply: Flag.Boolean("apply") },
+    { days: Flag.Int("days").pipe(Flag.withDefault(90)), apply: Flag.Boolean("apply").pipe(Flag.withDefault(false)) },
     ({ days, apply }) => asOwner(() => prune(days, apply))
   ),
   Command.make("inspect", { id }, ({ id }) => print(Runs.inspect(id))),
@@ -110,6 +113,87 @@ const approvals = Command.make("approvals").pipe(Command.withSubcommands([
   )
 ]))
 
+const subscriber = Argument.String("subscriber")
+const reason = Flag.String("reason")
+const events = Command.make("events").pipe(Command.withSubcommands([
+  Command.make(
+    "list",
+    {
+      app: Flag.String("app").pipe(Flag.optional),
+      name: Flag.String("name").pipe(Flag.optional),
+      before: Flag.String("before").pipe(Flag.withSchema(uuid), Flag.optional)
+    },
+    ({ app, name, before }) =>
+      asOwner(() =>
+        History.list({
+          ...Option.isSome(app) && { app: app.value },
+          ...Option.isSome(name) && { name: name.value },
+          ...Option.isSome(before) && { before: before.value }
+        })
+      )
+  ),
+  Command.make("catalogue", {}, () => Console.log(JSON.stringify(catalogue))),
+  Command.make(
+    "inspect",
+    { id },
+    ({ id }) =>
+      asOwner(() =>
+        Effect.all({
+          event: History.inspect(id),
+          deliveries: History.deliveryHistory(id),
+          attempts: History.history(id),
+          audit: History.decisions(id)
+        })
+      )
+  ),
+  Command.make("failures", {}, () => asOwner(() => History.deliveryHistory())),
+  Command.make("subscribers", {}, () => asOwner(() => History.policies())),
+  Command.make("audit", {}, () => asOwner(() => History.decisions())),
+  Command.make(
+    "replay",
+    {
+      id,
+      preview: Flag.Boolean("preview").pipe(Flag.withDefault(false)),
+      reason: reason.pipe(Flag.optional),
+      action: Flag.Literals("action", ["retry", "rebuild", "confirmed", "absent"]).pipe(
+        Flag.withDefault("retry" as const)
+      ),
+      target: Flag.String("subscriber").pipe(Flag.optional)
+    },
+    ({ id, preview, reason, action, target }) =>
+      asOwner((actor) =>
+        Replay.recover(id, actor, {
+          preview,
+          reason: Option.getOrElse(reason, () => preview ? "Preview" : ""),
+          action,
+          ...Option.isSome(target) && { subscriber: target.value }
+        })
+      )
+  ),
+  Command.make(
+    "prune",
+    { days: Flag.Int("days").pipe(Flag.optional), apply: Flag.Boolean("apply").pipe(Flag.withDefault(false)) },
+    ({ days, apply }) => asOwner(() => Effect.gen(function*() {
+      const retention = yield* Config.Int("ENVOYOS_EVENT_RETENTION_DAYS").pipe(Config.withDefault(30))
+      return yield* Replay.prune(Option.getOrElse(days, () => retention), apply)
+    }))
+  ),
+  ...(["pause", "resume", "drain"] as const).map((command) =>
+    Command.make(
+      command,
+      { subscriber, reason, capacity: Flag.Int("capacity").pipe(Flag.optional) },
+      ({ subscriber, reason, capacity }) =>
+        asOwner((actor) =>
+          Replay.configure(subscriber, actor, {
+            mode: command === "pause" ? "paused" : command === "resume" ? "active" : "draining",
+            reason,
+            ...Option.isSome(capacity) && { capacity: capacity.value }
+          })
+        )
+    )
+  )
+]))
+
 Command.make("operator").pipe(
   Command.withSubcommands([
     Command.make("jobs").pipe(
@@ -118,6 +202,7 @@ Command.make("operator").pipe(
     runs,
     schedules,
     machines,
+    events,
     approvals
   ]),
   Command.run({ version: "0.0.1" }),

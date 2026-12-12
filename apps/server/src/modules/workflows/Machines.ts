@@ -14,7 +14,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { context, session } from "../identity/BrowserSession.ts"
 
-import { failure } from "./Access.ts"
+import { failure } from "../system/Access.ts"
 
 /**
  * Mounts owner controls and accepts bearer-only updates from paired workers.

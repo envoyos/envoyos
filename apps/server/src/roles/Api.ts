@@ -9,9 +9,11 @@ import { Layer } from "effect"
 import { HttpApi, HttpApiBuilder, HttpApiMiddleware, HttpApiScalar, OpenApi } from "effect/http-api"
 
 import type { ServerConfig } from "../config/ServerConfig.ts"
+import { eventRoutes } from "../modules/events/Http.ts"
 import { fixtureRoutes } from "../modules/fixtures/http.ts"
 import { reads } from "../modules/fixtures/Reads.ts"
 import { commands } from "../modules/identity/Commands.ts"
+import { live } from "../modules/live/Http.ts"
 import { library, transfers } from "../modules/storage/http.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
 import { management, runRoutes, submissionRoutes } from "../modules/workflows/Http.ts"
@@ -32,6 +34,8 @@ export const apiRoutes = (config: ServerConfig) => {
   const modules = [
     ...fixtureRoutes(apps, revision),
     management(ids),
+    eventRoutes(ids),
+    ...[...ids, "system"].map((app) => live(ids, app)),
     ...ids.map((app) => runRoutes(ids, app)),
     ...[...ids, "system"].map((app) => submissionRoutes(ids, app)),
     machines(ids),

@@ -4,10 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Cache, Clock, Config, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
+import { Cache, Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { createHash } from "node:crypto"
 
-import { connect } from "./Valkey.ts"
+import { cacheConfig, connect } from "./Valkey.ts"
 
 const policies = {
   settings: { capacity: 512, ttl: 60000 },
@@ -45,11 +45,7 @@ const local = (policy: typeof policies[Operation]) => Cache.make({
 })
 
 const make = Effect.gen(function*() {
-  const profile = yield* Config.Literals(["local", "valkey"], "ENVOYOS_CACHE_PROFILE").pipe(Config.withDefault("local"))
-  const environment = yield* Config.schema(
-    Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,64}$/)),
-    "ENVOYOS_CACHE_ENV"
-  ).pipe(Config.withDefault("development"))
+  const { profile, environment } = yield* cacheConfig
   const remote = profile === "valkey" ? yield* connect : undefined
   const caches = { settings: yield* local(policies.settings), search: yield* local(policies.search) }
   const counts = { hits: 0, misses: 0, evictions: 0, waits: 0, errors: 0, remoteHits: 0, remoteErrors: 0, loads: 0 }

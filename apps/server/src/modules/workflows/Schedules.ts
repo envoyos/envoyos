@@ -12,7 +12,7 @@ import { preview } from "@envoyos/workflows/scheduling/Recurrence"
 import { Clock, Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { owner } from "./Access.ts"
+import { owner } from "../system/Access.ts"
 
 /**
  * Builds owner schedule routes and checks target applications before dispatch.

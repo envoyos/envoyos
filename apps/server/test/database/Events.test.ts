@@ -1,0 +1,137 @@
+import { assert, layer } from "@effect/vitest"
+import { Database } from "@envoyos/database/Database"
+import { observeApplications } from "@envoyos/events/Applications"
+import { acknowledge, dispatch, record, reserve } from "@envoyos/events/Dispatch"
+import { decisions, deliveryHistory, history, inspect, list } from "@envoyos/events/History"
+import { publish } from "@envoyos/events/Outbox"
+import { configure, prune, recover } from "@envoyos/events/Replay"
+import { deliveries, outbox, subscribers } from "@envoyos/events/Schema"
+import { owner } from "@envoyos/identity/passkeys/Schema"
+import { documents } from "@envoyos/search/Schema"
+import { submit } from "@envoyos/workflows/Runs"
+import { reports } from "@envoyos/workflows/Schema"
+import { eq } from "drizzle-orm"
+import { Effect } from "effect"
+import { TestClock } from "effect/testing"
+import { randomUUID } from "node:crypto"
+
+import { consumers } from "../../src/modules/events/Dispatch.ts"
+import { Postgres } from "../setup/Postgres.ts"
+
+const app = "alpha"
+const actor = randomUUID()
+const registered = consumers([app], { publish: () => Effect.void })
+
+layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
+  it.effect("rolls back a report with its deliveries and recovers a committed projection after lease loss", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2100, 0, 1))
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        yield* db.insert(owner).values({ id: actor })
+        const resource = randomUUID()
+        const run = yield* submit({
+          app,
+          owner: actor,
+          job: "report.generate",
+          key: randomUUID(),
+          input: { resourceId: resource }
+        })
+        const values = { run: run.id, resource, published: 1 }
+        const name = "workflow.report.published"
+        const failure = yield* db.transaction((tx) => Effect.gen(function*() {
+          yield* tx.insert(reports).values(values)
+          assert.lengthOf(yield* tx.select().from(outbox).where(eq(outbox.name, name)), 1)
+          return yield* Effect.fail("abort")
+        })).pipe(Effect.flip)
+        assert.strictEqual(failure, "abort")
+        assert.isEmpty(yield* list({ name }))
+        assert.isEmpty(yield* db.select().from(reports))
+        yield* db.insert(reports).values(values)
+        const [fact] = yield* list({ name })
+        assert.lengthOf(yield* deliveryHistory(fact.id), 2)
+        const claims = (yield* Effect.all([reserve("search"), reserve("search")], { concurrency: 2 })).flat()
+        assert.lengthOf(claims, 1)
+        const [lost] = claims
+        const project = registered.get("search")
+        assert.isDefined(project)
+        if (!project) return
+        yield* project(lost, "search:" + fact.id)
+        assert.lengthOf(yield* db.select().from(documents).where(eq(documents.id, run.id)), 1)
+        yield* TestClock.adjust("31 seconds")
+        const [replacement] = yield* reserve("search")
+        assert.isFalse(yield* acknowledge(lost, "completed"))
+        yield* record(replacement, () => Effect.die("repeated committed write"))
+        assert.isTrue(yield* acknowledge(replacement, "completed"))
+        assert.deepEqual((yield* history(fact.id)).map((row) => row.outcome), ["completed", "expired"])
+        yield* db.update(reports).set({ compensated: 2 }).where(eq(reports.run, run.id))
+        yield* dispatch(registered)
+        const request = { action: "rebuild", preview: false, reason: "Refresh the projection" } as const
+        assert.deepEqual(yield* recover(fact.id, actor, request), ["search.rebuild"])
+        yield* dispatch(registered)
+        const [document] = yield* db.select().from(documents).where(eq(documents.id, run.id))
+        assert.isTrue(document.deleted)
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("isolates failed deliveries, audits only the repair and keeps uncertain writes out of automatic replay", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2100, 0, 1))
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const id = yield* db.transaction((tx) => publish(tx, { app, name: "settings.updated", id: "timezone" }))
+        assert.strictEqual((yield* inspect(id)).resourceId, "timezone")
+        const reason = "Repair the live subscriber"
+        yield* configure("live", actor, { mode: "paused", reason })
+        assert.isEmpty(yield* reserve("live"))
+        yield* configure("live", actor, { mode: "active", capacity: 4, reason })
+        yield* db.update(subscribers).set({ retries: 0 }).where(eq(subscribers.id, "live"))
+        const attempts = yield* reserve("live")
+        for (const claim of attempts) yield* acknowledge(claim, claim.event.id === id ? "retry" : "completed")
+        assert.strictEqual((yield* deliveryHistory(id))[0].state, "failed")
+        const request = { action: "retry", reason, preview: false } as const
+        assert.deepEqual(yield* recover(id, actor, { ...request, preview: true }), ["live"])
+        assert.isEmpty(yield* decisions(id))
+        assert.deepEqual(yield* recover(id, actor, request), ["live"])
+        assert.isEmpty(yield* recover(id, actor, request))
+        assert.deepInclude((yield* decisions(id))[0], { actor, reason })
+        const [claim] = yield* reserve("live")
+        yield* acknowledge(claim, "unknown")
+        yield* db.update(outbox).set({ occurred: 1 }).where(eq(outbox.id, id))
+        assert.isEmpty(yield* recover(id, actor, request))
+        assert.notInclude(yield* prune(30, true), id)
+        yield* recover(id, actor, { ...request, action: "confirmed", subscriber: "live" })
+        assert.strictEqual((yield* deliveryHistory(id))[0].state, "completed")
+        const parent = yield* inspect(id)
+        const child = yield* db.transaction((tx) =>
+          publish(tx, { app, name: "settings.updated", id: "timezone", parent })
+        )
+        const envelope = yield* inspect(child)
+        assert.strictEqual(envelope.causation, id)
+        assert.strictEqual(envelope.correlation, parent.correlation)
+        yield* db.update(outbox).set({ version: 999, payload: { private: "hidden" } }).where(eq(outbox.id, child))
+        yield* dispatch(registered)
+        assert.strictEqual((yield* deliveryHistory(child))[0].state, "quarantined")
+        assert.deepEqual((yield* inspect(child)).payload, { id: "timezone" })
+        yield* db.update(deliveries).set({ due: 1 }).where(eq(deliveries.event, id))
+        assert.include(yield* prune(30, false), id)
+        assert.include(yield* prune(30, true), id)
+        assert.isEmpty(yield* deliveryHistory(id))
+        assert.isNotEmpty(yield* decisions(id))
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("reports only changes across concurrent scheduler starts", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    yield* Effect.gen(function*() {
+      yield* Effect.all([observeApplications([app]), observeApplications([app])], { concurrency: 2 })
+      yield* observeApplications([])
+      const enabled = yield* list({ name: "application.enabled" })
+      const disabled = yield* list({ name: "application.disabled" })
+      assert.deepEqual(enabled.map((row) => row.resourceId), [app])
+      assert.deepEqual(disabled.map((row) => row.revision), [2])
+    }).pipe(Effect.provide(runtime))
+  }))
+})

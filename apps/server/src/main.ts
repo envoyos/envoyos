@@ -10,6 +10,7 @@ import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ConfigProvider, Effect, Layer, Logger } from "effect"
 
 import { serverConfig } from "./config/ServerConfig.ts"
+import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
 import { execute, tick } from "./modules/workflows/Dispatcher.ts"
 import { runtime } from "./Runtime.ts"
 
@@ -18,7 +19,7 @@ serverConfig.pipe(
     Effect.map(StorageProvider, (storage) => runtime(config, { tick: tick(config), execute: execute(config, storage) }))
   ),
   Layer.unwrap,
-  Layer.provide([Database.layer, StorageProvider.layer]),
+  Layer.provide([Database.layer, StorageProvider.layer, LiveUpdates.layer]),
   Layer.launch,
   Effect.provide([
     NodeServices.layer,

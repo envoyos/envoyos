@@ -11,7 +11,7 @@ import * as Runs from "@envoyos/workflows/Runs"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { access, owner } from "./Access.ts"
+import { access, owner } from "../system/Access.ts"
 
 const found = <A>(item: A | undefined) =>
   item === undefined ? Effect.fail(new JobError({ reason: "Missing" })) : Effect.succeed(item)

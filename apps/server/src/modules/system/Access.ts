@@ -1,9 +1,10 @@
 /**
- * Browser authority and public failure mapping for workflow routes.
+ * Browser authority and public failure mapping for workflow and event operations.
  *
  * @stability unstable
  * @since 0.0.1
  */
+import { EventError } from "@envoyos/events/Events"
 import { type Actor, denied, Unauthorized } from "@envoyos/identity/Contract"
 import { JobError } from "@envoyos/workflows/Jobs"
 import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
@@ -13,7 +14,7 @@ import { HttpServerResponse } from "effect/http"
 import { session } from "../identity/BrowserSession.ts"
 
 /**
- * Maps job and schedule failures to safe HTTP responses.
+ * Maps event, job and schedule failures to safe HTTP responses.
  *
  * @stability unstable
  * @category operations
@@ -22,7 +23,7 @@ import { session } from "../identity/BrowserSession.ts"
 export const failure = (error: unknown) => {
   const reject = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
   if (error instanceof Unauthorized) return reject(401, "Unauthorized")
-  if (error instanceof JobError || error instanceof ScheduleError) {
+  if (error instanceof EventError || error instanceof JobError || error instanceof ScheduleError) {
     if (error.reason === "Denied") return reject(401, "Unauthorized")
     if (error.reason === "Missing") return reject(404, "Missing")
     if (error.reason === "Invalid") return reject(400, "Invalid")

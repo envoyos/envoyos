@@ -8,6 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
 import { type Call, denied, secret } from "@envoyos/identity/Contract"
 import { appCookie, beginFlow, exchange, familyCookie, issueCode, proof, resolve } from "@envoyos/identity/Sessions"
+import { sql } from "drizzle-orm"
 import { Clock, type Duration, Effect } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 
@@ -50,6 +51,7 @@ export const cookie = (name: string, value: string, age: Duration.Input = "7 day
 export const context = Effect.fnUntraced(function*(tx: Transaction, request: Request, apps: ReadonlyArray<string>) {
   const now = yield* Clock.currentTimeMillis
   const { traceId } = yield* Effect.orDie(Effect.currentSpan)
+  if (request.method !== "GET") yield* tx.execute(sql`select set_config('envoyos.trace',${traceId},true)`)
   return { tx, now, traceId, actor: undefined, apps, origin: "https://" + request.headers.host } satisfies Call
 })
 

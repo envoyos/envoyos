@@ -23,7 +23,7 @@ export const serverConfig = Effect.gen(function*() {
     applications(domain, fixtures ? fixtureApplications(domain) : [], disabled.split(",").filter(Boolean))
   )
 
-  return { role, bind, revision, domain, port, suffix: https === 443 ? "" : ":" + https, apps }
+  return { role, bind, revision, domain, port, fixtures, suffix: https === 443 ? "" : ":" + https, apps }
 })
 
 export type ServerConfig = Effect.Success<typeof serverConfig>

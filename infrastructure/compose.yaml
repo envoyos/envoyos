@@ -2,7 +2,7 @@ name: envoyos
 
 services:
   postgres:
-    image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+    image: &postgres-image pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
     restart: on-failure
     networks: [database]
     environment:
@@ -26,9 +26,29 @@ services:
         max-size: 10m
         max-file: "3"
 
+  provision:
+    image: *postgres-image
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./postgres:/provision:ro
+    entrypoint: ["sh", "/provision/provision.sh"]
+    profiles: [provision]
+    networks: [database]
+    environment:
+      PGUSER: postgres
+    secrets: [postgres_password, runtime_password, migrator_password, engine_password]
+
 secrets:
   postgres_password:
     file: /run/envoyos/postgres_password
+  runtime_password:
+    file: /run/envoyos/runtime_password
+  migrator_password:
+    file: /run/envoyos/migrator_password
+  engine_password:
+    file: /run/envoyos/engine_password
 
 volumes:
   postgres:

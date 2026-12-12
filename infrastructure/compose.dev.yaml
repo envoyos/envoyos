@@ -1,15 +1,12 @@
 services:
   postgres:
-    image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+    image: &postgres-image pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
     ports:
       - "127.0.0.1:${ENVOYOS_PG_PORT:?run pnpm dev}:5432"
     environment:
       POSTGRES_USER: envoyos
       POSTGRES_PASSWORD: ${ENVOYOS_PG_PASSWORD:?run pnpm dev}
       POSTGRES_DB: envoyos
-    configs:
-      - source: init
-        target: /docker-entrypoint-initdb.d/initialize.sql
     volumes:
       - postgres:/var/lib/postgresql
     healthcheck:
@@ -19,6 +16,21 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  provision:
+    image: *postgres-image
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./postgres:/provision:ro
+    entrypoint: ["sh", "/provision/provision.sh"]
+    environment:
+      PGUSER: envoyos
+      PGPASSWORD: ${ENVOYOS_PG_PASSWORD:?run pnpm dev}
+      ENVOYOS_RUNTIME_PASSWORD: ${ENVOYOS_RUNTIME_PASSWORD:?run pnpm dev}
+      ENVOYOS_MIGRATOR_PASSWORD: ${ENVOYOS_MIGRATOR_PASSWORD:?run pnpm dev}
+      ENVOYOS_ENGINE_PASSWORD: ${ENVOYOS_ENGINE_PASSWORD:?run pnpm dev}
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
@@ -51,12 +63,6 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
-
-configs:
-  init:
-    content: |
-      CREATE EXTENSION vector;
-      CREATE DATABASE envoyos_engine;
 
 volumes:
   postgres:

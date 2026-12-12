@@ -1,5 +1,5 @@
 import { NodeHttpClient, NodeHttpServer } from "@effect/platform-node"
-import { ConfigProvider, Effect, Layer, Ref } from "effect"
+import { ConfigProvider, Effect, Layer } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { createServer } from "node:http"
 
@@ -17,10 +17,10 @@ export const http = Effect.fnUntraced(function*(disabled = "") {
   }))))
 
   const server = NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })
-  const ready = yield* Ref.make(true)
-  const live = HttpRouter.serve(routes(config, ready), { disableListenLog: true, disableLogger: true }).pipe(
-    Layer.provideMerge(server)
-  )
+  const live = HttpRouter.serve(routes(config, Effect.succeed(true)), { disableListenLog: true, disableLogger: true })
+    .pipe(
+      Layer.provideMerge(server)
+    )
 
   const context = yield* Layer.build(Layer.merge(live, NodeHttpClient.layerNodeHttp))
   return yield* Effect.provide(HttpServer.makeTestClient, context)

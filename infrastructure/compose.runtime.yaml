@@ -1,12 +1,31 @@
 services:
+  migrate:
+    image: ${ENVOYOS_IMAGE:?provide the verified server image digest}
+    profiles: [migrate]
+    command: ["node", "apps/server/dist/Migrate.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENVOYOS_MIGRATOR_PASSWORD_FILE: /run/secrets/migrator_password
+    secrets: [migrator_password]
+    networks: [database]
+    read_only: true
+    cap_drop: [ALL]
+
   server:
+    depends_on:
+      postgres:
+        condition: service_healthy
     image: ${ENVOYOS_IMAGE:?provide the verified server image digest}
     restart: on-failure
     environment:
       ENVOYOS_DOMAIN: envoyos.xyz
       ENVOYOS_ROLE: all
       ENVOYOS_FIXTURES: "false"
-    networks: [application]
+      ENVOYOS_RUNTIME_PASSWORD_FILE: /run/secrets/runtime_password
+    secrets: [runtime_password]
+    networks: [application, database]
     read_only: true
     cap_drop: [ALL]
     stop_grace_period: 10s

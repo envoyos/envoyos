@@ -25,6 +25,8 @@ COPY --from=build /workspace/core/database/dist core/database/dist
 COPY --from=build /workspace/apps/server/dist apps/server/dist
 COPY --from=build /workspace/packages/api/dist packages/api/dist
 COPY --from=build /workspace/packages/protocol/dist packages/protocol/dist
+COPY --from=build /workspace/apps/server/drizzle apps/server/drizzle
+COPY --from=build /workspace/apps/server/drizzle-fixtures apps/server/drizzle-fixtures
 ARG ENVOYOS_REVISION=development
 ENV ENVOYOS_REVISION=${ENVOYOS_REVISION} ENVOYOS_BIND=0.0.0.0 NODE_ENV=production
 USER node

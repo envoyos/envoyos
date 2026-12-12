@@ -1,7 +1,26 @@
 import { Application } from "@envoyos/protocol/Application"
 import * as Schema from "effect/Schema"
 
-const reserved = ["auth", "api", "console", "ui", "mcp", "health", "system", "docs"]
+const reserved = [
+  "auth",
+  "api",
+  "console",
+  "ui",
+  "mcp",
+  "health",
+  "system",
+  "docs",
+  "core",
+  "storage",
+  "events",
+  "search",
+  "identity",
+  "settings",
+  "integrations",
+  "intelligence",
+  "public",
+  "information-schema"
+]
 const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
 export function applications(domain: string, entries: unknown, disabled: ReadonlyArray<string> = []) {

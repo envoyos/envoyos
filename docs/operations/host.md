@@ -1,6 +1,6 @@
 # Prepare a private EnvoyOS host
 
-Use a dedicated Linux machine with systemd, a local Docker daemon and SSD storage. Rehearse this on a disposable host first. The current deployment starts PostgreSQL 19 with pgvector and creates the `envoyos` database. Phase 002 adds the application image and edge routes. Phase 003 adds schema management and `envoyos_engine`. Keep production records off this host until the backup and recovery rehearsal passes.
+Use a dedicated Linux machine with systemd, a local Docker daemon and SSD storage. Rehearse this on a disposable host first. The host service starts PostgreSQL 19, prepares `envoyos` and `envoyos_engine` and verifies their logins. Use a dedicated cluster. Provisioning restricts public access to the default databases and schemas. Keep production records off this host until the backup and recovery rehearsal passes.
 
 ## Establish access
 
@@ -23,37 +23,34 @@ df -h /var/lib/docker
 
 On an offline recovery device, create an age key with `age-keygen -o recovery.age`. Back up the key separately. Transfer only the public recipient to the VPS.
 
-In a root Bash session on a fresh VPS, set `ENVOYOS_RECOVERY_RECIPIENT` to that public recipient. Run this once. The host and the recovery device can each decrypt the resulting file.
+In a root Bash session, set `ENVOYOS_RECOVERY_RECIPIENT` to that public recipient. The host and recovery device can each decrypt the resulting files. On an existing installation, keep the original host key and credentials. The loop adds missing secrets only.
 
 ```bash
 set -euo pipefail
 umask 077
 install -d -m 700 /etc/envoyos
 cd /etc/envoyos
-test ! -e host.age
-test ! -e postgres.sops.json
-age-keygen -o host.age
+if [ ! -e host.age ]; then age-keygen -o host.age; fi
 host_recipient=$(age-keygen -y host.age)
-openssl rand -hex 32 | sops encrypt --age "$host_recipient,${ENVOYOS_RECOVERY_RECIPIENT:?}" \
-  --input-type binary --output-type json /dev/stdin > postgres.sops.json
+for secret in postgres runtime migrator engine; do
+  if [ -e "$secret.sops.json" ]; then continue; fi
+  openssl rand -hex 32 | sops encrypt --age "$host_recipient,${ENVOYOS_RECOVERY_RECIPIENT:?}" \
+    --input-type binary --output-type json /dev/stdin > "$secret.sops.json.new"
+  mv "$secret.sops.json.new" "$secret.sops.json"
+done
 ```
 
-Keep an independent copy of the encrypted JSON. On the recovery device, verify decryption with the recovery key. Do not print the password.
+Back up the four encrypted files. On the recovery device, verify decryption without printing credentials.
 
 ```sh
-SOPS_AGE_KEY_FILE=./recovery.age sops decrypt --input-type json --output-type binary postgres.sops.json >/dev/null
+for secret in postgres runtime migrator engine; do
+  SOPS_AGE_KEY_FILE=./recovery.age sops decrypt --input-type json --output-type binary "$secret.sops.json" >/dev/null || exit 1
+done
 ```
 
-The unit decrypts the password into a private directory under `/run` before starting Compose. Compose mounts the file as a secret. The bootstrap password initializes an empty volume only. Changing the encrypted file alone will leave an existing database password unchanged.
+The unit decrypts the secrets into `/run/envoyos`. Keep this directory at mode `0700`. Individual files allow reads from non-root containers through Compose secret mounts. Remove the old `user-namespaces.conf` drop-in if it only changed ownership of the PostgreSQL secret. The separate ownership change is no longer needed.
 
-### Docker hosts with user namespace remapping
-
-Skip this step on standard rootful Docker. When Docker remaps container root, its host UID must be able to read the mounted file. Find the assigned UID for the daemon's remap user in `/etc/subuid`. Add the following systemd drop-in at `/etc/systemd/system/envoyos.service.d/user-namespaces.conf` before provisioning. Replace `MAPPED_UID` with the verified number. Leave the parent directory private.
-
-```ini
-[Service]
-ExecStartPre=/usr/bin/chown MAPPED_UID /run/envoyos/postgres_password
-```
+PostgreSQL uses the bootstrap password only for an empty volume. The provisioner initializes new logins and checks existing passwords on each run. If a login fails, restore the matching encrypted secret before retrying. Changing a file alone does not rotate a database password.
 
 ## Provision and verify
 
@@ -66,7 +63,7 @@ sudo docker compose -f /etc/envoyos/compose.yaml ps
 sudo docker compose -f /etc/envoyos/compose.yaml exec -T postgres psql -U postgres -d envoyos -c 'SELECT version()'
 ```
 
-Expect one healthy database with no published ports. Only PostgreSQL joins the internal database network. The edge and application networks are reserved for the next phase. Confirm the database volume mounts at `/var/lib/postgresql`. Inspect the pinned upstream image with `docker image history --no-trunc` before accepting it. This phase requires no custom database build.
+Expect one healthy database with no published ports. The one-shot provisioner joins the private database network, installs `vector` and `pg_trgm` in `envoyos` and verifies logins as `envoyos_migrator`, `envoyos_runtime` and `envoyos_engine`. Check `journalctl -u envoyos.service` for all three results before [running migrations](../database.md). Confirm the database volume mounts at `/var/lib/postgresql`. Inspect the pinned upstream image with `docker image history --no-trunc` before accepting it. This phase requires no custom database build.
 
 Run provisioning again. Confirm the same volume and records. On a disposable installation, write a sentinel row, reboot the machine, reconnect through private administration and read the same row. Test independent console access and verify that the service restarted. Inspect `journalctl -u envoyos.service` if startup failed.
 

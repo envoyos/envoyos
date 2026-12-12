@@ -13,10 +13,15 @@ const port = Schema.String.check(
   Schema.makeFilter((value) => Number(value) <= 65535)
 )
 const secret = Schema.Redacted(Schema.String.check(Schema.isPattern(/^[0-9a-f]{48}$/)))
+const databaseRoles = ["RUNTIME", "MIGRATOR", "ENGINE"] as const
+
 const services = Config.all({
   ENVOYOS_PG_PORT: Config.schema(port, "ENVOYOS_PG_PORT"),
   ENVOYOS_S3_PORT: Config.schema(port, "ENVOYOS_S3_PORT"),
   ENVOYOS_VALKEY_PORT: Config.schema(port, "ENVOYOS_VALKEY_PORT"),
+  ENVOYOS_RUNTIME_PASSWORD: Config.schema(secret, "ENVOYOS_RUNTIME_PASSWORD"),
+  ENVOYOS_MIGRATOR_PASSWORD: Config.schema(secret, "ENVOYOS_MIGRATOR_PASSWORD"),
+  ENVOYOS_ENGINE_PASSWORD: Config.schema(secret, "ENVOYOS_ENGINE_PASSWORD"),
   ENVOYOS_PG_PASSWORD: Config.schema(secret, "ENVOYOS_PG_PASSWORD"),
   ENVOYOS_S3_SECRET: Config.schema(secret, "ENVOYOS_S3_SECRET"),
   ENVOYOS_VALKEY_PASSWORD: Config.schema(secret, "ENVOYOS_VALKEY_PASSWORD")
@@ -41,6 +46,16 @@ const configure = Effect.gen(function*() {
       `ENVOYOS_VALKEY_PASSWORD=${randomBytes(24).toString("hex")}`
     ]
     yield* fs.writeFileString(config, contents.join("\n") + "\n", { flag: "wx", mode: 0o600 })
+  }
+
+  // Upgrade existing checkouts without changing the credentials that initialized their volumes.
+  const current = yield* fs.readFileString(config)
+  const missing = databaseRoles.map((role) => "ENVOYOS_" + role + "_PASSWORD")
+    .filter((name) => !current.split("\n").some((line) => line.startsWith(name + "=")))
+
+  if (missing.length) {
+    const additions = missing.map((name) => name + "=" + randomBytes(24).toString("hex"))
+    yield* fs.writeFileString(config, "\n" + additions.join("\n") + "\n", { flag: "a" })
   }
 
   const provider = yield* ConfigProvider.fromDotEnv({ path: config })

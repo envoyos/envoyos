@@ -1,4 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node"
+import { Database } from "@envoyos/database/Database"
+import { checkSchema } from "@envoyos/database/migrations/Runner"
+import { idempotency } from "@envoyos/database/schema/Idempotency"
 import { Effect, Layer, Ref } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
@@ -10,14 +13,14 @@ import { apiRoutes } from "./roles/Api.ts"
 const healthy = HttpServerResponse.jsonUnsafe({ ok: true }, { headers: { "cache-control": "no-store" } })
 
 /** @stability unstable */
-export const routes = (config: ServerConfig, ready: Ref.Ref<boolean>) =>
+export const routes = (config: ServerConfig, readiness: Effect.Effect<boolean>) =>
   Layer.mergeAll(
     apiRoutes(config.apps, config.revision),
     HttpRouter.add("GET", "/health/live", healthy),
     HttpRouter.add(
       "GET",
       "/health/ready",
-      Ref.get(ready).pipe(
+      readiness.pipe(
         Effect.map((ok) =>
           ok
             ? healthy
@@ -31,9 +34,20 @@ export const routes = (config: ServerConfig, ready: Ref.Ref<boolean>) =>
 /** @stability unstable */
 export const platform = (config: ServerConfig) =>
   Layer.unwrap(Effect.gen(function*() {
+    yield* checkSchema(config.fixtures)
+    const db = yield* Database
     const ready = yield* Ref.make(false)
 
-    return HttpRouter.serve(routes(config, ready), { disableLogger: true, disableListenLog: true }).pipe(
+    const readiness = Effect.gen(function*() {
+      if (!(yield* Ref.get(ready))) return false
+
+      return yield* db.select({ id: idempotency.resultId }).from(idempotency).limit(0).pipe(
+        Effect.timeout("1 second"),
+        Effect.isSuccess
+      )
+    })
+
+    return HttpRouter.serve(routes(config, readiness), { disableLogger: true, disableListenLog: true }).pipe(
       Layer.provide(NodeHttpServer.layer(() => {
         const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 })
         server.setTimeout(30000)

@@ -6,7 +6,7 @@ import { CircleAlertIcon, CircleCheckIcon, InfoIcon, TriangleAlertIcon } from ".
 import { cn } from "./lib/cn.ts"
 
 export const alertVariants = cva(
-  "relative flex w-full flex-wrap items-start gap-x-3 gap-y-3 rounded-xl px-4 py-3.5 text-[15px] leading-[21px]",
+  "relative flex w-full flex-wrap items-start gap-x-2.5 gap-y-2 rounded-md px-3 py-2.5 text-[13px] leading-5",
   {
     variants: {
       tone: {

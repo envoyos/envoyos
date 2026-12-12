@@ -45,18 +45,18 @@ export default function SpinnerPage() {
 
       <Section title="In context">
         <Preview
-          code={`<span className="text-info-fg"><Spinner size={18} /> Syncing changes</span>\n\n// A button shows one on its own while its Promise runs.\n<Button onClick={save}><SaveIcon /> Save changes</Button>`}
+          code={`<span className="text-info-fg"><Spinner size={14} /> Syncing changes</span>\n\n<Button onClick={save}><SaveIcon /> Save changes</Button>`}
         >
-          <span className="inline-flex h-11 items-center gap-2.5 rounded-full bg-info-tint px-5 font-semibold text-info-fg">
-            <Spinner size={18} />
+          <span className="inline-flex h-8 items-center gap-2 rounded-md text-[13px] bg-info-tint px-3 font-medium text-info-fg">
+            <Spinner size={14} />
             Syncing changes
           </span>
-          <span className="inline-flex h-11 items-center gap-2.5 rounded-full bg-ink pr-5 pl-4 font-semibold text-on-ink">
-            <Spinner size={18} />
+          <span className="inline-flex h-8 items-center gap-2 rounded-md text-[13px] bg-ink px-3 font-medium text-on-ink">
+            <Spinner size={14} />
             Importing files, 2 of 3
           </span>
-          <span className="inline-flex h-11 items-center gap-2.5 rounded-full bg-accent-solid pr-5 pl-4 font-semibold text-white">
-            <Spinner size={18} />
+          <span className="inline-flex h-8 items-center gap-2 rounded-md text-[13px] bg-accent-solid px-3 font-medium text-white">
+            <Spinner size={14} />
             Deploying
           </span>
           <span className="inline-flex items-center gap-2 text-sm text-fg-muted">

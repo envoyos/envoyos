@@ -130,7 +130,7 @@ function AssigneePicker() {
           ) :
           "Nobody assigned"}
       </p>
-      <div className="overflow-hidden rounded-2xl bg-bg shadow-card">
+      <div className="overflow-hidden rounded-lg bg-bg shadow-card">
         <Command onAction={choose}>
           <CommandInput aria-label="Search people" placeholder="Search people" />
           <CommandEmpty>Nobody by that name.</CommandEmpty>

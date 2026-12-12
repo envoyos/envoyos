@@ -156,7 +156,7 @@ const PROPS = [
     default: "\"accent\"",
     description: "The colour of a fill toggle's icon."
   },
-  { name: "size", type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "32, 40 or 48px." },
+  { name: "size", type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "24, 28 or 32px on desktop." },
   {
     name: "ToggleGroup multiple",
     type: "boolean",

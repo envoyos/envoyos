@@ -12,10 +12,10 @@ import { cn } from "./lib/cn.ts"
 
 export const toggleVariants = cva(
   [
-    "inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap text-fg-muted select-none",
+    "inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap text-fg-muted select-none",
     "transition-[background-color,color,box-shadow,scale] duration-150 ease-out focus-ring press",
     "hover:bg-hover hover:text-fg active:bg-pressed data-pressed:text-ink",
-    "data-disabled:pointer-events-none data-disabled:opacity-45 [&_svg]:shrink-0"
+    "pointer-coarse:min-h-9 pointer-coarse:min-w-9 data-disabled:pointer-events-none data-disabled:opacity-45 [&_svg]:shrink-0"
   ],
   {
     variants: {
@@ -45,9 +45,9 @@ export const toggleVariants = cva(
         warning: "[--toggle-tone:var(--color-warning)]"
       },
       size: {
-        sm: "h-8 min-w-8 rounded-[10px] px-2.5 text-sm [&_svg]:size-4",
-        md: "h-10 min-w-10 rounded-md px-3 text-[15px] [&_svg]:size-[18px]",
-        lg: "h-12 min-w-12 rounded-lg px-4 text-base [&_svg]:size-5"
+        sm: "h-6 min-w-6 rounded-xs px-1.5 text-xs [&_svg]:size-3.5",
+        md: "h-7 min-w-7 rounded-sm px-2 text-[13px] [&_svg]:size-4",
+        lg: "h-8 min-w-8 rounded-sm px-2.5 text-[13px] [&_svg]:size-4"
       }
     },
     defaultVariants: { variant: "ghost", size: "md", tone: "accent" }

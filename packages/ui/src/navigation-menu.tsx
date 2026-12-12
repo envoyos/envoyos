@@ -33,7 +33,7 @@ export function NavigationMenu({
         sideOffset={sideOffset}
         collisionPadding={16}
         className={cn(
-          "relative z-50 h-(--viewport-height) w-(--viewport-width) max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl bg-popover text-fg shadow-popover outline-none [--panel-height:var(--available-height)]",
+          "relative z-50 h-(--viewport-height) w-(--viewport-width) max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg bg-popover text-fg shadow-popover outline-none [--panel-height:var(--available-height)]",
           // Opening and closing is the menus' 100ms pop from 96%; only the size morph between panels takes its time.
           "origin-(--transform-origin) transition-[width,height,left,top,opacity,scale] duration-[350ms,350ms,350ms,350ms,100ms,100ms] ease-[var(--ease-snappy),var(--ease-snappy),var(--ease-snappy),var(--ease-snappy),ease-out,ease-out]",
           "starting:scale-96 starting:opacity-0 ending:scale-96 ending:opacity-0 motion-reduce:transition-opacity"
@@ -69,7 +69,7 @@ export function NavigationMenuList({
 export const NavigationMenuItem = NavigationMenuItemPrimitive
 
 const topLevel =
-  "group/nav inline-flex h-10 items-center gap-1.5 rounded-md px-3.5 max-sm:px-2.5 text-[15px] font-medium whitespace-nowrap text-fg-muted no-underline outline-none transition-colors duration-150 hover:text-fg focus-ring data-open:text-ink data-current:text-ink data-disabled:pointer-events-none data-disabled:opacity-40"
+  "group/nav inline-flex h-8 pointer-coarse:h-10 items-center gap-1.5 rounded-md px-2.5 max-sm:px-2 text-[13px] font-medium whitespace-nowrap text-fg-muted no-underline outline-none transition-colors duration-150 hover:text-fg focus-ring data-open:text-ink data-current:text-ink data-disabled:pointer-events-none data-disabled:opacity-40"
 
 export function NavigationMenuTrigger({
   className,
@@ -144,13 +144,13 @@ export function NavigationMenuLink({
     >
       {icon ?
         (
-          <span className="grid size-10 shrink-0 place-items-center rounded-sm bg-popover text-icon-strong shadow-hairline transition-colors duration-100 group-hover/link:text-fg [&_svg]:size-[18px]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-popover text-icon-strong shadow-hairline transition-colors duration-100 group-hover/link:text-fg [&_svg]:size-[18px]">
             {icon}
           </span>
         ) :
         null}
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[15px] leading-5 font-medium">{title}</span>
+        <span className="text-[13px] leading-5 font-medium">{title}</span>
         {description ? <span className="text-[13px] leading-[18px] text-fg-muted">{description}</span> : null}
       </span>
     </NavigationMenuLinkPrimitive>

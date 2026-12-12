@@ -129,7 +129,7 @@ export default function CollapsiblePage() {
           height="lg"
           code={`<Collapsible>\n  <CollapsibleTrigger>Advanced</CollapsibleTrigger>\n  <CollapsiblePanel>…</CollapsiblePanel>\n</Collapsible>`}
         >
-          <div className="w-full max-w-[400px] rounded-2xl bg-bg p-5 shadow-card dark:bg-bg-2">
+          <div className="w-full max-w-[400px] rounded-lg bg-bg p-5 shadow-card dark:bg-bg-2">
             <div className="flex h-12 items-center justify-between font-medium">
               Workspace <span className="font-normal text-fg-muted">Acme</span>
             </div>

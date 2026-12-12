@@ -69,7 +69,7 @@ function Status() {
     <button
       type="button"
       onClick={next}
-      className="inline-flex h-10 items-center rounded-full bg-bg px-4 font-semibold shadow-card press focus-ring dark:bg-bg-2"
+      className="inline-flex h-8 items-center rounded-md bg-bg px-3 text-[13px] font-medium shadow-control press focus-ring dark:bg-bg-2"
     >
       <TextMorph
         ease={EASE}
@@ -103,7 +103,7 @@ function Tray() {
   const current = STEPS[step] ?? STEPS[0]
   return (
     <div className="flex w-full max-w-[340px] flex-col gap-4">
-      <div className="rounded-2xl bg-bg shadow-card dark:bg-bg-2">
+      <div className="rounded-lg bg-bg shadow-card dark:bg-bg-2">
         <MorphHeight>
           <MorphSwap id={step} direction={direction} className="flex flex-col gap-1.5 p-5">
             <span className="text-[17px] leading-6 font-semibold">{current.title}</span>

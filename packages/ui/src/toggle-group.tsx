@@ -30,15 +30,15 @@ const group = cva(
       },
       size: {
         // The well's radius is the item's plus its 4px inset, so the corners stay concentric.
-        sm: "rounded-[14px]",
-        md: "rounded-xl",
-        lg: "rounded-[18px]"
+        sm: "rounded-md",
+        md: "rounded-lg",
+        lg: "rounded-lg"
       }
     },
     compoundVariants: [
-      { variant: "outline", size: "sm", className: "rounded-[10px]" },
-      { variant: "outline", size: "md", className: "rounded-md" },
-      { variant: "outline", size: "lg", className: "rounded-lg" }
+      { variant: "outline", size: "sm", className: "rounded-xs" },
+      { variant: "outline", size: "md", className: "rounded-sm" },
+      { variant: "outline", size: "lg", className: "rounded-sm" }
     ],
     defaultVariants: { variant: "ghost", size: "md" }
   }
@@ -53,7 +53,7 @@ const joined = [
   // would add a gap's width to the item when a state rule creates it).
   "before:pointer-events-none before:absolute before:inset-y-2 before:start-0 before:w-px before:bg-border before:transition-opacity first:before:opacity-0",
   "in-data-[orientation=vertical]:before:inset-x-2 in-data-[orientation=vertical]:before:inset-y-auto in-data-[orientation=vertical]:before:top-0 in-data-[orientation=vertical]:before:h-px in-data-[orientation=vertical]:before:w-auto",
-  "focus-visible:z-10 focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]",
+  "focus-visible:z-10 focus-visible:shadow-[inset_0_0_0_1px_var(--color-focus)]",
   "data-pressed:z-[1] data-pressed:shadow-[inset_0_0_0_1px_var(--color-accent-200)] data-pressed:before:opacity-0 data-pressed:[&+*]:before:opacity-0"
 ].join(" ")
 

@@ -11,13 +11,13 @@ import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
 
 const root = cva(
-  "relative inline-flex isolate items-stretch rounded-lg bg-field p-[3px] [--seg-inner:7px] data-disabled:opacity-45 data-[orientation=vertical]:flex-col",
+  "relative inline-flex isolate items-stretch rounded-md bg-field p-[3px] [--seg-inner:5px] data-disabled:opacity-45 data-[orientation=vertical]:flex-col",
   {
     variants: {
       size: {
-        sm: "h-8 rounded-[10px] p-[3px] text-[13px] [--seg-inner:7px]",
+        sm: "h-8 text-xs",
         md: "h-9 text-[13px]",
-        lg: "h-11 rounded-xl text-sm [--seg-inner:9px]"
+        lg: "h-10 rounded-lg text-[13px] [--seg-inner:7px]"
       },
       block: { true: "flex w-full", false: "" }
     },
@@ -63,7 +63,7 @@ export function SegmentedControl({
         className={cn(
           "absolute -z-10 rounded-(--seg-inner) bg-bg opacity-0 shadow-(--shadow-knob) dark:bg-field-2",
           "top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width)",
-          "transition-[left,top,width,height,opacity] duration-350 ease-swift data-visible:opacity-100 motion-reduce:transition-opacity"
+          "transition-[left,top,width,height,opacity] duration-150 ease-swift data-visible:opacity-100 motion-reduce:transition-opacity"
         )}
       />
       {children}

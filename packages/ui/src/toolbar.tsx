@@ -27,7 +27,7 @@ export function Toolbar({ className, ...props }: Classed<ComponentProps<typeof T
 }
 
 const item =
-  "inline-flex h-9 min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-[10px] px-2 text-sm font-medium whitespace-nowrap text-fg-muted no-underline outline-none transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-fg active:scale-90 active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-35 motion-reduce:active:scale-100 [&_svg]:size-[18px] [&_svg]:shrink-0"
+  "inline-flex h-7 min-w-7 pointer-coarse:min-h-9 pointer-coarse:min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-sm px-2 text-[13px] font-medium whitespace-nowrap text-fg-muted no-underline outline-none transition-[background-color,color] duration-150 hover:duration-0 hover:bg-hover hover:text-fg active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-35 [&_svg]:size-4 [&_svg]:shrink-0"
 
 export function ToolbarButton({
   className,
@@ -92,7 +92,7 @@ export function ToolbarInput({
     <ToolbarInputPrimitive
       {...props}
       className={cn(
-        "h-9 w-40 min-w-24 rounded-[10px] bg-field px-3 text-sm text-fg outline-none transition-shadow placeholder:text-fg-subtle focus-visible:shadow-focus data-disabled:opacity-45",
+        "h-7 pointer-coarse:h-9 w-40 min-w-24 rounded-sm bg-field px-3 text-[13px] text-fg outline-none transition-shadow placeholder:text-fg-subtle focus-visible:shadow-focus data-disabled:opacity-45",
         className
       )}
     />

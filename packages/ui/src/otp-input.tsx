@@ -10,7 +10,7 @@ import { ease } from "./lib/motion.ts"
 // `aria-invalid` lands on the hidden input, not the root, so invalid styles key off `:has()`. Class
 // names stay literal so Tailwind finds them.
 const SLOT = [
-  "relative grid h-12 w-10 min-w-8 place-items-center rounded-md bg-field text-xl font-semibold tabular-nums text-fg sm:h-14 sm:w-12 sm:text-[22px]",
+  "relative grid h-10 w-9 min-w-7 place-items-center rounded-sm bg-field text-base font-medium tabular-nums text-fg sm:h-11 sm:w-10",
   "transition-[background-color,box-shadow,color] duration-200 ease-snappy",
   "data-active:z-10 data-active:bg-bg data-active:shadow-[inset_0_0_0_1px_var(--color-hairline),var(--shadow-focus)] dark:data-active:bg-field",
   "data-filled:animate-pop-in motion-reduce:animate-none",
@@ -112,7 +112,7 @@ function renderSlot(state: { readonly char: string | null; readonly hasFakeCaret
     (
       <span
         aria-hidden="true"
-        className="h-6 w-0.5 animate-[pulse_1s_steps(1)_infinite] rounded-full bg-accent motion-reduce:animate-none"
+        className="h-5 w-px animate-[pulse_1s_steps(1)_infinite] rounded-full bg-accent motion-reduce:animate-none"
       />
     ) :
     (

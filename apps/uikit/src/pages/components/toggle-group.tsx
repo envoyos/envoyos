@@ -171,7 +171,12 @@ const PROPS = [
     default: "\"accent\"",
     description: "The colour of a fill item's icon; also on one item."
   },
-  { name: "size", type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "32, 40 or 48px items." },
+  {
+    name: "size",
+    type: "\"sm\" | \"md\" | \"lg\"",
+    default: "\"md\"",
+    description: "24, 28 or 32px on desktop."
+  },
   {
     name: "orientation",
     type: "\"horizontal\" | \"vertical\"",

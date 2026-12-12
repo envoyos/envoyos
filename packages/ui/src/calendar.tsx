@@ -27,7 +27,7 @@ export type CalendarProps = Omit<RootProps, "className" | "children"> & {
 }
 
 export const navButton =
-  "grid size-9 place-items-center rounded-[10px] text-icon-strong outline-none transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring data-disabled:pointer-events-none data-disabled:opacity-30"
+  "grid size-7 pointer-coarse:size-9 place-items-center rounded-sm text-icon-strong outline-none transition-[background-color,color] duration-150 hover:duration-0 hover:bg-hover hover:text-ink active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-30"
 
 /**
  * Days sit on state layers, so they read the same on a card or inside a popover. Range ends are ink
@@ -35,20 +35,20 @@ export const navButton =
  * The pick fades in rather than popping, so paging months and first render stay still.
  */
 export const dayClass = [
-  "relative table-cell size-10 rounded-[12px] p-0 max-[380px]:size-9 text-center align-middle text-[15px] font-medium tabular outline-none select-none",
-  "transition-[background-color,color,scale] duration-150 hover:bg-hover active:scale-90 focus-ring",
-  "data-today:text-accent-600 data-today:after:absolute data-today:after:bottom-1.5 data-today:after:left-1/2 data-today:after:size-1 data-today:after:-translate-x-1/2 data-today:after:rounded-full data-today:after:bg-current",
+  "relative table-cell size-8 rounded-sm p-0 pointer-coarse:size-9 text-center align-middle text-[13px] font-medium tabular outline-none select-none",
+  "transition-[background-color,color] duration-150 hover:duration-0 hover:bg-hover active:bg-pressed focus-ring",
+  "data-today:text-accent-600 data-today:after:absolute data-today:after:bottom-1 data-today:after:left-1/2 data-today:after:size-1 data-today:after:-translate-x-1/2 data-today:after:rounded-full data-today:after:bg-current",
   "data-outside:text-fg-subtle data-disabled:pointer-events-none data-disabled:text-fg-faint",
   "data-unavailable:text-fg-faint data-unavailable:line-through data-unavailable:hover:bg-transparent",
   "data-range-middle:rounded-none data-range-middle:bg-pressed data-preview:bg-pressed",
   "data-selected:not-data-range-middle:bg-ink data-selected:not-data-range-middle:text-on-ink",
   "data-range-start:not-data-range-end:rounded-e-none data-range-end:not-data-range-start:rounded-s-none",
   // The band rounds off where a week wraps, so each row reads as its own segment.
-  "data-range-middle:first:rounded-s-[12px] data-range-middle:last:rounded-e-[12px] data-range-start:last:rounded-e-[12px] data-range-end:first:rounded-s-[12px]"
+  "data-range-middle:first:rounded-s-sm data-range-middle:last:rounded-e-sm data-range-start:last:rounded-e-sm data-range-end:first:rounded-s-sm"
 ].join(" ")
 
 export const weekdayClass =
-  "table-cell h-8 w-10 p-0 max-[380px]:w-9 text-center align-middle text-[12px] font-medium text-fg-subtle [&_abbr]:no-underline"
+  "table-cell h-7 w-8 p-0 pointer-coarse:w-9 text-center align-middle text-[12px] font-medium text-fg-subtle [&_abbr]:no-underline"
 
 function renderWeekday(index: number) {
   return (
@@ -114,16 +114,16 @@ export function Calendar({
       onValueChange={changeValue}
       className={cn(
         "inline-grid grid-cols-[auto_1fr_auto] items-center gap-y-3 text-fg",
-        !bare && "rounded-2xl bg-bg p-3 shadow-card",
+        !bare && "rounded-lg bg-panel p-2.5 shadow-card",
         className
       )}
     >
       <CalendarPrevious className={navButton}>
-        <ChevronLeftIcon aria-hidden="true" className="size-[18px]" />
+        <ChevronLeftIcon aria-hidden="true" className="size-4" />
       </CalendarPrevious>
-      <CalendarHeading className="m-0 text-center text-[15px] font-semibold tracking-[-0.01em]" />
+      <CalendarHeading className="m-0 text-center text-[13px] font-semibold tracking-[-0.01em]" />
       <CalendarNext className={navButton}>
-        <ChevronRightIcon aria-hidden="true" className="size-[18px]" />
+        <ChevronRightIcon aria-hidden="true" className="size-4" />
       </CalendarNext>
       <motion.div
         key={month ?? "initial"}

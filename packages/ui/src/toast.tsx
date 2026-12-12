@@ -116,7 +116,7 @@ function ToastView({ data }: { readonly data: ToastData<ReactNode> }) {
   return (
     <Toast
       className={cn(
-        "pointer-events-auto absolute inset-x-0 bottom-0 mx-auto w-max max-w-full group-data-[align=start]/toasts:ms-0 group-data-[align=end]/toasts:me-0 overflow-hidden rounded-2xl bg-popover text-fg shadow-popover outline-none select-none focus-visible:shadow-focus",
+        "pointer-events-auto absolute inset-x-0 bottom-0 mx-auto w-max max-w-full group-data-[align=start]/toasts:ms-0 group-data-[align=end]/toasts:me-0 overflow-hidden rounded-lg bg-popover text-fg shadow-popover outline-none select-none focus-visible:shadow-focus",
         "h-(--toast-height) [--y:calc(var(--toast-index)*-10px)] [scale:calc(1-var(--toast-index)*0.05)] [translate:var(--toast-swipe-x,0px)_calc(var(--y)+var(--toast-swipe-y,0px))] [z-index:calc(100-var(--toast-index))]",
         "transition-[translate,scale,opacity,height] duration-[400ms] ease-snappy",
         "not-data-front:not-data-expanded:h-(--toast-front-height) data-expanded:[--y:calc(-1*(var(--toast-offset)+var(--toast-index)*10px))] data-expanded:[scale:1]",
@@ -128,10 +128,10 @@ function ToastView({ data }: { readonly data: ToastData<ReactNode> }) {
         <ToastIcon type={type} />
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
           <div className="min-w-0 max-w-[22rem] flex-auto [overflow-wrap:anywhere]">
-            <ToastTitle className="text-[14px] leading-5 font-semibold tracking-[-0.01em]" />
+            <ToastTitle className="text-[13px] leading-5 font-medium tracking-[-0.01em]" />
             <ToastDescription className="mt-1 text-[13px] leading-[18px] text-fg-muted" />
           </div>
-          <ToastAction className="ms-auto min-h-8 max-w-full rounded-full bg-ink px-3 py-1.5 text-[13px] leading-5 font-semibold text-on-ink [overflow-wrap:anywhere] hover:bg-ink-hover active:scale-95 focus-ring data-pending:opacity-60" />
+          <ToastAction className="ms-auto min-h-8 max-w-full rounded-sm bg-ink px-2.5 py-1 text-xs leading-5 font-medium text-on-ink [overflow-wrap:anywhere] hover:bg-ink-hover active:scale-95 focus-ring data-pending:opacity-60" />
         </div>
       </div>
     </Toast>

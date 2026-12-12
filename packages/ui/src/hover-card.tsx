@@ -63,7 +63,7 @@ export function HoverCardContent({
       collisionPadding={collisionPadding}
       className={cn(
         floatingSurface,
-        "w-[300px] max-w-[calc(100vw-24px)] rounded-2xl p-4 transition-[opacity,scale,translate] duration-200 ease-swift data-[side=bottom]:starting:-translate-y-1 data-[side=top]:starting:translate-y-1",
+        "w-[300px] max-w-[calc(100vw-24px)] rounded-lg p-4 transition-[opacity,scale,translate] duration-200 ease-swift data-[side=bottom]:starting:-translate-y-1 data-[side=top]:starting:translate-y-1",
         className
       )}
     >

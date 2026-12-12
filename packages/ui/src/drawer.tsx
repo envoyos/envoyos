@@ -134,7 +134,7 @@ export function DrawerContent({
           sheetSurface,
           "group/drawer relative flex flex-col outline-none",
           // Floats 8px off its edge with every corner rounded, like a card set down on the page.
-          "rounded-3xl",
+          "rounded-xl",
           "data-[side=bottom]:mx-auto data-[side=bottom]:mb-[max(8px,env(safe-area-inset-bottom))] data-[side=bottom]:max-h-[calc(90dvh-8px)] data-[side=bottom]:w-[calc(100%-16px)] data-[side=bottom]:max-w-[520px]",
           "data-[side=top]:mx-auto data-[side=top]:mt-2 data-[side=top]:w-[calc(100%-16px)] data-[side=top]:max-w-[520px]",
           "data-[side=left]:m-2 data-[side=left]:h-[calc(100%-16px)] data-[side=left]:w-[min(360px,88vw)]",

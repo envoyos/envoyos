@@ -360,7 +360,7 @@ export function ChartCard({
     <section
       aria-label={title}
       className={cn(
-        "flex w-full flex-col gap-5 rounded-2xl bg-bg p-5 shadow-card sm:p-6",
+        "flex w-full flex-col gap-4 rounded-lg bg-panel p-4 shadow-card sm:p-5",
         className
       )}
     >

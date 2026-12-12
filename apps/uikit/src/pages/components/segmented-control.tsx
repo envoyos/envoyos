@@ -58,7 +58,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "32, 40 or 48px tall."
+    description: "32, 36 or 40px tall."
   },
   {
     name: "block",

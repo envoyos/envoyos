@@ -81,7 +81,7 @@ function Projects() {
   }
   return (
     <div className="flex w-full max-w-[440px] flex-col gap-3">
-      <ul className="overflow-hidden rounded-2xl bg-bg shadow-card">
+      <ul className="overflow-hidden rounded-lg bg-bg shadow-card">
         {projects.map((project) => (
           <li key={project.id} className={ROW}>
             <FolderIcon aria-hidden="true" className="size-[18px] shrink-0 text-icon" />
@@ -141,7 +141,7 @@ function SyncedFiles() {
   }
   return (
     <div className="flex w-full max-w-[440px] flex-col gap-3">
-      <ul className="overflow-hidden rounded-2xl bg-bg shadow-hairline">
+      <ul className="overflow-hidden rounded-lg bg-bg shadow-hairline">
         {SYNCED.map((file) => (
           <li key={file.name} className={ROW}>
             <span className="grid shrink-0 place-items-center text-icon [&_svg]:size-[18px]">{file.icon}</span>
@@ -193,11 +193,11 @@ function SearchFiles() {
             title="No matches"
             description={`Nothing matches “${query.trim()}”. Try a different name or a shorter phrase.`}
             actions={action}
-            className="w-full rounded-2xl bg-bg-2 py-8 shadow-hairline"
+            className="w-full rounded-lg bg-bg-2 py-8 shadow-hairline"
           />
         ) :
         (
-          <ul className="overflow-hidden rounded-2xl bg-bg shadow-hairline">
+          <ul className="overflow-hidden rounded-lg bg-bg shadow-hairline">
             {matches.map((file) => (
               <li key={file} className={ROW}>
                 <FileTextIcon aria-hidden="true" className="size-[18px] shrink-0 text-icon" />

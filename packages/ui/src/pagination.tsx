@@ -24,12 +24,11 @@ export type PaginationProps = Omit<RootProps, "className" | "children"> & {
   readonly labels?: boolean
 }
 
-// 40px cells; 36px on phones, where seven pages (three-digit ones too) and two steps fit a 358px column.
 const cell =
-  "relative isolate grid h-10 min-w-10 place-items-center rounded-md px-2 text-[15px] font-medium tabular text-fg-muted no-underline outline-none transition-[background-color,color,scale] duration-150 not-data-current:hover:bg-hover not-data-current:hover:text-fg not-data-current:active:bg-pressed active:scale-90 focus-ring data-current:text-on-ink max-sm:h-9 max-sm:min-w-9 max-sm:px-1 motion-reduce:active:scale-100"
+  "relative isolate grid h-7 min-w-7 place-items-center rounded-sm px-1 text-[13px] font-medium tabular text-fg-muted no-underline outline-none transition-[background-color,color] duration-150 not-data-current:hover:bg-hover not-data-current:hover:text-fg not-data-current:active:bg-pressed focus-ring data-current:text-on-ink max-sm:h-9 max-sm:min-w-9 max-sm:px-1"
 
 const step =
-  "inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-md px-2.5 text-[15px] font-medium text-fg no-underline outline-none transition-[background-color,opacity,scale] duration-150 hover:bg-hover active:scale-95 active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-30 max-sm:h-9 max-sm:min-w-9 max-sm:px-2 motion-reduce:active:scale-100"
+  "inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-sm px-2.5 text-[13px] font-medium text-fg no-underline outline-none transition-[background-color,opacity] duration-150 hover:duration-0 hover:bg-hover active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-30 max-sm:h-9 max-sm:min-w-9 max-sm:px-2"
 
 function renderLinkContent(state: { readonly page: number; readonly current: boolean }) {
   return (
@@ -78,7 +77,7 @@ export function Pagination({ className, labels = false, onPageChange, ...props }
                 </PaginationLink>
               ) :
               // As wide as a page cell: the list swaps cells for ellipses as you page, and must not change width.
-              <PaginationEllipsis className="grid h-10 w-10 place-items-center text-fg-subtle max-sm:h-9 max-sm:w-9" />}
+              <PaginationEllipsis className="grid h-7 w-7 place-items-center text-fg-subtle max-sm:h-9 max-sm:w-9" />}
           </PaginationItem>
         ))}
         <PaginationItem>

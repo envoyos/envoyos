@@ -1,0 +1,75 @@
+# Inspect a deployment
+
+Sign in with the system owner session. Scalar lists the operator queries under `/docs` on the API host. Each request reads a fixed set of fields. The server accepts no raw PromQL, LogQL, TraceQL or APL.
+
+## Read a panel
+
+Send `GET /system/telemetry/<panel>?since=15m`. Choose `5m`, `15m`, `1h`, `6h` or `24h`. The default is `15m`.
+
+| Panels                                                                                               | Source                                      |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `overview`, `applications`, `authentication`, `browser`, `cache`, `errors`, `telemetry`              | Prometheus or the server's process counters |
+| `infrastructure`, `health`                                                                           | Prometheus and its scrape targets           |
+| `database`, `workflows`, `events`, `storage`, `integrations`, `notifications`, `ai`, `agents`, `mcp` | PostgreSQL                                  |
+
+Check `scope`, `from`, `to`, `collectedAt` and `freshness` before displaying a value. Times are Unix milliseconds. A missing source returns `unavailable`. A missing or overdue heartbeat marks exported server metrics `stale`. The `dashboard` field identifies a private Grafana dashboard.
+
+- `installation` reports current database state. AI spending uses the selected interval. The budget percentage covers the most consumed active spending window, including outstanding reservations. Database utilization measures client connections against the PostgreSQL connection limit. Storage sums the bytes of active object versions.
+- `prometheus` reads the configured time series. The server gives the query a two-second deadline. A failed connection leaves the panel unavailable.
+- `process` applies when `ENVOYOS_PROMETHEUS_URL` is absent. The API then reports cumulative counters for its own process from startup, including in the compact Axiom deployment. They reset on restart. A separate CLI process cannot see the API process's local counters.
+
+## Follow a failed operation
+
+1. Read `GET /system/telemetry/logs?app=alpha&level=error&since=1h`. Omit the app to see all applications. Levels are `info`, `warning` and `error`. The response contains metadata only.
+2. Follow a trace ID with `GET /system/telemetry/traces/:id`. Each row includes the span ID, parent ID, operation, duration and outcome. The optional `database` object reports the query count, total and longest time in milliseconds, and failure count.
+3. To find other affected operations, use `GET /system/telemetry/traces?mode=failures` or `mode=slow`. A slow span takes at least one second.
+
+Search returns up to 100 results. A trace lookup covers up to 24 hours and 500 spans. Each backend response has a 2 MiB limit and a three-second request deadline.
+
+The private Compose profile sets `ENVOYOS_LOKI_URL`, `ENVOYOS_TEMPO_URL` and `ENVOYOS_PROMETHEUS_URL` on the server. Keep those origins on the private network.
+
+For hosted log and trace reads, give the server a separate read-only `ENVOYOS_AXIOM_READ_TOKEN`. Grant query access only to `ENVOYOS_AXIOM_LOGS` and `ENVOYOS_AXIOM_TRACES`. Use the dataset's [Axiom edge domain](https://axiom.co/docs/restapi/introduction) in `ENVOYOS_AXIOM_DOMAIN`. The adapter accepts `us-east-1.aws.edge.axiom.co` and `eu-central-1.aws.edge.axiom.co`. It uses the [tabular query API](https://axiom.co/docs/restapi/query) and [OTLP trace fields](https://axiom.co/docs/query-data/traces). Each read consumes query allowance. The collector's ingest token stays outside the server.
+
+## Handle an incident
+
+Grafana posts to `http://server:8080/system/telemetry/webhook` with the shared bearer value `ENVOYOS_ALERT_TOKEN`. Use at least 32 random characters. Keep this route internal. One fingerprint and firing time identify an occurrence. Retries cannot reopen it after resolution.
+
+Read the latest 100 incidents with `GET /system/telemetry/incidents` or outstanding alerts with `GET /system/telemetry/alerts`. Use `GET /system/incidents/:id` for details and the latest 100 notes.
+
+Verify the owner session again before making changes. Send the system CSRF proof and browser origin with each POST.
+
+| Action                    | Path                                | Body                              |
+| ------------------------- | ----------------------------------- | --------------------------------- |
+| Acknowledge               | `/system/incidents/:id/acknowledge` | None                              |
+| Record a note             | `/system/incidents/:id/notes`       | `{"body":"Restarted the worker"}` |
+| Hide the alert in Console | `/system/alerts/:id/silence`        | `{"minutes":30}`                  |
+| Resolve                   | `/system/incidents/:id/resolve`     | None                              |
+
+Set minutes to zero to end a silence early. The maximum is 1,440 minutes. History remains visible. For planned maintenance, silence delivery in Grafana and the external monitor separately. Console silences do not suppress independent notifications. Notes are plaintext in the operator database. Keep credentials out of them.
+
+## Run the operator CLI
+
+Use an enrolled installation and the server's database and monitoring configuration. Run from the repository root.
+
+```sh
+pnpm telemetry doctor
+pnpm telemetry retention
+pnpm metrics events
+pnpm metrics workers
+pnpm metrics ai --since 24h
+pnpm logs search --app alpha --level error --since 1h
+pnpm logs tail --follow
+pnpm traces failures
+pnpm traces slow
+pnpm traces inspect <trace-id>
+pnpm incidents list --active
+pnpm incidents inspect <id>
+pnpm incidents acknowledge <id>
+pnpm incidents note <id> "Checked the worker"
+pnpm incidents silence <id> --minutes 30
+pnpm incidents resolve <id>
+```
+
+The retention command shows bundled defaults or directs you to Axiom's dataset settings. Confirm the deployed limits before relying on them. Follow mode polls every five seconds and can miss bursts above 100 records. Stop it with Ctrl+C.
+
+Use `telemetryClient(baseUrl, csrf)` for typed browser requests. For an indented [waterfall](tracing.md), run `pnpm traces inspect <trace-id> --tree`. JSON remains the default for scripts.

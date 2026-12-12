@@ -43,12 +43,13 @@ import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
 import { serverConfig } from "./config/ServerConfig.ts"
+import { telemetryCommands } from "./TelemetryOperator.ts"
 
 const id = Argument.String("id").pipe(Argument.withSchema(uuid))
 
 const key = Flag.String("key").pipe(Flag.withSchema(uuid))
 
-const print = <A, E>(work: Effect.Effect<A, E, Database | Credentials>) =>
+const print = <A, E>(work: Effect.Effect<A, E, Database | Credentials>, format?: (value: A) => string) =>
   work.pipe(
     Effect.provide([Database.layer, Credentials.optionalLayer]),
     Effect.mapError((error) =>
@@ -56,22 +57,26 @@ const print = <A, E>(work: Effect.Effect<A, E, Database | Credentials>) =>
         ? error.reason
         : "Operation failed. Check the owner, permissions and database configuration."
     ),
-    Effect.flatMap((value) => Console.log(JSON.stringify(value)))
+    Effect.flatMap((value) => Console.log(format ? format(value) : JSON.stringify(value)))
   )
 
 const asOwner = <A, E>(
-  work: (actor: string, apps: ReadonlyArray<string>) => Effect.Effect<A, E, Database | Credentials>
+  work: (actor: string, apps: ReadonlyArray<string>) => Effect.Effect<A, E, Database | Credentials>,
+  format?: (value: A) => string
 ) =>
-  print(Effect.gen(function*() {
-    const db = yield* Database
-    const [actor] = yield* db.select({ id: owner.id }).from(owner)
+  print(
+    Effect.gen(function*() {
+      const db = yield* Database
+      const [actor] = yield* db.select({ id: owner.id }).from(owner)
 
-    if (!actor) return yield* denied
+      if (!actor) return yield* denied
 
-    const config = yield* serverConfig
+      const config = yield* serverConfig
 
-    return yield* work(actor.id, config.apps.map((app) => app.id))
-  }))
+      return yield* work(actor.id, config.apps.map((app) => app.id))
+    }),
+    format
+  )
 
 const withCall = <A, E>(work: (call: Call) => Effect.Effect<A, E>) => asOwner((actor, apps) => Effect.gen(function*() {
   const db = yield* Database
@@ -330,6 +335,7 @@ const memory = Command.make("memory").pipe(Command.withSubcommands([
 
 Command.make("operator").pipe(
   Command.withSubcommands([
+    ...telemetryCommands(asOwner),
     Command.make("jobs").pipe(
       Command.withSubcommands([Command.make("list", {}, () => Console.log(JSON.stringify(jobs)))])
     ),

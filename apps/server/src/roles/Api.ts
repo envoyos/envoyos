@@ -21,6 +21,8 @@ import { mcpRoutes } from "../modules/mcp/Http.ts"
 import { notifications, pushRegistration } from "../modules/notifications/Http.ts"
 import { library, transfers } from "../modules/storage/http.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
+import { browserTelemetry } from "../modules/telemetry/Browser.ts"
+import { telemetryRoutes } from "../modules/telemetry/Http.ts"
 import { webhookRoutes } from "../modules/webhooks/Http.ts"
 import { management, runRoutes, submissionRoutes } from "../modules/workflows/Http.ts"
 import { machines } from "../modules/workflows/Machines.ts"
@@ -39,6 +41,8 @@ export const apiRoutes = (config: ServerConfig) => {
   const ids = apps.map((a) => a.id)
   const modules = [
     ...fixtureRoutes(apps, revision),
+    telemetryRoutes(ids),
+    ...ids.map((app) => browserTelemetry(ids, app, revision)),
     agentRoutes(ids),
     ...ids.map((app) => applicationAgents(ids, app)),
     intelligenceRoutes(ids),

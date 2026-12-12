@@ -1,0 +1,82 @@
+/**
+ * A compact installation can inspect process counters without running a time-series store.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type * as Telemetry from "@envoyos/protocol/Telemetry"
+import { Effect, Metric } from "effect"
+import { performance } from "node:perf_hooks"
+
+/**
+ * Read only instruments maintained by this server. Counters cover the current process lifetime.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.panel.Type, apps: ReadonlyArray<string>) {
+  const rows = yield* Metric.snapshot
+  const values: Record<string, number> = {}
+
+  const add = (key: string, value: number) => {
+    values[key] = (values[key] ?? 0) + value
+  }
+
+  for (const row of rows) {
+    const labels = row.attributes ?? {}
+
+    if (row.type === "Histogram") {
+      if (panel === "browser" && row.id === "envoyos_browser_duration_ms") {
+        add("timings", row.state.count)
+        add("total_ms", row.state.sum)
+      }
+
+      if (panel === "overview" && row.id === "envoyos_http_duration_seconds") {
+        add("total_seconds", row.state.sum)
+      }
+
+      continue
+    }
+
+    if (row.type === "Gauge") {
+      if (panel === "telemetry" && row.id === "envoyos_heartbeat_timestamp_seconds") {
+        values.heartbeat = Math.max(values.heartbeat ?? 0, Number(row.state.value))
+      }
+
+      continue
+    }
+
+    if (row.type !== "Counter") continue
+
+    const count = Number(row.state.count)
+
+    if (row.id === "envoyos_http_requests_total") {
+      const app = String(labels.app)
+      const failed = labels.status === "5xx"
+
+      if (panel === "applications" && (app === "system" || apps.includes(app))) {
+        add(app + ".requests", count)
+        add(app + ".errors", failed ? count : 0)
+      }
+
+      if (panel === "overview" || panel === "authentication" && String(labels.operation).startsWith("/identity/")) {
+        add("requests", count)
+        add("server_errors", failed ? count : 0)
+      }
+    }
+
+    if (panel === "cache" && row.id === "envoyos_cache_requests_total") {
+      add("requests", count)
+      add("hits", labels.result === "miss" ? 0 : count)
+    }
+
+    if (panel === "telemetry" && row.id === "envoyos_telemetry_dropped_total") add("dropped", count)
+    if (panel === "browser" && row.id === "envoyos_browser_events_total") add("events", count)
+    if (panel === "errors" && row.id === "envoyos_error_reports_total") add("reports", count)
+  }
+
+  if (panel === "cache" && values.requests > 0) values.hit_percent = 100 * values.hits / values.requests
+
+  return { values, from: Math.floor(performance.timeOrigin) }
+})

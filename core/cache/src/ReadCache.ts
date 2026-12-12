@@ -4,10 +4,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Cache, Clock, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
+import { Cache, Clock, Context, Effect, Layer, Metric, Option, Schema, Semaphore } from "effect"
 import { createHash } from "node:crypto"
 
 import { cacheConfig, connect } from "./Valkey.ts"
+
+const requests = Metric.counter("envoyos_cache_requests_total", { incremental: true })
+
+const hitPercent = Metric.gauge("envoyos_cache_hit_percent")
 
 const policies = {
   settings: { capacity: 512, ttl: 60000 },
@@ -69,6 +73,11 @@ const make = Effect.gen(function*() {
     counts.remoteErrors++
   })
 
+  const record = Effect.fnUntraced(function*(operation: Operation, result: "local" | "valkey" | "miss") {
+    yield* Metric.update(Metric.withAttributes(requests, { operation, result }), 1)
+    yield* Metric.update(hitPercent, 100 * (counts.hits + counts.remoteHits) / (counts.hits + counts.misses))
+  })
+
   const read = Effect.fnUntraced(
     function*<A, I, E, R>(input: ReadKey, schema: Schema.Codec<A, I>, load: Effect.Effect<A, E, R>) {
       const { operation, app, audience, revision, args } = input
@@ -96,6 +105,9 @@ const make = Effect.gen(function*() {
             if (Option.isSome(decoded)) {
               counts.remoteHits++
               cell.stored = result.value
+
+              yield* record(operation, "valkey")
+
               return decoded.value
             }
           }
@@ -103,6 +115,8 @@ const make = Effect.gen(function*() {
         }
 
         counts.loads++
+        yield* record(operation, "miss")
+
         const value = yield* load.pipe(Effect.tapError(() =>
           Effect.sync(() => {
             counts.errors++
@@ -129,6 +143,8 @@ const make = Effect.gen(function*() {
           const value = decode(cell.stored.value)
           if (Option.isSome(value)) {
             counts.hits++
+            yield* record(operation, "local")
+
             return value.value
           }
         }

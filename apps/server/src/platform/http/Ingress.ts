@@ -4,7 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Clock, Effect, Option, Semaphore } from "effect"
+import { reportCause } from "@envoyos/telemetry/errors/Reporter"
+import { observeHttp } from "@envoyos/telemetry/Telemetry"
+import { Cause, Clock, Effect, Option, Semaphore } from "effect"
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 
@@ -45,11 +47,16 @@ export const ingress = (config: ServerConfig) =>
 
           const start = yield* Clock.currentTimeMillis
           const requestId = randomUUID()
-          const { traceId } = yield* Effect.orDie(Effect.currentSpan)
+          const span = yield* Effect.orDie(Effect.currentSpan)
+          const { traceId } = span
+          const prefix = path.split("/")[1]
+          const app = config.apps.find(({ id }) => id === prefix)?.id ?? "system"
           const { host, origin } = request.headers
           const method = request.method
 
-          const operation = known.has(path)
+          span.attribute("app", app)
+
+          const fallback = known.has(path)
             ? path
             : path.startsWith("/system/applications/")
             ? "/system/applications/:id"
@@ -105,17 +112,31 @@ export const ingress = (config: ServerConfig) =>
                 ? Effect.succeed(reject(404, "NotFound"))
                 : Effect.fail(error)
             ),
-            Effect.catchCause(() => Effect.logError("request-failure").pipe(Effect.as(reject(503, "Unavailable")))),
-            Effect.annotateLogs({ requestId, traceId, operation })
+            Effect.catchCause((cause) => Effect.gen(function*() {
+              if (Cause.hasInterruptsOnly(cause)) return yield* Effect.interrupt
+
+              yield* reportCause(cause, app)
+              yield* Effect.logError("request-failure", cause)
+
+              return reject(503, "Unavailable")
+            })),
+            Effect.annotateLogs({ requestId, traceId, app, operation: fallback })
           )
 
           const durationMs = (yield* Clock.currentTimeMillis) - start
+          const routeTemplate = span.attributes.get("http.route")
+          const operation = typeof routeTemplate === "string" ? routeTemplate : fallback
+
+          yield* Effect.annotateCurrentSpan({ method, operation, status: response.status, requestId })
+          yield* observeHttp(app, operation, response.status, durationMs)
+
           yield* Effect.logInfo("http").pipe(
-            Effect.annotateLogs({ requestId, traceId, method, operation, status: response.status, durationMs })
+            Effect.annotateLogs({ app, requestId, traceId, method, operation, status: response.status, durationMs })
           )
 
           return HttpServerResponse.setHeaders(response, {
             "x-request-id": requestId,
+            "x-envoyos-trace-id": traceId,
             "cache-control": "no-store",
             "referrer-policy": "no-referrer",
             "x-content-type-options": "nosniff",
@@ -125,11 +146,11 @@ export const ingress = (config: ServerConfig) =>
                 "access-control-allow-credentials": "true",
                 "access-control-allow-origin": origin,
                 "access-control-expose-headers":
-                  "X-Request-Id, Content-Disposition, Content-Range, Accept-Ranges, Retry-After"
+                  "X-Request-Id, X-EnvoyOS-Trace-Id, Content-Disposition, Content-Range, Accept-Ranges, Retry-After"
               }
               : {})
           })
-        }).pipe(Effect.withSpan("http.request"))
+        }).pipe(Effect.withSpan("http.request", { kind: "server", root: true }))
     }),
     { global: true }
   )

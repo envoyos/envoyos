@@ -10,6 +10,7 @@ import { forApplication, integrations } from "@envoyos/api/Integrations"
 import { applicationAI, intelligence } from "@envoyos/api/Intelligence"
 import { mcp } from "@envoyos/api/Mcp"
 import { pushGroup } from "@envoyos/api/Notifications"
+import { telemetry } from "@envoyos/api/Telemetry"
 import { workspaceGroup } from "@envoyos/api/Workspace"
 import * as Effect from "effect/Effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
@@ -127,3 +128,16 @@ export const intelligenceAdmin = (baseUrl: string | URL, csrf: string) =>
     baseUrl,
     transformClient: authenticated(csrf)
   })
+
+/**
+ * Read operational summaries and manage incidents with a verified owner session.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const telemetryClient = (baseUrl: string | URL, csrf: string) =>
+  HttpApiClient.make(HttpApi.make("envoyos").add(telemetry), {
+    baseUrl,
+    transformClient: authenticated(csrf)
+  }).pipe(Effect.map(({ telemetry }) => telemetry))

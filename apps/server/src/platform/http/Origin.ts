@@ -19,6 +19,10 @@ export function origins(config: ServerConfig) {
   const endpoints = new Map(config.apps.map((app) => [app.id, { host: app.host + config.suffix, proxy: app.proxy }]))
 
   return (host: string | undefined, path: string, origin: string | undefined) => {
+    if (path === "/system/telemetry/webhook") {
+      return host === "server:" + config.port && origin === undefined
+    }
+
     if (path === "/mcp") {
       return host === "mcp." + config.domain + config.suffix && origin === undefined
     }

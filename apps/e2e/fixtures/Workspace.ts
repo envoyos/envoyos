@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
-import { intelligenceJourney } from "./Intelligence.ts"
 
+import { intelligenceJourney } from "./Intelligence.ts"
 import { observeSettings } from "./Live.ts"
 import { origins } from "./Origins.ts"
 import { workflowJourney } from "./Workflows.ts"
@@ -58,6 +58,16 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
 
   const session = await (await request.get(system + "/session")).json()
   const admin = { origin: origins.api, "x-envoyos-csrf": session.csrf }
+
+  const applications = system + "/telemetry/applications"
+  const incidents = system + "/telemetry/incidents"
+
+  expect((await guest.request.get(applications)).status()).toBe(401)
+  expect((await guest.request.get(incidents)).status()).toBe(401)
+  expect((await request.post(system + "/telemetry/webhook", { headers: admin, data: {} })).status()).toBe(403)
+  expect(await (await request.get(applications)).json()).toMatchObject({ panel: "applications" })
+  expect((await request.get(incidents)).status()).toBe(200)
+
   await workflowJourney(page, guest, csrf, admin)
 
   await intelligenceJourney(page, guest, headers, admin)

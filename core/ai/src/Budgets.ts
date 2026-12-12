@@ -28,7 +28,14 @@ export interface Attribution {
   readonly workflow?: string
 }
 
-const boundary = (period: typeof AI.budget.Type["period"], now: number) => {
+/**
+ * UTC start of the spending window in milliseconds. Weeks start on Monday.
+ *
+ * @stability unstable
+ * @category calculations
+ * @since 0.0.1
+ */
+export const boundary = (period: typeof AI.budget.Type["period"], now: number) => {
   const day = new Date(now)
 
   day.setUTCHours(0, 0, 0, 0)

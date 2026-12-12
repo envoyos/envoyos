@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
+import { Effect, Tracer } from "effect"
 import { HttpBody } from "effect/http"
 
 import { domain } from "../fixtures/Applications.ts"
@@ -39,4 +40,23 @@ it.effect("accepts bounded messages without reflecting invalid payloads in error
   const rejected = yield* post(message + "private")
   assert.strictEqual(rejected.status, 400)
   assert.notInclude(yield* rejected.text, "private")
+  assert.match(rejected.headers["x-envoyos-trace-id"], /^[a-f0-9]{32}$/)
+}))
+
+it.effect("exports typed failures without nested secrets or request payloads", () => Effect.gen(function*() {
+  const spans: Array<object> = []
+  const tracer = waterfall({ sample: 1, slowMs: 100, emit: (span) => spans.push(span) })
+  const secret = "fixture-private-value"
+  const nested = { credentials: { authorization: secret } }
+
+  yield* Effect.fail({ reason: "Denied", nested }).pipe(
+    Effect.withSpan("Access.authorize", { attributes: { payload: nested, "db.statement": secret } }),
+    Effect.flip,
+    Effect.provideService(Tracer.Tracer, tracer)
+  )
+
+  const exported = JSON.stringify(spans)
+
+  assert.include(exported, "Denied")
+  assert.notInclude(exported, secret)
 }))

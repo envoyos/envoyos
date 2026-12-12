@@ -9,6 +9,7 @@ import * as Outgoing from "@envoyos/integrations/webhooks/Outgoing"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { advance, lockIndex, write } from "@envoyos/search/Indexing"
 import { documents } from "@envoyos/search/Schema"
+import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import type { LiveUpdates } from "../live/LiveUpdates.ts"
@@ -70,7 +71,7 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
 export const pump = (apps: ReadonlyArray<string>, live: Pick<LiveUpdates["Service"], "publish">) => {
   const registered = consumers(apps, live)
   return dispatch(registered).pipe(
-    Effect.catchCause(() => Effect.logError("Event dispatch failed")),
+    Effect.catchCause((cause) => reportCause(cause).pipe(Effect.andThen(Effect.logError("Event dispatch failed")))),
     Effect.andThen(Effect.sleep("500 millis")),
     Effect.forever
   )

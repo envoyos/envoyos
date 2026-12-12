@@ -1,6 +1,6 @@
 # Monitor EnvoyOS
 
-On a two-core VPS with 4 GB of RAM, use [Dokploy](dokploy.md) with local structured logs or the Axiom collector. Run the full private stack on a larger machine. The server keeps serving requests during an exporter outage. Bounded queues can drop observations. Check the age of the last sample and the drop counters before interpreting a quiet dashboard.
+On a shared VPS with about 4 GB free, use [Dokploy](dokploy.md) with local structured logs or the Axiom collector. Run the full private stack on a larger machine. The server keeps serving requests during an exporter outage. Bounded queues can drop observations. Check the age of the last sample and the drop counters before interpreting a quiet dashboard.
 
 ## Choose an export destination
 
@@ -14,7 +14,7 @@ Leave `ENVOYOS_TELEMETRY_ENDPOINT` unset to keep collection local to the process
 4. Select `infrastructure/compose.dokploy.axiom.yaml` in Dokploy. For an existing Compose installation, append `-f infrastructure/compose.telemetry.axiom.yaml` after the runtime file.
 5. Inspect ingestion in all three datasets. A read token for the operator's diagnostics is a separate credential. Keep it off the collector.
 
-The collector uses a 160 MiB memory limit and 0.35 CPU. The compact profile starts with a 25% trace sample. Use `ENVOYOS_TRACE_SAMPLE` between 0 and 1 and `ENVOYOS_SLOW_QUERY_MS` to tune collection. Check your [Axiom allowance](https://axiom.co/pricing) and actual ingest after a representative day. Sampling traces leaves log and metric volume unchanged. Keep full trace collection for controlled diagnostics.
+The collector uses a 160 MiB memory limit and 0.35 CPU. The compact profile starts with 100% trace sampling. Use `ENVOYOS_TRACE_SAMPLE` between 0 and 1 and `ENVOYOS_SLOW_QUERY_MS` to tune collection. Check your [Axiom allowance](https://axiom.co/pricing) and actual ingest after a representative day. Sampling traces leaves log and metric volume unchanged.
 
 Axiom owns retention, dashboards and notification rules in this mode. The local Grafana rules and host exporters below apply to the private stack. Configure independent availability checks in either mode.
 

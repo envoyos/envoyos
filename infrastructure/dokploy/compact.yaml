@@ -1,8 +1,12 @@
 services:
   postgres:
-    mem_limit: 1g
+    mem_limit: 1536m
     cpus: 1
     command: [postgres, -c, shared_buffers=192MB, -c, work_mem=4MB, -c, maintenance_work_mem=64MB]
+  valkey:
+    mem_limit: 256m
+    environment:
+      ENVOYOS_VALKEY_MAXMEMORY: 128mb
   provision:
     profiles: !reset []
     mem_limit: 96m
@@ -17,10 +21,10 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-    mem_limit: 768m
+    mem_limit: 1g
     cpus: 1
     environment:
-      ENVOYOS_TRACE_SAMPLE: ${ENVOYOS_TRACE_SAMPLE:-0.25}
+      ENVOYOS_TRACE_SAMPLE: ${ENVOYOS_TRACE_SAMPLE:-1}
       ENVOYOS_SLOW_QUERY_MS: ${ENVOYOS_SLOW_QUERY_MS:-100}
       ENVOYOS_DATABASE_POOL_MAX: ${ENVOYOS_DATABASE_POOL_MAX:-6}
       NODE_OPTIONS: --max-old-space-size=448

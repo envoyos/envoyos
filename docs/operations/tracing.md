@@ -20,4 +20,4 @@ Routine transaction and driver spans stay out of the tree. A failed statement or
 
 Workflow attempts, event deliveries and agent runs link to their originating spans. Open the link in the trace backend to follow a retry. Missing parents appear as roots in the CLI. Sampling or retention can remove a linked trace.
 
-`ENVOYOS_TRACE_SAMPLE` defaults to 1 and the compact profile sets 0.25. Sampling applies to failed traces too. Metrics are collected independently. Each export queue holds up to 512 records. Check dropped records and freshness after an outage. A shutdown flush cannot restore lost records.
+`ENVOYOS_TRACE_SAMPLE` defaults to 1 (100%) in both Dokploy profiles. Sampling applies to failed traces too. Metrics are collected independently. Each export queue holds up to 512 records. Check dropped records and freshness after an outage. A shutdown flush cannot restore lost records.

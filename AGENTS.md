@@ -1,6 +1,6 @@
 # EnvoyOS
 
-Target the platform release `0.0.1`. Use `@envoyos/*` for workspace packages. Keep them private unless the owner requests publication. The current task is planning. Check the tree before assuming a service or command exists.
+Target the platform release `0.0.1`. Use `@envoyos/*` for workspace packages. Keep them private unless the owner requests publication. Check the tree before assuming a service or command exists.
 
 ## Where work belongs
 

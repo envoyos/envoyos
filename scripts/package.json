@@ -1,0 +1,12 @@
+{
+  "name": "@envoyos/scripts",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@effect/platform-node": "4.2.1",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "oxc-parser": "0.162.0"
+  }
+}

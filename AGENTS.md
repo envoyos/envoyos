@@ -27,7 +27,14 @@ Do not build internal Promise APIs, use async functions for application workflow
 
 Follow the server's config, platform, modules and roles boundaries. Keep server tests under test/unit, test/integration or test/e2e with fixtures and setup beside them. Whole-browser journeys belong in apps/e2e.
 
-Separate imports, related settings, validation, side effects and returns with blank lines where the logic changes. Keep related lines together. Comment only when a constraint or reason would otherwise be lost. Keep required tooling annotations.
+## Line breaks and readability
+
+- Leave one blank line between external imports and local imports, after the import block, and between independent declarations. Separate a declaration from the next TSDoc block.
+- Inside functions and Effect generators, separate each logical step with a blank line. Group related inputs and configuration reads together. Leave space before validation, after guard clauses, between reads and writes, and before a final return that follows other work.
+- Give independent statements their own lines. Expand nested conditions, long callbacks and multi-field objects when cramming them onto one line makes the flow harder to scan. Keep a short expression inline when it reads naturally.
+- Use the same spacing in tests between setup, action and assertions. Keep related assertions together. Generated files follow their generator.
+- Before committing, read each changed function after formatting. Restore missing blank lines by hand. A passing dprint check does not verify logical grouping.
+- Comment only when a constraint or reason would otherwise be lost. Keep required tooling annotations.
 
 ## Maintainability and API documentation
 

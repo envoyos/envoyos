@@ -115,6 +115,8 @@ Run each standalone app in a separate terminal.
 | `pnpm preview:auth`  | [Sign in](http://localhost:4002/?preview), [recovery codes](http://localhost:4002/?preview=codes) and [pairing](http://localhost:4002/?preview=pairing) |
 | `pnpm preview:share` | [Recipient](http://localhost:4003/?preview), [file](http://localhost:4003/?preview=file) and [upload](http://localhost:4003/?preview=uploading)         |
 
+Home links to the UI kit and Account. The API reference appears under Resources on the deployed workspace. Share opens from a recipient link or its own preview.
+
 On localhost and its subdomains, add `?preview` to the app root. Click the preview pill or press Cmd+. or Ctrl+. to change scenarios and appearance. The choice stays in that tab. Reset reloads the scenario. Exit or `?preview=off` clears it. Real invitation links, share fragments and sign-in callbacks bypass preview. Preview uses sample data and does not start the passkey or upload client.
 
 See the [application lifecycle](development/applications.md) for query ownership, revocation and upload checkpoints.

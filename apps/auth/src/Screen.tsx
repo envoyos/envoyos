@@ -21,12 +21,21 @@ import { useState } from "react"
 import { AccessPanel } from "@envoyos/ui/access-panel"
 import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
+import { BrandMark } from "@envoyos/ui/logo"
+
+import "./account.css"
 
 function MoreOptions() {
   const [options, setOptions] = useState(false)
 
   return (
-    <button type="button" className="access-options" aria-expanded={options} onClick={() => setOptions(!options)}>
+    <button
+      type="button"
+      className="access-options"
+      aria-controls="setup-options passkeys-options pairing-options"
+      aria-expanded={options}
+      onClick={() => setOptions(!options)}
+    >
       {options ? "Hide options" : "More options"}
     </button>
   )
@@ -59,19 +68,26 @@ export function Screen() {
       </section>
       <div id="passkeys">
         <div id="welcome">
+          <div className="account-emblem" aria-hidden="true">
+            <BrandMark size={64} />
+          </div>
           <h1>Sign in to envoyos</h1>
-          <Button block variant="primary" id="login" data-mode="login">
+          <Button block shape="rounded" variant="primary" id="login" data-mode="login">
             <Fingerprint />Sign in with passkey
           </Button>
           <MoreOptions />
         </div>
         <div id="account" hidden>
-          <ShieldCheck />
-          <h1>Your account</h1>
+          <h1>Account</h1>
+          <p>Security and access</p>
         </div>
         <details name="access" id="setup-options">
           <summary>
-            <KeyRound size={17} />Set up or recover access<ChevronRight size={15} />
+            <KeyRound size={17} />
+            <span>
+              Set up or recover access<small>Invitations, enrollment and recovery</small>
+            </span>
+            <ChevronRight size={15} />
           </summary>
           <label>
             Enrollment secret, invitation or recovery code
@@ -90,7 +106,11 @@ export function Screen() {
         </details>
         <details name="access" id="passkeys-options">
           <summary>
-            <ShieldCheck size={17} />Manage owner access<ChevronRight size={15} />
+            <ShieldCheck size={17} />
+            <span>
+              Manage owner access<small>Passkeys and recovery codes</small>
+            </span>
+            <ChevronRight size={15} />
           </summary>
           <Button variant="ghost" data-mode="login">
             <Fingerprint />Verify with passkey
@@ -108,7 +128,11 @@ export function Screen() {
       </section>
       <details name="access" id="pairing-options">
         <summary>
-          <Laptop size={17} />Pair a device<ChevronRight size={15} />
+          <Laptop size={17} />
+          <span>
+            Pair a device<small>Connect a new device with a code</small>
+          </span>
+          <ChevronRight size={15} />
         </summary>
         <label>
           Pairing code

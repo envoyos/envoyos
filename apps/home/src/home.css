@@ -1,110 +1,193 @@
 .workspace-home {
   min-height: 100dvh;
-  display: grid;
-  grid-template-rows: auto 1fr;
-  grid-template-columns: minmax(0, 1fr);
-  background:
-    radial-gradient(ellipse at 50% 0%, color-mix(in oklch, var(--color-accent) 5%, transparent), transparent 58%),
-    var(--color-sidebar);
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-size: 0.8125rem;
+  letter-spacing: -0.01em;
 
-  & > header {
-    padding: 1.25rem clamp(1rem, 3vw, 3rem);
+  & > header, & .home-heading, & .home-caption, & .home-resources a, & .home-search {
     display: flex;
     align-items: center;
+  }
+
+  & > header {
     justify-content: space-between;
+    padding: 1rem clamp(1rem, 3vw, 2.5rem);
   }
 
-  & > section {
-    width: min(36rem, calc(100% - 2.5rem));
-    margin: auto;
-    padding: 2rem 0 max(6rem, 15dvh);
+  & section {
+    width: min(42rem, 100% - 2.5rem);
+    margin: 0 auto;
+    padding: clamp(2rem, 12vh, 9rem) 0 6rem;
   }
 
-  & time {
-    font-size: 0.8125rem;
-    color: var(--color-fg-subtle);
-    font-weight: 500;
+  & time, & small, & h2, & .home-resources svg, & kbd {
+    color: var(--color-fg-muted);
   }
+
+  & .home-heading {
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
   & h1 {
-    font-size: clamp(2rem, 4vw, 2.5rem);
-    color: var(--color-ink);
-    font-weight: 590;
-    letter-spacing: -0.04em;
-    margin: 0.25rem 0 1.625rem;
+    font-size: 2rem;
+    font-weight: 560;
+    margin-top: 0.25rem;
+    line-height: 1.1;
+    letter-spacing: -0.045em;
   }
 
   & .home-search {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0 0.875rem;
-    width: 100%;
-    height: 3rem;
-    border-radius: 0.625rem;
-    background: var(--color-bg-2);
-    color: var(--color-fg-subtle);
-    font-size: 0.875rem;
+    height: 2rem;
+    gap: 0.5rem;
+    padding: 0 0.5rem 0 0.625rem;
+    background: var(--color-panel);
     box-shadow: var(--elevation-control);
-    transition: background 0.15s;
+    border-radius: 0.5rem;
+    font-weight: 500;
   }
 
   & kbd {
-    margin-left: auto;
+    margin-left: 0.625rem;
     font: inherit;
-    font-size: 0.75rem;
-    line-height: 1.4rem;
-    padding: 0 0.375rem;
-    border-radius: 0.375rem;
+    font-size: 0.6875rem;
+    padding: 1px 4px;
+    border-radius: 4px;
     background: var(--color-field);
-    box-shadow: var(--elevation-hairline);
   }
-  & nav {
-    margin-top: 1.25rem;
+
+  & .home-apps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
   }
-  & nav a {
-    display: flex;
-    align-items: center;
-    gap: 0.875rem;
-    padding: 0.875rem 0.75rem;
-    border-radius: 0.625rem;
-    color: var(--color-fg);
-    font-size: 0.875rem;
+
+  & .home-apps a {
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: var(--color-panel);
+    box-shadow: var(--elevation-card);
+    transition: box-shadow 150ms;
   }
-  & nav a:hover,
-  & .home-search:hover {
-    background: var(--color-hover);
-  }
-  & nav a > span {
+
+  & .home-art {
     display: grid;
     place-items: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: 0.5rem;
-    color: var(--color-text-secondary);
+    position: relative;
+    height: 9rem;
+    color: var(--color-icon);
+    background: linear-gradient(150deg, var(--color-bg-2), var(--color-sidebar));
+    border-bottom: 1px solid var(--color-hairline);
+  }
+
+  & .home-art::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(var(--color-icon-muted) 0.65px, transparent 0.8px) center / 12px 12px;
+    opacity: 0.35;
+    mask-image: radial-gradient(ellipse, black, transparent 80%);
+  }
+
+  & .home-art svg {
+    position: relative;
+    transition: transform 180ms ease-out;
+  }
+
+  & .home-art[data-art="identity"] {
+    background: repeating-radial-gradient(circle, transparent 0 15px, var(--color-hairline) 15px 16px), var(--color-bg-2);
+  }
+
+  & .home-art[data-art="identity"]::before {
+    mask-image: radial-gradient(circle, black 35%, transparent 80%);
     background: var(--color-bg-2);
-    box-shadow: var(--elevation-card);
+    opacity: 1;
   }
+
+  & .home-caption {
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
   & strong {
-    font-weight: 530;
+    font-weight: 550;
+    font-size: 0.875rem;
   }
+
   & small {
+    display: block;
+    font-size: 0.75rem;
+    margin-top: 2px;
+  }
+
+  & h2 {
+    margin: 2.25rem 0 0.625rem;
+    font-weight: 500;
+  }
+
+  & .home-resources {
+    border-top: 1px solid var(--color-hairline);
+    padding-top: 0.375rem;
+  }
+
+  & .home-resources a {
+    height: 2.625rem;
+    padding: 0 0.625rem;
+    gap: 0.75rem;
+    border-radius: 0.375rem;
+    transition: background 150ms;
+  }
+
+  & :is(.home-caption, .home-resources a) > svg:last-child {
     margin-left: auto;
-    font-size: 0.8125rem;
-    color: var(--color-fg-subtle);
   }
-  & nav a > svg {
-    color: var(--color-icon-muted);
+
+  & .home-apps a:is(:hover, :focus-visible) {
+    box-shadow: var(--elevation-raised);
   }
+
+  & :is(.home-resources a, .home-search):hover {
+    background: var(--color-hover);
+    transition-duration: 0s;
+  }
+
+  & :is(.home-resources a, .home-search):active {
+    background: var(--color-pressed);
+  }
+
   & :is(a, button):focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 3px;
+    outline: 1px solid var(--color-focus);
+    outline-offset: 2px;
   }
-  @media (max-width: 29rem) {
-    & small {
-      display: none;
+
+  @media (prefers-reduced-motion: no-preference) {
+    & a:is(:hover, :focus-visible) .home-art svg {
+      transform: translateY(-2px);
     }
-    & nav a > svg {
-      margin-left: auto;
+  }
+
+  @media (max-width: 34rem) {
+    & section {
+      padding-top: 2rem;
+    }
+    & .home-apps {
+      grid-template-columns: 1fr;
+    }
+    & .home-art {
+      height: 6.5rem;
+    }
+    & .home-caption {
+      padding: 0.75rem;
+    }
+    & .home-search {
+      height: 2.5rem;
+    }
+    & kbd {
+      display: none;
     }
   }
 }

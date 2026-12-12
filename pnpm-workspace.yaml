@@ -4,10 +4,13 @@ packages:
   - core/*
   - modules/*/*
   - scripts
+  - fixtures/apps
 
 # Versions referenced by more than one package.json. A dependency only one package uses is pinned
 # in that package.json instead.
 catalog:
+  "@effect/platform-node": "4.2.1"
+  vite: "8.4.2"
   "@types/node": "26.6.12"
   effect: "4.2.1"
 

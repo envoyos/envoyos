@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "**/dist",
+    "**/node_modules",
+    "**/research"
+  ],
+  "references": [
+    {
+      "path": "../../packages/protocol"
+    }
+  ],
+  "compilerOptions": {
+    "types": []
+  }
+}

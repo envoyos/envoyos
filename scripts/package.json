@@ -4,9 +4,11 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@effect/platform-node": "4.2.1",
+    "@effect/platform-node": "catalog:",
+    "@envoyos/protocol": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:",
-    "oxc-parser": "0.162.0"
+    "oxc-parser": "0.162.0",
+    "vite": "catalog:"
   }
 }

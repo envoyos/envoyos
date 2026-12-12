@@ -1,9 +1,22 @@
 {
   "extends": "../tsconfig.base.json",
-  "include": ["**/*.ts"],
-  "exclude": ["node_modules", "dist", "test"],
+  "include": [
+    "**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "test"
+  ],
   "compilerOptions": {
     "rootDir": ".",
-    "types": ["node"]
-  }
+    "types": [
+      "node"
+    ]
+  },
+  "references": [
+    {
+      "path": "../packages/protocol"
+    }
+  ]
 }

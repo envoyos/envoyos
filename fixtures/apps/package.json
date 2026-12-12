@@ -1,0 +1,10 @@
+{
+  "name": "@envoyos/fixtures",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@envoyos/client": "workspace:*",
+    "vite": "catalog:"
+  }
+}

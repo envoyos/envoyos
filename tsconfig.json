@@ -2,6 +2,21 @@
   "files": [],
   "references": [
     {
+      "path": "fixtures/apps"
+    },
+    {
+      "path": "apps/server"
+    },
+    {
+      "path": "packages/client"
+    },
+    {
+      "path": "packages/api"
+    },
+    {
+      "path": "packages/protocol"
+    },
+    {
       "path": "./scripts"
     },
     {

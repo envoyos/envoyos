@@ -1,0 +1,13 @@
+{
+  "name": "@envoyos/server",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@envoyos/api": "workspace:*",
+    "@envoyos/protocol": "workspace:*",
+    "@types/node": "catalog:",
+    "effect": "catalog:"
+  }
+}

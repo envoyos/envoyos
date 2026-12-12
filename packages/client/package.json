@@ -1,0 +1,18 @@
+{
+  "name": "@envoyos/client",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": {
+      "envoyos-source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "@envoyos/api": "workspace:*",
+    "@envoyos/protocol": "workspace:*",
+    "effect": "catalog:"
+  }
+}

@@ -9,7 +9,7 @@
     "build": "tsc -b",
     "typecheck": "effect-tsgo tsrs -b tsconfig.json",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm circular && pnpm test",
-    "circular": "node scripts/bin.ts circular",
+    "circular": "node --conditions=envoyos-source scripts/bin.ts circular",
     "format": "dprint fmt",
     "format:check": "dprint check",
     "lint": "oxlint --deny-warnings",
@@ -17,8 +17,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "prepare": "effect-tsgo patch && node -e \"if (require('node:fs').existsSync('.git')) require('node:child_process').execFileSync('lefthook', ['install'], {stdio:'inherit'})\"",
-    "dev": "node scripts/bin.ts dev",
-    "dev:stop": "node scripts/bin.ts dev stop"
+    "dev": "node --conditions=envoyos-source scripts/bin.ts dev",
+    "dev:stop": "node --conditions=envoyos-source scripts/bin.ts dev stop"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
@@ -34,7 +34,7 @@
     "lefthook": "2.3.2",
     "oxlint": "1.97.0",
     "typescript": "7.0.2",
-    "vite": "8.4.2",
+    "vite": "catalog:",
     "vitest": "5.1.2"
   },
   "packageManager": "pnpm@12.29.0",

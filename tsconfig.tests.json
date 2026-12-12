@@ -1,12 +1,35 @@
 {
   "extends": "./tsconfig.base.json",
-  "references": [{ "path": "./scripts" }],
-  "include": ["*.config.ts", "scripts/test/**/*.ts"],
+  "references": [
+    {
+      "path": "./scripts"
+    },
+    {
+      "path": "packages/protocol"
+    },
+    {
+      "path": "packages/api"
+    },
+    {
+      "path": "packages/client"
+    },
+    {
+      "path": "apps/server"
+    }
+  ],
+  "include": [
+    "*.config.ts",
+    "scripts/test/**/*.ts",
+    "apps/*/test/**/*.ts",
+    "packages/*/test/**/*.ts"
+  ],
   "compilerOptions": {
     "rootDir": ".",
     "rewriteRelativeImportExtensions": false,
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   }
 }

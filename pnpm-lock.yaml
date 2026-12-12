@@ -183,12 +183,18 @@ settings:
 
 catalogs:
   default:
+    '@effect/platform-node':
+      specifier: 4.2.1
+      version: 4.2.1
     '@types/node':
       specifier: 26.6.12
       version: 26.6.12
     effect:
       specifier: 4.2.1
       version: 4.2.1
+    vite:
+      specifier: 8.4.2
+      version: 8.4.2
 
 importers:
 
@@ -234,17 +240,74 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
       vite:
-        specifier: 8.4.2
+        specifier: 'catalog:'
         version: 8.4.2(@types/node@26.6.12)(jiti@2.7.0)
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
 
+  apps/server:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
+  fixtures/apps:
+    dependencies:
+      '@envoyos/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.2(@types/node@26.6.12)(jiti@2.7.0)
+
+  packages/api:
+    dependencies:
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
+  packages/client:
+    dependencies:
+      '@envoyos/api':
+        specifier: workspace:*
+        version: link:../api
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
+  packages/protocol:
+    dependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
   scripts:
     dependencies:
       '@effect/platform-node':
-        specifier: 4.2.1
+        specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../packages/protocol
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -254,6 +317,9 @@ importers:
       oxc-parser:
         specifier: 0.162.0
         version: 0.162.0
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.2(@types/node@26.6.12)(jiti@2.7.0)
 
 packages:
 

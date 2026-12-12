@@ -19,24 +19,24 @@ export const meta: PageMeta = {
 const options = Object.keys(marks) as Array<keyof typeof marks>
 
 export default function LogoPage() {
-  const [variant, select] = useState<keyof typeof marks>("Pulse")
+  const [variant, select] = useState<keyof typeof marks>("Relay")
   const svg =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path fill-rule=\"evenodd\" fill=\"currentColor\" d=\"" +
     marks[variant] + "\"/></svg>"
 
   return (
     <div className="grid gap-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
         {options.map((name) => (
           <button
             type="button"
             key={name}
             aria-pressed={name === variant}
             onClick={() => select(name)}
-            className="group grid justify-items-center gap-5 rounded-lg border border-hairline bg-bg-2 px-2 py-5 hover:bg-field aria-pressed:border-accent aria-pressed:bg-accent-50 focus-ring"
+            className="group grid justify-items-center gap-3 rounded-xl border border-hairline bg-bg px-1 py-4 transition-colors hover:duration-0 hover:bg-field aria-pressed:border-accent aria-pressed:bg-accent-50 focus-ring"
           >
-            <BrandMark variant={name} size={42} />
-            <span className="flex items-center gap-2 text-sm">
+            <BrandMark variant={name} size={36} />
+            <span className="flex items-center gap-1.5 text-xs">
               <span className="size-3 rounded-full border border-border-strong group-aria-pressed:border-4 group-aria-pressed:border-accent" />
               {name}
             </span>
@@ -45,9 +45,9 @@ export default function LogoPage() {
       </div>
       <div className="grid overflow-hidden rounded-xl border border-hairline sm:grid-cols-2">
         {["bg-[#f7f8f8] text-[#101113]", "bg-[#101113] text-[#f7f8f8]"].map((theme) => (
-          <div key={theme} className={"grid justify-items-center gap-10 py-12 " + theme}>
+          <div key={theme} className={"grid justify-items-center gap-7 py-8 " + theme}>
             <Lockup size="lg" variant={variant} />
-            <div className="flex items-center gap-5">
+            <div className="flex items-center gap-4">
               {[16, 20, 24, 32, 48].map((size) => <BrandMark variant={variant} size={size} key={size} />)}
             </div>
           </div>

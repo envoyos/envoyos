@@ -1,0 +1,21 @@
+{
+  "name": "@envoyos/identity",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": {
+      "envoyos-source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "@effect/sql-pg": "catalog:",
+    "@envoyos/database": "workspace:*",
+    "@simplewebauthn/server": "14.2.0",
+    "@types/node": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:"
+  }
+}

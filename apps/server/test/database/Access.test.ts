@@ -1,0 +1,129 @@
+import { assert, layer } from "@effect/vitest"
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { access, authorize } from "@envoyos/identity/access/index"
+import type { Actor } from "@envoyos/identity/Contract"
+import { Effect, Schema } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { Postgres } from "../setup/Postgres.ts"
+
+const owner = { id: randomUUID(), kind: "owner", fresh: true } as const
+const guest = { id: randomUUID(), kind: "guest", fresh: true } as const
+const call = (tx: Transaction, actor: Actor | undefined, now: number) => ({
+  tx,
+  actor,
+  now,
+  traceId: randomUUID(),
+  origin: "https://auth.envoyos.localhost",
+  apps: ["alpha", "beta"]
+})
+
+const command = (db: Database["Service"]) => (actor: Actor | undefined, op: string, input: unknown, now = 0) =>
+  db.transaction((tx) => Effect.gen(function*() {
+    return yield* access(call(tx, actor, now), op, input)
+  }))
+
+const paired = Schema.decodeUnknownEffect(
+  Schema.Struct({ id: Schema.String, code: Schema.String, poll: Schema.String })
+)
+const issued = Schema.decodeUnknownEffect(Schema.Struct({ token: Schema.String }))
+const invited = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String, invitation: Schema.String }))
+
+layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
+  it.effect("issues an approved token only once and narrows each request to its grant", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+
+    yield* Effect.gen(function*() {
+      const db = yield* Database
+      const run = command(db)
+      const resource = randomUUID()
+      const reader = { kind: "agent", label: "reader", app: "alpha", actions: ["read"], resource }
+      const pair = yield* run(undefined, "pair", reader).pipe(Effect.flatMap(paired))
+
+      assert.deepStrictEqual<unknown>(yield* run(undefined, "poll", pair), { id: pair.id, status: "pending" })
+      assert.strictEqual((yield* Effect.flip(run(guest, "approve", pair)))._tag, "Unauthorized")
+      yield* run(owner, "approve", pair)
+      const { token } = yield* run(undefined, "poll", pair).pipe(Effect.flatMap(issued))
+      assert.strictEqual((yield* Effect.flip(run(undefined, "poll", pair)))._tag, "Unauthorized")
+
+      const use = (key: string, app: string, action: string, id: string) =>
+        db.transaction((tx) => authorize(call(tx, undefined, 1), key, app, action, id))
+
+      assert.strictEqual(yield* use(token, "alpha", "read", resource), "agent/" + pair.id)
+      assert.strictEqual((yield* Effect.flip(use(token, "alpha", "read", randomUUID())))._tag, "Unauthorized")
+      assert.strictEqual((yield* Effect.flip(use(token, "beta", "read", resource)))._tag, "Unauthorized")
+      assert.strictEqual((yield* Effect.flip(use(token, "alpha", "create", resource)))._tag, "Unauthorized")
+
+      const rotated = yield* run(owner, "rotate", pair).pipe(Effect.flatMap(issued))
+      assert.strictEqual((yield* Effect.flip(use(token, "alpha", "read", resource)))._tag, "Unauthorized")
+      assert.strictEqual(yield* use(rotated.token, "alpha", "read", resource), "agent/" + pair.id)
+      yield* run(owner, "revoke", pair)
+      assert.strictEqual((yield* Effect.flip(use(rotated.token, "alpha", "read", resource)))._tag, "Unauthorized")
+
+      const late = yield* run(undefined, "pair", reader)
+      assert.strictEqual((yield* Effect.flip(run(owner, "approve", late, 600_000)))._tag, "Unauthorized")
+    }).pipe(Effect.provide(runtime))
+  }))
+
+  it.effect("serializes claims and limits the guest to independently confirmed demo grants", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const run = command(db)
+        const invitation = { label: "Tester", days: 7, redeemHours: 12 }
+        const alpha = yield* run(owner, "invite", { ...invitation, app: "alpha", role: "tester" }).pipe(
+          Effect.flatMap(invited)
+        )
+
+        const claim = Effect.result(run(guest, "claim", alpha))
+        const race = yield* Effect.all([claim, claim], { concurrency: 2 })
+        assert.sameMembers(race.map((r) => r._tag), ["Success", "Failure"])
+        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "alpha" })))._tag, "Unauthorized")
+        yield* run(owner, "confirm", alpha)
+        assert.strictEqual(
+          (yield* Effect.flip(run(guest, "demo", { app: "alpha", resource: randomUUID() })))._tag,
+          "Unauthorized"
+        )
+        assert.strictEqual(
+          (yield* Effect.flip(
+            db.transaction((tx) => authorize(call(tx, guest, 0), undefined, "alpha", "read", randomUUID()))
+          ))._tag,
+          "Unauthorized"
+        )
+        yield* run(guest, "demo", { app: "alpha", message: "private note" })
+
+        const beta = yield* run(owner, "invite", { ...invitation, app: "beta", role: "reader" }).pipe(
+          Effect.flatMap(invited)
+        )
+        yield* run(guest, "claim", beta)
+        yield* run(owner, "confirm", beta)
+        const seed = [{ id: "example", message: "Sample note" }]
+        assert.deepStrictEqual(yield* run(guest, "demo", { app: "beta" }), {
+          environment: "demo",
+          role: "reader",
+          app: "beta",
+          items: seed
+        })
+        assert.strictEqual(
+          (yield* Effect.flip(run(guest, "demo", { app: "beta", message: "no write" })))._tag,
+          "Unauthorized"
+        )
+
+        yield* run(owner, "reset", alpha)
+        assert.deepStrictEqual(yield* run(guest, "demo", { app: "alpha" }), {
+          environment: "demo",
+          role: "tester",
+          app: "alpha",
+          items: seed
+        })
+        yield* run(owner, "cancel", alpha)
+        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "alpha" })))._tag, "Unauthorized")
+        yield* run(guest, "demo", { app: "beta" })
+        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "beta" }, 604_800_000)))._tag, "Unauthorized")
+        yield* run(owner, "disable", { guestId: guest.id })
+        assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "beta" })))._tag, "Unauthorized")
+      }).pipe(Effect.provide(runtime))
+    }))
+})

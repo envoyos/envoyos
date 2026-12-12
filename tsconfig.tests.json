@@ -18,6 +18,12 @@
     },
     {
       "path": "apps/server"
+    },
+    {
+      "path": "core/identity"
+    },
+    {
+      "path": "core/sharing"
     }
   ],
   "include": [

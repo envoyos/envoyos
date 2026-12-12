@@ -1,0 +1,51 @@
+import { core } from "@envoyos/database/schema/Idempotency"
+import { bigint, boolean, index, text, uuid } from "drizzle-orm/pg-core"
+
+const deadline = () => bigint("expires_at", { mode: "number" }).notNull()
+
+export const families = core.table("session_families", {
+  id: uuid().primaryKey().defaultRandom(),
+  digest: text().unique().notNull(),
+  subject: uuid().notNull(),
+  kind: text({ enum: ["owner", "guest"] }).notNull(),
+  verified: bigint({ mode: "number" }).notNull(),
+  expires: deadline()
+})
+
+export const sessions = core.table("app_sessions", {
+  digest: text().primaryKey(),
+  family: uuid().notNull().references(() => families.id, { onDelete: "cascade" }),
+  host: text().notNull(),
+  app: text().notNull()
+}, (t) => [index("session_family").on(t.family)])
+
+export const flows = core.table("authorization_codes", {
+  state: text().primaryKey(),
+  app: text().notNull(),
+  seed: text().notNull(),
+  callback: text().notNull(),
+  challenge: text().notNull(),
+  code: text(),
+  family: uuid().references(() => families.id, { onDelete: "cascade" }),
+  expires: deadline()
+})
+
+export const events = core.table("identity_audit", {
+  id: uuid().primaryKey().defaultRandom(),
+  actor: text().notNull(),
+  action: text().notNull(),
+  target: text().notNull(),
+  decision: text().notNull(),
+  at: bigint({ mode: "number" }).notNull(),
+  trace: text().notNull()
+})
+
+export const vault = core.table("credentials", {
+  id: uuid().primaryKey(),
+  owner: uuid().notNull(),
+  service: text().notNull(),
+  purpose: text().notNull(),
+  version: text().notNull(),
+  suspended: boolean().default(false).notNull(),
+  ciphertext: text().notNull()
+})

@@ -1,0 +1,206 @@
+import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm"
+import { Effect, Schema } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { audit, type Call, denied, digest, secret } from "../Contract.ts"
+import { demoItems, guests, invitations } from "./Schema.ts"
+
+const Invite = Schema.Struct({
+  label: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(100)),
+  app: Schema.NonEmptyString,
+  role: Schema.Literals(["reader", "tester"]),
+  days: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 30 })),
+  redeemHours: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 168 }))
+})
+
+const Claim = Schema.Struct({ invitation: Schema.NonEmptyString.check(Schema.isMaxLength(128)) })
+const Id = Schema.Struct({ id: Schema.String.check(Schema.isUUID()) })
+const Disable = Schema.Struct({ guestId: Schema.String.check(Schema.isUUID()) })
+const Demo = Schema.Struct({
+  app: Schema.NonEmptyString,
+  message: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(256)))
+})
+
+const demoRegistered = (call: Call, app: string) => (app === "alpha" || app === "beta") && call.apps.includes(app)
+
+const redeemable = (call: Call, invitationDigest: string) =>
+  and(
+    eq(invitations.digest, invitationDigest),
+    isNull(invitations.guestId),
+    eq(invitations.revoked, false),
+    gt(invitations.redeemUntil, call.now),
+    gt(invitations.expires, call.now)
+  )
+
+/** @stability unstable */
+export const invitationValid = Effect.fnUntraced(function*(call: Call, invitationDigest: string) {
+  const [invite] = yield* call.tx.select({ app: invitations.app }).from(invitations)
+    .where(redeemable(call, invitationDigest))
+
+  return !!invite && demoRegistered(call, invite.app)
+})
+
+/** @stability unstable */
+export const guestActive = Effect.fnUntraced(function*(call: Call, id: string) {
+  const [guest] = yield* call.tx.select().from(guests)
+    .where(and(eq(guests.id, id), eq(guests.disabled, false))).for("share")
+
+  return guest !== undefined
+})
+
+/** @stability unstable */
+export const claimInvitation = Effect.fnUntraced(function*(call: Call, invitationDigest: string, guestId: string) {
+  if (call.actor && (call.actor.kind !== "guest" || call.actor.id !== guestId)) return yield* denied
+  if (!(yield* invitationValid(call, invitationDigest))) return yield* denied
+
+  yield* call.tx.insert(guests).values({ id: guestId }).onConflictDoNothing()
+  if (!(yield* guestActive(call, guestId))) return yield* denied
+
+  const [claim] = yield* call.tx.update(invitations).set({ guestId, digest: null })
+    .where(redeemable(call, invitationDigest)).returning({ id: invitations.id })
+  if (!claim) return yield* denied
+
+  yield* audit(call, "invitation.claim", claim.id)
+  return claim
+})
+
+const eligible = (call: Call, id: string, app: string) =>
+  and(
+    eq(invitations.app, app),
+    eq(invitations.guestId, id),
+    eq(invitations.confirmed, true),
+    eq(invitations.revoked, false),
+    gt(invitations.expires, call.now)
+  )
+
+/** @stability unstable */
+export const demoAllowed = Effect.fnUntraced(function*(call: Call, id: string, app: string) {
+  if (!demoRegistered(call, app) || !(yield* guestActive(call, id))) return false
+
+  const [grant] = yield* call.tx.select({ id: invitations.id }).from(invitations)
+    .where(eligible(call, id, app)).limit(1).for("share")
+
+  return grant !== undefined
+})
+
+const demo = Effect.fnUntraced(function*(call: Call, body: unknown) {
+  const input = yield* Schema.decodeUnknownEffect(Demo, { onExcessProperty: "error" })(body).pipe(
+    Effect.catch(() => denied)
+  )
+  if (call.actor?.kind !== "guest" || !demoRegistered(call, input.app)) return yield* denied
+  if (!(yield* guestActive(call, call.actor.id))) return yield* denied
+
+  const [grant] = yield* call.tx.select().from(invitations).where(eligible(call, call.actor.id, input.app))
+    .orderBy(desc(invitations.expires), invitations.id).limit(1).for("update")
+  if (!grant) return yield* denied
+
+  const items = yield* call.tx.select({ id: demoItems.id, message: demoItems.message }).from(demoItems)
+    .where(eq(demoItems.grant, grant.id)).orderBy(demoItems.id)
+
+  if (input.message !== undefined) {
+    if (grant.role !== "tester" || items.length >= 10) return yield* denied
+
+    const item = { id: randomUUID(), message: input.message }
+    yield* call.tx.insert(demoItems).values({ ...item, grant: grant.id })
+    items.push(item)
+  }
+
+  return {
+    environment: "demo",
+    app: input.app,
+    role: grant.role,
+    items: [{ id: "example", message: "Sample note" }, ...items]
+  }
+})
+
+const invite = Effect.fnUntraced(function*(call: Call, owner: string, input: unknown) {
+  if (!Schema.is(Invite)(input) || !demoRegistered(call, input.app)) return yield* denied
+
+  const id = randomUUID()
+  const invitation = secret()
+  const expires = call.now + input.days * 86_400_000
+  const redeemUntil = Math.min(expires, call.now + input.redeemHours * 3_600_000)
+
+  yield* call.tx.insert(invitations).values({
+    id,
+    owner,
+    label: input.label,
+    app: input.app,
+    role: input.role,
+    digest: digest(invitation),
+    redeemUntil,
+    expires
+  })
+  yield* audit(call, "invitation.create", id)
+
+  return { id, invitation, redeemUntil, expires }
+})
+
+/** @stability unstable */
+export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: string, input: unknown) {
+  if (op === "demo") return yield* demo(call, input)
+  if (op === "claim") {
+    if (call.actor?.kind !== "guest" || !Schema.is(Claim)(input)) return yield* denied
+    return yield* claimInvitation(call, digest(input.invitation), call.actor.id)
+  }
+  if (call.actor?.kind !== "owner") return yield* denied
+
+  const owned = eq(invitations.owner, call.actor.id)
+  if (op === "invitations") {
+    return {
+      invitations: yield* call.tx.select({
+        id: invitations.id,
+        app: invitations.app,
+        role: invitations.role,
+        label: invitations.label,
+        guestId: invitations.guestId,
+        confirmed: invitations.confirmed,
+        revoked: invitations.revoked,
+        redeemUntil: invitations.redeemUntil,
+        expires: invitations.expires
+      }).from(invitations).where(owned).orderBy(desc(invitations.expires))
+    }
+  }
+  if (!call.actor.fresh) return yield* denied
+  if (op === "invite") return yield* invite(call, call.actor.id, input)
+
+  if (op === "disable") {
+    if (!Schema.is(Disable)(input)) return yield* denied
+    const [guest] = yield* call.tx.update(guests).set({ disabled: true }).where(eq(guests.id, input.guestId)).returning(
+      { id: guests.id }
+    )
+    if (!guest) return yield* denied
+
+    yield* call.tx.update(invitations).set({ revoked: true }).where(eq(invitations.guestId, input.guestId))
+    yield* audit(call, "guest.disable", guest.id)
+    return guest
+  }
+
+  if (!Schema.is(Id)(input)) return yield* denied
+  const match = and(owned, eq(invitations.id, input.id))
+
+  if (op === "reset") {
+    const [grant] = yield* call.tx.select({ id: invitations.id }).from(invitations).where(match).for("update")
+    if (!grant) return yield* denied
+
+    yield* call.tx.delete(demoItems).where(eq(demoItems.grant, grant.id))
+    yield* audit(call, "demo.reset", grant.id)
+    return grant
+  }
+  if (op !== "confirm" && op !== "cancel") return yield* denied
+
+  const unconfirmed = and(
+    isNotNull(invitations.guestId),
+    eq(invitations.confirmed, false),
+    gt(invitations.expires, call.now)
+  )
+  const [grant] = yield* call.tx.update(invitations).set(
+    op === "confirm" ? { confirmed: true } : { revoked: true, digest: null }
+  )
+    .where(and(match, eq(invitations.revoked, false), op === "confirm" ? unconfirmed : undefined))
+    .returning({ id: invitations.id })
+  if (!grant) return yield* denied
+
+  yield* audit(call, "invitation." + op, grant.id)
+  return grant
+})

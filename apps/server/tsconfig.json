@@ -17,6 +17,12 @@
     },
     {
       "path": "../../packages/protocol"
+    },
+    {
+      "path": "../../core/identity"
+    },
+    {
+      "path": "../../core/sharing"
     }
   ],
   "compilerOptions": {

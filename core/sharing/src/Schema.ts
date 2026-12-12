@@ -1,0 +1,32 @@
+import { core } from "@envoyos/database/schema/Idempotency"
+import { bigint, index, integer, text, uuid } from "drizzle-orm/pg-core"
+
+export const shares = core.table("shares", {
+  id: uuid().primaryKey(),
+  app: text().notNull(),
+  resourceId: uuid("resource_id").notNull(),
+  version: text().notNull(),
+  audience: text({ enum: ["guest", "link", "public"] }).notNull(),
+  guestId: text("guest_id"),
+  actions: text({ enum: ["preview", "download", "upload"] }).array().notNull(),
+  tokenDigest: text("token_digest"),
+  passwordHash: text("password_hash"),
+  failures: integer().default(0).notNull(),
+  retryAt: bigint("retry_at", { mode: "number" }).default(0).notNull(),
+  limit: integer(),
+  uses: integer().default(0).notNull(),
+  expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+  revokedAt: bigint("revoked_at", { mode: "number" })
+})
+
+export const shareSessions = core.table("share_sessions", {
+  digest: text().primaryKey(),
+  shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }),
+  expiresAt: bigint("expires_at", { mode: "number" }).notNull()
+}, (row) => [index("share_sessions_expiry").on(row.expiresAt)])
+
+export const shareUploads = core.table("share_uploads", {
+  id: uuid().primaryKey(),
+  shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }),
+  content: text().notNull()
+}, (row) => [index("share_uploads_reference").on(row.shareId)])

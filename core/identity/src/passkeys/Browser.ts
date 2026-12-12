@@ -1,0 +1,167 @@
+import { Effect, Schema } from "effect"
+
+const field = document.querySelector<HTMLInputElement>("#secret")!
+const status = document.querySelector<HTMLElement>("#status")!
+const codes = document.querySelector<HTMLElement>("#codes")!
+const backup = document.querySelector<HTMLElement>("#backup")!
+const pairing = document.querySelector<HTMLInputElement>("#pairing")!
+const details = document.querySelector<HTMLElement>("#request")!
+const approve = document.querySelector<HTMLButtonElement>("#approve")!
+const buttons = document.querySelectorAll("button")
+const state = new URLSearchParams(location.search).get("continue")
+
+const challenge = Schema.Struct({ challenge: Schema.String, options: Schema.Unknown })
+const enrollment = Schema.Struct({
+  id: Schema.optionalKey(Schema.String),
+  codes: Schema.optionalKey(Schema.Array(Schema.String))
+})
+const requested = Schema.Struct({
+  app: Schema.String,
+  actions: Schema.Array(Schema.String),
+  resource: Schema.NullOr(Schema.String),
+  label: Schema.String,
+  kind: Schema.String
+})
+
+function clear() {
+  field.value = ""
+  codes.textContent = ""
+  backup.hidden = true
+  pairing.value = ""
+  details.textContent = ""
+  approve.hidden = true
+  approve.onclick = null
+}
+
+function resume() {
+  clear()
+  if (state) location.replace("/authorize?state=" + encodeURIComponent(state))
+}
+
+const post = Effect.fnUntraced(function*(op: string, body: unknown) {
+  const response = yield* Effect.tryPromise((signal) =>
+    fetch("/identity/" + op, {
+      signal,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    })
+  )
+
+  if (!response.ok) return yield* Effect.fail("Access denied")
+  const result: unknown = yield* Effect.tryPromise(() => response.json())
+  return result
+})
+
+const authenticate = Effect.fnUntraced(function*(mode: string) {
+  const secret = field.value.trim()
+  clear()
+
+  const start = yield* post("begin", { mode, secret }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(challenge)))
+  const credential = yield* Effect.tryPromise((signal) =>
+    mode === "login"
+      ? navigator.credentials.get({
+        signal,
+        publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(
+          start.options as PublicKeyCredentialRequestOptionsJSON
+        )
+      })
+      : navigator.credentials.create({
+        signal,
+        publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(
+          start.options as PublicKeyCredentialCreationOptionsJSON
+        )
+      })
+  )
+
+  if (!(credential instanceof PublicKeyCredential)) return yield* Effect.fail("Passkey required")
+  return yield* post("finish", { challenge: start.challenge, credential: credential.toJSON() })
+})
+
+const access = Effect.fnUntraced(function*(mode: string) {
+  const result = yield* (mode === "codes" ? post("codes", {}) : authenticate(mode)).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(enrollment))
+  )
+
+  status.textContent = mode === "guest" ?
+    "Waiting for owner approval. Confirm your guest ID with the owner: " + result.id :
+    mode === "codes"
+    ? "Recovery codes replaced."
+    : "Signed in."
+
+  if (result.codes) {
+    codes.textContent = result.codes.join("\n")
+    backup.hidden = false
+  } else if (mode !== "guest") {
+    resume()
+  }
+})
+
+function run(task: Effect.Effect<void, unknown>) {
+  status.textContent = "Verifying…"
+  buttons.forEach((item) => {
+    item.disabled = true
+  })
+
+  Effect.runFork(task.pipe(
+    Effect.catch(() => Effect.sync(() => {
+      status.textContent = "Unable to verify access. Check your credentials and try again."
+    })),
+    Effect.ensuring(Effect.sync(() =>
+      buttons.forEach((item) => {
+        item.disabled = false
+      })
+    ))
+  ))
+}
+
+const inspect = Effect.gen(function*() {
+  const code = pairing.value.trim().toUpperCase()
+  clear()
+
+  const request = yield* post("inspect", { code }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(requested)))
+  details.textContent = [
+    "Code: " + code,
+    "Name: " + request.label,
+    "Type: " + request.kind,
+    "Application: " + request.app,
+    "Actions: " + request.actions.join(", "),
+    "Resource: " + (request.resource ?? "All permitted resources")
+  ].join("\n")
+  status.textContent = "Approve only if you requested this pairing."
+  approve.hidden = false
+  approve.onclick = () => run(Effect.gen(function*() {
+    yield* post("approve", { code })
+    clear()
+    status.textContent = "Device approved."
+  }))
+})
+
+const claim = Effect.gen(function*() {
+  const invitation = field.value.trim()
+  clear()
+
+  yield* post("claim", { invitation })
+  status.textContent = "Waiting for owner approval."
+})
+
+const logout = Effect.gen(function*() {
+  clear()
+  yield* post("logout", {})
+  status.textContent = "Signed out."
+})
+
+window.addEventListener("pagehide", clear)
+document.querySelector<HTMLButtonElement>("#continue")!.onclick = resume
+document.querySelector<HTMLButtonElement>("#inspect")!.onclick = () => run(inspect)
+document.querySelector<HTMLButtonElement>("#claim")!.onclick = () => run(claim)
+document.querySelector<HTMLButtonElement>("#logout")!.onclick = () => run(logout)
+
+for (const button of document.querySelectorAll<HTMLButtonElement>("#passkeys button[data-mode]")) {
+  button.onclick = () => {
+    const mode = button.dataset.mode
+    if (!mode || (mode === "codes" && !confirm("Invalidate all existing recovery codes?"))) return
+
+    run(access(mode))
+  }
+}

@@ -1,0 +1,74 @@
+import { assert, layer } from "@effect/vitest"
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { events, vault } from "@envoyos/identity/Schema"
+import { eq } from "drizzle-orm"
+import { ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect"
+import { randomBytes, randomUUID } from "node:crypto"
+
+import { Postgres } from "../setup/Postgres.ts"
+
+const ring = (current: string, keys: Record<string, string>) => Credentials.layer.pipe(Layer.provide([
+  ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_VAULT_FILE: "test" })),
+  FileSystem.layerNoop({ readFileString: () => Effect.succeed(JSON.stringify({ current, keys })) })
+]))
+
+layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
+  it.effect("resumes rotation after a restart and rejects ciphertext moved to another record", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
+      const call = (tx: Transaction) => ({
+        tx,
+        actor,
+        apps: [],
+        now: 0,
+        origin: "https://auth.envoyos.localhost",
+        traceId: randomUUID()
+      })
+      const marker = randomUUID()
+      const a = randomBytes(32).toString("hex")
+      const b = randomBytes(32).toString("hex")
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const store = Effect.gen(function*() {
+          const service = yield* Credentials
+          return yield* db.transaction((tx) =>
+            service.store(call(tx), "integrations", "fixture", Redacted.make(marker))
+          )
+        })
+        const ids = yield* Effect.all([store, store]).pipe(Effect.provide(ring("a", { a })))
+        const rotate = Effect.gen(function*() {
+          const service = yield* Credentials
+          return yield* db.transaction((tx) => service.rotate(call(tx)))
+        }).pipe(Effect.provide(ring("b", { a, b })))
+        const read = Effect.gen(function*() {
+          const service = yield* Credentials
+          for (const id of ids) {
+            const matches = yield* db.transaction((tx) =>
+              service.use(
+                call(tx),
+                id,
+                "integrations",
+                "fixture",
+                (key) => Effect.succeed(Redacted.value(key) === marker)
+              )
+            )
+            assert.isTrue(matches)
+          }
+        })
+
+        assert.isFalse((yield* rotate).complete)
+        yield* read.pipe(Effect.provide(ring("b", { a, b })))
+        assert.isFalse((yield* rotate).complete)
+        assert.isTrue((yield* rotate).complete)
+        yield* read.pipe(Effect.provide(ring("b", { b })))
+
+        const rows = yield* db.select().from(vault)
+        assert.notInclude(JSON.stringify([rows, yield* db.select().from(events)]), marker)
+        yield* db.update(vault).set({ ciphertext: rows[0].ciphertext }).where(eq(vault.id, rows[1].id))
+        assert.strictEqual((yield* Effect.flip(read.pipe(Effect.provide(ring("b", { b })))))._tag, "VaultError")
+      }).pipe(Effect.provide(runtime))
+    }))
+})

@@ -6,7 +6,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && node scripts/identity/Build.ts",
     "typecheck": "effect-tsgo tsrs -b tsconfig.json",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm circular && pnpm test",
     "circular": "node --conditions=envoyos-source scripts/bin.ts circular",
@@ -26,7 +26,8 @@
     "start": "node apps/server/dist/main.js",
     "build:fixtures": "node --conditions=envoyos-source scripts/bin.ts build-fixtures",
     "test:browser": "pnpm --filter @envoyos/e2e test:browser",
-    "db:generate": "drizzle-kit generate",
+    "identity:bootstrap": "node --conditions=envoyos-source scripts/bin.ts bootstrap",
+    "db:generate": "NODE_OPTIONS=--conditions=envoyos-source drizzle-kit generate",
     "db:generate:fixtures": "drizzle-kit generate --config drizzle.fixtures.config.ts",
     "db:migrate": "node --conditions=envoyos-source scripts/bin.ts database migrate",
     "db:status": "node --conditions=envoyos-source scripts/bin.ts database status",

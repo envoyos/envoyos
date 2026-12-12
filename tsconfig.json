@@ -27,6 +27,12 @@
     },
     {
       "path": "./apps/e2e"
+    },
+    {
+      "path": "core/identity"
+    },
+    {
+      "path": "core/sharing"
     }
   ]
 }

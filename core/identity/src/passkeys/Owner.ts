@@ -1,0 +1,48 @@
+import { Database } from "@envoyos/database/Database"
+import { eq, isNotNull } from "drizzle-orm"
+import { Clock, Effect, Redacted } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { audit, type Call, denied, digest, secret } from "../Contract.ts"
+import { credentials, owner, recoveryCodes } from "./Schema.ts"
+
+/** @stability unstable */
+export const issueBootstrap = Effect.gen(function*() {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+  const token = Redacted.make(secret())
+  const bootstrap = digest(Redacted.value(token))
+  const expiresAt = now + 15 * 60_000
+
+  const [issued] = yield* db.insert(owner).values({ id: randomUUID(), bootstrap, expiresAt }).onConflictDoUpdate({
+    target: owner.singleton,
+    set: { bootstrap, expiresAt },
+    setWhere: isNotNull(owner.bootstrap)
+  }).returning({ id: owner.id })
+
+  if (!issued) return yield* denied
+  return token
+})
+
+/** @stability unstable */
+export const replaceCodes = Effect.fnUntraced(function*(call: Call, ownerId: string) {
+  const codes = Array.from({ length: 8 }, () => secret())
+
+  yield* call.tx.delete(recoveryCodes)
+  yield* call.tx.insert(recoveryCodes).values(codes.map((code) => ({ digest: digest(code) })))
+  yield* audit(call, "recovery.codes", ownerId)
+
+  return codes
+})
+
+/** @stability unstable */
+export const checkRecoveryCode = Effect.fnUntraced(function*(call: Call, proof: string) {
+  const [valid] = yield* call.tx.select().from(recoveryCodes).where(eq(recoveryCodes.digest, proof))
+  if (!valid) return yield* denied
+})
+
+/** @stability unstable */
+export const resetOwner = Effect.fnUntraced(function*(call: Call, ownerId: string, proof: string) {
+  yield* checkRecoveryCode(call, proof)
+  yield* call.tx.delete(credentials).where(eq(credentials.subject, ownerId))
+})

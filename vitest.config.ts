@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
 
 const project = (name: string, include: Array<string>) => ({
@@ -5,7 +6,13 @@ const project = (name: string, include: Array<string>) => ({
   test: { name, include }
 })
 export default defineConfig({
-  resolve: { conditions: ["envoyos-source", "node", "development"] },
+  resolve: {
+    alias: [{
+      find: /^@envoyos\/(database|identity|sharing)\/(.+)$/,
+      replacement: fileURLToPath(new URL("./core/$1/src/$2.ts", import.meta.url))
+    }],
+    conditions: ["envoyos-source", "node", "development"]
+  },
   test: {
     exclude: ["**/{node_modules,dist,research,coverage}/**", "**/test/{fixtures,setup}/**"],
     projects: [

@@ -8,7 +8,9 @@
     "@effect/sql-pg": "catalog:",
     "@envoyos/api": "workspace:*",
     "@envoyos/database": "workspace:*",
+    "@envoyos/identity": "workspace:*",
     "@envoyos/protocol": "workspace:*",
+    "@envoyos/sharing": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"

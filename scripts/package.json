@@ -6,6 +6,7 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@envoyos/database": "workspace:*",
+    "@envoyos/identity": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:",

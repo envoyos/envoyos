@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { uuid as identifier } from "@envoyos/api/Contract"
+import { uuid } from "@envoyos/api/Contract"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
@@ -13,11 +13,11 @@ import { familyCookie } from "@envoyos/identity/Sessions"
 import { shares, shareUploads } from "@envoyos/sharing/Schema"
 import { and, desc, eq, gt } from "drizzle-orm"
 import { Effect, Schema } from "effect"
-import { HttpServerResponse as Response } from "effect/http"
+import { HttpServerResponse } from "effect/http"
 
 import { cookie } from "./BrowserSession.ts"
 
-const target = Schema.Struct({ id: identifier })
+const target = Schema.Struct({ id: uuid })
 const credential = Schema.Struct({ id: Schema.NonEmptyString })
 
 /**
@@ -34,13 +34,13 @@ export const administration = Effect.fnUntraced(
     if (op === "logout") {
       yield* tx.delete(families).where(eq(families.id, session))
       yield* audit(call, op, session)
-      return Response.jsonUnsafe({ ok: true }).pipe(cookie(familyCookie, "", "0 seconds"))
+      return HttpServerResponse.jsonUnsafe({ ok: true }).pipe(cookie(familyCookie, "", "0 seconds"))
     }
     if (actor.kind !== "owner") return yield* denied
 
     switch (op) {
       case "sessions":
-        return Response.jsonUnsafe(
+        return HttpServerResponse.jsonUnsafe(
           yield* tx.select({
             id: families.id,
             subject: families.subject,
@@ -49,13 +49,13 @@ export const administration = Effect.fnUntraced(
           }).from(families).where(gt(families.expires, call.now))
         )
       case "audit":
-        return Response.jsonUnsafe(yield* tx.select().from(events).orderBy(desc(events.at)).limit(100))
+        return HttpServerResponse.jsonUnsafe(yield* tx.select().from(events).orderBy(desc(events.at)).limit(100))
       case "passkeys":
-        return Response.jsonUnsafe(
+        return HttpServerResponse.jsonUnsafe(
           yield* tx.select({ id: credentials.id }).from(credentials).where(eq(credentials.subject, actor.id))
         )
       case "vault":
-        return Response.jsonUnsafe(
+        return HttpServerResponse.jsonUnsafe(
           yield* tx.select({
             id: vault.id,
             service: vault.service,
@@ -65,7 +65,7 @@ export const administration = Effect.fnUntraced(
           }).from(vault).where(eq(vault.owner, actor.id))
         )
       case "shares":
-        return Response.jsonUnsafe(
+        return HttpServerResponse.jsonUnsafe(
           yield* tx.select({
             id: shares.id,
             app: shares.app,
@@ -84,7 +84,9 @@ export const administration = Effect.fnUntraced(
         )
       case "uploads":
         if (!Schema.is(target)(input)) return yield* denied
-        return Response.jsonUnsafe(yield* tx.select().from(shareUploads).where(eq(shareUploads.shareId, input.id)))
+        return HttpServerResponse.jsonUnsafe(
+          yield* tx.select().from(shareUploads).where(eq(shareUploads.shareId, input.id))
+        )
     }
     if (!actor.fresh) return yield* denied
     if (op === "passkey-remove") {
@@ -97,18 +99,18 @@ export const administration = Effect.fnUntraced(
       yield* tx.delete(credentials).where(eq(credentials.id, input.id))
       yield* tx.delete(families).where(eq(families.subject, actor.id))
       yield* audit(call, op, actor.id)
-      return Response.jsonUnsafe({ ok: true }).pipe(cookie(familyCookie, "", "0 seconds"))
+      return HttpServerResponse.jsonUnsafe({ ok: true }).pipe(cookie(familyCookie, "", "0 seconds"))
     }
     if (op === "vault-rotate") {
       const service = yield* Credentials.pipe(Effect.provide(Credentials.layer))
-      return Response.jsonUnsafe(yield* service.rotate(call))
+      return HttpServerResponse.jsonUnsafe(yield* service.rotate(call))
     }
 
     if (!Schema.is(target)(input)) return yield* denied
     if (op === "terminate") {
       yield* tx.delete(families).where(eq(families.id, input.id))
       yield* audit(call, op, input.id)
-      const response = Response.jsonUnsafe({ ok: true })
+      const response = HttpServerResponse.jsonUnsafe({ ok: true })
       return session === input.id ? response.pipe(cookie(familyCookie, "", "0 seconds")) : response
     }
     if (op !== "vault-resume") return yield* denied
@@ -117,6 +119,6 @@ export const administration = Effect.fnUntraced(
     ).returning({ id: vault.id })
     if (!row) return yield* denied
     yield* audit(call, "credential.resume", row.id)
-    return Response.jsonUnsafe(row)
+    return HttpServerResponse.jsonUnsafe(row)
   }
 )

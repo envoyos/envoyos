@@ -6,7 +6,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { signedLink as signed, uploadAttempt as attempt } from "@envoyos/api/Transfers"
+import { signedLink, uploadAttempt } from "@envoyos/api/Transfers"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import * as Effect from "effect/Effect"
@@ -164,8 +164,8 @@ export const upload = Effect.fnUntraced(function*(file: File, options: UploadOpt
   const saved = yield* checkpoint(options, (key) => localStorage.getItem(key))
 
   const session = yield* (saved
-    ? command(options, attempt, "/" + encodeURIComponent(saved))
-    : command(options, attempt, "", {
+    ? command(options, uploadAttempt, "/" + encodeURIComponent(saved))
+    : command(options, uploadAttempt, "", {
       ...destination,
       key: crypto.randomUUID(),
       name: file.name,
@@ -208,7 +208,7 @@ export const upload = Effect.fnUntraced(function*(file: File, options: UploadOpt
 
   const send = Effect.fnUntraced(function*(number: number) {
     const body = file.slice((number - 1) * partSize, number * partSize)
-    const { url } = yield* command(options, signed, path + "/sign", { number })
+    const { url } = yield* command(options, signedLink, path + "/sign", { number })
     yield* request(url, { method: "PUT", credentials: "omit", body }).pipe(
       Effect.timeout("5 minutes"),
       Effect.catchTag("TimeoutError", () => Effect.fail(new UploadError({ reason: "network" })))

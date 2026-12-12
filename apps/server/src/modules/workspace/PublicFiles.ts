@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { uuid as identifier } from "@envoyos/api/Contract"
+import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { digest } from "@envoyos/identity/Contract"
 import type { Provider } from "@envoyos/search/Providers"
@@ -62,7 +62,7 @@ export function publicFiles(app: string): Provider {
     route: "/" + app + "/share",
     enumerate: rows,
     resolve: Effect.fnUntraced(function*(viewer, id) {
-      if (viewer.audience !== "public" || !Schema.is(identifier)(id)) return
+      if (viewer.audience !== "public" || !Schema.is(uuid)(id)) return
       const [row] = yield* rows(undefined, 1, id)
       return row
     })

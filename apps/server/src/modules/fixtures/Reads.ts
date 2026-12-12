@@ -4,20 +4,20 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { uuid as identifier } from "@envoyos/api/Contract"
+import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { access } from "@envoyos/identity/access/index"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import { eq } from "drizzle-orm"
 import { Effect, Layer, Schedule, Schema, Stream } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse as Response } from "effect/http"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import { appSession, context } from "../identity/BrowserSession.ts"
 import { authority } from "./Authority.ts"
 import { alphaItems, betaItems } from "./Schema.ts"
 
-const uuid = Schema.is(identifier)
-const reject = Response.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })
+const isUuid = Schema.is(uuid)
+const reject = HttpServerResponse.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })
 
 /**
  * Resolves a record or demo operation in the current application.
@@ -45,7 +45,7 @@ export const fixtureRead = (app: string) => {
         return yield* access({ ...call, actor }, "demo", { ...input, app })
       }
 
-      if (!uuid(id)) return yield* denied
+      if (!isUuid(id)) return yield* denied
       yield* authority(tx, request, app, "read", id)
       const [row] = yield* tx.select({ id: table.id, message: table.message }).from(table).where(eq(table.id, id)).for(
         "share"
@@ -56,14 +56,14 @@ export const fixtureRead = (app: string) => {
 
     const result = yield* load
     if (!result) return reject
-    if (stream !== "stream" && id !== "stream") return Response.jsonUnsafe(result)
+    if (stream !== "stream" && id !== "stream") return HttpServerResponse.jsonUnsafe(result)
 
     const updates = Stream.fromEffectSchedule(load, Schedule.spaced("1 second")).pipe(
       Stream.takeWhile((value) => value !== undefined),
       Stream.map((value) => "data: " + JSON.stringify(value) + "\n\n"),
       Stream.encodeText
     )
-    return Response.stream(updates, { headers: { "content-type": "text/event-stream" } })
+    return HttpServerResponse.stream(updates, { headers: { "content-type": "text/event-stream" } })
   })
 }
 

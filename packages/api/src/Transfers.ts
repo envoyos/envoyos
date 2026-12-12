@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Schema as S } from "effect"
+import { Schema } from "effect"
 import { uuid } from "./Contract.ts"
 
 /**
@@ -14,15 +14,15 @@ import { uuid } from "./Contract.ts"
  * @category schemas
  * @since 0.0.1
  */
-export const uploadAttempt = S.Struct({
+export const uploadAttempt = Schema.Struct({
   id: uuid,
   objectId: uuid,
-  bytes: S.Int,
-  sha256: S.String,
-  partSize: S.Int.check(S.isGreaterThan(0)),
-  received: S.Array(S.Int),
-  expiresAt: S.Int,
-  state: S.String
+  bytes: Schema.Int,
+  sha256: Schema.String,
+  partSize: Schema.Int.check(Schema.isGreaterThan(0)),
+  received: Schema.Array(Schema.Int),
+  expiresAt: Schema.Int,
+  state: Schema.String
 })
 
 /**
@@ -32,4 +32,4 @@ export const uploadAttempt = S.Struct({
  * @category schemas
  * @since 0.0.1
  */
-export const signedLink = S.Struct({ url: S.String })
+export const signedLink = Schema.Struct({ url: Schema.String })

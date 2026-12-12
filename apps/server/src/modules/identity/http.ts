@@ -9,7 +9,7 @@ import { authPage } from "@envoyos/identity/passkeys/Page"
 import { viewerPage } from "@envoyos/sharing/Viewer"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Effect, FileSystem, Layer } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse as Response } from "effect/http"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { navigation } from "./BrowserSession.ts"
@@ -24,7 +24,7 @@ import { navigation } from "./BrowserSession.ts"
 export const identityRoutes = (config: ServerConfig) => {
   const navigate = navigation(config).pipe(Effect.catch((e) =>
     e instanceof Unauthorized ?
-      Effect.succeed(Response.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })) :
+      Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })) :
       Effect.die(e)
   ))
 
@@ -32,15 +32,15 @@ export const identityRoutes = (config: ServerConfig) => {
     const request = yield* HttpServerRequest.HttpServerRequest
     const auth = request.headers.host === "auth." + config.domain + config.suffix
     if (!auth && request.headers.host !== "share." + config.domain + config.suffix) {
-      return Response.empty({ status: 404 })
+      return HttpServerResponse.empty({ status: 404 })
     }
     if (request.url.split("?")[0] === "/browser.js") {
       const fs = yield* FileSystem.FileSystem
       const js = yield* fs.readFileString("apps/server/dist/browser/" + (auth ? "auth" : "share") + ".js")
-      return Response.text(js, { contentType: "text/javascript" })
+      return HttpServerResponse.text(js, { contentType: "text/javascript" })
     }
     const sources = auth ? "" : (yield* StorageProvider).origins.join(" ")
-    return Response.text(auth ? authPage : viewerPage, {
+    return HttpServerResponse.text(auth ? authPage : viewerPage, {
       contentType: "text/html; charset=utf-8",
       headers: {
         "content-security-policy":

@@ -13,7 +13,7 @@ import { catalog, lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import * as Uploads from "@envoyos/storage/uploads/Uploads"
 import { Clock, Effect } from "effect"
-import { HttpServerRequest, HttpServerResponse as Response } from "effect/http"
+import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { IncomingMessage } from "node:http"
@@ -21,7 +21,7 @@ import { IncomingMessage } from "node:http"
 import { authorize } from "./Access.ts"
 
 const failure = (error: unknown) => {
-  const reject = (status: number, _tag: string) => Effect.succeed(Response.jsonUnsafe({ _tag }, { status }))
+  const reject = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
   if (error instanceof Unauthorized) return reject(401, "Unauthorized")
   if (error instanceof Uploads.UploadError) {
     return reject(error.reason === "QuotaExceeded" ? 413 : error.reason === "Invalid" ? 400 : 409, error.reason)

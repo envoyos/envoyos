@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { uuid as identifier } from "@envoyos/api/Contract"
+import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { demoItems, guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
@@ -16,7 +16,7 @@ import { Clock, Effect, Schema } from "effect"
 import { alphaItems, betaItems } from "../fixtures/Schema.ts"
 import { publicFiles } from "./PublicFiles.ts"
 
-const uuid = Schema.is(identifier)
+const isUuid = Schema.is(uuid)
 const note = (row: { id: string; message: string; owner: string }): RecordInput => ({
   id: row.id,
   owner: row.owner,
@@ -42,7 +42,7 @@ function notes(app: string, table: typeof alphaItems | typeof betaItems): Provid
     route: "/" + app + "/items",
     enumerate: rows,
     resolve: Effect.fnUntraced(function*(viewer, id) {
-      if (viewer.audience !== "owner" || !uuid(id)) return
+      if (viewer.audience !== "owner" || !isUuid(id)) return
       const [row] = yield* rows(undefined, 1, id)
       return row?.owner === viewer.owner ? row : undefined
     })
@@ -84,7 +84,7 @@ function files(app: string): Provider {
     suffix: "/content",
     enumerate: rows,
     resolve: Effect.fnUntraced(function*(viewer, id) {
-      if (viewer.audience !== "owner" || !uuid(id)) return
+      if (viewer.audience !== "owner" || !isUuid(id)) return
       const [row] = yield* rows(undefined, 1, id)
       return row?.owner === viewer.owner && !row.deleted ? row : undefined
     })
@@ -133,7 +133,7 @@ function demos(app: string): Provider {
       return rows.map(note)
     }),
     resolve: Effect.fnUntraced(function*(viewer, id) {
-      if (viewer.audience !== "guest" || !uuid(id)) return
+      if (viewer.audience !== "guest" || !isUuid(id)) return
       const db = yield* Database
       const now = yield* Clock.currentTimeMillis
       const active = db.select({ id: invitations.id }).from(invitations).innerJoin(

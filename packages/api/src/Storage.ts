@@ -4,38 +4,38 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Schema as S } from "effect"
-import { HttpApiEndpoint as Endpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { invalid, unauthorized, unavailable, uuid } from "./Contract.ts"
-import { signedLink as link, uploadAttempt as attempt } from "./Transfers.ts"
+import { signedLink, uploadAttempt } from "./Transfers.ts"
 
 const error = [
   invalid,
   unauthorized,
-  S.Struct({ _tag: S.Literals(["Conflict", "Incomplete", "Integrity"]) }).annotate({ httpApiStatus: 409 }),
-  S.TaggedStruct("QuotaExceeded", {}).annotate({ httpApiStatus: 413 }),
+  Schema.Struct({ _tag: Schema.Literals(["Conflict", "Incomplete", "Integrity"]) }).annotate({ httpApiStatus: 409 }),
+  Schema.TaggedStruct("QuotaExceeded", {}).annotate({ httpApiStatus: 413 }),
   unavailable
 ]
 const params = { id: uuid }
-const payload = S.Struct({})
-const optionalId = S.optionalKey(uuid)
-const ok = S.Struct({ ok: S.Boolean })
-const file = S.Struct({
+const payload = Schema.Struct({})
+const optionalId = Schema.optionalKey(uuid)
+const ok = Schema.Struct({ ok: Schema.Boolean })
+const file = Schema.Struct({
   id: uuid,
-  name: S.String,
-  mediaType: S.String,
-  bytes: S.Int,
-  sha256: S.String,
+  name: Schema.String,
+  mediaType: Schema.String,
+  bytes: Schema.Int,
+  sha256: Schema.String,
   rootId: uuid,
-  version: S.Int,
-  previousId: S.NullOr(uuid),
-  sourceId: S.NullOr(uuid),
-  variant: S.NullOr(S.String),
-  collectionId: S.NullOr(uuid),
-  createdAt: S.Int,
-  expiresAt: S.NullOr(S.Int)
+  version: Schema.Int,
+  previousId: Schema.NullOr(uuid),
+  sourceId: Schema.NullOr(uuid),
+  variant: Schema.NullOr(Schema.String),
+  collectionId: Schema.NullOr(uuid),
+  createdAt: Schema.Int,
+  expiresAt: Schema.NullOr(Schema.Int)
 })
-const files = S.Array(file)
+const files = Schema.Array(file)
 
 /**
  * Creates the reservation, upload and verification contract for one access scope.
@@ -46,31 +46,41 @@ const files = S.Array(file)
  */
 export const storageGroup = <const Id extends string>(id: Id) =>
   HttpApiGroup.make(id).add(
-    Endpoint.post("start", "/uploads", {
-      payload: S.Struct({
-        key: S.String,
-        name: S.String,
-        bytes: S.Int,
-        mediaType: S.String,
-        sha256: S.String,
+    HttpApiEndpoint.post("start", "/uploads", {
+      payload: Schema.Struct({
+        key: Schema.String,
+        name: Schema.String,
+        bytes: Schema.Int,
+        mediaType: Schema.String,
+        sha256: Schema.String,
         previousId: optionalId,
         sourceId: optionalId,
-        variant: S.optionalKey(S.String),
+        variant: Schema.optionalKey(Schema.String),
         collectionId: optionalId,
-        temporary: S.optionalKey(S.Boolean)
+        temporary: Schema.optionalKey(Schema.Boolean)
       }),
       error,
-      success: attempt
+      success: uploadAttempt
     }),
-    Endpoint.get("status", "/uploads/:id", { params, error, success: attempt }),
-    Endpoint.post("sign", "/uploads/:id/sign", { params, payload: S.Struct({ number: S.Int }), error, success: link }),
-    Endpoint.post("abort", "/uploads/:id/abort", { params, payload, error, success: ok }),
-    Endpoint.post("complete", "/uploads/:id/complete", { params, payload, error, success: S.Struct({ id: uuid }) }),
-    Endpoint.get("content", "/objects/:id/content", { params, error, success: S.Unknown }).annotate(
+    HttpApiEndpoint.get("status", "/uploads/:id", { params, error, success: uploadAttempt }),
+    HttpApiEndpoint.post("sign", "/uploads/:id/sign", {
+      params,
+      payload: Schema.Struct({ number: Schema.Int }),
+      error,
+      success: signedLink
+    }),
+    HttpApiEndpoint.post("abort", "/uploads/:id/abort", { params, payload, error, success: ok }),
+    HttpApiEndpoint.post("complete", "/uploads/:id/complete", {
+      params,
+      payload,
+      error,
+      success: Schema.Struct({ id: uuid })
+    }),
+    HttpApiEndpoint.get("content", "/objects/:id/content", { params, error, success: Schema.Unknown }).annotate(
       OpenApi.Summary,
       "Stream one range or the full file. Use ?download=1 for attachments."
     ),
-    Endpoint.get("collection", "/collections/:id", { params, error, success: files })
+    HttpApiEndpoint.get("collection", "/collections/:id", { params, error, success: files })
   ).annotate(
     OpenApi.Description,
     "Send the application session and CSRF proof on mutations. The share host accepts only a current grant for the requested operation."
@@ -85,29 +95,29 @@ export const storageGroup = <const Id extends string>(id: Id) =>
  */
 export const libraryGroup = <const Id extends string>(id: Id) =>
   HttpApiGroup.make(id).add(
-    Endpoint.get("objects", "/objects", { error, success: files }),
-    Endpoint.get("usage", "/usage", {
+    HttpApiEndpoint.get("objects", "/objects", { error, success: files }),
+    HttpApiEndpoint.get("usage", "/usage", {
       error,
-      success: S.Struct({
-        stored: S.Int,
-        reserved: S.Int,
-        limit: S.Int,
-        physical: S.Int,
-        reclaimable: S.Int,
-        locations: S.Array(S.String)
+      success: Schema.Struct({
+        stored: Schema.Int,
+        reserved: Schema.Int,
+        limit: Schema.Int,
+        physical: Schema.Int,
+        reclaimable: Schema.Int,
+        locations: Schema.Array(Schema.String)
       })
     }),
-    Endpoint.get("versions", "/objects/:id/versions", { params, error, success: files }),
-    Endpoint.get("derivatives", "/objects/:id/derivatives", { params, error, success: files }),
-    Endpoint.post("direct", "/objects/:id/download", { params, payload, error, success: link }).annotate(
+    HttpApiEndpoint.get("versions", "/objects/:id/versions", { params, error, success: files }),
+    HttpApiEndpoint.get("derivatives", "/objects/:id/derivatives", { params, error, success: files }),
+    HttpApiEndpoint.post("direct", "/objects/:id/download", { params, payload, error, success: signedLink }).annotate(
       OpenApi.Summary,
       "Issue an owner download URL valid for five minutes"
     ),
-    Endpoint.post("move", "/objects/:id/collection", {
+    HttpApiEndpoint.post("move", "/objects/:id/collection", {
       params,
-      payload: S.Struct({ collectionId: S.NullOr(uuid) }),
+      payload: Schema.Struct({ collectionId: Schema.NullOr(uuid) }),
       error,
       success: ok
     }),
-    Endpoint.post("remove", "/objects/:id/delete", { params, payload, error, success: ok })
+    HttpApiEndpoint.post("remove", "/objects/:id/delete", { params, payload, error, success: ok })
   )

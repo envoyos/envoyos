@@ -7,7 +7,7 @@
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { Clock, Effect } from "effect"
-import { HttpServerResponse as Response } from "effect/http"
+import { HttpServerResponse } from "effect/http"
 
 import type { Access } from "./Contract.ts"
 import { lookup } from "./Objects.ts"
@@ -50,15 +50,15 @@ export const download = Effect.fn("Storage.download")(
       return file
     }))
     const { key, location, name, mediaType, bytes } = row
-    if (mode === "direct") return Response.jsonUnsafe({ url: yield* provider.signRead(location, key, name) })
+    if (mode === "direct") return HttpServerResponse.jsonUnsafe({ url: yield* provider.signRead(location, key, name) })
 
     const range = header === undefined ? undefined : byteRange(header, bytes)
     if (header !== undefined && !range) {
-      return Response.empty({ status: 416, headers: { "content-range": "bytes */" + bytes } })
+      return HttpServerResponse.empty({ status: 416, headers: { "content-range": "bytes */" + bytes } })
     }
     const inline = mode === "preview" && safe.test(mediaType)
     const filename = name.replace(/[^a-zA-Z0-9_. -]/g, "_").slice(0, 150) || "download"
-    return Response.stream(yield* provider.read(location, key, range), {
+    return HttpServerResponse.stream(yield* provider.read(location, key, range), {
       status: range ? 206 : 200,
       headers: {
         "content-type": inline ? mediaType : "application/octet-stream",

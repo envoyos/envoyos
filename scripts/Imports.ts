@@ -60,6 +60,15 @@ export function inspectImports(sources: ReadonlyMap<string, string>, packages: R
       if (found) edges.push(found)
     }
     for (const item of result.module.staticImports) {
+      const source = item.moduleRequest.value
+      if (source === "effect" || source.startsWith("effect/") || source.startsWith("@effect/")) {
+        for (const { importName, localName } of item.entries) {
+          const name = importName.name ?? source.split("/").at(-1)!
+          if (localName.value.length < name.length) {
+            problems.push(file + " imports " + name + " as " + localName.value + ": use the full Effect name")
+          }
+        }
+      }
       link(item.moduleRequest.value, item.entries.length > 0 && item.entries.every((x) => x.isType))
     }
     for (const item of result.module.staticExports) {

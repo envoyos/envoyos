@@ -9,7 +9,7 @@ import { demoAllowed } from "@envoyos/identity/access/Invitations"
 import { type Call, denied, secret } from "@envoyos/identity/Contract"
 import { appCookie, beginFlow, exchange, familyCookie, issueCode, proof, resolve } from "@envoyos/identity/Sessions"
 import { Clock, type Duration, Effect } from "effect"
-import { HttpServerRequest, HttpServerResponse as Response } from "effect/http"
+import { HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 
@@ -32,7 +32,13 @@ type Request = HttpServerRequest.HttpServerRequest
  * @since 0.0.1
  */
 export const cookie = (name: string, value: string, age: Duration.Input = "7 days") =>
-  Response.setCookieUnsafe(name, value, { path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge: age })
+  HttpServerResponse.setCookieUnsafe(name, value, {
+    path: "/",
+    secure: true,
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: age
+  })
 
 /**
  * Builds the transaction context with request origin, clock and trace ID.
@@ -118,8 +124,8 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
     if (url.pathname === "/authorize" && base === auth) {
       if (!/^[a-zA-Z0-9_-]{43}$/.test(state)) return yield* denied
       const session = yield* resolve(call, request.cookies[familyCookie])
-      if (!session) return Response.redirect(auth + "/?continue=" + state)
-      return Response.redirect(yield* issueCode(call, state, session.id))
+      if (!session) return HttpServerResponse.redirect(auth + "/?continue=" + state)
+      return HttpServerResponse.redirect(yield* issueCode(call, state, session.id))
     }
     const share = host === "share." + domain
     const [, prefix, route] = url.pathname.split("/")
@@ -137,7 +143,9 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
         return yield* denied
       }
       const flow = yield* beginFlow(call, app, callback)
-      return Response.redirect(auth + "/authorize?state=" + flow.state).pipe(cookie(key, flow.nonce, "5 minutes"))
+      return HttpServerResponse.redirect(auth + "/authorize?state=" + flow.state).pipe(
+        cookie(key, flow.nonce, "5 minutes")
+      )
     }
     if (action === "callback") {
       const nonce = request.cookies[key]
@@ -145,12 +153,15 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
       const { token, actor } = yield* exchange(call, app, host, callback, state, query.get("code") ?? "", nonce)
       if (actor.kind === "guest" && !share && !(yield* demoAllowed(call, actor.id, app))) return yield* denied
       const destination = share ? base + "/" : entry ? "https://" + entry.host + config.suffix + "/" : base + "/docs"
-      const response = Response.redirect(destination).pipe(cookie(key, "", "0 seconds"), cookie(appCookie(app), token))
+      const response = HttpServerResponse.redirect(destination).pipe(
+        cookie(key, "", "0 seconds"),
+        cookie(appCookie(app), token)
+      )
       return share || request.cookies[deviceCookie]
         ? response
         : response.pipe(cookie(deviceCookie, secret(), "365 days"))
     }
     if (action !== "session") return yield* denied
-    return Response.jsonUnsafe(yield* appSession(call, request, app))
+    return HttpServerResponse.jsonUnsafe(yield* appSession(call, request, app))
   }))
 })

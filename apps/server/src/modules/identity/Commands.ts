@@ -14,7 +14,7 @@ import { appCookie, familyCookie, login, resolve } from "@envoyos/identity/Sessi
 import { sharing, suspendShares } from "@envoyos/sharing/Shares"
 import { eq } from "drizzle-orm"
 import { Effect } from "effect"
-import { HttpServerRequest, HttpServerResponse as Response } from "effect/http"
+import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
@@ -37,7 +37,7 @@ const admin = new Set([
   "passkeys",
   "passkey-remove"
 ])
-const reject = Response.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })
+const reject = HttpServerResponse.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })
 
 /**
  * Applies sensitive operation limits before processing authenticated commands.
@@ -67,9 +67,9 @@ export const commands = (config: ServerConfig) =>
           if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return reject
 
           const retry = yield* retryAfter(op).pipe(Effect.catch(() => Effect.succeed(-1)))
-          if (retry < 0) return Response.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })
+          if (retry < 0) return HttpServerResponse.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })
           if (retry) {
-            return Response.jsonUnsafe(
+            return HttpServerResponse.jsonUnsafe(
               { _tag: "RateLimited" },
               { status: 429, headers: { "retry-after": String(retry) } }
             )
@@ -86,7 +86,7 @@ export const commands = (config: ServerConfig) =>
 
             if (op === "begin" || op === "finish" || op === "codes") {
               const result = yield* passkeys(call, op, payload)
-              const response = Response.jsonUnsafe(result.result)
+              const response = HttpServerResponse.jsonUnsafe(result.result)
               if (!("login" in result) || !result.login) return response
               if ("recover" in result && result.recover) {
                 yield* tx.delete(flows)
@@ -116,7 +116,7 @@ export const commands = (config: ServerConfig) =>
                 })
               )
               if ("denied" in result) return reject
-              const response = Response.jsonUnsafe(result)
+              const response = HttpServerResponse.jsonUnsafe(result)
               if (!("session" in result)) return response
               if ("drop" in result) return response.pipe(cookie(dropCookie, request.cookies[dropCookie] ?? secret()))
               if ("file" in result || "collectionId" in result) {
@@ -124,7 +124,7 @@ export const commands = (config: ServerConfig) =>
               }
               return response
             }
-            return Response.jsonUnsafe(yield* access(call, op, payload))
+            return HttpServerResponse.jsonUnsafe(yield* access(call, op, payload))
           })).pipe(Effect.catch((error) => Effect.gen(function*() {
             if (error instanceof Unauthorized) {
               yield* db.transaction((tx) => Effect.gen(function*() {
@@ -135,7 +135,7 @@ export const commands = (config: ServerConfig) =>
               return reject
             }
             yield* Effect.logError("identity-command-failed").pipe(Effect.annotateLogs({ op }))
-            return Response.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })
+            return HttpServerResponse.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })
           })))
         })
       )

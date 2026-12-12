@@ -33,6 +33,8 @@ Separate imports, related settings, validation, side effects and returns with bl
 
 Write for someone who has never seen the conversation. Group files by domain and keep each file focused on one responsibility. Keep a short, single-use expression near its caller. Extract a named function when it expresses a domain rule, removes real duplication or makes a complex path easier to follow. Avoid top-level helpers that only rename a single operation.
 
+Use full import names, including `Schema`, `HttpApiEndpoint` and `HttpServerResponse`. Avoid initials and abbreviations. Use a descriptive alias only to resolve a name collision or distinguish domain roles.
+
 Before adding a schema, policy, query or adapter, look for its existing owner. Reuse the same definition wherever the contract and meaning match. Start beside the callers, move shared domain logic into its owning core package and keep browser-safe wire contracts under packages. Never pull server code into a browser bundle. Similar shapes with different permissions or lifetimes can stay separate.
 
 Follow Effect TSDoc conventions in source modules. Start each module with a short purpose, `@stability` and `@since`. Document each public declaration with a useful description followed by `@stability`, `@category` and `@since`. Use `unstable` and `0.0.1` for new platform APIs in this release. Explain preconditions, units, side effects and failure behavior when they affect callers. Keep implementation comments for non-obvious reasons. Update docs in the same change as the contract.

@@ -15,7 +15,7 @@ import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
 import * as Settings from "@envoyos/settings/Settings"
 import { desc } from "drizzle-orm"
 import { Effect } from "effect"
-import { HttpServerRequest, HttpServerResponse as Response } from "effect/http"
+import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { context, cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
@@ -23,7 +23,7 @@ import { currentGrant, providers } from "./Providers.ts"
 import { publicFiles } from "./PublicFiles.ts"
 
 const failure = (error: unknown) => {
-  const reject = (status: number, _tag: string) => Effect.succeed(Response.jsonUnsafe({ _tag }, { status }))
+  const reject = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
   if (error instanceof Unauthorized) return reject(401, "Unauthorized")
   if (error instanceof Settings.SettingsError && error.reason !== "Corrupt") {
     return error.reason === "Conflict" ? reject(409, "Conflict") : reject(400, "Invalid")
@@ -90,7 +90,7 @@ export const workspace = (apps: ReadonlyArray<string>, app: string) => {
       const device = request.cookies[deviceCookie] ?? secret()
       const result = yield* session(apps, app, (call) => work(call, device))
       if (mutation) yield* Settings.invalidate(app)
-      const response = Response.jsonUnsafe(result)
+      const response = HttpServerResponse.jsonUnsafe(result)
       return request.cookies[deviceCookie] ? response : response.pipe(cookie(deviceCookie, device, "365 days"))
     },
     Effect.catch(failure)

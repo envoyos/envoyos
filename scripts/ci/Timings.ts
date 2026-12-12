@@ -1,3 +1,9 @@
+/**
+ * CI latency budgets for successful pushes to the main branch.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Console, DateTime, Effect, Schema, Stream } from "effect"
 import { Command } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
@@ -137,6 +143,13 @@ const runTimings = Effect.fn("Timings.run")(function*() {
   }
 })
 
+/**
+ * Reports up to 150 successful runs and fails if median wall time reaches 60 seconds or p95 reaches 120 seconds.
+ *
+ * @stability unstable
+ * @category commands
+ * @since 0.0.1
+ */
 export const timings = Command.make("ci-timings").pipe(
   Command.withDescription("Measure successful main builds against the CI time budget"),
   Command.withHandler(() => runTimings())

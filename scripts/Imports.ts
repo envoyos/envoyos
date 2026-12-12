@@ -1,3 +1,9 @@
+/**
+ * Workspace dependency rules for browser bundles, server modules and product packages.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Console, Effect, FileSystem, Path, Schema } from "effect"
 import { Command } from "effect/cli"
 import { isBuiltin } from "node:module"
@@ -7,7 +13,7 @@ import { parseSync } from "oxc-parser"
 const browser =
   /^(fixtures\/apps|apps\/(home|console|uikit)|packages\/(client|ui|react|protocol|api)|modules\/[^/]+\/(web|ui|extension|uikit))\//
 const server =
-  /^(core\/|apps\/server\/|scripts\/|modules\/[^/]+\/server\/|@envoyos\/(core|database|storage|sharing|identity|server|[^/]+-server)(\/|$)|@effect\/(platform-node|sql-pg))/
+  /^(core\/|apps\/(server|worker)\/|scripts\/|modules\/[^/]+\/server\/|@envoyos\/(core|database|storage|sharing|identity|server|worker|workflows|cache|search|settings|[^/]+-server)(\/|$)|@effect\/(platform-node|sql-pg))/
 
 function checkBoundary(file: string, target: string) {
   if (file.startsWith("core/") && /^(apps|modules|fixtures\/apps)\//.test(target)) {
@@ -21,6 +27,13 @@ function checkBoundary(file: string, target: string) {
   if (/(^|\/)research\//.test(target)) return "research is local to the checkout"
 }
 
+/**
+ * Returns parse errors, boundary violations and runtime cycles for a map of workspace-relative source paths.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
 export function inspectImports(sources: ReadonlyMap<string, string>, packages: ReadonlyMap<string, string>) {
   const problems: Array<string> = []
   const graph = new Map<string, Array<string>>()
@@ -106,6 +119,13 @@ const scan = Effect.gen(function*() {
   return inspectImports(new Map(sources), packages)
 })
 
+/**
+ * Fails the workspace check if any source file violates the import rules.
+ *
+ * @stability unstable
+ * @category commands
+ * @since 0.0.1
+ */
 export const circular = Command.make("circular", {}, () => Effect.gen(function*() {
   const problems = yield* scan
   if (problems.length > 0) return yield* Effect.fail(problems.join("\n"))

@@ -1,3 +1,9 @@
+/**
+ * Operator commands for preparing and switching static site releases.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Config, Console, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 
@@ -35,6 +41,13 @@ const switchTo = Command.make(
     )
 ).pipe(Command.withDescription("Verify a staged release and switch the active frontend tree"))
 
+/**
+ * Stages a release or activates any verified revision, including a previous one.
+ *
+ * @stability unstable
+ * @category commands
+ * @since 0.0.1
+ */
 export const release = Command.make("release").pipe(
   Command.withDescription("Stage, activate or restore a static release"),
   Command.withSubcommands([prepare, switchTo])

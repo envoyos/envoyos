@@ -1,3 +1,9 @@
+/**
+ * Checkout-specific service credentials, port assignments and Docker Compose lifecycle.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Config, ConfigProvider, Console, Effect, FileSystem, Option, Path, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
@@ -132,6 +138,13 @@ const stop = Command.make("stop", {}, () => compose("down", false)).pipe(
   Command.withDescription("Stop this checkout's services and preserve volumes")
 )
 
+/**
+ * Builds the fixture apps and starts this checkout's services. The stop subcommand preserves their volumes.
+ *
+ * @stability unstable
+ * @category commands
+ * @since 0.0.1
+ */
 export const dev = Command.make(
   "dev",
   { valkey: Flag.Boolean("valkey").pipe(Flag.withDefault(false)) },

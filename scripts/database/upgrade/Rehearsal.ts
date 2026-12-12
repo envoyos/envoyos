@@ -1,3 +1,9 @@
+/**
+ * PostgreSQL upgrade rehearsal for interrupted backfills and mixed schema versions.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Console, Effect, Schedule, Stream } from "effect"
 import { Command } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
@@ -82,6 +88,13 @@ const run = Effect.fn("Database.rehearseUpgrade")(function*() {
   yield* Console.log("Clean and upgraded schema dumps match.")
 }, Effect.scoped)
 
+/**
+ * Restarts a disposable PostgreSQL container during a backfill and compares the upgraded schema with a clean install.
+ *
+ * @stability unstable
+ * @category commands
+ * @since 0.0.1
+ */
 export const rehearsal = Command.make("rehearse-upgrade", {}, () => run()).pipe(
   Command.withDescription("Verify a resumable schema change in a disposable PostgreSQL container")
 )

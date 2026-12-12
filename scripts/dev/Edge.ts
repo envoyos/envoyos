@@ -1,7 +1,20 @@
+/**
+ * Local HTTPS routes for enabled fixture applications.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { fixtureApplications } from "@envoyos/protocol/Application"
 import { Config, Effect, FileSystem } from "effect"
 import { createHash } from "node:crypto"
 
+/**
+ * Writes changed Caddy routes and returns the enabled hosts and a digest of both configuration files.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
 export const edgeConfig = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const disabled = (yield* Config.String("ENVOYOS_DISABLED").pipe(Config.withDefault(""))).split(",")

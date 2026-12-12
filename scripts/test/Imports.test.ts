@@ -9,6 +9,7 @@ it("rejects forbidden imports through re-exports, relative paths and deferred im
       ["modules/b/server/src/B.ts", "import \"../../../a/server/src/A.ts\""],
       ["fixtures/apps/alpha/main.ts", "import \"@envoyos/client/Client\"; import \"@envoyos/database\""],
       ["fixtures/apps/Request.ts", "import \"../../apps/server/src/main.ts\""],
+      ["apps/home/src/Worker.ts", "import \"../../worker/src/Main.ts\""],
       ["apps/home/src/Page.ts", "import \"@envoyos/client\""]
     ]),
     new Map([["@envoyos/database", "core/database"], ["@envoyos/client", "packages/client"]])
@@ -18,7 +19,8 @@ it("rejects forbidden imports through re-exports, relative paths and deferred im
     "modules/a/web/src/App.ts imports @envoyos/database",
     "modules/b/server/src/B.ts imports ../../../a/server/src/A.ts",
     "fixtures/apps/alpha/main.ts imports @envoyos/database",
-    "fixtures/apps/Request.ts imports ../../apps/server/src/main.ts"
+    "fixtures/apps/Request.ts imports ../../apps/server/src/main.ts",
+    "apps/home/src/Worker.ts imports ../../worker/src/Main.ts"
   ])
 })
 

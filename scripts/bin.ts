@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+/**
+ * Workspace CLI entry point. All commands share the Node runtime and environment configuration.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { database } from "@envoyos/database/migrations/Command"
 import { storage } from "@envoyos/storage/maintenance/Command"

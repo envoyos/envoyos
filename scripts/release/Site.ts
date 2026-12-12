@@ -1,3 +1,9 @@
+/**
+ * Immutable frontend revisions and the active site pointer shared with Caddy.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { fixtureApplications } from "@envoyos/protocol/Application"
 import { Effect, FileSystem, Path, Schema } from "effect"
 import { createHash } from "node:crypto"
@@ -141,6 +147,13 @@ const publishAsset = Effect.fn("Release.publishAsset")(function*(destination: st
   yield* fs.link(temporary, destination)
 }, Effect.scoped)
 
+/**
+ * Validates the selected builds and stages their assets without switching traffic. Reusing a revision requires an identical manifest.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const stage = Effect.fn("Release.stage")(
   function*(root: string, candidate: typeof Candidate.Type, builds = "fixtures/apps") {
     const fs = yield* FileSystem.FileSystem
@@ -210,6 +223,13 @@ export const stage = Effect.fn("Release.stage")(
   Effect.scoped
 )
 
+/**
+ * Verifies the staged files before atomically replacing the current release symlink.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const activate = Effect.fn("Release.activate")(function*(root: string, revision: string) {
   const fs = yield* FileSystem.FileSystem
   const { join } = yield* Path.Path

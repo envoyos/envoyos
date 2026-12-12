@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 import { once } from "node:events"
 import { createServer, type RequestListener, type Server } from "node:http"
-import type { ServerConfig } from "./ServerConfig.ts"
+import type { ServerConfig } from "./config/ServerConfig.ts"
 
 function drain(server: Server) {
   return new Promise<void>((resolve) => {

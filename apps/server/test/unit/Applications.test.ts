@@ -1,9 +1,7 @@
 import { assert, it } from "@effect/vitest"
-import { fixtureApplications } from "@envoyos/protocol/Application"
-import { applications } from "../src/Applications.ts"
+import { applications } from "../../src/config/Applications.ts"
+import { alpha, beta, domain } from "../fixtures/Applications.ts"
 
-const domain = "envoyos.localhost"
-const [alpha, beta] = fixtureApplications(domain)
 it("rejects conflicting ownership even if one app is disabled", () => {
   assert.throws(
     () => applications(domain, [alpha, { ...beta, host: alpha.host }], ["beta"]),

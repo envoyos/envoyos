@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@envoyos/api": "workspace:*",
-    "@envoyos/protocol": "workspace:*",
     "effect": "catalog:"
   }
 }

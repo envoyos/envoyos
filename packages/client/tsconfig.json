@@ -11,9 +11,6 @@
   "references": [
     {
       "path": "../../packages/api"
-    },
-    {
-      "path": "../../packages/protocol"
     }
   ],
   "compilerOptions": {

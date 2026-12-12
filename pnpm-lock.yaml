@@ -287,9 +287,6 @@ importers:
       '@envoyos/api':
         specifier: workspace:*
         version: link:../api
-      '@envoyos/protocol':
-        specifier: workspace:*
-        version: link:../protocol
       effect:
         specifier: 'catalog:'
         version: 4.2.1

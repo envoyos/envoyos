@@ -18,7 +18,11 @@
     "test:watch": "vitest",
     "prepare": "effect-tsgo patch && node -e \"if (require('node:fs').existsSync('.git')) require('node:child_process').execFileSync('lefthook', ['install'], {stdio:'inherit'})\"",
     "dev": "node --conditions=envoyos-source scripts/bin.ts dev",
-    "dev:stop": "node --conditions=envoyos-source scripts/bin.ts dev stop"
+    "dev:stop": "node --conditions=envoyos-source scripts/bin.ts dev stop",
+    "test:unit": "vitest run --project server-unit",
+    "test:integration": "vitest run --project server-integration",
+    "test:http": "vitest run --project server-e2e",
+    "start": "node apps/server/dist/main.js"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

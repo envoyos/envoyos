@@ -28,6 +28,8 @@ Follow [identity setup](docs/identity.md) to enroll the owner, pair clients, inv
 
 See [workflows](docs/workflows.md) to submit jobs, approve reports, schedule work and pair machines.
 
+See [connected accounts](docs/integrations.md) for provider grants, [webhooks](docs/webhooks.md) and [notifications](docs/notifications.md).
+
 See [events and live updates](docs/events.md) to inspect deliveries, repair a subscriber or connect a static app.
 
 See [database operations](docs/database.md) for Drizzle generation, migration checks, service credentials and upgrade rehearsals.

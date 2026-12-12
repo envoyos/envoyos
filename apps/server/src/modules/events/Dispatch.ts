@@ -5,6 +5,8 @@
  * @since 0.0.1
  */
 import { type Consumer, dispatch, record } from "@envoyos/events/Dispatch"
+import * as Outgoing from "@envoyos/integrations/webhooks/Outgoing"
+import * as Inbox from "@envoyos/notifications/Inbox"
 import { advance, lockIndex, write } from "@envoyos/search/Indexing"
 import { documents } from "@envoyos/search/Schema"
 import { and, eq } from "drizzle-orm"
@@ -46,7 +48,16 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
       name: event.name,
       revision: event.revision
     }).pipe(Effect.as("completed" as const))
-  return new Map<string, Consumer>([["search", project], ["search.rebuild", project], ["live", notify]])
+  return new Map<string, Consumer>([
+    ["search", project],
+    ["search.rebuild", project],
+    ["live", notify],
+    [
+      "webhooks",
+      (claim) => record(claim, (tx) => Outgoing.enqueue(tx, claim.event)).pipe(Effect.as("completed" as const))
+    ],
+    ["inbox", (claim) => record(claim, (tx) => Inbox.enqueue(tx, claim.event)).pipe(Effect.as("completed" as const))]
+  ])
 }
 
 /**

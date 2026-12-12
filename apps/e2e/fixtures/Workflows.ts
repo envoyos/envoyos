@@ -8,6 +8,18 @@ export async function workflowJourney(page: Page, guest: Page, csrf: string, adm
   const app = origins.api + "/alpha"
   const system = origins.api + "/system"
   const headers = { origin: origins.alpha, "x-envoyos-csrf": csrf }
+  const catalogue = system + "/integrations/operations"
+
+  expect((await guest.request.get(catalogue)).status()).toBe(401)
+  expect(await (await request.get(app + "/integrations")).json()).toEqual([])
+  expect(await (await request.get(catalogue + "?q=calendar")).json()).toContainEqual(
+    expect.objectContaining({ name: "google.calendar.events.create", approval: true })
+  )
+
+  const description = await request.get(catalogue + "/google.calendar.events.list")
+
+  expect(await description.json()).toMatchObject({ input: expect.any(Object), output: expect.any(Object) })
+
   const submit = (resourceId: string, key: string) =>
     request.post(app + "/jobs/report.generate/run", { headers, data: { input: { resourceId }, key } })
   const key = randomUUID()
@@ -23,6 +35,54 @@ export async function workflowJourney(page: Page, guest: Page, csrf: string, adm
   await expect.poll(status, { timeout: 12000 }).toBe("waiting_approval")
   const [pending] = await (await request.get(system + "/approvals")).json()
   expect(pending).toMatchObject({ run: id, target })
+
+  const inbox = system + "/notifications"
+  const approvals = async () => (await request.get(inbox + "?category=approval")).json()
+
+  expect((await guest.request.get(inbox)).status()).toBe(401)
+
+  await expect.poll(approvals, { timeout: 12000 }).toContainEqual(
+    expect.objectContaining({ content: expect.objectContaining({ resource: { type: "approval", id: pending.id } }) })
+  )
+
+  const alert = (await approvals()).find((item: { content: { resource: { id: string } } }) =>
+    item.content.resource.id === pending.id
+  )
+  const observer = await page.context().newPage()
+
+  try {
+    await observer.goto(origins.api + "/docs", { waitUntil: "domcontentloaded" })
+
+    await observer.evaluate((itemId: string) => {
+      const stream = new EventSource("/system/live?resource=notification")
+
+      stream.onmessage = async (event) => {
+        const message = JSON.parse(event.data)
+
+        if (!message.refresh && message.id !== itemId) return
+
+        const response = await fetch("/system/notifications/unread")
+        const { count } = await response.json()
+
+        document.body.dataset.unread = String(count)
+      }
+    }, alert.id)
+
+    const count = (await (await request.get(inbox + "/unread")).json()).count
+    const badge = observer.locator("body")
+
+    await expect(badge).toHaveAttribute("data-unread", String(count))
+
+    const read = () => request.post(inbox + "/" + alert.id + "/read", { headers: admin })
+
+    expect(await (await read()).json()).toEqual({ count: 1 })
+    expect(await (await read()).json()).toEqual({ count: 0 })
+
+    await expect(badge).toHaveAttribute("data-unread", String(count - 1), { timeout: 12000 })
+  } finally {
+    await observer.close()
+  }
+
   const decide = (digest: string) =>
     request.post(system + "/approvals/" + pending.id + "/approve", { headers: admin, data: { digest } })
   expect((await decide("wrong")).status()).toBe(401)

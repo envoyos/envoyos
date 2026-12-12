@@ -5,9 +5,11 @@
  * @since 0.0.1
  */
 import { exampleGroup, system } from "@envoyos/api/Api"
+import { forApplication, integrations } from "@envoyos/api/Integrations"
+import { pushGroup } from "@envoyos/api/Notifications"
 import { workspaceGroup } from "@envoyos/api/Workspace"
 import * as Effect from "effect/Effect"
-import { FetchHttpClient, HttpClient } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
 
@@ -51,3 +53,48 @@ export const workspaceClient = (baseUrl: string | URL) =>
     baseUrl,
     transformClient: credentials
   }).pipe(Effect.map(({ workspace }) => workspace))
+
+const authenticated = (csrf: string) => (client: HttpClient.HttpClient) =>
+  HttpClient.mapRequest(
+    credentials(client),
+    (request) => HttpClientRequest.setHeader(request, "x-envoyos-csrf", csrf)
+  )
+
+/**
+ * Binds registration requests to the browser's session and CSRF token.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const pushClient = (baseUrl: string | URL, csrf: string) =>
+  HttpApiClient.make(HttpApi.make("envoyos").add(pushGroup("push")), {
+    baseUrl,
+    transformClient: authenticated(csrf)
+  }).pipe(Effect.map(({ push }) => push))
+
+/**
+ * Use the app's central API prefix or its same-origin proxy prefix for granted operations.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const integrationClient = (baseUrl: string | URL, csrf: string) =>
+  HttpApiClient.make(HttpApi.make("envoyos").add(forApplication("app")), {
+    baseUrl,
+    transformClient: authenticated(csrf)
+  }).pipe(Effect.map(({ app }) => app))
+
+/**
+ * The owner client uses the central API origin and system session for connection changes and approvals.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const connectionClient = (baseUrl: string | URL, csrf: string) =>
+  HttpApiClient.make(HttpApi.make("envoyos").add(integrations), {
+    baseUrl,
+    transformClient: authenticated(csrf)
+  }).pipe(Effect.map(({ integrations }) => integrations))

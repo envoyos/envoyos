@@ -1,0 +1,77 @@
+# Connected accounts
+
+A **connection** holds one encrypted credential and the identity verified by its provider. A **binding** gives an app a named slot for one account, target and environment. Each **grant** permits one operation on that binding. Labels can repeat. Save the binding ID and revision with queued work.
+
+This follows [Executor's account model](https://executor.sh/docs/concepts/providers-and-accounts). Apps use server-defined operations. They cannot choose an arbitrary authenticated URL or read the credential.
+
+## Configure a host
+
+Use the [vault](identity.md) on every API and scheduler process. Production Compose mounts the vault and optionally reads `/run/envoyos/integrations.env`. Development Compose reads `.env.integrations.local`. Keep these files private. Set `ENVOYOS_ENVIRONMENT` consistently on every process and in the operator shell. It defaults to `production`. Local Compose uses `development`.
+
+Open `/docs` on the central API host. Use a system owner session, a recent passkey verification for changes, and the session's `x-envoyos-csrf` proof on POST requests. Use `connectionClient` from `@envoyos/client/Client` with the API origin for typed access.
+
+1. Search `GET /system/integrations/operations?q=calendar`. Inspect `GET /system/integrations/operations/google.calendar.events.list` for input and output schemas.
+2. Connect the account. Use the provider instructions below. Verify the returned identity in `GET /system/connections`.
+3. POST `{"kind":"calendar"}` to `/system/connections/:id/targets`. Follow `next` using the `cursor` field. Choose an ID from this account.
+4. POST to `/system/bindings`. Supply the registered app ID, slot name, environment, connection ID, target kind, target ID and operation names. Include the current revision to replace a slot.
+
+```json
+{
+  "app": "alpha",
+  "slot": "work-calendar",
+  "environment": "development",
+  "connection": "11111111-1111-4111-8111-111111111111",
+  "kind": "calendar",
+  "target": "work@example.org",
+  "operations": ["google.calendar.events.list"]
+}
+```
+
+### Provider setup
+
+- [Google and PostHog](providers.md). Set `ENVOYOS_GOOGLE_CLIENT_ID` and `ENVOYOS_GOOGLE_CLIENT_SECRET`. Register the exact API URL ending in `/integrations/google/callback`. POST `label` and `operations` to `/system/connections/google` and navigate to the returned URL in the same browser. The callback expires in five minutes. For PostHog, POST `label`, `key` and `origin` to `/system/connections/posthog`. Set `ENVOYOS_POSTHOG_ORIGINS` only for additional trusted HTTPS origins, separated by commas.
+- [GitHub, Cloudflare and Vercel](developer-providers.md) and [Resend and Anthropic](communication-providers.md). POST `provider`, `label` and `key` to `/system/connections/token`. The server chooses the provider host. Use dedicated, restricted tokens where supported.
+
+Use `reconnect` with the connection ID for the same remote identity. Reconnection invalidates prior bindings. A different identity needs a separate connection. Ordinary Google token refresh preserves bindings. Check health with `POST /system/connections/:id/test`. Disconnect at `POST /system/connections/:id/disconnect`. Local access stops first. Check the remote revocation status and revoke API keys at their issuer.
+
+## Call an operation
+
+Use `integrationClient` with the app's absolute API prefix and CSRF proof. A static app can use `https://api.envoyos.xyz/<app>`. A proxied app can use its own origin plus `/api`.
+
+Read `GET /<app>/integrations` and select a binding by slot. POST the following fields to `/<app>/integrations/execute`. Use a new key per logical action and per page. Reuse it only for an identical retry. Use `POST /system/integrations/:app/execute` to test as the owner under the same grants.
+
+```json
+{
+  "binding": "22222222-2222-4222-8222-222222222222",
+  "revision": 1,
+  "operation": "google.calendar.events.list",
+  "key": "briefing-2026-12-12",
+  "input": {}
+}
+```
+
+A successful read returns a receipt, data and an optional next cursor. A replay returns the receipt without replaying private results. Recent history at `GET /system/executions` contains metadata only.
+
+Writes return a pending receipt. Review `GET /system/executions/:id/review`. POST its exact digest and `action` of `approve` or `reject` to `/system/executions/:id/decision` within 15 minutes. To execute an approved action, resubmit the identical request through the original route. An unknown outcome requires checking the remote service. Record `confirmed` if it happened. Use `absent` only after verifying it did not happen.
+
+Revoke a grant at `POST /system/bindings/:id/revoke` with the revision and operation. Omit the operation to revoke the whole slot. Any edit invalidates queued work pinned to the previous revision.
+
+## Operate the scheduler
+
+The scheduler and all-in-one roles check account health, recover interrupted executions and run read-only syncs. POST the execution fields without `key` to `/system/syncs/:app` and include `interval` in milliseconds, at least 60000. Each binding revision and operation has one schedule. Replacing it resets the snapshot. Apps read completed pages at `GET /<app>/integrations/syncs/:id`. The snapshot limit is 100 pages and 8 MiB. Only operations marked paged automatically follow cursors.
+
+Dispatch admits up to 300 requests per provider per minute. Each account permits 90, each app on it 60 and each operation on it 40. Four requests can run concurrently on one account. Provider limits can impose longer cooldowns.
+
+```sh
+pnpm integrations providers
+pnpm integrations operations --query github
+pnpm integrations describe github.repository.get
+pnpm connections list
+pnpm bindings list
+pnpm integrations history
+pnpm syncs list
+pnpm webhooks list
+pnpm notifications unread
+```
+
+The operator uses trusted database access. Keep credentials out of command arguments. See [webhooks](webhooks.md) for signed relays and [notifications](notifications.md) for inbox routing, guest verification and channel setup.

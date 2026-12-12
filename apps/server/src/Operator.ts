@@ -11,7 +11,18 @@ import { catalogue, EventError } from "@envoyos/events/Events"
 import * as History from "@envoyos/events/History"
 import * as Replay from "@envoyos/events/Replay"
 import { type Call, denied } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import type { Principal } from "@envoyos/integrations/Authority"
+import * as Bindings from "@envoyos/integrations/Bindings"
+import * as Catalogue from "@envoyos/integrations/Catalogue"
+import * as Connections from "@envoyos/integrations/Connections"
+import * as Executions from "@envoyos/integrations/Executions"
+import * as Health from "@envoyos/integrations/Health"
+import * as Sync from "@envoyos/integrations/Sync"
+import * as Webhooks from "@envoyos/integrations/webhooks/Endpoints"
+import * as Channels from "@envoyos/notifications/Channels"
+import * as Inbox from "@envoyos/notifications/Inbox"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { JobError, jobs } from "@envoyos/workflows/Jobs"
 import * as Machines from "@envoyos/workflows/Machines"
@@ -25,10 +36,12 @@ import { randomUUID } from "node:crypto"
 import { serverConfig } from "./config/ServerConfig.ts"
 
 const id = Argument.String("id").pipe(Argument.withSchema(uuid))
+
 const key = Flag.String("key").pipe(Flag.withSchema(uuid))
-const print = <A, E>(work: Effect.Effect<A, E, Database>) =>
+
+const print = <A, E>(work: Effect.Effect<A, E, Database | Credentials>) =>
   work.pipe(
-    Effect.provide(Database.layer),
+    Effect.provide([Database.layer, Credentials.optionalLayer]),
     Effect.mapError((error) =>
       error instanceof JobError || error instanceof EventError
         ? error.reason
@@ -37,18 +50,24 @@ const print = <A, E>(work: Effect.Effect<A, E, Database>) =>
     Effect.flatMap((value) => Console.log(JSON.stringify(value)))
   )
 
-const asOwner = <A, E>(work: (actor: string, apps: ReadonlyArray<string>) => Effect.Effect<A, E, Database>) =>
+const asOwner = <A, E>(
+  work: (actor: string, apps: ReadonlyArray<string>) => Effect.Effect<A, E, Database | Credentials>
+) =>
   print(Effect.gen(function*() {
     const db = yield* Database
     const [actor] = yield* db.select({ id: owner.id }).from(owner)
+
     if (!actor) return yield* denied
+
     const config = yield* serverConfig
+
     return yield* work(actor.id, config.apps.map((app) => app.id))
   }))
 
-const machine = <A, E>(work: (call: Call) => Effect.Effect<A, E>) => asOwner((actor, apps) => Effect.gen(function*() {
+const withCall = <A, E>(work: (call: Call) => Effect.Effect<A, E>) => asOwner((actor, apps) => Effect.gen(function*() {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
+
   return yield* db.transaction((tx) =>
     work({ tx, actor: { id: actor, kind: "owner", fresh: true }, apps, now, origin: "local", traceId: randomUUID() })
   )
@@ -89,17 +108,17 @@ const schedules = Command.make("schedules").pipe(Command.withSubcommands([
 ]))
 
 const machines = Command.make("machines").pipe(Command.withSubcommands([
-  Command.make("list", {}, () => machine((call) => Machines.list(call))),
-  Command.make("inspect", { id }, ({ id }) => machine((call) => Machines.list(call, id))),
+  Command.make("list", {}, () => withCall((call) => Machines.list(call))),
+  Command.make("inspect", { id }, ({ id }) => withCall((call) => Machines.list(call, id))),
   Command.make(
     "configure",
     { id, capacity: Flag.Int("capacity") },
-    ({ id, capacity }) => machine((call) => Machines.configure(call, id, ["image.checksum"], capacity))
+    ({ id, capacity }) => withCall((call) => Machines.configure(call, id, ["image.checksum"], capacity))
   ),
   ...(["drain", "resume"] as const).map((action) =>
-    Command.make(action, { id }, ({ id }) => machine((call) => Machines.drain(call, id, action === "drain")))
+    Command.make(action, { id }, ({ id }) => withCall((call) => Machines.drain(call, id, action === "drain")))
   ),
-  Command.make("revoke", { id }, ({ id }) => machine((call) => Machines.revoke(call, id)))
+  Command.make("revoke", { id }, ({ id }) => withCall((call) => Machines.revoke(call, id)))
 ]))
 
 const approvals = Command.make("approvals").pipe(Command.withSubcommands([
@@ -114,7 +133,9 @@ const approvals = Command.make("approvals").pipe(Command.withSubcommands([
 ]))
 
 const subscriber = Argument.String("subscriber")
+
 const reason = Flag.String("reason")
+
 const events = Command.make("events").pipe(Command.withSubcommands([
   Command.make(
     "list",
@@ -175,6 +196,7 @@ const events = Command.make("events").pipe(Command.withSubcommands([
     { days: Flag.Int("days").pipe(Flag.optional), apply: Flag.Boolean("apply").pipe(Flag.withDefault(false)) },
     ({ days, apply }) => asOwner(() => Effect.gen(function*() {
       const retention = yield* Config.Int("ENVOYOS_EVENT_RETENTION_DAYS").pipe(Config.withDefault(30))
+
       return yield* Replay.prune(Option.getOrElse(days, () => retention), apply)
     }))
   ),
@@ -194,6 +216,64 @@ const events = Command.make("events").pipe(Command.withSubcommands([
   )
 ]))
 
+const withPrincipal = <A, E>(work: (principal: Principal) => Effect.Effect<A, E, Database | Credentials>) =>
+  asOwner((owner, apps) => work({ owner, apps, fresh: true, trace: randomUUID() }))
+
+const integrations = Command.make("integrations").pipe(Command.withSubcommands([
+  Command.make("providers", {}, () => Console.log(JSON.stringify(Catalogue.providers))),
+  Command.make(
+    "operations",
+    { query: Flag.String("query").pipe(Flag.withDefault("")) },
+    ({ query }) => Console.log(JSON.stringify(Catalogue.search(query)))
+  ),
+  Command.make(
+    "describe",
+    { name: Argument.String("name") },
+    ({ name }) => Catalogue.describe(name).pipe(Effect.flatMap((value) => Console.log(JSON.stringify(value))))
+  ),
+  Command.make("history", {}, () => asOwner((owner) => Executions.history(owner)))
+]))
+
+const connections = Command.make("connections").pipe(Command.withSubcommands([
+  Command.make("list", {}, () => asOwner((owner) => Connections.list(owner))),
+  Command.make("inspect", { id }, ({ id }) => asOwner((owner) => Connections.list(owner, id))),
+  Command.make("test", { id }, ({ id }) => withPrincipal((actor) => Health.test(actor, id))),
+  Command.make("disconnect", { id }, ({ id }) => withPrincipal((actor) => Connections.disconnect(actor, id)))
+]))
+
+const bindings = Command.make("bindings").pipe(Command.withSubcommands([
+  Command.make("list", {}, () => withPrincipal((actor) => Bindings.list(actor))),
+  Command.make(
+    "revoke",
+    { id, revision: Flag.Int("revision") },
+    ({ id, revision }) => withPrincipal((actor) => Bindings.revoke(actor, id, revision))
+  )
+]))
+
+const webhooks = Command.make("webhooks").pipe(Command.withSubcommands([
+  Command.make("list", {}, () => withCall(Webhooks.list)),
+  Command.make("deliveries", { id }, ({ id }) => withCall((call) => Webhooks.history(call, id))),
+  Command.make(
+    "replay",
+    { id, action: Flag.Literals("action", ["retry", "confirmed", "absent"]) },
+    ({ id, action }) => withCall((call) => Webhooks.replay(call, id, action))
+  )
+]))
+
+const notifications = Command.make("notifications").pipe(Command.withSubcommands([
+  Command.make("list", {}, () => asOwner((owner) => Inbox.list(owner))),
+  Command.make("unread", {}, () => asOwner(Inbox.unread)),
+  Command.make("test", {}, () => asOwner(Inbox.test)),
+  Command.make("channels", {}, () => asOwner(Channels.list))
+]))
+
+const syncs = Command.make("syncs").pipe(Command.withSubcommands([
+  Command.make("list", {}, () => asOwner((owner) => Sync.list(owner))),
+  ...(["pause", "refresh"] as const).map((action) =>
+    Command.make(action, { id }, ({ id }) => withPrincipal((actor) => Sync.change(actor, id, action)))
+  )
+]))
+
 Command.make("operator").pipe(
   Command.withSubcommands([
     Command.make("jobs").pipe(
@@ -203,7 +283,13 @@ Command.make("operator").pipe(
     schedules,
     machines,
     events,
-    approvals
+    approvals,
+    integrations,
+    connections,
+    bindings,
+    webhooks,
+    notifications,
+    syncs
   ]),
   Command.run({ version: "0.0.1" }),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),

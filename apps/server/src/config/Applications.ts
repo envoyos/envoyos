@@ -29,6 +29,8 @@ const reserved = [
   "worker",
   "workflows",
   "integrations",
+  "notifications",
+  "webhooks",
   "intelligence",
   "public",
   "information-schema"

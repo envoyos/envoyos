@@ -1,0 +1,167 @@
+/**
+ * Typed integrations for the owner and app-specific browser sessions.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { forApplication, integrations } from "@envoyos/api/Integrations"
+import { denied, Unauthorized } from "@envoyos/identity/Contract"
+import { appCookie } from "@envoyos/identity/Sessions"
+import { IntegrationError, type Principal, reject } from "@envoyos/integrations/Authority"
+import * as Bindings from "@envoyos/integrations/Bindings"
+import * as Catalogue from "@envoyos/integrations/Catalogue"
+import * as Connections from "@envoyos/integrations/Connections"
+import * as Executions from "@envoyos/integrations/Executions"
+import * as Health from "@envoyos/integrations/Health"
+import * as OAuth from "@envoyos/integrations/providers/google/OAuth"
+import { ProviderError } from "@envoyos/integrations/providers/Operations"
+import { review } from "@envoyos/integrations/Review"
+import * as Sync from "@envoyos/integrations/Sync"
+import { Effect } from "effect"
+import { HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
+
+import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { session } from "../identity/BrowserSession.ts"
+
+const failure = (error: unknown) => {
+  const respond = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
+
+  if (error instanceof Unauthorized) return respond(401, "Unauthorized")
+
+  if (error instanceof IntegrationError || error instanceof ProviderError) {
+    switch (error.reason) {
+      case "Limited":
+        return respond(429, "Limited")
+      case "Invalid":
+        return respond(400, "Invalid")
+      case "Missing":
+        return respond(404, "Missing")
+      case "Conflict":
+      case "IdentityChanged":
+        return respond(409, "Conflict")
+      case "Denied":
+      case "Unauthorized":
+      case "Reauthorize":
+      case "UnsupportedScope":
+        return respond(401, "Unauthorized")
+    }
+  }
+
+  return respond(503, "Unavailable")
+}
+
+const authorize =
+  (apps: ReadonlyArray<string>, app: string) => <A, E, R>(work: (principal: Principal) => Effect.Effect<A, E, R>) =>
+    session(apps, app, (call) =>
+      call.actor?.kind === "owner"
+        ? Effect.succeed({ owner: call.actor.id, fresh: call.actor.fresh, apps, trace: call.traceId })
+        : denied).pipe(Effect.flatMap(work), Effect.catch(failure))
+
+const first = <A>(rows: ReadonlyArray<A>) => rows.length ? Effect.succeed(rows[0]) : Effect.fail(reject("Missing"))
+
+/**
+ * OAuth always returns to the fixed API host. The cookie never leaves the server.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const integrationRoutes = (config: ServerConfig) => {
+  const apps = config.apps.map((app) => app.id)
+  const owner = authorize(apps, "system")
+  const callback = "https://api." + config.domain + config.suffix + "/integrations/google/callback"
+
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("envoyos").add(integrations),
+    "integrations",
+    (handlers) => handlers.handleAll({
+      providers: () => owner(() => Effect.succeed(Catalogue.providers)),
+      operations: ({ query }) => owner(() => Effect.succeed(Catalogue.search(query.q))),
+      describe: ({ params }) => owner(() => Catalogue.describe(params.name)),
+      testOperation: ({ params, payload }) => owner((actor) => Executions.invoke(actor, params.app, payload, "owner")),
+
+      connections: () => owner((actor) => Connections.list(actor.owner)),
+      connection: ({ params }) =>
+        owner((actor) => Connections.list(actor.owner, params.id).pipe(Effect.flatMap(first))),
+      google: ({ payload }) => owner((actor) => Effect.gen(function*() {
+        const request = yield* HttpServerRequest.HttpServerRequest
+
+        return yield* OAuth.start(actor, request.cookies[appCookie("system")], callback, payload)
+      })),
+      callback: ({ query }) => owner((actor) => Effect.gen(function*() {
+        const request = yield* HttpServerRequest.HttpServerRequest
+
+        yield* Connections.connectGoogle(
+          actor,
+          request.cookies[appCookie("system")],
+          callback,
+          query.state,
+          query.error ? undefined : query.code
+        )
+
+        return HttpServerResponse.redirect("/docs")
+      })),
+      token: ({ payload }) => owner((actor) => Connections.connectToken(actor, payload)),
+      posthog: ({ payload }) => owner((actor) => Connections.connectToken(actor, payload)),
+      label: ({ params, payload }) => owner((actor) => Connections.label(actor, params.id, payload)),
+      targets: ({ params, payload }) =>
+        owner((actor) => Connections.discoverTargets(actor, params.id, payload.kind, payload.cursor)),
+      test: ({ params }) => owner((actor) => Health.test(actor, params.id)),
+      disconnect: ({ params }) => owner((actor) => Connections.disconnect(actor, params.id)),
+
+      bindings: () => owner((actor) => Bindings.list(actor)),
+      assign: ({ payload }) => owner((actor) => Bindings.assign(actor, payload)),
+      revoke: ({ params, payload }) =>
+        owner((actor) => Bindings.revoke(actor, params.id, payload.revision, payload.operation)),
+
+      history: () => owner((actor) => Executions.history(actor.owner)),
+      execution: ({ params }) =>
+        owner((actor) => Executions.history(actor.owner, params.id).pipe(Effect.flatMap(first))),
+      review: ({ params }) => owner((actor) => review(actor, params.id)),
+      decide: ({ params, payload }) => owner((actor) => Executions.decide(actor, params.id, payload)),
+
+      syncs: () => owner((actor) => Sync.list(actor.owner)),
+      schedule: ({ params, payload }) => owner((actor) => Sync.create(actor, params.app, payload)),
+      change: ({ params, payload }) => owner((actor) => Sync.change(actor, params.id, payload.action))
+    })
+  )
+
+  return { group: integrations, layer }
+}
+
+/**
+ * Resolves the app from the route. Submitted JSON cannot choose another app or environment.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const applicationIntegrations = (apps: ReadonlyArray<string>, app: string) => {
+  const authorized = authorize(apps, app)
+  const id = "integrations:" + app
+  const group = forApplication(id).prefix(`/${app}`)
+
+  const allowed = Effect.fnUntraced(function*(principal: Principal, binding: string) {
+    const rows = yield* Bindings.list(principal, app)
+    const selected = rows.find((row) => row.id === binding)
+
+    if (!selected) return yield* denied
+
+    return new Set(selected.operations)
+  })
+
+  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (handlers) => handlers.handleAll({
+    bindings: () => authorized((actor) => Bindings.list(actor, app)),
+    operations: ({ params, query }) =>
+      authorized((actor) => allowed(actor, params.id).pipe(Effect.map((names) => Catalogue.search(query.q, names)))),
+    describe: ({ params }) =>
+      authorized((actor) =>
+        allowed(actor, params.id).pipe(Effect.flatMap((names) => Catalogue.describe(params.name, names)))
+      ),
+    execute: ({ payload }) => authorized((actor) => Executions.invoke(actor, app, payload)),
+    snapshot: ({ params }) => authorized((actor) => Sync.snapshot(actor, app, params.id))
+  }))
+
+  return { group, layer }
+}

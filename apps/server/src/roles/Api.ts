@@ -13,9 +13,12 @@ import { eventRoutes } from "../modules/events/Http.ts"
 import { fixtureRoutes } from "../modules/fixtures/http.ts"
 import { reads } from "../modules/fixtures/Reads.ts"
 import { commands } from "../modules/identity/Commands.ts"
+import { applicationIntegrations, integrationRoutes } from "../modules/integrations/Http.ts"
 import { live } from "../modules/live/Http.ts"
+import { notifications, pushRegistration } from "../modules/notifications/Http.ts"
 import { library, transfers } from "../modules/storage/http.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
+import { webhookRoutes } from "../modules/webhooks/Http.ts"
 import { management, runRoutes, submissionRoutes } from "../modules/workflows/Http.ts"
 import { machines } from "../modules/workflows/Machines.ts"
 import { schedules } from "../modules/workflows/Schedules.ts"
@@ -35,6 +38,11 @@ export const apiRoutes = (config: ServerConfig) => {
     ...fixtureRoutes(apps, revision),
     management(ids),
     eventRoutes(ids),
+    integrationRoutes(config),
+    ...ids.map((app) => applicationIntegrations(ids, app)),
+    webhookRoutes(ids),
+    notifications(ids),
+    ...ids.map((app) => pushRegistration(ids, app)),
     ...[...ids, "system"].map((app) => live(ids, app)),
     ...ids.map((app) => runRoutes(ids, app)),
     ...[...ids, "system"].map((app) => submissionRoutes(ids, app)),

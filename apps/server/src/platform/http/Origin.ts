@@ -26,7 +26,7 @@ export function origins(config: ServerConfig) {
         : path === "/search" || path.startsWith("/storage/") || path === "/login" || path === "/callback"
     }
     if (path === "/search" || path.startsWith("/storage/") || path.startsWith("/identity/")) return false
-    if (path.startsWith("/worker/")) return host === api && origin === undefined
+    if (path.startsWith("/worker/") || path.startsWith("/webhooks/")) return host === api && origin === undefined
     const endpoint = endpoints.get(path.split("/")[1])
     if (host !== api && (!endpoint?.proxy || host !== endpoint.host)) return false
     if (origin === undefined) return true

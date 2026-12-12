@@ -39,3 +39,7 @@ See [database operations](docs/database.md) for Drizzle generation, migration ch
 ## Rehearse a Linux host
 
 Follow [host preparation](docs/operations/host.md) on an isolated Linux machine. The host configuration runs PostgreSQL on a private network. See the [release rehearsal](docs/operations/release.md) for the private runtime and static rollback.
+
+## Observe EnvoyOS
+
+Use the [Dokploy guide](docs/operations/dokploy.md) for a small VPS. Choose a [monitoring profile](docs/operations/monitoring.md), [inspect a trace](docs/operations/tracing.md) or [investigate an incident](docs/operations/console.md).

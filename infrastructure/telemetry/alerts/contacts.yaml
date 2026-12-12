@@ -1,0 +1,14 @@
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: EnvoyOS
+    receivers:
+      - uid: envoyos-webhook
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: http://server:8080/system/telemetry/webhook
+          httpMethod: POST
+          authorization_scheme: Bearer
+          authorization_credentials: $ENVOYOS_ALERT_TOKEN
+          maxAlerts: "20"

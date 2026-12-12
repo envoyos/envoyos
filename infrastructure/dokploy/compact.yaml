@@ -1,0 +1,47 @@
+services:
+  postgres:
+    mem_limit: 1g
+    cpus: 1
+    command: [postgres, -c, shared_buffers=192MB, -c, work_mem=4MB, -c, maintenance_work_mem=64MB]
+  provision:
+    profiles: !reset []
+    mem_limit: 96m
+  migrate:
+    profiles: !reset []
+    depends_on:
+      provision:
+        condition: service_completed_successfully
+    mem_limit: 384m
+  server:
+    networks: [egress]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 768m
+    cpus: 1
+    environment:
+      ENVOYOS_TRACE_SAMPLE: ${ENVOYOS_TRACE_SAMPLE:-0.25}
+      ENVOYOS_SLOW_QUERY_MS: ${ENVOYOS_SLOW_QUERY_MS:-100}
+      ENVOYOS_DATABASE_POOL_MAX: ${ENVOYOS_DATABASE_POOL_MAX:-6}
+      NODE_OPTIONS: --max-old-space-size=448
+    logging:
+      options:
+        max-size: 5m
+        max-file: "3"
+  edge:
+    networks: [dokploy-network]
+    mem_limit: 96m
+    expose: ["8080"]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.envoyos-platform.rule: Host(`api.envoyos.xyz`) || Host(`auth.envoyos.xyz`) || Host(`share.envoyos.xyz`) || Host(`mcp.envoyos.xyz`)
+      traefik.http.routers.envoyos-platform.entrypoints: websecure
+      traefik.http.routers.envoyos-platform.tls.certresolver: ${ENVOYOS_CERT_RESOLVER:-letsencrypt}
+      traefik.http.routers.envoyos-platform.service: envoyos-platform
+      traefik.http.services.envoyos-platform.loadbalancer.server.port: "8080"
+
+networks:
+  dokploy-network:
+    external: true
+  egress: {}

@@ -1,0 +1,40 @@
+exporters:
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+    timeout: 5s
+    sending_queue: &queue
+      num_consumers: 1
+      queue_size: 16
+      batch:
+        flush_timeout: 5s
+        min_size: 256
+        max_size: 512
+    retry_on_failure: &retry
+      initial_interval: 1s
+      max_interval: 10s
+      max_elapsed_time: 60s
+  otlp_http/tempo:
+    endpoint: http://tempo:4318
+    timeout: 5s
+    sending_queue: *queue
+    retry_on_failure: *retry
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    metric_expiration: 2m
+    resource_constant_labels:
+      included: [revision, deployment.environment.name, service.version]
+
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_http/loki]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_http/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [prometheus]

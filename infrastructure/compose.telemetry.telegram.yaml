@@ -1,0 +1,7 @@
+services:
+  grafana:
+    environment:
+      ENVOYOS_TELEGRAM_TOKEN: ${ENVOYOS_TELEGRAM_TOKEN:?provide an approved alert bot token}
+      ENVOYOS_TELEGRAM_CHAT: ${ENVOYOS_TELEGRAM_CHAT:?provide the approved owner chat ID}
+    volumes:
+      - ./telemetry/alerts/telegram.yaml:/etc/grafana/provisioning/alerting/routing.yaml:ro

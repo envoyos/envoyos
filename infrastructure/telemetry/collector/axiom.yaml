@@ -1,0 +1,55 @@
+extensions:
+  bearertokenauth:
+    filename: /run/secrets/axiom_token
+
+exporters:
+  otlp_http/logs:
+    endpoint: https://${env:AXIOM_DOMAIN}
+    auth: &auth
+      authenticator: bearertokenauth
+    headers:
+      x-axiom-dataset: ${env:AXIOM_LOGS}
+    timeout: 5s
+    sending_queue: &queue
+      num_consumers: 1
+      queue_size: 8
+      batch:
+        flush_timeout: 5s
+        min_size: 256
+        max_size: 512
+    retry_on_failure: &retry
+      initial_interval: 1s
+      max_interval: 10s
+      max_elapsed_time: 60s
+  otlp_http/traces:
+    endpoint: https://${env:AXIOM_DOMAIN}
+    auth: *auth
+    headers:
+      x-axiom-dataset: ${env:AXIOM_TRACES}
+    timeout: 5s
+    sending_queue: *queue
+    retry_on_failure: *retry
+  otlp_http/metrics:
+    endpoint: https://${env:AXIOM_DOMAIN}
+    auth: *auth
+    headers:
+      x-axiom-metrics-dataset: ${env:AXIOM_METRICS}
+    timeout: 5s
+    sending_queue: *queue
+    retry_on_failure: *retry
+
+service:
+  extensions: [bearertokenauth]
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_http/logs]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_http/traces]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_http/metrics]

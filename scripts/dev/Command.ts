@@ -26,6 +26,8 @@ const services = Config.all({
     Schema.Redacted(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
     "ENVOYOS_DEV_VAULT_KEY"
   ),
+  ENVOYOS_ALERT_TOKEN: Config.schema(secret, "ENVOYOS_ALERT_TOKEN"),
+  ENVOYOS_GRAFANA_PASSWORD: Config.schema(secret, "ENVOYOS_GRAFANA_PASSWORD"),
   ENVOYOS_PG_PORT: Config.schema(port, "ENVOYOS_PG_PORT"),
   ENVOYOS_S3_PORT: Config.schema(port, "ENVOYOS_S3_PORT"),
   ENVOYOS_VALKEY_PORT: Config.schema(port, "ENVOYOS_VALKEY_PORT"),
@@ -68,6 +70,12 @@ const configure = Effect.gen(function*() {
     if (Option.isNone(value)) additions.push(name + "=" + randomBytes(24).toString("hex"))
   }
 
+  for (const name of ["ENVOYOS_ALERT_TOKEN", "ENVOYOS_GRAFANA_PASSWORD"]) {
+    const value = yield* Config.option(Config.Redacted(name)).parse(provider)
+
+    if (Option.isNone(value)) additions.push(name + "=" + randomBytes(24).toString("hex"))
+  }
+
   const vault = yield* Config.option(Config.Redacted("ENVOYOS_DEV_VAULT_KEY")).parse(provider)
 
   if (Option.isNone(vault)) additions.push("ENVOYOS_DEV_VAULT_KEY=" + randomBytes(32).toString("hex"))
@@ -92,7 +100,7 @@ const configure = Effect.gen(function*() {
   return { project, settings: { ...settings, ENVOYOS_HTTPS_PORT: https } }
 })
 
-const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey: boolean) {
+const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey: boolean, telemetry = false) {
   const { project, settings } = yield* configure
   const { hosts, revision } = action === "up" ? yield* edgeConfig : { hosts: [], revision: "" }
 
@@ -105,6 +113,7 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
     "-f",
     "infrastructure/compose.edge.yaml",
     ...(valkey ? ["-f", "infrastructure/compose.valkey.dev.yaml"] : []),
+    ...(telemetry || action === "down" ? ["-f", "infrastructure/compose.telemetry.yaml"] : []),
     "--env-file",
     "/dev/null",
     ...(action === "down" || valkey ? ["--profile", "valkey"] : []),
@@ -129,6 +138,7 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
       ? `${project} stopped. Volumes preserved.`
       : `${project} ready on 127.0.0.1. PostgreSQL ${settings.ENVOYOS_PG_PORT}, S3 ${settings.ENVOYOS_S3_PORT}` +
         (valkey ? `, Valkey ${settings.ENVOYOS_VALKEY_PORT}` : "") +
+        (telemetry ? ", Grafana on the configured loopback port" : "") +
         "\n" +
         [
           ...hosts,
@@ -155,8 +165,12 @@ const stop = Command.make("stop", {}, () => compose("down", false)).pipe(
  */
 export const dev = Command.make(
   "dev",
-  { valkey: Flag.Boolean("valkey").pipe(Flag.withDefault(false)) },
-  ({ valkey }) => buildFixtures.pipe(Effect.andThen(compose("up", valkey)))
+  {
+    valkey: Flag.Boolean("valkey").pipe(Flag.withDefault(false)),
+    telemetry: Flag.Boolean("telemetry").pipe(Flag.withDefault(false)),
+    full: Flag.Boolean("full").pipe(Flag.withDefault(false))
+  },
+  ({ valkey, telemetry, full }) => buildFixtures.pipe(Effect.andThen(compose("up", valkey || full, telemetry || full)))
 ).pipe(
   Command.withDescription("Build the applications and start local HTTPS, API and storage"),
   Command.withSubcommands([stop])

@@ -1,0 +1,56 @@
+name: envoyos-uptime
+
+x-monitor: &monitor
+  restart: on-failure
+  cap_drop: [ALL]
+  read_only: true
+  cpus: 0.2
+  logging:
+    options:
+      max-size: 2m
+      max-file: "2"
+
+services:
+  probe:
+    <<: *monitor
+    image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
+    command: ["--config.file=/etc/envoyos/probe.yaml"]
+    volumes:
+      - ./probe.yaml:/etc/envoyos/probe.yaml:ro
+    mem_limit: 64m
+
+  prometheus:
+    <<: *monitor
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    command:
+      - --config.file=/etc/envoyos/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=256MB
+    volumes:
+      - ./prometheus.yaml:/etc/envoyos/prometheus.yaml:ro
+      - ./alerts.yaml:/etc/envoyos/alerts.yaml:ro
+      - ${ENVOYOS_UPTIME_TARGETS:-./targets.json}:/etc/envoyos/targets.json:ro
+      - history:/prometheus
+    mem_limit: 192m
+
+  alertmanager:
+    <<: *monitor
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    command:
+      - --config.file=/etc/envoyos/alertmanager.yaml
+      - --storage.path=/alertmanager
+      - --cluster.listen-address=
+    secrets: [uptime_url]
+    volumes:
+      - ./alertmanager.yaml:/etc/envoyos/alertmanager.yaml:ro
+      - alerts:/alertmanager
+    mem_limit: 96m
+
+secrets:
+  uptime_url:
+    file: ${ENVOYOS_UPTIME_WEBHOOK_FILE:-/run/envoyos/uptime_url}
+
+volumes:
+  history: {}
+  alerts: {}

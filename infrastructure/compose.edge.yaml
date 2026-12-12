@@ -15,6 +15,8 @@ services:
 
   server:
     env_file:
+      - path: ../.env.telemetry.local
+        required: false
       - path: ../.env.intelligence.local
         required: false
       - path: ../.env.integrations.local

@@ -36,6 +36,21 @@ jobs:
           docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml -f infrastructure/compose.storage.yaml config --no-interpolate --quiet
           docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml -f infrastructure/compose.cache.yaml config --no-interpolate --quiet
           docker compose -f infrastructure/compose.dev.yaml config --no-interpolate --quiet
+          docker compose \
+            -f infrastructure/compose.dokploy.yaml config --quiet --no-interpolate
+          docker compose \
+            -f infrastructure/compose.dokploy.axiom.yaml config --quiet --no-interpolate
+          docker compose \
+            -f infrastructure/compose.yaml \
+            -f infrastructure/compose.runtime.yaml \
+            -f infrastructure/compose.cache.yaml \
+            -f infrastructure/compose.telemetry.yaml \
+            -f infrastructure/compose.telemetry.cache.yaml \
+            -f infrastructure/compose.telemetry.exporters.yaml \
+            -f infrastructure/compose.telemetry.heartbeat.yaml \
+            -f infrastructure/compose.telemetry.telegram.yaml config --quiet --no-interpolate
+          docker compose \
+            -f infrastructure/telemetry/uptime/compose.yaml config --quiet --no-interpolate
           node scripts/dist/bin.js --version
       - run: pnpm test:database
       - run: pnpm db:rehearse

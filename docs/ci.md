@@ -17,3 +17,5 @@ Keep the median below 60 seconds and p95 below 120 seconds. The separate perform
 1. Compare at least five similar successful runs per revision on the same runner class. Separate cold and warm stores. Record the sample size, median and spread.
 2. Check wait and setup before profiling work. Change one cause at a time. For cache changes compare the artifacts from cold and warm builds of the same commit.
 3. Verify the same checks run. Never hide failures with retries, quarantine, ignored steps or extra timeouts. If selecting PR tests later, run the full suite when configuration, dependencies, fixtures or generated inputs change. Keep the full main and merge queue checks.
+
+CI parses the compact Dokploy profiles, the private telemetry overlays and the independent uptime stack without secrets. These checks cover Compose structure. Live credentials, resource headroom and off-host alerts require a separate rehearsal.

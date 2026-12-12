@@ -74,3 +74,9 @@ Run `pnpm test:unit`, `pnpm test:integration` or `pnpm test:http` for a server s
 ## Local connected accounts
 
 `pnpm dev` adds a random `ENVOYOS_DEV_VAULT_KEY` to the private `.env.dev.local` file without replacing existing passwords. The development server uses it only with fixtures enabled. Keep this file with the local volumes. Losing it makes saved local credentials unreadable. Set optional provider configuration in `.env.integrations.local`, then rerun `pnpm dev`. See [connected accounts](integrations.md).
+
+## Inspect local telemetry
+
+Run `pnpm dev --telemetry` for the private monitoring stack. Use `pnpm dev --full` to include Valkey too. Open Grafana at http://127.0.0.1:33000 as admin using the generated `ENVOYOS_GRAFANA_PASSWORD` in `.env.dev.local`. Keep that file private. Stop the stack with `pnpm dev:stop` before switching back to `pnpm dev`.
+
+The optional `.env.telemetry.local` supplies server overrides. Leave external destinations unset for local work. See [monitoring](operations/monitoring.md), [error reporting](operations/errors.md) and [trace inspection](operations/tracing.md).

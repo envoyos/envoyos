@@ -1,0 +1,483 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: envoyos
+    folder: EnvoyOS
+    interval: 30s
+    rules:
+      - uid: envoyos-heartbeat
+        title: Missing heartbeat
+        condition: B
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: Check the API and collector before assuming the server stopped.
+          runbook: docs/operations/incidents/README.md#heartbeat
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                (time() - max(envoyos_heartbeat_timestamp_seconds)) or vector(600)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [90]}
+      - uid: envoyos-collection
+        title: Missing metrics
+        condition: B
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: high}
+        annotations:
+          summary: Check the scheduler and database.
+          runbook: docs/operations/incidents/README.md#collection
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                (time() - max(envoyos_gauges_timestamp_seconds)) or vector(600)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [120]}
+      - uid: envoyos-delivery
+        title: Telemetry loss
+        condition: B
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: Check collector queues and failed exports.
+          runbook: docs/operations/incidents/README.md#delivery
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                sum(increase(envoyos_telemetry_dropped_total[5m])) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: envoyos-errors
+        title: Server errors
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: high}
+        annotations:
+          summary: Inspect failing requests by app and release.
+          runbook: docs/operations/incidents/README.md#errors
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                (sum by (app) (rate(envoyos_http_requests_total{status="5xx"}[5m])) / sum by (app) (rate(envoyos_http_requests_total[5m]))) and on(app) (sum by (app) (increase(envoyos_http_requests_total[5m])) >= 20)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0.05]}
+      - uid: envoyos-latency
+        title: Elevated latency
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: Follow a slow request to the longest operation.
+          runbook: docs/operations/incidents/README.md#latency
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                histogram_quantile(0.95, sum by (app,le) (rate(envoyos_http_duration_seconds_bucket[5m])))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [1]}
+      - uid: envoyos-pool
+        title: Database saturation
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: high}
+        annotations:
+          summary: Inspect connection pressure and lock waits.
+          runbook: docs/operations/incidents/README.md#pool
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                max(envoyos_database_pool_utilization_percent)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [85]}
+      - uid: envoyos-queue
+        title: Workflow delay
+        condition: B
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: high}
+        annotations:
+          summary: Check the scheduler and worker leases.
+          runbook: docs/operations/incidents/README.md#queue
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                max(envoyos_workflows_oldest_seconds)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [60]}
+      - uid: envoyos-events
+        title: Subscriber backlog
+        condition: B
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: Inspect subscriber progress and recent failures.
+          runbook: docs/operations/incidents/README.md#events
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                max by (subscriber) (envoyos_subscriber_oldest_seconds)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [60]}
+      - uid: envoyos-offline
+        title: Offline machine
+        condition: B
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: high}
+        annotations:
+          summary: Verify the machine heartbeat and queue.
+          runbook: docs/operations/incidents/README.md#offline
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                max(envoyos_machines_stale)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: envoyos-budget
+        title: AI budget pressure
+        condition: B
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: Inspect charges and open reservations.
+          runbook: docs/operations/incidents/README.md#budget
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                max(envoyos_ai_budget_percent)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [79.999]}
+      - uid: envoyos-exhausted
+        title: AI budget exhausted
+        condition: B
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: high}
+        annotations:
+          summary: Pause expensive jobs and check unsettled usage.
+          runbook: docs/operations/incidents/README.md#exhausted
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                max(envoyos_ai_budget_percent)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [99.999]}
+      - uid: envoyos-credentials
+        title: Credentials expire soon
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: Review affected bindings in connected accounts.
+          runbook: docs/operations/incidents/README.md#credentials
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                max(envoyos_credentials_expiring) + max(envoyos_integrations_reauthorize)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: envoyos-cpu
+        title: Sustained CPU load
+        condition: B
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: Find the busiest service and reduce background traffic.
+          runbook: docs/operations/incidents/README.md#cpu
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [90]}
+      - uid: envoyos-memory
+        title: Memory pressure
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: high}
+        annotations:
+          summary: Check working sets and memory limits.
+          runbook: docs/operations/incidents/README.md#memory
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [90]}
+      - uid: envoyos-disk
+        title: Low disk space
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: warning}
+        annotations:
+          summary: Review volumes and retention.
+          runbook: docs/operations/incidents/README.md#disk
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                100 * (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [80]}
+      - uid: envoyos-full
+        title: Disk almost full
+        condition: B
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: Protect free space for PostgreSQL immediately.
+          runbook: docs/operations/incidents/README.md#full
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                100 * (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [90]}
+      - uid: envoyos-backup
+        title: Backup overdue
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: Verify backup completion and restore evidence.
+          runbook: docs/operations/incidents/README.md#backup
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                max(envoyos_backup_age_seconds)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [93600]}

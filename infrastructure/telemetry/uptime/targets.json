@@ -1,0 +1,3 @@
+[
+  { "targets": ["https://api.envoyos.xyz/health/ready"] }
+]

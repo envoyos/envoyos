@@ -1,0 +1,6 @@
+include:
+  - path:
+      - compose.yaml
+      - compose.runtime.yaml
+      - dokploy/compact.yaml
+      - compose.telemetry.axiom.yaml

@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["https://drive.envoyos.xyz", "https://share.envoyos.xyz"],
+    "AllowedMethods": ["GET", "HEAD", "PUT"],
+    "AllowedHeaders": ["Content-Type", "Range"],
+    "ExposeHeaders": ["ETag", "Content-Range", "Content-Length", "Content-Disposition"],
+    "MaxAgeSeconds": 300
+  }
+]

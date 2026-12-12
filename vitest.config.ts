@@ -8,7 +8,7 @@ const project = (name: string, include: Array<string>) => ({
 export default defineConfig({
   resolve: {
     alias: [{
-      find: /^@envoyos\/(database|identity|sharing)\/(.+)$/,
+      find: /^@envoyos\/(database|identity|sharing|storage)\/(.+)$/,
       replacement: fileURLToPath(new URL("./core/$1/src/$2.ts", import.meta.url))
     }],
     conditions: ["envoyos-source", "node", "development"]

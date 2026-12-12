@@ -24,6 +24,9 @@
     },
     {
       "path": "core/sharing"
+    },
+    {
+      "path": "core/storage"
     }
   ],
   "include": [

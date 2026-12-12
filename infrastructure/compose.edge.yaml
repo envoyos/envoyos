@@ -1,4 +1,7 @@
 services:
+  seaweedfs:
+    networks: [default, storage]
+
   migrate:
     image: ${COMPOSE_PROJECT_NAME}-server
     pull_policy: never
@@ -13,6 +16,8 @@ services:
   server:
     image: ${COMPOSE_PROJECT_NAME}-server
     depends_on:
+      seaweedfs:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     build:
@@ -22,6 +27,7 @@ services:
       ENVOYOS_FIXTURES: "true"
       ENVOYOS_HTTPS_PORT: ${ENVOYOS_HTTPS_PORT:?missing HTTPS port}
       ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}
+      ENVOYOS_S3_SECRET: ${ENVOYOS_S3_SECRET:?run pnpm dev}
       ENVOYOS_DATABASE_URL: postgresql://envoyos_runtime:${ENVOYOS_RUNTIME_PASSWORD:?run pnpm dev}@postgres:5432/envoyos
       ENVOYOS_REVISION: ${ENVOYOS_REVISION:-development}
     healthcheck:
@@ -47,8 +53,10 @@ services:
       - certificates:/data
     environment:
       ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}
-    networks: [api]
+      ENVOYOS_HTTPS_PORT: ${ENVOYOS_HTTPS_PORT:?missing HTTPS port}
+    networks: [api, storage]
 networks:
+  storage: {}
   api: {}
 volumes:
   certificates:

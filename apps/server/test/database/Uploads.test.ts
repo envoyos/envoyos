@@ -1,0 +1,300 @@
+import { NodeHttpClient } from "@effect/platform-node"
+import { assert, layer } from "@effect/vitest"
+import { Database } from "@envoyos/database/Database"
+import { denied } from "@envoyos/identity/Contract"
+import type { Access } from "@envoyos/storage/Contract"
+import { migrate, switchLocation } from "@envoyos/storage/maintenance/Migration"
+import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
+import { events, moves } from "@envoyos/storage/maintenance/Schema"
+import { lookup, mutate, statistics } from "@envoyos/storage/Objects"
+import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { usage } from "@envoyos/storage/uploads/Quota"
+import { blobs, objects, quotas, uploadParts } from "@envoyos/storage/uploads/Schema"
+import { abort, complete, expire, sign, start, status } from "@envoyos/storage/uploads/Uploads"
+import { eq } from "drizzle-orm"
+import { Clock, Effect } from "effect"
+import { HttpBody, HttpClient } from "effect/http"
+
+import { createHash, randomUUID } from "node:crypto"
+
+import { providerContract } from "../fixtures/Provider.ts"
+import { Postgres } from "../setup/Postgres.ts"
+
+const owner = (): Access => ({ app: "alpha", owner: randomUUID(), principal: randomUUID(), check: () => Effect.void })
+const proposal = (bytes: Uint8Array) => ({
+  name: "file.bin",
+  mediaType: "application/octet-stream",
+  key: randomUUID(),
+  bytes: bytes.length,
+  sha256: createHash("sha256").update(bytes).digest("hex")
+})
+const body = new Uint8Array([1, 2, 3])
+
+const send = Effect.fnUntraced(function*(url: string, bytes: Uint8Array) {
+  const client = yield* HttpClient.HttpClient
+  const response = yield* client.put(url, { body: HttpBody.uint8Array(bytes) })
+  assert.strictEqual(response.status, 200)
+}, Effect.provide(NodeHttpClient.layerNodeHttp))
+
+layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
+  it.effect("binds every storage capability to a method, key and length", () => providerContract)
+
+  it.effect("resumes a copied blob, rolls back by digest and reclaims only old unreferenced keys", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const provider = yield* StorageProvider
+        const actor = { ...owner(), app: "archiveproof" }
+        const { id, objectId } = yield* start(actor, proposal(body))
+        yield* send((yield* sign(actor, id, 1)).url, body)
+        yield* complete(actor, id)
+        const read = () => db.transaction((tx) => lookup(tx, actor, objectId, 0))
+        const source = yield* read()
+        assert.lengthOf(yield* migrate(actor.app, "archive", 0, false), 1)
+        const interrupted = migrate(actor.app, "archive", 0, true).pipe(Effect.provideService(StorageProvider, {
+          ...provider,
+          verify: () => Effect.fail(new ProviderError({ reason: "Unavailable" }))
+        }))
+        assert.strictEqual((yield* Effect.flip(interrupted))._tag, "ProviderError")
+        assert.deepStrictEqual(yield* read(), source)
+        const [result] = yield* migrate(actor.app, "archive", 0, true)
+        const archived = yield* read()
+        assert.strictEqual(archived.location, "archive")
+        assert.strictEqual((yield* provider.verify(archived.location, archived.key)).sha256, source.sha256)
+        assert.lengthOf(yield* db.select().from(moves).where(eq(moves.blobId, result.blob)), 1)
+        yield* switchLocation(result.move!, true)
+        assert.deepStrictEqual(yield* read(), source)
+        yield* provider.put(source.location, actor.app + "/staging/" + randomUUID(), body)
+        yield* provider.put(source.location, actor.app + "/unmanaged", body)
+        const future = Date.now() + 9 * 86400000
+        const clock = yield* Clock.Clock
+        const sweep = (apply = false) =>
+          reconcile(actor.app, apply).pipe(
+            Effect.provideService(Clock.Clock, {
+              ...clock,
+              currentTimeMillis: Effect.succeed(future),
+              currentTimeMillisUnsafe: () => future
+            })
+          )
+        const dry = yield* sweep()
+        assert.strictEqual(dry.removed, 0)
+        assert.strictEqual(dry.retired, 1)
+        assert.strictEqual((yield* sweep(true)).removed, 2)
+        const again = yield* sweep(true)
+        assert.strictEqual(again.removed, 0)
+        assert.strictEqual(again.missing, 0)
+        assert.strictEqual((yield* provider.head(source.location, actor.app + "/unmanaged")).size, body.length)
+        assert.strictEqual((yield* provider.verify(source.location, source.key)).sha256, source.sha256)
+        yield* provider.remove(source.location, source.key)
+        assert.deepStrictEqual((yield* sweep()).missingIds, [result.blob])
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("expires a temporary file before reclaiming the final physical reference", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    yield* Effect.gen(function*() {
+      const db = yield* Database
+      const actor = { ...owner(), app: "temporary" }
+      const attempt = yield* start(actor, { ...proposal(body), temporary: true })
+      yield* send((yield* sign(actor, attempt.id, 1)).url, body)
+      const { id } = yield* complete(actor, attempt.id)
+      const [row] = yield* db.select().from(objects).where(eq(objects.id, id))
+      assert.isUndefined(yield* db.transaction((tx) => lookup(tx, actor, id, row.expiresAt!)))
+      const clock = yield* Clock.Clock
+      const sweep = (time: number) =>
+        reconcile(actor.app, true).pipe(
+          Effect.provideService(Clock.Clock, {
+            ...clock,
+            currentTimeMillis: Effect.succeed(time),
+            currentTimeMillisUnsafe: () => time
+          })
+        )
+      const first = yield* sweep(row.expiresAt!)
+      assert.strictEqual(first.temporary, 1)
+      assert.strictEqual(first.removed, 0)
+      const totals = () => db.transaction((tx) => statistics(tx, actor))
+      assert.strictEqual((yield* totals()).reclaimable, body.length)
+      assert.strictEqual((yield* sweep(Date.now() + 3 * 86400000)).removed, 1)
+      assert.strictEqual((yield* totals()).reclaimable, 0)
+    }).pipe(Effect.provide(runtime))
+  }))
+
+  it.effect("serializes quota reservations, scopes retries and frees abandoned bytes once", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const actor = owner()
+        const { app, owner: id } = actor
+        yield* db.insert(quotas).values({ app, owner: id, limitBytes: body.length })
+
+        const requests = [proposal(body), proposal(body)]
+        const outcomes = yield* Effect.forEach(requests, (input) =>
+          start(actor, input).pipe(
+            Effect.catchTag("UploadError", (error) => Effect.succeed(error.reason))
+          ), { concurrency: 2 })
+        const winner = outcomes.findIndex((value) => typeof value !== "string")
+        assert.strictEqual(outcomes[1 - winner], "QuotaExceeded")
+
+        const request = requests[winner]
+        const attempt = yield* start(actor, request)
+        assert.deepStrictEqual(attempt, outcomes[winner])
+        assert.strictEqual((yield* Effect.flip(start(actor, { ...request, name: "other" })))._tag, "UploadError")
+        assert.strictEqual(
+          (yield* Effect.flip(status({ ...actor, principal: randomUUID() }, attempt.id)))._tag,
+          "Unauthorized"
+        )
+
+        const drop = { ...actor, dropId: randomUUID() }
+        assert.strictEqual(
+          (yield* Effect.flip(start(drop, { ...request, collectionId: randomUUID() })))._tag,
+          "Unauthorized"
+        )
+        assert.strictEqual(
+          (yield* Effect.flip(start(drop, { ...request, previousId: randomUUID() })))._tag,
+          "Unauthorized"
+        )
+
+        yield* abort(actor, attempt.id)
+        yield* abort(actor, attempt.id)
+        const retry = yield* start(actor, requests[1 - winner])
+        yield* expire(retry.id, retry.expiresAt)
+        assert.strictEqual((yield* status(actor, retry.id)).state, "expired")
+        assert.deepStrictEqual(yield* db.transaction((tx) => usage(tx, app, id)), { stored: 0, reserved: 0 })
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("keeps the verified copy through a failed commit and signed staging replays", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+
+    yield* Effect.gen(function*() {
+      const db = yield* Database
+      const provider = yield* StorageProvider
+      const actor = owner()
+      const input = proposal(body)
+      const { id, objectId } = yield* start(actor, input)
+      const { url } = yield* sign(actor, id, 1)
+      yield* send(url, body)
+
+      const revoked: Access = { ...actor, check: (_, mode) => mode === "complete" ? denied : Effect.void }
+      assert.strictEqual((yield* Effect.flip(complete(revoked, id)))._tag, "Unauthorized")
+      assert.lengthOf(yield* db.select().from(objects).where(eq(objects.id, objectId)), 0)
+      yield* send(url, body.slice().reverse())
+      assert.deepStrictEqual(yield* complete(actor, id), { id: objectId })
+      assert.deepStrictEqual(yield* complete(actor, id), { id: objectId })
+      yield* send(url, body.slice().reverse())
+
+      const [blob] = yield* db.select().from(blobs).where(eq(blobs.owner, actor.owner))
+      assert.strictEqual((yield* provider.verify(blob.location, blob.key)).sha256, input.sha256)
+      assert.deepStrictEqual(yield* db.transaction((tx) => usage(tx, actor.app, actor.owner)), {
+        stored: body.length,
+        reserved: 0
+      })
+      assert.lengthOf(yield* db.select().from(events).where(eq(events.target, objectId)), 1)
+
+      const bad = yield* start(actor, proposal(body))
+      yield* send((yield* sign(actor, bad.id, 1)).url, body.slice().reverse())
+      assert.strictEqual((yield* Effect.flip(complete(actor, bad.id)))._tag, "UploadError")
+      assert.strictEqual((yield* status(actor, bad.id)).state, "failed")
+      assert.lengthOf(yield* db.select().from(objects).where(eq(objects.id, bad.objectId)), 0)
+    }).pipe(Effect.provide(runtime))
+  }))
+
+  it.effect("shares a blob only within its owner and app, preserving version and source identities", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const actor = owner()
+        const upload = Effect.fnUntraced(
+          function*(access: Access, links: { previousId?: string; sourceId?: string; variant?: string } = {}) {
+            const { id } = yield* start(access, { ...proposal(body), ...links })
+            yield* send((yield* sign(access, id, 1)).url, body)
+            const published = yield* complete(access, id)
+            const [row] = yield* db.select().from(objects).where(eq(objects.id, published.id))
+            return row
+          }
+        )
+
+        const first = yield* upload(actor)
+        const second = yield* upload(actor, { previousId: first.id })
+        const preview = yield* upload(actor, { sourceId: second.id, variant: "thumbnail" })
+        assert.strictEqual(second.rootId, first.id)
+        assert.strictEqual(second.version, 2)
+        assert.strictEqual(second.previousId, first.id)
+        assert.strictEqual(preview.sourceId, second.id)
+        assert.strictEqual(preview.variant, "thumbnail")
+        assert.strictEqual(preview.blobId, first.blobId)
+        assert.strictEqual(second.blobId, first.blobId)
+        assert.lengthOf(yield* db.select().from(blobs).where(eq(blobs.owner, actor.owner)), 1)
+        assert.notStrictEqual((yield* upload(owner())).blobId, first.blobId)
+        assert.notStrictEqual((yield* upload({ ...actor, app: "beta" })).blobId, first.blobId)
+        assert.strictEqual((yield* Effect.flip(upload(owner(), { previousId: second.id })))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(upload(actor, { previousId: first.id })))._tag, "Unauthorized")
+
+        yield* mutate(actor, second.id, "delete")
+        const read = (id: string) => db.transaction((tx) => lookup(tx, actor, id, 0))
+        assert.isUndefined(yield* read(second.id))
+        assert.strictEqual((yield* read(first.id)).version, 1)
+        assert.strictEqual((yield* read(preview.id)).sourceId, second.id)
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect(
+    "resumes out-of-order parts and recovers a lost multipart completion response",
+    () => Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const provider = yield* StorageProvider
+        const actor = owner()
+        const bytes = new Uint8Array(10 * 1024 ** 2 + 1)
+        bytes[0] = 99
+        const { id, partSize, objectId } = yield* start(actor, proposal(bytes))
+        const write = Effect.fnUntraced(function*(number: number) {
+          const { url } = yield* sign(actor, id, number)
+          yield* send(url, bytes.subarray((number - 1) * partSize, number * partSize))
+        })
+
+        yield* Effect.all([write(3), write(1)], { concurrency: 2 })
+        assert.deepStrictEqual((yield* status(actor, id)).received, [1, 3])
+        assert.lengthOf(yield* db.select().from(uploadParts).where(eq(uploadParts.uploadId, id)), 2)
+        assert.strictEqual((yield* Effect.flip(complete(actor, id)))._tag, "UploadError")
+        assert.strictEqual((yield* Effect.flip(sign(actor, id, 4)))._tag, "UploadError")
+        yield* write(2)
+
+        const interrupted = complete(actor, id).pipe(Effect.provideService(StorageProvider, {
+          ...provider,
+          complete: (...args) =>
+            provider.complete(...args).pipe(Effect.andThen(Effect.fail(new ProviderError({ reason: "Unavailable" }))))
+        }))
+        assert.strictEqual((yield* Effect.flip(interrupted))._tag, "ProviderError")
+        assert.deepStrictEqual((yield* status(actor, id)).received, [1, 2, 3])
+        assert.deepStrictEqual(yield* complete(actor, id), { id: objectId })
+
+        const drop = { ...actor, dropId: randomUUID() }
+        const deniedUpload = yield* start(drop, proposal(bytes))
+        for (const number of [1, 2, 3]) {
+          const { url } = yield* sign(drop, deniedUpload.id, number)
+          yield* send(url, bytes.subarray((number - 1) * partSize, number * partSize))
+        }
+        const revoked: Access = { ...drop, check: (_, mode) => mode === "complete" ? denied : Effect.void }
+        assert.strictEqual((yield* Effect.flip(complete(revoked, deniedUpload.id)))._tag, "Unauthorized")
+        yield* expire(deniedUpload.id, deniedUpload.expiresAt)
+        assert.isUndefined(yield* db.transaction((tx) => lookup(tx, actor, deniedUpload.objectId, 0)))
+        assert.strictEqual((yield* db.transaction((tx) => usage(tx, actor.app, actor.owner))).reserved, 0)
+
+        const abandoned = yield* start(actor, proposal(bytes))
+        yield* sign(actor, abandoned.id, 1)
+        yield* abort(actor, abandoned.id)
+        const pending = yield* provider.pending(provider.primary, "alpha/staging/")
+        assert.lengthOf(pending.items, 0)
+      }).pipe(Effect.provide(runtime))
+    }),
+    30000
+  )
+})

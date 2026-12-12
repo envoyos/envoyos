@@ -1,0 +1,1 @@
+ALTER TABLE "storage"."blobs" ADD COLUMN "reclaimed_at" bigint;

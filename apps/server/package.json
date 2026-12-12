@@ -11,6 +11,7 @@
     "@envoyos/identity": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/sharing": "workspace:*",
+    "@envoyos/storage": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"

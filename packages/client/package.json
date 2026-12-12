@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@envoyos/api": "workspace:*",
+    "@noble/hashes": "2.5.0",
     "effect": "catalog:"
   }
 }

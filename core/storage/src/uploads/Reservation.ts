@@ -1,0 +1,120 @@
+import { Database } from "@envoyos/database/Database"
+import { denied, digest } from "@envoyos/identity/Contract"
+import { and, eq } from "drizzle-orm"
+import { Clock, Config, Effect, Schema } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { type Access, event } from "../Contract.ts"
+import { ProviderError, StorageProvider } from "../provider/StorageProvider.ts"
+import { ancestry } from "./Publication.ts"
+import { lockQuota, usage } from "./Quota.ts"
+import { type Upload, uploads } from "./Schema.ts"
+
+export class UploadError extends Schema.TaggedError<UploadError>()("UploadError", {
+  reason: Schema.Literals(["Invalid", "QuotaExceeded", "Conflict", "Incomplete", "Integrity"])
+}) {}
+
+const ttl = Config.schema(
+  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 * 86_400_000 })),
+  "ENVOYOS_STORAGE_UPLOAD_TTL_MS"
+).pipe(Config.withDefault(86_400_000))
+
+const partSize = 5 * 1024 ** 2
+const identifier = Schema.String.check(Schema.isUUID())
+const Request = Schema.Struct({
+  key: Schema.NonEmptyString.check(Schema.isMaxLength(256)),
+  name: Schema.NonEmptyString.check(Schema.isMaxLength(255), Schema.isPattern(/^[^\p{Cc}]+$/u)),
+  mediaType: Schema.String.check(Schema.isPattern(/^[\w+.-]{1,127}\/[\w+.-]{1,127}$/)),
+  bytes: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: partSize * 10_000 })),
+  sha256: Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/)),
+  previousId: Schema.optionalKey(identifier),
+  sourceId: Schema.optionalKey(identifier),
+  variant: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w.-]{1,80}$/))),
+  collectionId: Schema.optionalKey(identifier),
+  temporary: Schema.optionalKey(Schema.Boolean)
+})
+
+export type UploadInput = typeof Request.Type
+
+/** @stability unstable */
+export const reserve = Effect.fnUntraced(function*(access: Access, input: UploadInput) {
+  if (
+    !Schema.is(Request)(input) || Boolean(input.sourceId) !== Boolean(input.variant) ||
+    (input.previousId && input.sourceId)
+  ) return yield* new UploadError({ reason: "Invalid" })
+
+  const { app, owner, principal, dropId } = access
+  if (dropId && (input.previousId || input.sourceId || input.collectionId || input.temporary)) return yield* denied
+
+  const db = yield* Database
+  const provider = yield* StorageProvider
+  if (provider.locations.length === 0) return yield* new ProviderError({ reason: "Unavailable" })
+
+  const lifetime = yield* ttl
+  const { bytes, name, sha256, mediaType } = input
+  const metadata = {
+    name,
+    bytes,
+    sha256,
+    mediaType,
+    previousId: input.previousId ?? null,
+    sourceId: input.sourceId ?? null,
+    variant: input.variant ?? null,
+    collectionId: input.collectionId ?? null,
+    temporary: input.temporary ?? false
+  }
+  const keyDigest = digest(input.key)
+  const requestDigest = digest(JSON.stringify(metadata))
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const limit = yield* lockQuota(tx, app, owner)
+    const [existing] = yield* tx.select().from(uploads).where(and(
+      eq(uploads.app, app),
+      eq(uploads.owner, owner),
+      eq(uploads.principal, principal),
+      eq(uploads.keyDigest, keyDigest)
+    ))
+
+    if (existing) {
+      if (existing.dropId !== (dropId ?? null)) return yield* denied
+      yield* access.check(tx, "use", bytes)
+      if (existing.requestDigest !== requestDigest) return yield* new UploadError({ reason: "Conflict" })
+      return existing
+    }
+
+    yield* access.check(tx, "reserve", bytes)
+    const { stored, reserved } = yield* usage(tx, app, owner)
+    if (bytes > limit - stored - reserved) {
+      yield* Effect.logWarning("Storage quota exceeded", { app, bytes, stored, reserved, limit })
+      return yield* new UploadError({ reason: "QuotaExceeded" })
+    }
+
+    const now = yield* Clock.currentTimeMillis
+    const id = randomUUID()
+    const row: Upload = {
+      id,
+      app,
+      owner,
+      principal,
+      dropId: dropId ?? null,
+      keyDigest,
+      requestDigest,
+      ...metadata,
+      objectId: randomUUID(),
+      partSize,
+      location: provider.primary,
+      key: app + "/staging/" + id,
+      providerId: null,
+      candidateKey: null,
+      state: "pending",
+      createdAt: now,
+      expiresAt: now + lifetime,
+      cleanedAt: null
+    }
+
+    yield* ancestry(tx, row, now)
+    yield* tx.insert(uploads).values(row)
+    yield* event(tx, app, owner, "storage.upload.reserved", id, now)
+    return row
+  }))
+})

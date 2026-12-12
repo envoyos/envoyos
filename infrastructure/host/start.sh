@@ -1,9 +1,12 @@
 #!/bin/sh
 set -eu
 
-for secret in postgres runtime migrator engine vault; do
+set -- postgres runtime migrator engine vault
+if [ -f storage.sops.json ]; then set -- "$@" storage; fi
+
+for secret do
   target=/run/envoyos/${secret}_password
-  if [ "$secret" = vault ]; then target=/run/envoyos/vault; fi
+  case "$secret" in vault|storage) target=/run/envoyos/$secret ;; esac
   /usr/local/bin/sops decrypt --input-type json --output-type binary --output "$target.new" "$secret.sops.json"
   test -s "$target.new"
 

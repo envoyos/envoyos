@@ -23,6 +23,9 @@
     },
     {
       "path": "../../core/sharing"
+    },
+    {
+      "path": "../../core/storage"
     }
   ],
   "compilerOptions": {

@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { Database } from "@envoyos/database/Database"
 import { runMigrations } from "@envoyos/database/migrations/Runner"
+import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ConfigProvider, Context, Effect, Layer, Redacted, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -10,7 +11,7 @@ import { Items } from "../../src/modules/fixtures/Items.ts"
 
 const password = () => randomBytes(24).toString("hex")
 
-const start = Effect.gen(function*() {
+const start = Effect.fnUntraced(function*(storage: boolean) {
   const project = "envoyos-test-" + randomUUID()
   const env = {
     ENVOYOS_PG_PORT: "0",
@@ -43,7 +44,7 @@ const start = Effect.gen(function*() {
   }, Effect.scoped)
 
   yield* Effect.addFinalizer(() => compose(["down", "-v"]).pipe(Effect.orDie))
-  yield* compose(["up", "-d", "--wait", "postgres"])
+  yield* compose(["up", "-d", "--wait", "postgres", ...(storage ? ["seaweedfs"] : [])])
   yield* compose(["run", "--rm", "-T", "--no-deps", "provision"])
   const address = yield* compose(["port", "postgres", "5432"])
   if (!/^127\.0\.0\.1:\d+$/.test(address)) return yield* Effect.fail("Expected loopback database")
@@ -55,10 +56,14 @@ const start = Effect.gen(function*() {
   const migrate = runMigrations("migrate", true)
   const reports = yield* Effect.all([migrate, migrate], { concurrency: 2 }).pipe(Effect.provide(migrator))
 
+  const endpoint = storage ? yield* compose(["port", "seaweedfs", "8333"]) : undefined
+  if (endpoint && !/^127\.0\.0\.1:\d+$/.test(endpoint)) return yield* Effect.fail("Expected loopback storage")
+
   const settings = ConfigProvider.fromUnknown({
+    ...(endpoint ? { ENVOYOS_S3_PORT: endpoint.split(":")[1], ENVOYOS_S3_SECRET: env.ENVOYOS_S3_SECRET } : {}),
     ENVOYOS_DATABASE_URL: "postgresql://envoyos_runtime:" + env.ENVOYOS_RUNTIME_PASSWORD + "@" + address + "/envoyos"
   })
-  const runtime = Items.layer.pipe(
+  const runtime = Layer.merge(Items.layer, StorageProvider.layer).pipe(
     Layer.provideMerge(Database.layer),
     Layer.provide([ConfigProvider.layer(settings), NodeServices.layer])
   )
@@ -66,6 +71,7 @@ const start = Effect.gen(function*() {
   return { reports, runtime }
 })
 
-export class Postgres extends Context.Service<Postgres, Effect.Success<typeof start>>()("test/Postgres") {
-  static readonly layer = Layer.effect(Postgres, start).pipe(Layer.provide(NodeServices.layer))
+export class Postgres extends Context.Service<Postgres, Effect.Success<ReturnType<typeof start>>>()("test/Postgres") {
+  static readonly layer = Layer.effect(Postgres, start(false)).pipe(Layer.provide(NodeServices.layer))
+  static readonly storage = Layer.effect(Postgres, start(true)).pipe(Layer.provide(NodeServices.layer))
 }

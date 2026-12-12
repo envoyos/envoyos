@@ -1,0 +1,228 @@
+import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  UploadPartCommand
+} from "@aws-sdk/client-s3"
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
+import { Context, Effect, Exit, Layer, Stream } from "effect"
+import { createHash } from "node:crypto"
+import { Readable } from "node:stream"
+
+import { invalid, ProviderError, providerError, removed, send } from "./Errors.ts"
+import { locations, type Resolve } from "./Locations.ts"
+import { attachment, expiry, multipart } from "./Multipart.ts"
+
+export { ProviderError } from "./Errors.ts"
+
+type Range = { readonly start: number; readonly end: number }
+
+const make = Effect.gen(function*() {
+  const entries = yield* locations
+
+  const resolve: Resolve = (id, key) => {
+    const entry = entries.find((value) => value.id === id)
+
+    if (!entry) return Effect.fail(new ProviderError({ reason: "Unavailable" }))
+    if (!/^[a-zA-Z0-9_/-]*$/.test(key) || key.startsWith("/") || key.includes("//")) return invalid
+
+    return Effect.succeed(entry)
+  }
+
+  const uploads = multipart(resolve)
+
+  const put = Effect.fnUntraced(function*(id: string, key: string, bytes: Uint8Array) {
+    const { s3, bucket, prefix } = yield* resolve(id, key)
+    const command = new PutObjectCommand({ Bucket: bucket, Key: prefix + key, Body: bytes, ...attachment })
+
+    yield* send((abortSignal) => s3.send(command, { abortSignal }))
+  })
+
+  const head = Effect.fnUntraced(function*(id: string, key: string) {
+    const { s3, bucket, prefix } = yield* resolve(id, key)
+    const command = new HeadObjectCommand({ Bucket: bucket, Key: prefix + key })
+    const result = yield* send((abortSignal) => s3.send(command, { abortSignal }))
+
+    if (result.ContentLength === undefined) return yield* invalid
+    return { size: result.ContentLength }
+  })
+
+  const body = Effect.fnUntraced(function*(id: string, key: string, range?: Range) {
+    const { s3, bucket, prefix } = yield* resolve(id, key)
+    const command = new GetObjectCommand({
+      Bucket: bucket,
+      Key: prefix + key,
+      Range: range ? "bytes=" + range.start + "-" + range.end : undefined
+    })
+
+    const result = yield* Effect.acquireRelease(
+      send((abortSignal) => s3.send(command, { abortSignal })),
+      ({ Body }) => Effect.sync(() => {
+        if (Body instanceof Readable) Body.destroy()
+      })
+    )
+
+    if (!(result.Body instanceof Readable)) return yield* invalid
+    if (range && !result.ContentRange?.startsWith("bytes " + range.start + "-" + range.end + "/")) return yield* invalid
+
+    return result.Body
+  })
+
+  const stream = (id: string, key: string, range?: Range) =>
+    Stream.unwrap(
+      body(id, key, range).pipe(
+        Effect.map((source) => Stream.fromAsyncIterable<Uint8Array, ProviderError>(source, providerError))
+      )
+    )
+
+  const read = Effect.fnUntraced(function*(id: string, key: string, range?: Range) {
+    const { size } = yield* head(id, key)
+
+    if (range && (range.start < 0 || range.end < range.start || range.end >= size)) return yield* invalid
+    return stream(id, key, range)
+  })
+
+  const verify = Effect.fnUntraced(function*(id: string, key: string) {
+    const hash = createHash("sha256")
+    let size = 0
+
+    yield* Stream.runForEach(stream(id, key), (bytes) => Effect.sync(() => {
+      size += bytes.byteLength
+      hash.update(bytes)
+    }))
+
+    return { size, sha256: hash.digest("hex") }
+  })
+
+  const copy = Effect.fnUntraced(function*(from: string, key: string, to: string, target: string, size: number) {
+    const { s3, bucket, prefix } = yield* resolve(to, target)
+    const destination = { Bucket: bucket, Key: prefix + target }
+
+    if (from === to && size <= 4 * 1024 ** 3) {
+      yield* resolve(from, key)
+      const command = new CopyObjectCommand({
+        ...destination,
+        CopySource: bucket + "/" + prefix + key,
+        MetadataDirective: "REPLACE",
+        ...attachment
+      })
+
+      yield* send((abortSignal) => s3.send(command, { abortSignal }))
+      return
+    }
+
+    if (size === 0) {
+      yield* head(from, key)
+      return yield* put(to, target, new Uint8Array())
+    }
+
+    // A location can use unrelated credentials. Ferry one bounded part at a time.
+    const chunk = Math.max(8 * 1024 ** 2, Math.ceil(size / 10000))
+
+    yield* Effect.acquireUseRelease(
+      uploads.initiate(to, target),
+      Effect.fnUntraced(function*(uploadId) {
+        const parts: Array<{ number: number; etag: string }> = []
+
+        for (let start = 0; start < size; start += chunk) {
+          const end = Math.min(start + chunk, size) - 1
+          const bytes = yield* Effect.scoped(
+            body(from, key, { start, end }).pipe(
+              Effect.flatMap((source) => send(() => source.transformToByteArray()))
+            )
+          )
+
+          if (bytes.byteLength !== end - start + 1) return yield* invalid
+
+          const number = parts.length + 1
+          const command = new UploadPartCommand({ ...destination, UploadId: uploadId, PartNumber: number, Body: bytes })
+          const result = yield* send((abortSignal) => s3.send(command, { abortSignal }))
+
+          if (!result.ETag) return yield* invalid
+          parts.push({ number, etag: result.ETag })
+        }
+
+        yield* uploads.complete(to, target, uploadId, parts)
+      }),
+      (uploadId, exit) =>
+        Exit.isSuccess(exit) ? Effect.void : uploads.abort(to, target, uploadId).pipe(
+          Effect.catch((error) => Effect.logWarning("Storage copy abort failed", error.reason))
+        )
+    )
+  })
+
+  const remove = Effect.fnUntraced(function*(id: string, key: string) {
+    const { s3, bucket, prefix } = yield* resolve(id, key)
+    const command = new DeleteObjectCommand({ Bucket: bucket, Key: prefix + key })
+
+    yield* send((abortSignal) => s3.send(command, { abortSignal })).pipe(Effect.catch(removed))
+  })
+
+  const list = Effect.fnUntraced(function*(id: string, path: string, cursor?: string) {
+    const { s3, bucket, prefix } = yield* resolve(id, path)
+    const command = new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix + path, ContinuationToken: cursor })
+    const result = yield* send((abortSignal) => s3.send(command, { abortSignal }))
+    const items: Array<{ key: string; size: number; modified: number }> = []
+
+    for (const entry of result.Contents ?? []) {
+      if (!entry.Key?.startsWith(prefix + path) || entry.Size === undefined || !entry.LastModified) {
+        return yield* invalid
+      }
+
+      items.push({ key: entry.Key.slice(prefix.length), size: entry.Size, modified: entry.LastModified.getTime() })
+    }
+
+    if (!result.IsTruncated) return { items }
+    if (!result.NextContinuationToken || result.NextContinuationToken === cursor) return yield* invalid
+
+    return { items, next: result.NextContinuationToken }
+  })
+
+  const signWrite = Effect.fnUntraced(function*(id: string, key: string, size: number) {
+    const { bucket, prefix, signer } = yield* resolve(id, key)
+    const command = new PutObjectCommand({ Bucket: bucket, Key: prefix + key, ContentLength: size })
+
+    return yield* send(() =>
+      getSignedUrl(signer, command, { expiresIn: expiry, signableHeaders: new Set(["content-length"]) })
+    )
+  })
+
+  const signRead = Effect.fnUntraced(function*(id: string, key: string, name: string) {
+    const { bucket, prefix, signer } = yield* resolve(id, key)
+    const filename = name.replace(/[^a-zA-Z0-9_. -]/g, "_").slice(0, 150) || "download"
+    const command = new GetObjectCommand({
+      Bucket: bucket,
+      Key: prefix + key,
+      ResponseContentDisposition: "attachment; filename=\"" + filename + "\"",
+      ResponseContentType: "application/octet-stream"
+    })
+
+    return yield* send(() => getSignedUrl(signer, command, { expiresIn: expiry }))
+  })
+
+  return {
+    primary: entries[0]?.id ?? "primary",
+    locations: entries.map((entry) => entry.id),
+    origins: [...new Set(entries.map((entry) => entry.origin))],
+    put,
+    head,
+    read,
+    verify,
+    copy,
+    remove,
+    list,
+    signWrite,
+    signRead,
+    ...uploads
+  }
+})
+
+/** @stability unstable */
+export class StorageProvider extends Context.Service<StorageProvider, Effect.Success<typeof make>>()(
+  "@envoyos/storage/provider/StorageProvider"
+) {
+  static readonly layer = Layer.effect(StorageProvider, make)
+}

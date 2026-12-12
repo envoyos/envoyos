@@ -39,4 +39,48 @@ api.envoyos.localhost, auth.envoyos.localhost, share.envoyos.localhost {
   reverse_proxy server:8080
 }
 
+storage.envoyos.localhost {
+  tls internal
+  header {
+    X-Content-Type-Options nosniff
+    Content-Security-Policy "default-src 'none'; sandbox"
+    Cache-Control no-store
+    Vary Origin
+  }
+  @foreign {
+    header Origin *
+    not header_regexp Origin ^https://(alpha|beta|share)\.envoyos\.localhost:{$ENVOYOS_HTTPS_PORT}$
+  }
+  @origin header Origin *
+  @preflight {
+    method OPTIONS
+    path /envoyos/*
+    header Origin *
+    header_regexp Access-Control-Request-Method ^(PUT|GET|HEAD)$
+  }
+  @signed {
+    method GET PUT HEAD
+    path /envoyos/*
+    query X-Amz-Signature=*
+  }
+  route {
+    respond @foreign 403
+    header @origin {
+      Access-Control-Allow-Origin {http.request.header.Origin}
+      Access-Control-Allow-Methods "GET, HEAD, PUT"
+      Access-Control-Allow-Headers "Content-Type, Range"
+      Access-Control-Expose-Headers "ETag, Content-Range, Content-Length, Content-Disposition"
+      Access-Control-Max-Age 300
+    }
+    respond @preflight 204
+    reverse_proxy @signed seaweedfs:8333 {
+      header_up -Cookie
+      header_up -Authorization
+      header_up -Origin
+      header_down -Access-Control-*
+    }
+    respond 403
+  }
+}
+
 import /etc/envoyos/sites.caddy

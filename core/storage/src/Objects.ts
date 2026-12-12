@@ -1,0 +1,123 @@
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { denied } from "@envoyos/identity/Contract"
+import { and, desc, eq, gt, isNull, or, sum } from "drizzle-orm"
+import { Clock, Effect } from "effect"
+
+import { type Access, event } from "./Contract.ts"
+import { lockQuota, usage } from "./uploads/Quota.ts"
+import { blobs, objects } from "./uploads/Schema.ts"
+
+type Scope = Pick<Access, "app" | "owner">
+const live = ({ app, owner }: Scope, now: number) =>
+  and(
+    eq(objects.app, app),
+    eq(objects.owner, owner),
+    isNull(objects.deletedAt),
+    or(isNull(objects.expiresAt), gt(objects.expiresAt, now))
+  )
+const metadata = {
+  id: objects.id,
+  name: objects.name,
+  mediaType: objects.mediaType,
+  bytes: objects.bytes,
+  sha256: objects.sha256,
+  version: objects.version,
+  rootId: objects.rootId,
+  previousId: objects.previousId,
+  sourceId: objects.sourceId,
+  variant: objects.variant,
+  collectionId: objects.collectionId,
+  createdAt: objects.createdAt,
+  expiresAt: objects.expiresAt
+}
+
+/** @stability unstable */
+export const lookup = Effect.fnUntraced(function*(tx: Transaction, scope: Scope, id: string, now: number) {
+  const [row] = yield* tx.select({ ...metadata, key: blobs.key, location: blobs.location }).from(objects).innerJoin(
+    blobs,
+    eq(objects.blobId, blobs.id)
+  ).where(and(live(scope, now), eq(objects.id, id), isNull(blobs.deletedAt)))
+  return row
+})
+
+export const fingerprint = (
+  { id, name, mediaType, bytes, sha256 }: Pick<
+    typeof objects.$inferSelect,
+    "id" | "name" | "mediaType" | "bytes" | "sha256"
+  >
+) => JSON.stringify({ id, name, mediaType, bytes, sha256 })
+
+/** @stability unstable */
+export const catalog = Effect.fnUntraced(
+  function*(
+    tx: Transaction,
+    scope: Scope,
+    now: number,
+    filter?: { collectionId: string } | { rootId: string } | { sourceId: string }
+  ) {
+    return yield* tx.select(metadata).from(objects).where(
+      and(
+        live(scope, now),
+        !filter
+          ? undefined
+          : "collectionId" in filter
+          ? eq(objects.collectionId, filter.collectionId)
+          : "rootId" in filter
+          ? eq(objects.rootId, filter.rootId)
+          : eq(objects.sourceId, filter.sourceId)
+      )
+    ).orderBy(desc(objects.createdAt), objects.id)
+  }
+)
+
+/** @stability unstable */
+export const statistics = Effect.fnUntraced(function*(tx: Transaction, scope: Scope) {
+  const { app, owner } = scope
+  const limit = yield* lockQuota(tx, app, owner)
+  const totals = yield* usage(tx, app, owner)
+  const rows = yield* tx.select({ size: sum(blobs.bytes), deleted: blobs.deletedAt }).from(blobs).where(
+    and(eq(blobs.app, app), eq(blobs.owner, owner), isNull(blobs.reclaimedAt))
+  ).groupBy(blobs.deletedAt)
+  return {
+    ...totals,
+    limit,
+    physical: Number(rows.find((r) => r.deleted === null)?.size ?? 0),
+    reclaimable: rows.reduce((n, r) => r.deleted === null ? n : n + Number(r.size), 0)
+  }
+})
+
+/** @stability unstable */
+export const mutate = Effect.fnUntraced(
+  function*(
+    scope: Scope,
+    id: string,
+    change: { collectionId: string | null } | "delete",
+    access?: Access,
+    expiredOnly = false
+  ) {
+    const db = yield* Database
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const { app, owner } = scope
+      yield* lockQuota(tx, app, owner)
+      if (access) yield* access.check(tx, "use", 0)
+      const now = yield* Clock.currentTimeMillis
+      const [row] = yield* tx.select().from(objects).where(
+        and(eq(objects.id, id), eq(objects.app, app), eq(objects.owner, owner), isNull(objects.deletedAt))
+      ).for("update")
+      if (!row || expiredOnly && (row.expiresAt === null || row.expiresAt > now)) {
+        if (expiredOnly) return { ok: false }
+        return yield* denied
+      }
+
+      if (change === "delete") {
+        yield* tx.update(objects).set({ deletedAt: now }).where(eq(objects.id, id))
+        const refs = yield* tx.$count(objects, and(eq(objects.blobId, row.blobId), isNull(objects.deletedAt)))
+        if (!refs) yield* tx.update(blobs).set({ deletedAt: now }).where(eq(blobs.id, row.blobId))
+      } else {
+        yield* tx.update(objects).set(change).where(eq(objects.id, id))
+      }
+      yield* event(tx, app, owner, change === "delete" ? "storage.object.deleted" : "storage.object.moved", id, now)
+      return { ok: true }
+    }))
+  }
+)

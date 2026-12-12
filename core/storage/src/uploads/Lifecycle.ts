@@ -1,0 +1,80 @@
+import { Database } from "@envoyos/database/Database"
+import { denied } from "@envoyos/identity/Contract"
+import { eq } from "drizzle-orm"
+import { Clock, Effect, Schema } from "effect"
+
+import { type Access, event } from "../Contract.ts"
+import { StorageProvider } from "../provider/StorageProvider.ts"
+import { UploadError } from "./Reservation.ts"
+import { type Upload, uploads } from "./Schema.ts"
+
+const identifier = Schema.is(Schema.String.check(Schema.isUUID()))
+
+/** @stability unstable */
+export const authorize = Effect.fnUntraced(function*(access: Access, id: string) {
+  if (!identifier(id)) return yield* denied
+  const db = yield* Database
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const [row] = yield* tx.select().from(uploads).where(eq(uploads.id, id))
+    if (
+      !row || row.app !== access.app || row.owner !== access.owner ||
+      row.principal !== access.principal || row.dropId !== (access.dropId ?? null)
+    ) return yield* denied
+
+    yield* access.check(tx, "use", row.bytes)
+    return row
+  }))
+})
+
+/** @stability unstable */
+export const cleanup = Effect.fnUntraced(function*(id: string) {
+  const db = yield* Database
+  const provider = yield* StorageProvider
+  const [row] = yield* db.select().from(uploads).where(eq(uploads.id, id))
+  if (!row || row.cleanedAt !== null || row.state === "pending") return
+
+  if (row.providerId && row.state !== "completed") {
+    yield* provider.abort(row.location, row.key, row.providerId)
+  }
+
+  yield* provider.remove(row.location, row.key)
+  if (row.candidateKey) yield* provider.remove(row.location, row.candidateKey)
+
+  yield* db.update(uploads).set({ cleanedAt: yield* Clock.currentTimeMillis, candidateKey: null }).where(
+    eq(uploads.id, id)
+  )
+})
+
+/** @stability unstable */
+export const terminate = Effect.fnUntraced(
+  function*(id: string, state: "expired" | "aborted" | "failed", now: number, expectedKey?: string) {
+    const db = yield* Database
+
+    yield* db.transaction((tx) => Effect.gen(function*() {
+      const [row] = yield* tx.select().from(uploads).where(eq(uploads.id, id)).for("update")
+      if (!row) return yield* denied
+      if (row.state !== "pending") {
+        if (state !== "expired" && state !== row.state) return yield* new UploadError({ reason: "Conflict" })
+        return
+      }
+      if (state === "expired" && row.expiresAt > now) return
+      if (expectedKey && expectedKey !== row.candidateKey) return yield* new UploadError({ reason: "Conflict" })
+
+      yield* tx.update(uploads).set({ state }).where(eq(uploads.id, id))
+      yield* event(tx, row.app, row.owner, "storage.upload." + state, id, now)
+    }))
+
+    yield* cleanup(id)
+  }
+)
+
+/** @stability unstable */
+export const pending = Effect.fnUntraced(function*(row: Upload) {
+  if (row.state !== "pending") return yield* new UploadError({ reason: "Conflict" })
+  const now = yield* Clock.currentTimeMillis
+  if (row.expiresAt <= now) {
+    yield* terminate(row.id, "expired", now)
+    return yield* new UploadError({ reason: "Conflict" })
+  }
+})

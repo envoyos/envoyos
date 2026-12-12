@@ -6,6 +6,7 @@ Effect.gen(function*() {
   for (const [name, path] of [["auth", "identity/src/passkeys"], ["share", "sharing/src"]]) {
     yield* Effect.tryPromise(() => build({
       configFile: false,
+      resolve: { conditions: ["envoyos-source", "browser", "module", "development|production"] },
       envDir: false,
       build: {
         outDir: "apps/server/dist/browser",

@@ -8,6 +8,8 @@ COPY packages/protocol/package.json packages/protocol/
 COPY core/database/package.json core/database/
 COPY core/identity/package.json core/identity/
 COPY core/sharing/package.json core/sharing/
+COPY core/storage/package.json core/storage/
+COPY packages/client/package.json packages/client/
 COPY apps/server/package.json apps/server/
 RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --filter @envoyos/server... --prod --frozen-lockfile --ignore-scripts
@@ -21,6 +23,8 @@ COPY packages/protocol packages/protocol
 COPY core/database core/database
 COPY core/identity core/identity
 COPY core/sharing core/sharing
+COPY core/storage core/storage
+COPY packages/client packages/client
 COPY apps/server apps/server
 COPY scripts/identity/Build.ts scripts/identity/
 RUN pnpm exec tsc -b apps/server && node scripts/identity/Build.ts
@@ -30,6 +34,8 @@ COPY --from=dependencies /workspace/ ./
 COPY --from=build /workspace/core/database/dist core/database/dist
 COPY --from=build /workspace/core/identity/dist core/identity/dist
 COPY --from=build /workspace/core/sharing/dist core/sharing/dist
+COPY --from=build /workspace/core/storage/dist core/storage/dist
+COPY --from=build /workspace/packages/client/dist packages/client/dist
 COPY --from=build /workspace/apps/server/dist apps/server/dist
 COPY --from=build /workspace/packages/api/dist packages/api/dist
 COPY --from=build /workspace/packages/protocol/dist packages/protocol/dist

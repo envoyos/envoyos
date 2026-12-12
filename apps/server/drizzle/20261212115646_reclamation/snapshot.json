@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ae3076e3-73dc-4ce3-9dc9-4cba6e3a8487",
+  "prevIds": [
+    "8c1b87ee-fb50-4c92-a7d9-0ba4c0ca59d2"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "storage",
+        "blobs",
+        "reclaimed_at"
+      ],
+      "writes": [
+        "s|col|storage.blobs.reclaimed_at",
+        "n|col|storage.blobs.reclaimed_at",
+        "e|col|storage.blobs.reclaimed_at"
+      ],
+      "reads": [
+        "n|tbl|storage.blobs",
+        "n|sch|storage"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "storage",
+        "table": "blobs",
+        "name": "reclaimed_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

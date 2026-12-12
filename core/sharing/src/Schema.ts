@@ -4,6 +4,9 @@ import { bigint, index, integer, text, uuid } from "drizzle-orm/pg-core"
 export const shares = core.table("shares", {
   id: uuid().primaryKey(),
   app: text().notNull(),
+  resourceType: text("resource_type", { enum: ["text", "file", "collection", "drop"] }).default("text").notNull(),
+  maxBytes: bigint("max_bytes", { mode: "number" }).default(1073741824).notNull(),
+  maxFiles: integer("max_files").default(10).notNull(),
   resourceId: uuid("resource_id").notNull(),
   version: text().notNull(),
   audience: text({ enum: ["guest", "link", "public"] }).notNull(),

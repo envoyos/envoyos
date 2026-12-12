@@ -34,6 +34,7 @@ import {
 } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
 
+import { copyText } from "../../docs/clipboard.ts"
 import { Note, Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
 
@@ -94,8 +95,7 @@ const UNDO = <UndoIcon aria-hidden="true" />
 const slowly = () => Effect.runPromise(Effect.sleep(1200))
 
 const copyPath = async () => {
-  await navigator.clipboard.writeText("src/components/header.tsx")
-  toast.success("Copied the file path")
+  await copyText("src/components/header.tsx", () => toast.success("Copied the file path"))
 }
 const editFile = () => toast("Opened header.tsx in the editor")
 const openFile = () => toast("Opened header.tsx in a new tab")

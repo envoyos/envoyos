@@ -23,6 +23,7 @@ import { Label } from "@envoyos/ui/label"
 import { NativeSelect, NativeSelectOption } from "@envoyos/ui/native-select"
 import { toast } from "@envoyos/ui/toast"
 
+import { copyText } from "../../docs/clipboard.ts"
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, TEAM } from "../../docs/samples/team.ts"
 import { WorkspaceSetupDialog } from "../../docs/workspace-setup-dialog.tsx"
@@ -43,8 +44,7 @@ const LEVELS = ["Owner", "Can edit", "Can view"] as const
 const ACCESS = TEAM.slice(1, 4).map((member, index) => ({ member, level: LEVELS[index] }))
 
 const copyLink = () => {
-  void navigator.clipboard.writeText(LINK)
-  toast.success("Link copied", { description: "Anyone with the link can view Website." })
+  void copyText(LINK, () => toast.success("Link copied", { description: "Anyone with the link can view Website." }))
 }
 
 function ShareDialog() {

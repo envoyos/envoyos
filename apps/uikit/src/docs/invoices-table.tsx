@@ -40,6 +40,7 @@ import {
 } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
 
+import { copyText } from "./clipboard.ts"
 import { type Payment, PAYMENTS } from "./samples/team.ts"
 
 export interface InvoiceRow extends Payment {
@@ -167,8 +168,7 @@ function InvoiceActions({ row }: { readonly row: DataTableRow<InvoiceRow> }) {
     [invoice]
   )
   const copy = useCallback(() => {
-    void navigator.clipboard.writeText(invoice.id)
-    toast.success(`Copied ${invoice.id}`)
+    void copyText(invoice.id, () => toast.success(`Copied ${invoice.id}`))
   }, [invoice.id])
   const download = useCallback(() => toast(`Downloaded ${invoice.id}.pdf`), [invoice.id])
   const remind = useCallback(() => toast.success("Reminder sent", { description: invoice.email }), [invoice.email])
@@ -215,8 +215,7 @@ function BulkActions({
   const ids = useMemo(() => rows.map((row) => row.original.id), [rows])
   const markPaid = useCallback(() => onChange(ids, { status: "paid" }), [ids, onChange])
   const copy = useCallback(() => {
-    void navigator.clipboard.writeText(ids.join("\n"))
-    toast.success(`Copied ${ids.length} invoice numbers`)
+    void copyText(ids.join("\n"), () => toast.success(`Copied ${ids.length} invoice numbers`))
   }, [ids])
   const exportRows = useCallback(() => toast(`Exported ${ids.length} rows as CSV`), [ids.length])
   const voidInvoices = useCallback(() => onChange(ids, "void"), [ids, onChange])

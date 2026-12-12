@@ -14,6 +14,7 @@ import { CopyIcon, EllipsisIcon, RotateCcwIcon, ShieldCheckIcon, ShieldIcon, Use
 import { Item, ItemGroup, ItemLink } from "@envoyos/ui/item"
 import { toast } from "@envoyos/ui/toast"
 
+import { copyText } from "../../docs/clipboard.ts"
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import { avatar, type Member, TEAM } from "../../docs/samples/team.ts"
 import type { PageMeta } from "../../registry.ts"
@@ -40,8 +41,7 @@ const ADMIN = (
 )
 
 const copyEmail = (email: string) => {
-  void navigator.clipboard.writeText(email)
-  toast.success("Email copied", { description: email })
+  void copyText(email, () => toast.success("Email copied", { description: email }))
 }
 
 const copyGuillermo = () => copyEmail(GUILLERMO_EMAIL)

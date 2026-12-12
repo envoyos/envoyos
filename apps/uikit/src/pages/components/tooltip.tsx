@@ -7,6 +7,7 @@ import { toast } from "@envoyos/ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@envoyos/ui/tooltip"
 import { TextMorph } from "torph/react"
 
+import { useCopy } from "../../docs/clipboard.ts"
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, TEAM } from "../../docs/samples/team.ts"
 import type { PageMeta } from "../../registry.ts"
@@ -51,12 +52,7 @@ function PauseSync() {
 }
 
 function CopyWithFeedback() {
-  const [copied, setCopied] = useState(false)
-  const copy = useCallback(async () => {
-    await navigator.clipboard.writeText("https://app.example.com/p/website")
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
-  }, [])
+  const { copy, copied } = useCopy("https://app.example.com/p/website")
   return (
     <Tooltip closeOnPress={false}>
       <TooltipTrigger className={ICON_BUTTON} onClick={copy} aria-label="Copy link">

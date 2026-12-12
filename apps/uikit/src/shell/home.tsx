@@ -102,7 +102,7 @@ export function Home() {
                       <li key={page.slug} className="break-inside-avoid">
                         <PageLink
                           page={page}
-                          className="-mx-2 flex min-h-7 items-center rounded-md px-2 text-[13px] text-fg transition-colors hover:bg-hover hover:duration-0 focus-ring pointer-coarse:min-h-11"
+                          className="flex min-h-7 items-center rounded-md px-2 text-[13px] text-fg transition-colors hover:bg-hover hover:duration-0 focus-ring pointer-coarse:min-h-11"
                         >
                           {page.meta.title}
                         </PageLink>

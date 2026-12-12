@@ -16,6 +16,7 @@ import { toast } from "@envoyos/ui/toast"
 
 import { Avatar } from "@envoyos/ui/avatar"
 
+import { copyText } from "../../docs/clipboard.ts"
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { ICONS } from "../../docs/overlays-icons.tsx"
 import { avatar, type Member, TEAM } from "../../docs/samples/team.ts"
@@ -48,8 +49,10 @@ function Palette() {
       return
     }
     if (value === "Copy project link") {
-      await navigator.clipboard.writeText("https://app.example.com/p/website")
-      toast.success("Link copied", { description: "app.example.com/p/website" })
+      await copyText(
+        "https://app.example.com/p/website",
+        () => toast.success("Link copied", { description: "app.example.com/p/website" })
+      )
       return
     }
     toast(PALETTE_RESULTS[value] ?? value)

@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useMemo } from "react"
 
 import darkTheme from "@envoyos/ui/dark.css?raw"
-import { useHaptics } from "@envoyos/ui/haptics"
 import { CheckIcon } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
 import lightTheme from "@envoyos/ui/styles.css?raw"
+
+import { useCopy } from "./clipboard.ts"
 
 export interface Token {
   readonly name: string
@@ -19,6 +20,11 @@ function defaults(css: string) {
 
   for (const [, key, value] of css.matchAll(/(--color-[\w-]+):\s*([^;]+);/g)) {
     if (key && value && !values.has(key)) values.set(key, value)
+  }
+
+  for (const [key, value] of values) {
+    const reference = /^var\((--color-[\w-]+)\)$/.exec(value)?.[1]
+    if (reference) values.set(key, values.get(reference) ?? value)
   }
 
   return values
@@ -49,17 +55,7 @@ function Half({ page, value, theme }: { readonly page: string; readonly value: s
 
 /** Both theme values of one token side by side; pressing it copies the variable. */
 export function Swatch({ token }: { readonly token: Token }) {
-  const [copied, setCopied] = useState(false)
-  // One reset timer, restarted on each copy, so rapid presses keep "Copied" up until the last one settles.
-  const reset = useRef(0)
-  const haptic = useHaptics()
-  const copy = useCallback(() => {
-    void navigator.clipboard.writeText(`var(${token.variable})`)
-    haptic("selection")
-    setCopied(true)
-    window.clearTimeout(reset.current)
-    reset.current = window.setTimeout(() => setCopied(false), 1200)
-  }, [haptic, token.variable])
+  const { copy, copied } = useCopy(`var(${token.variable})`)
 
   return (
     <button

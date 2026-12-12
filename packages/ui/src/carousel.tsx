@@ -121,7 +121,7 @@ export function CarouselDots({
 }) {
   return (
     <CarouselIndicatorGroup
-      className={cn("flex h-1.5 items-center justify-center gap-1.5", className)}
+      className={cn("flex h-6 items-center justify-center", className)}
     >
       {Array.from({ length: count }, (_, index) => (
         <CarouselIndicator
@@ -129,7 +129,7 @@ export function CarouselDots({
           page={index + 1}
           aria-label={`Page ${index + 1}`}
           // The 6px dot keeps a 24px hit area.
-          className="relative h-1.5 w-1.5 rounded-full bg-field-2 outline-none transition-[width,background-color] duration-300 ease-snappy before:absolute before:-inset-[9px] before:content-[''] hover:bg-icon focus-ring data-selected:w-5 data-selected:bg-ink motion-reduce:transition-none"
+          className="grid size-6 shrink-0 place-items-center rounded-full outline-none focus-ring after:h-1.5 after:w-1.5 after:rounded-full after:bg-field-2 after:transition-[width,background-color] after:duration-150 hover:after:bg-icon data-selected:after:w-5 data-selected:after:bg-ink"
         />
       ))}
     </CarouselIndicatorGroup>

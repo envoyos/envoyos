@@ -11,7 +11,7 @@
   --color-text-secondary: lch(90.451% 1.2 272);
   --color-text-primary: lch(100% 0 272);
   --color-icon-muted: lch(60.621% 1.2 272);
-  --color-focus: #919aff;
+  --color-focus: var(--color-accent-solid);
 
   --color-ink: lch(100% 0 272);
   --color-ink-hover: #e5e5e6;

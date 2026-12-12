@@ -18,6 +18,7 @@ import {
 } from "@envoyos/ui/menubar"
 import { toast } from "@envoyos/ui/toast"
 
+import { copyText } from "../../docs/clipboard.ts"
 import { ConfirmDialog } from "../../docs/confirm-dialog.tsx"
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { ICONS } from "../../docs/overlays-icons.tsx"
@@ -90,12 +91,13 @@ function ProjectWindow() {
       toast(`Opened ${project} in a new tab`)
     }
     if (value === "copy") {
-      await navigator.clipboard.writeText(project)
-      toast.success(`Copied “${project}”`)
+      await copyText(project, () => toast.success(`Copied “${project}”`))
     }
     if (value === "link") {
-      await navigator.clipboard.writeText("https://app.example.com/p/website")
-      toast.success("Link copied", { description: "app.example.com/p/website" })
+      await copyText(
+        "https://app.example.com/p/website",
+        () => toast.success("Link copied", { description: "app.example.com/p/website" })
+      )
     }
     if (value === "pause") {
       setPaused(!paused)

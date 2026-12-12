@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 
-import { useHaptics } from "@envoyos/ui/haptics"
 import { cssBezier } from "@envoyos/ui/lib/motion"
 import { TextMorph } from "torph/react"
 
+import { useCopy } from "./clipboard.ts"
 import { curveReach, Track } from "./foundations-track.tsx"
 
 type Bezier = readonly [number, number, number, number]
@@ -32,10 +32,6 @@ export function CurveCard({
   readonly use: string
 }) {
   const [run, setRun] = useState(0)
-  const [copied, setCopied] = useState(false)
-  // One reset timer, restarted on each copy, so rapid presses keep "Copied" up until the last one settles.
-  const reset = useRef(0)
-  const haptic = useHaptics()
   const css = cssBezier(curve)
   const [x1, y1, x2, y2] = curve
   const path = `M ${point(0, 0)} C ${point(x1, y1)}, ${point(x2, y2)}, ${point(1, 1)}`
@@ -45,13 +41,7 @@ export function CurveCard({
   )
 
   const play = useCallback(() => setRun((value) => value + 1), [])
-  const copy = useCallback(() => {
-    void navigator.clipboard.writeText(css)
-    haptic("selection")
-    setCopied(true)
-    window.clearTimeout(reset.current)
-    reset.current = window.setTimeout(() => setCopied(false), 1200)
-  }, [css, haptic])
+  const { copy, copied } = useCopy(css)
 
   return (
     <div className="flex flex-col gap-4 rounded-2xl bg-bg p-4 shadow-card">

@@ -37,6 +37,29 @@ test("catalog keeps the selected theme across deep links and reloads", async ({ 
   await expect(page.locator("html")).toHaveCSS("background-color", "lch(97.94 0.5 282)")
 })
 
+test("catalog reports a blocked clipboard without claiming success", async ({ page }) => {
+  await page.context().grantPermissions([], { origin: kit })
+  await page.goto(kit + "/foundations/icons?preview")
+  const copy = page.getByRole("button", { name: "Copy code" })
+
+  await copy.click()
+
+  await expect(page.getByText("Couldn’t copy", { exact: true })).toBeVisible()
+  await expect(copy).toBeVisible()
+})
+
+test("carousel page targets remain distinct after a selection", async ({ page }) => {
+  await page.goto(kit + "/components/carousel?preview")
+  const tabs = page.getByLabel("Workspaces", { exact: true }).getByRole("tab")
+
+  for (const index of [1, 2, 0]) {
+    const tab = tabs.nth(index)
+
+    await tab.click()
+    await expect(tab).toHaveAttribute("aria-selected", "true")
+  }
+})
+
 test("mobile catalog search opens a page and returns focus on Escape", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 720 })
   await page.emulateMedia({ reducedMotion: "reduce" })

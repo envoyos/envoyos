@@ -51,7 +51,7 @@ export function DatePicker({ className, onValueChange, children, ...props }: Dat
       ref={setField}
       onValueChange={change}
       className={cn(
-        "group/picker flex h-12 w-full max-w-80 min-w-0 items-center gap-1 rounded-md bg-field ps-4 pe-1.5 text-fg transition-[background-color,box-shadow] duration-150",
+        "group/picker flex h-[30px] pointer-coarse:h-11 w-full max-w-80 min-w-0 items-center gap-1 rounded-md bg-panel shadow-hairline ps-2.5 pe-1 text-fg transition-[background-color,box-shadow] duration-150",
         fieldHover,
         fieldFocusWithin,
         "data-invalid:bg-danger-tint/70 data-invalid:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-danger)_32%,transparent)]",
@@ -73,7 +73,7 @@ export function DatePickerInput({
     <DatePickerInputPrimitive
       {...props}
       className={cn(
-        "h-full min-w-0 flex-1 bg-transparent text-base tabular outline-none placeholder:text-fg-subtle",
+        "h-full min-w-0 flex-1 bg-transparent text-[13px] pointer-coarse:text-base tabular outline-none placeholder:text-fg-subtle",
         className
       )}
     />
@@ -89,7 +89,7 @@ export function DatePickerSeparator() {
 }
 
 const iconButton =
-  "grid size-9 shrink-0 place-items-center rounded-[10px] text-icon-strong outline-none transition-[background-color,color,scale,opacity] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring"
+  "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-sm text-icon-strong outline-none transition-[background-color,color,scale,opacity] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring"
 
 export function DatePickerTrigger({
   className,
@@ -105,7 +105,7 @@ export function DatePickerTrigger({
         className
       )}
     >
-      <CalendarIcon aria-hidden="true" className="size-[18px]" />
+      <CalendarIcon aria-hidden="true" className="size-4" />
     </DatePickerTriggerPrimitive>
   )
 }
@@ -120,7 +120,7 @@ export function DatePickerClear({
       {...props}
       className={cn(
         iconButton,
-        "data-empty:pointer-events-none data-empty:scale-75 data-empty:opacity-0",
+        "data-empty:invisible",
         className
       )}
     >
@@ -180,11 +180,11 @@ export function DatePickerContent({
         null}
       <div className="grid grid-cols-[auto_1fr_auto] items-center gap-y-3">
         <CalendarPrevious className={navButton}>
-          <ChevronLeftIcon aria-hidden="true" className="size-[18px]" />
+          <ChevronLeftIcon aria-hidden="true" className="size-4" />
         </CalendarPrevious>
         <CalendarHeading className="m-0 text-center text-[15px] font-semibold tracking-[-0.01em]" />
         <CalendarNext className={navButton}>
-          <ChevronRightIcon aria-hidden="true" className="size-[18px]" />
+          <ChevronRightIcon aria-hidden="true" className="size-4" />
         </CalendarNext>
         <CalendarGrid className="col-span-3 border-separate border-spacing-x-0 border-spacing-y-0.5">
           <CalendarWeekdays>{renderWeekday}</CalendarWeekdays>

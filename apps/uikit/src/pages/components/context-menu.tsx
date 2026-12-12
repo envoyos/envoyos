@@ -18,6 +18,7 @@ import { BellIcon, BellOffIcon, PlayIcon } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
 import { toast } from "@envoyos/ui/toast"
 
+import { copyText } from "../../docs/clipboard.ts"
 import { ConfirmDialog } from "../../docs/confirm-dialog.tsx"
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { ICONS } from "../../docs/overlays-icons.tsx"
@@ -65,12 +66,16 @@ function ProjectCard() {
       toast.success("Created a task in Website")
     }
     if (value === "copy") {
-      await navigator.clipboard.writeText("https://app.example.com/p/website")
-      toast.success("Link copied", { description: "app.example.com/p/website" })
+      await copyText(
+        "https://app.example.com/p/website",
+        () => toast.success("Link copied", { description: "app.example.com/p/website" })
+      )
     }
     if (value === "invite") {
-      await navigator.clipboard.writeText("https://app.example.com/join/7Hq2")
-      toast.success("Invite link copied", { description: "It works for 7 days." })
+      await copyText(
+        "https://app.example.com/join/7Hq2",
+        () => toast.success("Invite link copied", { description: "It works for 7 days." })
+      )
     }
     if (value === "qr") {
       toast("Showing the QR code for Website")

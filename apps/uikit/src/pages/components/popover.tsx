@@ -13,6 +13,7 @@ import {
 } from "@envoyos/ui/popover"
 import { toast } from "@envoyos/ui/toast"
 
+import { useCopy } from "../../docs/clipboard.ts"
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, TEAM } from "../../docs/samples/team.ts"
 import type { PageMeta } from "../../registry.ts"
@@ -33,12 +34,7 @@ const PEOPLE = TEAM.slice(1, 4)
 const ROLES = ["Owner", "Editor", "Viewer"] as const
 
 function SharePopover() {
-  const [copied, setCopied] = useState(false)
-  const copy = useCallback(async () => {
-    await navigator.clipboard.writeText("https://app.example.com/p/website")
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
-  }, [])
+  const { copy, copied } = useCopy("https://app.example.com/p/website")
   return (
     <Popover>
       <PopoverTrigger>

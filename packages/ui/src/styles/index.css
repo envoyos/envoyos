@@ -16,7 +16,7 @@
   --color-text-secondary: lch(18.888% 1.25 282);
   --color-text-primary: lch(9.794% 0 282);
   --color-icon-muted: lch(39.176% 1.25 282);
-  --color-focus: #505dc1;
+  --color-focus: var(--color-accent-solid);
 
   --color-ink: lch(9.794% 0 282);
   --color-ink-hover: #303135;
@@ -116,7 +116,7 @@
   --shadow-overlay: var(--elevation-overlay);
   --shadow-menu: var(--elevation-menu);
   --shadow-knob: var(--elevation-knob);
-  --shadow-focus: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-accent-600);
+  --shadow-focus: 0 0 0 2px var(--color-bg), 0 0 0 3px var(--color-focus);
 
   --ease-swift: cubic-bezier(0.175, 0.885, 0.32, 1.1);
   --ease-snappy: cubic-bezier(0.19, 1, 0.22, 1);
@@ -211,7 +211,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-focus);
+    outline: 1px solid var(--color-focus);
     outline-offset: 2px;
   }
 
@@ -228,7 +228,8 @@
 
 @utility focus-ring {
   &:focus-visible {
-    box-shadow: var(--shadow-focus);
+    outline: 1px solid var(--color-focus);
+    outline-offset: 2px;
   }
 }
 

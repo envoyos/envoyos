@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react"
+import { type ReactNode, useCallback, useMemo, useState } from "react"
 
 import { CheckIcon, CopyIcon } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react"
 import { highlight } from "sugar-high"
 import { TextMorph } from "torph/react"
 
+import { useCopy } from "./clipboard.ts"
 import { FADE, ICON_SWAP, ROTATE_SPRING } from "./motion.ts"
 
 /** A titled block on a page. The id makes it linkable. */
@@ -129,17 +130,9 @@ export function CodeBlock({
   readonly code: string
   readonly flush?: boolean
 }) {
-  const [copied, setCopied] = useState(false)
-  // One reset timer, restarted on each copy, so rapid presses keep "Copied" up until the last one settles.
-  const reset = useRef(0)
   const trimmed = code.trim()
   const html = useMemo(() => ({ __html: highlight(trimmed) }), [trimmed])
-  const copy = useCallback(() => {
-    void navigator.clipboard.writeText(trimmed)
-    setCopied(true)
-    window.clearTimeout(reset.current)
-    reset.current = window.setTimeout(() => setCopied(false), 1400)
-  }, [trimmed])
+  const { copy, copied } = useCopy(trimmed)
   // sugar-high escapes the source it tokenises.
   // oxlint-disable-next-line react/no-danger
   const highlighted = <code dangerouslySetInnerHTML={html} />

@@ -13,6 +13,7 @@ import {
 } from "@envoyos/ui/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@envoyos/ui/tooltip"
 
+import { copyText } from "../../docs/clipboard.ts"
 import { ConfirmDialog } from "../../docs/confirm-dialog.tsx"
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
@@ -33,8 +34,8 @@ const wait = () => Effect.runPromise(Effect.sleep(1800))
 const deploy = wait
 const saveChanges = wait
 
-const share = () => navigator.clipboard.writeText("https://app.example.com/p/website")
-const copyId = () => navigator.clipboard.writeText("prj_1")
+const share = () => copyText("https://app.example.com/p/website")
+const copyId = () => copyText("prj_1")
 
 const SIZES = ["xs", "sm", "md", "lg", "xl"] as const
 const ICON_SIZES = ["icon-xs", "icon-sm", "icon", "icon-lg"] as const

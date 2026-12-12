@@ -52,6 +52,7 @@ import {
 } from "@envoyos/ui/sidebar"
 import { toast } from "@envoyos/ui/toast"
 
+import { copyText } from "./clipboard.ts"
 import { avatar, PROJECTS, TEAM } from "./samples/team.ts"
 import { SidebarView } from "./sidebar-views.tsx"
 
@@ -84,8 +85,7 @@ const titleOf = (id: string) => TITLES[id] ?? id
 
 const runTeam = async (value: string) => {
   if (value === "copy") {
-    await navigator.clipboard.writeText("https://app.example.com/join/7Hq2")
-    toast.success("Invite link copied")
+    await copyText("https://app.example.com/join/7Hq2", () => toast.success("Invite link copied"))
   }
   if (value === "invite") {
     toast("Opened the invite form")
@@ -210,12 +210,12 @@ export function DemoSidebar({ loading = false }: { readonly loading?: boolean })
               <span className="grid size-4 shrink-0 place-items-center rounded-[5px] bg-ink text-[10px] font-bold text-on-ink">
                 {company.charAt(0)}
               </span>
-              <span className="truncate text-[15px] font-semibold text-ink transition-opacity group-data-[collapsible=icon]/sidebar:opacity-0">
+              <span className="truncate text-[15px] font-semibold text-ink transition-opacity group-data-[collapsible=icon]/sidebar:hidden">
                 {company}
               </span>
               <ChevronsUpDownIcon
                 aria-hidden="true"
-                className="ms-auto size-4 shrink-0 text-icon transition-opacity group-data-[collapsible=icon]/sidebar:opacity-0"
+                className="ms-auto size-4 shrink-0 text-icon transition-opacity group-data-[collapsible=icon]/sidebar:hidden"
               />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-[240px]">

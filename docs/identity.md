@@ -65,7 +65,7 @@ Call `share-create` with `app`, `resourceId`, `expiresAt` in Unix milliseconds, 
 
 Append `/#` and the returned fragment to the share origin. The viewer clears the fragment and waits for explicit redemption. A session lasts up to 15 minutes. Five failed passphrase attempts block redemption for the rest of the one-minute window. A changed resource, deletion, expiration or revocation blocks subsequent access. Downloaded copies remain with the recipient.
 
-The viewer handles text only. Each share accepts up to ten text submissions of 4096 characters. Executable publication and R2 file delivery are unavailable.
+The viewer supports [files, collections and upload drops](storage.md). Text remains the default resource type. Each text share accepts up to ten submissions of 4096 characters. The viewer never runs uploaded code.
 
 ## Recover and rotate keys
 

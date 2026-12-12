@@ -52,7 +52,7 @@ Start again with `pnpm dev` to initialize fresh volumes with the same local cred
 
 ## Open the local sites
 
-Run `pnpm dev` after changes. It builds both sites and the server. The command prints five HTTPS URLs by default. Caddy listens on the PostgreSQL port plus three. Set `ENVOYOS_HTTPS_PORT` in the shell to override it. If local DNS needs help, map `alpha.envoyos.localhost`, `beta.envoyos.localhost`, `api.envoyos.localhost`, `auth.envoyos.localhost` and `share.envoyos.localhost` to `127.0.0.1`.
+Run `pnpm dev` after changes. It builds both sites and the server. The command prints six HTTPS URLs by default. Caddy listens on the PostgreSQL port plus three. Set `ENVOYOS_HTTPS_PORT` in the shell to override it. If local DNS needs help, map `alpha.envoyos.localhost`, `beta.envoyos.localhost`, `api.envoyos.localhost`, `auth.envoyos.localhost`, `share.envoyos.localhost` and `storage.envoyos.localhost` to `127.0.0.1`.
 
 Caddy issues local certificates. The CLI leaves system trust unchanged. To inspect a site with curl, copy the public development CA from your checkout's edge container. Use the project name printed by the CLI.
 

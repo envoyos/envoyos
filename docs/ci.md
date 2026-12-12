@@ -21,3 +21,5 @@ Keep the median below 60 seconds and p95 below 120 seconds. The separate perform
 CI parses the compact Dokploy profiles, the private telemetry overlays and the independent uptime stack without secrets. These checks cover Compose structure. Live credentials, resource headroom and off-host alerts require a separate rehearsal.
 
 The Compose check covers the backup-enabled project, retention job and isolated recovery profiles. Run `sh infrastructure/backup/postgres/rehearse.sh` on a Docker host for the encrypted archive outage and point-in-time restore drill. The separate [joint recovery rehearsal](operations/recovery.md#rehearse-on-another-machine) needs the independent reader credentials.
+
+The database suite limits concurrent test files to four or the available CPU count, whichever is lower. Each file owns a PostgreSQL cluster. Tests retain their normal timeouts.

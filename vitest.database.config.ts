@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
 
@@ -10,5 +11,9 @@ export default defineConfig({
     }],
     conditions: ["envoyos-source", "node", "development"]
   },
-  test: { include: ["apps/server/test/database/*.test.ts"] }
+  test: {
+    include: ["apps/server/test/database/*.test.ts"],
+    // Each file boots an isolated PostgreSQL cluster with its own migrations.
+    maxWorkers: Math.min(4, availableParallelism())
+  }
 })

@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
-import { Change, Figure } from "../../examples/tide/figure.tsx"
+import { Change, Figure } from "../../docs/figure.tsx"
 
 import { CodeBlock, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

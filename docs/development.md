@@ -101,7 +101,7 @@ Run `pnpm --filter @envoyos/uikit dev` and open [the catalog](http://localhost:4
 
 The library started from Tide's UI kit at `62f8e3e`. Import components by entry point, such as `@envoyos/ui/button`. For Tailwind apps, follow the plugin and source setup in `apps/uikit/vite.config.ts` and `apps/uikit/src/styles.css`. Set light tokens in `packages/ui/src/styles/index.css` and dark overrides in `dark.css`. Keep the swatches in `pages/foundations/colors.tsx` in sync.
 
-Add catalog pages under `apps/uikit/src/pages/<section>/`. Each exports page metadata and a default component. Keep product fixtures inside the catalog. The product examples use sample accounts and external placeholder images. Home, Auth, Share and generated system apps use the same tokens and components through `@envoyos/ui/system.css`. This entry scans only the system controls. Keep page metadata in a literal object so the index can load without importing demos.
+Add catalog pages under `apps/uikit/src/pages/<section>/`. Each exports page metadata and a default component. Keep application-specific screens in their own apps. The catalog covers shared components and system previews. Home, Auth, Share and generated system apps use the same tokens and components through `@envoyos/ui/system.css`. This entry scans only the system controls. Keep page metadata in a literal object so the index can load without importing demos.
 
 ### Screen previews
 

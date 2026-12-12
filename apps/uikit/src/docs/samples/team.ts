@@ -1,6 +1,6 @@
 /**
  * Sample data for the component pages: a team of real developers with their GitHub avatars, and the projects,
- * payments and activity a typical app shows. Product pages keep their own data in `tide.ts`.
+ * payments and activity a typical app shows.
  */
 
 export interface Member {

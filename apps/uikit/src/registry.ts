@@ -16,7 +16,7 @@ interface PageModule {
   readonly default: ComponentType
 }
 
-export type Section = "brand" | "foundations" | "components" | "product"
+export type Section = "brand" | "foundations" | "components"
 
 export interface DocPage {
   readonly section: Section
@@ -35,8 +35,7 @@ const metadata = import.meta.glob<PageMeta>("./pages/*/*.tsx", {
 export const SECTIONS: ReadonlyArray<{ readonly id: Section; readonly label: string }> = [
   { id: "brand", label: "Brand" },
   { id: "foundations", label: "Foundations" },
-  { id: "components", label: "Components" },
-  { id: "product", label: "Product" }
+  { id: "components", label: "Components" }
 ]
 
 const GROUP_ORDER = [
@@ -51,17 +50,7 @@ const GROUP_ORDER = [
   "Display",
   "Feedback",
   "Layout",
-  "Data",
-  "Overview",
-  "Posts",
-  "People",
-  "Activity",
-  "Home",
-  "Suggestions",
-  "Ask",
-  "Memory",
-  "Results",
-  "Feed"
+  "Data"
 ]
 
 export const PAGES: ReadonlyArray<DocPage> = Object.entries(modules)

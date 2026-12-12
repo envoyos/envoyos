@@ -10,9 +10,6 @@ const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumFracti
 const FULL = new Intl.NumberFormat("en")
 const SIGNED = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1, signDisplay: "exceptZero" })
 
-/** A count the way X writes it: 940, 4.8K, 1.2M. */
-export const compactCount = (value: number): string => COMPACT.format(value)
-
 /** A number whose digits roll by place value to each new value (torph's odometer), in tabular figures. */
 export function Figure({
   value,

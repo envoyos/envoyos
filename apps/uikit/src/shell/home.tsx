@@ -94,32 +94,30 @@ export function Home() {
         </ul>
       </section>
 
-      {(["components", "product"] as const).map((section) => (
-        <section key={section} className="mt-12">
-          <h2 className="mb-6 border-b border-hairline pb-3 text-lg font-medium tracking-tight">
-            {section === "components" ? "Components" : "Product examples"}
-          </h2>
-          <div className="columns-2 gap-5 sm:columns-3 sm:gap-8">
-            {groupsOf(section).map(({ group, pages }) => (
-              <div key={group} className="break-inside-avoid pb-7">
-                <h3 className="mb-2 text-[13px] font-medium text-fg-subtle">{group}</h3>
-                <ul>
-                  {pages.map((page) => (
-                    <li key={page.slug}>
-                      <PageLink
-                        page={page}
-                        className="-mx-2 flex min-h-9 items-center rounded-sm px-2 text-sm text-fg transition-colors hover:bg-hover focus-ring pointer-coarse:min-h-11"
-                      >
-                        {page.meta.title}
-                      </PageLink>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </section>
-      ))}
+      <section className="mt-12">
+        <h2 className="mb-6 border-b border-hairline pb-3 text-lg font-medium tracking-tight">
+          Components
+        </h2>
+        <div className="columns-2 gap-5 sm:columns-3 sm:gap-8">
+          {groupsOf("components").map(({ group, pages }) => (
+            <div key={group} className="break-inside-avoid pb-7">
+              <h3 className="mb-2 text-[13px] font-medium text-fg-subtle">{group}</h3>
+              <ul>
+                {pages.map((page) => (
+                  <li key={page.slug}>
+                    <PageLink
+                      page={page}
+                      className="-mx-2 flex min-h-9 items-center rounded-sm px-2 text-sm text-fg transition-colors hover:bg-hover focus-ring pointer-coarse:min-h-11"
+                    >
+                      {page.meta.title}
+                    </PageLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }

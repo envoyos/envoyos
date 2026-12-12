@@ -11,7 +11,7 @@ import { Input } from "@envoyos/ui/input"
 import { Textarea } from "@envoyos/ui/textarea"
 
 /**
- * Shared markup for the live host and the isolated catalog. Only the host binds requests.
+ * Shared markup for live and preview sessions. Only the host binds requests.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -19,8 +19,7 @@ import { Textarea } from "@envoyos/ui/textarea"
 export function Screen() {
   return (
     <AccessPanel>
-      <fieldset id="controls">
-        <legend className="sr-only">Shared item</legend>
+      <fieldset id="controls" aria-label="Shared item">
         <h1 id="shared-title">Shared item</h1>
         <form id="redeem">
           <Link2 />

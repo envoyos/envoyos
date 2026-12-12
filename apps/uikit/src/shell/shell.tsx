@@ -18,10 +18,10 @@ export function Shell() {
   const page = findPage(section ?? "", slug ?? "")
   const preview = new URLSearchParams(location.searchStr).get("preview")
 
-  if (preview !== null) {
+  if (preview !== null && page) {
     return (
       <Suspense fallback={<p role="status">Loading preview…</p>}>
-        <Preview state={preview || location.pathname.slice(1) || "home"} />
+        <Preview page={page} />
       </Suspense>
     )
   }

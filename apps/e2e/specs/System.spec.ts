@@ -5,20 +5,16 @@ import { origins } from "../fixtures/Origins.ts"
 const home = origins.api.replace("api.", "")
 const kit = origins.api.replace("api.", "ui.")
 
-test("launcher, motion and keyboard navigation survive refresh", async ({ page }) => {
+test("launcher supports keyboard navigation and app filtering", async ({ page }) => {
   await page.goto(home)
   await expect(page.locator("time")).toBeVisible()
-  await page.getByRole("button", { name: "Pause motion" }).click()
-  await page.reload()
-  await expect(page.getByRole("button", { name: "Resume motion" })).toBeVisible()
-
   await page.getByRole("button", { name: "Open" }).click()
   await page.keyboard.press("ArrowDown")
-  await expect(page.getByRole("link", { name: "UI kit" })).toBeFocused()
+  await expect(page.getByRole("dialog").getByRole("link", { name: "UI kit" })).toBeFocused()
   await page.keyboard.press("ArrowUp")
   await expect(page.getByRole("textbox")).toBeFocused()
   await page.getByRole("textbox").fill("kit")
-  await page.getByRole("link", { name: "UI kit" }).click()
+  await page.getByRole("dialog").getByRole("link", { name: "UI kit" }).click()
   await expect(page).toHaveURL(kit + "/")
 })
 
@@ -28,6 +24,12 @@ test("catalog keeps the selected theme across deep links and reloads", async ({ 
   await page.reload()
 
   await expect(page.locator("html")).toHaveCSS("background-color", "rgb(15, 16, 17)")
+  await expect(page.getByRole("button", { name: "Show code" }).first()).toBeVisible()
+  const inset = page.getByRole("main").first()
+  await inset.evaluate((element) => element.scrollTop = 200)
+  await expect.poll(() => inset.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
   await page.getByRole("button", { name: "Show code" }).first().click()
   await expect(page.getByRole("button", { name: "Hide code" })).toBeVisible()
 
@@ -61,17 +63,30 @@ test("screen previews are linkable and cannot submit live operations", async ({ 
     if (request.method() !== "GET" || request.url().includes("/identity/")) requests.push(request.url())
   })
 
-  await page.goto(kit + "/?preview=auth")
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeHidden()
-  await expect(page.locator("select[aria-label='Preview screen'] option[value^='product/']")).toHaveCount(0)
-  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  const auth = origins.api.replace("api.", "auth.")
+  const share = origins.api.replace("api.", "share.")
+
+  await page.goto(auth + "/?preview")
+  await expect(page.getByText("Manage owner access")).toBeHidden()
+  const track = page.getByRole("radiogroup", { name: "Theme" })
+  expect(await track.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await page.getByRole("button", { name: "Sign in with passkey" }).click()
   await expect(page.getByRole("status")).toHaveText("Signed in.")
 
-  await page.getByLabel("Preview screen").selectOption("share")
+  await page.keyboard.press("Control+.")
+  await page.getByRole("link", { name: "Recovery codes" }).click()
+  await expect(page.locator("#codes")).not.toBeEmpty()
+  await page.goto(auth + "/")
+  await expect(page.locator("#codes")).not.toBeEmpty()
+  await page.goto(auth + "/?preview=off")
+  await expect(page.locator("#login")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Preview controls" })).toHaveCount(0)
+
+  await page.goto(share + "/?preview")
   await page.getByRole("button", { name: "Open shared item" }).click()
-  await expect(page).toHaveURL(kit + "/?preview=file")
+  await expect(page).toHaveURL(share + "/?preview=file")
   await page.reload()
-  await expect(page.getByText("Lake at dawn.txt")).toBeVisible()
+  await expect(page.getByText("Project notes.txt")).toBeVisible()
   expect(requests).toEqual([])
 })
 

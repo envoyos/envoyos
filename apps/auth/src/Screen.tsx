@@ -16,12 +16,24 @@ import {
   UserPlus
 } from "@envoyos/ui/icons"
 
+import { useState } from "react"
+
 import { AccessPanel } from "@envoyos/ui/access-panel"
 import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
 
+function MoreOptions() {
+  const [options, setOptions] = useState(false)
+
+  return (
+    <button type="button" className="access-options" aria-expanded={options} onClick={() => setOptions(!options)}>
+      {options ? "Hide options" : "More options"}
+    </button>
+  )
+}
+
 /**
- * Shared markup for the live host and the isolated catalog. Only the host binds requests.
+ * Shared markup for live and preview sessions. Only the host binds requests.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -47,10 +59,11 @@ export function Screen() {
       </section>
       <div id="passkeys">
         <div id="welcome">
-          <Fingerprint />
           <h1>Sign in to envoyos</h1>
-          <p>Use the passkey saved on your device.</p>
-          <Button block variant="primary" id="login" data-mode="login">Sign in</Button>
+          <Button block variant="primary" id="login" data-mode="login">
+            <Fingerprint />Sign in with passkey
+          </Button>
+          <MoreOptions />
         </div>
         <div id="account" hidden>
           <ShieldCheck />

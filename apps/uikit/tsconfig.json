@@ -23,15 +23,6 @@
   "references": [
     {
       "path": "../../packages/ui"
-    },
-    {
-      "path": "../home"
-    },
-    {
-      "path": "../auth"
-    },
-    {
-      "path": "../share"
     }
   ]
 }

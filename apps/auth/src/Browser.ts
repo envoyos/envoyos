@@ -36,6 +36,8 @@ const requested = Schema.Struct({
   pairUntil: Schema.Number
 })
 
+let pendingPairing: string | undefined
+
 function clear() {
   field.value = ""
   codes.textContent = ""
@@ -43,7 +45,7 @@ function clear() {
   pairing.value = ""
   details.textContent = ""
   approve.hidden = true
-  approve.onclick = null
+  pendingPairing = undefined
 }
 
 function showAccount(signedIn: boolean) {
@@ -132,7 +134,14 @@ const inspect = Effect.gen(function*() {
 
   status.textContent = "Approve only if you requested this pairing."
   approve.hidden = false
-  approve.onclick = () => run(Effect.gen(function*() {
+  pendingPairing = code
+})
+
+approve.addEventListener("click", () => {
+  const code = pendingPairing
+  if (!code) return
+
+  run(Effect.gen(function*() {
     yield* post("approve", { code })
     clear()
     status.textContent = "Device approved."
@@ -155,24 +164,24 @@ const logout = Effect.gen(function*() {
 })
 
 window.addEventListener("pagehide", clear)
-document.querySelector<HTMLButtonElement>("#continue")!.onclick = resume
-document.querySelector<HTMLButtonElement>("#cancel-review")!.onclick = () => {
+document.querySelector<HTMLButtonElement>("#continue")!.addEventListener("click", resume)
+document.querySelector<HTMLButtonElement>("#cancel-review")!.addEventListener("click", () => {
   clear()
   status.textContent = ""
   pairing.focus()
-}
+})
 
-document.querySelector<HTMLButtonElement>("#inspect")!.onclick = () => run(inspect)
-document.querySelector<HTMLButtonElement>("#claim")!.onclick = () => run(claim)
-document.querySelector<HTMLButtonElement>("#logout")!.onclick = () => run(logout)
+document.querySelector<HTMLButtonElement>("#inspect")!.addEventListener("click", () => run(inspect))
+document.querySelector<HTMLButtonElement>("#claim")!.addEventListener("click", () => run(claim))
+document.querySelector<HTMLButtonElement>("#logout")!.addEventListener("click", () => run(logout))
 
 for (const button of document.querySelectorAll<HTMLButtonElement>("#passkeys button[data-mode]")) {
-  button.onclick = () => {
+  button.addEventListener("click", () => {
     const mode = button.dataset.mode
     if (!mode || (mode === "codes" && !confirm("Invalidate all existing recovery codes?"))) return
 
     run(access(mode))
-  }
+  })
 }
 
 const invitationLink = new URLSearchParams(location.hash.slice(1)).get("invite")
@@ -183,25 +192,29 @@ if (invitationLink) {
   const proof = document.querySelector<HTMLInputElement>("#proof")!
   challengeForm.hidden = false
 
-  document.querySelector<HTMLButtonElement>("#send-proof")!.onclick = () =>
+  document.querySelector<HTMLButtonElement>("#send-proof")!.addEventListener("click", () =>
     run(Effect.gen(function*() {
       const result = yield* invitation(invitationLink).request
 
       status.textContent = result.delivery === "accepted"
         ? "Check your email for a new code. Earlier codes have expired."
         : "Could not confirm delivery. Wait a minute before requesting another code."
-    }))
+    })))
 
-  document.querySelector<HTMLButtonElement>("#check-proof")!.onclick = () =>
-    run(Effect.gen(function*() {
-      const result = yield* invitation(invitationLink).verify(proof.value)
+  document.querySelector<HTMLButtonElement>("#check-proof")!.addEventListener(
+    "click",
+    () =>
+      run(Effect.gen(function*() {
+        const result = yield* invitation(invitationLink).verify(proof.value)
 
-      proof.value = ""
-      challengeForm.hidden = true
-      field.value = result.invitation
-      document.querySelector<HTMLDetailsElement>("#passkeys details")!.open = true
-      status.textContent = "Address verified. Accept the invitation with a passkey or use your existing guest account."
-    }))
+        proof.value = ""
+        challengeForm.hidden = true
+        field.value = result.invitation
+        document.querySelector<HTMLDetailsElement>("#passkeys details")!.open = true
+        status.textContent =
+          "Address verified. Accept the invitation with a passkey or use your existing guest account."
+      }))
+  )
 }
 
 const review = new URLSearchParams(location.search)
@@ -217,10 +230,10 @@ if (
 
   section.hidden = false
   document.querySelector<HTMLElement>("#target")!.textContent = operation + " · " + target
-  document.querySelector<HTMLButtonElement>("#revoke")!.onclick = () => run(Effect.gen(function*() {
+  document.querySelector<HTMLButtonElement>("#revoke")!.addEventListener("click", () => run(Effect.gen(function*() {
     yield* post(operation, operation === "binding-revoke" ? { id: target, revision } : { id: target })
 
     section.hidden = true
     status.textContent = "Access revoked."
-  }))
+  })))
 }

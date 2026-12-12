@@ -40,6 +40,16 @@ function applyTheme(preference: ThemePreference): void {
   root.style.colorScheme = dark ? "dark" : "light"
 }
 
+/**
+ * Read the saved theme before mounting controls so their first transition starts on the correct surface.
+ * @category theme
+ * @stability unstable
+ * @since 0.0.1
+ */
+export function initializeTheme() {
+  applyTheme(readPreference())
+}
+
 function notify(): void {
   applyTheme(readPreference())
   for (const listener of listeners) listener()

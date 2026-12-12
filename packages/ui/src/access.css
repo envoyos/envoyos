@@ -74,13 +74,41 @@
         0 4px 8px #0001,
         0 15px 48px #686dcc1a;
     }
-    & :is(#welcome, #account) {
-      padding-bottom: 1.75rem;
+    & #welcome {
+      gap: 1rem;
+    }
+    & #welcome h1 {
+      font-size: 1.5rem;
+      letter-spacing: -0.03em;
+      font-weight: 590;
+    }
+    & #login {
+      height: 2.625rem;
+    }
+    & .access-options {
+      justify-self: center;
+      font-size: 0.8125rem;
+      color: var(--color-fg-muted);
+      padding: 0.375rem 0.625rem;
+      border-radius: 0.375rem;
+    }
+    & .access-options:hover {
+      background: var(--color-hover);
+      color: var(--color-ink);
+    }
+    & .access-options:focus-visible {
+      outline: 2px solid var(--color-focus);
+    }
+    & #account,
+    & #welcome:has([aria-expanded="true"]) {
+      padding-bottom: 1.25rem;
       border-bottom: 1px solid var(--color-hairline);
       margin-bottom: 0.5rem;
     }
-    & #welcome p {
-      margin-top: -0.5rem;
+    &:has(#account[hidden]):has(.access-options[aria-expanded="false"]):not(:has(details[open])) details,
+    &:has(details[open]) details:not([open]),
+    &:has(#review:not([hidden])) .access-options {
+      display: none;
     }
     & #login,
     & #redeem label {

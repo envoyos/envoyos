@@ -1,101 +1,99 @@
 /**
- * The personal launcher intentionally keeps operational detail out of the wallpaper.
+ * Personal start page with keyboard access to the installed system hosts.
  * @stability unstable
  * @since 0.0.1
  */
-import { BookOpen, Boxes, FileText, Moon, Pause, Play, Search, Sun, UserRound } from "@envoyos/ui/icons"
+import { ArrowUpRight, BookOpen, Boxes, FileText, Search, UserRound } from "@envoyos/ui/icons"
+import { Launcher } from "@envoyos/ui/Launcher"
+import { Lockup } from "@envoyos/ui/logo"
+import { ThemeSwitch } from "@envoyos/ui/theme"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { useEffect, useRef, useState } from "react"
 
-import { usePreference } from "@envoyos/react/Access"
-import { Button } from "@envoyos/ui/button"
-import { Launcher } from "@envoyos/ui/Launcher"
-import { useTheme } from "@envoyos/ui/theme"
 import "./home.css"
-import { Lake } from "./Lake.tsx"
 
-function Clock() {
+function Today() {
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 10000)
+    const timer = setInterval(() => setNow(new Date()), 30000)
 
     return () => clearInterval(timer)
   }, [])
 
   return (
-    <>
-      <time dateTime={now.toISOString()}>
-        {now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}
-      </time>
-      <p>{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
-    </>
+    <time dateTime={now.toISOString()}>
+      {now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+    </time>
   )
 }
 
 /**
- * Preview destinations stay inside the catalog and never open an operator session.
- * @stability unstable
+ * The preview routes to local examples without requesting an operator session.
  * @category components
+ * @stability unstable
  * @since 0.0.1
  */
-export function Home({ preview = false, showLauncher = false }: { preview?: boolean; showLauncher?: boolean }) {
+export function Home({ scenario }: { readonly scenario: string | null }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [motion, setMotion] = usePreference("motion", "auto")
-  const paused = motion === "still"
-  const { resolved: theme, setPreference: setTheme } = useTheme()
-  const dark = theme === "dark"
-  const open = () => dialog.current?.showModal()
+  const preview = scenario !== null
+  const local = location.hostname === "localhost"
+  const account = local ? "http://localhost:4002/" : "https://auth." + location.host + "/"
+  const entries = [
+    {
+      name: "UI kit",
+      icon: Boxes,
+      href: local ? "http://localhost:4000/" : "https://ui." + location.host + "/",
+      hint: "Components and styles"
+    },
+    { name: "Account", icon: UserRound, href: account + (preview ? "?preview" : ""), hint: "Passkeys and devices" },
+    preview ?
+      {
+        name: "Shared item",
+        icon: FileText,
+        href: (local ? "http://localhost:4003/" : "https://share." + location.host + "/") + "?preview=file",
+        hint: "File preview"
+      } :
+      {
+        name: "API reference",
+        icon: BookOpen,
+        href: "https://api." + location.host + "/docs",
+        hint: "Endpoints and schemas"
+      }
+  ]
 
-  useHotkey("Mod+K", open)
+  useHotkey("Mod+K", () => dialog.current?.showModal())
 
   useEffect(() => {
-    if (showLauncher) dialog.current?.showModal()
-  }, [showLauncher])
+    if (scenario === "launcher") dialog.current?.showModal()
+  }, [scenario])
 
   return (
-    <main className="station">
-      <Lake paused={paused} />
+    <main className="workspace-home">
       <header>
-        <Clock />
+        <Lockup size="sm" />
+        <ThemeSwitch className="w-28" />
       </header>
-      <nav aria-label="Home">
-        <Button variant="ghost" aria-label="Open" shape="pill" onClick={open}>
-          <Search />Open app <kbd>{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
-        </Button>
-        <Button
-          variant="ghost"
-          shape="pill"
-          size="icon"
-          aria-label={paused ? "Resume motion" : "Pause motion"}
-          onClick={() => setMotion(paused ? "auto" : "still")}
-        >
-          {paused ? <Play /> : <Pause />}
-        </Button>
-        <Button
-          variant="ghost"
-          shape="pill"
-          size="icon"
-          aria-label={dark ? "Light theme" : "Dark theme"}
-          onClick={() => setTheme(dark ? "light" : "dark")}
-        >
-          {dark ? <Sun /> : <Moon />}
-        </Button>
-      </nav>
-      <Launcher
-        dialog={dialog}
-        entries={[
-          { name: "UI kit", icon: Boxes, href: preview ? "/" : "https://ui." + location.host + "/" },
-          {
-            name: "Account",
-            icon: UserRound,
-            href: preview ? "/?preview=auth" : "https://auth." + location.host + "/"
-          },
-          preview ?
-            { name: "Shared item", icon: FileText, href: "/?preview=share" } :
-            { name: "API reference", icon: BookOpen, href: "https://api." + location.host + "/docs" }
-        ]}
-      />
+      <section>
+        <Today />
+        <h1>Workspace</h1>
+        <button className="home-search" type="button" aria-label="Open" onClick={() => dialog.current?.showModal()}>
+          <Search size={17} /> Find an app <kbd>{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
+        </button>
+        <nav aria-label="Apps">
+          {entries.map(({ name, icon: Icon, href, hint }) => (
+            <a href={href} key={name}>
+              <span>
+                <Icon size={19} />
+              </span>
+              <strong>{name}</strong>
+              <small>{hint}</small>
+              <ArrowUpRight size={15} />
+            </a>
+          ))}
+        </nav>
+      </section>
+      <Launcher dialog={dialog} entries={entries} />
     </main>
   )
 }

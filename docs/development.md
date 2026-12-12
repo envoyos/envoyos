@@ -101,19 +101,20 @@ Run `pnpm --filter @envoyos/uikit dev` and open [the catalog](http://localhost:4
 
 The library started from Tide's UI kit at `62f8e3e`. Import components by entry point, such as `@envoyos/ui/button`. For Tailwind apps, follow the plugin and source setup in `apps/uikit/vite.config.ts` and `apps/uikit/src/styles.css`. Set light tokens in `packages/ui/src/styles/index.css` and dark overrides in `dark.css`. Keep the swatches in `pages/foundations/colors.tsx` in sync.
 
-Add catalog pages under `apps/uikit/src/pages/<section>/`. Each exports page metadata and a default component. Keep application-specific screens in their own apps. The catalog covers shared components and system previews. Home, Auth, Share and generated system apps use the same tokens and components through `@envoyos/ui/system.css`. This entry scans only the system controls. Keep page metadata in a literal object so the index can load without importing demos.
+Add catalog pages under `apps/uikit/src/pages/<section>/`. Each exports page metadata and a default component. Keep application-specific screens in their own apps. The catalog contains shared components. Each app owns its preview scenarios. Home, Auth, Share and generated system apps use the same tokens and components through `@envoyos/ui/system.css`. This entry scans only the system controls. Keep page metadata in a literal object so the index can load without importing demos.
 
 ### Screen previews
 
-Choose **Preview** on the [catalog](http://localhost:4000/?preview) or any example. Use the picker to change screens. Press **Preview** again to collapse the picker. The URL identifies the screen, so you can send the same view with feedback.
+Choose **Preview** on a [component page](http://localhost:4000/components/button) to isolate that example. Compare [logo variants](http://localhost:4000/brand/logo) or browse the [SVG library](http://localhost:4000/foundations/icons).
 
-- [Home](http://localhost:4000/?preview=home) and [launcher](http://localhost:4000/?preview=launcher)
-- [Sign-in](http://localhost:4000/?preview=auth), [recovery](http://localhost:4000/?preview=codes) and [pairing](http://localhost:4000/?preview=pairing)
-- [Shared file](http://localhost:4000/?preview=file) and [upload](http://localhost:4000/?preview=uploading)
-- [Workflow](http://localhost:4000/components/workflow?preview) with local state selection and retry
+Run each standalone app in a separate terminal.
 
-Home chooses a portrait or landscape wallpaper by viewport aspect ratio. Each WebP has a 650 kB limit. Adjust the light and water coordinates in `apps/home/src/Lake.tsx` when changing the artwork. Motion stops on hidden tabs, with reduced motion or when paused.
+| Command              | Local previews                                                                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm preview:home`  | [Workspace](http://localhost:4001/?preview) and [launcher](http://localhost:4001/?preview=launcher)                                                     |
+| `pnpm preview:auth`  | [Sign in](http://localhost:4002/?preview), [recovery codes](http://localhost:4002/?preview=codes) and [pairing](http://localhost:4002/?preview=pairing) |
+| `pnpm preview:share` | [Recipient](http://localhost:4003/?preview), [file](http://localhost:4003/?preview=file) and [upload](http://localhost:4003/?preview=uploading)         |
 
-System previews render the real screens on the catalog origin. They use sample data and never initialize the passkey or upload clients. The production auth and share hosts continue to require real credentials and grants. Test the live flows with `pnpm test:browser` on a disposable installation.
+On localhost and its subdomains, add `?preview` to the app root. Click the preview pill or press Cmd+. or Ctrl+. to change scenarios and appearance. The choice stays in that tab. Reset reloads the scenario. Exit or `?preview=off` clears it. Real invitation links, share fragments and sign-in callbacks bypass preview. Preview uses sample data and does not start the passkey or upload client.
 
 See the [application lifecycle](development/applications.md) for query ownership, revocation and upload checkpoints.

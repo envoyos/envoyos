@@ -1,20 +1,63 @@
 /**
- * Populate the same DOM targets as the live ceremonies without attaching their network handlers.
- *
+ * Local scenarios for the auth host. Preview never starts the live client.
  * @stability unstable
  * @since 0.0.1
  */
+import "@envoyos/ui/system.css"
+import { PreviewPanel, previewState } from "@envoyos/ui/preview"
+import { initializeTheme } from "@envoyos/ui/theme"
+import { Effect } from "effect"
+import { useLayoutEffect, useRef } from "react"
+import { createRoot } from "react-dom/client"
 
-import { renderPairingReview } from "../../../auth/src/PairingReview"
+import { renderPairingReview } from "./PairingReview.ts"
+import { Screen } from "./Screen.tsx"
 
-/**
- * Never accept a real credential, navigate to a live share or submit a form from the catalog.
- *
- * @stability unstable
- * @category previews
- * @since 0.0.1
- */
-export function bindExample(root: HTMLElement, state: string, open: (screen: string) => void) {
+initializeTheme()
+
+const scenarios = {
+  auth: "Sign in",
+  setup: "Enroll or recover",
+  invitation: "Email verification",
+  passkeys: "Manage access",
+  pairing: "Pair device",
+  codes: "Recovery codes",
+  revoke: "Revoke access",
+  denied: "Verification failed",
+  signed: "Signed in"
+} as const
+
+const state = previewState("auth", scenarios)
+
+if (state) {
+  createRoot(document.getElementById("root")!).render(<Preview scenario={state} />)
+} else if (import.meta.env.DEV && location.hostname === "localhost") {
+  createRoot(document.getElementById("root")!).render(
+    <main className="grid min-h-dvh place-items-center">
+      <a href="?preview">Preview Account</a>
+    </main>
+  )
+} else {
+  Effect.runFork(Effect.promise(() => import("./Browser.ts")))
+}
+
+function Preview({ scenario }: { scenario: string }) {
+  const content = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => bindExample(content.current!, scenario), [scenario])
+
+  return (
+    <>
+      <div ref={content}>
+        <Screen />
+      </div>
+      <PreviewPanel app="Account" scenarios={scenarios} state={scenario} />
+    </>
+  )
+}
+
+function bindExample(root: HTMLElement, state: string) {
+  const open = (next: string) => location.assign("?preview=" + next)
   const target = (id: string) => root.querySelector<HTMLElement>("#" + id)!
   const visible = (id: string) => {
     target(id).hidden = false
@@ -57,49 +100,8 @@ export function bindExample(root: HTMLElement, state: string, open: (screen: str
     status.textContent = "Signed in."
   }
 
-  if (root.querySelector("#redeem")) {
-    target("redeem").hidden = state !== "share"
-    const login = root.querySelector("a")!
-    login.href = "/?preview=auth"
-    login.removeAttribute("target")
-  }
-
-  if (state === "file") {
-    visible("file")
-    target("name").textContent = "Lake at dawn.txt"
-    target("preview").textContent = "Remember the little station beside the lake."
-    visible("save")
-    target("save").setAttribute("href", "data:text/plain,Remember%20the%20little%20station%20beside%20the%20lake.")
-    target("save").setAttribute("download", "Lake at dawn.txt")
-  }
-  if (state === "text") {
-    target("preview").textContent = "Meet at the north entrance at 10."
-    visible("download")
-  }
-  if (state === "drop" || state === "uploading") visible("drop")
-  if (state === "uploading") {
-    target("controls").setAttribute("disabled", "")
-    visible("transfer")
-    target("transfer").setAttribute("value", "0.64")
-    status.textContent = "Uploading · 64%"
-  }
-  if (state === "upload") visible("upload")
-  if (state === "empty") status.textContent = "This collection is empty."
-  if (state === "expired") {
-    target("controls").hidden = true
-    status.textContent = "Access failed. Check your link, sign-in and passphrase."
-  }
-
   const events = new AbortController()
   const { signal } = events
-
-  root.addEventListener("submit", (event) => {
-    event.preventDefault()
-    if (event.target instanceof HTMLFormElement && event.target.id === "redeem") return open("file")
-
-    status.textContent = "Preview only. Nothing was sent."
-  }, { signal })
-
   const destinations: Record<string, string> = {
     login: "signed",
     logout: "auth",
@@ -114,7 +116,7 @@ export function bindExample(root: HTMLElement, state: string, open: (screen: str
     "cancel-review": "auth",
     "check-proof": "signed",
     revoke: "auth",
-    discard: "drop"
+    add: "signed"
   }
 
   root.addEventListener("click", (event) => {

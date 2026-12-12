@@ -16,7 +16,7 @@
     "lint:fix": "oxlint --fix",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prepare": "lefthook install && effect-tsgo patch",
+    "prepare": "effect-tsgo patch && node -e \"if (require('node:fs').existsSync('.git')) require('node:child_process').execFileSync('lefthook', ['install'], {stdio:'inherit'})\"",
     "dev": "node scripts/bin.ts dev",
     "dev:stop": "node scripts/bin.ts dev stop"
   },

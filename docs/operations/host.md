@@ -23,7 +23,7 @@ df -h /var/lib/docker
 
 On an offline recovery device, create an age key with `age-keygen -o recovery.age`. Back up the key separately. Transfer only the public recipient to the VPS.
 
-In a root Bash session on a fresh VPS, set `RECOVERY_RECIPIENT` to that public recipient. Run this once. The host and the recovery device can each decrypt the resulting file.
+In a root Bash session on a fresh VPS, set `ENVOYOS_RECOVERY_RECIPIENT` to that public recipient. Run this once. The host and the recovery device can each decrypt the resulting file.
 
 ```bash
 set -euo pipefail
@@ -34,7 +34,7 @@ test ! -e host.age
 test ! -e postgres.sops.json
 age-keygen -o host.age
 host_recipient=$(age-keygen -y host.age)
-openssl rand -hex 32 | sops encrypt --age "$host_recipient,${RECOVERY_RECIPIENT:?}" \
+openssl rand -hex 32 | sops encrypt --age "$host_recipient,${ENVOYOS_RECOVERY_RECIPIENT:?}" \
   --input-type binary --output-type json /dev/stdin > postgres.sops.json
 ```
 
@@ -78,3 +78,14 @@ Use `docker stats --no-stream` during a representative workload. The initial dat
 2. Update the pinned image tag and digest together in the reviewed release. Run provisioning and repeat the health and read checks. If the systemd unit changed, use a maintenance window to restart `envoyos.service`.
 3. If the candidate fails, use the independent console to inspect service logs. For a compatible volume, run provisioning from the previous revision to restore its image digest. Preserve the named volume. Never downgrade a database across major versions in place.
 4. If the host key is lost, use the offline key to re-encrypt the configuration for a replacement host before starting the service. Restore the last verified backup into an isolated environment if the volume is incompatible.
+
+## Check the source archive on Linux
+
+Run from a clean checkout. The verification image builds the CLI without Git metadata or local research. It does not start a server.
+
+```sh
+git archive HEAD | docker build -t envoyos-verify:0.0.1 -f infrastructure/host/Verify.Dockerfile -
+docker run --rm envoyos-verify:0.0.1
+```
+
+Expect `envoyos v0.0.1`. Update the pinned Node image digest with the workspace runtime.

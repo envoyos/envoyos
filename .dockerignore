@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/research
+**/dist
+**/coverage
+**/.env*
+**/*.age
+**/*.key
+**/*.pem
+**/*.tsbuildinfo

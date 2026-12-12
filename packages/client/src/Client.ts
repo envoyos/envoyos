@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { exampleGroup, system } from "@envoyos/api/Api"
+import { workspaceGroup } from "@envoyos/api/Workspace"
 import * as Effect from "effect/Effect"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import * as HttpApi from "effect/http-api/HttpApi"
@@ -37,3 +38,16 @@ const examples = HttpApi.make("envoyos").add(exampleGroup("fixture"))
  */
 export const makeClient = (baseUrl: string | URL) =>
   HttpApiClient.make(examples, { baseUrl, transformClient: credentials }).pipe(Effect.map(({ fixture }) => fixture))
+
+/**
+ * Reads settings and searches through the authenticated application prefix.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const workspaceClient = (baseUrl: string | URL) =>
+  HttpApiClient.make(HttpApi.make("envoyos").add(workspaceGroup("workspace")), {
+    baseUrl,
+    transformClient: credentials
+  }).pipe(Effect.map(({ workspace }) => workspace))

@@ -14,6 +14,9 @@ for (
     expect(await (await first).json()).toMatchObject({ id: app })
     await expect(page.locator("output")).toHaveAttribute("data-state", "ready")
 
+    const live = url.replace("/example", "/live?resource=settings")
+    expect((await page.request.get(live, { headers: { origin: origins[app] } })).status()).toBe(401)
+
     await page.getByRole("textbox").fill("Round trip")
     await page.getByRole("button").click()
     await expect(page.locator("output")).toHaveText("Round trip")

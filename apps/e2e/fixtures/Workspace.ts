@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 
+import { observeSettings } from "./Live.ts"
 import { origins } from "./Origins.ts"
 import { workflowJourney } from "./Workflows.ts"
 
@@ -16,7 +17,7 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   const second = await page.context().newPage()
   await second.goto(origins.alpha)
   const first = await page.context().newPage()
-  await first.goto(origins.alpha)
+  const live = await observeSettings(first)
   const change = (tab: Page, value: string) =>
     tab.evaluate(async ({ url, headers, value, revision }) => {
       const result = await fetch(url, {
@@ -29,17 +30,20 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
     }, { url: timezone, headers, value, revision: initial.revision })
   const results = await Promise.all([change(first, "Asia/Kolkata"), change(second, "Europe/London")])
   expect(results.sort()).toEqual([200, 409])
-  await first.close()
   await second.close()
 
   const winner = await (await request.get(timezone)).json()
   expect(winner.source).toBe("application")
   expect(["Asia/Kolkata", "Europe/London"]).toContain(winner.value)
+  await live.verifyAndDisconnect(winner.value)
   const device = await request.post(timezone, {
     headers,
     data: { scope: "device", revision: winner.revision, value: "Asia/Tokyo" }
   })
   expect(await device.json()).toMatchObject({ source: "device", value: "Asia/Tokyo" })
+
+  await live.verifyCatchUp()
+  await first.close()
 
   const other = await page.context().browser()!.newContext({ ignoreHTTPSErrors: true })
   await other.addCookies((await page.context().cookies()).filter((c) => c.name !== "__Host-envoyos-preferences"))
@@ -54,20 +58,44 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   const session = await (await request.get(system + "/session")).json()
   const admin = { origin: origins.api, "x-envoyos-csrf": session.csrf }
   await workflowJourney(page, guest, csrf, admin)
+  const origin = { headers: { origin: origins.alpha } }
+  expect((await guest.request.get(api + "/live?resource=settings", origin)).status()).toBe(401)
+  expect((await request.get(api + "/live?resource=demo", origin)).status()).toBe(401)
+
+  await guest.goto(origins.alpha + "/?demo")
+  await expect(guest.locator("#live")).toHaveText("Sample note")
   const guestSession = await (await guest.request.get(api + "/session")).json()
   const restricted = { origin: origins.alpha, "x-envoyos-csrf": guestSession.csrf }
   expect(
     (await guest.request.post(api + "/demo", { headers: restricted, data: { message: "private automobile" } })).status()
   ).toBe(200)
+  await expect(guest.locator("#live")).toHaveText("Sample note, private automobile")
   expect((await guest.request.get(timezone)).status()).toBe(401)
+
+  const query = (tab: Page, query: string) =>
+    tab.request.post(api + "/search", { headers: tab === guest ? restricted : headers, data: { query } })
+  await expect.poll(async () => (await query(guest, "automobile")).json()).toMatchObject({
+    count: 1,
+    items: [{ title: "private automobile", link: "/alpha/demo" }]
+  })
+
+  const events = await (await request.get(system + "/events?app=alpha&name=demo.resource.created")).json()
+  expect(events).toMatchObject([{ app: "alpha", name: "demo.resource.created" }])
+  const replay = system + "/events/" + events[0].id + "/replay"
+  const decision = { action: "rebuild", reason: "Restore demo search" }
+  const preview = await request.post(replay, { headers: admin, data: { ...decision, preview: true } })
+  expect(await preview.json()).toEqual(["search.rebuild"])
+  const denied = await guest.request.post(replay, {
+    headers: { origin: origins.api, "x-envoyos-csrf": guestSession.csrf },
+    data: { ...decision, preview: false }
+  })
+  expect(denied.status()).toBe(401)
 
   const rebuild = await request.post(system + "/search/rebuild", {
     headers: admin,
     data: { model: "fixture-v1", steps: 20 }
   })
   expect(await rebuild.json()).toMatchObject({ phase: "complete", failed: 0 })
-  const query = (tab: Page, query: string) =>
-    tab.request.post(api + "/search", { headers: tab === guest ? restricted : headers, data: { query } })
   const global = await request.post(system + "/search", { headers: admin, data: { query: "shared" } })
   expect(await global.json()).toMatchObject({ items: [{ app: "alpha", title: "Shared only on request" }] })
   expect((await (await query(guest, "shared")).json()).count).toBe(0)
@@ -88,5 +116,11 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
     })).status()
   ).toBe(401)
   expect((await request.get(system + "/cache")).status()).toBe(200)
-  return async () => expect((await query(guest, "vehicle")).status()).toBe(401)
+  return async () => {
+    expect((await query(guest, "vehicle")).status()).toBe(401)
+    await expect(guest.locator("#live")).toHaveAttribute("data-status", "revoked")
+    await expect(guest.locator("#live")).toHaveText("Access ended")
+    expect((await guest.request.get(api + "/live?resource=demo", origin)).status())
+      .toBe(401)
+  }
 }

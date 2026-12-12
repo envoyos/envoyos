@@ -39,13 +39,13 @@ PostgreSQL counts sensitive attempts across processes. Login, pairing, polling, 
 
 POST `{"query":"invoice","limit":20,"offset":0}` to `/alpha/search` for one app or `/system/search` for all enabled apps. Queries accept 1–256 characters, limits 1–50 and offsets 0–200. The count covers only the returned page. Each item includes app, kind, ID, title, snippet and link.
 
-Owners can find indexed fixture records and file names. Guests see only authorized demo records. Providers recheck current access and content before returning results, including cached matches. Revoked or deleted records disappear from subsequent searches even if the index still contains them.
+Owners can find indexed fixture records, published reports and file names. Guests see only authorized demo records. Providers recheck current access and content before returning results, including cached matches. Revoked or deleted records disappear from subsequent searches even if the index still contains them.
 
 On the share host, POST to `/search` for public file names. Listing requires a separate `indexPublic: true` on a confirmed public file grant with preview access and no redemption limit. Public grants default to unlisted in search. Invitations, private links and file contents never enter this directory.
 
 ## Build and inspect the index
 
-New records appear after a rebuild. The [scheduler](scheduling.md) runs a repair at 03:00 UTC by default. Rebuild manually to see changes sooner. Use the same runtime database, fixture and disabled-app settings as the server. In Docker, run `docker exec "$project-server-1" node apps/server/dist/Search.js status` with the Compose project name in `project`. Substitute the commands below after `Search.js` or run them from the repository with the server environment.
+The [event dispatcher](events.md) indexes committed changes automatically. The [scheduler](scheduling.md) runs a repair at 03:00 UTC by default. Rebuild manually to repair a gap. If a provider changed during a rebuild, restart with `--restart`. Use the same runtime database, fixture and disabled-app settings as the server. In Docker, run `docker exec "$project-server-1" node apps/server/dist/Search.js status` with the Compose project name in `project`. Substitute the commands below after `Search.js` or run them from the repository with the server environment.
 
 ```sh
 pnpm search rebuild --model fixture-v1

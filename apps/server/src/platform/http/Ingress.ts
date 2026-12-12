@@ -1,122 +1,101 @@
-import { randomBytes, randomUUID } from "node:crypto"
-import type { IncomingMessage, RequestListener, ServerResponse } from "node:http"
+import { Clock, Effect, Option, Semaphore } from "effect"
+import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse as Response } from "effect/http"
+import { randomUUID } from "node:crypto"
+
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { admission } from "../ratelimit/Admission.ts"
-import { readBody } from "./Body.ts"
+import { acceptsBody } from "./Body.ts"
 import { origins } from "./Origin.ts"
 
-type Handler = (request: Request) => Promise<Response>
+/** @stability unstable */
+export const ingress = (config: ServerConfig) =>
+  HttpRouter.middleware(
+    Effect.gen(function*() {
+      const allowed = origins(config)
+      const permits = yield* Semaphore.make(64)
+      const admit = admission()
 
-export function ingress(config: ServerConfig, handler: Handler): RequestListener {
-  const allowed = origins(config)
-  const admit = admission()
-  let active = 0
-  const known = new Set([
-    "/docs",
-    "/openapi.json",
-    "/system/status",
-    "/system/applications",
-    ...config.apps.map((app) => "/" + app.id + "/example")
-  ])
-  async function dispatch(req: IncomingMessage, res: ServerResponse) {
-    const requestId = randomUUID()
-    const traceId = randomBytes(16).toString("hex")
-    const spanId = randomBytes(8).toString("hex")
-    const method = req.method ?? "GET"
-    const start = performance.now()
-    const path = (req.url ?? "").split("?")[0]
-    const { host, origin } = req.headers
-    res.setHeader("X-Request-Id", requestId)
-    res.setHeader("Cache-Control", "no-store")
-    res.setHeader("X-Content-Type-Options", "nosniff")
-    res.setHeader("Vary", "Origin")
-    res.once("close", () => {
-      process.stdout.write(
-        JSON.stringify({
-          event: "http",
-          requestId,
-          traceId,
-          method,
-          operation: known.has(path)
+      const known = new Set([
+        "/docs",
+        "/openapi.json",
+        "/system/status",
+        "/system/applications",
+        ...config.apps.map((app) => "/" + app.id + "/example")
+      ])
+
+      return (route) =>
+        Effect.gen(function*() {
+          const request = yield* HttpServerRequest.HttpServerRequest
+          const path = request.url.split("?")[0]
+          if (path === "/health/live" || path === "/health/ready") return yield* route
+
+          const start = yield* Clock.currentTimeMillis
+          const requestId = randomUUID()
+          const { traceId } = yield* Effect.orDie(Effect.currentSpan)
+          const { host, origin } = request.headers
+          const method = request.method
+
+          const operation = known.has(path)
             ? path
             : path.startsWith("/system/applications/")
             ? "/system/applications/:id"
-            : "unmatched",
-          status: res.writableFinished ? res.statusCode : 499,
-          durationMs: Math.round(performance.now() - start)
-        }) + "\n"
-      )
-    })
-    function reject(status: number, tag: string) {
-      req.resume()
-      res.writeHead(status, { "Content-Type": "application/json" })
-      res.end(JSON.stringify({ _tag: tag, requestId }))
-    }
-    if (
-      !/^\/[a-zA-Z0-9./_-]*$/.test(path) || path.includes("..") || path.includes("//") || !allowed(host, path, origin)
-    ) return reject(403, "Forbidden")
-    if (origin) {
-      res.setHeader("Access-Control-Allow-Origin", origin)
-      res.setHeader("Access-Control-Expose-Headers", "X-Request-Id")
-    }
-    const retry = admit(method, path)
-    if (retry) {
-      res.setHeader("Retry-After", retry)
-      return reject(429, "RateLimited")
-    }
-    if (method === "OPTIONS") {
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST")
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, traceparent, b3")
-      res.writeHead(204).end()
-      return
-    }
-    if (method !== "GET" && method !== "POST") return reject(405, "MethodNotAllowed")
-    if (active >= 64) return reject(503, "Unavailable")
-    active++
-    const cancellation = new AbortController()
-    res.once("close", () => cancellation.abort())
-    try {
-      const headers = new Headers({ "x-request-id": requestId, traceparent: "00-" + traceId + "-" + spanId + "-01" })
-      for (const name of ["accept", "content-type", "authorization", "cookie"]) {
-        const value = req.headers[name]
-        if (typeof value === "string") headers.set(name, value)
-      }
-      const body = method === "POST" ? await readBody(req) : undefined
-      if (body === null) return reject(413, "PayloadTooLarge")
-      const request = new Request("https://" + host + req.url, {
-        method,
-        headers,
-        signal: cancellation.signal,
-        ...(body ? { body } : {})
-      })
-      const reply = await handler(request)
-      if (reply.status >= 500) {
-        process.stderr.write(
-          JSON.stringify({ event: "upstream-failure", requestId, traceId, status: reply.status }) + "\n"
-        )
-        return reject(503, "Unavailable")
-      }
-      reply.headers.forEach((value, name) => res.setHeader(name, value))
-      res.writeHead(reply.status)
-      res.end(Buffer.from(await reply.arrayBuffer()))
-    } catch (error) {
-      if (!cancellation.signal.aborted) {
-        process.stderr.write(
-          JSON.stringify({
-            event: "request-failure",
-            requestId,
-            traceId,
-            kind: error instanceof Error ? error.name : "Unknown"
-          }) + "\n"
-        )
-        if (!res.headersSent) reject(503, "Unavailable")
-        else res.destroy()
-      }
-    } finally {
-      active--
-    }
-  }
-  return (request, response) => {
-    void dispatch(request, response)
-  }
-}
+            : "unmatched"
+
+          const reject = (status: number, _tag: string) => Response.jsonUnsafe({ _tag, requestId }, { status })
+          const trusted = /^\/[a-zA-Z0-9./_-]*$/.test(path) && !path.includes("..") && !path.includes("//") &&
+            allowed(host, path, origin)
+
+          const dispatch = Effect.gen(function*() {
+            if (!trusted) return reject(403, "Forbidden")
+
+            const retry = admit(method, path, start)
+            if (retry) return Response.setHeader(reject(429, "RateLimited"), "retry-after", String(retry))
+
+            if (method === "OPTIONS") {
+              return Response.empty({
+                status: 204,
+                headers: {
+                  "access-control-allow-methods": "GET, POST",
+                  "access-control-allow-headers": "Content-Type, Authorization, traceparent, b3"
+                }
+              })
+            }
+
+            if (method !== "GET" && method !== "POST") return reject(405, "MethodNotAllowed")
+
+            return yield* Effect.gen(function*() {
+              if (!(yield* acceptsBody(request))) return reject(413, "PayloadTooLarge")
+              return yield* route
+            }).pipe(permits.withPermitsIfAvailable(1), Effect.map(Option.getOrElse(() => reject(503, "Unavailable"))))
+          })
+
+          const response = yield* dispatch.pipe(
+            Effect.catch((error: unknown) =>
+              HttpServerError.isHttpServerError(error) && error.reason._tag === "RouteNotFound"
+                ? Effect.succeed(reject(404, "NotFound"))
+                : Effect.fail(error)
+            ),
+            Effect.catchCause((cause) =>
+              Effect.logError("request-failure", cause).pipe(Effect.as(reject(503, "Unavailable")))
+            ),
+            Effect.annotateLogs({ requestId, traceId, operation })
+          )
+
+          const durationMs = (yield* Clock.currentTimeMillis) - start
+          yield* Effect.logInfo("http").pipe(
+            Effect.annotateLogs({ requestId, traceId, method, operation, status: response.status, durationMs })
+          )
+
+          return Response.setHeaders(response, {
+            "x-request-id": requestId,
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff",
+            vary: "Origin",
+            ...(trusted && origin
+              ? { "access-control-allow-origin": origin, "access-control-expose-headers": "X-Request-Id" }
+              : {})
+          })
+        }).pipe(Effect.withSpan("http.request"))
+    }),
+    { global: true }
+  )

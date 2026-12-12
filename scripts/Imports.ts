@@ -1,17 +1,18 @@
-import { Console, Effect } from "effect"
+import { Console, Effect, FileSystem, Path, Schema } from "effect"
 import { Command } from "effect/cli"
-import { globSync, readFileSync } from "node:fs"
 import { isBuiltin } from "node:module"
-import { dirname, posix } from "node:path"
+import { posix } from "node:path"
 import { parseSync } from "oxc-parser"
 
 const browser =
-  /^(apps\/(home|console|uikit)|packages\/(client|ui|react|protocol|api)|modules\/[^/]+\/(web|ui|extension|uikit))\//
+  /^(fixtures\/apps|apps\/(home|console|uikit)|packages\/(client|ui|react|protocol|api)|modules\/[^/]+\/(web|ui|extension|uikit))\//
 const server =
-  /^(core\/|apps\/server\/|scripts\/|modules\/[^/]+\/server\/|@envoyos\/(database|storage|identity|server|[^/]+-server)(\/|$)|@effect\/(platform-node|sql-pg))/
+  /^(core\/|apps\/server\/|scripts\/|modules\/[^/]+\/server\/|@envoyos\/(core|database|storage|identity|server|[^/]+-server)(\/|$)|@effect\/(platform-node|sql-pg))/
 
 function checkBoundary(file: string, target: string) {
-  if (file.startsWith("core/") && /^(apps|modules)\//.test(target)) return "core cannot import an application"
+  if (file.startsWith("core/") && /^(apps|modules|fixtures\/apps)\//.test(target)) {
+    return "core cannot import an application"
+  }
   if (browser.test(file) && (server.test(target) || isBuiltin(target))) return "browser code cannot import server code"
   const product = file.match(/^modules\/([^/]+)\//)?.[1]
   if (product && target.startsWith("modules/") && !target.startsWith("modules/" + product + "/")) {
@@ -32,7 +33,7 @@ export function inspectImports(sources: ReadonlyMap<string, string>, packages: R
       const [scope, name, ...parts] = spec.split("/")
       const root = packages.get(scope + "/" + name)
       const target = spec.startsWith(".")
-        ? posix.join(dirname(file), spec)
+        ? posix.join(posix.dirname(file), spec)
         : root
         ? posix.join(root, "src", parts.join("/") || "index")
         : spec
@@ -74,24 +75,39 @@ export function inspectImports(sources: ReadonlyMap<string, string>, packages: R
   return problems
 }
 
-function scan() {
+const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
+  name: Schema.optional(Schema.String)
+})))
+
+const scan = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const packages = new Map<string, string>()
-  for (
-    const path of globSync(["{apps,core,packages}/*/package.json", "modules/*/*/package.json", "scripts/package.json"])
-  ) {
-    const manifest: unknown = JSON.parse(readFileSync(path, "utf8"))
-    if (typeof manifest === "object" && manifest && "name" in manifest && typeof manifest.name === "string") {
-      packages.set(manifest.name, dirname(path))
-    }
+  const manifests = yield* fs.glob([
+    "{apps,core,packages}/*/package.json",
+    "modules/*/*/package.json",
+    "{scripts,fixtures/apps}/package.json"
+  ])
+  for (const file of manifests) {
+    const manifest = yield* decodeManifest(yield* fs.readFileString(file)).pipe(
+      Effect.mapError((error) => file + ": " + error.message)
+    )
+    if (manifest.name) packages.set(manifest.name, path.dirname(file))
   }
-  const files = globSync(["{apps,core,packages,modules,scripts}/**/*.{ts,tsx}"], {
-    exclude: ["**/{dist,coverage,research,node_modules,.output}/**"]
-  })
-  return inspectImports(new Map(files.map((path) => [path, readFileSync(path, "utf8")])), packages)
-}
+  const files = yield* fs.glob([
+    "{apps,core,packages,modules,scripts,fixtures/apps}/**/*.{ts,tsx}",
+    "!**/{dist,coverage,research,node_modules,.output}/**"
+  ])
+  const sources = yield* Effect.forEach(
+    files,
+    (file) => fs.readFileString(file).pipe(Effect.map((text) => [file, text] as const)),
+    { concurrency: 16 }
+  )
+  return inspectImports(new Map(sources), packages)
+})
 
 export const circular = Command.make("circular", {}, () => Effect.gen(function*() {
-  const problems = yield* Effect.try(scan)
+  const problems = yield* scan
   if (problems.length > 0) return yield* Effect.fail(problems.join("\n"))
   yield* Console.log("Workspace import checks passed")
 }))

@@ -8,7 +8,6 @@ import { exampleGroup, system } from "@envoyos/api/Api"
 import * as Effect from "effect/Effect"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 /**
  * Supply the central API origin to request protected system operations.
@@ -29,11 +28,5 @@ const examples = HttpApi.make("envoyos").add(exampleGroup("fixture"))
  * @category constructors
  * @since 0.0.1
  */
-export const makeClient = (baseUrl: string | URL) => {
-  const client = HttpApiClient.make(examples, { baseUrl }).pipe(Effect.provide(FetchHttpClient.layer))
-  return {
-    example: () => Effect.runPromise(Effect.flatMap(client, ({ fixture }) => fixture.example())),
-    echo: (message: string) =>
-      Effect.runPromise(Effect.flatMap(client, ({ fixture }) => fixture.echo({ payload: { message } })))
-  }
-}
+export const makeClient = (baseUrl: string | URL) =>
+  HttpApiClient.make(examples, { baseUrl }).pipe(Effect.map(({ fixture }) => fixture))

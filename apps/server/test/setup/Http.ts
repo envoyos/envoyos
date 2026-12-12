@@ -1,32 +1,27 @@
-import { once } from "node:events"
-import { createServer, request } from "node:http"
-import type { AddressInfo } from "node:net"
+import { NodeHttpClient, NodeHttpServer } from "@effect/platform-node"
+import { ConfigProvider, Effect, Layer, Ref } from "effect"
+import { HttpRouter, HttpServer } from "effect/http"
+import { createServer } from "node:http"
+
 import { serverConfig } from "../../src/config/ServerConfig.ts"
-import { ingress } from "../../src/platform/http/Ingress.ts"
+import { routes } from "../../src/Platform.ts"
+
 import { domain } from "../fixtures/Applications.ts"
 
-export async function http() {
-  const config = serverConfig({ ENVOYOS_DOMAIN: domain, ENVOYOS_FIXTURES: "true" })
-  const server = createServer(ingress(config, () => Promise.resolve(new Response("accepted"))))
-  server.listen(0, "127.0.0.1")
-  await once(server, "listening")
-  const { port } = server.address() as AddressInfo
-  return {
-    close: () => server.close(),
-    send: (host: string, origin: string, path: string, method = "GET", body?: string) =>
-      new Promise<{ status: number | undefined; allow: string | undefined }>((resolve, reject) => {
-        const client = request(
-          { hostname: "127.0.0.1", port, path, method, headers: { Host: host, Origin: origin } },
-          (res) => {
-            res.resume()
-            res.once(
-              "end",
-              () => resolve({ status: res.statusCode, allow: res.headers["access-control-allow-origin"] })
-            )
-          }
-        )
-        client.once("error", reject)
-        client.end(body)
-      })
-  }
-}
+export const http = Effect.fnUntraced(function*(disabled = "") {
+  const config = yield* serverConfig.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+    ENVOYOS_DOMAIN: domain,
+    ENVOYOS_FIXTURES: "true",
+    ENVOYOS_REVISION: "test-release",
+    ENVOYOS_DISABLED: disabled
+  }))))
+
+  const server = NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })
+  const ready = yield* Ref.make(true)
+  const live = HttpRouter.serve(routes(config, ready), { disableListenLog: true, disableLogger: true }).pipe(
+    Layer.provideMerge(server)
+  )
+
+  const context = yield* Layer.build(Layer.merge(live, NodeHttpClient.layerNodeHttp))
+  return yield* Effect.provide(HttpServer.makeTestClient, context)
+})

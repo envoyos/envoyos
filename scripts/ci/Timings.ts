@@ -1,7 +1,6 @@
-import { Console, DateTime, Effect, Schema } from "effect"
+import { Console, DateTime, Effect, Schema, Stream } from "effect"
 import { Command } from "effect/cli"
-import { execFile } from "node:child_process"
-import { promisify } from "node:util"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 const Run = Schema.Struct({
   id: Schema.Int,
@@ -24,17 +23,26 @@ const Job = Schema.Struct({
 const decodeRuns = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Run)))
 const decodeJobs = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.NonEmptyArray(Job)))
 
-const exec = promisify(execFile)
 const api = Effect.fn("Timings.api")(function*(path: string, query: string) {
-  const output = yield* Effect.tryPromise((signal) =>
-    exec(
-      "gh",
-      ["api", "repos/{owner}/{repo}/actions/" + path, "--jq", query],
-      { signal, maxBuffer: 16 * 1024 * 1024 }
-    )
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const child = yield* spawner.spawn(
+    ChildProcess.make("gh", ["api", "repos/{owner}/{repo}/actions/" + path, "--jq", query], {
+      stderr: "inherit"
+    })
   )
-  return output.stdout
-})
+  let remaining = 16 * 1024 * 1024
+  const output = yield* child.stdout.pipe(
+    Stream.mapEffect((chunk) => {
+      remaining -= chunk.byteLength
+      return remaining < 0 ? Effect.fail("GitHub response exceeded 16 MiB") : Effect.succeed(chunk)
+    }),
+    Stream.decodeText(),
+    Stream.mkString
+  )
+  const code = yield* child.exitCode
+  if (code !== 0) return yield* Effect.fail("gh api exited with code " + code)
+  return output
+}, Effect.scoped)
 
 const seconds = (from: DateTime.Utc, to: DateTime.Utc) =>
   Math.max(0, DateTime.toEpochMillis(to) - DateTime.toEpochMillis(from)) / 1000

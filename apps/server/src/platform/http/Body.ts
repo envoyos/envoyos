@@ -1,15 +1,16 @@
-import type { IncomingMessage } from "node:http"
+import { ByteSize, Effect } from "effect"
+import { HttpIncomingMessage, type HttpServerRequest } from "effect/http"
 
 const limit = 64 * 1024
-// Check actual bytes as well as Content-Length. A chunked sender can omit the latter.
-export async function readBody(request: IncomingMessage) {
-  if (Number(request.headers["content-length"]) > limit) return null
-  const chunks: Array<Buffer> = []
-  let length = 0
-  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
-    length += chunk.length
-    if (length > limit) return null
-    chunks.push(chunk)
-  }
-  return Buffer.concat(chunks)
+
+// Node caches the bytes for schema decoding. Chunked requests have no declared size.
+/** @stability unstable */
+export const acceptsBody = (request: HttpServerRequest.HttpServerRequest) => {
+  if (Number(request.headers["content-length"]) > limit) return Effect.succeed(false)
+  if (request.method !== "POST") return Effect.succeed(true)
+
+  return request.arrayBuffer.pipe(
+    Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(limit)),
+    Effect.match({ onFailure: () => false, onSuccess: (body) => body.byteLength <= limit })
+  )
 }

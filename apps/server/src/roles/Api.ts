@@ -13,6 +13,7 @@ import { ownerRoutes } from "../modules/system/http.ts"
  */
 export const apiRoutes = (apps: ReadonlyArray<Application>, revision: string) => {
   const fixtures = fixtureRoutes(apps, revision)
+
   const api = HttpApi.make("envoyos").add(system, ...fixtures.map(({ group }) => group)).annotateMerge(
     OpenApi.annotations({
       title: "EnvoyOS API",
@@ -20,6 +21,7 @@ export const apiRoutes = (apps: ReadonlyArray<Application>, revision: string) =>
       description: "Use the application prefix on the central API host. The examples are public and store no data."
     })
   )
+
   return Layer.mergeAll(
     HttpApiBuilder.layer(api, { openapiPath: "/openapi.json" }).pipe(
       Layer.provide([ownerRoutes, ...fixtures.map(({ layer }) => layer)]),

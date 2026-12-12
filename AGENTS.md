@@ -18,3 +18,13 @@ Follow Gilfoyle Mode and Unslop. Model the domain first. Keep authority, persist
 Apps own their appearance. Share contracts and behavior only where useful. Keep browser imports free of server dependencies. Never change a standalone product checkout as a side effect of platform work.
 
 Keep changes in separate Conventional Commits. Do not push, open a PR, publish or deploy without a request.
+
+## Effect-native implementation
+
+Use Effect v4 throughout EnvoyOS, including application code, scripts, configuration and tests. Read settings through Config and ConfigProvider. Provide the environment at the runtime boundary and substitute a provider in tests. Keep secrets Redacted. Use scoped Layers, Effect services, typed errors, Clock, FileSystem, Path and ChildProcess where applicable. Keep pure transformations synchronous.
+
+Do not build internal Promise APIs, use async functions for application workflows or read process.env inside features. Adapt Promise-only third-party APIs at the narrowest edge. Launch a runtime only at an actual entry point. Use Effect Vitest for effectful tests. Playwright callbacks belong to the browser runner.
+
+Follow the server's config, platform, modules and roles boundaries. Keep server tests under test/unit, test/integration or test/e2e with fixtures and setup beside them. Whole-browser journeys belong in apps/e2e.
+
+Separate imports, related settings, validation, side effects and returns with blank lines where the logic changes. Keep related lines together. Comment only when a constraint or reason would otherwise be lost. Keep required tooling annotations.

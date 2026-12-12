@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { applications } from "../../src/config/Applications.ts"
+
 import { alpha, beta, domain } from "../fixtures/Applications.ts"
 
 it("rejects conflicting ownership even if one app is disabled", () => {

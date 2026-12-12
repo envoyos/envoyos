@@ -1,59 +1,42 @@
 import { assert, it } from "@effect/vitest"
-import { Layer } from "effect"
-import { HttpRouter, HttpServer } from "effect/http"
-import { apiRoutes } from "../../src/roles/Api.ts"
-import { alpha } from "../fixtures/Applications.ts"
+import { Effect } from "effect"
+import { HttpBody } from "effect/http"
 
-const request = (path: string, options?: RequestInit) => new Request("https://api.envoyos.localhost" + path, options)
+import { domain } from "../fixtures/Applications.ts"
+import { http } from "../setup/Http.ts"
 
-const server = () =>
-  HttpRouter.toWebHandler(
-    apiRoutes([alpha], "test-release").pipe(
-      Layer.provide(HttpServer.layerServices)
-    ),
-    { disableLogger: true }
-  )
+const headers = { host: "api." + domain }
 
-it("exposes only enabled fixtures in the live routes and reference", async () => {
-  const { handler, dispose } = server()
-  try {
-    const example = await handler(request("/alpha/example"))
-    assert.deepStrictEqual(await example.json(), { id: "alpha", name: "Alpha", revision: "test-release" })
-    assert.strictEqual((await handler(request("/beta/example"))).status, 404)
-    const reference = await handler(request("/openapi.json"))
-    const spec = await reference.json()
-    assert.containsAllKeys(spec.paths, ["/alpha/example"])
-    assert.notProperty(spec.paths, "/beta/example")
-  } finally {
-    await dispose()
-  }
-})
+it.effect("exposes only enabled fixtures in the live routes and reference", () => Effect.gen(function*() {
+  const client = yield* http("beta")
+  const example = yield* client.get("/alpha/example", { headers })
 
-it("denies owner discovery even if a caller presents an arbitrary credential", async () => {
-  const { handler, dispose } = server()
-  try {
-    const result = await handler(request("/system/applications", { headers: { authorization: "Bearer untrusted" } }))
-    assert.strictEqual(result.status, 401)
-    assert.deepStrictEqual(await result.json(), { _tag: "Unauthorized" })
-  } finally {
-    await dispose()
-  }
-})
+  assert.deepStrictEqual(yield* example.json, { id: "alpha", name: "Alpha", revision: "test-release" })
+  assert.strictEqual((yield* client.get("/beta/example", { headers })).status, 404)
 
-it("accepts bounded messages without reflecting invalid payloads in errors", async () => {
-  const { handler, dispose } = server()
-  try {
-    const post = (message: string) => handler(request("/alpha/example", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ message })
-    }))
-    const message = "x".repeat(256)
-    assert.deepStrictEqual(await (await post(message)).json(), { id: "alpha", message })
-    const rejected = await post(message + "private")
-    assert.strictEqual(rejected.status, 400)
-    assert.notInclude(await rejected.text(), "private")
-  } finally {
-    await dispose()
-  }
-})
+  const reference = yield* client.get("/openapi.json", { headers })
+  const spec = yield* reference.text
+  assert.include(spec, "\"/alpha/example\"")
+  assert.notInclude(spec, "\"/beta/example\"")
+}))
+
+it.effect("denies owner discovery even if a caller presents an arbitrary credential", () => Effect.gen(function*() {
+  const client = yield* http()
+  const result = yield* client.get("/system/applications", {
+    headers: { ...headers, authorization: "Bearer untrusted" }
+  })
+
+  assert.strictEqual(result.status, 401)
+  assert.deepStrictEqual(yield* result.json, { _tag: "Unauthorized" })
+}))
+
+it.effect("accepts bounded messages without reflecting invalid payloads in errors", () => Effect.gen(function*() {
+  const client = yield* http()
+  const post = (message: string) => client.post("/alpha/example", { headers, body: HttpBody.jsonUnsafe({ message }) })
+  const message = "x".repeat(256)
+  assert.deepStrictEqual(yield* (yield* post(message)).json, { id: "alpha", message })
+
+  const rejected = yield* post(message + "private")
+  assert.strictEqual(rejected.status, 400)
+  assert.notInclude(yield* rejected.text, "private")
+}))

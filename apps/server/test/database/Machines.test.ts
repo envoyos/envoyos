@@ -1,5 +1,6 @@
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
+import { outbox } from "@envoyos/events/Schema"
 import { authorize, deviceAccess } from "@envoyos/identity/access/Devices"
 import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
@@ -7,6 +8,7 @@ import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import * as Machines from "@envoyos/workflows/Machines"
 import { cancel, inspect, submit } from "@envoyos/workflows/Runs"
+import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { createHash, randomUUID } from "node:crypto"
@@ -92,6 +94,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Machines", (it) => {
         yield* cancel(next.id, id)
         yield* TestClock.adjust("46 seconds")
         yield* Machines.expire
+        yield* Machines.expire
         assert.strictEqual((yield* inspect(run.id)).run.status, "waiting_capacity")
 
         yield* command((call) => Machines.heartbeat(call, second.token, 1))
@@ -113,6 +116,16 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Machines", (it) => {
         yield* command((call) => Machines.fail(call, first.token, { run: pending.id, generation: 1 }))
         assert.strictEqual((yield* inspect(pending.id)).run.status, "cancelled")
         yield* command((call) => Machines.revoke(call, first.id))
+
+        const changes = yield* db.select({ name: outbox.name }).from(outbox)
+          .where(and(eq(outbox.resourceId, first.id), eq(outbox.resource, "machine"))).orderBy(outbox.revision)
+        assert.deepStrictEqual(changes.map((change) => change.name), [
+          "machine.paired",
+          "machine.online",
+          "machine.offline",
+          "machine.online",
+          "machine.revoked"
+        ])
         assert.strictEqual(
           (yield* Effect.flip(command((call) => Machines.claim(call, first.token))))._tag,
           "Unauthorized"

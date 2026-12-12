@@ -287,6 +287,9 @@ importers:
       '@envoyos/database':
         specifier: workspace:*
         version: link:../../core/database
+      '@envoyos/events':
+        specifier: workspace:*
+        version: link:../../core/events
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../../core/identity
@@ -363,6 +366,24 @@ importers:
         specifier: 'catalog:'
         version: 4.2.1
 
+  core/events:
+    dependencies:
+      '@envoyos/database':
+        specifier: workspace:*
+        version: link:../database
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
   core/identity:
     dependencies:
       '@effect/sql-pg':
@@ -410,6 +431,9 @@ importers:
       '@envoyos/database':
         specifier: workspace:*
         version: link:../database
+      '@envoyos/events':
+        specifier: workspace:*
+        version: link:../events
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../identity

@@ -1,7 +1,9 @@
 import { assert, layer } from "@effect/vitest"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { outbox } from "@envoyos/events/Schema"
 import { access, authorize } from "@envoyos/identity/access/index"
 import type { Actor } from "@envoyos/identity/Contract"
+import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -133,6 +135,20 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
           items: seed
         })
         yield* run(owner, "cancel", alpha)
+        const changes = yield* db.select().from(outbox).where(eq(outbox.app, "alpha"))
+        const lifecycle = changes.filter((event) => event.resourceId === alpha.id)
+        assert.sameMembers(lifecycle.map((event) => event.name), [
+          "identity.invitation.created",
+          "identity.invitation.accepted",
+          "identity.guest.granted",
+          "identity.guest.revoked",
+          "identity.invitation.revoked"
+        ])
+        const notes = changes.filter((event) => event.resource === "demo").sort((a, b) => a.revision - b.revision)
+        assert.deepStrictEqual(notes.map((event) => event.name), ["demo.resource.created", "demo.resource.deleted"])
+        assert.strictEqual(notes[0].resourceId, notes[1].resourceId)
+        for (const event of changes) assert.deepStrictEqual(event.payload, { id: event.resourceId })
+
         assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "alpha" })))._tag, "Unauthorized")
         yield* run(guest, "demo", { app: "beta" })
         assert.strictEqual((yield* Effect.flip(run(guest, "demo", { app: "beta" }, 604_800_000)))._tag, "Unauthorized")

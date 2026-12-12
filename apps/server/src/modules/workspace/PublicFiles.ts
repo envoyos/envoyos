@@ -61,6 +61,7 @@ export function publicFiles(app: string): Provider {
     kind: "public-file",
     route: "/" + app + "/share",
     enumerate: rows,
+    load: (id) => rows(undefined, 1, id),
     resolve: Effect.fnUntraced(function*(viewer, id) {
       if (viewer.audience !== "public" || !Schema.is(uuid)(id)) return
       const [row] = yield* rows(undefined, 1, id)

@@ -47,6 +47,9 @@
       "path": "core/search"
     },
     {
+      "path": "core/events"
+    },
+    {
       "path": "core/workflows"
     },
     {

@@ -1,0 +1,114 @@
+/**
+ * Operator views with bounded pages and redacted resource references.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database } from "@envoyos/database/Database"
+import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm"
+import { Effect } from "effect"
+import { EventError } from "./Events.ts"
+import { attempts, audit, deliveries, outbox, subscribers } from "./Schema.ts"
+
+/**
+ * Lists up to 100 facts in stable reverse chronological order. Use the final ID as the cursor.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fn("Events.list")(function*(query: { app?: string; name?: string; before?: string } = {}) {
+  const db = yield* Database
+  const [cursor] = query.before ? yield* db.select().from(outbox).where(eq(outbox.id, query.before)) : []
+  if (query.before && !cursor) return yield* new EventError({ reason: "Invalid" })
+  const rows = yield* db.select().from(outbox).where(
+    and(
+      query.app ? eq(outbox.app, query.app) : undefined,
+      query.name ? eq(outbox.name, query.name) : undefined,
+      cursor
+        ? or(lt(outbox.occurred, cursor.occurred), and(eq(outbox.occurred, cursor.occurred), lt(outbox.id, cursor.id)))
+        : undefined
+    )
+  ).orderBy(desc(outbox.occurred), desc(outbox.id)).limit(100)
+  return rows.map((row) => ({ ...row, payload: { id: row.resourceId } }))
+})
+
+/**
+ * Loads one envelope without disclosing the stored payload.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const inspect = Effect.fn("Events.inspect")(function*(id: string) {
+  const db = yield* Database
+  const [row] = yield* db.select().from(outbox).where(eq(outbox.id, id))
+  if (!row) return yield* new EventError({ reason: "Missing" })
+  return { ...row, payload: { id: row.resourceId } }
+})
+
+/**
+ * Lists a single event's deliveries or up to 100 unresolved failures.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const deliveryHistory = Effect.fn("Events.deliveries")(function*(id?: string) {
+  const db = yield* Database
+  return yield* db.select().from(deliveries).where(
+    id ? eq(deliveries.event, id) : inArray(deliveries.state, ["failed", "unknown", "quarantined"])
+  ).orderBy(deliveries.due, deliveries.event, deliveries.subscriber).limit(100)
+})
+
+/**
+ * Returns the latest attempts first, including abandoned generations.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const history = Effect.fn("Events.attempts")(function*(id: string) {
+  const db = yield* Database
+  return yield* db.select().from(attempts).where(eq(attempts.event, id)).orderBy(
+    desc(attempts.started),
+    attempts.subscriber,
+    desc(attempts.generation)
+  ).limit(100)
+})
+
+/**
+ * Returns replay decisions or changes to subscriber controls.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const decisions = Effect.fn("Events.audit")(function*(id?: string) {
+  const db = yield* Database
+  return yield* db.select().from(audit).where(id ? eq(audit.event, id) : undefined).orderBy(
+    desc(audit.at),
+    desc(audit.id)
+  ).limit(100)
+})
+
+/**
+ * Reports outstanding leases separately so operators can tell when draining is complete.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const policies = Effect.fn("Events.policies")(function*() {
+  const db = yield* Database
+  return yield* db.select({
+    id: subscribers.id,
+    mode: subscribers.mode,
+    capacity: subscribers.capacity,
+    retries: subscribers.retries,
+    active: sql<number>`count(${deliveries.event}) filter(where ${deliveries.state}='claimed')`.mapWith(Number),
+    backlog: sql<number>`count(${deliveries.event}) filter(where ${deliveries.state}<>'completed')`.mapWith(Number)
+  }).from(subscribers).leftJoin(deliveries, eq(deliveries.subscriber, subscribers.id)).groupBy(subscribers.id).orderBy(
+    subscribers.id
+  )
+})

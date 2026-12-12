@@ -1,38 +1,64 @@
 /**
- * Search providers for fixtures, sandbox items and stored files.
+ * Search providers for fixture items, demo notes, files and published reports.
  *
  * @stability unstable
  * @since 0.0.1
  */
 import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
+import { revisions } from "@envoyos/events/Schema"
 import { demoItems, guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import type { Provider, RecordInput } from "@envoyos/search/Providers"
 import { objects } from "@envoyos/storage/uploads/Schema"
-import { and, desc, eq, gt } from "drizzle-orm"
+import { reports, runs } from "@envoyos/workflows/Schema"
+import { and, desc, eq, gt, isNotNull, isNull, sql, type SQLWrapper } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { alphaItems, betaItems } from "../fixtures/Schema.ts"
 import { publicFiles } from "./PublicFiles.ts"
 
 const isUuid = Schema.is(uuid)
-const note = (row: { id: string; message: string; owner: string }): RecordInput => ({
+const note = (row: { id: string; message: string; owner: string; revision: number | null }): RecordInput => ({
   id: row.id,
   owner: row.owner,
   title: row.message,
   text: row.message,
-  revision: 1
+  revision: row.revision ?? 1
 })
+
+const revisionFor = (
+  app: string,
+  kind: "item" | "demo" | "file",
+  id: SQLWrapper
+) => and(eq(revisions.app, app), eq(revisions.resource, kind), eq(revisions.resourceId, sql`${id}::text`))
+
+function ownerRecords(
+  rows: (after: string | undefined, limit: number, id?: string) => ReturnType<Provider["enumerate"]>
+): Pick<Provider, "enumerate" | "load" | "resolve"> {
+  return {
+    enumerate: rows,
+    load: (id) => rows(undefined, 1, id),
+    resolve: Effect.fnUntraced(function*(viewer, id) {
+      if (viewer.audience !== "owner" || !isUuid(id)) return
+      const [row] = yield* rows(undefined, 1, id)
+      return row?.owner === viewer.owner && !row.deleted ? row : undefined
+    })
+  }
+}
 
 function notes(app: string, table: typeof alphaItems | typeof betaItems): Provider {
   const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
     const db = yield* Database
-    const result = yield* db.select({ id: table.id, message: table.message, owner: owner.id }).from(table).crossJoin(
-      owner
-    ).where(and(after ? gt(table.id, after) : undefined, id ? eq(table.id, id) : undefined)).orderBy(table.id).limit(
-      limit
-    )
+    const result = yield* db.select({
+      id: table.id,
+      message: table.message,
+      owner: owner.id,
+      revision: revisions.revision
+    }).from(table).crossJoin(owner)
+      .leftJoin(revisions, revisionFor(app, "item", table.id)).where(
+        and(after ? gt(table.id, after) : undefined, id ? eq(table.id, id) : undefined)
+      ).orderBy(table.id).limit(limit)
     return result.map(note)
   })
 
@@ -40,12 +66,7 @@ function notes(app: string, table: typeof alphaItems | typeof betaItems): Provid
     app,
     kind: "item",
     route: "/" + app + "/items",
-    enumerate: rows,
-    resolve: Effect.fnUntraced(function*(viewer, id) {
-      if (viewer.audience !== "owner" || !isUuid(id)) return
-      const [row] = yield* rows(undefined, 1, id)
-      return row?.owner === viewer.owner ? row : undefined
-    })
+    ...ownerRecords(rows)
   }
 }
 
@@ -57,10 +78,11 @@ function files(app: string): Provider {
       id: objects.id,
       owner: objects.owner,
       name: objects.name,
+      revision: revisions.revision,
       created: objects.createdAt,
       deleted: objects.deletedAt,
       expires: objects.expiresAt
-    }).from(objects).where(
+    }).from(objects).leftJoin(revisions, revisionFor(app, "file", objects.id)).where(
       and(eq(objects.app, app), after ? gt(objects.id, after) : undefined, id ? eq(objects.id, id) : undefined)
     ).orderBy(objects.id).limit(limit)
 
@@ -71,7 +93,7 @@ function files(app: string): Provider {
         owner: row.owner,
         title: removed === null ? row.name : "",
         text: "",
-        revision: removed === null ? row.created : Math.max(row.created + 1, removed),
+        revision: Math.max(row.revision ?? 0, removed === null ? row.created : Math.max(row.created + 1, removed)),
         deleted: removed !== null
       }
     })
@@ -82,12 +104,7 @@ function files(app: string): Provider {
     kind: "file",
     route: "/" + app + "/storage/objects",
     suffix: "/content",
-    enumerate: rows,
-    resolve: Effect.fnUntraced(function*(viewer, id) {
-      if (viewer.audience !== "owner" || !isUuid(id)) return
-      const [row] = yield* rows(undefined, 1, id)
-      return row?.owner === viewer.owner && !row.deleted ? row : undefined
-    })
+    ...ownerRecords(rows)
   }
 }
 
@@ -107,31 +124,69 @@ export const currentGrant = (app: string, guest: string, now: number) =>
     gt(invitations.expires, now)
   )
 
+function publishedReports(app: string): Provider {
+  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
+    const db = yield* Database
+    const result = yield* db.select({ id: reports.run, resource: reports.resource, owner: runs.principal })
+      .from(reports).innerJoin(runs, eq(reports.run, runs.id)).where(and(
+        eq(runs.app, app),
+        isNotNull(reports.published),
+        isNull(reports.compensated),
+        after ? gt(reports.run, after) : undefined,
+        id ? eq(reports.run, id) : undefined
+      )).orderBy(reports.run).limit(limit)
+
+    return result.map(({ id, resource, owner }) => ({
+      id,
+      owner,
+      title: "Report " + resource,
+      text: "",
+      revision: 1
+    }))
+  })
+
+  return {
+    app,
+    kind: "report",
+    route: "/" + app + "/runs",
+    ...ownerRecords(rows)
+  }
+}
+
 function demos(app: string): Provider {
+  const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
+    const db = yield* Database
+    const now = yield* Clock.currentTimeMillis
+    const result = yield* db.select({
+      id: demoItems.id,
+      message: demoItems.message,
+      owner: guests.id,
+      revision: revisions.revision
+    }).from(demoItems)
+      .innerJoin(invitations, eq(demoItems.grant, invitations.id)).innerJoin(
+        guests,
+        eq(guests.id, invitations.guestId)
+      ).leftJoin(revisions, revisionFor(app, "demo", demoItems.id)).where(
+        and(
+          eq(invitations.app, app),
+          eq(guests.disabled, false),
+          eq(invitations.confirmed, true),
+          eq(invitations.revoked, false),
+          gt(invitations.expires, now),
+          after ? gt(demoItems.id, after) : undefined,
+          id ? eq(demoItems.id, id) : undefined
+        )
+      ).orderBy(demoItems.id).limit(limit)
+    return result.map(note)
+  })
+
   return {
     app,
     kind: "demo",
     route: "/" + app + "/demo",
     listOnly: true,
-    enumerate: Effect.fnUntraced(function*(after, limit) {
-      const db = yield* Database
-      const now = yield* Clock.currentTimeMillis
-      const rows = yield* db.select({ id: demoItems.id, message: demoItems.message, owner: guests.id }).from(demoItems)
-        .innerJoin(invitations, eq(demoItems.grant, invitations.id)).innerJoin(
-          guests,
-          eq(guests.id, invitations.guestId)
-        ).where(
-          and(
-            eq(invitations.app, app),
-            eq(guests.disabled, false),
-            eq(invitations.confirmed, true),
-            eq(invitations.revoked, false),
-            gt(invitations.expires, now),
-            after ? gt(demoItems.id, after) : undefined
-          )
-        ).orderBy(demoItems.id).limit(limit)
-      return rows.map(note)
-    }),
+    enumerate: rows,
+    load: (id) => rows(undefined, 1, id),
     resolve: Effect.fnUntraced(function*(viewer, id) {
       if (viewer.audience !== "guest" || !isUuid(id)) return
       const db = yield* Database
@@ -144,9 +199,16 @@ function demos(app: string): Provider {
         invitations.id
       ).limit(1).as("active_grant")
 
-      const [item] = yield* db.select({ id: demoItems.id, message: demoItems.message, grant: demoItems.grant }).from(
-        demoItems
-      ).innerJoin(active, eq(active.id, demoItems.grant)).where(eq(demoItems.id, id))
+      const [item] = yield* db.select({
+        id: demoItems.id,
+        message: demoItems.message,
+        grant: demoItems.grant,
+        revision: revisions.revision
+      }).from(demoItems).innerJoin(active, eq(active.id, demoItems.grant)).leftJoin(
+        revisions,
+        revisionFor(app, "demo", demoItems.id)
+      )
+        .where(eq(demoItems.id, id))
       if (item && item.grant === viewer.grantRevision) return note({ ...item, owner: viewer.owner })
     })
   }
@@ -161,5 +223,6 @@ function demos(app: string): Provider {
  */
 export const providers = (apps: ReadonlyArray<string>) => apps.flatMap((app) => {
   const table = app === "alpha" ? alphaItems : app === "beta" ? betaItems : undefined
-  return table ? [notes(app, table), demos(app), files(app), publicFiles(app)] : [files(app), publicFiles(app)]
+  const shared = [files(app), publicFiles(app), publishedReports(app)]
+  return table ? [notes(app, table), demos(app), ...shared] : shared
 })

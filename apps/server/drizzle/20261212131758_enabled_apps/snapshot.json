@@ -1,0 +1,70 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f1add010-e334-4b06-a147-412bba83f7d3",
+  "prevIds": [
+    "43e28cf1-67c4-482a-9529-f5b3d9159df6"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
+        "enabled_apps"
+      ],
+      "writes": [
+        "s|tbl|events.enabled_apps",
+        "n|tbl|events.enabled_apps",
+        "e|tbl|events.enabled_apps",
+        "n|rel|events.enabled_apps",
+        "n|type|events.enabled_apps",
+        "n|rel|events.enabled_apps_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "name": "enabled_apps",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "enabled_apps",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "enabled_apps",
+        "name": "enabled_apps_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

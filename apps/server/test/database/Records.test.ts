@@ -3,6 +3,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { devices } from "@envoyos/identity/access/Schema"
 import { digest, secret } from "@envoyos/identity/Contract"
+import { owner } from "@envoyos/identity/passkeys/Schema"
 import { cosineDistance, eq } from "drizzle-orm"
 import { Effect, Layer } from "effect"
 import { HttpBody, HttpServerRequest } from "effect/http"
@@ -10,6 +11,7 @@ import { randomUUID } from "node:crypto"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
 import { alphaItems, betaItems } from "../../src/modules/fixtures/Schema.ts"
+import { providers } from "../../src/modules/workspace/Providers.ts"
 import { runOnce } from "../../src/platform/http/Idempotency.ts"
 import { domain } from "../fixtures/Applications.ts"
 import { http } from "../setup/Http.ts"
@@ -106,6 +108,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
         const beta = yield* db.select({ message: betaItems.message }).from(betaItems).where(eq(betaItems.id, id))
         assert.deepStrictEqual(alpha, [{ message: "one" }])
         assert.deepStrictEqual(beta, [{ message: "two" }])
+
+        const viewer = { owner: randomUUID(), audience: "owner", environment: "test", grantRevision: "1" } as const
+        yield* db.insert(owner).values({ id: viewer.owner })
+        yield* db.update(alphaItems).set({ message: "updated" }).where(eq(alphaItems.id, id))
+        const sources = providers(["alpha", "beta"]).filter((source) => source.kind === "item")
+        const records = yield* Effect.forEach(sources, (source) => source.resolve(viewer, id))
+        assert.include(records[0], { title: "updated", revision: 2 })
+        assert.include(records[1], { title: "two", revision: 1 })
       }).pipe(Effect.provide(Layer.fresh(runtime)))
     }))
 

@@ -15,6 +15,7 @@ import { Clock, Effect, Schema } from "effect"
 import { appCapacity, dispatchOrder } from "./DispatchPolicy.ts"
 import { definition } from "./Jobs.ts"
 import { eligible, leaseMs } from "./machines/Access.ts"
+import { machines } from "./machines/Schema.ts"
 import { attempts, type Run, runs } from "./Schema.ts"
 import { transition } from "./Transitions.ts"
 
@@ -219,7 +220,7 @@ export const fail = Effect.fn("Machines.fail")(function*(call: Call, token: stri
 })
 
 /**
- * Reoffers expired attempts and closes work past its deadline in bounded batches.
+ * Clears expired capacity, reoffers expired attempts and closes work past its deadline.
  *
  * @stability unstable
  * @category recovery
@@ -229,6 +230,12 @@ export const expire = Effect.gen(function*() {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
   yield* db.transaction((tx) => Effect.gen(function*() {
+    // The zero-capacity transition emits one offline hint while preserving the last heartbeat.
+    yield* tx.update(machines).set({ advertised: 0 }).where(and(
+      gt(machines.advertised, 0),
+      lte(machines.heartbeat, now - leaseMs)
+    ))
+
     const rows = yield* tx.select({ run: runs, machine: attempts.machine }).from(runs)
       .innerJoin(attempts, and(eq(runs.id, attempts.run), eq(runs.generation, attempts.generation)))
       .where(

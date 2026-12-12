@@ -12,6 +12,7 @@ COPY core/storage/package.json core/storage/
 COPY core/cache/package.json core/cache/
 COPY core/settings/package.json core/settings/
 COPY core/search/package.json core/search/
+COPY core/events/package.json core/events/
 COPY core/workflows/package.json core/workflows/
 COPY packages/client/package.json packages/client/
 COPY apps/server/package.json apps/server/
@@ -31,6 +32,7 @@ COPY core/storage core/storage
 COPY core/cache core/cache
 COPY core/settings core/settings
 COPY core/search core/search
+COPY core/events core/events
 COPY core/workflows core/workflows
 COPY packages/client packages/client
 COPY apps/server apps/server
@@ -46,6 +48,7 @@ COPY --from=build /workspace/core/storage/dist core/storage/dist
 COPY --from=build /workspace/core/cache/dist core/cache/dist
 COPY --from=build /workspace/core/settings/dist core/settings/dist
 COPY --from=build /workspace/core/search/dist core/search/dist
+COPY --from=build /workspace/core/events/dist core/events/dist
 COPY --from=build /workspace/core/workflows/dist core/workflows/dist
 COPY --from=build /workspace/packages/client/dist packages/client/dist
 COPY --from=build /workspace/apps/server/dist apps/server/dist

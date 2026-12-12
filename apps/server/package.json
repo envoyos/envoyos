@@ -9,6 +9,7 @@
     "@envoyos/api": "workspace:*",
     "@envoyos/cache": "workspace:*",
     "@envoyos/database": "workspace:*",
+    "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/search": "workspace:*",

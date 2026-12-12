@@ -13,6 +13,7 @@
   "dependencies": {
     "@envoyos/cache": "workspace:*",
     "@envoyos/database": "workspace:*",
+    "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",

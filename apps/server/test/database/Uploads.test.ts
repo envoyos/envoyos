@@ -17,6 +17,7 @@ import { HttpBody, HttpClient } from "effect/http"
 
 import { createHash, randomUUID } from "node:crypto"
 
+import { providers } from "../../src/modules/workspace/Providers.ts"
 import { providerContract } from "../fixtures/Provider.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -110,7 +111,16 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
             currentTimeMillisUnsafe: () => time
           })
         )
+      const files = providers([actor.app]).find((source) => source.kind === "file")!
+      const [original] = yield* files.enumerate(undefined, 1)
+      yield* mutate(actor, id, { collectionId: randomUUID() })
+      const [moved] = yield* files.enumerate(undefined, 1)
+      assert.isAbove(moved.revision, original.revision)
+
       const first = yield* sweep(row.expiresAt!)
+      const [deleted] = yield* files.enumerate(undefined, 1)
+      assert.isTrue(deleted.deleted)
+      assert.isAbove(deleted.revision, moved.revision)
       assert.strictEqual(first.temporary, 1)
       assert.strictEqual(first.removed, 0)
       const totals = () => db.transaction((tx) => statistics(tx, actor))

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { publish } from "@envoyos/events/Outbox"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
 import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
@@ -227,6 +228,9 @@ const mutate = Effect.fnUntraced(
     }
 
     yield* audit(call, "value" in input ? "setting.write" : "setting.reset", [app, key, scope, next].join("/"))
+    yield* publish(tx, { app, name: "settings.updated", id: key, revision: next, trace: call.traceId }).pipe(
+      Effect.catchTag("EventError", () => invalid)
+    )
     return yield* load(call, user)
   }
 )

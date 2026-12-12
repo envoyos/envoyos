@@ -1,0 +1,1448 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "43e28cf1-67c4-482a-9529-f5b3d9159df6",
+  "prevIds": [
+    "d6322bf4-1c27-4cfb-8341-7f5a601d09f2"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "events"
+      ],
+      "writes": [
+        "s|sch|events",
+        "n|sch|events",
+        "e|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
+        "attempts"
+      ],
+      "writes": [
+        "s|tbl|events.attempts",
+        "n|tbl|events.attempts",
+        "e|tbl|events.attempts",
+        "n|rel|events.attempts",
+        "n|type|events.attempts",
+        "n|rel|events.attempts_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
+        "audit"
+      ],
+      "writes": [
+        "s|tbl|events.audit",
+        "n|tbl|events.audit",
+        "e|tbl|events.audit",
+        "n|rel|events.audit",
+        "n|type|events.audit",
+        "n|rel|events.audit_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
+        "deliveries"
+      ],
+      "writes": [
+        "s|tbl|events.deliveries",
+        "n|tbl|events.deliveries",
+        "e|tbl|events.deliveries",
+        "n|rel|events.deliveries",
+        "n|type|events.deliveries",
+        "n|rel|events.deliveries_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
+        "outbox"
+      ],
+      "writes": [
+        "s|tbl|events.outbox",
+        "n|tbl|events.outbox",
+        "e|tbl|events.outbox",
+        "n|rel|events.outbox",
+        "n|type|events.outbox",
+        "n|rel|events.outbox_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
+        "receipts"
+      ],
+      "writes": [
+        "s|tbl|events.receipts",
+        "n|tbl|events.receipts",
+        "e|tbl|events.receipts",
+        "n|rel|events.receipts",
+        "n|type|events.receipts",
+        "n|rel|events.receipts_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
+        "revisions"
+      ],
+      "writes": [
+        "s|tbl|events.revisions",
+        "n|tbl|events.revisions",
+        "e|tbl|events.revisions",
+        "n|rel|events.revisions",
+        "n|type|events.revisions",
+        "n|rel|events.revisions_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
+        "subscribers"
+      ],
+      "writes": [
+        "s|tbl|events.subscribers",
+        "n|tbl|events.subscribers",
+        "e|tbl|events.subscribers",
+        "n|rel|events.subscribers",
+        "n|type|events.subscribers",
+        "n|rel|events.subscribers_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "events",
+        "deliveries",
+        "delivery_due"
+      ],
+      "writes": [
+        "s|idx|events.delivery_due",
+        "n|idx|events.delivery_due",
+        "e|idx|events.delivery_due",
+        "n|rel|events.delivery_due"
+      ],
+      "reads": [
+        "n|tbl|events.deliveries",
+        "n|sch|events",
+        "n|col|events.deliveries.subscriber",
+        "n|col|events.deliveries.state",
+        "n|col|events.deliveries.due"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "events",
+        "outbox",
+        "event_resource"
+      ],
+      "writes": [
+        "s|idx|events.event_resource",
+        "n|idx|events.event_resource",
+        "e|idx|events.event_resource",
+        "n|rel|events.event_resource"
+      ],
+      "reads": [
+        "n|tbl|events.outbox",
+        "n|sch|events",
+        "n|col|events.outbox.app",
+        "n|col|events.outbox.resource",
+        "n|col|events.outbox.resource_id",
+        "n|col|events.outbox.revision"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "events",
+        "outbox",
+        "event_page"
+      ],
+      "writes": [
+        "s|idx|events.event_page",
+        "n|idx|events.event_page",
+        "e|idx|events.event_page",
+        "n|rel|events.event_page"
+      ],
+      "reads": [
+        "n|tbl|events.outbox",
+        "n|sch|events",
+        "n|col|events.outbox.occurred",
+        "n|col|events.outbox.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "events",
+        "attempts"
+      ],
+      "writes": [
+        "s|fk|events.attempts.attempts_event_outbox_id_fkey",
+        "n|fk|events.attempts.attempts_event_outbox_id_fkey",
+        "e|fk|events.attempts.attempts_event_outbox_id_fkey",
+        "n|con|events.attempts.attempts_event_outbox_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|events.attempts",
+        "n|sch|events",
+        "n|tbl|events.outbox",
+        "n|sch|events",
+        "n|col|events.attempts.event",
+        "n|col|events.outbox.id",
+        "e|uniqueness|events.outbox.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "events",
+        "attempts"
+      ],
+      "writes": [
+        "s|fk|events.attempts.attempts_subscriber_subscribers_id_fkey",
+        "n|fk|events.attempts.attempts_subscriber_subscribers_id_fkey",
+        "e|fk|events.attempts.attempts_subscriber_subscribers_id_fkey",
+        "n|con|events.attempts.attempts_subscriber_subscribers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|events.attempts",
+        "n|sch|events",
+        "n|tbl|events.subscribers",
+        "n|sch|events",
+        "n|col|events.attempts.subscriber",
+        "n|col|events.subscribers.id",
+        "e|uniqueness|events.subscribers.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "events",
+        "deliveries"
+      ],
+      "writes": [
+        "s|fk|events.deliveries.deliveries_event_outbox_id_fkey",
+        "n|fk|events.deliveries.deliveries_event_outbox_id_fkey",
+        "e|fk|events.deliveries.deliveries_event_outbox_id_fkey",
+        "n|con|events.deliveries.deliveries_event_outbox_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|events.deliveries",
+        "n|sch|events",
+        "n|tbl|events.outbox",
+        "n|sch|events",
+        "n|col|events.deliveries.event",
+        "n|col|events.outbox.id",
+        "e|uniqueness|events.outbox.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "events",
+        "deliveries"
+      ],
+      "writes": [
+        "s|fk|events.deliveries.deliveries_subscriber_subscribers_id_fkey",
+        "n|fk|events.deliveries.deliveries_subscriber_subscribers_id_fkey",
+        "e|fk|events.deliveries.deliveries_subscriber_subscribers_id_fkey",
+        "n|con|events.deliveries.deliveries_subscriber_subscribers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|events.deliveries",
+        "n|sch|events",
+        "n|tbl|events.subscribers",
+        "n|sch|events",
+        "n|col|events.deliveries.subscriber",
+        "n|col|events.subscribers.id",
+        "e|uniqueness|events.subscribers.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "events",
+        "receipts"
+      ],
+      "writes": [
+        "s|fk|events.receipts.receipts_event_outbox_id_fkey",
+        "n|fk|events.receipts.receipts_event_outbox_id_fkey",
+        "e|fk|events.receipts.receipts_event_outbox_id_fkey",
+        "n|con|events.receipts.receipts_event_outbox_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|events.receipts",
+        "n|sch|events",
+        "n|tbl|events.outbox",
+        "n|sch|events",
+        "n|col|events.receipts.event",
+        "n|col|events.outbox.id",
+        "e|uniqueness|events.outbox.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "events",
+        "receipts"
+      ],
+      "writes": [
+        "s|fk|events.receipts.receipts_subscriber_subscribers_id_fkey",
+        "n|fk|events.receipts.receipts_subscriber_subscribers_id_fkey",
+        "e|fk|events.receipts.receipts_subscriber_subscribers_id_fkey",
+        "n|con|events.receipts.receipts_subscriber_subscribers_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|events.receipts",
+        "n|sch|events",
+        "n|tbl|events.subscribers",
+        "n|sch|events",
+        "n|col|events.receipts.subscriber",
+        "n|col|events.subscribers.id",
+        "e|uniqueness|events.subscribers.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "name": "events",
+        "entityType": "schemas"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "name": "attempts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "name": "audit",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "name": "deliveries",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "name": "outbox",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "name": "receipts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "name": "revisions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "name": "subscribers",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "attempts",
+        "name": "event",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "attempts",
+        "name": "subscriber",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "attempts",
+        "name": "generation",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "attempts",
+        "name": "started",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "attempts",
+        "name": "outcome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "attempts",
+        "name": "error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "audit",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "audit",
+        "name": "event",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "audit",
+        "name": "subscriber",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "audit",
+        "name": "actor",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "audit",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "audit",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "audit",
+        "name": "at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "deliveries",
+        "name": "event",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "deliveries",
+        "name": "subscriber",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "deliveries",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "deliveries",
+        "name": "generation",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "deliveries",
+        "name": "failures",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "deliveries",
+        "name": "due",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "deliveries",
+        "name": "error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "app",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "resource",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "resource_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "occurred",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "trace",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "correlation",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "causation",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "receipts",
+        "name": "event",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "receipts",
+        "name": "subscriber",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "receipts",
+        "name": "completed",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "revisions",
+        "name": "app",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "revisions",
+        "name": "resource",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "revisions",
+        "name": "resource_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "revisions",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "subscribers",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "subscribers",
+        "name": "mode",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "subscribers",
+        "name": "capacity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "subscribers",
+        "name": "retries",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "deliveries",
+        "name": "delivery_due",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "subscriber",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "state",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "due",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "event_resource",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "app",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "resource",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "resource_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "revision",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "event_page",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "occurred",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "attempts",
+        "name": "attempts_event_outbox_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "event"
+        ],
+        "schemaTo": "events",
+        "tableTo": "outbox",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "attempts",
+        "name": "attempts_subscriber_subscribers_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "subscriber"
+        ],
+        "schemaTo": "events",
+        "tableTo": "subscribers",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "deliveries",
+        "name": "deliveries_event_outbox_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "event"
+        ],
+        "schemaTo": "events",
+        "tableTo": "outbox",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "deliveries",
+        "name": "deliveries_subscriber_subscribers_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "subscriber"
+        ],
+        "schemaTo": "events",
+        "tableTo": "subscribers",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "receipts",
+        "name": "receipts_event_outbox_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "event"
+        ],
+        "schemaTo": "events",
+        "tableTo": "outbox",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "receipts",
+        "name": "receipts_subscriber_subscribers_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "subscriber"
+        ],
+        "schemaTo": "events",
+        "tableTo": "subscribers",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "attempts",
+        "name": "attempts_pkey",
+        "columns": [
+          "event",
+          "subscriber",
+          "generation"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "deliveries",
+        "name": "deliveries_pkey",
+        "columns": [
+          "event",
+          "subscriber"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "receipts",
+        "name": "receipts_pkey",
+        "columns": [
+          "event",
+          "subscriber"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "revisions",
+        "name": "revisions_pkey",
+        "columns": [
+          "app",
+          "resource",
+          "resource_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "audit",
+        "name": "audit_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "outbox_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "subscribers",
+        "name": "subscribers_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { outbox } from "@envoyos/events/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events, vault } from "@envoyos/identity/Schema"
 import { overrides } from "@envoyos/settings/Schema"
@@ -57,6 +58,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         assert.strictEqual((yield* clear("system", "owner", 5)).source, "default")
         assert.strictEqual((yield* Effect.flip(set("system", "owner", 0, "Asia/Tokyo")))._tag, "SettingsError")
         assert.strictEqual((yield* get("alpha", "phone")).revision, 6)
+
+        const hints = yield* db.select({ app: outbox.app, revision: outbox.revision, payload: outbox.payload })
+          .from(outbox).where(eq(outbox.resourceId, "timezone")).orderBy(outbox.revision)
+        assert.deepStrictEqual(
+          hints,
+          ["system", "alpha", "alpha", "alpha", "alpha", "system"].map((app, index) => ({
+            app,
+            revision: index + 1,
+            payload: { id: "timezone" }
+          }))
+        )
       }).pipe(Effect.provide([runtime, local]))
     }))
 

@@ -67,6 +67,7 @@ export interface Provider {
   readonly route: string
   readonly suffix?: string
   readonly listOnly?: boolean
+  readonly load?: (id: string) => Effect.Effect<ReadonlyArray<RecordInput>, EffectDrizzleQueryError, Database>
   readonly enumerate: (
     after: string | undefined,
     limit: number

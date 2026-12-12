@@ -24,6 +24,7 @@ export interface View {
   readonly since: "5m" | "15m" | "1h" | "6h" | "24h"
   readonly id: string
   readonly before: string
+  readonly level?: "error" | "warning" | "info"
   readonly mode: "slow" | "failures"
 }
 
@@ -34,7 +35,7 @@ export interface View {
  * @since 0.0.1
  */
 export function keyOf(row: Entry) {
-  return String(row.id ?? row.span ?? row.name ?? row.key ?? row.app ?? row.trace ?? "")
+  return String(row.id ?? row.span ?? row.name ?? row.key ?? row.app ?? row.trace ?? title(row))
 }
 
 /**

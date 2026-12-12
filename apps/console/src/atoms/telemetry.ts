@@ -16,9 +16,11 @@ class TraceFilter extends Data.Class<Pick<View, "since" | "mode">> {}
 
 class TraceSelection extends Data.Class<Pick<View, "since" | "id">> {}
 
-const logsAtom = Atom.family((since: View["since"]) =>
+class LogFilter extends Data.Class<Pick<View, "since" | "level">> {}
+
+const logsAtom = Atom.family(({ since, level }: LogFilter) =>
   EnvoyosApiClient.query("telemetry", "logs", {
-    query: { since },
+    query: level ? { since, level } : { since },
     reactivityKeys: queryKeys.telemetry.list
   })
 )
@@ -38,9 +40,9 @@ const tracesAtom = Atom.family(({ since, mode }: TraceFilter) =>
   })
 )
 
-const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, page, mode }, get) {
+const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, page, mode, level }, get) {
   const response = page === "logs"
-    ? yield* get.result(logsAtom(since))
+    ? yield* get.result(logsAtom(new LogFilter(level ? { since, level } : { since })))
     : id
     ? yield* get.result(traceAtom(new TraceSelection({ id, since })))
     : yield* get.result(tracesAtom(new TraceFilter({ since, mode })))
@@ -99,3 +101,17 @@ export const telemetryQueries = {
   "errors": metricsProjection("errors"),
   "metrics": metricsProjection("overview")
 } satisfies Record<string, Projection>
+
+const incidentAtom = Atom.family((id: string) => EnvoyosApiClient.query("telemetry", "incident", {
+  params: { id },
+  reactivityKeys: queryKeys.telemetry.detail(id)
+}))
+
+/**
+ * Notes stay in the selected incident and out of shared telemetry attributes.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const incidentNotes: Projection = ({ id }, get) =>
+  get.result(incidentAtom(id)).pipe(Effect.map((result) => result.notes))

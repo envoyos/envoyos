@@ -24,7 +24,7 @@ export default function Operations(
     column.accessor(title, {
       id: "title",
       header: "Operation",
-      cell: ({ row }) => <a href={link(keyOf(row.original))}>{title(row.original)}</a>
+      cell: ({ row }) => <a data-record="" href={link(keyOf(row.original))}>{title(row.original)}</a>
     }),
     column.accessor((item) => String(item.provider ?? item.app ?? item.decision ?? "—"), {
       id: "source",

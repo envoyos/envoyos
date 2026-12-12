@@ -10,12 +10,12 @@ import { useDebouncedValue } from "@tanstack/react-pacer"
 import { lazy, Suspense, useState } from "react"
 
 import { type Page, pages } from "../../shell/model/pages.ts"
-import type { Change } from "../model/actions.ts"
 import { display, type Entry, keyOf, state, title, type View } from "../model/records.ts"
 import { ApplicationGrid } from "./Applications.tsx"
 import { MetricTrend } from "./MetricTrend.tsx"
 import { Queues } from "./Queues.tsx"
 import { hasResourceView, ResourceViews } from "./ResourceViews.tsx"
+import { SignalChart } from "./SignalChart.tsx"
 import { Status } from "./Status.tsx"
 import { Filters, ViewMenu } from "./ViewMenu.tsx"
 import { Waterfall } from "./Waterfall.tsx"
@@ -137,8 +137,7 @@ function Samples({ rows, href }: { rows: ReadonlyArray<Entry>; href: Link }) {
  * @since 0.0.1
  */
 export function Collection(
-  { view, rows, href, name, act }: {
-    act: (action: Change["action"], row: Entry) => void
+  { view, rows, href, name }: {
     view: View
     rows: ReadonlyArray<Entry>
     href: Link
@@ -147,6 +146,7 @@ export function Collection(
 ) {
   const { page, id } = view
   const overview = page === "overview"
+  const [range, setRange] = useState<readonly [number, number]>()
   const [term, setTerm] = useState("")
   const [filter] = useDebouncedValue(term, { wait: 100 })
   const [status, setStatus] = useState("")
@@ -156,11 +156,13 @@ export function Collection(
   const [order, setOrder] = useState("Default")
   const matches = rows.filter((row) => !overview || row.section === "Runs")
   const statuses = [...new Set(matches.map(state).filter(Boolean))]
-  const records = matches.filter((row) =>
+  const matching = matches.filter((row) =>
     (!status || state(row) === status) && (!app || row.app === app) && (!provider || row.provider === provider) &&
     [title(row), row.app, row.id, row.trace, row.provider, row.section, row.kind, row.target].join(" ").toLowerCase()
       .includes(filter.toLowerCase())
   )
+  const records = range ? matching.filter((row) => Number(row.at) >= range[0] && Number(row.at) < range[1]) : matching
+  if (order === "Duration") records.sort((a, b) => Number(b.durationMs ?? 0) - Number(a.durationMs ?? 0))
   if (order === "Name") records.sort((a, b) => title(a).localeCompare(title(b)))
   if (order === "Status") records.sort((a, b) => state(a).localeCompare(state(b)))
   const spans = page === "traces" && id
@@ -179,7 +181,7 @@ export function Collection(
       options: [...new Set(matches.flatMap((row) => typeof row.provider === "string" ? [row.provider] : []))]
     }
   ]
-  const filtered = term || status || app || provider
+  const filtered = range || term || status || app || provider
   const more = ["inbox", "events", "activity", "devices", "guests", "credentials", "shares", "sessions"].includes(page)
   const maxDuration = page === "traces" ? Math.max(1, ...records.map((row) => Number(row.durationMs ?? 0))) : 1
   const Icon = pages.find(([key]) => key === page)![2]
@@ -187,13 +189,19 @@ export function Collection(
   if ((page === "integrations" || page === "audit" || page === "logs") && rows.length) {
     return (
       <Suspense fallback="Loading table…">
-        <Operations rows={rows} name={name} link={(key) => href(page, key)} />
+        {page === "logs" && <SignalChart rows={rows} traces={false} range={range} select={setRange} />}
+        <Operations
+          rows={range ? rows.filter((row) => Number(row.at) >= range[0] && Number(row.at) < range[1]) : rows}
+          name={name}
+          link={(key) => href(page, key)}
+        />
       </Suspense>
     )
   }
 
   return (
     <>
+      {page === "traces" && !id && <SignalChart rows={rows} traces range={range} select={setRange} />}
       {(page === "runs" || page === "queues") && rows.length > 0 && (
         <Suspense fallback={<div className="h-[158px]" />}>
           <RunVolume rows={rows} />
@@ -220,7 +228,12 @@ export function Collection(
           {overview
             ? <a href={href("runs")}>View all</a>
             : !spans && (
-              <ViewMenu label="Sort by" value={order} options={["Default", "Name", "Status"]} change={setOrder} />
+              <ViewMenu
+                label="Sort by"
+                value={order}
+                options={page === "traces" ? ["Default", "Duration", "Name", "Status"] : ["Default", "Name", "Status"]}
+                change={setOrder}
+              />
             )}
         </div>
       )}
@@ -241,6 +254,7 @@ export function Collection(
               <Button
                 variant="secondary"
                 onClick={() => {
+                  setRange(undefined)
                   setTerm("")
                   setStatus("")
                   setApp("")
@@ -261,7 +275,7 @@ export function Collection(
               page === "applications" ?
               <ApplicationGrid rows={records.slice(0, limit)} href={href} /> :
               hasResourceView(page) ?
-              <ResourceViews page={page} key={view.since} rows={records.slice(0, limit)} href={href} act={act} /> :
+              <ResourceViews page={page} key={view.since} rows={records.slice(0, limit)} href={href} /> :
               (
                 <>
                   <div className="flex items-center justify-between h-[34px] px-3 @min-[720px]:px-[22px] bg-panel border-y border-hairline text-xs [&_small]:ml-1 [&_small]:text-fg-muted [&_span+span]:text-fg-muted">

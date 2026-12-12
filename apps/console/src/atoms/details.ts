@@ -10,8 +10,11 @@ import { connectionsDetails } from "./connections.ts"
 import type { Projection } from "./context.ts"
 import { executionDetails } from "./execution.ts"
 import { intelligenceDetails } from "./intelligence.ts"
+import { incidentNotes } from "./telemetry.ts"
 
 const details: Partial<Record<Page, Projection>> = {
+  alerts: incidentNotes,
+  incidents: incidentNotes,
   ...executionDetails,
   ...connectionsDetails,
   ...intelligenceDetails

@@ -3,12 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Button } from "@envoyos/ui/button"
-import { ChevronDownIcon } from "@envoyos/ui/icons"
+import { ChevronRight } from "@envoyos/ui/icons"
 
 import { type Page, pages } from "../../shell/model/pages.ts"
-import { actions, type Change, labels } from "../model/actions.ts"
-import { display, type Entry, fields, keyOf, title } from "../model/records.ts"
+import { display, type Entry, keyOf, title } from "../model/records.ts"
 import { MetricTrend } from "./MetricTrend.tsx"
 import { ProviderMark } from "./ProviderMark.tsx"
 import { Status } from "./Status.tsx"
@@ -56,16 +54,15 @@ interface Props {
   page: keyof typeof layouts
   rows: ReadonlyArray<Entry>
   href: (page: Page, id?: string) => string
-  act: (action: Change["action"], row: Entry) => void
 }
 
 /**
- * Keep drill-down links for related histories and put routine commands inline.
+ * Open records without resizing their neighbors.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function ResourceViews({ page, rows, href, act }: Props) {
+export function ResourceViews({ page, rows, href }: Props) {
   const layout = layouts[page]
   const Icon = pages.find(([key]) => key === page)![2]
   const timeline = layout === "timeline"
@@ -108,14 +105,10 @@ export function ResourceViews({ page, rows, href, act }: Props) {
           : "rounded-lg border border-hairline divide-y divide-hairline"}
       >
         {rows.map((row, index) => {
-          const commands = actions(page, row)
           const provider = String(row.provider ?? "")
           const time = row.nextAt ?? row.occurred ?? row.updated ?? row.started ?? row.expires ?? row.lastUse ??
             row.checked
           const measurements = Object.entries(row.values ?? {})
-          const details = fields(row).filter(([key]) =>
-            !["key", "values", "status", "outcome", "readings"].includes(key)
-          )
           const caption = [
             provider,
             row.app,
@@ -128,30 +121,20 @@ export function ResourceViews({ page, rows, href, act }: Props) {
             row.revision,
             row.section
           ].filter((value) => typeof value === "string" && value !== title(row)).join(" ")
-          const history = ["accounts", "events", "activity", "inbox", "webhooks", "agent-runs"].includes(page)
           const headline = title(row)
-          const resource = row.resource
-          const linkedItem =
-            typeof resource === "object" && resource !== null && "id" in resource && "type" in resource &&
-              typeof resource.id === "string"
-              ? href(
-                resource.type === "run" ? "runs" : resource.type === "approval" ? "approvals" : "executions",
-                resource.id
-              ) :
-              undefined
-
           return (
-            <details
+            <a
+              data-record=""
+              href={href(page, keyOf(row))}
               key={keyOf(row) + index}
-              className={"group/record min-w-0 wrap-anywhere " + (cards
-                ? "rounded-lg border border-hairline bg-panel/35 hover:border-icon-muted/50 open:bg-panel"
+              className={"group/record block min-w-0 wrap-anywhere " + (cards
+                ? "rounded-lg border border-hairline bg-panel/35 hover:border-icon-muted/50"
                 : timeline
-                ? "relative mb-2 rounded-lg hover:bg-hover open:bg-panel"
-                : "hover:bg-hover open:bg-panel")}
+                ? "relative mb-2 rounded-lg hover:bg-hover"
+                : "hover:bg-hover")}
             >
-              <summary
-                data-record=""
-                className={"list-none rounded-lg [&::-webkit-details-marker]:hidden " + (cards ? "p-4" : "px-3 py-3")}
+              <div
+                className={"rounded-lg " + (cards ? "p-4" : "px-3 py-3")}
               >
                 <div className="flex items-center gap-2.5">
                   {timeline ?
@@ -179,7 +162,10 @@ export function ResourceViews({ page, rows, href, act }: Props) {
                       </span>
                     )}
                   <Status row={row} />
-                  <ChevronDownIcon size={13} className="shrink-0 text-icon-muted group-open/record:rotate-180" />
+                  <ChevronRight
+                    size={13}
+                    className="shrink-0 text-icon-muted opacity-50 group-hover/record:opacity-100"
+                  />
                 </div>
                 {cards && layout === "catalog" && (
                   <h3 className="mt-4 text-sm font-[550] tracking-tight">{headline}</h3>
@@ -228,28 +214,8 @@ export function ResourceViews({ page, rows, href, act }: Props) {
                   {typeof row.capacity === "number" && <span>{row.capacity} slots</span>}
                   {typeof row.preference === "string" && <span>{row.preference}</span>}
                 </div>
-              </summary>
-              <div className="mx-3 border-t border-hairline py-3">
-                <dl className="grid grid-cols-[minmax(0,34%)_1fr] gap-x-2 gap-y-1.5 text-xs">
-                  {details.map(([key, value]) => (
-                    <div className="contents" key={key}>
-                      <dt className="text-fg-muted capitalize">{key.replace(/([A-Z])/g, " $1")}</dt>
-                      <dd>{display(key, value)}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <div className="mt-3 flex flex-wrap gap-2 items-center empty:hidden [&_a]:text-xs [&_a]:text-accent [&_a:hover]:underline">
-                  {commands.map((action) => (
-                    <Button size="sm" variant="secondary" key={action} onClick={() => act(action, row)}>
-                      {labels[action]}
-                    </Button>
-                  ))}
-                  {linkedItem && <a href={linkedItem}>Open item</a>}
-                  {history && <a href={href(page, keyOf(row))}>View history</a>}
-                  {typeof row.trace === "string" && <a href={href("traces", row.trace.split(":")[0])}>View trace</a>}
-                </div>
               </div>
-            </details>
+            </a>
           )
         })}
       </div>

@@ -92,10 +92,12 @@ Use `recoveryClient(baseUrl, csrf)` for the owner-only [recovery endpoints](reco
 
 ## Explore Console
 
-Collapse the sidebar from the page header. Filter the loaded records by status, application or provider. Select a filter chip to clear it. Expand a resource to see its properties and actions. Open history for related deliveries or account access.
+Collapse the sidebar from the page header. Filter the loaded records by status, application or provider. Select a filter chip to clear it. Select a resource to open its details. Escape returns to the collection. Workflows show matching runs and schedules.
 
-Select a trace to compare span timings. Zoom in and select an operation for its timing and database summary. Filtering keeps the original time scale. Overview trends use successive readings for the active time window while the view stays mounted. Preview history is simulated.
+Use Customize sidebar next to Settings to show or hide shortcuts. Preview and live preferences stay separate in this browser. More lists other workspace pages. Settings switches to account, access and notification controls. Back to Console returns to the last workspace page.
+
+Select a time bar to narrow the returned records. Median and P95 describe the returned sample. The Logs page supports a minimum severity. Select a trace to compare span timings. A link to `/traces/<id>?span=<span>` opens the selected span. Zoom in and select an operation for its timing and database summary. Filtering keeps the original time scale. Overview trends use successive readings for the active time window while the view stays mounted. Preview history is simulated.
 
 Provider artwork comes from [theSVG](https://thesvg.org/). Console serves local copies from `apps/console/public/providers`.
 
-Open an application at `/applications/<id>` to see its registration, recent runs, schedules and events. These panels filter the latest records available to the owner. Select a run or event to inspect it. Queues groups active work by execution stage. Use Cmd+K or Ctrl+K to search pages and loaded records.
+Open an application at `/applications/<id>` to see its registration, recent runs, schedules and events. These panels filter the latest records available to the owner. Select a run or event to inspect it. The Queues page groups active work by execution stage. Use Cmd+K or Ctrl+K to search pages and loaded records.

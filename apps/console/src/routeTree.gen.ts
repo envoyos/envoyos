@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from "./routes/__root"
 import { Route as IndexRouteImport } from "./routes/index"
 import { Route as PageRouteImport } from "./routes/$page"
 import { Route as ApplicationsAppIdRouteImport } from "./routes/applications.$appId"
+import { Route as TracesTraceIdRouteImport } from "./routes/traces.$traceId"
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -28,35 +29,44 @@ const ApplicationsAppIdRoute = ApplicationsAppIdRouteImport.update({
   path: "/applications/$appId",
   getParentRoute: () => rootRouteImport,
 } as any)
+const TracesTraceIdRoute = TracesTraceIdRouteImport.update({
+  id: "/traces/$traceId",
+  path: "/traces/$traceId",
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
   "/$page": typeof PageRoute
   "/applications/$appId": typeof ApplicationsAppIdRoute
+  "/traces/$traceId": typeof TracesTraceIdRoute
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/$page": typeof PageRoute
   "/applications/$appId": typeof ApplicationsAppIdRoute
+  "/traces/$traceId": typeof TracesTraceIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   "/": typeof IndexRoute
   "/$page": typeof PageRoute
   "/applications/$appId": typeof ApplicationsAppIdRoute
+  "/traces/$traceId": typeof TracesTraceIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: "/" | "/$page" | "/applications/$appId"
+  fullPaths: "/" | "/$page" | "/applications/$appId" | "/traces/$traceId"
   fileRoutesByTo: FileRoutesByTo
-  to: "/" | "/$page" | "/applications/$appId"
-  id: "__root__" | "/" | "/$page" | "/applications/$appId"
+  to: "/" | "/$page" | "/applications/$appId" | "/traces/$traceId"
+  id: "__root__" | "/" | "/$page" | "/applications/$appId" | "/traces/$traceId"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PageRoute: typeof PageRoute
   ApplicationsAppIdRoute: typeof ApplicationsAppIdRoute
+  TracesTraceIdRoute: typeof TracesTraceIdRoute
 }
 
 declare module "@tanstack/react-router" {
@@ -82,6 +92,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ApplicationsAppIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    "/traces/$traceId": {
+      id: "/traces/$traceId"
+      path: "/traces/$traceId"
+      fullPath: "/traces/$traceId"
+      preLoaderRoute: typeof TracesTraceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PageRoute: PageRoute,
   ApplicationsAppIdRoute: ApplicationsAppIdRoute,
+  TracesTraceIdRoute: TracesTraceIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

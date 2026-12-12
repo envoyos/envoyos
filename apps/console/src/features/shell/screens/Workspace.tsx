@@ -20,11 +20,12 @@ import { ApplicationScreen } from "../../records/components/Applications.tsx"
 import { Collection } from "../../records/components/Collection.tsx"
 import { Confirm } from "../../records/components/Confirm.tsx"
 import { Inspector } from "../../records/components/Inspector.tsx"
+import { hasResourceView } from "../../records/components/ResourceViews.tsx"
 import { ViewMenu } from "../../records/components/ViewMenu.tsx"
 import type { Change } from "../../records/model/actions.ts"
 import { type Entry, keyOf, title } from "../../records/model/records.ts"
 import { Navigation } from "../components/Navigation.tsx"
-import { type Page, pages } from "../model/pages.ts"
+import { groups, inSettings, type Page, pages } from "../model/pages.ts"
 
 import { listView, parseRoute, windows } from "../../../lib/view.ts"
 
@@ -64,6 +65,11 @@ export function Workspace(
     const query = new URLSearchParams({ since })
     if (scenario) query.set("preview", scenario)
     if (target === "applications" && record) return "/applications/" + encodeURIComponent(record) + "?" + query
+    if (target === "traces" && record) {
+      query.set("mode", mode)
+      return "/traces/" + encodeURIComponent(record) + "?" + query
+    }
+    if (target === "logs" && view.level) query.set("level", view.level)
     if (record) query.set("id", record)
     if (before) query.set("before", before)
     if (target === "traces") query.set("mode", mode)
@@ -71,13 +77,15 @@ export function Workspace(
   }
 
   function update(key: string, value: string) {
-    params.set(key, value)
+    if (value) params.set(key, value)
+    else params.delete(key)
+    if (key === "level") params.delete("id")
     router.history.push(url.pathname + "?" + params)
   }
 
   function close() {
     router.history.push(href(page))
-    prior.current?.focus()
+    requestAnimationFrame(() => prior.current?.focus({ preventScroll: true }))
   }
 
   function act(action: Change["action"], row: Entry) {
@@ -85,7 +93,10 @@ export function Workspace(
   }
 
   const application = page === "applications" ? selected : undefined
-  const heading = application ? title(application) : name
+  const fullPage = !!selected && hasResourceView(page)
+  const heading = selected && (application || fullPage) ? title(selected) : page === "traces" && id ? "Trace" : name
+  const siblings =
+    groups.find(([, items]) => items.some(([key]) => key === page))?.[1].filter(([key]) => !inSettings(key)) ?? []
 
   useEffect(() => {
     document.title = heading + " - Console - envoyos"
@@ -104,7 +115,10 @@ export function Workspace(
     <div
       className="flex h-dvh overflow-hidden bg-sidebar text-fg text-[13px] font-[450] tracking-[-.01em] [&_:is(a,button,summary,select)]:cursor-pointer [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-focus [&_:focus-visible]:-outline-offset-2"
       onKeyDown={(event) => {
-        if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("[role=\"menu\"]"))) {
+        if (
+          event.defaultPrevented || document.querySelector("dialog[open]") ||
+          (event.target instanceof Element && event.target.closest("[role=\"menu\"]"))
+        ) {
           return
         }
         if (event.key === "Escape" && !change && !launcher.current?.open) {
@@ -120,6 +134,7 @@ export function Workspace(
         ) return
         event.preventDefault()
         if (anchor.hasAttribute("data-record")) prior.current = anchor
+        setMobile(false)
         launcher.current?.close()
         router.history.push(anchor.pathname + anchor.search)
       }}
@@ -155,7 +170,7 @@ export function Workspace(
             <PanelLeftIcon size={16} />
           </button>
           <Icon size={16} />
-          {application && <a href={href(page)}>Applications</a>}
+          {(application || fullPage) && <a href={href(page)} className="shrink-0 max-sm:hidden">{name}</a>}
           <h1>{heading}</h1>
           {page === "traces" && id && <a href={href("traces")}>All traces</a>}
           <div className="ml-auto flex items-center gap-1 text-xs">
@@ -172,6 +187,14 @@ export function Workspace(
             )}
             {page === "budgets" && (
               <Button size="sm" onClick={() => act("budget", { name: "All applications" })}>Set limit</Button>
+            )}
+            {page === "logs" && (
+              <ViewMenu
+                label="Minimum severity"
+                value={view.level ?? "All levels"}
+                options={["All levels", "info", "warning", "error"]}
+                change={(value) => update("level", value === "All levels" ? "" : value)}
+              />
             )}
             {page === "traces" && !id && (
               <ViewMenu
@@ -201,11 +224,33 @@ export function Workspace(
             </button>
           </div>
         </header>
+        {!inSettings(page) && siblings.length > 1 && !selected && !id && (
+          <nav
+            aria-label="Related pages"
+            className="flex shrink-0 items-center gap-4 overflow-x-auto whitespace-nowrap border-b border-hairline px-4 text-xs [scrollbar-width:thin]"
+          >
+            {siblings.map(([key, label]) => (
+              <a
+                key={key}
+                href={href(key)}
+                aria-current={key === page ? "page" : undefined}
+                ref={(node) => {
+                  if (node && key === page) node.scrollIntoView({ inline: "nearest", block: "nearest" })
+                }}
+                className="border-b-2 border-transparent py-2.5 font-medium text-fg-muted hover:text-fg aria-[current]:border-accent-solid aria-[current]:text-fg"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+        )}
         {!scenario && <Watch origin={origin} refresh={refresh} />}
         <div className="relative flex min-h-0 flex-1">
           <section
+            inert={fullPage}
             className="@container min-w-0 flex-1 overflow-auto"
-            key={page + view.before + (page === "traces" || page === "applications" ? id : "")}
+            key={page + view.before + since + (view.level ?? "") + mode +
+              (page === "traces" || page === "applications" ? id : "")}
           >
             {result._tag === "Initial" ?
               (
@@ -249,12 +294,21 @@ export function Workspace(
                   )}
                   {application
                     ? <ApplicationScreen app={application} href={href} view={view} operator={operator} />
-                    : <Collection act={act} view={view} href={href} rows={rows} name={name} />}
+                    : <Collection view={view} href={href} rows={rows} name={name} />}
                 </>
               )}
           </section>
           {selected && !application && (
-            <Inspector key={id} view={view} row={selected} operator={operator} href={href} act={act} close={close} />
+            <Inspector
+              fullPage={fullPage}
+              key={id}
+              view={view}
+              row={selected}
+              operator={operator}
+              href={href}
+              act={act}
+              close={close}
+            />
           )}
         </div>
       </main>
@@ -262,7 +316,10 @@ export function Workspace(
         dialog={launcher}
         entries={[
           ...pages.map(([key, name, icon]) => ({ name, icon, href: href(key, "", "") })),
-          ...rows.slice(0, 50).map((row) => ({ name: title(row), href: href(page, keyOf(row)) }))
+          ...rows.slice(0, 50).map((row) => ({
+            name: title(row),
+            href: href(page, page === "traces" ? String(row.trace ?? id) : keyOf(row))
+          }))
         ]}
       />
       {change && (

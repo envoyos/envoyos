@@ -147,10 +147,17 @@ export function preview(scenario: string) {
       { name: "Research", provider: "Anthropic", status: "Active" }
     ],
     agents: [
-      { name: "Research assistant", app: "tide", status: "Active" },
-      { name: "Document curator", app: "drive", status: "Active" }
+      { id: "research", name: "Research assistant", app: "tide", status: "Active" },
+      { id: "curator", name: "Document curator", app: "drive", status: "Active" }
     ],
-    "agent-runs": [{ name: "Summarize weekly activity", app: "tide", status: "running", id: "agent-13", calls: 6 }],
+    "agent-runs": [{
+      agent: "research",
+      name: "Summarize weekly activity",
+      app: "tide",
+      status: "running",
+      id: "agent-13",
+      calls: 6
+    }],
     mcp: [{ name: "Local editor", id: "editor", section: "Sessions", status: "Connected" }],
     usage: apps.slice(0, 3).map((app, i) => ({ app, requests: 320 - i * 51, tokens: 93481 - i * 15000 })),
     budgets: [{ name: "Monthly limit", limit: 25000000, period: "month" }],
@@ -183,7 +190,7 @@ export function preview(scenario: string) {
       operation: run.job,
       app: run.app,
       at: run.updated,
-      outcome: run.status,
+      outcome: run.status === "failed" ? "error" : i % 6 === 0 ? "warning" : "info",
       trace
     })),
     traces: ["Sync account", "Resolve grant", "Read account", "Fetch messages", "Publish event"].map((
@@ -228,12 +235,37 @@ export function preview(scenario: string) {
     settings: [{ name: "Default delivery", preference: "Immediate" }]
   }
 
-  const records = ({ page, id, mode }: View) => {
-    if (page === "traces" && !id) {
-      const roots: Array<Entry> = fixtures.traces.map((row, index) => ({ ...row, trace: trace.slice(0, -1) + index }))
+  const records = ({ page, id, mode, level, since }: View) => {
+    if (page === "logs" && level) {
+      return fixtures.logs.filter((row) => level === "info" || row.outcome === "error" || row.outcome === level)
+    }
+    const period = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[since] * minute
+    if (page === "traces" && id !== trace) {
+      const roots: Array<Entry> = Array.from({ length: scenario === "large" ? 100 : 40 }, (_, index) => ({
+        id: String(index),
+        trace: trace.slice(0, -3) + index.toString(16).padStart(3, "0"),
+        app: apps[index % 8],
+        operation: jobs[index % 8],
+        outcome: index % 7 === 0 ? "failed" : "completed",
+        durationMs: 1030 + (index * 833) % 3200,
+        at: now - Math.floor((index + 1) * period / (scenario === "large" ? 101 : 41))
+      }))
+      if (id) {
+        const root = roots.find((row) => row.trace === id)
+        if (!root) return []
+        const factor = Number(root.durationMs) / 1260
+        return fixtures.traces.map((row, i) => ({
+          ...row,
+          trace: id,
+          app: root.app,
+          operation: i === 0 ? root.operation : row.operation,
+          at: Number(root.at) + Math.round((Number(row.at) - now + 180000) * factor),
+          durationMs: Math.round(Number(row.durationMs) * factor),
+          outcome: i === 0 || i === 3 ? root.outcome : "completed"
+        }))
+      }
       return mode === "failures" ? roots.filter((row) => row.outcome === "failed") : roots
     }
-    if (page === "traces" && id !== trace) return fixtures.traces.map((row) => ({ ...row, trace: id }))
 
     if (page === "overview") return [...samples, ...runs.slice(0, 8).map((item) => ({ ...item, section: "Runs" }))]
     if (page === "queues") return runs.filter((run) => ["queued", "running"].includes(run.status))
@@ -281,6 +313,9 @@ export function preview(scenario: string) {
         ? Effect.fail(scenario)
         : Effect.sync(() => scenario === "empty" ? [] : [...records(view)]),
     detail: ({ page, id }) => Effect.sync(() => {
+      if (page === "incidents" || page === "alerts") {
+        return [{ at: now - 5 * minute, body: "Waiting for account authorization." }]
+      }
       if (page === "accounts") return fixtures.bindings.filter((item) => item.connection === id)
       if (page === "webhooks") return [{ id: "delivery-1", state: "failed", name: "Issue updated" }]
       if (page === "events" || page === "activity") return [{ subscriber: "Search index", state: "Delivered" }]

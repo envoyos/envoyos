@@ -5,32 +5,45 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Effect } from "effect"
+import { Data, Effect } from "effect"
+import { Atom } from "effect/reactivity"
 
+import type { View } from "../features/records/model/records.ts"
 import { type Projection, rows } from "./context.ts"
+
+class TraceFilter extends Data.Class<Pick<View, "since" | "mode">> {}
+
+class TraceSelection extends Data.Class<Pick<View, "since" | "id">> {}
+
+const logsAtom = Atom.family((since: View["since"]) =>
+  EnvoyosApiClient.query("telemetry", "logs", {
+    query: { since },
+    reactivityKeys: queryKeys.telemetry.list
+  })
+)
+
+const traceAtom = Atom.family(({ id, since }: TraceSelection) =>
+  EnvoyosApiClient.query("telemetry", "trace", {
+    params: { id },
+    query: { since },
+    reactivityKeys: queryKeys.telemetry.list
+  })
+)
+
+const tracesAtom = Atom.family(({ since, mode }: TraceFilter) =>
+  EnvoyosApiClient.query("telemetry", "traces", {
+    query: { since, mode },
+    reactivityKeys: queryKeys.telemetry.list
+  })
+)
 
 const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, page, mode }, get) {
   const response = page === "logs"
-    ? yield* get.result(
-      EnvoyosApiClient.query("telemetry", "logs", {
-        query: { since },
-        reactivityKeys: queryKeys.telemetry.list
-      })
-    )
+    ? yield* get.result(logsAtom(since))
     : id
-    ? yield* get.result(
-      EnvoyosApiClient.query("telemetry", "trace", {
-        params: { id },
-        query: { since },
-        reactivityKeys: queryKeys.telemetry.list
-      })
-    )
-    : yield* get.result(
-      EnvoyosApiClient.query("telemetry", "traces", {
-        query: { since, mode },
-        reactivityKeys: queryKeys.telemetry.list
-      })
-    )
+    ? yield* get.result(traceAtom(new TraceSelection({ id, since })))
+    : yield* get.result(tracesAtom(new TraceFilter({ since, mode })))
+
   return response.rows.map((item, index) => ({
     ...item,
     id: item.span ?? String(index),
@@ -38,22 +51,24 @@ const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, pa
   }))
 })
 
-const incidentsProjection = (page: "alerts" | "incidents"): Projection => (_view, get) =>
-  get.result(
-    EnvoyosApiClient.query("telemetry", page, { reactivityKeys: queryKeys.telemetry.list })
+const alertsAtom = EnvoyosApiClient.query("telemetry", "alerts", { reactivityKeys: queryKeys.telemetry.list })
+
+const incidentsAtom = EnvoyosApiClient.query("telemetry", "incidents", { reactivityKeys: queryKeys.telemetry.list })
+
+function metricsProjection(panel: "database" | "infrastructure" | "errors" | "overview"): Projection {
+  const samplesAtom = Atom.family((since: View["since"]) =>
+    EnvoyosApiClient.query("telemetry", panel, {
+      query: { since },
+      reactivityKeys: queryKeys.telemetry.list
+    })
   )
 
-const metricsProjection = (page: "database" | "infrastructure" | "errors" | "metrics"): Projection =>
-  Effect.fnUntraced(function*({ since }, get) {
-    const result = yield* get.result(
-      EnvoyosApiClient.query("telemetry", page === "metrics" ? "overview" : page, {
-        query: { since },
-        reactivityKeys: queryKeys.telemetry.list
-      })
-    )
-    const { values, ...sample } = result
+  return Effect.fnUntraced(function*({ since }, get) {
+    const { values, ...sample } = yield* get.result(samplesAtom(since))
+
     return [{ name: "Last sample", ...sample }, ...rows(values).map((item) => ({ ...item, ...sample }))]
   })
+}
 
 /**
  * Read telemetry endpoints through the current grant.
@@ -64,10 +79,10 @@ const metricsProjection = (page: "database" | "infrastructure" | "errors" | "met
 export const telemetryQueries = {
   "logs": tracesProjection,
   "traces": tracesProjection,
-  "alerts": incidentsProjection("alerts"),
-  "incidents": incidentsProjection("incidents"),
+  "alerts": (_view, get) => get.result(alertsAtom),
+  "incidents": (_view, get) => get.result(incidentsAtom),
   "database": metricsProjection("database"),
   "infrastructure": metricsProjection("infrastructure"),
   "errors": metricsProjection("errors"),
-  "metrics": metricsProjection("metrics")
+  "metrics": metricsProjection("overview")
 } satisfies Record<string, Projection>

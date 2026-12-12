@@ -148,3 +148,19 @@ test("Console preview retries a failed run locally and keeps the mobile inspecto
   await expect(page.getByRole("heading", { name: "Applications", exact: true })).toBeVisible()
   expect(requests).toEqual([])
 })
+
+test("reviewing event deliveries does not replay the event until confirmed", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/events?preview")
+  await page.locator("[data-record]").first().click()
+  await page.getByRole("button", { name: "Replay event" }).click()
+
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Reason for retry").fill("Review failed sync")
+  await dialog.getByRole("button", { name: "Review deliveries" }).click()
+
+  await expect(dialog.getByText("Retry deliveries for Search index")).toBeVisible()
+  await expect(page.getByText("Preview updated")).toHaveCount(0)
+
+  await dialog.getByRole("button", { name: "Replay event" }).click()
+  await expect(page.getByText("Preview updated")).toBeVisible()
+})

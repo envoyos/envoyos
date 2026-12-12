@@ -68,3 +68,52 @@ export const executionQueries = {
   }),
   "schedules": (_view, get) => get.result(schedulesListAtom)
 } satisfies Record<string, Projection>
+
+const executionAttemptsAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("execution", "attempts", { params: { id }, reactivityKeys: queryKeys.runs.detail(id) })
+)
+
+const executionProgressAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("execution", "progress", { params: { id }, reactivityKeys: queryKeys.runs.detail(id) })
+)
+
+const runOriginAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("dashboard", "runOrigin", {
+    params: { id },
+    reactivityKeys: queryKeys.runs.detail(id)
+  })
+)
+
+const schedulesHistoryAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("schedules", "history", { params: { id }, reactivityKeys: queryKeys.schedules.detail(id) })
+)
+
+const eventsDeliveriesAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("events", "deliveries", { params: { id }, reactivityKeys: queryKeys.events.detail(id) })
+)
+
+const runDetails: Projection = Effect.fnUntraced(function*({ id }, get) {
+  const [attempts, updates, origin] = yield* Effect.all([
+    get.result(executionAttemptsAtom(id)),
+    get.result(executionProgressAtom(id)),
+    get.result(runOriginAtom(id))
+  ], { concurrency: "unbounded" })
+
+  return [...origin, ...attempts, ...updates]
+})
+
+const eventDetails: Projection = ({ id }, get) => get.result(eventsDeliveriesAtom(id))
+
+/**
+ * Related records loaded when the inspector opens.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const executionDetails = {
+  runs: runDetails,
+  queues: runDetails,
+  events: eventDetails,
+  activity: eventDetails,
+  schedules: ({ id }, get) => get.result(schedulesHistoryAtom(id))
+} satisfies Record<string, Projection>

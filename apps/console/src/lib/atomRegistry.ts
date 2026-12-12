@@ -9,8 +9,9 @@ import { createRuntime, session } from "@envoyos/react/Runtime"
 import { Data, Effect, Predicate } from "effect"
 import { Atom, Reactivity } from "effect/reactivity"
 
-import { change } from "../atoms/commands.ts"
+import { commands } from "../atoms/commands.ts"
 import { inspect } from "../atoms/details.ts"
+import type { Operation } from "../atoms/mutations/input.ts"
 import { queries } from "../atoms/pages.ts"
 import type { Change } from "../features/records/model/actions.ts"
 import type { Entry, View } from "../features/records/model/records.ts"
@@ -20,7 +21,7 @@ class RouteKey extends Data.Class<View> {}
 interface Source {
   list: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
   detail: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
-  write: (input: Change, get: Atom.FnContext) => Effect.Effect<unknown, unknown>
+  write: (action: Change["action"]) => Operation
   connection?: { origin: string; csrf: string }
   refresh?: Atom.AtomResultFn<void, void, never>
 }
@@ -42,8 +43,11 @@ export function bind(principal: string, grantRevision: string, source: Source) {
   })))
 
   function collection(resource: string, read: Source["list"]) {
-    const family = Atom.family((view: View) => {
-      const atom = Atom.make((get) => protect(read(view, get)))
+    const family = Atom.family((view: View) => Atom.make((get) => protect(read(view, get))))
+
+    return (view: View) => {
+      const atom = family(new RouteKey(view))
+
       return {
         registry,
         atom,
@@ -54,13 +58,19 @@ export function bind(principal: string, grantRevision: string, source: Source) {
           else registry.refresh(atom)
         }
       }
-    })
-    return (view: View) => family(new RouteKey(view))
+    }
   }
 
-  const command = {
-    registry,
-    atom: Atom.fn<Change>()((input, get) => protect(source.write(input, get))).pipe(Atom.setIdleTTL(0))
+  const commandAtom = Atom.family((action: Change["action"]) => {
+    const write = source.write(action)
+
+    return Atom.fn<Omit<Change, "action">>()((input, get) =>
+      protect(write({ ...input, params: { id: String(input.row.id) } }, get))
+    ).pipe(Atom.setIdleTTL(0))
+  })
+
+  function command(action: Change["action"]) {
+    return { registry, atom: commandAtom(action) }
   }
 
   return { runtime, command, list: collection("pages", source.list), detail: collection("details", source.detail) }
@@ -80,7 +90,7 @@ export const connect = Effect.fnUntraced(function*(origin: string) {
     connection: { origin, csrf },
     list: (view, get) => queries[view.page](view, get),
     detail: inspect,
-    write: (input, get) => change(get, input),
+    write: (action) => commands[action],
     refresh: EnvoyosApiClient.runtime.fn<void>()(() => Reactivity.invalidate(queryKeys.reconnect))
   })
 })

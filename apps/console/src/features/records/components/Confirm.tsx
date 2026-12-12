@@ -47,11 +47,11 @@ export function Confirm(
   }
 ) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const { result, submit } = useMutation(operator.command)
   const [started, setStarted] = useState(false)
   const { action, row } = change
   const [deliveries, setDeliveries] = useState<ReadonlyArray<string>>()
   const review = action === "replay" && !deliveries
+  const { result, submit } = useMutation(operator.command(review ? "previewReplay" : action))
   const validator = action === "budget" ? limit : action === "reconnect" ? operations : replayReason
 
   const form = useForm({
@@ -61,7 +61,7 @@ export function Confirm(
       const value = action === "quiet" ? [minutes(fields.start), minutes(fields.end)].join("-") : fields.value
 
       setStarted(true)
-      submit({ ...change, action: review ? "previewReplay" : action, value })
+      submit({ row, key: change.key, value })
     }
   })
 

@@ -246,7 +246,7 @@ export function preview(scenario: string) {
       }
       return []
     }),
-    write: ({ action, row, value }) => Effect.sync(() => {
+    write: (action) => ({ row, value }) => Effect.sync(() => {
       if (action === "previewReplay") return ["Search index"]
       const item = Object.values(fixtures).flat().find((entry) => entry === row || entry.id && entry.id === row.id)
       if (action === "readAll") fixtures.inbox.forEach((message) => Object.assign(message, { status: "Read" }))

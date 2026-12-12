@@ -6,6 +6,7 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Effect } from "effect"
+import { Atom } from "effect/reactivity"
 
 import { type Projection, rows } from "./context.ts"
 
@@ -82,4 +83,18 @@ export const intelligenceQueries = {
       }))
     ]
   })
+} satisfies Record<string, Projection>
+
+const agentsInspectAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("agents", "inspect", { params: { id }, reactivityKeys: queryKeys.intelligence.detail(id) })
+)
+
+/**
+ * Related records loaded when the inspector opens.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const intelligenceDetails = {
+  "agent-runs": ({ id }, get) => get.result(agentsInspectAtom(id)).pipe(Effect.map((run) => run.steps))
 } satisfies Record<string, Projection>

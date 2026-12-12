@@ -21,13 +21,7 @@ const integrationsConnectionsAtom = EnvoyosApiClient.query("integrations", "conn
   reactivityKeys: queryKeys.connections.list
 })
 
-/**
- * Read integrations bindings for the current session.
- * @stability unstable
- * @category queries
- * @since 0.0.1
- */
-export const integrationsBindingsAtom = EnvoyosApiClient.query("integrations", "bindings", {
+const integrationsBindingsAtom = EnvoyosApiClient.query("integrations", "bindings", {
   reactivityKeys: queryKeys.connections.list
 })
 
@@ -80,4 +74,33 @@ export const connectionsQueries = {
       preference: item.rule
     }))
   })
+} satisfies Record<string, Projection>
+
+const webhooksHistoryAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("webhooks", "history", { params: { id }, reactivityKeys: queryKeys.webhooks.detail(id) })
+)
+
+const notificationsInspectAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("notifications", "inspect", {
+    params: { id },
+    reactivityKeys: queryKeys.notifications.detail(id)
+  })
+)
+
+/**
+ * Related records loaded when the inspector opens.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const connectionsDetails = {
+  accounts: ({ id }, get) =>
+    get.result(integrationsBindingsAtom).pipe(
+      Effect.map((bindings) => bindings.filter((binding) => binding.connection === id))
+    ),
+  webhooks: ({ id }, get) => get.result(webhooksHistoryAtom(id)).pipe(Effect.map((history) => history.outgoing)),
+  inbox: ({ id }, get) =>
+    get.result(notificationsInspectAtom(id)).pipe(
+      Effect.map(({ history }) => history.map(({ content, ...item }) => ({ ...item, title: content.title })))
+    )
 } satisfies Record<string, Projection>

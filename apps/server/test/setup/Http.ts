@@ -15,9 +15,14 @@ import { routes } from "../../src/Platform.ts"
 import { domain } from "../fixtures/Applications.ts"
 
 export const http = Effect.fnUntraced(
-  function*(disabled = "", items: Items["Service"] = { create: () => Effect.die("Unexpected database write") }) {
+  function*(
+    disabled = "",
+    items: Items["Service"] = { create: () => Effect.die("Unexpected database write") },
+    role: "all" | "recovery" = "all"
+  ) {
     const config = yield* serverConfig.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
       ENVOYOS_DOMAIN: domain,
+      ENVOYOS_ROLE: role,
       ENVOYOS_FIXTURES: "true",
       ENVOYOS_REVISION: "test-release",
       ENVOYOS_DISABLED: disabled

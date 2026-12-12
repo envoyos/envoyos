@@ -25,7 +25,7 @@ export const serverConfig = Effect.gen(function*() {
     "ENVOYOS_REVISION"
   ).pipe(Config.withDefault("development"))
 
-  const role = yield* Config.Literals(["all", "api", "scheduler", "worker"], "ENVOYOS_ROLE").pipe(
+  const role = yield* Config.Literals(["all", "api", "scheduler", "worker", "recovery"], "ENVOYOS_ROLE").pipe(
     Config.withDefault("all")
   )
   const bind = yield* Config.Literals(["127.0.0.1", "0.0.0.0"], "ENVOYOS_BIND").pipe(Config.withDefault("127.0.0.1"))

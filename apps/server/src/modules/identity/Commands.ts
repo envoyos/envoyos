@@ -56,6 +56,13 @@ export const commands = (config: ServerConfig) =>
         "command",
         Effect.fnUntraced(function*({ params, payload }) {
           const op = params.operation
+
+          if (
+            config.role === "recovery" && op === "begin" && payload.mode !== "bootstrap" && payload.mode !== "login"
+          ) {
+            return reject
+          }
+
           const request = yield* HttpServerRequest.HttpServerRequest
           const host = request.headers.host
           const share = host === "share." + config.domain + config.suffix

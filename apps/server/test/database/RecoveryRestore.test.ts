@@ -1,0 +1,190 @@
+import { assert, layer } from "@effect/vitest"
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { digest, secret } from "@envoyos/identity/Contract"
+import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
+import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
+import { login, resolve } from "@envoyos/identity/Sessions"
+import * as Connections from "@envoyos/integrations/Connections"
+import { create } from "@envoyos/integrations/webhooks/Endpoints"
+import { deliver } from "@envoyos/integrations/webhooks/Outgoing"
+import { deliveries } from "@envoyos/integrations/webhooks/Schema"
+import { admit, release } from "@envoyos/recovery/restore/Isolation"
+import { inspect, quarantine, reconcile, reviewConnection } from "@envoyos/recovery/restore/Quarantine"
+import { isolation } from "@envoyos/recovery/Schema"
+import { shares } from "@envoyos/sharing/Schema"
+import { sharing } from "@envoyos/sharing/Shares"
+import { signal } from "@envoyos/workflows/Approvals"
+import { begin, finish } from "@envoyos/workflows/Attempts"
+import { reserve } from "@envoyos/workflows/Queue"
+import { get, submit } from "@envoyos/workflows/Runs"
+import { eq, sql } from "drizzle-orm"
+import { Clock, ConfigProvider, Effect, Redacted } from "effect"
+import { randomBytes, randomUUID } from "node:crypto"
+
+import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+import { Postgres } from "../setup/Postgres.ts"
+
+layer(Postgres.layer, { timeout: "90 seconds" })("Restored installation", (it) => {
+  it.effect("invalidates stale access and never resends a message accepted beyond the recovery point", () =>
+    Effect.gen(function*() {
+      const { backup } = yield* Postgres
+      const provider = yield* providerReceiver("https://api.envoyos.localhost/integrations/google/callback")
+      const account = provider.owner.owner
+      const actor = { id: account, kind: "owner", fresh: true } as const
+      const apps = ["alpha"]
+      const now = yield* Clock.currentTimeMillis
+      const call = (tx: Transaction) => ({ tx, actor, apps, origin: "local", now, traceId: randomUUID() })
+      const destination = "https://relay.example.test/notify"
+      const approved = ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_WEBHOOK_DESTINATIONS: destination }))
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+
+        yield* db.insert(owner).values({ id: account })
+        yield* db.insert(credentials).values({ subject: account, id: randomUUID(), publicKey: secret(), counter: 0 })
+
+        const cookie = yield* db.transaction((tx) => login(call(tx), actor, undefined))
+        const link = randomUUID()
+        const token = secret()
+
+        yield* db.insert(shares).values({
+          id: link,
+          app: "alpha",
+          resourceId: randomUUID(),
+          version: digest("sample"),
+          audience: "link",
+          actions: ["preview"],
+          tokenDigest: digest(token),
+          expiresAt: now + 60000
+        })
+
+        const redeem = db.transaction((tx) =>
+          sharing(call(tx), "share-redeem", { fragment: link + "." + token }, () => Effect.succeed("sample"))
+        )
+
+        assert.isTrue(yield* Effect.isSuccess(redeem))
+
+        const connect = (label: string) => Connections.connectToken(provider.owner, {
+          origin: provider.origin,
+          key: Redacted.make(provider.key),
+          label
+        })
+        const work = yield* connect("Work")
+        const personal = yield* connect("Personal")
+        const webhook = yield* db.transaction((tx) => create(call(tx), {
+          direction: "outgoing",
+          destination,
+          app: "alpha",
+          events: ["settings.updated"],
+          key: "whsec_" + randomBytes(32).toString("base64"),
+          label: "Receipt"
+        })).pipe(Effect.provide(approved))
+
+        const command = () => submit({
+          app: "alpha",
+          owner: account,
+          job: "demo.echo",
+          key: randomUUID(),
+          input: { message: "fixture" }
+        })
+        const sent = yield* command()
+
+        yield* reserve(apps)
+        yield* begin(sent.id, sent.generation, "fixture", apps)
+
+        const uncertain = yield* command()
+        const absent = yield* command()
+
+        yield* db.insert(deliveries).values({
+          endpoint: webhook.id,
+          event: randomUUID(),
+          body: sent.key,
+          due: now,
+          created: now
+        })
+
+        const received: Array<string> = []
+        const send = deliver((request) => Effect.sync(() => {
+          received.push(request.body.toString())
+          return { status: 202, retryAfter: undefined }
+        })).pipe(Effect.provide(approved))
+
+        // Rolling back the database leaves the independent provider's receipt intact.
+        const rollback = yield* Effect.flip(db.transaction((tx) => Effect.gen(function*() {
+          yield* send
+          yield* finish(sent.id, sent.generation, { kind: "complete", output: {} }, apps)
+          yield* tx.update(shares).set({ revokedAt: now }).where(eq(shares.id, link))
+          yield* Connections.disconnect(provider.owner, personal.id)
+
+          return yield* Effect.fail("restore")
+        })))
+
+        assert.strictEqual(rollback, "restore")
+        assert.deepStrictEqual(received, [sent.key])
+        assert.strictEqual((yield* get(sent.id)).status, "running")
+        assert.isTrue(yield* Effect.isSuccess(redeem))
+        assert.include(yield* Effect.flip(quarantine()), { reason: "NotIsolated" })
+
+        yield* admit(false)
+        assert.isTrue(yield* Effect.isFailure(admit(true)))
+
+        yield* db.execute(sql`set envoyos.restored_from = 'prior-restore'`)
+        assert.isTrue(yield* Effect.isFailure(admit(false)))
+
+        yield* db.execute(sql`set envoyos.isolated_restore = 'on'`)
+        yield* db.insert(isolation).values({ id: "installation", phase: "sealed", point: randomUUID(), changed: now })
+
+        assert.isTrue(yield* Effect.isFailure(admit(false)))
+        assert.isTrue(yield* Effect.isFailure(admit(true)))
+
+        const result = yield* quarantine()
+
+        assert.deepStrictEqual(yield* quarantine(), result)
+        assert.isUndefined(yield* db.transaction((tx) => resolve(call(tx), cookie)))
+        assert.isTrue(yield* Effect.isFailure(redeem))
+        assert.isTrue(yield* Effect.isFailure(reviewConnection(work.id)))
+        assert.isFalse((yield* inspect()).ownerEnrolled)
+
+        yield* issueBootstrap
+        yield* db.update(isolation).set({ phase: "restored" })
+
+        yield* admit(true)
+        assert.isTrue(yield* Effect.isFailure(admit(false)))
+        assert.isTrue(yield* Effect.isFailure(release(result.point, 3)))
+
+        const report = yield* inspect()
+
+        assert.strictEqual(report.counts.accounts, 2)
+        assert.strictEqual(report.counts.workflows, 3)
+        assert.strictEqual(report.counts.webhooks, 1)
+        assert.notInclude(JSON.stringify(report), provider.key)
+
+        yield* reviewConnection(work.id)
+        yield* Connections.discoverTargets(provider.owner, work.id, "project")
+
+        assert.isTrue(yield* Effect.isFailure(Connections.discoverTargets(provider.owner, personal.id, "project")))
+
+        const held = yield* get(uncertain.id)
+
+        assert.isTrue(yield* Effect.isFailure(signal(held.id, account, held.generation, "absent")))
+        assert.isTrue(yield* Effect.isFailure(reconcile(sent.id, held.key, "accepted", "other receipt")))
+
+        const receipt = randomUUID()
+        const confirm = reconcile(sent.id, received[0], "accepted", receipt)
+        const decision = yield* confirm
+
+        assert.strictEqual(decision.status, "completed")
+        assert.deepStrictEqual(yield* confirm, decision)
+        assert.isTrue(yield* Effect.isFailure(reconcile(sent.id, sent.key, "absent", receipt)))
+
+        yield* finish(sent.id, sent.generation, { kind: "uncertain" }, apps)
+        yield* reconcile(absent.id, absent.key, "absent", randomUUID())
+        yield* send
+
+        assert.deepStrictEqual(received, [sent.key])
+        assert.deepStrictEqual((yield* reserve(apps)).map((row) => row.id), [absent.id])
+        assert.strictEqual((yield* get(sent.id)).status, "completed")
+        assert.strictEqual((yield* get(uncertain.id)).status, "reconciling")
+      }).pipe(Effect.provide([backup, provider.services]))
+    }))
+})

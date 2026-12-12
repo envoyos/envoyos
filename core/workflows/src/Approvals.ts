@@ -14,6 +14,15 @@ import { conflict, denied, JobError } from "./Jobs.ts"
 import { approvals, type Run, runs } from "./Schema.ts"
 import { locked, transition } from "./Transitions.ts"
 
+/**
+ * Only offline reconciliation can release a workflow held after a restore.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const recoveryHold = "RecoveryHold"
+
 const action = (row: Run) =>
   digest(
     JSON.stringify([
@@ -148,9 +157,12 @@ export const signal = Effect.fn("Runs.signal")(
     const db = yield* Database
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const row = yield* locked(tx, id)
-      if (row.generation !== generation) return yield* conflict
+
+      if (row.generation !== generation || row.failure === recoveryHold) return yield* conflict
       if (kind === "continue" ? row.status !== "waiting_signal" : row.status !== "reconciling") return yield* conflict
+
       yield* authorize(tx, row)
+
       if (kind === "confirmed") {
         return yield* transition(tx, row, actor, kind, {
           status: "completed",

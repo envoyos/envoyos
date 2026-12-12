@@ -14,6 +14,8 @@ import { probe } from "@envoyos/integrations/Health"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Outgoing from "@envoyos/integrations/webhooks/Outgoing"
 import * as Notifications from "@envoyos/notifications/Dispatcher"
+import { collect as collectRecovery } from "@envoyos/recovery/Health"
+import { admit } from "@envoyos/recovery/restore/Isolation"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
 import { engine, type Operations } from "@envoyos/workflows/Engine"
@@ -56,7 +58,9 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
   Layer.unwrap(Effect.gen(function*() {
     yield* checkSchema(config.fixtures)
 
-    if (config.role === "api") return platform(config)
+    yield* admit(config.role === "recovery")
+
+    if (config.role === "api" || config.role === "recovery") return platform(config)
 
     const apps = config.apps.map((app) => app.id)
 
@@ -65,6 +69,10 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
       yield* observeApplications(apps)
 
       if (yield* Config.String("ENVOYOS_TELEMETRY_ENDPOINT").pipe(Config.withDefault(""))) {
+        if (yield* Config.Boolean("ENVOYOS_BACKUP_ENABLED").pipe(Config.withDefault(false))) {
+          yield* poll("Recovery.health", collectRecovery, 30)
+        }
+
         yield* poll("Telemetry.pool", samplePool, 30)
         yield* poll("Telemetry.collect", collect(apps), 30)
       }

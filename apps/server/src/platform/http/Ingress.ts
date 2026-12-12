@@ -45,6 +45,16 @@ export const ingress = (config: ServerConfig) =>
           const path = request.url.split("?")[0]
           if (path === "/health/live" || path === "/health/ready") return yield* route
 
+          if (config.role === "recovery") {
+            const allowedPath = request.method === "GET"
+              ? path === "/" || path === "/browser.js"
+              : request.method === "POST" && (path === "/identity/begin" || path === "/identity/finish")
+
+            if (!allowedPath || request.headers.host !== "auth." + config.domain + config.suffix) {
+              return HttpServerResponse.empty({ status: 404 })
+            }
+          }
+
           const start = yield* Clock.currentTimeMillis
           const requestId = randomUUID()
           const span = yield* Effect.orDie(Effect.currentSpan)

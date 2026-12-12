@@ -13,6 +13,10 @@ test("launcher, motion and keyboard navigation survive refresh", async ({ page }
   await expect(page.getByRole("button", { name: "Resume motion" })).toBeVisible()
 
   await page.getByRole("button", { name: "Open" }).click()
+  await page.keyboard.press("ArrowDown")
+  await expect(page.getByRole("link", { name: "UI kit" })).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await expect(page.getByRole("textbox")).toBeFocused()
   await page.getByRole("textbox").fill("kit")
   await page.getByRole("link", { name: "UI kit" }).click()
   await expect(page).toHaveURL(kit + "/")
@@ -58,6 +62,8 @@ test("screen previews are linkable and cannot submit live operations", async ({ 
   })
 
   await page.goto(kit + "/?preview=auth")
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeHidden()
+  await expect(page.locator("select[aria-label='Preview screen'] option[value^='product/']")).toHaveCount(0)
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(page.getByRole("status")).toHaveText("Signed in.")
 

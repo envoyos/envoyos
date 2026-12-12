@@ -5,6 +5,8 @@
  * @since 0.0.1
  */
 
+import { renderPairingReview } from "../../../auth/src/PairingReview"
+
 /**
  * Never accept a real credential, navigate to a live share or submit a form from the catalog.
  *
@@ -28,8 +30,15 @@ export function bindExample(root: HTMLElement, state: string, open: (screen: str
   }
 
   if (state === "pairing") {
-    target("request").textContent =
-      "Code: DEMO-ONLY\nName: Studio laptop\nType: terminal\nEnvironment: Preview\nPair before: 12:30 UTC\nApplication: system\nActions: inspect"
+    renderPairingReview(target("request"), "DEMO-ONLY", "Preview", {
+      label: "Studio laptop",
+      kind: "terminal",
+      app: "system",
+      actions: ["inspect"],
+      resource: null,
+      pairUntil: Date.UTC(2026, 11, 12, 12, 30)
+    })
+    status.textContent = "Approve only if you requested this pairing."
     visible("approve")
   }
 
@@ -43,7 +52,10 @@ export function bindExample(root: HTMLElement, state: string, open: (screen: str
     target("target").textContent = "Studio laptop · read-only access"
   }
   if (state === "denied") status.textContent = "Unable to verify access. Check your credentials and try again."
-  if (state === "signed") status.textContent = "Signed in."
+  if (state === "signed") {
+    visible("account")
+    status.textContent = "Signed in."
+  }
 
   if (root.querySelector("#redeem")) {
     target("redeem").hidden = state !== "share"
@@ -66,7 +78,9 @@ export function bindExample(root: HTMLElement, state: string, open: (screen: str
   }
   if (state === "drop" || state === "uploading") visible("drop")
   if (state === "uploading") {
-    visible("discard")
+    target("controls").setAttribute("disabled", "")
+    visible("transfer")
+    target("transfer").setAttribute("value", "0.64")
     status.textContent = "Uploading · 64%"
   }
   if (state === "upload") visible("upload")
@@ -97,6 +111,7 @@ export function bindExample(root: HTMLElement, state: string, open: (screen: str
     continue: "signed",
     inspect: "pairing",
     approve: "signed",
+    "cancel-review": "auth",
     "check-proof": "signed",
     revoke: "auth",
     discard: "drop"

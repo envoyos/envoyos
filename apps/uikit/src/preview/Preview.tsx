@@ -56,7 +56,7 @@ export default function Preview({ state }: { readonly state: string }) {
   const account = Object.hasOwn(screens.Account, state)
   const share = Object.hasOwn(screens.Share, state)
   const page = PAGES.find((entry) => entry.section + "/" + entry.slug === state)
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(home)
   const content = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
@@ -67,7 +67,7 @@ export default function Preview({ state }: { readonly state: string }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div ref={content} className={account || share ? "[&>main]:pt-20" : undefined}>
+      <div ref={content}>
         {home ? <Home preview showLauncher={state === "launcher"} /> : account ? <Auth /> : share ?
           <Share /> :
           page ?
@@ -85,7 +85,8 @@ export default function Preview({ state }: { readonly state: string }) {
       </div>
       <aside
         aria-label="Preview controls"
-        className="fixed top-3 right-3 z-50 flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-lg bg-popover p-2 text-xs text-fg shadow-menu"
+        className={"z-50 flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-lg border border-hairline bg-popover/95 p-1 text-xs text-fg shadow-card " +
+          (account || share ? "relative ml-auto mr-3 -mt-14 mb-3 w-fit" : "fixed top-3 right-3")}
       >
         <button
           type="button"

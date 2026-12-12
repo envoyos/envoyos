@@ -16,17 +16,17 @@ import { ThemeSwitch } from "./theme.tsx"
  * @category components
  * @since 0.0.1
  */
-export function AccessPanel({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+export function AccessPanel({ title, children }: { readonly title?: string; readonly children: ReactNode }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-sidebar px-4 py-10 text-fg">
-      <div className="access-panel grid w-full min-w-0 max-w-md gap-4 rounded-xl bg-bg p-5 text-sm leading-6 shadow-card sm:p-8">
-        <header className="mb-2 grid gap-5">
-          <div className="flex items-center justify-between">
-            <DropMark size={28} />
-            <ThemeSwitch className="w-28" />
-          </div>
-          <h1 className="font-display text-2xl font-medium tracking-tight">{title}</h1>
-        </header>
+    <main className="access-shell">
+      <header>
+        <span>
+          <DropMark size={24} />EnvoyOS
+        </span>
+        <ThemeSwitch className="w-28" />
+      </header>
+      <div className="access-panel">
+        {title && <h1>{title}</h1>}
         {children}
       </div>
     </main>

@@ -123,6 +123,12 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await page.locator("#pairing").fill(pair.code)
   await page.locator("#inspect").click()
   await expect(page.locator("#request")).toContainText(id)
+  await page.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(page.locator("#pairing")).toBeFocused()
+  await expect(page.locator("#approve")).toBeHidden()
+
+  await page.locator("#pairing").fill(pair.code)
+  await page.locator("#inspect").click()
   await page.locator("#approve").click()
   await expect(page.locator("#status")).toHaveText("Device approved.")
   const { token } = await command("poll", { poll: pair.poll })

@@ -8,6 +8,7 @@ import { invitation, post } from "@envoyos/protocol/Consent"
 import { Effect, Schema } from "effect"
 
 import { mount } from "./Mount.tsx"
+import { renderPairingReview } from "./PairingReview.ts"
 
 mount()
 
@@ -43,6 +44,14 @@ function clear() {
   details.textContent = ""
   approve.hidden = true
   approve.onclick = null
+}
+
+function showAccount(signedIn: boolean) {
+  document.querySelector<HTMLElement>("#account")!.hidden = !signedIn
+
+  for (const panel of document.querySelectorAll<HTMLDetailsElement>("details[open]")) {
+    panel.open = false
+  }
 }
 
 function resume() {
@@ -86,6 +95,8 @@ const access = Effect.fnUntraced(function*(mode: string) {
     ? "Recovery codes replaced."
     : "Signed in."
 
+  if (mode !== "guest") showAccount(true)
+
   if (result.codes) {
     codes.textContent = result.codes.join("\n")
     backup.hidden = false
@@ -117,19 +128,8 @@ const inspect = Effect.gen(function*() {
   clear()
 
   const request = yield* post("inspect", { code }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(requested)))
-  details.textContent = [
-    "Code: " + code,
-    "Name: " + request.label,
-    "Type: " + request.kind,
-    "Environment: " + location.host,
-    "Pair before: " + new Date(request.pairUntil).toLocaleString(),
-    ...(request.kind === "terminal"
-      ? ["Read operational logs, jobs, backup status, machines, applications and grants for 30 days."]
-      : []),
-    "Application: " + request.app,
-    "Actions: " + request.actions.join(", "),
-    "Resource: " + (request.resource ?? "All permitted resources")
-  ].join("\n")
+  renderPairingReview(details, code, location.host, request)
+
   status.textContent = "Approve only if you requested this pairing."
   approve.hidden = false
   approve.onclick = () => run(Effect.gen(function*() {
@@ -150,11 +150,18 @@ const claim = Effect.gen(function*() {
 const logout = Effect.gen(function*() {
   clear()
   yield* post("logout", {})
+  showAccount(false)
   status.textContent = "Signed out."
 })
 
 window.addEventListener("pagehide", clear)
 document.querySelector<HTMLButtonElement>("#continue")!.onclick = resume
+document.querySelector<HTMLButtonElement>("#cancel-review")!.onclick = () => {
+  clear()
+  status.textContent = ""
+  pairing.focus()
+}
+
 document.querySelector<HTMLButtonElement>("#inspect")!.onclick = () => run(inspect)
 document.querySelector<HTMLButtonElement>("#claim")!.onclick = () => run(claim)
 document.querySelector<HTMLButtonElement>("#logout")!.onclick = () => run(logout)

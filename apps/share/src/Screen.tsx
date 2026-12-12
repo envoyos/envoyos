@@ -3,6 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { ArrowUpRight, CloudUpload, Download, FileText, Link2, Link2Off, Send } from "lucide-react"
+
 import { AccessPanel } from "@envoyos/ui/access-panel"
 import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
@@ -16,40 +18,65 @@ import { Textarea } from "@envoyos/ui/textarea"
  */
 export function Screen() {
   return (
-    <AccessPanel title="Shared item">
+    <AccessPanel>
       <fieldset id="controls">
-        <legend>Access</legend>
+        <legend className="sr-only">Shared item</legend>
+        <h1 id="shared-title">Shared item</h1>
         <form id="redeem">
-          <p>
-            Invited by name? <a href="/login?app=share" target="_blank" rel="noopener noreferrer">Sign in</a>{" "}
-            and return to this tab.
-          </p>
+          <Link2 />
+          <h1>Shared with you</h1>
           <label>
-            Passphrase, if required<Input id="passphrase" type="password" autoComplete="off" maxLength={256} />
+            Passphrase <span>If required</span>
+            <Input id="passphrase" placeholder="Enter passphrase" type="password" autoComplete="off" maxLength={256} />
           </label>
           <Button type="submit" variant="primary">Open shared item</Button>
+          <p>
+            Invited by email?{" "}
+            <a href="/login?app=share" target="_blank" rel="noopener noreferrer">
+              Sign in <ArrowUpRight size={14} />
+            </a>{" "}
+            and return here.
+          </p>
         </form>
-        <pre id="preview"></pre>
         <div id="file" hidden>
-          <p id="name"></p>
+          <header>
+            <FileText size={20} />
+            <h1 id="name"></h1>
+            <a id="save" hidden>
+              <Download size={16} />Download file
+            </a>
+          </header>
           <div id="media"></div>
-          <a id="save" hidden>Download file</a>
         </div>
+        <pre id="preview"></pre>
         <form id="drop" hidden>
+          <CloudUpload />
+          <h1>Send a file</h1>
           <label>
             File to send<Input id="source" type="file" required />
           </label>
-          <Button type="submit">Send file</Button>
-          <Button type="button" id="discard" hidden>Discard unfinished upload</Button>
+          <progress id="transfer" aria-label="File upload" hidden />
+          <Button type="submit">
+            <Send />Send file
+          </Button>
+          <Button type="button" variant="ghost" id="discard" hidden>Discard unfinished upload</Button>
         </form>
-        <Button variant="secondary" id="download" hidden>Download text</Button>
+        <Button variant="secondary" id="download" hidden>
+          <Download />Download text
+        </Button>
         <form id="upload" hidden>
           <label>
-            Text to send<Textarea id="content" maxLength={4096} required />
+            Text to send<Textarea id="content" placeholder="Write a message…" maxLength={4096} required />
           </label>
-          <Button type="submit">Send text</Button>
+          <Button type="submit">
+            <Send />Send text
+          </Button>
         </form>
       </fieldset>
+      <section id="unavailable">
+        <Link2Off />
+        <h1>Link unavailable</h1>
+      </section>
       <p role="status" id="message"></p>
     </AccessPanel>
   )

@@ -3,6 +3,19 @@
  * @stability unstable
  * @since 0.0.1
  */
+import {
+  ChevronRight,
+  Fingerprint,
+  KeyRound,
+  Laptop,
+  LogOut,
+  Mail,
+  ShieldCheck,
+  ShieldOff,
+  Ticket,
+  UserPlus
+} from "lucide-react"
+
 import { AccessPanel } from "@envoyos/ui/access-panel"
 import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
@@ -15,9 +28,10 @@ import { Input } from "@envoyos/ui/input"
  */
 export function Screen() {
   return (
-    <AccessPanel title="Sign in to EnvoyOS">
+    <AccessPanel>
       <section id="invitation-proof" hidden>
-        <h2>Verify invitation</h2>
+        <Mail />
+        <h1>Verify invitation</h1>
         <Button variant="secondary" id="send-proof">Email me a code</Button>
         <label>
           Eight-digit code
@@ -26,48 +40,76 @@ export function Screen() {
         <Button variant="secondary" id="check-proof">Verify code</Button>
       </section>
       <section id="review" hidden>
-        <h2>Revoke access?</h2>
+        <ShieldOff />
+        <h1>Revoke access?</h1>
         <p id="target"></p>
         <Button id="revoke" variant="danger">Revoke access</Button>
       </section>
       <div id="passkeys">
-        <Button variant="primary" id="login" data-mode="login">Sign in</Button>
-        <details id="setup-options">
-          <summary>Set up or recover access</summary>
+        <div id="welcome">
+          <Fingerprint />
+          <h1>Sign in to EnvoyOS</h1>
+          <p>Use the passkey saved on your device.</p>
+          <Button block variant="primary" id="login" data-mode="login">Sign in</Button>
+        </div>
+        <div id="account" hidden>
+          <ShieldCheck />
+          <h1>Your account</h1>
+        </div>
+        <details name="access" id="setup-options">
+          <summary>
+            <KeyRound size={17} />Set up or recover access<ChevronRight size={15} />
+          </summary>
           <label>
             Enrollment secret, invitation or recovery code
             <Input id="secret" type="password" autoComplete="off" maxLength={512} spellCheck={false} />
           </label>
-          <Button variant="secondary" data-mode="bootstrap">Enroll owner</Button>
-          <Button variant="secondary" data-mode="guest">Accept invitation</Button>
-          <Button variant="secondary" id="claim">Use an existing guest account</Button>
-          <Button variant="secondary" data-mode="recover">Recover account</Button>
+          <Button variant="secondary" data-mode="bootstrap">
+            <UserPlus />Enroll owner
+          </Button>
+          <Button variant="secondary" data-mode="guest">
+            <Ticket />Accept invitation
+          </Button>
+          <Button variant="ghost" id="claim">Use an existing guest account</Button>
+          <Button variant="secondary" data-mode="recover">
+            <KeyRound />Recover account
+          </Button>
         </details>
-        <details id="passkeys-options">
-          <summary>Manage owner access</summary>
-          <p>Sign in again first if your last verification has expired.</p>
+        <details name="access" id="passkeys-options">
+          <summary>
+            <ShieldCheck size={17} />Manage owner access<ChevronRight size={15} />
+          </summary>
+          <Button variant="ghost" data-mode="login">
+            <Fingerprint />Verify with passkey
+          </Button>
           <Button variant="secondary" data-mode="add">Add passkey</Button>
           <Button variant="secondary" data-mode="codes">Replace recovery codes</Button>
         </details>
       </div>
-      <p id="status" role="status"></p>
       <section id="backup" hidden>
-        <h2>Save your recovery codes offline</h2>
-        <p>These appear once. Using one invalidates all remaining codes.</p>
+        <KeyRound />
+        <h1>Save your recovery codes</h1>
+        <p>Store them offline. These appear once. Using one invalidates all remaining codes.</p>
         <pre id="codes"></pre>
         <Button variant="primary" id="continue">Continue</Button>
       </section>
-      <details id="pairing-options">
-        <summary>Pair a device</summary>
+      <details name="access" id="pairing-options">
+        <summary>
+          <Laptop size={17} />Pair a device<ChevronRight size={15} />
+        </summary>
         <label>
           Pairing code
           <Input id="pairing" autoComplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" />
         </label>
         <Button variant="secondary" id="inspect">Review request</Button>
-        <pre id="request"></pre>
-        <Button variant="secondary" id="approve" hidden>Approve device</Button>
+        <dl id="request"></dl>
+        <Button variant="primary" id="approve" hidden>Approve device</Button>
+        <Button id="cancel-review" variant="ghost">Cancel</Button>
       </details>
-      <Button variant="ghost" id="logout">Sign out</Button>
+      <Button variant="ghost" id="logout">
+        <LogOut />Sign out
+      </Button>
+      <p id="status" role="status"></p>
     </AccessPanel>
   )
 }

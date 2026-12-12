@@ -1,62 +1,300 @@
 @layer components {
+  .access-shell {
+    display: grid;
+    min-height: 100dvh;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--color-bg);
+    color: var(--color-fg);
+
+    & > header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.25rem clamp(1rem, 3vw, 3rem);
+    }
+    & > header > span {
+      display: flex;
+      gap: 0.375rem;
+      align-items: center;
+      font-size: 1rem;
+      font-weight: 620;
+      letter-spacing: -0.035em;
+    }
+  }
+
   .access-panel {
-    & :is(section, fieldset, form, #passkeys) {
+    margin: auto;
+    width: min(22rem, calc(100% - 2.5rem));
+    padding: 2rem 0 max(6rem, 13dvh);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    letter-spacing: -0.01em;
+    min-width: 0;
+
+    & [hidden],
+    & :is(pre, [role="status"]):empty {
+      display: none !important;
+    }
+
+    & :is(h1, p) {
+      text-align: center;
+      text-wrap: balance;
+      overflow-wrap: anywhere;
+    }
+    & h1 {
+      font-size: 1.6rem;
+      line-height: 1.22;
+      font-weight: 560;
+      letter-spacing: -0.044em;
+    }
+    & p {
+      color: var(--color-fg-muted);
+    }
+    & [role="status"]:not(:empty) {
+      margin-top: 1.5rem;
+    }
+
+    & :is(section, form, #welcome, #account, fieldset) {
       display: grid;
       gap: 0.875rem;
       min-width: 0;
     }
-
-    & :is(label, summary, legend, h2) {
-      font-weight: 550;
+    & :is(section, form, #welcome, #account) > svg {
+      margin: 0 auto 0.625rem;
+      width: 3.875rem;
+      height: 3.875rem;
+      padding: 0.875rem;
+      stroke-width: 1.4;
+      border-radius: 1.125rem;
+      background: linear-gradient(150deg, var(--color-bg-3), var(--color-bg));
+      box-shadow:
+        inset 0 1px 1px #ffffff18,
+        0 0 0 1px var(--color-hairline),
+        0 4px 8px #0001,
+        0 15px 48px #686dcc1a;
     }
-
-    & label {
-      display: grid;
-      gap: 0.5rem;
+    & :is(#welcome, #account) {
+      padding-bottom: 1.75rem;
+      border-bottom: 1px solid var(--color-hairline);
+      margin-bottom: 0.5rem;
     }
-
+    & #welcome p {
+      margin-top: -0.5rem;
+    }
+    & #login,
+    & #redeem label {
+      margin-top: 0.875rem;
+    }
+    & :is(#passkeys, #pairing-options) {
+      min-width: 0;
+    }
+    &:has(#account:not([hidden])) #welcome,
+    &:not(:has(#account:not([hidden]), #passkeys-options[open])) #logout,
+    &:has(:is(#backup, #invitation-proof):not([hidden])) :is(#passkeys, #pairing-options, #logout),
+    &:has(#review:not([hidden])) :is(details, #account, #logout, #welcome h1, #welcome p, #welcome svg) {
+      display: none !important;
+    }
+    &:has(details[open]) :is(#welcome, #account) {
+      display: none;
+    }
+    & #logout {
+      width: 100%;
+      margin-top: 1rem;
+      color: var(--color-fg-muted);
+    }
+    & summary {
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      gap: 0.75rem;
+      font-weight: 500;
+      min-height: 2.875rem;
+      padding: 0 0.75rem;
+      margin-inline: -0.75rem;
+      list-style: none;
+      border-radius: 0.5rem;
+    }
+    & summary::-webkit-details-marker {
+      display: none;
+    }
+    & summary svg {
+      color: var(--color-fg-muted);
+    }
+    & summary svg:last-child {
+      margin-left: auto;
+    }
+    & summary:hover {
+      background: var(--color-hover);
+    }
+    & details[open] summary svg:last-child {
+      transform: rotate(90deg);
+    }
+    & details[open] {
+      padding-bottom: 1.25rem;
+    }
     & details[open] > :not(summary) {
       width: 100%;
-      margin-top: 0.75rem;
+      margin-top: 0.625rem;
     }
-
-    & summary {
-      padding-block: 0.65rem;
-      cursor: pointer;
+    & details p {
+      text-align: left;
     }
-
+    & label {
+      display: block;
+      font-weight: 510;
+      font-size: 0.8125rem;
+    }
+    & label > span {
+      float: right;
+      font-weight: 400;
+      color: var(--color-fg-muted);
+    }
+    & label :is(input, textarea) {
+      margin-top: 0.5rem;
+      font-weight: 400;
+    }
+    & #request:not(:empty) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.625rem 1rem;
+      padding: 1rem;
+      font-size: 0.8125rem;
+      border-radius: var(--radius-md);
+      background: var(--color-bg-2);
+      border: 1px solid var(--color-hairline);
+      overflow-wrap: anywhere;
+    }
+    & #request dt {
+      color: var(--color-fg-muted);
+    }
+    & #request dd:first-of-type {
+      font-family: monospace;
+      letter-spacing: 0.04em;
+    }
+    & #request:empty ~ #cancel-review {
+      display: none !important;
+    }
+    & #pairing-options:has(#request:not(:empty)) :is(label, #inspect) {
+      display: none !important;
+    }
+    & #pairing,
+    & #proof {
+      font-family: monospace;
+      letter-spacing: 0.075em;
+    }
     & :is(summary, a):focus-visible {
       outline: 2px solid var(--color-accent);
       outline-offset: 3px;
     }
-
     & a {
-      color: var(--color-accent);
+      color: var(--color-fg);
+      font-weight: 530;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.15rem;
+      vertical-align: bottom;
+    }
+    & a:hover {
       text-decoration: underline;
     }
-
-    & :is(pre, p) {
+    & pre:not(:empty) {
+      padding: 1rem;
+      background: var(--color-bg-2);
+      border: 1px solid var(--color-hairline);
+      border-radius: var(--radius-md);
+      font-size: 0.8125rem;
+      line-height: 1.8;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
-
-    & pre:not(:empty) {
-      padding: 0.875rem;
-      background: var(--color-field);
-      border-radius: var(--radius-md);
+    & #controls:not([hidden]) ~ #unavailable {
+      display: none;
     }
-
+    & #controls:has(#redeem:not([hidden]), #file:not([hidden]), #drop:not([hidden])) #shared-title {
+      display: none;
+    }
+    & #shared-title {
+      margin-bottom: 1rem;
+    }
+    & #redeem p {
+      font-size: 0.8125rem;
+      margin-top: 0.6rem;
+    }
+    & #codes {
+      text-align: center;
+      user-select: all;
+    }
+    &:has(#file:not([hidden]), #preview:not(:empty), #controls ul) {
+      width: min(50rem, calc(100% - 2.5rem));
+    }
+    & #file header {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    & #name {
+      font-size: 1rem;
+      font-weight: 530;
+      letter-spacing: -0.02em;
+      text-align: left;
+    }
+    & #save {
+      gap: 0.5rem;
+      margin-left: auto;
+      font-size: 0.8125rem;
+      background: var(--color-bg-3);
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.5rem;
+    }
     & :is(video, img, audio) {
       max-width: 100%;
-      margin-block: 1rem;
+      max-height: 65dvh;
+      margin: 2rem auto;
     }
-
-    & [role="status"] {
-      color: var(--color-fg-muted);
+    & #preview:not(:empty) {
+      min-height: 32dvh;
+      padding: clamp(1rem, 4vw, 3rem);
+      font: inherit;
+      line-height: 1.8;
     }
-
-    & :is(pre, [role="status"]):empty {
-      display: none;
+    & #media:not(:empty) {
+      text-align: center;
+      margin-top: 1.25rem;
+    }
+    & #controls li {
+      padding: 0.875rem;
+      border-bottom: 1px solid var(--color-hairline);
+      overflow-wrap: anywhere;
+    }
+    & #source {
+      height: auto;
+      padding: 1.75rem 1rem;
+      cursor: pointer;
+      border: 1px dashed var(--color-border-strong);
+      background: var(--color-bg-2);
+      font-size: 0.8125rem;
+    }
+    & #source::file-selector-button {
+      margin-right: 0.5rem;
+      cursor: pointer;
+      font-weight: 580;
+    }
+    & progress {
+      width: 100%;
+      height: 0.5rem;
+      appearance: none;
+      border-radius: 1rem;
+      overflow: hidden;
+      background: var(--color-field);
+      accent-color: var(--color-accent);
+    }
+    & progress::-webkit-progress-bar {
+      background: var(--color-field);
+    }
+    & progress::-webkit-progress-value {
+      background: var(--color-accent);
     }
   }
 }

@@ -147,11 +147,15 @@ const main = Effect.gen(function*() {
       const form = document.querySelector<HTMLFormElement>("#drop")!
       const source = document.querySelector<HTMLInputElement>("#source")!
       const discard = document.querySelector<HTMLButtonElement>("#discard")!
+      const transfer = document.querySelector<HTMLProgressElement>("#transfer")!
       const options: UploadOptions = {
         base: location.origin + "/storage",
         authorization: { share: session },
         slot: dropId,
         onProgress: ({ phase, transferred, verified }) => {
+          transfer.hidden = false
+          transfer.value = transferred
+
           message.textContent = phase === "hashing"
             ? "Checking file…"
             : transferred + " bytes sent, " + verified + " verified."
@@ -173,14 +177,18 @@ const main = Effect.gen(function*() {
         const selected = source.files?.[0]
         if (!selected) return
 
+        transfer.max = Math.max(1, selected.size)
+
         submit(
           sendFile(selected, options).pipe(Effect.match({
             onSuccess: () => {
+              transfer.hidden = true
               discard.hidden = true
               source.value = ""
               message.textContent = "File sent."
             },
             onFailure: (error) => {
+              transfer.hidden = true
               discard.hidden = false
               message.textContent = error.reason === "mismatch"
                 ? "Select the original file to resume."

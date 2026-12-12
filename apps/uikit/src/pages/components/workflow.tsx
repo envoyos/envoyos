@@ -15,6 +15,7 @@ import {
   DialogTrigger
 } from "@envoyos/ui/dialog"
 import { Effect } from "effect"
+import { Archive, CheckCircle2, CircleAlert, Copy, Workflow as WorkflowIcon } from "lucide-react"
 import { useState } from "react"
 
 import type { PageMeta } from "../../registry.ts"
@@ -48,35 +49,59 @@ export default function Workflow() {
     )
 
   return (
-    <section className="grid min-w-0 gap-5">
-      <label className="flex items-center gap-3 text-sm">
-        Example state
-        <select
-          className="rounded-sm bg-field p-2 focus-ring"
-          value={state}
-          onChange={(event) => setState(event.currentTarget.value as keyof typeof states)}
-        >
-          {Object.keys(states).map((name) => <option key={name}>{name}</option>)}
-        </select>
-      </label>
-      <div className="grid min-w-0 gap-4 rounded-xl bg-bg-2 p-5 shadow-card">
-        <h2 className="text-lg font-medium">Archive report</h2>
-        <p role="status">
-          <strong>{state}</strong> · {states[state]}
-        </p>
+    <section className="min-w-0 overflow-hidden rounded-xl border border-hairline bg-bg shadow-card">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-bg-2 px-5 py-3 text-sm">
+        <span className="flex items-center gap-2 font-medium">
+          <WorkflowIcon size={16} /> Workflows <span className="text-fg-subtle">/</span> Archive
+        </span>
+        <label className="flex items-center gap-3 text-sm">
+          <span className="sr-only">Example state</span>
+          <select
+            className="rounded-sm bg-field p-2 focus-ring"
+            value={state}
+            onChange={(event) => setState(event.currentTarget.value as keyof typeof states)}
+          >
+            {Object.keys(states).map((name) => <option key={name}>{name}</option>)}
+          </select>
+        </label>
+      </header>
+      <div className="grid min-w-0 gap-5 p-5 sm:p-8">
+        <h2 className="flex items-center gap-3 text-xl font-medium tracking-tight">
+          <Archive size={20} />Archive report
+        </h2>
+        <div role="status" className="flex items-start gap-3 rounded-md bg-bg-2 p-4 text-sm">
+          {state === "Failed"
+            ? <CircleAlert className="mt-0.5 shrink-0 text-danger-fg" size={17} />
+            : state === "Queued"
+            ? <CheckCircle2 size={17} />
+            : null}
+          <div>
+            <strong className="font-medium">{state}</strong>
+            <p className="mt-1 text-fg-muted">{states[state]}</p>
+          </div>
+        </div>
         {state !== "Denied" && state !== "Loading" && state !== "Empty" && (
           <>
-            <time dateTime="2026-12-12T09:18:22Z" className="text-sm text-fg-muted tabular-nums">
-              12 Dec 2026 · 09:18:22 UTC
-            </time>
-            <code className="text-sm wrap-anywhere select-all">{runId}</code>
-            <div className="flex flex-wrap gap-2">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 text-sm">
+              <dt className="text-fg-subtle">Started</dt>
+              <dd>
+                <time dateTime="2026-12-12T09:18:22Z" className="text-sm text-fg-muted tabular-nums">
+                  12 Dec 2026 · 09:18:22 UTC
+                </time>
+              </dd>
+              <dt className="text-fg-subtle">Run ID</dt>
+              <dd>
+                <code className="text-xs wrap-anywhere select-all">{runId}</code>
+              </dd>
+            </dl>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-hairline pt-5">
               <Button
                 variant="secondary"
                 onClick={() => {
                   copyId()
                 }}
               >
+                <Copy />
                 {copy}
               </Button>
               {state === "Failed" && (

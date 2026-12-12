@@ -17,8 +17,20 @@ it.effect("exposes only enabled fixtures in the live routes and reference", () =
 
   const reference = yield* client.get("/openapi.json", { headers })
   const spec = yield* reference.text
+  assert.include(spec, "\"/system/recovery/status\"")
   assert.include(spec, "\"/alpha/example\"")
   assert.notInclude(spec, "\"/beta/example\"")
+}))
+
+it.effect("restricts the isolated enrollment server to the owner ceremony", () => Effect.gen(function*() {
+  const client = yield* http("", undefined, "recovery")
+  const auth = { host: "auth." + domain }
+
+  assert.strictEqual((yield* client.get("/health/ready", { headers })).status, 200)
+  assert.strictEqual((yield* client.get("/", { headers: auth })).status, 200)
+  assert.strictEqual((yield* client.get("/alpha/example", { headers })).status, 404)
+  assert.strictEqual((yield* client.get("/", { headers: { host: "share." + domain } })).status, 404)
+  assert.strictEqual((yield* client.post("/identity/pair", { headers: auth })).status, 404)
 }))
 
 it.effect("denies owner discovery even if a caller presents an arbitrary credential", () => Effect.gen(function*() {

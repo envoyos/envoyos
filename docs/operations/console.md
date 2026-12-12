@@ -73,3 +73,7 @@ pnpm incidents resolve <id>
 The retention command shows bundled defaults or directs you to Axiom's dataset settings. Confirm the deployed limits before relying on them. Follow mode polls every five seconds and can miss bursts above 100 records. Stop it with Ctrl+C.
 
 Use `telemetryClient(baseUrl, csrf)` for typed browser requests. For an indented [waterfall](tracing.md), run `pnpm traces inspect <trace-id> --tree`. JSON remains the default for scripts.
+
+## Inspect recovery evidence
+
+Use `recoveryClient(baseUrl, csrf)` for the owner-only [recovery endpoints](recovery.md#run-and-monitor-backups). Time fields on checkpoint records use Unix milliseconds. A negative measurement means unknown. Use the latest successful drill and the latest attempt together. Restore, release and credential review require an offline operator.

@@ -10,6 +10,7 @@ import { forApplication, integrations } from "@envoyos/api/Integrations"
 import { applicationAI, intelligence } from "@envoyos/api/Intelligence"
 import { mcp } from "@envoyos/api/Mcp"
 import { pushGroup } from "@envoyos/api/Notifications"
+import { recovery } from "@envoyos/api/Recovery"
 import { telemetry } from "@envoyos/api/Telemetry"
 import { workspaceGroup } from "@envoyos/api/Workspace"
 import * as Effect from "effect/Effect"
@@ -141,3 +142,16 @@ export const telemetryClient = (baseUrl: string | URL, csrf: string) =>
     baseUrl,
     transformClient: authenticated(csrf)
   }).pipe(Effect.map(({ telemetry }) => telemetry))
+
+/**
+ * Read protected recovery evidence using an enrolled system owner session.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const recoveryClient = (baseUrl: string | URL, csrf: string) =>
+  HttpApiClient.make(HttpApi.make("envoyos").add(recovery), {
+    baseUrl,
+    transformClient: authenticated(csrf)
+  }).pipe(Effect.map(({ recovery }) => recovery))

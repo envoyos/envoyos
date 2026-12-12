@@ -19,6 +19,7 @@ import { applicationIntegrations, integrationRoutes } from "../modules/integrati
 import { live } from "../modules/live/Http.ts"
 import { mcpRoutes } from "../modules/mcp/Http.ts"
 import { notifications, pushRegistration } from "../modules/notifications/Http.ts"
+import { recoveryRoutes } from "../modules/recovery/Http.ts"
 import { library, transfers } from "../modules/storage/http.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
 import { browserTelemetry } from "../modules/telemetry/Browser.ts"
@@ -42,6 +43,7 @@ export const apiRoutes = (config: ServerConfig) => {
   const modules = [
     ...fixtureRoutes(apps, revision),
     telemetryRoutes(ids),
+    recoveryRoutes(ids),
     ...ids.map((app) => browserTelemetry(ids, app, revision)),
     agentRoutes(ids),
     ...ids.map((app) => applicationAgents(ids, app)),

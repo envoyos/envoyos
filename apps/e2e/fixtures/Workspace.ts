@@ -68,6 +68,15 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   expect(await (await request.get(applications)).json()).toMatchObject({ panel: "applications" })
   expect((await request.get(incidents)).status()).toBe(200)
 
+  const checkpoints = system + "/recovery/points"
+
+  expect((await guest.request.get(checkpoints)).status()).toBe(401)
+  expect(await (await request.get(checkpoints)).json()).toEqual([])
+  expect(await (await request.get(system + "/recovery/status")).json()).toMatchObject({
+    backup_age_seconds: -1,
+    backup_archive_healthy: 0
+  })
+
   await workflowJourney(page, guest, csrf, admin)
 
   await intelligenceJourney(page, guest, headers, admin)

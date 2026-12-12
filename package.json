@@ -37,6 +37,8 @@
     "db:rehearse": "node --conditions=envoyos-source scripts/bin.ts rehearse-upgrade",
     "worker": "node --conditions=envoyos-source apps/worker/src/Main.ts",
     "events": "node --conditions=envoyos-source apps/server/src/Operator.ts events",
+    "backup": "node --conditions=envoyos-source apps/server/src/RecoveryOperator.ts backup",
+    "recovery": "node --conditions=envoyos-source apps/server/src/RecoveryOperator.ts recovery",
     "telemetry": "node --conditions=envoyos-source apps/server/src/Operator.ts telemetry",
     "logs": "node --conditions=envoyos-source apps/server/src/Operator.ts logs",
     "traces": "node --conditions=envoyos-source apps/server/src/Operator.ts traces",

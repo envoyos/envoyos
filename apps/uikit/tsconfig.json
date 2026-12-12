@@ -13,7 +13,12 @@
     "skipLibCheck": true,
     "types": [
       "vite/client"
-    ]
+    ],
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noUncheckedIndexedAccess": true,
+    "allowImportingTsExtensions": true
   },
   "references": [
     {

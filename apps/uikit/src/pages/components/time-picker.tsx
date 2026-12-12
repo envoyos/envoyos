@@ -1,0 +1,98 @@
+import { useCallback, useState } from "react"
+
+import { TimePicker, twelveHour } from "@envoyos/ui/time-picker"
+import { ClockIcon } from "lucide-react"
+
+import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
+import type { PageMeta } from "../../registry.ts"
+
+export const meta: PageMeta = {
+  title: "Time picker",
+  group: "Forms",
+  order: 19,
+  lead: "Pick a time of day on a 12-hour clock, every quarter hour.",
+  uses: ["@ui-sdk/react/select"]
+}
+
+// Office hours, as an example of times that can't be chosen: before 9:00 AM and from 6:00 PM.
+const outsideHours = (minutes: number) => minutes < 9 * 60 || minutes >= 18 * 60
+
+function Readout({ children }: { readonly children: string }) {
+  return (
+    <p className="flex items-center gap-2 text-sm text-fg-muted">
+      <ClockIcon aria-hidden="true" className="size-4 text-icon" />
+      <span className="tabular-nums">{children}</span>
+    </p>
+  )
+}
+
+function Reminder() {
+  const [time, setTime] = useState<number | null>(21 * 60 + 30)
+  const change = useCallback((minutes: number) => setTime(minutes), [])
+  return (
+    <div className="flex w-56 flex-col items-center gap-4">
+      <TimePicker value={time} onValueChange={change} aria-label="Reminder time" className="w-full" />
+      <Readout>{time === null ? "No time yet" : `Reminder at ${twelveHour(time)}`}</Readout>
+    </div>
+  )
+}
+
+function OfficeHours() {
+  const [time, setTime] = useState<number | null>(null)
+  const change = useCallback((minutes: number) => setTime(minutes), [])
+  return (
+    <div className="flex w-56 flex-col items-center gap-4">
+      <TimePicker
+        value={time}
+        onValueChange={change}
+        isDisabled={outsideHours}
+        placeholder="Pick a time"
+        aria-label="Call time"
+        className="w-full"
+      />
+      <Readout>{time === null ? "9:00 AM to 6:00 PM" : `Call at ${twelveHour(time)}`}</Readout>
+    </div>
+  )
+}
+
+const PROPS = [
+  { name: "value", type: "number | null", description: "Minutes after midnight; null before one is chosen." },
+  { name: "onValueChange", type: "(minutes) => void", description: "Runs with the minutes after midnight chosen." },
+  { name: "step", type: "number", default: "15", description: "Minutes between the times offered." },
+  {
+    name: "isDisabled",
+    type: "(minutes) => boolean",
+    description: "Times that can't be chosen. They stay in the list, dimmed, so the day keeps its shape."
+  },
+  { name: "placeholder", type: "string", default: "\"Time\"", description: "Shown before a time is chosen." },
+  { name: "size", type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "The field's height." }
+] as const
+
+export default function TimePickerPage() {
+  return (
+    <>
+      <Section title="A time">
+        <Preview height="lg" code={`<TimePicker value={minutes} onValueChange={setMinutes} />`}>
+          <Reminder />
+        </Preview>
+      </Section>
+
+      <Section title="Times that can't be chosen">
+        <Preview
+          height="lg"
+          code={`<TimePicker value={minutes} onValueChange={setMinutes} isDisabled={(m) => m < 540 || m >= 1080} />`}
+        >
+          <OfficeHours />
+        </Preview>
+        <Note>
+          The schedule dialog dims the times already past and, for a reply, those after it expires. A popover on
+          desktop, a sheet on small touch screens.
+        </Note>
+      </Section>
+
+      <Section title="Props">
+        <PropsTable rows={PROPS} />
+      </Section>
+    </>
+  )
+}

@@ -1,0 +1,86 @@
+.dark {
+  color-scheme: dark;
+
+  --color-ink: #f2f2f4;
+  --color-ink-hover: #dedee3;
+  --color-on-ink: #111216;
+  --color-fg: #ededef;
+  --color-fg-muted: #b0b0b6;
+  --color-fg-subtle: #9999a2;
+  --color-fg-faint: #565862;
+  --color-icon: #98989f;
+  --color-icon-strong: #e8e9ed;
+
+  --color-sidebar: #080809;
+  --color-bg: #0e0e10;
+  --color-bg-2: #151517;
+  /* Controls sit one step above the raised surface so secondary buttons read on cards and in menus. */
+  --color-bg-3: #232326;
+  --color-bg-3-hover: #2e2e32;
+  --color-field: #19191c;
+  --color-field-2: #2a2a2e;
+  --color-hairline: #242427;
+
+  --color-divider: #202023;
+  --color-border: #2d2d31;
+  --color-border-strong: #424247;
+  --color-overlay: #141416;
+  --color-scrim: rgb(0 0 0 / 0.56);
+  --color-popover: #1b1b1e;
+  --color-tooltip: #29292d;
+  --color-tooltip-fg: #f2f2f4;
+  --color-hover: rgb(255 255 255 / 0.06);
+  --color-pressed: rgb(255 255 255 / 0.1);
+
+  --color-beige: #18191d;
+  --color-pill: #1e1e21;
+  --color-pill-hover: #28282c;
+  --color-outline: #737684;
+
+  --color-accent-50: #191b2b;
+  --color-accent-100: #212137;
+  --color-accent-200: #30345c;
+  --color-accent-300: #434b93;
+  --color-accent-400: #6972da;
+  --color-accent: #9ba4ff;
+  --color-accent-600: #b1b8ff;
+  --color-accent-700: #c6cbff;
+  --color-accent-800: #dee0ff;
+  --color-accent-fg: #10111a;
+  --color-accent-solid: #5962ce;
+  --color-accent-solid-hover: #4f58be;
+
+  --color-valid: #32d15f;
+  --color-valid-fg: #c2e4c3;
+  --color-valid-tint: rgb(50 209 95 / 0.15);
+  --color-valid-solid: #1a8f3f;
+  --color-warning: #ff9f0a;
+  --color-warning-fg: #ffdca8;
+  --color-warning-tint: rgb(255 159 10 / 0.15);
+  --color-warning-solid: #b86200;
+  --color-danger: #ff453a;
+  --color-danger-fg: #fbb4af;
+  --color-danger-tint: rgb(255 69 58 / 0.15);
+  --color-danger-solid: #d63a30;
+  --color-info: #409cff;
+  --color-info-fg: #a9e2fb;
+  --color-info-tint: rgb(64 156 255 / 0.15);
+  --color-info-solid: #1f78dd;
+  --color-x-link: #1d9bf0;
+  --color-chart-1: #9099ff;
+  --color-chart-2: #d95926;
+  --color-chart-3: #56c4b2;
+
+  --elevation-hairline: 0 0 0 1px var(--color-border);
+  --elevation-card: 0 0 0 1px var(--color-hairline), 0 2px 5px rgb(0 0 0 / 0.16);
+  --elevation-raised: 0 0 0 1px var(--color-border), 0 4px 14px rgb(0 0 0 / 0.26);
+  --elevation-popover: var(--elevation-menu);
+  --elevation-overlay: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px var(--color-border), 0 24px 64px rgb(0 0 0 / 0.56);
+  --elevation-menu: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 0 0 1px #333337, 0 3px 6px rgb(0 0 0 / 0.28), 0 14px 36px rgb(0 0 0 / 0.46);
+  --elevation-knob: 0 1px 2px rgb(0 0 0 / 0.45), 0 0 0 0.5px rgb(0 0 0 / 0.3);
+}
+
+.dark ::selection {
+  color: var(--color-on-ink);
+  background: rgb(239 243 244 / 0.85);
+}

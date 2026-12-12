@@ -10,7 +10,7 @@ import { createRoot } from "react-dom/client"
 
 import { usePreference } from "@envoyos/react/Access"
 import { Launcher } from "@envoyos/ui/Launcher"
-import "@envoyos/ui/styles.css"
+import "@envoyos/ui/system.css"
 import "./home.css"
 import { Lake } from "./Lake.tsx"
 

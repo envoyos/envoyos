@@ -56,7 +56,7 @@ export function project(id: string, mode: "system" | "independent" | "headless")
 import { session } from "@envoyos/react/Runtime"
 import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
-import "${mode === "independent" ? "./styles.css" : "@envoyos/ui/styles.css"}"
+import "${mode === "independent" ? "./styles.css" : "@envoyos/ui/system.css"}"
 
 const root = createRoot(document.getElementById("root")!)
 const api = new URL("/${id}", location.origin)

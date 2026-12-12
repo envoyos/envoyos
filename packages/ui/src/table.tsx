@@ -1,0 +1,246 @@
+import type { ComponentProps, ReactNode } from "react"
+
+import { ArrowUpIcon, ChevronRightIcon } from "lucide-react"
+
+import { cn } from "./lib/cn.ts"
+
+/*
+ * Lists and tables sit on the card surface: white with a ring in light, one step above the page with a
+ * white ring in dark (Aave). `--surface` names that colour for children that ring themselves in it,
+ * like a stacked avatar.
+ */
+const surface = "bg-bg shadow-card [--surface:var(--color-bg)] dark:bg-bg-2 dark:[--surface:var(--color-bg-2)]"
+
+/** An outer focus ring would be clipped by the rounded card, so rows draw theirs inside. */
+const insetFocus = "focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]"
+
+/** Family's inset grouped list: a heading, then one card of 56px rows. */
+export function GroupedList({
+  title,
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<"section">, "title"> & { readonly title?: ReactNode }) {
+  return (
+    <section {...props} className={cn("flex flex-col gap-3", className)}>
+      {title ? <h3 className="px-1 text-base leading-5 font-medium text-fg">{title}</h3> : null}
+      <ul className={cn("m-0 list-none overflow-hidden rounded-xl p-0", surface)}>{children}</ul>
+    </section>
+  )
+}
+
+export type GroupedListRowProps = Omit<ComponentProps<"li">, "title"> & {
+  readonly title: ReactNode
+  readonly media?: ReactNode
+  readonly value?: ReactNode
+  readonly trailing?: ReactNode
+  /** Renders the row as a button with a chevron. */
+  readonly onPress?: () => void
+}
+
+export function GroupedListRow({
+  title,
+  media,
+  value,
+  trailing,
+  onPress,
+  className,
+  ...props
+}: GroupedListRowProps) {
+  const inner = (
+    <>
+      {media ? <span className="flex shrink-0 items-center">{media}</span> : null}
+      <span className="min-w-0 flex-1 truncate font-medium text-fg">{title}</span>
+      {value ? <span className="max-w-[50%] shrink-0 truncate text-[15px] text-fg-muted tabular">{value}</span> : null}
+      {trailing}
+      {onPress ?
+        <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-icon" strokeWidth={2} /> :
+        null}
+    </>
+  )
+  const row = "flex h-14 w-full items-center gap-3 px-4 text-left"
+  return (
+    <li {...props} className={cn("[&+&]:shadow-[inset_0_1px_0_var(--color-hairline)]", className)}>
+      {onPress ?
+        (
+          <button
+            type="button"
+            onClick={onPress}
+            className={cn(
+              row,
+              "outline-none transition-colors duration-100 hover:bg-hover active:bg-pressed",
+              insetFocus
+            )}
+          >
+            {inner}
+          </button>
+        ) :
+        <div className={row}>{inner}</div>}
+    </li>
+  )
+}
+
+export type TableLayout = "scroll" | "stack"
+
+export type TableProps = ComponentProps<"table"> & {
+  /**
+   * What a narrow container does: `scroll` keeps the columns and scrolls sideways; `stack` turns each
+   * row into a block of label and value lines under 512px (Aave's mobile markets). Give each cell a
+   * `label` for its line.
+   */
+  readonly layout?: TableLayout
+  /** Classes for the scrolling card around the table, like `max-h-96` for a header that sticks. */
+  readonly containerClassName?: string
+}
+
+/*
+ * Container queries, so a table in a narrow column stacks too. The selectors reach into the table from
+ * the container, which beats the cells' own utilities without `!important`.
+ */
+const STACK = cn(
+  "@max-lg/table:[&_table]:block @max-lg/table:[&_tbody]:block @max-lg/table:[&_thead]:sr-only",
+  "@max-lg/table:[&_tbody>tr]:flex @max-lg/table:[&_tbody>tr]:flex-col @max-lg/table:[&_tbody>tr]:py-2.5",
+  "@max-lg/table:[&_tbody>tr+tr]:shadow-[inset_0_1px_0_var(--color-hairline)]",
+  "@max-lg/table:[&_td]:flex @max-lg/table:[&_td]:h-auto @max-lg/table:[&_td]:min-h-8 @max-lg/table:[&_td]:items-center @max-lg/table:[&_td]:justify-between @max-lg/table:[&_td]:gap-4 @max-lg/table:[&_td]:border-0 @max-lg/table:[&_td]:py-1 @max-lg/table:[&_td]:text-right",
+  "@max-lg/table:[&_td]:before:text-[13px] @max-lg/table:[&_td]:before:font-normal @max-lg/table:[&_td]:before:text-fg-subtle @max-lg/table:[&_td]:before:content-[attr(data-label)]",
+  "@max-lg/table:[&_td:not([data-label])]:before:hidden @max-lg/table:[&_td:not([data-label])]:justify-start @max-lg/table:[&_td:not([data-label])]:pb-1.5 @max-lg/table:[&_td:not([data-label])]:text-left"
+)
+
+export function Table({ className, layout = "scroll", containerClassName, ...props }: TableProps) {
+  return (
+    <div
+      data-layout={layout}
+      className={cn(
+        "@container/table relative w-full overflow-auto overscroll-x-contain rounded-xl",
+        surface,
+        layout === "stack" && STACK,
+        containerClassName
+      )}
+    >
+      <table
+        {...props}
+        className={cn(
+          "w-full caption-bottom border-separate border-spacing-0 text-[15px]",
+          className
+        )}
+      />
+    </div>
+  )
+}
+
+/** Sticks to the top of the card while rows scroll under it; give the card a max height to see it. */
+export function TableHeader({ className, ...props }: ComponentProps<"thead">) {
+  return (
+    <thead
+      {...props}
+      className={cn("sticky top-0 z-10 bg-bg/85 backdrop-blur-md dark:bg-bg-2/85", className)}
+    />
+  )
+}
+
+export function TableBody({ className, ...props }: ComponentProps<"tbody">) {
+  return <tbody {...props} className={cn("[&>tr:last-child>td]:border-b-0", className)} />
+}
+
+/** A body row tints on hover; `data-selected` or `aria-selected` marks it chosen. */
+export function TableRow({ className, ...props }: ComponentProps<"tr">) {
+  return (
+    <tr
+      {...props}
+      className={cn(
+        "transition-colors duration-100 in-[tbody]:hover:bg-hover",
+        "aria-selected:bg-pressed data-selected:bg-pressed data-[state=selected]:bg-pressed",
+        className
+      )}
+    />
+  )
+}
+
+export type SortDirection = "ascending" | "descending" | "none"
+
+export type TableHeadProps = ComponentProps<"th"> & {
+  /** Makes the header a sort button; the arrow rotates between directions. */
+  readonly sort?: SortDirection
+  readonly onSort?: () => void
+  /** Right-aligns the column, for numbers. */
+  readonly numeric?: boolean
+}
+
+export function TableHead({ className, sort, onSort, numeric = false, children, ...props }: TableHeadProps) {
+  return (
+    <th
+      {...props}
+      aria-sort={sort}
+      className={cn(
+        "h-11 border-b border-hairline px-4 text-left align-middle text-[11px] leading-[13px] font-semibold tracking-[0.04em] whitespace-nowrap text-fg-subtle uppercase",
+        numeric && "text-right",
+        className
+      )}
+    >
+      {onSort ?
+        (
+          <button
+            type="button"
+            onClick={onSort}
+            className={cn(
+              "group/sort -mx-1.5 inline-flex items-center gap-1 rounded-xs px-1.5 py-1 font-semibold tracking-[inherit] uppercase transition-colors hover:text-fg focus-ring data-[sort=ascending]:text-fg data-[sort=descending]:text-fg",
+              // The arrow leads in a numeric column, so the label lines up with the right-aligned numbers.
+              numeric && "flex-row-reverse"
+            )}
+            data-sort={sort ?? "none"}
+          >
+            {children}
+            <ArrowUpIcon
+              aria-hidden="true"
+              strokeWidth={2.6}
+              className="size-3 opacity-0 transition-[rotate,opacity] duration-300 ease-swift group-hover/sort:opacity-50 group-data-[sort=ascending]/sort:opacity-100 group-data-[sort=descending]/sort:rotate-180 group-data-[sort=descending]/sort:opacity-100 motion-reduce:transition-none"
+            />
+          </button>
+        ) :
+        children}
+    </th>
+  )
+}
+
+export type TableCellProps = ComponentProps<"td"> & {
+  /** Right-aligns the cell with tabular figures, for numbers. */
+  readonly numeric?: boolean
+  /** The column's name, shown beside the value when a `stack` table stacks. */
+  readonly label?: string
+}
+
+export function TableCell({ className, numeric = false, label, ...props }: TableCellProps) {
+  return (
+    <td
+      {...props}
+      data-label={label}
+      className={cn(
+        "h-14 border-b border-hairline px-4 align-middle whitespace-nowrap",
+        numeric && "text-right tabular",
+        className
+      )}
+    />
+  )
+}
+
+/** Aave's two-line number: the value over a muted line, like an amount over its dollar worth. */
+export function TableValue({
+  children,
+  detail,
+  className
+}: {
+  readonly children: ReactNode
+  readonly detail?: ReactNode
+  readonly className?: string
+}) {
+  return (
+    <span className={cn("inline-flex flex-col leading-5 tabular", className)}>
+      <span className="font-medium text-fg">{children}</span>
+      {detail ? <span className="text-[13px] leading-[18px] text-fg-muted">{detail}</span> : null}
+    </span>
+  )
+}
+
+export function TableCaption({ className, ...props }: ComponentProps<"caption">) {
+  return <caption {...props} className={cn("px-4 py-3 text-[13px] text-fg-subtle", className)} />
+}

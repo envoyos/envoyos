@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { Button, Input, Panel } from "@envoyos/ui/Controls"
-import "@envoyos/ui/styles.css"
+import "@envoyos/ui/system.css"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 

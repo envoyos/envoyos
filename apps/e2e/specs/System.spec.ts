@@ -18,30 +18,34 @@ test("launcher, motion and keyboard navigation survive refresh", async ({ page }
   await expect(page).toHaveURL(kit + "/")
 })
 
-test("catalog examples stay usable on small screens", async ({ page }) => {
+test("catalog keeps the selected theme across deep links and reloads", async ({ page }) => {
+  await page.goto(kit + "/components/button")
+  await page.getByLabel("Dark", { exact: true }).click()
+  await page.reload()
+
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(14, 14, 16)")
+  await page.getByRole("button", { name: "Show code" }).first().click()
+  await expect(page.getByRole("button", { name: "Hide code" })).toBeVisible()
+
+  await page.getByLabel("Light", { exact: true }).click()
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(255, 255, 255)")
+})
+
+test("mobile catalog search opens a page and returns focus on Escape", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 720 })
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto(kit + "/Workflow")
+  await page.goto(kit + "/components/button")
 
-  const retry = page.getByRole("button", { name: "Retry", exact: true })
-  await retry.click()
+  const open = page.getByRole("button", { name: "Open navigation" })
+  await open.click()
+  await page.getByLabel("Search pages").fill("Colors")
+  await page.getByRole("link", { name: "Colors", exact: true }).click()
+
+  await expect(page).toHaveURL(kit + "/foundations/colors")
+  await expect(page.getByText("Indigo", { exact: true })).toBeVisible()
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 360)
+
+  await open.click()
   await page.keyboard.press("Escape")
-  await expect(retry).toBeFocused()
-  await retry.click()
-  await page.getByLabel("Reason").fill("Storage restored")
-  await page.getByRole("button", { name: "Retry run" }).click()
-  await expect(page.getByText("Queued")).toBeVisible()
-
-  await page.getByLabel("Theme").selectOption("dark")
-  await page.getByRole("link", { name: "States" }).click()
-  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 360)
-
-  await page.getByRole("link", { name: "Navigation" }).click()
-  await page.getByRole("button", { name: "Newest" }).click()
-  await page.getByRole("menuitem", { name: "Oldest" }).click()
-  await expect(page.getByRole("button", { name: "Oldest" })).toBeVisible()
-
-  await page.getByRole("link", { name: "Activity" }).click()
-  await expect(page.getByRole("table")).toContainText("Thu39")
-  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 360)
+  await expect(open).toBeFocused()
 })

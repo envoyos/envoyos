@@ -1,0 +1,137 @@
+import type { ComponentProps, ReactNode } from "react"
+
+import {
+  Carousel as CarouselRoot,
+  CarouselContent as CarouselContentPrimitive,
+  CarouselIndicator,
+  CarouselIndicatorGroup,
+  CarouselItem as CarouselItemPrimitive,
+  CarouselNext as CarouselNextPrimitive,
+  CarouselPrevious as CarouselPreviousPrimitive,
+  CarouselViewport as CarouselViewportPrimitive
+} from "@ui-sdk/react/carousel"
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+
+import { cn } from "./lib/cn.ts"
+import type { WithClass, WithNode } from "./lib/display-types.ts"
+
+export function Carousel({ className, ...props }: WithClass<ComponentProps<typeof CarouselRoot>>) {
+  return <CarouselRoot {...props} className={cn("group/carousel relative flex w-full flex-col gap-4", className)} />
+}
+
+export function CarouselViewport({
+  className,
+  ...props
+}: WithClass<ComponentProps<typeof CarouselViewportPrimitive>>) {
+  return (
+    <CarouselViewportPrimitive
+      {...props}
+      className={cn(
+        "overflow-hidden rounded-2xl [scrollbar-width:none] data-dragging:cursor-grabbing",
+        className
+      )}
+    />
+  )
+}
+
+export function CarouselContent({
+  className,
+  ...props
+}: WithClass<ComponentProps<typeof CarouselContentPrimitive>>) {
+  return (
+    <CarouselContentPrimitive
+      {...props}
+      className={cn("flex gap-4 data-[orientation=vertical]:flex-col", className)}
+    />
+  )
+}
+
+/**
+ * Slides sit back to 96% and dim as they move off the current page. They follow
+ * `--carousel-item-progress` on every frame of a drag, so the depth tracks the finger instead of
+ * snapping when the page changes.
+ *
+ * The depth is drawn on an inner frame, never the slide: a scaled slide shrinks the viewport's
+ * scroll width, so the last page could never be reached and the slides would jitter against the end.
+ */
+export function CarouselItem({
+  className,
+  children,
+  ...props
+}: WithNode<ComponentProps<typeof CarouselItemPrimitive>>) {
+  return (
+    <CarouselItemPrimitive {...props} className={cn("min-w-0 shrink-0 grow-0 basis-full", className)}>
+      <div className="h-full [--away:min(1,max(var(--carousel-item-progress,0),calc(var(--carousel-item-progress,0)*-1)))] scale-[calc(1-var(--away)*0.04)] opacity-[calc(1-var(--away)*0.4)] motion-reduce:scale-100">
+        {children}
+      </div>
+    </CarouselItemPrimitive>
+  )
+}
+
+/*
+ * Arrows sit in the controls row under the slides (with the dots between them), never over the
+ * slide, so they cover no content. At either end the arrow dims in place instead of disappearing,
+ * so nothing in the row moves.
+ */
+const ARROW =
+  "relative grid size-8 shrink-0 place-items-center rounded-full bg-bg-3 text-fg outline-none transition-[opacity,scale,background-color] duration-180 ease-snappy hover:bg-bg-3-hover active:scale-[0.94] focus-ring data-disabled:pointer-events-none data-disabled:opacity-35 motion-reduce:active:scale-100 pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5"
+
+export function CarouselPrevious({
+  className,
+  ...props
+}: WithClass<ComponentProps<typeof CarouselPreviousPrimitive>>) {
+  return (
+    <CarouselPreviousPrimitive
+      {...props}
+      aria-label="Previous"
+      className={cn(ARROW, className)}
+    >
+      <ChevronLeftIcon aria-hidden="true" className="size-4" strokeWidth={2.2} />
+    </CarouselPreviousPrimitive>
+  )
+}
+
+export function CarouselNext({
+  className,
+  ...props
+}: WithClass<ComponentProps<typeof CarouselNextPrimitive>>) {
+  return (
+    <CarouselNextPrimitive {...props} aria-label="Next" className={cn(ARROW, className)}>
+      <ChevronRightIcon aria-hidden="true" className="size-4" strokeWidth={2.2} />
+    </CarouselNextPrimitive>
+  )
+}
+
+/**
+ * The row under the slides: Previous, the dots and Next, spread across the carousel's width.
+ */
+export function CarouselControls(
+  { className, children }: { readonly className?: string; readonly children?: ReactNode }
+) {
+  return <div className={cn("flex items-center justify-between gap-3", className)}>{children}</div>
+}
+
+/** Dots that stretch into a pill for the current page. */
+export function CarouselDots({
+  count,
+  className
+}: {
+  readonly count: number
+  readonly className?: string
+}) {
+  return (
+    <CarouselIndicatorGroup
+      className={cn("flex h-1.5 items-center justify-center gap-1.5", className)}
+    >
+      {Array.from({ length: count }, (_, index) => (
+        <CarouselIndicator
+          key={index}
+          page={index + 1}
+          aria-label={`Page ${index + 1}`}
+          // The 6px dot keeps a 24px hit area.
+          className="relative h-1.5 w-1.5 rounded-full bg-field-2 outline-none transition-[width,background-color] duration-300 ease-snappy before:absolute before:-inset-[9px] before:content-[''] hover:bg-icon focus-ring data-selected:w-5 data-selected:bg-ink motion-reduce:transition-none"
+        />
+      ))}
+    </CarouselIndicatorGroup>
+  )
+}

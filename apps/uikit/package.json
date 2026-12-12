@@ -3,14 +3,35 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "scripts": {
+    "dev": "vite dev --port 4000",
+    "build": "vite build --outDir dist/web"
+  },
   "dependencies": {
     "@envoyos/ui": "workspace:*",
+    "@tailwindcss/vite": "4.3.5",
+    "@tanstack/charts": "1.5.0",
+    "@tanstack/react-hotkeys": "0.35.0",
+    "@tanstack/react-pacer": "0.24.1",
     "@tanstack/react-router": "1.171.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/react": "0.1.0-beta.24",
+    "date-fns": "4.4.0",
     "effect": "catalog:",
+    "hls.js": "1.7.5",
     "lucide-react": "1.89.0",
+    "motion": "15.0.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "sugar-high": "2.7.0",
+    "tailwindcss": "4.3.5",
+    "torph": "0.2.0",
+    "usehooks-ts": "3.1.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "catalog:"
   }
 }

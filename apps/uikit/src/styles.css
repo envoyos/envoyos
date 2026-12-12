@@ -1,0 +1,42 @@
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
+@import "@envoyos/ui/styles.css";
+
+@source "../../../packages/ui/src";
+
+@layer base {
+  html {
+    scroll-padding-top: 88px;
+  }
+}
+
+/*
+ * sugar-high token colours: GitHub's Primer light and dark syntax palettes, built for contrast.
+ */
+:root {
+  --sh-keyword: #cf222e;
+  --sh-string: #0a3069;
+  --sh-class: #953800;
+  --sh-property: #0550ae;
+  --sh-entity: #116329;
+  --sh-identifier: #1f2328;
+  --sh-jsxliterals: #1f2328;
+  --sh-sign: #57606a;
+  --sh-comment: #59636e;
+}
+
+.dark {
+  --sh-keyword: #ff7b72;
+  --sh-string: #a5d6ff;
+  --sh-class: #ffa657;
+  --sh-property: #79c0ff;
+  --sh-entity: #7ee787;
+  --sh-identifier: #e6edf3;
+  --sh-jsxliterals: #e6edf3;
+  --sh-sign: #b1bac4;
+  --sh-comment: #9198a1;
+}
+
+.sh__token--comment {
+  font-style: italic;
+}

@@ -94,3 +94,11 @@ Each router owns one React runtime per principal, app and grant revision. Share 
 Set ENVOYOS_DOMAIN and ENVOYOS_HTTPS_PORT for a trusted installation. The defaults are envoyos.xyz and 443. Run `pnpm envoyos doctor`, then `pnpm envoyos login`. Review the pairing code on the auth host. The OS credential store holds the read-only token for up to 30 days.
 
 Use `apps list`, `apps inspect <id>`, `jobs list`, `machines`, `backup status` and `logs --follow` after `pnpm envoyos`. Add `--json` for scripts. Clients, invites, shares and bindings support list and revoke by ID. Confirm changes in the browser. Logout revokes the current device. Run migrations separately with the privileged operator profile.
+
+## UI catalog
+
+Run `pnpm --filter @envoyos/uikit dev` and open [the catalog](http://localhost:4000). Search by page name. The footer switches between light, dark and system appearance. The choice persists in this origin's local storage.
+
+The library started from Tide's UI kit at `62f8e3e`. Import components by entry point, such as `@envoyos/ui/button`. For Tailwind apps, follow the plugin and source setup in `apps/uikit/vite.config.ts` and `apps/uikit/src/styles.css`. Set light tokens in `packages/ui/src/styles/index.css` and dark overrides in `dark.css`. Keep the swatches in `pages/foundations/colors.tsx` in sync.
+
+Add catalog pages under `apps/uikit/src/pages/<section>/`. Each exports page metadata and a default component. Keep product fixtures inside the catalog. The product examples use sample accounts and external placeholder images. Home, auth, sharing and the app generator still use the separate `@envoyos/ui/system.css` stylesheet.

@@ -17,7 +17,14 @@ import * as Redacted from "effect/Redacted"
 
 import { MigrationError, runMigrations } from "./Runner.ts"
 
-const connection = Effect.gen(function*() {
+/**
+ * Shared connection for offline operations against the migration journal.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
+export const migratorConnection = Effect.gen(function*() {
   const file = yield* Config.option(Config.String("ENVOYOS_MIGRATOR_PASSWORD_FILE"))
   if (Option.isNone(file)) return { url: yield* Config.Redacted("ENVOYOS_DATABASE_MIGRATION_URL") }
 
@@ -38,7 +45,7 @@ export const executeMigrations = Effect.fn("Database.executeMigrations")(
   function*(mode: "migrate" | "check" | "status") {
     const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
     const client = PgClient.layer({
-      ...yield* connection,
+      ...yield* migratorConnection,
       maxConnections: 1,
       acquireTimeout: "10 seconds",
       applicationName: "envoyos_migrator",

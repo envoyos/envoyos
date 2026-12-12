@@ -68,7 +68,18 @@ const start = Effect.fnUntraced(function*(storage: boolean) {
     Layer.provide([ConfigProvider.layer(settings), NodeServices.layer])
   )
 
-  return { reports, runtime }
+  const backup = Database.layer.pipe(
+    Layer.provide([
+      ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ENVOYOS_DATABASE_POOL_MAX: "1",
+        ENVOYOS_DATABASE_URL: "postgresql://envoyos_migrator:" + env.ENVOYOS_MIGRATOR_PASSWORD + "@" + address +
+          "/envoyos"
+      })),
+      NodeServices.layer
+    ])
+  )
+
+  return { reports, runtime, backup }
 })
 
 export class Postgres extends Context.Service<Postgres, Effect.Success<ReturnType<typeof start>>>()("test/Postgres") {

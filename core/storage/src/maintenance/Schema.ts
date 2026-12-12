@@ -43,3 +43,15 @@ export const moves = storage.table("moves", {
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   retainUntil: bigint("retain_until", { mode: "number" })
 }, (r) => [index("move_blob").on(r.blobId, r.state)])
+
+/**
+ * Delay physical reclamation during an object checkpoint. A crashed copy loses its pin at expiry.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const pins = storage.table("recovery_pins", {
+  id: uuid().primaryKey(),
+  expiresAt: bigint("expires_at", { mode: "number" }).notNull()
+})

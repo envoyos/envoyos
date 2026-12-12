@@ -16,6 +16,7 @@ COPY core/events/package.json core/events/
 COPY core/integrations/package.json core/integrations/
 COPY core/ai/package.json core/ai/
 COPY core/agents/package.json core/agents/
+COPY core/recovery/package.json core/recovery/
 COPY core/telemetry/package.json core/telemetry/
 COPY core/mcp/package.json core/mcp/
 COPY core/notifications/package.json core/notifications/
@@ -42,6 +43,7 @@ COPY core/events core/events
 COPY core/integrations core/integrations
 COPY core/ai core/ai
 COPY core/agents core/agents
+COPY core/recovery core/recovery
 COPY core/telemetry core/telemetry
 COPY core/mcp core/mcp
 COPY core/notifications core/notifications
@@ -64,6 +66,7 @@ COPY --from=build /workspace/core/events/dist core/events/dist
 COPY --from=build /workspace/core/integrations/dist core/integrations/dist
 COPY --from=build /workspace/core/ai/dist core/ai/dist
 COPY --from=build /workspace/core/agents/dist core/agents/dist
+COPY --from=build /workspace/core/recovery/dist core/recovery/dist
 COPY --from=build /workspace/core/telemetry/dist core/telemetry/dist
 COPY --from=build /workspace/core/mcp/dist core/mcp/dist
 COPY --from=build /workspace/core/notifications/dist core/notifications/dist

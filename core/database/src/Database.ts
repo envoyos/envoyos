@@ -10,6 +10,7 @@ import * as PgDrizzle from "drizzle-orm/effect-postgres"
 import { Context, Effect, Layer } from "effect"
 
 import { databaseConfig } from "./DatabaseConfig.ts"
+import { migratorConnection } from "./migrations/Command.ts"
 import { idempotency } from "./schema/Idempotency.ts"
 
 const relations = defineRelations({ idempotency })
@@ -25,8 +26,19 @@ const pool = Layer.unwrap(Effect.map(databaseConfig, (config) => PgClient.layer(
 export class Database extends Context.Service<Database, PgDrizzle.EffectPgDatabase<typeof relations>>()(
   "@envoyos/database/Database"
 ) {
-  static readonly layer = Layer.effect(Database, PgDrizzle.makeWithDefaults({ relations })).pipe(
-    Layer.provideMerge(pool)
+  private static readonly drizzle = Layer.effect(Database, PgDrizzle.makeWithDefaults({ relations }))
+
+  static readonly layer = Database.drizzle.pipe(Layer.provideMerge(pool))
+
+  static readonly offline = Database.drizzle.pipe(
+    Layer.provideMerge(
+      Layer.unwrap(
+        Effect.map(
+          migratorConnection,
+          (config) => PgClient.layer({ ...config, maxConnections: 2, applicationName: "envoyos_recovery" })
+        )
+      )
+    )
   )
 }
 

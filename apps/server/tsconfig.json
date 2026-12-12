@@ -58,6 +58,9 @@
       "path": "../../core/mcp"
     },
     {
+      "path": "../../core/recovery"
+    },
+    {
       "path": "../../core/telemetry"
     }
   ],

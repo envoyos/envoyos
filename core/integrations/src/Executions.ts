@@ -16,6 +16,7 @@ import { Clock, Effect, Metric, Redacted } from "effect"
 import { context, fresh, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
 import { credential } from "./Connections.ts"
+import { LocalTools } from "./providers/envoyos/Provider.ts"
 import { execute, registered, validate } from "./providers/Operations.ts"
 import { connections, executions } from "./Schema.ts"
 
@@ -129,7 +130,7 @@ const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, r
       const credentials = yield* Credentials
       const call = yield* context(tx, principal)
 
-      yield* credentials.store(call, "approval", row.id, Redacted.make(JSON.stringify(request)))
+      yield* credentials.storeManaged(call, "approval", row.id, Redacted.make(JSON.stringify(request)))
       yield* publish(tx, { name: "integration.approval", app, id: row.id, trace: principal.trace })
     }
 
@@ -148,6 +149,17 @@ const send = Effect.fnUntraced(function*(principal: Principal, row: Receipt, req
 
   yield* Metric.update(attempts, 1)
 
+  if (operation.provider === "envoyos") {
+    const local = yield* LocalTools
+    const input = yield* validate(operation, request.input)
+
+    if (row.target !== "self" || request.cursor) return yield* reject("Invalid")
+
+    const data = yield* local({ actor: principal, app: row.app, id: row.id, operation: operation.name, input })
+
+    return { data, next: null }
+  }
+
   return yield* execute(operation, {
     token: access.token,
     origin: access.origin,
@@ -165,7 +177,12 @@ const send = Effect.fnUntraced(function*(principal: Principal, row: Receipt, req
  * @since 0.0.1
  */
 export const invoke = Effect.fn("Integrations.invoke")(
-  function*(principal: Principal, app: string, request: Invocation, source: "app" | "sync" | "owner" = "app") {
+  function*(
+    principal: Principal,
+    app: string,
+    request: Invocation,
+    source: "app" | "sync" | "owner" | "agent" | "mcp" = "app"
+  ) {
     const { row, start } = yield* reserve(principal, app, request, source)
 
     if (!start) return { receipt: row, data: null, next: null }

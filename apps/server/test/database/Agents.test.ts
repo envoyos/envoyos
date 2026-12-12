@@ -1,0 +1,313 @@
+import { assert, layer } from "@effect/vitest"
+import * as Definitions from "@envoyos/agents/Definitions"
+import * as Memory from "@envoyos/agents/library/Memory"
+import { tick as dispatch, worker } from "@envoyos/agents/Runner"
+import * as Runs from "@envoyos/agents/Runs"
+import { configure } from "@envoyos/ai/Models"
+import { Database } from "@envoyos/database/Database"
+import { publish } from "@envoyos/events/Outbox"
+import * as Bindings from "@envoyos/integrations/Bindings"
+import * as Connections from "@envoyos/integrations/Connections"
+import { decide } from "@envoyos/integrations/Executions"
+import * as OAuth from "@envoyos/integrations/providers/google/OAuth"
+import { review } from "@envoyos/integrations/Review"
+import type { definition } from "@envoyos/protocol/Agents"
+import { ConfigProvider, Effect, Layer } from "effect"
+import { TestClock } from "effect/testing"
+import { WorkflowEngine } from "effect/workflow"
+import { randomUUID } from "node:crypto"
+import { createServer } from "node:http"
+
+import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
+import { Postgres } from "../setup/Postgres.ts"
+
+// Each pass starts a new engine so only the durable checkpoint can carry work across approval.
+const tick = (apps: ReadonlyArray<string>) =>
+  dispatch(apps).pipe(
+    Effect.provide(worker(apps).pipe(Layer.provideMerge(WorkflowEngine.layerMemory)))
+  )
+
+const callback = "https://api.envoyos.localhost/integrations/google/callback"
+
+const calendar = "google.calendar.events.create"
+
+const appointment = { summary: "Planning", start: "2027-01-02T08:00:00Z", end: "2027-01-02T09:00:00Z" }
+
+const model = Effect.gen(function*() {
+  const prompts: Array<string> = []
+  const server = createServer((request, response) => {
+    const parts: Array<Buffer> = []
+
+    request.on("data", (part: Buffer) => parts.push(part))
+    request.on("end", () => {
+      const prompt = Buffer.concat(parts).toString()
+      prompts.push(prompt)
+
+      const proposal = prompt.includes(calendar) && !prompt.includes("reference")
+      const content = JSON.stringify(
+        proposal
+          ? { action: "tool", answer: "", tool: 0, arguments: JSON.stringify(appointment) }
+          : { action: "answer", answer: "Done", tool: -1, arguments: "{}" }
+      )
+
+      response.writeHead(200, { "content-type": "application/json" })
+      response.end(JSON.stringify({
+        choices: [{ message: { content } }],
+        usage: { prompt_tokens: 8, completion_tokens: 10 }
+      }))
+    })
+  })
+
+  yield* Effect.acquireRelease(
+    Effect.callback<void>((resume) => {
+      server.listen(0, "127.0.0.1", () => resume(Effect.void))
+    }),
+    () => Effect.sync(() => {
+      server.closeAllConnections()
+      server.close()
+    })
+  )
+
+  const address = server.address()
+
+  if (!address || typeof address === "string") return yield* Effect.die("Model receiver unavailable")
+
+  const settings = ConfigProvider.layerAdd(ConfigProvider.fromUnknown({
+    ENVOYOS_AI_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port
+  }))
+
+  return { prompts, settings }
+})
+
+const policy: typeof definition.Type = {
+  name: "assistant",
+  profile: "private",
+  instructions: "Prepare the report",
+  privacy: "private",
+  skills: [],
+  grants: [],
+  maxTurns: 3,
+  maxTools: 1,
+  maxCost: 50000,
+  maxTokens: 256,
+  timeout: 120000,
+  retention: 60000
+}
+
+const profile = Effect.fnUntraced(function*(owner: Parameters<typeof configure>[0]) {
+  yield* configure(owner, {
+    name: "private",
+    model: "demo",
+    provider: "ollama",
+    apps: ["alpha"],
+    aliases: [],
+    modes: ["structured"],
+    enabled: true,
+    privacy: ["private"],
+    context: 16384,
+    maxTokens: 256,
+    streaming: true,
+    pricing: { revision: 1, input: 1000000, output: 1000000 }
+  })
+})
+
+layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
+  it.effect("rechecks tool authority after approval and fences cancelled and stale runs", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    const { owner, session, services, challenges, writes } = yield* providerReceiver(callback)
+    const { settings } = yield* model
+
+    yield* Effect.gen(function*() {
+      yield* profile(owner)
+
+      const consent = yield* OAuth.start(owner, session, callback, { label: "Work", operations: [calendar] })
+      const parameters = new URL(consent.url).searchParams
+
+      challenges.set("work", parameters.get("code_challenge") ?? "")
+
+      const connection = yield* Connections.connectGoogle(
+        owner,
+        session,
+        callback,
+        parameters.get("state") ?? "",
+        "work"
+      )
+
+      yield* Connections.discoverTargets(owner, connection.id, "calendar")
+
+      const slot = yield* Bindings.assign(owner, {
+        app: "alpha",
+        connection: connection.id,
+        slot: "calendar",
+        environment: "development",
+        target: "primary",
+        kind: "calendar",
+        operations: [calendar]
+      })
+      const definition = {
+        ...policy,
+        grants: [{ binding: slot.id, revision: slot.revision, target: "primary", operation: calendar }]
+      }
+      const agent = yield* Definitions.save(owner, { app: "alpha", definition })
+
+      const approved = Effect.fnUntraced(function*() {
+        const input = { task: "Schedule", key: randomUUID(), revision: agent.revision }
+        const { id } = yield* Runs.submit(owner, "alpha", agent.id, input)
+
+        assert.strictEqual((yield* Runs.submit(owner, "alpha", agent.id, input)).id, id)
+        assert.isTrue(yield* Effect.isFailure(Runs.inspect(owner, id, "beta")))
+
+        yield* tick(owner.apps)
+        yield* tick(owner.apps)
+
+        const view = yield* Runs.inspect(owner, id)
+
+        assert.strictEqual(view.status, "waiting_approval", view.reason ?? "")
+        assert.isNotNull(view.receipt)
+
+        if (!view.receipt) return yield* Effect.die("Missing approval reference")
+
+        const action = yield* review(owner, view.receipt)
+
+        assert.deepStrictEqual(action.request.input, appointment)
+
+        yield* decide(owner, view.receipt, { action: "approve", digest: action.receipt.digest })
+
+        return id
+      })
+
+      const cancelled = yield* approved()
+
+      yield* Runs.cancel(owner, cancelled)
+      yield* tick(owner.apps)
+
+      assert.deepStrictEqual(writes, [])
+
+      const first = yield* approved()
+
+      yield* Effect.all([tick(owner.apps), tick(owner.apps)], { concurrency: 2 })
+      yield* tick(owner.apps)
+
+      assert.deepStrictEqual(writes, ["work"])
+      assert.strictEqual((yield* Runs.inspect(owner, first)).answer, "Done")
+
+      const stale = yield* approved()
+
+      yield* Definitions.revoke(owner, agent.id, agent.revision)
+      yield* tick(owner.apps)
+
+      assert.deepStrictEqual(writes, ["work"])
+      assert.strictEqual((yield* Runs.inspect(owner, stale)).status, "failed")
+      assert.isTrue(yield* Effect.isFailure(Runs.inspect(owner, first)))
+    }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
+  }))
+
+  it.effect("runs a scheduled fan-out within its parent budget and expires private results", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, services } = yield* providerReceiver(callback)
+      const { settings, prompts } = yield* model
+
+      yield* Effect.gen(function*() {
+        yield* profile(owner)
+
+        const child = yield* Definitions.save(owner, { app: "alpha", definition: policy })
+        const children = ["First", "Second"].map((task) => ({ task, agent: child.id, revision: child.revision }))
+        const parent = {
+          ...policy,
+          children,
+          name: "parent",
+          parallelism: 2,
+          automaticTask: "Summarize",
+          schedule: { kind: "once" as const, at: 1000 }
+        }
+
+        assert.isTrue(yield* Effect.isFailure(Definitions.save(owner, { app: "alpha", definition: parent })))
+
+        const root = yield* Definitions.save(owner, { app: "alpha", definition: { ...parent, maxCost: 150000 } })
+
+        yield* TestClock.adjust("1 second")
+        yield* tick(owner.apps)
+        yield* TestClock.adjust("1 second")
+        yield* tick(owner.apps)
+
+        const history = yield* Runs.history(owner)
+        const row = history.find((item) => item.agent === root.id)
+
+        assert.isDefined(row)
+        assert.lengthOf(history, 3)
+        assert.lengthOf(prompts, 3)
+        assert.include(prompts[2], "Done")
+        assert.strictEqual((yield* Runs.inspect(owner, row.id)).answer, "Done")
+
+        yield* TestClock.adjust("4 minutes")
+        yield* tick(owner.apps)
+
+        assert.isNull((yield* Runs.inspect(owner, row.id)).answer)
+        assert.lengthOf(prompts, 3)
+      }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
+    }))
+
+  it.effect("rechecks opted-in memory after an event trigger and rejects disclosure after deletion", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, services } = yield* providerReceiver(callback)
+      const { settings, prompts } = yield* model
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+
+        yield* profile(owner)
+
+        const memory = yield* Memory.save(owner, {
+          app: "alpha",
+          scope: "personal",
+          category: "preference",
+          content: "private-marker",
+          source: "owner",
+          confidence: 1,
+          inferred: false,
+          pinned: true,
+          revision: 0
+        })
+        const definition = {
+          ...policy,
+          memory: true,
+          event: "fixture.item.created",
+          automaticTask: "Describe the event"
+        }
+
+        assert.isTrue(
+          yield* Effect.isFailure(Definitions.save(owner, {
+            app: "alpha",
+            definition: { ...definition, privacy: "internal" }
+          }))
+        )
+
+        const agent = yield* Definitions.save(owner, { app: "alpha", definition })
+
+        yield* db.transaction((tx) => publish(tx, { app: "alpha", name: "fixture.item.created", id: randomUUID() }))
+        yield* tick(owner.apps)
+        yield* tick(owner.apps)
+
+        const [run] = yield* Runs.history(owner)
+
+        assert.lengthOf(prompts, 1)
+        assert.include(prompts[0], "private-marker")
+        assert.strictEqual((yield* Runs.inspect(owner, run.id)).answer, "Done")
+
+        const queued = yield* Runs.submit(owner, "alpha", agent.id, {
+          key: randomUUID(),
+          revision: agent.revision,
+          task: "Continue"
+        })
+
+        yield* Memory.change(owner, memory.id, { revision: memory.revision, action: "delete" })
+        yield* tick(owner.apps)
+
+        assert.isTrue(yield* Effect.isFailure(Runs.inspect(owner, run.id)))
+        assert.strictEqual((yield* Runs.inspect(owner, queued.id)).status, "failed")
+        assert.lengthOf(prompts, 1)
+      }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
+    }))
+})

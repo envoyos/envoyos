@@ -152,6 +152,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
     query: { state: text, code: Schema.optionalKey(text), error: Schema.optionalKey(text) },
     success: Schema.Void
   }),
+  HttpApiEndpoint.post("workspace", "/system/connections/workspace", { error, success: connection }),
   HttpApiEndpoint.post("token", "/system/connections/token", {
     error,
     payload: Integrations.tokenConnection,

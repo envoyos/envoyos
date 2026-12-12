@@ -102,6 +102,7 @@ export const integrationRoutes = (config: ServerConfig) => {
 
         return HttpServerResponse.redirect("/docs")
       })),
+      workspace: () => owner(Connections.workspace),
       token: ({ payload }) => owner((actor) => Connections.connectToken(actor, payload)),
       posthog: ({ payload }) => owner((actor) => Connections.connectToken(actor, payload)),
       label: ({ params, payload }) => owner((actor) => Connections.label(actor, params.id, payload)),

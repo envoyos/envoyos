@@ -19,7 +19,13 @@ import { adapters } from "./providers/Registry.ts"
  */
 export const providers = Object.entries(adapters).map(([id, adapter]) => ({
   id,
-  authentication: id === "google" ? "oauth2" : id === "posthog" ? "personal-api-key" : "api-token",
+  authentication: id === "envoyos"
+    ? "owner"
+    : id === "google"
+    ? "oauth2"
+    : id === "posthog"
+    ? "personal-api-key"
+    : "api-token",
   targets: adapter.kinds
 }))
 

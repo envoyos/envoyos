@@ -1,0 +1,113 @@
+/**
+ * One tool registry for agent runs and scoped MCP sessions.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { type Principal, reject } from "@envoyos/integrations/Authority"
+import * as Bindings from "@envoyos/integrations/Bindings"
+import * as Catalogue from "@envoyos/integrations/Catalogue"
+import * as Executions from "@envoyos/integrations/Executions"
+import type { grant } from "@envoyos/protocol/Agents"
+import type { invocation } from "@envoyos/protocol/Integrations"
+import { Effect } from "effect"
+
+/**
+ * A tool delegation carries no credentials.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Grant = typeof grant.Type
+
+/**
+ * Every selected operation must keep the original target and binding revision.
+ *
+ * @stability unstable
+ * @category guards
+ * @since 0.0.1
+ */
+export function covers(permitted: ReadonlyArray<Grant>, selected: ReadonlyArray<Grant>) {
+  return selected.every((item) =>
+    permitted.some((entry) =>
+      entry.binding === item.binding && entry.operation === item.operation &&
+      entry.revision === item.revision && entry.target === item.target
+    )
+  )
+}
+
+/**
+ * Rechecks every target before releasing a checkpoint or dispatching a tool.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const authorize = Effect.fnUntraced(
+  function*(tx: Transaction, principal: Principal, app: string, grants: ReadonlyArray<Grant>) {
+    if (!principal.apps.includes(app)) return yield* reject("Denied")
+
+    for (const item of grants) {
+      const { binding } = yield* Bindings.resolve(tx, principal, app, item.binding, item.revision, item.operation)
+
+      if (binding.target !== item.target) return yield* reject("Denied")
+    }
+  }
+)
+
+/**
+ * Discover only delegated tools whose underlying account and slot remain active.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fn("Tools.list")(function*(principal: Principal, app: string, grants: ReadonlyArray<Grant>) {
+  const current = yield* Bindings.list(principal, app)
+  const permitted = grants.filter((item) =>
+    current.some((slot) =>
+      slot.id === item.binding && slot.revision === item.revision && slot.target === item.target &&
+      slot.operations.includes(item.operation)
+    )
+  )
+  const catalogue = Catalogue.search("", new Set(permitted.map((item) => item.operation)))
+
+  return yield* Effect.forEach(permitted, (item) => Effect.gen(function*() {
+    const operation = catalogue.find((entry) => entry.name === item.operation)
+
+    if (!operation) return yield* reject("Missing")
+
+    const { input, output } = yield* Catalogue.describe(operation.name)
+
+    return { ...item, description: operation.description, risk: operation.risk, input, output }
+  }))
+})
+
+/**
+ * Approval and reconciliation use the same execution ledger as direct application actions.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const invoke = Effect.fn("Tools.invoke")(function*(
+  principal: Principal,
+  app: string,
+  grants: ReadonlyArray<Grant>,
+  request: typeof invocation.Type,
+  source: "mcp" | "agent" = "mcp"
+) {
+  const grant = grants.find((item) =>
+    item.binding === request.binding && item.revision === request.revision && item.operation === request.operation
+  )
+
+  if (!grant) return yield* reject("Denied")
+
+  const db = yield* Database
+
+  yield* db.transaction((tx) => authorize(tx, principal, app, [grant]))
+
+  return yield* Executions.invoke(principal, app, request, source)
+})

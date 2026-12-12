@@ -1,0 +1,185 @@
+/**
+ * Owner and application views, cancellation and the emergency stop.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database } from "@envoyos/database/Database"
+import { audit } from "@envoyos/identity/Contract"
+import { context, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm"
+import { Clock, Effect } from "effect"
+
+import { controls, definitions, type Run, runs, steps } from "./Schema.ts"
+import { active, policy, progress, read } from "./State.ts"
+
+export { submit } from "./Submission.ts"
+
+const visible = (principal: Principal, app?: string) =>
+  app ? [app].filter((id) => principal.apps.includes(id)) : principal.apps
+
+/**
+ * Return enabled agent names without exposing private instructions to apps.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fn("Agents.list")(function*(principal: Principal, app?: string) {
+  const db = yield* Database
+  const environment = yield* deployment
+  const rows = yield* db.select().from(definitions).where(and(
+    eq(definitions.owner, principal.owner),
+    eq(definitions.environment, environment),
+    eq(definitions.active, true),
+    inArray(definitions.app, visible(principal, app))
+  )).orderBy(definitions.app, definitions.id)
+
+  return rows.map((row) => ({
+    id: row.id,
+    app: row.app,
+    name: row.policy.name,
+    revision: row.revision,
+    ...app ? {} : { definition: row.policy }
+  }))
+})
+
+const summary = (row: Run) => ({
+  id: row.id,
+  app: row.app,
+  agent: row.agent,
+  revision: row.revision,
+  parent: row.parent,
+  status: row.status,
+  turn: row.turn,
+  calls: row.calls,
+  cost: row.cost,
+  budget: row.budget,
+  reason: row.reason,
+  receipt: row.receipt,
+  created: row.created,
+  updated: row.updated,
+  deadline: row.deadline,
+  expires: row.expires
+})
+
+/**
+ * Recent status includes receipt IDs for the existing approval review flow.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const history = Effect.fn("Agents.history")(function*(principal: Principal, app?: string) {
+  const db = yield* Database
+  const environment = yield* deployment
+  const rows = yield* db.select().from(runs).where(and(
+    eq(runs.owner, principal.owner),
+    eq(runs.environment, environment),
+    inArray(runs.app, visible(principal, app))
+  )).orderBy(desc(runs.created), runs.id).limit(100)
+
+  return rows.map(summary)
+})
+
+/**
+ * A completed answer is disclosed only under the original, still-valid delegation.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const inspect = Effect.fn("Agents.inspect")(function*(principal: Principal, id: string, app?: string) {
+  const db = yield* Database
+  const environment = yield* deployment
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const [row] = yield* tx.select().from(runs).where(and(
+      eq(runs.id, id),
+      eq(runs.owner, principal.owner),
+      eq(runs.environment, environment),
+      inArray(runs.app, visible(principal, app))
+    )).for("share")
+
+    if (!row) return yield* reject("Missing")
+
+    const history = yield* tx.select().from(steps).where(eq(steps.run, id)).orderBy(steps.generation)
+    let answer: string | null = null
+
+    if (row.status === "completed" && !row.parent && row.state && row.expires > (yield* Clock.currentTimeMillis)) {
+      yield* policy(tx, principal, row)
+
+      answer = (yield* read(tx, principal, row)).answer ?? null
+    }
+
+    return { ...summary(row), steps: history, answer }
+  }))
+})
+
+/**
+ * Cancel a run and its children. The lease generation fences late completions.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const cancel = Effect.fn("Agents.cancel")(function*(principal: Principal, id: string, app?: string) {
+  const db = yield* Database
+  const environment = yield* deployment
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const call = yield* context(tx, principal)
+    const changed = yield* tx.update(runs).set({
+      status: "cancelled",
+      generation: sql`${runs.generation}+1`,
+      updated: call.now
+    }).where(and(
+      eq(runs.owner, principal.owner),
+      eq(runs.environment, environment),
+      inArray(runs.app, visible(principal, app)),
+      or(eq(runs.id, id), eq(runs.parent, id)),
+      inArray(runs.status, active)
+    )).returning()
+
+    if (!changed.length) return yield* reject("Conflict")
+
+    yield* audit(call, "agent.cancel", id)
+    yield* Effect.forEach(changed, (row) => progress(tx, row))
+
+    return { cancelled: changed.length }
+  }))
+})
+
+/**
+ * Invalidate the owner's outstanding runs permanently and pause new admissions across environments.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const stop = Effect.fn("Agents.stop")(function*(principal: Principal, paused: boolean) {
+  yield* fresh(principal)
+
+  const db = yield* Database
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const call = yield* context(tx, principal)
+    const owner = principal.owner
+
+    yield* tx.insert(controls).values({ owner, paused }).onConflictDoUpdate({
+      target: controls.owner,
+      set: { paused, ...paused ? { epoch: sql`${controls.epoch}+1` } : {} }
+    })
+
+    if (paused) {
+      const changed = yield* tx.update(runs).set({ status: "cancelled", updated: call.now })
+        .where(and(eq(runs.owner, owner), inArray(runs.status, active))).returning()
+
+      yield* Effect.forEach(changed, (row) => progress(tx, row))
+    }
+
+    yield* audit(call, paused ? "agent.stop" : "agent.resume", owner)
+
+    return { paused }
+  }))
+})

@@ -62,7 +62,7 @@ export interface Request {
  * @since 0.0.1
  */
 export interface Operation {
-  readonly provider: "google" | "posthog" | typeof tokenProvider.Type
+  readonly provider: "google" | "posthog" | "envoyos" | typeof tokenProvider.Type
   readonly name: string
   readonly description: string
   readonly scopes: ReadonlyArray<string>

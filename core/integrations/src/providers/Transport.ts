@@ -18,6 +18,8 @@ const uncertain = new ProviderError({ reason: "Unknown" })
 const malformed = new ProviderError({ reason: "Rejected" })
 
 const base = Effect.fnUntraced(function*(provider: Operation["provider"], origin: string, host: string) {
+  if (provider === "envoyos") return yield* denied
+
   const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
   const override = yield* Config.option(Config.String("ENVOYOS_PROVIDER_FIXTURE_ORIGIN"))
 

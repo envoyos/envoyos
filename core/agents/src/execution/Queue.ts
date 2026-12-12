@@ -1,0 +1,220 @@
+/**
+ * Fenced leases, exact deadline checks and fan-out join points.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
+import { executions } from "@envoyos/integrations/Schema"
+import { and, eq, gt, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm"
+import { Clock, Effect } from "effect"
+
+import { type Run, runs, steps } from "../Schema.ts"
+import { type Checkpoint, encode, policy, progress, read } from "../State.ts"
+
+/**
+ * Claim no more work than the runner can start. Another runner may recover expired leases.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const claim = Effect.gen(function*() {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+  const environment = yield* deployment
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const rows = yield* tx.select({ id: runs.id }).from(runs)
+      .leftJoin(executions, eq(executions.id, runs.receipt))
+      .where(and(
+        eq(runs.environment, environment),
+        lte(runs.due, now),
+        gt(runs.deadline, now),
+        or(
+          inArray(runs.status, ["queued", "running"]),
+          and(
+            eq(runs.status, "waiting_approval"),
+            notInArray(executions.state, ["pending", "running", "unknown"])
+          )
+        )
+      )).orderBy(runs.due, runs.id).limit(4).for("update", { of: runs, skipLocked: true })
+
+    if (!rows.length) return []
+
+    return yield* tx.update(runs).set({
+      status: "running",
+      due: now + 120000,
+      generation: sql`${runs.generation}+1`,
+      updated: now
+    }).where(inArray(runs.id, rows.map((row) => row.id))).returning()
+  }))
+})
+
+const leased = (row: Run) => and(eq(runs.id, row.id), eq(runs.generation, row.generation), eq(runs.status, "running"))
+
+/**
+ * Recheck cancellation, revocation, time and generation immediately before dispatch.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const load = Effect.fnUntraced(function*(principal: Principal, row: Run) {
+  const db = yield* Database
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const now = yield* Clock.currentTimeMillis
+    const [current] = yield* tx.select().from(runs).where(and(
+      leased(row),
+      gt(runs.deadline, now),
+      gt(runs.due, now)
+    )).for("share")
+
+    if (!current) return yield* reject("Conflict")
+
+    const definition = yield* policy(tx, principal, current)
+    const state = yield* read(tx, principal, current)
+
+    return { definition, state }
+  }))
+})
+
+interface Transition {
+  meta: Partial<Pick<Run, "status" | "calls" | "turn" | "cost" | "receipt" | "reason">>
+  state?: Checkpoint
+  reference?: string
+  operation?: string
+}
+
+/**
+ * Commit a step and its replacement checkpoint only if the worker still owns this generation.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const commit = Effect.fnUntraced(function*(principal: Principal, row: Run, kind: string, result: Transition) {
+  const db = yield* Database
+  const credentials = yield* Credentials
+
+  yield* db.transaction((tx) => Effect.gen(function*() {
+    const call = yield* context(tx, principal)
+    const expired = call.now >= row.deadline
+    const [updated] = yield* tx.update(runs).set({
+      ...result.meta,
+      ...expired ? { status: "timed_out" as const } : {},
+      updated: call.now,
+      due: call.now
+    }).where(leased(row)).returning()
+
+    if (!updated) return
+
+    if (!expired && result.state && row.state) {
+      yield* credentials.replace(call, row.state, "agent", row.id, yield* encode(result.state))
+    }
+
+    yield* tx.insert(steps).values({
+      run: row.id,
+      generation: row.generation,
+      kind,
+      operation: result.operation ?? null,
+      reference: result.reference ?? null,
+      created: call.now
+    })
+    yield* progress(tx, updated)
+  }))
+})
+
+const collect = Effect.fnUntraced(function*(tx: Transaction, principal: Principal, parent: Run) {
+  const definition = yield* policy(tx, principal, parent)
+  const children = yield* tx.select().from(runs).where(eq(runs.parent, parent.id)).orderBy(runs.position)
+  const now = yield* Clock.currentTimeMillis
+
+  if (children.some((child) => ["failed", "cancelled", "timed_out"].includes(child.status))) {
+    return yield* reject("Conflict")
+  }
+
+  const pending = children.filter((child) => child.status !== "completed")
+
+  if (pending.length) {
+    const staged = pending.filter((child) => child.status === "waiting_children")
+    const free = (definition.parallelism ?? 1) - (pending.length - staged.length)
+
+    for (const child of staged.slice(0, Math.max(0, free))) {
+      const [ready] = yield* tx.update(runs).set({ status: "queued", updated: now, due: now })
+        .where(and(eq(runs.id, child.id), eq(runs.status, "waiting_children"))).returning()
+
+      if (ready) yield* progress(tx, ready)
+    }
+
+    yield* tx.update(runs).set({ due: now + 1000 }).where(eq(runs.id, parent.id))
+
+    return
+  }
+
+  const credentials = yield* Credentials
+  const state = yield* read(tx, principal, parent)
+  const observations: Array<string> = []
+
+  for (const child of children) {
+    yield* policy(tx, principal, child)
+
+    const result = yield* read(tx, principal, child)
+
+    observations.push(JSON.stringify({ child: child.agent, answer: result.answer }))
+  }
+
+  if (!parent.state) return yield* reject("Missing")
+
+  const value = yield* encode({ ...state, observations })
+
+  yield* credentials.replace(yield* context(tx, principal), parent.state, "agent", parent.id, value)
+
+  const [queued] = yield* tx.update(runs).set({ status: "queued", due: now, updated: now }).where(
+    eq(runs.id, parent.id)
+  ).returning()
+
+  yield* progress(tx, queued)
+})
+
+/**
+ * Aggregate completed children in declaration order. Failed delegations stop the whole tree.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const join = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
+  const db = yield* Database
+  const environment = yield* deployment
+  const now = yield* Clock.currentTimeMillis
+
+  yield* db.transaction((tx) => Effect.gen(function*() {
+    const parents = yield* tx.select().from(runs).where(and(
+      eq(runs.environment, environment),
+      eq(runs.status, "waiting_children"),
+      isNull(runs.parent),
+      lte(runs.due, now),
+      gt(runs.deadline, now)
+    )).orderBy(runs.due).limit(8).for("update", { skipLocked: true })
+
+    for (const row of parents) {
+      const principal = { apps, owner: row.owner, fresh: false, trace: row.id }
+
+      yield* collect(tx, principal, row).pipe(Effect.catchTag("IntegrationError", () => Effect.gen(function*() {
+        const stopped = yield* tx.update(runs).set({ status: "failed", reason: "Delegation", updated: now })
+          .where(
+            and(
+              or(eq(runs.id, row.id), eq(runs.parent, row.id)),
+              inArray(runs.status, ["waiting_children", "running", "queued", "waiting_approval"])
+            )
+          ).returning()
+
+        yield* Effect.forEach(stopped, (item) => progress(tx, item))
+      })))
+    }
+  }))
+})

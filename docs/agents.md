@@ -1,0 +1,60 @@
+# Agents
+
+An agent runs a task with a versioned policy, a spending limit and an explicit list of permitted tools. It can wait for review across a server restart. Configure a [model profile](ai.md) with structured output, provision the [vault](identity.md) and sign in as the owner before creating an agent.
+
+The workflow cluster receives only the run ID and step generation. Workers load encrypted task state from the application database and recheck permissions before each step.
+
+## Define a policy
+
+Use the system session and its CSRF proof. POST a body like this to `/system/agents` after registering the application and configuring its model.
+
+```json
+{
+  "app": "alpha",
+  "definition": {
+    "name": "daily-report",
+    "instructions": "Summarize the task. Cite sources and flag missing evidence.",
+    "profile": "local",
+    "privacy": "private",
+    "memory": false,
+    "skills": [],
+    "grants": [],
+    "maxTurns": 5,
+    "maxTools": 2,
+    "maxCost": 50000,
+    "maxTokens": 512,
+    "timeout": 600000,
+    "retention": 86400000
+  }
+}
+```
+
+Save the returned ID and revision. To edit the policy, include `previous` with its current `id` and `revision`. Replacing or revoking a policy invalidates outstanding authority. To revoke it, POST its revision to `/system/agents/:id/revoke`.
+
+- `maxCost` uses millionths of a US dollar. The example caps model spending at $0.05. App and owner budgets still apply. External tool services may bill separately.
+- `timeout` and `retention` use milliseconds. The deadline covers all turns and waits. The scheduler erases encrypted run state after the deadline plus retention. It retains status, step references and usage metadata.
+- The runtime pins the selected model revision after the first turn. It captures skill and instruction revisions at submission. Each turn can request one tool. Leave one turn for the answer.
+- Memory is off by default. Only private inference can opt in. Runs receive approved, unexpired memories in scope. A deleted, expired or changed memory invalidates the original run's authority. Restricted input requires interactive authorization, so unattended agents cannot process it.
+- Tool results and retrieved references are untrusted input. A model can propose an operation only within its allowed list. An empty list means no tools.
+
+## Run and inspect
+
+Read `GET /<app>/agents` with the application session. POST a unique `key`, the current `revision` and a `task` to `/<app>/agents/:id/run`. A duplicate request returns its original ID. A different request using the same key fails. An optional `grants` list can narrow the policy for one run.
+
+Use `GET /<app>/agents/runs/:id` for status and the completed answer. Subscribe to live hints for the `agent` resource and refetch on changes. Releasing the answer rechecks the original policy, memory and binding permissions, including every contributing child. Expired answers become unavailable.
+
+The system session can read `/system/agents`, `/system/agents/runs` and `/system/agents/runs/:id`. Only system listings include policy instructions. In the operator shell, use `pnpm agents list`, `pnpm agents runs` and `pnpm agents inspect <id>`. Inspection may display private output.
+
+## Grant and review a tool
+
+Choose an active [binding](integrations.md) from the same application. Each grant specifies its ID in `binding`, its exact `revision`, the discovered `target` and one permitted `operation`. Bindings, model proposals and MCP sessions share the same execution registry.
+
+A worker encrypts the proposed arguments before dispatch. A sensitive operation pauses at `waiting_approval`. Use its receipt ID to review the exact arguments in `GET /system/executions/:id/review`. Submit the reviewed digest and your decision to `POST /system/executions/:id/decision`. The worker resumes an approved request itself. If the remote outcome is unknown, verify it before recording `confirmed` or `absent` in the execution ledger.
+
+Cancel with `POST /<app>/agents/runs/:id/cancel`, the equivalent system route or `pnpm agents cancel <id>`. Cancellation fences future steps and late results. It cannot take back a request already sent. Use `pnpm agents stop` to cancel every outstanding run and pause admission for the owner across environments. `pnpm agents resume` reopens admission. The HTTP equivalent is `POST /system/agents/stop` with `paused` set to true or false.
+
+## Delegate and automate
+
+Add `children` to the policy for a fixed sequence of up to eight approved child definitions. Each entry needs `agent`, `revision` and `task`. Set `parallelism` between one and four. One executes children sequentially. Larger values allow independent work in parallel. The parent receives answers in declaration order. Children cannot delegate further, enable memory the parent lacks, change privacy or acquire more tools. Their maximum costs come out of the parent's budget before any call starts. A failed child stops the tree.
+
+For automatic runs, include `automaticTask` and a `schedule` or `event`. Schedules accept the [workflow](workflows.md) recurrence rules. A missed interval produces one catch-up run. Events use a registered name in the storage, fixture, application, webhook, workflow report or sync families. Each run receives the event's resource reference, never the entire event payload. The trigger runs with the original app permissions and no interactive verification.

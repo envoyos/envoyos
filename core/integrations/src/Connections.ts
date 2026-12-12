@@ -148,6 +148,22 @@ export const connectGoogle = Effect.fn("Accounts.google")(
 )
 
 /**
+ * Grants a revocable local workspace identity without accepting a caller-supplied token.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const workspace = (principal: Principal) => save(principal, {
+  provider: "envoyos",
+  origin: adapters.envoyos.origin,
+  label: "EnvoyOS",
+  token: { access: randomUUID() },
+  expires: null,
+  scopes: []
+})
+
+/**
  * Verifies a token against the adapter's approved origin before sealing it.
  *
  * @stability unstable

@@ -1,0 +1,156 @@
+/**
+ * The scheduler advances one recoverable model or tool step per lease.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database } from "@envoyos/database/Database"
+import { deployment, type Principal } from "@envoyos/integrations/Authority"
+import { and, eq } from "drizzle-orm"
+import { Clock, Effect, Layer, Schema } from "effect"
+import { Singleton } from "effect/cluster"
+import { Workflow } from "effect/workflow"
+
+import { claim, commit, join, load } from "./execution/Queue.ts"
+import { dispatch, expire } from "./execution/Triggers.ts"
+import { turn } from "./execution/Turn.ts"
+import { type Run, runs } from "./Schema.ts"
+import { invoke } from "./Tools.ts"
+
+const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row: Run) {
+  const { definition, state } = yield* load(principal, row)
+  const { pending, ...rest } = state
+
+  if (!pending) {
+    const result = yield* turn(principal, row, definition, state)
+
+    return yield* commit(principal, row, "model", result)
+  }
+
+  const { receipt, data, next } = yield* invoke(principal, row.app, row.grants, pending, "agent")
+  const reference = receipt.id
+  const operation = pending.operation
+
+  if (["pending", "unknown", "running"].includes(receipt.state)) {
+    return yield* commit(principal, row, "approval", {
+      reference,
+      operation,
+      meta: { status: "waiting_approval", receipt: reference }
+    })
+  }
+
+  if (receipt.state !== "completed") {
+    return yield* commit(principal, row, "tool", {
+      reference,
+      operation,
+      meta: { status: "failed", receipt: reference, reason: receipt.reason ?? receipt.state }
+    })
+  }
+
+  const result = JSON.stringify({ operation, reference, data, next })
+  const observation = Buffer.byteLength(result) > 65536
+    ? JSON.stringify({ operation, reference, truncated: true })
+    : result
+
+  yield* commit(principal, row, "tool", {
+    reference,
+    operation,
+    meta: { status: "queued", receipt: null },
+    state: { ...rest, observations: [...rest.observations, observation] }
+  })
+})
+
+const attempt = Workflow.make("envoyos.agent.step.v1", {
+  payload: { run: Schema.String.check(Schema.isUUID()), generation: Schema.Int.check(Schema.isGreaterThan(0)) },
+  error: Schema.Literal("AgentStepFailed"),
+  idempotencyKey: ({ run, generation }) => run + ":" + generation
+})
+
+const execute = Effect.fn("Agents.execute")(function*(apps: ReadonlyArray<string>, id: string, generation: number) {
+  const db = yield* Database
+  const environment = yield* deployment
+
+  const [row] = yield* db.select().from(runs).where(and(
+    eq(runs.id, id),
+    eq(runs.generation, generation),
+    eq(runs.status, "running"),
+    eq(runs.environment, environment)
+  ))
+
+  if (!row) return
+
+  const principal = { owner: row.owner, apps, fresh: false, trace: row.id }
+  const remaining = Math.min(row.deadline, row.due) - (yield* Clock.currentTimeMillis)
+
+  if (remaining <= 0) return
+
+  yield* advance(principal, row).pipe(
+    Effect.timeout(remaining),
+    Effect.catch((error) => commit(principal, row, "failure", {
+      meta: {
+        status: "failed",
+        reason: "reason" in error && typeof error.reason === "string" ? error.reason : error._tag
+      }
+    }))
+  )
+})
+
+/**
+ * Workers load the current app state locally. Only run ID and generation enter cluster storage.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const worker = (apps: ReadonlyArray<string>) =>
+  attempt.toLayer(({ run, generation }) =>
+    execute(apps, run, generation).pipe(
+      Effect.catchCause(() =>
+        Effect.logError("Agent step failed").pipe(
+          Effect.annotateLogs({ run, generation }),
+          Effect.andThen(Effect.fail("AgentStepFailed" as const))
+        )
+      )
+    )
+  )
+
+/**
+ * Claim up to four ready leases and dispatch each generation to its workflow shard.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const tick = Effect.fn("Agents.tick")(function*(apps: ReadonlyArray<string>, discard = false) {
+  yield* expire
+  yield* dispatch(apps)
+  yield* join(apps)
+
+  const rows = yield* claim
+
+  yield* Effect.forEach(rows, (row) => attempt.execute({ run: row.id, generation: row.generation }, { discard }), {
+    concurrency: 4,
+    discard: true
+  })
+})
+
+/**
+ * Use the existing workflow cluster and runner roles for agent scheduling and execution.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const agents = (role: "all" | "scheduler" | "worker", apps: ReadonlyArray<string>) => {
+  const scheduler = Singleton.make(
+    "envoyos.agents",
+    tick(apps, true).pipe(
+      Effect.catchCause(() => Effect.logError("Agent scheduler pass failed")),
+      Effect.andThen(Effect.sleep("1 second")),
+      Effect.forever
+    ),
+    { shardGroup: "scheduler" }
+  )
+
+  return Layer.merge(role === "worker" ? Layer.empty : scheduler, role === "scheduler" ? Layer.empty : worker(apps))
+}

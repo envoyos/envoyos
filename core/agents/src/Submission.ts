@@ -1,0 +1,142 @@
+/**
+ * One idempotent submission creates the parent and its approved children atomically.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { audit, digest } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
+import type { submission } from "@envoyos/protocol/Agents"
+import { and, eq, sql } from "drizzle-orm"
+import { Effect } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { children, current } from "./Definitions.ts"
+import { snapshot } from "./library/Context.ts"
+import { controls, type Definition, runs } from "./Schema.ts"
+import { encode, progress } from "./State.ts"
+import { authorize, covers } from "./Tools.ts"
+
+/**
+ * Persist one tree, including exact skill revisions and immutable per-child budget allocations.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const enqueue = Effect.fnUntraced(function*(
+  tx: Transaction,
+  principal: Principal,
+  app: string,
+  agent: string,
+  input: typeof submission.Type,
+  source: "manual" | "event" | "schedule"
+) {
+  const environment = yield* deployment
+  const call = yield* context(tx, principal)
+  const owner = principal.owner
+  const key = digest(JSON.stringify([source, input.key]))
+  const hash = digest(JSON.stringify([agent, input]))
+  const credentials = yield* Credentials
+
+  yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key},0))`)
+
+  const row = yield* current(tx, principal, app, agent, input.revision)
+  const grants = input.grants ?? row.policy.grants
+
+  if (!covers(row.policy.grants, grants)) return yield* reject("Denied")
+
+  yield* authorize(tx, principal, app, grants)
+
+  const [control] = yield* tx.select().from(controls).where(eq(controls.owner, owner)).for("share")
+
+  if (!control || control.paused) return yield* reject("Denied")
+
+  const [existing] = yield* tx.select().from(runs).where(and(
+    eq(runs.owner, owner),
+    eq(runs.app, app),
+    eq(runs.environment, environment),
+    eq(runs.key, key)
+  ))
+
+  if (existing) {
+    if (existing.digest !== hash) return yield* reject("Conflict")
+
+    return { id: existing.id, status: existing.status }
+  }
+
+  const { selected, reserved } = yield* children(tx, principal, app, row.policy, grants)
+  const root = randomUUID()
+  const deadline = call.now + row.policy.timeout
+
+  const insert = Effect.fnUntraced(function*(definition: Definition, task: string, position: number) {
+    const child = position >= 0
+    const id = child ? randomUUID() : root
+    const { policy } = definition
+    const permitted = child ? policy.grants : grants
+
+    const { text, revisions } = yield* snapshot(principal, app, definition.id, policy.skills, {
+      profile: policy.profile,
+      run: id,
+      memory: policy.memory ?? false,
+      capabilities: permitted.map((item) => item.operation)
+    })
+
+    const payload = yield* encode({ task, context: text, observations: [] })
+    const state = yield* credentials.storeManaged(call, "agent", id, payload)
+    const until = Math.min(deadline, call.now + policy.timeout)
+    const waiting = child ? position >= (row.policy.parallelism ?? 1) : selected.length > 0
+
+    const [created] = yield* tx.insert(runs).values({
+      id,
+      owner,
+      app,
+      environment,
+      state,
+      position,
+      epoch: control.epoch,
+      key: child ? digest(root + "." + position) : key,
+      digest: hash,
+      parent: child ? root : null,
+      agent: definition.id,
+      revision: definition.revision,
+      grants: permitted,
+      pins: revisions,
+      status: waiting ? "waiting_children" : "queued",
+      created: call.now,
+      updated: call.now,
+      due: call.now,
+      deadline: until,
+      expires: until + Math.min(row.policy.retention, policy.retention),
+      budget: child ? policy.maxCost : policy.maxCost - reserved
+    }).returning()
+
+    yield* progress(tx, created)
+
+    return created
+  })
+
+  const parent = yield* insert(row, input.task, -1)
+
+  yield* Effect.forEach(selected, (child, index) => insert(child, child.task, index))
+  yield* audit(call, "agent.submit", root)
+
+  return { id: root, status: parent.status }
+})
+
+/**
+ * Owner and app routes use an independent key space from event and schedule triggers.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const submit = Effect.fn("Agents.submit")(
+  function*(principal: Principal, app: string, agent: string, input: typeof submission.Type) {
+    const db = yield* Database
+
+    return yield* db.transaction((tx) => enqueue(tx, principal, app, agent, input, "manual"))
+  }
+)

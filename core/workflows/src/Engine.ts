@@ -72,13 +72,18 @@ const worker = (execute: Operations["execute"], runner: string) =>
  * @category layers
  * @since 0.0.1
  */
-export const engine = (role: "scheduler" | "worker" | "all", operations: Operations) =>
+export const engine = <E = never, R = never>(
+  role: "scheduler" | "worker" | "all",
+  operations: Operations,
+  extensions: Layer.Layer<never, E, R> = Layer.empty
+) =>
   Layer.unwrap(Effect.gen(function*() {
     const address = yield* runnerAddress
     const runner = address.host + ":" + address.port
     const groups = role === "all" ? ["default", "scheduler"] : [role === "worker" ? "default" : "scheduler"]
 
-    return Layer.merge(
+    return Layer.mergeAll(
+      extensions,
       role === "worker" ? Layer.empty : scheduler(operations.tick),
       role === "scheduler" ? Layer.empty : worker(operations.execute, runner)
     ).pipe(

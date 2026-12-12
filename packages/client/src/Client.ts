@@ -18,7 +18,13 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
 
-const credentials = (client: HttpClient.HttpClient) =>
+/**
+ * Include the host-scoped browser cookie on cross-origin API calls.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const credentials = (client: HttpClient.HttpClient) =>
   HttpClient.transformResponse(
     client,
     (response) => Effect.provideService(response, FetchHttpClient.RequestInit, { credentials: "include" })
@@ -59,7 +65,13 @@ export const workspaceClient = (baseUrl: string | URL) =>
     transformClient: credentials
   }).pipe(Effect.map(({ workspace }) => workspace))
 
-const authenticated = (csrf: string) => (client: HttpClient.HttpClient) =>
+/**
+ * Send browser credentials and the current grant proof to a trusted API origin.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const authenticated = (csrf: string) => (client: HttpClient.HttpClient) =>
   HttpClient.mapRequest(
     credentials(client),
     (request) => HttpClientRequest.setHeader(request, "x-envoyos-csrf", csrf)

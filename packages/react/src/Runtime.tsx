@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react"
+import { RegistryContext, useAtomMount } from "@effect/atom-react"
 import { makeClient } from "@envoyos/client/Client"
 import { subscribe, type Subscription } from "@envoyos/client/Live"
 import { Effect, Stream } from "effect"
@@ -173,4 +173,4 @@ export function useLive(
  * @category hooks
  * @since 0.0.1
  */
-export { useAtomValue }
+export { useAtomRefresh, useAtomValue } from "@effect/atom-react"

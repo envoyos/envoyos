@@ -146,20 +146,31 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
     const callback = base + (share ? "" : proxy ? "/api" : "/" + app) + "/callback"
     const key = "__Host-flow-" + app
     if (action === "login") {
+      const destination = app === "system" ? query.get("destination") : null
+      if (destination === "console" || destination === "home") query.delete("destination")
+
       if ([...query.keys()].some((k) => k !== "app") || (query.has("app") && query.get("app") !== app)) {
         return yield* denied
       }
       const flow = yield* beginFlow(call, app, callback)
       return HttpServerResponse.redirect(auth + "/authorize?state=" + flow.state).pipe(
-        cookie(key, flow.nonce, "5 minutes")
+        cookie(key, destination ? destination + "." + flow.nonce : flow.nonce, "5 minutes")
       )
     }
     if (action === "callback") {
-      const nonce = request.cookies[key]
+      const saved = request.cookies[key]
+      const target = app === "system" ? /^(console|home)\./.exec(saved ?? "") : null
+      const nonce = saved?.slice(target?.[0].length ?? 0)
       if (!nonce) return yield* denied
       const { token, actor } = yield* exchange(call, app, host, callback, state, query.get("code") ?? "", nonce)
       if (actor.kind === "guest" && !share && !(yield* demoAllowed(call, actor.id, app))) return yield* denied
-      const destination = share ? base + "/" : entry ? "https://" + entry.host + config.suffix + "/" : base + "/docs"
+      const destination = target
+        ? "https://" + (target[1] === "console" ? "console." : "") + domain + "/"
+        : share
+        ? base + "/"
+        : entry
+        ? "https://" + entry.host + config.suffix + "/"
+        : base + "/docs"
       const response = HttpServerResponse.redirect(destination).pipe(
         cookie(key, "", "0 seconds"),
         cookie(appCookie(app), token)

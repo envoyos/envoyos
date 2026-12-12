@@ -21,6 +21,7 @@ import { mcpRoutes } from "../modules/mcp/Http.ts"
 import { notifications, pushRegistration } from "../modules/notifications/Http.ts"
 import { recoveryRoutes } from "../modules/recovery/Http.ts"
 import { library, transfers } from "../modules/storage/http.ts"
+import { dashboardRoutes } from "../modules/system/Dashboard.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
 import { browserTelemetry } from "../modules/telemetry/Browser.ts"
 import { telemetryRoutes } from "../modules/telemetry/Http.ts"
@@ -44,6 +45,7 @@ export const apiRoutes = (config: ServerConfig) => {
   const modules = [
     ...fixtureRoutes(fixtures, revision),
     ...apps.filter((app) => !fixtures.includes(app)).map((app) => productSession(app.id)),
+    dashboardRoutes(config),
     telemetryRoutes(ids),
     recoveryRoutes(ids),
     ...ids.map((app) => browserTelemetry(ids, app, revision)),

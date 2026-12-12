@@ -1,5 +1,7 @@
 import { assert, it } from "@effect/vitest"
+import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Deferred, Effect } from "effect"
+import { Reactivity } from "effect/reactivity"
 
 import { createRuntime } from "../src/Runtime.tsx"
 
@@ -46,3 +48,27 @@ it.effect("revoking the grant interrupts a pending write", () => Effect.gen(func
 
   yield* Deferred.await(stopped)
 }))
+
+it.effect("a schedule write refreshes its lists and detail, while reconnect refreshes every live resource", () =>
+  Effect.gen(function*() {
+    const reactivity = yield* Reactivity.make
+    const invalidated = new Set<string>()
+    const subscriptions = {
+      schedules: queryKeys.schedules.list,
+      current: queryKeys.schedules.detail("daily"),
+      other: queryKeys.schedules.detail("weekly"),
+      runs: queryKeys.runs.list
+    }
+    for (const [name, keys] of Object.entries(subscriptions)) {
+      reactivity.registerUnsafe(keys, () => invalidated.add(name))
+    }
+
+    yield* reactivity.invalidate(queryKeys.schedules.changed("daily"))
+
+    assert.deepEqual([...invalidated].sort(), ["current", "schedules"])
+    invalidated.clear()
+
+    yield* reactivity.invalidate(queryKeys.reconnect)
+
+    assert.deepEqual([...invalidated].sort(), ["current", "other", "runs", "schedules"])
+  }))

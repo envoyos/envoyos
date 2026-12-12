@@ -13,6 +13,7 @@ export default defineConfig({
     "./core/notifications/src/**/Schema.ts",
     "./core/ai/src/**/Schema.ts",
     "./core/agents/src/**/Schema.ts",
+    "./core/telemetry/src/**/Schema.ts",
     "./core/mcp/src/**/Schema.ts",
     "./core/workflows/src/**/Schema.ts",
     "./apps/server/src/platform/ratelimit/Schema.ts",

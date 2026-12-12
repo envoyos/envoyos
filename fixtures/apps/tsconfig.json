@@ -11,6 +11,9 @@
   "references": [
     {
       "path": "../../packages/client"
+    },
+    {
+      "path": "../../packages/telemetry-browser"
     }
   ],
   "compilerOptions": {

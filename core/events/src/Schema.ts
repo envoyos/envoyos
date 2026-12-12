@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { DeliveryState } from "@envoyos/protocol/Events"
+import { sql } from "drizzle-orm"
 import { bigint, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -47,6 +48,9 @@ export const outbox = events.table(
     revision: numberColumn("revision").notNull(),
     occurred: numberColumn("occurred").notNull(),
     trace: text().notNull(),
+    originatingSpan: text("originating_span").default(
+      sql`nullif(current_setting('envoyos.originating_span', true), '')`
+    ),
     correlation: uuid().notNull(),
     causation: uuid(),
     payload: jsonb().notNull().$type<Record<string, string>>()

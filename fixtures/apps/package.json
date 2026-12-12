@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@envoyos/client": "workspace:*",
+    "@envoyos/telemetry-browser": "workspace:*",
     "effect": "catalog:",
     "vite": "catalog:"
   }

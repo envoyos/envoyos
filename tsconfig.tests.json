@@ -57,6 +57,12 @@
     },
     {
       "path": "core/mcp"
+    },
+    {
+      "path": "./core/telemetry"
+    },
+    {
+      "path": "./packages/telemetry-browser"
     }
   ],
   "include": [

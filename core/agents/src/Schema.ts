@@ -67,6 +67,7 @@ export const definitions = agents.table("definitions", {
  * @since 0.0.1
  */
 export const runs = agents.table("runs", {
+  originatingSpan: text("originating_span"),
   id: uuid().primaryKey(),
   owner: uuid().notNull(),
   environment: deployment(),

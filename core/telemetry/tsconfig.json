@@ -1,0 +1,60 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "**/dist",
+    "**/node_modules",
+    "**/research"
+  ],
+  "references": [
+    {
+      "path": "../../core/database"
+    },
+    {
+      "path": "../../packages/protocol"
+    },
+    {
+      "path": "../../core/identity"
+    },
+    {
+      "path": "../../core/events"
+    },
+    {
+      "path": "../../core/ai"
+    },
+    {
+      "path": "../../core/integrations"
+    },
+    {
+      "path": "../../core/workflows"
+    },
+    {
+      "path": "../../core/notifications"
+    },
+    {
+      "path": "../../core/search"
+    },
+    {
+      "path": "../../core/storage"
+    },
+    {
+      "path": "../../core/settings"
+    },
+    {
+      "path": "../../core/cache"
+    },
+    {
+      "path": "../../core/agents"
+    },
+    {
+      "path": "../../core/mcp"
+    }
+  ],
+  "compilerOptions": {
+    "types": [
+      "node"
+    ]
+  }
+}

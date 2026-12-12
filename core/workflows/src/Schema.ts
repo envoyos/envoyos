@@ -25,6 +25,7 @@ const time = () => bigint({ mode: "number" })
  * @since 0.0.1
  */
 export const runs = workflowSchema.table("runs", {
+  originatingSpan: text("originating_span"),
   id: uuid().primaryKey().defaultRandom(),
   app: text().notNull(),
   job: text().notNull(),

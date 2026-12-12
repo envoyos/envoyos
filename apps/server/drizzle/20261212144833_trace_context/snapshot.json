@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c305201a-081f-4e63-b4ac-10b6eb7daf8f",
+  "prevIds": [
+    "22b4966d-9042-49c1-8426-8ae6aab514fb"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "events",
+        "outbox",
+        "originating_span"
+      ],
+      "writes": [
+        "s|col|events.outbox.originating_span",
+        "n|col|events.outbox.originating_span",
+        "e|col|events.outbox.originating_span"
+      ],
+      "reads": [
+        "n|tbl|events.outbox",
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "agents",
+        "runs",
+        "originating_span"
+      ],
+      "writes": [
+        "s|col|agents.runs.originating_span",
+        "n|col|agents.runs.originating_span",
+        "e|col|agents.runs.originating_span"
+      ],
+      "reads": [
+        "n|tbl|agents.runs",
+        "n|sch|agents"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "workflows",
+        "runs",
+        "originating_span"
+      ],
+      "writes": [
+        "s|col|workflows.runs.originating_span",
+        "n|col|workflows.runs.originating_span",
+        "e|col|workflows.runs.originating_span"
+      ],
+      "reads": [
+        "n|tbl|workflows.runs",
+        "n|sch|workflows"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "events",
+        "table": "outbox",
+        "name": "originating_span",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": "nullif(current_setting('envoyos.originating_span', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agents",
+        "table": "runs",
+        "name": "originating_span",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "workflows",
+        "table": "runs",
+        "name": "originating_span",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

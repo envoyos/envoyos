@@ -1,0 +1,21 @@
+{
+  "name": "@envoyos/telemetry-browser",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": {
+      "envoyos-source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "upload-maps": "cd ../.. && node --conditions=envoyos-source scripts/fixtures/PublishMaps.ts"
+  },
+  "dependencies": {
+    "@envoyos/protocol": "workspace:*",
+    "effect": "catalog:",
+    "web-vitals": "6.2.3"
+  }
+}

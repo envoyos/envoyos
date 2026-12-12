@@ -21,6 +21,7 @@
     "@envoyos/settings": "workspace:*",
     "@envoyos/sharing": "workspace:*",
     "@envoyos/storage": "workspace:*",
+    "@envoyos/telemetry": "workspace:*",
     "@envoyos/workflows": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",

@@ -4,7 +4,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHash, randomBytes } from "node:crypto"
 
 import { buildFixtures } from "../fixtures/Build.ts"
-import { edgeHosts } from "./Edge.ts"
+import { edgeConfig } from "./Edge.ts"
 
 const config = ".env.dev.local"
 
@@ -80,7 +80,7 @@ const configure = Effect.gen(function*() {
 
 const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey: boolean) {
   const { project, settings } = yield* configure
-  const hosts = action === "up" ? yield* edgeHosts : []
+  const { hosts, revision } = action === "up" ? yield* edgeConfig : { hosts: [], revision: "" }
 
   const args = [
     "compose",
@@ -101,7 +101,7 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
-    env: settings,
+    env: { ...settings, ENVOYOS_EDGE_REVISION: revision },
     extendEnv: true
   }))
 

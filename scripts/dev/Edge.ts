@@ -1,7 +1,8 @@
 import { fixtureApplications } from "@envoyos/protocol/Application"
 import { Config, Effect, FileSystem } from "effect"
+import { createHash } from "node:crypto"
 
-export const edgeHosts = Effect.gen(function*() {
+export const edgeConfig = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const disabled = (yield* Config.String("ENVOYOS_DISABLED").pipe(Config.withDefault(""))).split(",")
   const apps = fixtureApplications("envoyos.localhost").filter((app) => !disabled.includes(app.id))
@@ -26,5 +27,7 @@ export const edgeHosts = Effect.gen(function*() {
     yield* fs.writeFileString(path, contents)
   }
 
-  return apps.map((app) => app.host)
+  const caddyfile = yield* fs.readFileString("infrastructure/caddy/Caddyfile")
+  const revision = createHash("sha256").update(caddyfile).update(contents).digest("hex")
+  return { revision, hosts: apps.map((app) => app.host) }
 })

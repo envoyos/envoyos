@@ -12,7 +12,9 @@ import type { createWorld } from "./world/console.ts"
 export function previewActions({ fixtures, runs }: ReturnType<typeof createWorld>) {
   return (action: Change["action"]) => ({ row, value }: Pick<Change, "row" | "value">) => Effect.sync(() => {
     if (action === "previewReplay") return ["Search index"]
-    const item = Object.values(fixtures).flat().find((entry) => entry === row || entry.id && entry.id === row.id)
+    const records = Object.values(fixtures).flat()
+    const item = records.find((entry) => entry === row) ?? records.find((entry) => entry.id && entry.id === row.id)
+
     if (action === "readAll") fixtures.inbox.forEach((message) => Object.assign(message, { status: "Read" }))
     if (action === "budget") fixtures.budgets = [{ name: "Monthly limit", limit: Number(value) }]
     if (action === "quiet" || action === "clear") {
@@ -55,5 +57,10 @@ export function previewActions({ fixtures, runs }: ReturnType<typeof createWorld
       trigger: { status: "Queued" }
     }
     Object.assign(item, changes[action] ?? { revoked: true })
+
+    if (action === "revoke" && item.kind === "worker") {
+      const worker = fixtures.machines.find((machine) => machine.id === item.id)
+      if (worker) Object.assign(worker, { revoked: true, online: false })
+    }
   })
 }

@@ -3,6 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Option } from "effect"
+
 import { type Page, pages } from "../features/shell/model/pages.ts"
 import type { ConsoleContext } from "../routes/__root.tsx"
 import type { View } from "./records.ts"
@@ -14,6 +16,8 @@ import type { View } from "./records.ts"
  * @since 0.0.1
  */
 export const windows = ["5m", "15m", "1h", "6h", "24h"] as const
+
+const decodeRecord = Option.liftThrowable(decodeURIComponent)
 
 /**
  * Decode route selection and time range.
@@ -27,7 +31,9 @@ export function parseRoute(current: string, page: Page) {
   const record = url.pathname.split("/")[2]
   const [, name, Icon] = pages.find(([key]) => key === page)!
   const since = windows.find((value) => value === params.get("since")) ?? "1h"
-  const id = record || params.get("id") || ""
+  const id = record
+    ? Option.getOrElse(decodeRecord(record), () => record)
+    : params.get("id") || ""
   const mode = params.get("mode") === "failures" ? "failures" : "slow"
   const level = params.get("level")
   const view: View = {
@@ -42,13 +48,13 @@ export function parseRoute(current: string, page: Page) {
 }
 
 /**
- * Only the trace waterfall changes the collection on selection.
+ * Load runs directly even when they have left the recent list.
  * @stability unstable
  * @category navigation
  * @since 0.0.1
  */
 export function listView(view: View): View {
-  return { ...view, id: view.page === "traces" ? view.id : "" }
+  return { ...view, id: view.page === "traces" || view.page === "runs" ? view.id : "" }
 }
 
 /**

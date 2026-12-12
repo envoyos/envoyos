@@ -1,0 +1,38 @@
+/**
+ * Run details for the selected record.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Inspector } from "../../../components/Inspector.tsx"
+import { useScreen } from "../../../hooks/useScreen.ts"
+
+/**
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function RunScreen() {
+  const screen = useScreen()
+  const row = screen.selected
+
+  if (!row) return null
+
+  return (
+    <Inspector key={screen.view.id} {...screen} row={row} fullPage>
+      <section className="rounded-lg border border-hairline p-4">
+        <div className="flex flex-wrap justify-between gap-2">
+          <a className="hover:underline" href={screen.href("workflows", String(row.job))}>View workflow</a>
+          {typeof row.parent === "string" && (
+            <a className="hover:underline" href={screen.href("runs", row.parent)}>Parent run</a>
+          )}
+        </div>
+        {typeof row.progress === "number" && (
+          <label className="block mt-4 text-xs text-fg-muted">
+            Progress {row.progress}%
+            <progress className="mt-2 block h-1.5 w-full accent-accent-solid" max={100} value={row.progress} />
+          </label>
+        )}
+      </section>
+    </Inspector>
+  )
+}

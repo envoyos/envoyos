@@ -32,7 +32,13 @@ const schedulesListAtom = EnvoyosApiClient.query("schedules", "list", {
 
 const eventsProjection: Projection = ({ before }, get) => get.result(eventsListAtom(before))
 
-const queuesProjection: Projection = Effect.fnUntraced(function*({ page }, get) {
+const executionRunAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("execution", "inspect", { params: { id }, reactivityKeys: queryKeys.runs.detail(id) })
+)
+
+const queuesProjection: Projection = Effect.fnUntraced(function*({ page, id }, get) {
+  if (page === "runs" && id) return [yield* get.result(executionRunAtom(id))]
+
   const runs = yield* get.result(executionRunsAtom)
   return page === "runs"
     ? runs
@@ -90,7 +96,8 @@ const runDetails: Projection = Effect.fnUntraced(function*({ id }, get) {
     get.result(runOriginAtom(id))
   ], { concurrency: "unbounded" })
 
-  return [...origin, ...attempts, ...updates]
+  const timeline = [...attempts.map((item) => ({ ...item, at: item.started })), ...updates]
+  return [...origin, ...timeline.sort((left, right) => left.at - right.at)]
 })
 
 const eventDetails: Projection = ({ id }, get) => get.result(eventsDeliveriesAtom(id))

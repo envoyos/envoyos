@@ -27,6 +27,22 @@ import { groups, inSettings, type Page, pages } from "../model/pages.ts"
 
 import { listView, parseRoute, windows } from "../../../lib/view.ts"
 
+const detailRoutes = new Set<Page>([
+  "machines",
+  "runs",
+  "workflows",
+  "schedules",
+  "agents",
+  "agent-runs",
+  "storage",
+  "accounts",
+  "bindings",
+  "devices",
+  "incidents",
+  "webhooks",
+  "applications"
+])
+
 function Watch({ origin, refresh }: { origin: string; refresh: () => void }) {
   const connection = useLive({ baseUrl: origin + "/system", app: "system" }, refresh)
   return connection === "disconnected"
@@ -63,14 +79,15 @@ export function Workspace(
   function href(target: Page, record = "", before = target === page ? view.before : "") {
     const query = new URLSearchParams({ since })
     if (scenario) query.set("preview", scenario)
-    if (target === "applications" && record) return "/applications/" + encodeURIComponent(record) + "?" + query
+    if (before) query.set("before", before)
+
+    if (record && detailRoutes.has(target)) return "/" + target + "/" + encodeURIComponent(record) + "?" + query
     if (target === "traces" && record) {
       query.set("mode", mode)
       return "/traces/" + encodeURIComponent(record) + "?" + query
     }
     if (target === "logs" && view.level) query.set("level", view.level)
     if (record) query.set("id", record)
-    if (before) query.set("before", before)
     if (target === "traces") query.set("mode", mode)
     return "/" + target + "?" + query
   }
@@ -209,7 +226,10 @@ export function Workspace(
             <button
               className="grid size-7 place-items-center rounded-[7px] text-fg-muted hover:bg-hover hover:text-ink"
               aria-label="Refresh"
-              onClick={refresh}
+              onClick={() => {
+                refresh()
+                if (selected && scenario) operator.detail(view).invalidate()
+              }}
             >
               <RefreshCwIcon size={14} />
             </button>

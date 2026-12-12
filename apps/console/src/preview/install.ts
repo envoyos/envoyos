@@ -27,9 +27,30 @@ export function preview(scenario: string) {
         ? Effect.fail(scenario)
         : Effect.sync(() => scenario === "empty" ? [] : [...records(view)]),
     detail: ({ page, id }) => Effect.sync(() => {
+      if (page === "machines" && id === "worker-1") {
+        return runs.filter((run) => run.job === "Verify checksums").slice(0, 30).map((run) => ({
+          job: run.job,
+          run: run.id,
+          started: run.updated - 12000,
+          finished: run.updated,
+          generation: run.generation,
+          outcome: run.status,
+          active: false
+        }))
+      }
       if (page === "incidents" || page === "alerts") {
         return [{ at: now - 5 * minute, body: "Waiting for account authorization." }]
       }
+      if (page === "schedules") {
+        const schedule = fixtures.schedules.find((item) => item.id === id)
+
+        return runs.filter((run) => run.job === schedule?.job && run.app === schedule?.app).map((run) => ({
+          run: run.id,
+          submittedAt: run.updated - minute,
+          revision: 1
+        }))
+      }
+      if (page === "agent-runs") return [{ kind: "Tool call", operation: "Search documents", created: now - minute }]
       if (page === "accounts") return fixtures.bindings.filter((item) => item.connection === id)
       if (page === "webhooks") return [{ id: "delivery-1", state: "failed", name: "Issue updated" }]
       if (page === "events" || page === "activity") return [{ subscriber: "Search index", state: "Delivered" }]

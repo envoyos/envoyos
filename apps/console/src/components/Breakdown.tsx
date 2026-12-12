@@ -1,0 +1,41 @@
+/**
+ * Proportions within a single loaded collection.
+ * @stability unstable
+ * @since 0.0.1
+ */
+
+/**
+ * Keep empty or incomplete measurements out of the chart.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function Breakdown({ label, groups }: { label: string; groups: ReadonlyArray<readonly [string, number]> }) {
+  const total = groups.reduce((sum, [, count]) => sum + count, 0)
+
+  if (!total || groups.some(([, count]) => !Number.isFinite(count) || count < 0)) return null
+
+  const colors = ["bg-accent-solid", "bg-teal-500", "bg-icon-muted", "bg-amber-500"]
+
+  return (
+    <section className="mx-3 mt-4 mb-2 rounded-xl border border-hairline bg-panel/35 p-4 @min-[720px]:mx-6">
+      <h2 className="font-medium">{label}</h2>
+      <div className="my-3 flex h-2 overflow-hidden rounded-sm" aria-hidden="true">
+        {groups.map(([name, count], index) => (
+          <span key={name} className={colors[index]} style={{ width: count * 100 / total + "%" }} />
+        ))}
+      </div>
+      <dl className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
+        {groups.map(([name, count], index) => (
+          <div key={name} className="flex items-center gap-2">
+            <dt className="flex items-center gap-1.5 text-fg-muted">
+              <span className={"size-2 rounded-sm " + colors[index]} />
+              {name}
+            </dt>
+            <dd className="tabular-nums">{count.toLocaleString()}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}

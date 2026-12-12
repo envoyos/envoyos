@@ -244,8 +244,25 @@ test("sidebar preferences survive reload and workflow details preserve the grid"
   await expect(cards.last()).toBeVisible()
   const position = await cards.last().boundingBox()
   await cards.first().click()
+  await expect(page).toHaveURL(/workflows\/Sync%20account\?/)
   await expect(page.getByRole("heading", { name: "Recent runs" })).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(cards.first()).toBeFocused()
   expect(await cards.last().boundingBox()).toEqual(position)
+})
+
+test("machine attempts link to the run and preserve preview on reload", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/machines?preview")
+  await page.getByRole("link", { name: /vps-primary/ }).click()
+  await expect(page).toHaveURL(/machines\/worker-1\?/)
+  await page.reload()
+
+  const properties = page.getByLabel("Properties", { exact: true })
+  await expect(properties.getByText("Eligible").locator("..")).toContainText("3")
+  await properties.getByRole("link", { name: /Verify checksums/ }).first().click()
+  await expect(page).toHaveURL(/runs\/run-8236\?.*preview/)
+  await expect(properties.getByRole("link", { name: "View workflow" })).toBeVisible()
+
+  await page.goBack()
+  await expect(properties.getByText("Recent attempts")).toBeVisible()
 })

@@ -15,6 +15,7 @@ import { actions, type Change, labels } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
 import { display, type Entry, fields, title, type View } from "../lib/records.ts"
 import { ProviderMark } from "./ProviderMark.tsx"
+import { RecordHistory } from "./RecordHistory.tsx"
 import { Status } from "./Status.tsx"
 
 /**
@@ -38,7 +39,6 @@ export function Inspector(
   const { result, refresh } = useQuery(operator.detail(view))
   const related = result._tag === "Success" ? result.value : []
   const trace = String(row.trace ?? related.find((item) => item.trace)?.trace ?? "").split(":")[0]
-  const incident = view.page === "incidents" || view.page === "alerts"
   const buttons = actions(view.page, row)
   const resource = row.resource
   const exit = useRef<HTMLButtonElement>(null)
@@ -119,8 +119,15 @@ export function Inspector(
           </Button>
         ))}
       </div>
+      <div className="mb-5 empty:hidden">{children}</div>
+      {related.length > 0 && view.page !== "machines" && (
+        <RecordHistory entries={related} view={view} href={href} act={act} />
+      )}
       <dl className="py-3 border-y border-hairline [&_div]:grid [&_div]:grid-cols-[36%_1fr] [&_div]:gap-2 [&_div]:text-xs [&_div]:py-1.5 [&_dt]:capitalize [&_dt]:text-fg-muted">
-        {fields(row).filter(([key]) => !["failure", "key", "readings"].includes(key)).map(([key, value]) => (
+        {fields(row).filter(([key]) =>
+          !["failure", "key", "readings"].includes(key) &&
+          !(view.page === "machines" && ["advertised", "capacity", "online", "heartbeat"].includes(key))
+        ).map(([key, value]) => (
           <div key={key}>
             <dt>{key.replace(/([A-Z])/g, " $1")}</dt>
             <dd>{display(key, value)}</dd>
@@ -128,30 +135,7 @@ export function Inspector(
         ))}
       </dl>
       {result._tag === "Initial" && <p role="status" className="py-4 text-fg-muted">Loading activity…</p>}
-      {children}
       {result._tag === "Failure" && <Button variant="ghost" onClick={refresh}>Retry history</Button>}
-      {related.length > 0 && (
-        <section>
-          <h3 className="font-[520] mt-5 mb-2">
-            {incident ? "Notes" : view.page === "accounts" ? "App access" : "Activity"}
-          </h3>
-          {related.map((entry, i) => (
-            <article className="text-xs leading-relaxed text-fg-muted border-b border-hairline py-2.5" key={i}>
-              {incident && typeof entry.body === "string"
-                ? (
-                  <>
-                    <time>{display("at", entry.at)}</time>
-                    <p className="mt-1 whitespace-pre-wrap text-fg">{entry.body}</p>
-                  </>
-                )
-                : display("", entry)}
-              {view.page === "webhooks" && entry.state === "failed" && (
-                <Button variant="ghost" onClick={() => act("redeliver", entry)}>Retry delivery</Button>
-              )}
-            </article>
-          ))}
-        </section>
-      )}
     </aside>
   )
 }

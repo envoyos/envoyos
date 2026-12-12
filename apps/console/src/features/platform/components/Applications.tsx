@@ -106,7 +106,10 @@ export function ApplicationScreen(props: Props) {
       </header>
       <Capabilities app={app} />
       <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
-        <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="runs" />
+        <div className="grid min-w-0 gap-4">
+          <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="runs" />
+          <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="machines" />
+        </div>
         <div className="grid min-w-0 gap-4">
           <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="schedules" />
           <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="events" />

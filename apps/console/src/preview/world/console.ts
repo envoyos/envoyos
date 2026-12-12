@@ -85,8 +85,27 @@ export function createWorld(scenario: string) {
       { name: "Previous release", revision: "23b22b7", version: "0.0.1", status: "Archived" }
     ],
     machines: [
-      { name: "vps-primary", id: "worker-1", online: true, capacity: 4, heartbeat: now - 2400, draining: false },
-      { name: "Home server", id: "worker-2", online: false, capacity: 2, heartbeat: now - 5400000 }
+      {
+        name: "vps-primary",
+        id: "worker-1",
+        app: "drive",
+        capabilities: ["image.checksum"],
+        advertised: 3,
+        online: true,
+        capacity: 4,
+        heartbeat: now - 2400,
+        draining: false
+      },
+      {
+        name: "Home server",
+        id: "worker-2",
+        app: "drive",
+        capabilities: ["image.checksum"],
+        advertised: 2,
+        online: false,
+        capacity: 2,
+        heartbeat: now - 5400000
+      }
     ],
     infrastructure: samples,
     database: [
@@ -120,11 +139,11 @@ export function createWorld(scenario: string) {
     }],
     storage: apps.slice(0, 4).map((app, i) => ({ app, objects: [212, 319, 1482, 41][i], bytes: (i + 1) * 1345210900 })),
     uploads: [{ id: "upload-32", name: "Archive.zip", bytes: 412000000, app: "drive", state: "pending" }],
-    cache: [{ name: "Hits", value: 24361 }, { name: "Misses", value: 106 }, { name: "Evictions", value: 5 }],
+    cache: [{ name: "hits", value: 24361 }, { name: "misses", value: 106 }, { name: "Evictions", value: 5 }],
     search: [
       { name: "activeModel", value: "fixture-v1" },
-      { name: "Documents", value: 1496 },
-      { name: "Indexed", value: 1496 }
+      { name: "documents", value: 1496 },
+      { name: "covered", value: 1428 }
     ],
     backups: Array.from({ length: 7 }, (_, i) => ({
       id: "snapshot-" + i,
@@ -148,7 +167,9 @@ export function createWorld(scenario: string) {
       app: "tide",
       status: "running",
       id: "agent-13",
-      calls: 6
+      calls: 6,
+      cost: 325,
+      budget: 1000
     }],
     mcp: [{ name: "Local editor", id: "editor", section: "Sessions", status: "Connected" }],
     usage: apps.slice(0, 3).map((app, i) => ({ app, requests: 320 - i * 51, tokens: 93481 - i * 15000 })),
@@ -174,7 +195,17 @@ export function createWorld(scenario: string) {
       provider: providers[i],
       risk: "Read"
     })),
-    executions: [{ name: "List messages", app: "tide", provider: "Google", status: "failed", trace }],
+    executions: [{
+      id: "request-1",
+      binding: "binding-0",
+      connection: "account-0",
+      started: now - minute,
+      name: "List messages",
+      app: "tide",
+      provider: "Google",
+      status: "failed",
+      trace
+    }],
     webhooks: [{ name: "Repository events", provider: "GitHub", status: "Active", id: "hook-1" }],
     notifications: [{ name: "Personal email", kind: "email", status: "Verified", id: "email" }],
     logs: runs.map((run, i) => ({
@@ -221,7 +252,10 @@ export function createWorld(scenario: string) {
     }],
     shares: [{ name: "Project notes", id: "share-1", app: "drive", audience: "link", uses: 3, actions: ["preview"] }],
     sessions: [{ name: "Owner", kind: "owner", verified: now - minute, expires: now + 86400000 }],
-    devices: [{ name: "MacBook", id: "device-1", kind: "terminal", lastUse: now - minute, app: "system" }],
+    devices: [
+      { name: "vps-primary", id: "worker-1", kind: "worker", app: "drive", lastUse: now - minute },
+      { name: "MacBook", id: "device-1", kind: "terminal", lastUse: now - minute, app: "system" }
+    ],
     credentials: [{ service: "Google", purpose: "OAuth", version: "2" }],
     audit: [{ action: "device.approve", decision: "Allowed", at: now - 33 * minute, trace }],
     settings: [{ name: "Default delivery", preference: "Immediate" }]

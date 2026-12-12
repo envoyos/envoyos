@@ -103,11 +103,12 @@ export function Collection(
   const [order, setOrder] = useState("Default")
   const matches = rows.filter((row) => !overview || row.section === "Runs")
   const statuses = [...new Set(matches.map(state).filter(Boolean))]
-  const matching = matches.filter((row) =>
-    (!status || state(row) === status) && (!app || row.app === app) && (!provider || row.provider === provider) &&
+  const candidates = matches.filter((row) =>
+    (!app || row.app === app) && (!provider || row.provider === provider) &&
     [title(row), row.app, row.id, row.trace, row.provider, row.section, row.kind, row.target].join(" ").toLowerCase()
       .includes(filter.toLowerCase())
   )
+  const matching = candidates.filter((row) => !status || state(row) === status)
   const records = range ? matching.filter((row) => Number(row.at) >= range[0] && Number(row.at) < range[1]) : matching
   if (order === "Duration") records.sort((a, b) => Number(b.durationMs ?? 0) - Number(a.durationMs ?? 0))
   if (order === "Name") records.sort((a, b) => title(a).localeCompare(title(b)))
@@ -160,6 +161,28 @@ export function Collection(
                 change={setOrder}
               />
             )}
+        </div>
+      )}
+      {!overview && !spans && statuses.length > 1 && statuses.length <= 6 && (
+        <div
+          className="flex flex-wrap gap-1 px-3 pb-3 @min-[720px]:px-[22px]"
+          role="group"
+          aria-label="Filter by status"
+        >
+          {["", ...statuses].map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={status === value}
+              onClick={() => setStatus(value)}
+              className="inline-flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-fg-muted hover:bg-hover aria-pressed:bg-selected aria-pressed:text-fg"
+            >
+              <span className="capitalize">{value.replaceAll("_", " ") || "All"}</span>
+              <span className="tabular-nums text-fg-muted">
+                {value ? candidates.filter((row) => state(row) === value).length : candidates.length}
+              </span>
+            </button>
+          ))}
         </div>
       )}
       {records.length === 0 ?

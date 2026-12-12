@@ -42,7 +42,6 @@ import { Route as AppModelsRouteImport } from "./routes/_app/models"
 import { Route as AppNotificationsRouteImport } from "./routes/_app/notifications"
 import { Route as AppOverviewRouteImport } from "./routes/_app/overview"
 import { Route as AppQueuesRouteImport } from "./routes/_app/queues"
-import { Route as AppRunsRouteImport } from "./routes/_app/runs"
 import { Route as AppSchedulesRouteImport } from "./routes/_app/schedules"
 import { Route as AppSearchRouteImport } from "./routes/_app/search"
 import { Route as AppSessionsRouteImport } from "./routes/_app/sessions"
@@ -53,10 +52,23 @@ import { Route as AppUploadsRouteImport } from "./routes/_app/uploads"
 import { Route as AppUsageRouteImport } from "./routes/_app/usage"
 import { Route as AppWebhooksRouteImport } from "./routes/_app/webhooks"
 import { Route as AppWorkflowsRouteImport } from "./routes/_app/workflows"
+import { Route as AppAccountsConnectionIdRouteImport } from "./routes/_app/accounts/$connectionId"
+import { Route as AppAgentRunsRunIdRouteImport } from "./routes/_app/agent-runs/$runId"
+import { Route as AppAgentsAgentIdRouteImport } from "./routes/_app/agents/$agentId"
 import { Route as AppApplicationsIndexRouteImport } from "./routes/_app/applications/index"
 import { Route as AppApplicationsAppIdRouteImport } from "./routes/_app/applications/$appId"
+import { Route as AppBindingsBindingIdRouteImport } from "./routes/_app/bindings/$bindingId"
+import { Route as AppDevicesDeviceIdRouteImport } from "./routes/_app/devices/$deviceId"
+import { Route as AppIncidentsIncidentIdRouteImport } from "./routes/_app/incidents/$incidentId"
+import { Route as AppMachinesMachineIdRouteImport } from "./routes/_app/machines/$machineId"
+import { Route as AppRunsIndexRouteImport } from "./routes/_app/runs/index"
+import { Route as AppRunsRunIdRouteImport } from "./routes/_app/runs/$runId"
+import { Route as AppSchedulesScheduleIdRouteImport } from "./routes/_app/schedules/$scheduleId"
+import { Route as AppStorageAppIdRouteImport } from "./routes/_app/storage/$appId"
 import { Route as AppTracesIndexRouteImport } from "./routes/_app/traces/index"
 import { Route as AppTracesTraceIdRouteImport } from "./routes/_app/traces/$traceId"
+import { Route as AppWebhooksWebhookIdRouteImport } from "./routes/_app/webhooks/$webhookId"
+import { Route as AppWorkflowsJobNameRouteImport } from "./routes/_app/workflows/$jobName"
 
 const AppRoute = AppRouteImport.update({
   id: "/_app",
@@ -222,11 +234,6 @@ const AppQueuesRoute = AppQueuesRouteImport.update({
   path: "/queues",
   getParentRoute: () => AppRoute,
 } as any)
-const AppRunsRoute = AppRunsRouteImport.update({
-  id: "/runs",
-  path: "/runs",
-  getParentRoute: () => AppRoute,
-} as any)
 const AppSchedulesRoute = AppSchedulesRouteImport.update({
   id: "/schedules",
   path: "/schedules",
@@ -277,6 +284,21 @@ const AppWorkflowsRoute = AppWorkflowsRouteImport.update({
   path: "/workflows",
   getParentRoute: () => AppRoute,
 } as any)
+const AppAccountsConnectionIdRoute = AppAccountsConnectionIdRouteImport.update({
+  id: "/$connectionId",
+  path: "/$connectionId",
+  getParentRoute: () => AppAccountsRoute,
+} as any)
+const AppAgentRunsRunIdRoute = AppAgentRunsRunIdRouteImport.update({
+  id: "/$runId",
+  path: "/$runId",
+  getParentRoute: () => AppAgentRunsRoute,
+} as any)
+const AppAgentsAgentIdRoute = AppAgentsAgentIdRouteImport.update({
+  id: "/$agentId",
+  path: "/$agentId",
+  getParentRoute: () => AppAgentsRoute,
+} as any)
 const AppApplicationsIndexRoute = AppApplicationsIndexRouteImport.update({
   id: "/applications/",
   path: "/applications/",
@@ -286,6 +308,46 @@ const AppApplicationsAppIdRoute = AppApplicationsAppIdRouteImport.update({
   id: "/applications/$appId",
   path: "/applications/$appId",
   getParentRoute: () => AppRoute,
+} as any)
+const AppBindingsBindingIdRoute = AppBindingsBindingIdRouteImport.update({
+  id: "/$bindingId",
+  path: "/$bindingId",
+  getParentRoute: () => AppBindingsRoute,
+} as any)
+const AppDevicesDeviceIdRoute = AppDevicesDeviceIdRouteImport.update({
+  id: "/$deviceId",
+  path: "/$deviceId",
+  getParentRoute: () => AppDevicesRoute,
+} as any)
+const AppIncidentsIncidentIdRoute = AppIncidentsIncidentIdRouteImport.update({
+  id: "/$incidentId",
+  path: "/$incidentId",
+  getParentRoute: () => AppIncidentsRoute,
+} as any)
+const AppMachinesMachineIdRoute = AppMachinesMachineIdRouteImport.update({
+  id: "/$machineId",
+  path: "/$machineId",
+  getParentRoute: () => AppMachinesRoute,
+} as any)
+const AppRunsIndexRoute = AppRunsIndexRouteImport.update({
+  id: "/runs/",
+  path: "/runs/",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRunsRunIdRoute = AppRunsRunIdRouteImport.update({
+  id: "/runs/$runId",
+  path: "/runs/$runId",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulesScheduleIdRoute = AppSchedulesScheduleIdRouteImport.update({
+  id: "/$scheduleId",
+  path: "/$scheduleId",
+  getParentRoute: () => AppSchedulesRoute,
+} as any)
+const AppStorageAppIdRoute = AppStorageAppIdRouteImport.update({
+  id: "/$appId",
+  path: "/$appId",
+  getParentRoute: () => AppStorageRoute,
 } as any)
 const AppTracesIndexRoute = AppTracesIndexRouteImport.update({
   id: "/traces/",
@@ -297,154 +359,200 @@ const AppTracesTraceIdRoute = AppTracesTraceIdRouteImport.update({
   path: "/traces/$traceId",
   getParentRoute: () => AppRoute,
 } as any)
+const AppWebhooksWebhookIdRoute = AppWebhooksWebhookIdRouteImport.update({
+  id: "/$webhookId",
+  path: "/$webhookId",
+  getParentRoute: () => AppWebhooksRoute,
+} as any)
+const AppWorkflowsJobNameRoute = AppWorkflowsJobNameRouteImport.update({
+  id: "/$jobName",
+  path: "/$jobName",
+  getParentRoute: () => AppWorkflowsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   "/": typeof AppIndexRoute
-  "/accounts": typeof AppAccountsRoute
+  "/accounts": typeof AppAccountsRouteWithChildren
   "/activity": typeof AppActivityRoute
-  "/agent-runs": typeof AppAgentRunsRoute
-  "/agents": typeof AppAgentsRoute
+  "/agent-runs": typeof AppAgentRunsRouteWithChildren
+  "/agents": typeof AppAgentsRouteWithChildren
   "/alerts": typeof AppAlertsRoute
   "/approvals": typeof AppApprovalsRoute
   "/audit": typeof AppAuditRoute
   "/backups": typeof AppBackupsRoute
-  "/bindings": typeof AppBindingsRoute
+  "/bindings": typeof AppBindingsRouteWithChildren
   "/budgets": typeof AppBudgetsRoute
   "/cache": typeof AppCacheRoute
   "/credentials": typeof AppCredentialsRoute
   "/database": typeof AppDatabaseRoute
   "/deployments": typeof AppDeploymentsRoute
-  "/devices": typeof AppDevicesRoute
+  "/devices": typeof AppDevicesRouteWithChildren
   "/errors": typeof AppErrorsRoute
   "/events": typeof AppEventsRoute
   "/executions": typeof AppExecutionsRoute
   "/guests": typeof AppGuestsRoute
   "/inbox": typeof AppInboxRoute
-  "/incidents": typeof AppIncidentsRoute
+  "/incidents": typeof AppIncidentsRouteWithChildren
   "/infrastructure": typeof AppInfrastructureRoute
   "/integrations": typeof AppIntegrationsRoute
   "/logs": typeof AppLogsRoute
-  "/machines": typeof AppMachinesRoute
+  "/machines": typeof AppMachinesRouteWithChildren
   "/mcp": typeof AppMcpRoute
   "/metrics": typeof AppMetricsRoute
   "/models": typeof AppModelsRoute
   "/notifications": typeof AppNotificationsRoute
   "/overview": typeof AppOverviewRoute
   "/queues": typeof AppQueuesRoute
-  "/runs": typeof AppRunsRoute
-  "/schedules": typeof AppSchedulesRoute
+  "/schedules": typeof AppSchedulesRouteWithChildren
   "/search": typeof AppSearchRoute
   "/sessions": typeof AppSessionsRoute
   "/settings": typeof AppSettingsRoute
   "/shares": typeof AppSharesRoute
-  "/storage": typeof AppStorageRoute
+  "/storage": typeof AppStorageRouteWithChildren
   "/uploads": typeof AppUploadsRoute
   "/usage": typeof AppUsageRoute
-  "/webhooks": typeof AppWebhooksRoute
-  "/workflows": typeof AppWorkflowsRoute
+  "/webhooks": typeof AppWebhooksRouteWithChildren
+  "/workflows": typeof AppWorkflowsRouteWithChildren
+  "/accounts/$connectionId": typeof AppAccountsConnectionIdRoute
+  "/agent-runs/$runId": typeof AppAgentRunsRunIdRoute
+  "/agents/$agentId": typeof AppAgentsAgentIdRoute
   "/applications/$appId": typeof AppApplicationsAppIdRoute
+  "/bindings/$bindingId": typeof AppBindingsBindingIdRoute
+  "/devices/$deviceId": typeof AppDevicesDeviceIdRoute
+  "/incidents/$incidentId": typeof AppIncidentsIncidentIdRoute
+  "/machines/$machineId": typeof AppMachinesMachineIdRoute
+  "/runs/$runId": typeof AppRunsRunIdRoute
+  "/schedules/$scheduleId": typeof AppSchedulesScheduleIdRoute
+  "/storage/$appId": typeof AppStorageAppIdRoute
   "/traces/$traceId": typeof AppTracesTraceIdRoute
+  "/webhooks/$webhookId": typeof AppWebhooksWebhookIdRoute
+  "/workflows/$jobName": typeof AppWorkflowsJobNameRoute
   "/applications/": typeof AppApplicationsIndexRoute
+  "/runs/": typeof AppRunsIndexRoute
   "/traces/": typeof AppTracesIndexRoute
 }
 export interface FileRoutesByTo {
-  "/accounts": typeof AppAccountsRoute
+  "/accounts": typeof AppAccountsRouteWithChildren
   "/activity": typeof AppActivityRoute
-  "/agent-runs": typeof AppAgentRunsRoute
-  "/agents": typeof AppAgentsRoute
+  "/agent-runs": typeof AppAgentRunsRouteWithChildren
+  "/agents": typeof AppAgentsRouteWithChildren
   "/alerts": typeof AppAlertsRoute
   "/approvals": typeof AppApprovalsRoute
   "/audit": typeof AppAuditRoute
   "/backups": typeof AppBackupsRoute
-  "/bindings": typeof AppBindingsRoute
+  "/bindings": typeof AppBindingsRouteWithChildren
   "/budgets": typeof AppBudgetsRoute
   "/cache": typeof AppCacheRoute
   "/credentials": typeof AppCredentialsRoute
   "/database": typeof AppDatabaseRoute
   "/deployments": typeof AppDeploymentsRoute
-  "/devices": typeof AppDevicesRoute
+  "/devices": typeof AppDevicesRouteWithChildren
   "/errors": typeof AppErrorsRoute
   "/events": typeof AppEventsRoute
   "/executions": typeof AppExecutionsRoute
   "/guests": typeof AppGuestsRoute
   "/inbox": typeof AppInboxRoute
-  "/incidents": typeof AppIncidentsRoute
+  "/incidents": typeof AppIncidentsRouteWithChildren
   "/infrastructure": typeof AppInfrastructureRoute
   "/integrations": typeof AppIntegrationsRoute
   "/logs": typeof AppLogsRoute
-  "/machines": typeof AppMachinesRoute
+  "/machines": typeof AppMachinesRouteWithChildren
   "/mcp": typeof AppMcpRoute
   "/metrics": typeof AppMetricsRoute
   "/models": typeof AppModelsRoute
   "/notifications": typeof AppNotificationsRoute
   "/overview": typeof AppOverviewRoute
   "/queues": typeof AppQueuesRoute
-  "/runs": typeof AppRunsRoute
-  "/schedules": typeof AppSchedulesRoute
+  "/schedules": typeof AppSchedulesRouteWithChildren
   "/search": typeof AppSearchRoute
   "/sessions": typeof AppSessionsRoute
   "/settings": typeof AppSettingsRoute
   "/shares": typeof AppSharesRoute
-  "/storage": typeof AppStorageRoute
+  "/storage": typeof AppStorageRouteWithChildren
   "/uploads": typeof AppUploadsRoute
   "/usage": typeof AppUsageRoute
-  "/webhooks": typeof AppWebhooksRoute
-  "/workflows": typeof AppWorkflowsRoute
+  "/webhooks": typeof AppWebhooksRouteWithChildren
+  "/workflows": typeof AppWorkflowsRouteWithChildren
   "/": typeof AppIndexRoute
+  "/accounts/$connectionId": typeof AppAccountsConnectionIdRoute
+  "/agent-runs/$runId": typeof AppAgentRunsRunIdRoute
+  "/agents/$agentId": typeof AppAgentsAgentIdRoute
   "/applications/$appId": typeof AppApplicationsAppIdRoute
+  "/bindings/$bindingId": typeof AppBindingsBindingIdRoute
+  "/devices/$deviceId": typeof AppDevicesDeviceIdRoute
+  "/incidents/$incidentId": typeof AppIncidentsIncidentIdRoute
+  "/machines/$machineId": typeof AppMachinesMachineIdRoute
+  "/runs/$runId": typeof AppRunsRunIdRoute
+  "/schedules/$scheduleId": typeof AppSchedulesScheduleIdRoute
+  "/storage/$appId": typeof AppStorageAppIdRoute
   "/traces/$traceId": typeof AppTracesTraceIdRoute
+  "/webhooks/$webhookId": typeof AppWebhooksWebhookIdRoute
+  "/workflows/$jobName": typeof AppWorkflowsJobNameRoute
   "/applications": typeof AppApplicationsIndexRoute
+  "/runs": typeof AppRunsIndexRoute
   "/traces": typeof AppTracesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   "/_app": typeof AppRouteWithChildren
-  "/_app/accounts": typeof AppAccountsRoute
+  "/_app/accounts": typeof AppAccountsRouteWithChildren
   "/_app/activity": typeof AppActivityRoute
-  "/_app/agent-runs": typeof AppAgentRunsRoute
-  "/_app/agents": typeof AppAgentsRoute
+  "/_app/agent-runs": typeof AppAgentRunsRouteWithChildren
+  "/_app/agents": typeof AppAgentsRouteWithChildren
   "/_app/alerts": typeof AppAlertsRoute
   "/_app/approvals": typeof AppApprovalsRoute
   "/_app/audit": typeof AppAuditRoute
   "/_app/backups": typeof AppBackupsRoute
-  "/_app/bindings": typeof AppBindingsRoute
+  "/_app/bindings": typeof AppBindingsRouteWithChildren
   "/_app/budgets": typeof AppBudgetsRoute
   "/_app/cache": typeof AppCacheRoute
   "/_app/credentials": typeof AppCredentialsRoute
   "/_app/database": typeof AppDatabaseRoute
   "/_app/deployments": typeof AppDeploymentsRoute
-  "/_app/devices": typeof AppDevicesRoute
+  "/_app/devices": typeof AppDevicesRouteWithChildren
   "/_app/errors": typeof AppErrorsRoute
   "/_app/events": typeof AppEventsRoute
   "/_app/executions": typeof AppExecutionsRoute
   "/_app/guests": typeof AppGuestsRoute
   "/_app/inbox": typeof AppInboxRoute
-  "/_app/incidents": typeof AppIncidentsRoute
+  "/_app/incidents": typeof AppIncidentsRouteWithChildren
   "/_app/infrastructure": typeof AppInfrastructureRoute
   "/_app/integrations": typeof AppIntegrationsRoute
   "/_app/logs": typeof AppLogsRoute
-  "/_app/machines": typeof AppMachinesRoute
+  "/_app/machines": typeof AppMachinesRouteWithChildren
   "/_app/mcp": typeof AppMcpRoute
   "/_app/metrics": typeof AppMetricsRoute
   "/_app/models": typeof AppModelsRoute
   "/_app/notifications": typeof AppNotificationsRoute
   "/_app/overview": typeof AppOverviewRoute
   "/_app/queues": typeof AppQueuesRoute
-  "/_app/runs": typeof AppRunsRoute
-  "/_app/schedules": typeof AppSchedulesRoute
+  "/_app/schedules": typeof AppSchedulesRouteWithChildren
   "/_app/search": typeof AppSearchRoute
   "/_app/sessions": typeof AppSessionsRoute
   "/_app/settings": typeof AppSettingsRoute
   "/_app/shares": typeof AppSharesRoute
-  "/_app/storage": typeof AppStorageRoute
+  "/_app/storage": typeof AppStorageRouteWithChildren
   "/_app/uploads": typeof AppUploadsRoute
   "/_app/usage": typeof AppUsageRoute
-  "/_app/webhooks": typeof AppWebhooksRoute
-  "/_app/workflows": typeof AppWorkflowsRoute
+  "/_app/webhooks": typeof AppWebhooksRouteWithChildren
+  "/_app/workflows": typeof AppWorkflowsRouteWithChildren
   "/_app/": typeof AppIndexRoute
+  "/_app/accounts/$connectionId": typeof AppAccountsConnectionIdRoute
+  "/_app/agent-runs/$runId": typeof AppAgentRunsRunIdRoute
+  "/_app/agents/$agentId": typeof AppAgentsAgentIdRoute
   "/_app/applications/$appId": typeof AppApplicationsAppIdRoute
+  "/_app/bindings/$bindingId": typeof AppBindingsBindingIdRoute
+  "/_app/devices/$deviceId": typeof AppDevicesDeviceIdRoute
+  "/_app/incidents/$incidentId": typeof AppIncidentsIncidentIdRoute
+  "/_app/machines/$machineId": typeof AppMachinesMachineIdRoute
+  "/_app/runs/$runId": typeof AppRunsRunIdRoute
+  "/_app/schedules/$scheduleId": typeof AppSchedulesScheduleIdRoute
+  "/_app/storage/$appId": typeof AppStorageAppIdRoute
   "/_app/traces/$traceId": typeof AppTracesTraceIdRoute
+  "/_app/webhooks/$webhookId": typeof AppWebhooksWebhookIdRoute
+  "/_app/workflows/$jobName": typeof AppWorkflowsJobNameRoute
   "/_app/applications/": typeof AppApplicationsIndexRoute
+  "/_app/runs/": typeof AppRunsIndexRoute
   "/_app/traces/": typeof AppTracesIndexRoute
 }
 export interface FileRouteTypes {
@@ -482,7 +590,6 @@ export interface FileRouteTypes {
     | "/notifications"
     | "/overview"
     | "/queues"
-    | "/runs"
     | "/schedules"
     | "/search"
     | "/sessions"
@@ -493,9 +600,22 @@ export interface FileRouteTypes {
     | "/usage"
     | "/webhooks"
     | "/workflows"
+    | "/accounts/$connectionId"
+    | "/agent-runs/$runId"
+    | "/agents/$agentId"
     | "/applications/$appId"
+    | "/bindings/$bindingId"
+    | "/devices/$deviceId"
+    | "/incidents/$incidentId"
+    | "/machines/$machineId"
+    | "/runs/$runId"
+    | "/schedules/$scheduleId"
+    | "/storage/$appId"
     | "/traces/$traceId"
+    | "/webhooks/$webhookId"
+    | "/workflows/$jobName"
     | "/applications/"
+    | "/runs/"
     | "/traces/"
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -530,7 +650,6 @@ export interface FileRouteTypes {
     | "/notifications"
     | "/overview"
     | "/queues"
-    | "/runs"
     | "/schedules"
     | "/search"
     | "/sessions"
@@ -542,9 +661,22 @@ export interface FileRouteTypes {
     | "/webhooks"
     | "/workflows"
     | "/"
+    | "/accounts/$connectionId"
+    | "/agent-runs/$runId"
+    | "/agents/$agentId"
     | "/applications/$appId"
+    | "/bindings/$bindingId"
+    | "/devices/$deviceId"
+    | "/incidents/$incidentId"
+    | "/machines/$machineId"
+    | "/runs/$runId"
+    | "/schedules/$scheduleId"
+    | "/storage/$appId"
     | "/traces/$traceId"
+    | "/webhooks/$webhookId"
+    | "/workflows/$jobName"
     | "/applications"
+    | "/runs"
     | "/traces"
   id:
     | "__root__"
@@ -580,7 +712,6 @@ export interface FileRouteTypes {
     | "/_app/notifications"
     | "/_app/overview"
     | "/_app/queues"
-    | "/_app/runs"
     | "/_app/schedules"
     | "/_app/search"
     | "/_app/sessions"
@@ -592,9 +723,22 @@ export interface FileRouteTypes {
     | "/_app/webhooks"
     | "/_app/workflows"
     | "/_app/"
+    | "/_app/accounts/$connectionId"
+    | "/_app/agent-runs/$runId"
+    | "/_app/agents/$agentId"
     | "/_app/applications/$appId"
+    | "/_app/bindings/$bindingId"
+    | "/_app/devices/$deviceId"
+    | "/_app/incidents/$incidentId"
+    | "/_app/machines/$machineId"
+    | "/_app/runs/$runId"
+    | "/_app/schedules/$scheduleId"
+    | "/_app/storage/$appId"
     | "/_app/traces/$traceId"
+    | "/_app/webhooks/$webhookId"
+    | "/_app/workflows/$jobName"
     | "/_app/applications/"
+    | "/_app/runs/"
     | "/_app/traces/"
   fileRoutesById: FileRoutesById
 }
@@ -835,13 +979,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppQueuesRouteImport
       parentRoute: typeof AppRoute
     }
-    "/_app/runs": {
-      id: "/_app/runs"
-      path: "/runs"
-      fullPath: "/runs"
-      preLoaderRoute: typeof AppRunsRouteImport
-      parentRoute: typeof AppRoute
-    }
     "/_app/schedules": {
       id: "/_app/schedules"
       path: "/schedules"
@@ -912,6 +1049,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppWorkflowsRouteImport
       parentRoute: typeof AppRoute
     }
+    "/_app/accounts/$connectionId": {
+      id: "/_app/accounts/$connectionId"
+      path: "/$connectionId"
+      fullPath: "/accounts/$connectionId"
+      preLoaderRoute: typeof AppAccountsConnectionIdRouteImport
+      parentRoute: typeof AppAccountsRoute
+    }
+    "/_app/agent-runs/$runId": {
+      id: "/_app/agent-runs/$runId"
+      path: "/$runId"
+      fullPath: "/agent-runs/$runId"
+      preLoaderRoute: typeof AppAgentRunsRunIdRouteImport
+      parentRoute: typeof AppAgentRunsRoute
+    }
+    "/_app/agents/$agentId": {
+      id: "/_app/agents/$agentId"
+      path: "/$agentId"
+      fullPath: "/agents/$agentId"
+      preLoaderRoute: typeof AppAgentsAgentIdRouteImport
+      parentRoute: typeof AppAgentsRoute
+    }
     "/_app/applications/": {
       id: "/_app/applications/"
       path: "/applications"
@@ -925,6 +1083,62 @@ declare module "@tanstack/react-router" {
       fullPath: "/applications/$appId"
       preLoaderRoute: typeof AppApplicationsAppIdRouteImport
       parentRoute: typeof AppRoute
+    }
+    "/_app/bindings/$bindingId": {
+      id: "/_app/bindings/$bindingId"
+      path: "/$bindingId"
+      fullPath: "/bindings/$bindingId"
+      preLoaderRoute: typeof AppBindingsBindingIdRouteImport
+      parentRoute: typeof AppBindingsRoute
+    }
+    "/_app/devices/$deviceId": {
+      id: "/_app/devices/$deviceId"
+      path: "/$deviceId"
+      fullPath: "/devices/$deviceId"
+      preLoaderRoute: typeof AppDevicesDeviceIdRouteImport
+      parentRoute: typeof AppDevicesRoute
+    }
+    "/_app/incidents/$incidentId": {
+      id: "/_app/incidents/$incidentId"
+      path: "/$incidentId"
+      fullPath: "/incidents/$incidentId"
+      preLoaderRoute: typeof AppIncidentsIncidentIdRouteImport
+      parentRoute: typeof AppIncidentsRoute
+    }
+    "/_app/machines/$machineId": {
+      id: "/_app/machines/$machineId"
+      path: "/$machineId"
+      fullPath: "/machines/$machineId"
+      preLoaderRoute: typeof AppMachinesMachineIdRouteImport
+      parentRoute: typeof AppMachinesRoute
+    }
+    "/_app/runs/": {
+      id: "/_app/runs/"
+      path: "/runs"
+      fullPath: "/runs/"
+      preLoaderRoute: typeof AppRunsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/runs/$runId": {
+      id: "/_app/runs/$runId"
+      path: "/runs/$runId"
+      fullPath: "/runs/$runId"
+      preLoaderRoute: typeof AppRunsRunIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/schedules/$scheduleId": {
+      id: "/_app/schedules/$scheduleId"
+      path: "/$scheduleId"
+      fullPath: "/schedules/$scheduleId"
+      preLoaderRoute: typeof AppSchedulesScheduleIdRouteImport
+      parentRoute: typeof AppSchedulesRoute
+    }
+    "/_app/storage/$appId": {
+      id: "/_app/storage/$appId"
+      path: "/$appId"
+      fullPath: "/storage/$appId"
+      preLoaderRoute: typeof AppStorageAppIdRouteImport
+      parentRoute: typeof AppStorageRoute
     }
     "/_app/traces/": {
       id: "/_app/traces/"
@@ -940,106 +1154,254 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppTracesTraceIdRouteImport
       parentRoute: typeof AppRoute
     }
+    "/_app/webhooks/$webhookId": {
+      id: "/_app/webhooks/$webhookId"
+      path: "/$webhookId"
+      fullPath: "/webhooks/$webhookId"
+      preLoaderRoute: typeof AppWebhooksWebhookIdRouteImport
+      parentRoute: typeof AppWebhooksRoute
+    }
+    "/_app/workflows/$jobName": {
+      id: "/_app/workflows/$jobName"
+      path: "/$jobName"
+      fullPath: "/workflows/$jobName"
+      preLoaderRoute: typeof AppWorkflowsJobNameRouteImport
+      parentRoute: typeof AppWorkflowsRoute
+    }
   }
 }
 
+interface AppAccountsRouteChildren {
+  AppAccountsConnectionIdRoute: typeof AppAccountsConnectionIdRoute
+}
+
+const AppAccountsRouteChildren: AppAccountsRouteChildren = {
+  AppAccountsConnectionIdRoute: AppAccountsConnectionIdRoute,
+}
+
+const AppAccountsRouteWithChildren = AppAccountsRoute._addFileChildren(
+  AppAccountsRouteChildren,
+)
+
+interface AppAgentRunsRouteChildren {
+  AppAgentRunsRunIdRoute: typeof AppAgentRunsRunIdRoute
+}
+
+const AppAgentRunsRouteChildren: AppAgentRunsRouteChildren = {
+  AppAgentRunsRunIdRoute: AppAgentRunsRunIdRoute,
+}
+
+const AppAgentRunsRouteWithChildren = AppAgentRunsRoute._addFileChildren(
+  AppAgentRunsRouteChildren,
+)
+
+interface AppAgentsRouteChildren {
+  AppAgentsAgentIdRoute: typeof AppAgentsAgentIdRoute
+}
+
+const AppAgentsRouteChildren: AppAgentsRouteChildren = {
+  AppAgentsAgentIdRoute: AppAgentsAgentIdRoute,
+}
+
+const AppAgentsRouteWithChildren = AppAgentsRoute._addFileChildren(
+  AppAgentsRouteChildren,
+)
+
+interface AppBindingsRouteChildren {
+  AppBindingsBindingIdRoute: typeof AppBindingsBindingIdRoute
+}
+
+const AppBindingsRouteChildren: AppBindingsRouteChildren = {
+  AppBindingsBindingIdRoute: AppBindingsBindingIdRoute,
+}
+
+const AppBindingsRouteWithChildren = AppBindingsRoute._addFileChildren(
+  AppBindingsRouteChildren,
+)
+
+interface AppDevicesRouteChildren {
+  AppDevicesDeviceIdRoute: typeof AppDevicesDeviceIdRoute
+}
+
+const AppDevicesRouteChildren: AppDevicesRouteChildren = {
+  AppDevicesDeviceIdRoute: AppDevicesDeviceIdRoute,
+}
+
+const AppDevicesRouteWithChildren = AppDevicesRoute._addFileChildren(
+  AppDevicesRouteChildren,
+)
+
+interface AppIncidentsRouteChildren {
+  AppIncidentsIncidentIdRoute: typeof AppIncidentsIncidentIdRoute
+}
+
+const AppIncidentsRouteChildren: AppIncidentsRouteChildren = {
+  AppIncidentsIncidentIdRoute: AppIncidentsIncidentIdRoute,
+}
+
+const AppIncidentsRouteWithChildren = AppIncidentsRoute._addFileChildren(
+  AppIncidentsRouteChildren,
+)
+
+interface AppMachinesRouteChildren {
+  AppMachinesMachineIdRoute: typeof AppMachinesMachineIdRoute
+}
+
+const AppMachinesRouteChildren: AppMachinesRouteChildren = {
+  AppMachinesMachineIdRoute: AppMachinesMachineIdRoute,
+}
+
+const AppMachinesRouteWithChildren = AppMachinesRoute._addFileChildren(
+  AppMachinesRouteChildren,
+)
+
+interface AppSchedulesRouteChildren {
+  AppSchedulesScheduleIdRoute: typeof AppSchedulesScheduleIdRoute
+}
+
+const AppSchedulesRouteChildren: AppSchedulesRouteChildren = {
+  AppSchedulesScheduleIdRoute: AppSchedulesScheduleIdRoute,
+}
+
+const AppSchedulesRouteWithChildren = AppSchedulesRoute._addFileChildren(
+  AppSchedulesRouteChildren,
+)
+
+interface AppStorageRouteChildren {
+  AppStorageAppIdRoute: typeof AppStorageAppIdRoute
+}
+
+const AppStorageRouteChildren: AppStorageRouteChildren = {
+  AppStorageAppIdRoute: AppStorageAppIdRoute,
+}
+
+const AppStorageRouteWithChildren = AppStorageRoute._addFileChildren(
+  AppStorageRouteChildren,
+)
+
+interface AppWebhooksRouteChildren {
+  AppWebhooksWebhookIdRoute: typeof AppWebhooksWebhookIdRoute
+}
+
+const AppWebhooksRouteChildren: AppWebhooksRouteChildren = {
+  AppWebhooksWebhookIdRoute: AppWebhooksWebhookIdRoute,
+}
+
+const AppWebhooksRouteWithChildren = AppWebhooksRoute._addFileChildren(
+  AppWebhooksRouteChildren,
+)
+
+interface AppWorkflowsRouteChildren {
+  AppWorkflowsJobNameRoute: typeof AppWorkflowsJobNameRoute
+}
+
+const AppWorkflowsRouteChildren: AppWorkflowsRouteChildren = {
+  AppWorkflowsJobNameRoute: AppWorkflowsJobNameRoute,
+}
+
+const AppWorkflowsRouteWithChildren = AppWorkflowsRoute._addFileChildren(
+  AppWorkflowsRouteChildren,
+)
+
 interface AppRouteChildren {
-  AppAccountsRoute: typeof AppAccountsRoute
+  AppAccountsRoute: typeof AppAccountsRouteWithChildren
   AppActivityRoute: typeof AppActivityRoute
-  AppAgentRunsRoute: typeof AppAgentRunsRoute
-  AppAgentsRoute: typeof AppAgentsRoute
+  AppAgentRunsRoute: typeof AppAgentRunsRouteWithChildren
+  AppAgentsRoute: typeof AppAgentsRouteWithChildren
   AppAlertsRoute: typeof AppAlertsRoute
   AppApprovalsRoute: typeof AppApprovalsRoute
   AppAuditRoute: typeof AppAuditRoute
   AppBackupsRoute: typeof AppBackupsRoute
-  AppBindingsRoute: typeof AppBindingsRoute
+  AppBindingsRoute: typeof AppBindingsRouteWithChildren
   AppBudgetsRoute: typeof AppBudgetsRoute
   AppCacheRoute: typeof AppCacheRoute
   AppCredentialsRoute: typeof AppCredentialsRoute
   AppDatabaseRoute: typeof AppDatabaseRoute
   AppDeploymentsRoute: typeof AppDeploymentsRoute
-  AppDevicesRoute: typeof AppDevicesRoute
+  AppDevicesRoute: typeof AppDevicesRouteWithChildren
   AppErrorsRoute: typeof AppErrorsRoute
   AppEventsRoute: typeof AppEventsRoute
   AppExecutionsRoute: typeof AppExecutionsRoute
   AppGuestsRoute: typeof AppGuestsRoute
   AppInboxRoute: typeof AppInboxRoute
-  AppIncidentsRoute: typeof AppIncidentsRoute
+  AppIncidentsRoute: typeof AppIncidentsRouteWithChildren
   AppInfrastructureRoute: typeof AppInfrastructureRoute
   AppIntegrationsRoute: typeof AppIntegrationsRoute
   AppLogsRoute: typeof AppLogsRoute
-  AppMachinesRoute: typeof AppMachinesRoute
+  AppMachinesRoute: typeof AppMachinesRouteWithChildren
   AppMcpRoute: typeof AppMcpRoute
   AppMetricsRoute: typeof AppMetricsRoute
   AppModelsRoute: typeof AppModelsRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppOverviewRoute: typeof AppOverviewRoute
   AppQueuesRoute: typeof AppQueuesRoute
-  AppRunsRoute: typeof AppRunsRoute
-  AppSchedulesRoute: typeof AppSchedulesRoute
+  AppSchedulesRoute: typeof AppSchedulesRouteWithChildren
   AppSearchRoute: typeof AppSearchRoute
   AppSessionsRoute: typeof AppSessionsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppSharesRoute: typeof AppSharesRoute
-  AppStorageRoute: typeof AppStorageRoute
+  AppStorageRoute: typeof AppStorageRouteWithChildren
   AppUploadsRoute: typeof AppUploadsRoute
   AppUsageRoute: typeof AppUsageRoute
-  AppWebhooksRoute: typeof AppWebhooksRoute
-  AppWorkflowsRoute: typeof AppWorkflowsRoute
+  AppWebhooksRoute: typeof AppWebhooksRouteWithChildren
+  AppWorkflowsRoute: typeof AppWorkflowsRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
   AppApplicationsAppIdRoute: typeof AppApplicationsAppIdRoute
+  AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppTracesTraceIdRoute: typeof AppTracesTraceIdRoute
   AppApplicationsIndexRoute: typeof AppApplicationsIndexRoute
+  AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppTracesIndexRoute: typeof AppTracesIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppAccountsRoute: AppAccountsRoute,
+  AppAccountsRoute: AppAccountsRouteWithChildren,
   AppActivityRoute: AppActivityRoute,
-  AppAgentRunsRoute: AppAgentRunsRoute,
-  AppAgentsRoute: AppAgentsRoute,
+  AppAgentRunsRoute: AppAgentRunsRouteWithChildren,
+  AppAgentsRoute: AppAgentsRouteWithChildren,
   AppAlertsRoute: AppAlertsRoute,
   AppApprovalsRoute: AppApprovalsRoute,
   AppAuditRoute: AppAuditRoute,
   AppBackupsRoute: AppBackupsRoute,
-  AppBindingsRoute: AppBindingsRoute,
+  AppBindingsRoute: AppBindingsRouteWithChildren,
   AppBudgetsRoute: AppBudgetsRoute,
   AppCacheRoute: AppCacheRoute,
   AppCredentialsRoute: AppCredentialsRoute,
   AppDatabaseRoute: AppDatabaseRoute,
   AppDeploymentsRoute: AppDeploymentsRoute,
-  AppDevicesRoute: AppDevicesRoute,
+  AppDevicesRoute: AppDevicesRouteWithChildren,
   AppErrorsRoute: AppErrorsRoute,
   AppEventsRoute: AppEventsRoute,
   AppExecutionsRoute: AppExecutionsRoute,
   AppGuestsRoute: AppGuestsRoute,
   AppInboxRoute: AppInboxRoute,
-  AppIncidentsRoute: AppIncidentsRoute,
+  AppIncidentsRoute: AppIncidentsRouteWithChildren,
   AppInfrastructureRoute: AppInfrastructureRoute,
   AppIntegrationsRoute: AppIntegrationsRoute,
   AppLogsRoute: AppLogsRoute,
-  AppMachinesRoute: AppMachinesRoute,
+  AppMachinesRoute: AppMachinesRouteWithChildren,
   AppMcpRoute: AppMcpRoute,
   AppMetricsRoute: AppMetricsRoute,
   AppModelsRoute: AppModelsRoute,
   AppNotificationsRoute: AppNotificationsRoute,
   AppOverviewRoute: AppOverviewRoute,
   AppQueuesRoute: AppQueuesRoute,
-  AppRunsRoute: AppRunsRoute,
-  AppSchedulesRoute: AppSchedulesRoute,
+  AppSchedulesRoute: AppSchedulesRouteWithChildren,
   AppSearchRoute: AppSearchRoute,
   AppSessionsRoute: AppSessionsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppSharesRoute: AppSharesRoute,
-  AppStorageRoute: AppStorageRoute,
+  AppStorageRoute: AppStorageRouteWithChildren,
   AppUploadsRoute: AppUploadsRoute,
   AppUsageRoute: AppUsageRoute,
-  AppWebhooksRoute: AppWebhooksRoute,
-  AppWorkflowsRoute: AppWorkflowsRoute,
+  AppWebhooksRoute: AppWebhooksRouteWithChildren,
+  AppWorkflowsRoute: AppWorkflowsRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
   AppApplicationsAppIdRoute: AppApplicationsAppIdRoute,
+  AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppTracesTraceIdRoute: AppTracesTraceIdRoute,
   AppApplicationsIndexRoute: AppApplicationsIndexRoute,
+  AppRunsIndexRoute: AppRunsIndexRoute,
   AppTracesIndexRoute: AppTracesIndexRoute,
 }
 

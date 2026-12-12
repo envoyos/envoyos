@@ -69,7 +69,7 @@ export function ResourceViews({ page, rows, href, layout, caption: describe }: P
         {rows.map((row, index) => {
           const provider = String(row.provider ?? "")
           const time = row.nextAt ?? row.occurred ?? row.updated ?? row.started ?? row.expires ?? row.lastUse ??
-            row.checked
+            row.checked ?? row.detected ?? row.heartbeat ?? row.created ?? row.at
           const measurements = Object.entries(row.values ?? {})
           const caption = [
             ...new Set(describe(row).filter((value) => typeof value === "string" && value !== title(row)))
@@ -143,6 +143,20 @@ export function ResourceViews({ page, rows, href, layout, caption: describe }: P
                     {typeof row.objects === "number" && <span>{row.objects.toLocaleString()} objects</span>}
                     {total > 0 && <span className="ml-auto">{(row[metric] / total * 100).toFixed(1)}%</span>}
                   </div>
+                )}
+                {typeof row.progress === "number" && (
+                  <progress
+                    className="mt-2 block h-1 w-full accent-accent-solid"
+                    aria-label="Progress"
+                    value={row.progress}
+                    max={100}
+                  />
+                )}
+                {typeof row.bytes === "number" && layout === "timeline" && (
+                  <span className="text-xs tabular-nums text-fg-muted">{bytes(row.bytes)}</span>
+                )}
+                {typeof row.calls === "number" && (
+                  <span className="text-xs tabular-nums text-fg-muted">{row.calls} tool calls</span>
                 )}
                 {Array.isArray(row.capabilities) && (
                   <div className="mt-2.5 flex flex-wrap gap-1.5">

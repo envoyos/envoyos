@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { useQuery } from "@envoyos/react/Requests"
-import { CalendarIcon, PlayIcon, UploadIcon, ZapIcon } from "@envoyos/ui/icons"
+import { CalendarIcon, MonitorIcon, PlayIcon, UploadIcon, ZapIcon } from "@envoyos/ui/icons"
 
 import type { Page } from "../features/shell/model/pages.ts"
 import type { bind } from "../lib/atomRegistry.ts"
@@ -13,6 +13,8 @@ import { Status } from "./Status.tsx"
 
 const sections = {
   "agent-runs": ["Recent agent runs", PlayIcon, "updated"],
+  machines: ["Machines", MonitorIcon, "heartbeat"],
+  executions: ["Recent requests", ZapIcon, "started"],
   uploads: ["Uploads", UploadIcon, "created"],
   runs: ["Recent runs", PlayIcon, "updated"],
   schedules: ["Schedules", CalendarIcon, "nextAt"],
@@ -20,6 +22,7 @@ const sections = {
 } as const
 
 interface Props {
+  label?: string
   match: (row: Entry) => boolean
   view: View
   href: (page: Page, id?: string) => string
@@ -32,8 +35,11 @@ interface Props {
  * @category components
  * @since 0.0.1
  */
-export function RelatedActivity({ match, view, operator, page, href }: Props & { page: keyof typeof sections }) {
-  const [label, Icon, time] = sections[page]
+export function RelatedActivity(
+  { match, view, operator, page, href, label: heading }: Props & { page: keyof typeof sections }
+) {
+  const [defaultLabel, Icon, time] = sections[page]
+  const label = heading ?? defaultLabel
   const { result, refresh } = useQuery(operator.list({ ...view, page, id: "", before: "" }))
   const rows = result._tag === "Success" ? result.value.filter(match) : []
   const recent = rows.slice(0, 6)
@@ -84,7 +90,7 @@ export function RelatedActivity({ match, view, operator, page, href }: Props & {
                 className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-hover"
               >
                 <div className="min-w-0">
-                  <p className="truncate">{view.page === "workflows" ? String(row.app) : title(row)}</p>
+                  <p className="truncate">{view.page === "workflows" && row.app ? String(row.app) : title(row)}</p>
                   {row[time] != null && (
                     <p className="text-xs text-fg-muted">
                       {page === "schedules" ? "Next run " : ""}

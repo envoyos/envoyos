@@ -103,3 +103,7 @@ Provider artwork comes from [theSVG](https://thesvg.org/). Console serves local 
 Open an application at `/applications/<id>` to see its registration, recent runs, schedules and events. These panels filter the latest records available to the owner. Select a run or event to inspect it. The Queues page groups active work by execution stage. Use Cmd+K or Ctrl+K to search pages and loaded records.
 
 Machine inspection returns the latest 30 attempts scoped to the owner, application and worker. The server evaluates lease expiry. Job inputs and outputs stay out of this history.
+
+Open a worker at `/machines/<id>` to compare approved and reported slots. Eligible slots show the dispatch ceiling before active work and shared limits. Select an attempt to open `/runs/<id>`, including runs outside recent history. The workflow link shows other recent runs and schedules. Schedule history lists the runs submitted by that schedule.
+
+Agents, agent runs, app storage, accounts, app access, devices, incidents and webhooks have direct links. Keep the full URL when sharing a link to a paginated list. Preview links include the scenario. Status counts reflect the loaded records matching the current search and application or provider filters.

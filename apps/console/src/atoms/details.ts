@@ -10,10 +10,12 @@ import { connectionsDetails } from "../features/connections/atoms/connections.ts
 import { executionDetails } from "../features/execution/atoms/execution.ts"
 import { intelligenceDetails } from "../features/intelligence/atoms/intelligence.ts"
 import { incidentNotes } from "../features/observability/atoms/telemetry.ts"
+import { machineAttempts } from "../features/platform/atoms/platform.ts"
 import type { Page } from "../features/shell/model/pages.ts"
 import type { Projection } from "./context.ts"
 
 const details: Partial<Record<Page, Projection>> = {
+  machines: machineAttempts,
   alerts: incidentNotes,
   incidents: incidentNotes,
   ...executionDetails,

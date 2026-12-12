@@ -1,0 +1,8 @@
+services:
+  server:
+    environment:
+      ENVOYOS_CACHE_PROFILE: valkey
+      ENVOYOS_CACHE_ENV: development
+      ENVOYOS_VALKEY_HOST: valkey
+      ENVOYOS_VALKEY_PORT: "6379"
+      ENVOYOS_VALKEY_PASSWORD: ${ENVOYOS_VALKEY_PASSWORD:?run pnpm dev}

@@ -1,0 +1,24 @@
+import { core } from "@envoyos/database/schema/Idempotency"
+import { bigint, integer, jsonb, primaryKey, text, uuid } from "drizzle-orm/pg-core"
+
+const identity = () => ({
+  owner: uuid().notNull(),
+  key: text().notNull()
+})
+
+const revision = () => bigint({ mode: "number" }).notNull()
+
+// Keep the revision after the last reset so an old tab cannot reuse revision zero.
+export const revisions = core.table("setting_revisions", {
+  ...identity(),
+  revision: revision()
+}, (row) => [primaryKey({ columns: [row.owner, row.key] })])
+
+export const overrides = core.table("setting_overrides", {
+  ...identity(),
+  scope: text({ enum: ["owner", "application", "device"] }).notNull(),
+  target: text().notNull(),
+  version: integer().notNull(),
+  revision: revision(),
+  value: jsonb().notNull()
+}, (row) => [primaryKey({ columns: [row.owner, row.key, row.scope, row.target] })])

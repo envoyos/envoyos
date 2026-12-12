@@ -1,0 +1,78 @@
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { and, eq, sql } from "drizzle-orm"
+import { Clock, Effect, Schema } from "effect"
+
+import { embed, initialModel } from "./Embeddings.ts"
+import { fingerprint, type Provider, RecordInput, registered, SearchError } from "./Providers.ts"
+import { documents, embeddings, state } from "./Schema.ts"
+
+/** @stability unstable */
+export const lockIndex = Effect.fnUntraced(function*(tx: Transaction) {
+  yield* tx.insert(state).values({ id: 1, active: initialModel, generation: 0 }).onConflictDoNothing()
+  const [current] = yield* tx.select().from(state).where(eq(state.id, 1)).for("update")
+  return current
+})
+
+/** @stability unstable */
+export const advance = Effect.fnUntraced(function*(tx: Transaction, active: string) {
+  yield* tx.update(state).set({ active, generation: sql`${state.generation}+1` }).where(eq(state.id, 1))
+})
+
+/** @stability unstable */
+export const write = Effect.fnUntraced(
+  function*(tx: Transaction, provider: Provider, row: RecordInput, active: string, target?: string) {
+    if (!Schema.is(RecordInput)(row)) return yield* new SearchError({ reason: "InvalidRecord" })
+    const key = { app: provider.app, kind: provider.kind, id: row.id }
+    const deleted = row.deleted ?? false
+    const incoming = {
+      ...key,
+      owner: row.owner,
+      revision: row.revision,
+      title: deleted ? "" : row.title,
+      body: deleted ? "" : row.text,
+      deleted,
+      digest: deleted ? "" : fingerprint(row),
+      indexedAt: yield* Clock.currentTimeMillis
+    }
+    const [stored] = yield* tx.select().from(documents).where(
+      and(eq(documents.app, key.app), eq(documents.kind, key.kind), eq(documents.id, key.id))
+    )
+    const changed = !stored || incoming.revision > stored.revision ||
+      (deleted && !stored.deleted && incoming.revision === stored.revision)
+    if (!changed && !target) return false
+    const current = changed ? incoming : stored
+
+    if (changed) {
+      yield* tx.insert(documents).values(incoming).onConflictDoUpdate({
+        target: [documents.app, documents.kind, documents.id],
+        set: incoming
+      })
+      yield* tx.delete(embeddings).where(
+        and(eq(embeddings.app, key.app), eq(embeddings.kind, key.kind), eq(embeddings.id, key.id))
+      )
+    }
+    if (!current.deleted) {
+      for (const model of new Set([active, target ?? active])) {
+        const embedding = embed(model, current.title + " " + current.body)
+        const values = { ...key, model, digest: current.digest, dimension: embedding.length, embedding }
+        yield* tx.insert(embeddings).values(values).onConflictDoUpdate({
+          target: [embeddings.model, embeddings.app, embeddings.kind, embeddings.id],
+          set: values
+        })
+      }
+    }
+    return changed
+  }
+)
+
+/** @stability unstable */
+export const upsert = Effect.fn("Search.upsert")(function*(provider: Provider, row: RecordInput) {
+  if (!registered([provider])) return yield* new SearchError({ reason: "InvalidProvider" })
+  const db = yield* Database
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const { active } = yield* lockIndex(tx)
+    const changed = yield* write(tx, provider, row, active)
+    if (changed) yield* advance(tx, active)
+    return changed
+  }))
+})

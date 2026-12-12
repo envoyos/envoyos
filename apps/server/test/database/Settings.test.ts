@@ -1,0 +1,129 @@
+import { NodeServices } from "@effect/platform-node"
+import { assert, layer } from "@effect/vitest"
+import { ReadCache } from "@envoyos/cache/ReadCache"
+import { Database, type Transaction } from "@envoyos/database/Database"
+import type { Actor } from "@envoyos/identity/Contract"
+import { events, vault } from "@envoyos/identity/Schema"
+import { overrides } from "@envoyos/settings/Schema"
+import { flag, read, readUncached, reset, write } from "@envoyos/settings/Settings"
+import { eq } from "drizzle-orm"
+import { ConfigProvider, Effect, Layer } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { Postgres } from "../setup/Postgres.ts"
+
+const local = ReadCache.layer.pipe(
+  Layer.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromUnknown({}))])
+)
+const owner = (): Actor => ({ id: randomUUID(), kind: "owner", fresh: true })
+const call = (tx: Transaction, actor: Actor) => ({
+  tx,
+  actor,
+  apps: ["alpha", "beta"],
+  now: 0,
+  traceId: randomUUID(),
+  origin: "https://api.envoyos.localhost"
+})
+
+layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
+  it.effect("resolves the narrowest timezone and retains revisions across resets and cache restarts", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const actor = owner()
+        const get = (app: string, device: string) =>
+          db.transaction((tx) => read(call(tx, actor), app, device, "timezone"))
+        const set = (app: string, scope: string, revision: number, value: string) =>
+          db.transaction((tx) => write(call(tx, actor), app, "phone", "timezone", { scope, value, revision }))
+        const clear = (app: string, scope: string, revision: number) =>
+          db.transaction((tx) => reset(call(tx, actor), app, "phone", "timezone", { scope, revision }))
+
+        assert.strictEqual((yield* get("alpha", "phone")).value, "UTC")
+        yield* set("system", "owner", 0, "Asia/Kolkata")
+        yield* set("alpha", "application", 1, "Europe/London")
+        yield* set("alpha", "device", 2, "America/New_York")
+        assert.strictEqual((yield* get("alpha", "phone")).value, "America/New_York")
+        assert.strictEqual((yield* get("alpha", "laptop")).value, "Europe/London")
+        assert.strictEqual((yield* get("beta", "phone")).value, "Asia/Kolkata")
+        assert.strictEqual((yield* clear("alpha", "device", 3)).source, "application")
+        assert.strictEqual((yield* clear("alpha", "application", 4)).source, "owner")
+        assert.deepStrictEqual(yield* get("alpha", "phone").pipe(Effect.provide(local)), {
+          key: "timezone",
+          revision: 5,
+          source: "owner",
+          value: "Asia/Kolkata"
+        })
+        assert.strictEqual((yield* clear("system", "owner", 5)).source, "default")
+        assert.strictEqual((yield* Effect.flip(set("system", "owner", 0, "Asia/Tokyo")))._tag, "SettingsError")
+        assert.strictEqual((yield* get("alpha", "phone")).revision, 6)
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+
+  it.effect("accepts only one write per revision and checks access before evaluating warm flags", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const actor = owner()
+        const guest: Actor = { id: randomUUID(), kind: "guest", fresh: false }
+        const evaluate = (who: Actor) =>
+          db.transaction((tx) => flag(call(tx, who), "alpha", "phone", "search.semantic"))
+        const set = (scope: string, value: unknown) =>
+          db.transaction((tx) =>
+            write(call(tx, actor), "alpha", "phone", "search.semantic", { scope, value, revision: 0 })
+          )
+
+        assert.isFalse(yield* evaluate(actor))
+        assert.strictEqual((yield* Effect.flip(set("owner", true)))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(set("device", true)))._tag, "SettingsError")
+        assert.strictEqual((yield* Effect.flip(set("application", "true")))._tag, "SettingsError")
+        const attempts = yield* Effect.forEach([true, false], (value) =>
+          set("application", value).pipe(
+            Effect.catchTag("SettingsError", (error) => Effect.succeed(error.reason))
+          ), { concurrency: 2 })
+        assert.include(attempts, "Conflict")
+        const winner = attempts.find((attempt) => typeof attempt !== "string")
+        assert.isDefined(winner)
+        assert.strictEqual(yield* evaluate(actor), winner.value)
+        assert.strictEqual((yield* Effect.flip(evaluate(guest)))._tag, "Unauthorized")
+        assert.lengthOf(yield* db.select().from(events).where(eq(events.actor, actor.id)), 1)
+
+        yield* db.update(overrides).set({ value: "false" }).where(eq(overrides.owner, actor.id))
+        const failure = yield* Effect.flip(
+          db.transaction((tx) => readUncached(call(tx, actor), "alpha", "phone", "search.semantic"))
+        )
+        assert.include(failure, { _tag: "SettingsError", reason: "Corrupt" })
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+
+  it.effect("accepts only active app-specific credential references and never caches a suspended one", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const actor = owner()
+        const id = randomUUID()
+        yield* db.insert(vault).values({
+          id,
+          owner: actor.id,
+          service: "alpha",
+          purpose: "integration",
+          version: "1",
+          ciphertext: randomUUID()
+        })
+        const set = (app: string, value: string) =>
+          db.transaction((tx) =>
+            write(call(tx, actor), app, "phone", "integration.credential", { scope: "application", revision: 0, value })
+          )
+        const get = db.transaction((tx) => read(call(tx, actor), "alpha", "phone", "integration.credential"))
+
+        assert.strictEqual((yield* Effect.flip(set("alpha", "raw key")))._tag, "SettingsError")
+        assert.strictEqual((yield* Effect.flip(set("beta", id)))._tag, "Unauthorized")
+        yield* set("alpha", id)
+        assert.strictEqual((yield* get).value, id)
+        yield* db.update(vault).set({ suspended: true }).where(eq(vault.id, id))
+        assert.strictEqual((yield* Effect.flip(get))._tag, "Unauthorized")
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+})

@@ -1,0 +1,136 @@
+import { Cache, Clock, Config, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
+import { createHash } from "node:crypto"
+
+import { connect } from "./Valkey.ts"
+
+const policies = {
+  settings: { capacity: 512, ttl: 60000 },
+  search: { capacity: 128, ttl: 15000 }
+}
+
+type Operation = keyof typeof policies
+export type ReadKey = {
+  readonly operation: Operation
+  readonly app: string
+  readonly audience: string
+  readonly revision: string | number
+  readonly args: unknown
+}
+
+const entry = Schema.fromJsonString(Schema.Struct({ expiresAt: Schema.Int, value: Schema.String }))
+type Entry = typeof entry.Type
+
+const local = (policy: typeof policies[Operation]) => Cache.make({
+  capacity: policy.capacity,
+  timeToLive: policy.ttl,
+  lookup: (_key: string) => Effect.sync(() => ({
+    lock: Semaphore.makeUnsafe(1),
+    loading: false,
+    stored: undefined as Entry | undefined
+  }))
+})
+
+const make = Effect.gen(function*() {
+  const profile = yield* Config.Literals(["local", "valkey"], "ENVOYOS_CACHE_PROFILE").pipe(Config.withDefault("local"))
+  const environment = yield* Config.schema(
+    Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,64}$/)),
+    "ENVOYOS_CACHE_ENV"
+  ).pipe(Config.withDefault("development"))
+  const remote = profile === "valkey" ? yield* connect : undefined
+  const caches = { settings: yield* local(policies.settings), search: yield* local(policies.search) }
+  const counts = { hits: 0, misses: 0, evictions: 0, waits: 0, errors: 0, remoteHits: 0, remoteErrors: 0, loads: 0 }
+
+  const prefix = (operation: Operation, app: string) =>
+    "envoyos:" + environment + ":" + encodeURIComponent(app) + ":" + operation + ":v1:"
+  const stats = Effect.gen(function*() {
+    const size = (yield* Cache.size(caches.settings)) + (yield* Cache.size(caches.search))
+    return { profile, ...counts, size }
+  })
+
+  const invalidate = Effect.fnUntraced(function*(operation: Operation, app: string) {
+    const cache = caches[operation]
+    const start = prefix(operation, app)
+    for (const key of yield* Cache.keys(cache)) {
+      if (key.startsWith(start)) yield* Cache.invalidate(cache, key)
+    }
+  })
+
+  const remoteFailure = () => Effect.sync(() => {
+    counts.remoteErrors++
+  })
+
+  const read = Effect.fnUntraced(
+    function*<A, I, E, R>(input: ReadKey, schema: Schema.Codec<A, I>, load: Effect.Effect<A, E, R>) {
+      const { operation, app, audience, revision, args } = input
+      const key = prefix(operation, app) +
+        createHash("sha256").update(JSON.stringify([audience, revision, args])).digest("hex")
+      const cache = caches[operation]
+      const policy = policies[operation]
+
+      if (!(yield* Cache.has(cache, key)) && (yield* Cache.size(cache)) >= policy.capacity) counts.evictions++
+      const cell = yield* Cache.get(cache, key)
+      if (cell.loading) counts.waits++
+
+      const codec = Schema.fromJsonString(schema)
+      const decode = Schema.decodeUnknownOption(codec)
+
+      const fill = Effect.gen(function*() {
+        counts.misses++
+        cell.loading = true
+        const raw = remote ? yield* remote.get(key).pipe(Effect.catch(remoteFailure)) : undefined
+        if (raw !== null && raw !== undefined) {
+          const now = yield* Clock.currentTimeMillis
+          const result = Schema.decodeUnknownOption(entry)(raw)
+          if (Option.isSome(result) && result.value.expiresAt > now && result.value.expiresAt <= now + policy.ttl) {
+            const decoded = decode(result.value.value)
+            if (Option.isSome(decoded)) {
+              counts.remoteHits++
+              cell.stored = result.value
+              return decoded.value
+            }
+          }
+          counts.remoteErrors++
+        }
+
+        counts.loads++
+        const value = yield* load.pipe(Effect.tapError(() =>
+          Effect.sync(() => {
+            counts.errors++
+          })
+        ))
+        const encoded = Schema.encodeOption(codec)(value)
+        if (Option.isNone(encoded)) {
+          counts.errors++
+          return value
+        }
+
+        const result = { expiresAt: (yield* Clock.currentTimeMillis) + policy.ttl, value: encoded.value }
+        cell.stored = result
+        if (remote && raw !== undefined && Option.getOrUndefined(yield* Cache.getSuccess(cache, key)) === cell) {
+          yield* remote.put(key, Schema.encodeSync(entry)(result), policy.ttl).pipe(Effect.catch(remoteFailure))
+        }
+        return value
+      }).pipe(Effect.ensuring(Effect.sync(() => {
+        cell.loading = false
+      })))
+
+      return yield* cell.lock.withPermits(1)(Effect.gen(function*() {
+        if (cell.stored && cell.stored.expiresAt > (yield* Clock.currentTimeMillis)) {
+          const value = decode(cell.stored.value)
+          if (Option.isSome(value)) {
+            counts.hits++
+            return value.value
+          }
+        }
+        return yield* fill
+      }))
+    }
+  )
+
+  return { read, stats, invalidate }
+})
+
+/** @stability unstable */
+export class ReadCache extends Context.Service<ReadCache, Effect.Success<typeof make>>()("@envoyos/cache/ReadCache") {
+  static readonly layer = Layer.effect(ReadCache, make)
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@envoyos/settings",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": {
+      "envoyos-source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "@envoyos/cache": "workspace:*",
+    "@envoyos/database": "workspace:*",
+    "@envoyos/identity": "workspace:*",
+    "@types/node": "catalog:",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:"
+  }
+}

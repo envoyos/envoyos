@@ -9,6 +9,9 @@ COPY core/database/package.json core/database/
 COPY core/identity/package.json core/identity/
 COPY core/sharing/package.json core/sharing/
 COPY core/storage/package.json core/storage/
+COPY core/cache/package.json core/cache/
+COPY core/settings/package.json core/settings/
+COPY core/search/package.json core/search/
 COPY packages/client/package.json packages/client/
 COPY apps/server/package.json apps/server/
 RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
@@ -24,6 +27,9 @@ COPY core/database core/database
 COPY core/identity core/identity
 COPY core/sharing core/sharing
 COPY core/storage core/storage
+COPY core/cache core/cache
+COPY core/settings core/settings
+COPY core/search core/search
 COPY packages/client packages/client
 COPY apps/server apps/server
 COPY scripts/identity/Build.ts scripts/identity/
@@ -35,6 +41,9 @@ COPY --from=build /workspace/core/database/dist core/database/dist
 COPY --from=build /workspace/core/identity/dist core/identity/dist
 COPY --from=build /workspace/core/sharing/dist core/sharing/dist
 COPY --from=build /workspace/core/storage/dist core/storage/dist
+COPY --from=build /workspace/core/cache/dist core/cache/dist
+COPY --from=build /workspace/core/settings/dist core/settings/dist
+COPY --from=build /workspace/core/search/dist core/search/dist
 COPY --from=build /workspace/packages/client/dist packages/client/dist
 COPY --from=build /workspace/apps/server/dist apps/server/dist
 COPY --from=build /workspace/packages/api/dist packages/api/dist

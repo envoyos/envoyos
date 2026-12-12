@@ -4,7 +4,7 @@ import { defineConfig } from "vitest/config"
 export default defineConfig({
   resolve: {
     alias: [{
-      find: /^@envoyos\/(database|identity|sharing|storage)\/(.+)$/,
+      find: /^@envoyos\/(database|identity|sharing|storage|cache|settings|search)\/(.+)$/,
       replacement: fileURLToPath(new URL("./core/$1/src/$2.ts", import.meta.url))
     }],
     conditions: ["envoyos-source", "node", "development"]

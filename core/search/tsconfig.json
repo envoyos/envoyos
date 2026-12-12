@@ -1,0 +1,24 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "**/dist",
+    "**/node_modules",
+    "**/research"
+  ],
+  "references": [
+    {
+      "path": "../../core/database"
+    },
+    {
+      "path": "../../core/cache"
+    }
+  ],
+  "compilerOptions": {
+    "types": [
+      "node"
+    ]
+  }
+}

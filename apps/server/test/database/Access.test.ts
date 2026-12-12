@@ -5,6 +5,7 @@ import type { Actor } from "@envoyos/identity/Contract"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { retryAfter } from "../../src/platform/ratelimit/Sensitive.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const owner = { id: randomUUID(), kind: "owner", fresh: true } as const
@@ -30,6 +31,19 @@ const issued = Schema.decodeUnknownEffect(Schema.Struct({ token: Schema.String }
 const invited = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String, invitation: Schema.String }))
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
+  it.effect("shares the pairing budget across concurrent attempts and retains it across pool restarts", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const results = yield* Effect.forEach(
+        Array.from({ length: 32 }, (_, i) => i),
+        (i) => retryAfter(i % 2 ? "pair" : "approve"),
+        { concurrency: 8 }
+      ).pipe(Effect.provide(runtime))
+      assert.lengthOf(results.filter((seconds) => seconds === 0), 30)
+      assert.isAbove(yield* retryAfter("inspect").pipe(Effect.provide(runtime)), 0)
+      assert.strictEqual(yield* retryAfter("poll").pipe(Effect.provide(runtime)), 0)
+    }))
+
   it.effect("issues an approved token only once and narrows each request to its grant", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
 

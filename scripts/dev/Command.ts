@@ -90,6 +90,7 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
     "infrastructure/compose.dev.yaml",
     "-f",
     "infrastructure/compose.edge.yaml",
+    ...(valkey ? ["-f", "infrastructure/compose.valkey.dev.yaml"] : []),
     "--env-file",
     "/dev/null",
     ...(action === "down" || valkey ? ["--profile", "valkey"] : []),

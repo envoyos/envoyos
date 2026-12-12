@@ -57,7 +57,13 @@ services:
       - "127.0.0.1:${ENVOYOS_VALKEY_PORT:?run pnpm dev}:6379"
     environment:
       VALKEYCLI_AUTH: ${ENVOYOS_VALKEY_PASSWORD:?run pnpm dev}
-    command: ["sh", "-c", 'exec valkey-server --requirepass "$$VALKEYCLI_AUTH"']
+    mem_limit: 128m
+    command:
+      - sh
+      - -ec
+      - |
+        printf 'requirepass %s\n' "$$VALKEYCLI_AUTH" |
+          valkey-server - --maxmemory 64mb --maxmemory-policy allkeys-lru --save "" --appendonly no
     healthcheck:
       test: ["CMD-SHELL", "valkey-cli ping | grep -qx PONG"]
       interval: 2s

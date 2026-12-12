@@ -281,6 +281,9 @@ importers:
       '@envoyos/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@envoyos/cache':
+        specifier: workspace:*
+        version: link:../../core/cache
       '@envoyos/database':
         specifier: workspace:*
         version: link:../../core/database
@@ -290,6 +293,12 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/search':
+        specifier: workspace:*
+        version: link:../../core/search
+      '@envoyos/settings':
+        specifier: workspace:*
+        version: link:../../core/settings
       '@envoyos/sharing':
         specifier: workspace:*
         version: link:../../core/sharing
@@ -305,6 +314,21 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+
+  core/cache:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+      redis:
+        specifier: 6.4.0
+        version: 6.4.0
 
   core/database:
     dependencies:
@@ -332,6 +356,45 @@ importers:
       '@simplewebauthn/server':
         specifier: 14.2.0
         version: 14.2.0
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
+  core/search:
+    dependencies:
+      '@envoyos/cache':
+        specifier: workspace:*
+        version: link:../cache
+      '@envoyos/database':
+        specifier: workspace:*
+        version: link:../database
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
+  core/settings:
+    dependencies:
+      '@envoyos/cache':
+        specifier: workspace:*
+        version: link:../cache
+      '@envoyos/database':
+        specifier: workspace:*
+        version: link:../database
+      '@envoyos/identity':
+        specifier: workspace:*
+        version: link:../identity
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

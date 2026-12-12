@@ -4,6 +4,8 @@ set -eu
 set -- postgres runtime migrator engine vault
 if [ -f storage.sops.json ]; then set -- "$@" storage; fi
 
+if [ -f valkey.sops.json ]; then set -- "$@" valkey; fi
+
 for secret do
   target=/run/envoyos/${secret}_password
   case "$secret" in vault|storage) target=/run/envoyos/$secret ;; esac

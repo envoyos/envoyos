@@ -1,0 +1,231 @@
+import { ReadCache } from "@envoyos/cache/ReadCache"
+import { demoAllowed } from "@envoyos/identity/access/Invitations"
+import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
+import { owner } from "@envoyos/identity/passkeys/Schema"
+import { vault } from "@envoyos/identity/Schema"
+import { and, eq, or } from "drizzle-orm"
+import { Effect, Schema } from "effect"
+
+import { type Definition, definitions, type Scope, scopes } from "./Definitions.ts"
+import { overrides, revisions } from "./Schema.ts"
+
+export class SettingsError extends Schema.TaggedError<SettingsError>()("SettingsError", {
+  reason: Schema.Literals(["Invalid", "Conflict", "Corrupt"])
+}) {}
+
+const invalid = Effect.fail(new SettingsError({ reason: "Invalid" }))
+const corrupt = Effect.fail(new SettingsError({ reason: "Corrupt" }))
+const conflict = Effect.fail(new SettingsError({ reason: "Conflict" }))
+const priority = ["device", "application", "owner"] as const
+
+interface Subject {
+  readonly id: string
+  readonly app: string
+  readonly device: string
+  readonly definition: Definition
+}
+
+const subject = Effect.fnUntraced(function*(call: Call, app: string, device: string, key: string, evaluation = false) {
+  const actor = call.actor
+  if (!actor || (actor.kind === "guest" && !evaluation) || (app !== "system" && !call.apps.includes(app))) {
+    return yield* denied
+  }
+
+  const definition = definitions.get(key)
+  if (!definition || (definition.application !== "system" && definition.application !== app)) return yield* invalid
+  if (app === "system" && !definition.scopes.includes("owner")) return yield* invalid
+
+  if (actor.kind === "guest") {
+    if (definition.kind !== "flag" || !(yield* demoAllowed(call, actor.id, app))) return yield* denied
+    const [account] = yield* call.tx.select({ id: owner.id }).from(owner)
+    if (!account) return yield* denied
+    return { id: account.id, app, device, definition }
+  }
+  return { id: actor.id, app, device, definition }
+})
+
+const target = ({ app, device }: Subject, scope: Scope) => {
+  switch (scope) {
+    case "device":
+      return digest(JSON.stringify([app, device]))
+    case "application":
+      return app
+    case "owner":
+      return ""
+  }
+}
+
+const reference = Effect.fnUntraced(function*(call: Call, subject: Subject, value: unknown) {
+  if (typeof value !== "string") return yield* invalid
+  const [row] = yield* call.tx.select({ id: vault.id }).from(vault).where(and(
+    eq(vault.id, value),
+    eq(vault.owner, subject.id),
+    eq(vault.service, subject.app),
+    eq(vault.purpose, "integration"),
+    eq(vault.suspended, false)
+  )).for("share")
+  if (!row) return yield* denied
+})
+
+const head = ({ id, definition }: Subject) => and(eq(revisions.owner, id), eq(revisions.key, definition.key))
+
+const load = Effect.fnUntraced(function*(call: Call, subject: Subject) {
+  const { id, definition, app } = subject
+  const { key, fallback, schema } = definition
+  const eligible = definition.scopes.filter((scope) => scope === "owner" || app !== "system")
+  const rows = yield* call.tx.select({ revision: revisions.revision, override: overrides }).from(revisions)
+    .leftJoin(
+      overrides,
+      and(
+        eq(overrides.owner, id),
+        eq(overrides.key, key),
+        or(...eligible.map((scope) => and(eq(overrides.scope, scope), eq(overrides.target, target(subject, scope)))))
+      )
+    ).where(head(subject))
+
+  const revision = rows[0]?.revision ?? 0
+  for (const scope of priority) {
+    const record = rows.find((row) => row.override?.scope === scope)?.override
+    if (!record) continue
+    if (record.version !== definition.version || record.revision > revision) return yield* corrupt
+
+    const value = yield* Schema.decodeUnknownEffect(schema)(record.value).pipe(Effect.catch(() => corrupt))
+    if (definition.kind === "credential") yield* reference(call, subject, value)
+    return { key, revision, value, source: scope }
+  }
+  return { key, revision, value: fallback, source: "default" as const }
+})
+
+/** @stability unstable */
+export const readUncached = Effect.fn("Settings.readUncached")(
+  function*(call: Call, app: string, device: string, key: string) {
+    return yield* load(call, yield* subject(call, app, device, key))
+  }
+)
+
+const cached = Effect.fnUntraced(function*(call: Call, subject: Subject) {
+  const { id, app, definition } = subject
+  if (definition.kind === "credential") return yield* load(call, subject)
+
+  const cache = yield* ReadCache
+  const [row] = yield* call.tx.select({ revision: revisions.revision }).from(revisions).where(head(subject))
+  const revision = row?.revision ?? 0
+  const { key, version } = definition
+  const device = definition.scopes.includes("device") ? target(subject, "device") : undefined
+  const result = Schema.Struct({
+    key: Schema.Literal(key),
+    revision: Schema.Literal(revision),
+    value: definition.schema,
+    source: Schema.Literals(["default", ...priority])
+  })
+  return yield* cache.read(
+    {
+      operation: "settings",
+      app,
+      audience: id,
+      revision,
+      args: { key, device, version }
+    },
+    result,
+    load(call, subject).pipe(Effect.flatMap((value) => value.revision === revision ? Effect.succeed(value) : conflict))
+  )
+}, Effect.retry({ times: 2, while: (e) => e instanceof SettingsError && e.reason === "Conflict" }))
+
+/** @stability unstable */
+export const read = Effect.fn("Settings.read")(function*(call: Call, app: string, device: string, key: string) {
+  return yield* cached(call, yield* subject(call, app, device, key))
+})
+
+/** @stability unstable */
+export const flag = Effect.fn("Settings.flag")(
+  function*(call: Call, app: string, device: string, key: "search.enabled" | "search.semantic") {
+    const user = yield* subject(call, app, device, key, true)
+    const record = yield* cached(call, user)
+    return record.value === true
+  }
+)
+
+type Change = { readonly scope: string; readonly revision: number }
+
+const mutate = Effect.fnUntraced(
+  function*(
+    call: Call,
+    app: string,
+    device: string,
+    key: string,
+    input: Change | Change & { readonly value: unknown }
+  ) {
+    const user = yield* subject(call, app, device, key)
+    const { definition, id } = user
+    const { scope, revision } = input
+
+    if (
+      !Schema.is(scopes)(scope) || !definition.scopes.includes(scope) || !Number.isSafeInteger(revision) || revision < 0
+    ) return yield* invalid
+    if ((app === "system") !== (scope === "owner")) return yield* denied
+    if (scope === "device" && !device) return yield* invalid
+
+    const setting = { owner: id, key, scope, target: target(user, scope) }
+    const next = revision + 1
+    const { tx } = call
+    const [changed] = revision === 0
+      ? yield* tx.insert(revisions).values({ owner: id, key, revision: next }).onConflictDoNothing().returning()
+      : yield* tx.update(revisions).set({ revision: next }).where(and(head(user), eq(revisions.revision, revision)))
+        .returning()
+    if (!changed) return yield* conflict
+
+    if ("value" in input) {
+      const value = yield* Schema.decodeUnknownEffect(definition.schema)(input.value).pipe(Effect.catch(() => invalid))
+      if (definition.kind === "credential") yield* reference(call, user, value)
+
+      const stored = { value, version: definition.version, revision: next }
+      yield* tx.insert(overrides).values({ ...setting, ...stored }).onConflictDoUpdate({
+        target: [overrides.owner, overrides.key, overrides.scope, overrides.target],
+        set: stored
+      })
+    } else {
+      yield* tx.delete(overrides).where(
+        and(
+          eq(overrides.owner, id),
+          eq(overrides.key, key),
+          eq(overrides.scope, scope),
+          eq(overrides.target, setting.target)
+        )
+      )
+    }
+
+    yield* audit(call, "value" in input ? "setting.write" : "setting.reset", [app, key, scope, next].join("/"))
+    return yield* load(call, user)
+  }
+)
+
+/** @stability unstable */
+export const write = (
+  call: Call,
+  app: string,
+  device: string,
+  key: string,
+  input: Change & { readonly value: unknown }
+) => mutate(call, app, device, key, { scope: input.scope, revision: input.revision, value: input.value })
+
+/** @stability unstable */
+export const reset = (call: Call, app: string, device: string, key: string, input: Change) =>
+  mutate(call, app, device, key, { scope: input.scope, revision: input.revision })
+
+/** @stability unstable */
+export const invalidate = Effect.fnUntraced(function*(app: string) {
+  const cache = yield* ReadCache
+  yield* cache.invalidate("settings", app)
+})
+
+/** @stability unstable */
+export const publicSearchEnabled = Effect.fn("Settings.publicSearchEnabled")(function*(call: Call, app: string) {
+  if (!call.apps.includes(app)) return false
+  const definition = definitions.get("search.enabled")
+  if (!definition) return false
+  const [account] = yield* call.tx.select({ id: owner.id }).from(owner)
+  if (!account) return false
+
+  const result = yield* cached(call, { id: account.id, app, device: "", definition })
+  return result.value === true
+})

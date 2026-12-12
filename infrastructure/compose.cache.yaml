@@ -1,0 +1,37 @@
+services:
+  valkey:
+    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    networks: [cache]
+    secrets: [valkey_password]
+    restart: on-failure
+    mem_limit: 128m
+    command:
+      - sh
+      - -ec
+      - |
+        password="$$(cat /run/secrets/valkey_password)"
+        case "$$password" in ""|*[!a-zA-Z0-9_-]*) exit 1 ;; esac
+        printf 'requirepass %s\n' "$$password" |
+          valkey-server - --maxmemory 64mb --maxmemory-policy allkeys-lru --save "" --appendonly no
+    healthcheck:
+      test: ["CMD-SHELL", 'VALKEYCLI_AUTH="$$(cat /run/secrets/valkey_password)" valkey-cli ping | grep -qx PONG']
+      interval: 5s
+      timeout: 2s
+      retries: 6
+
+  server:
+    environment:
+      ENVOYOS_CACHE_PROFILE: valkey
+      ENVOYOS_CACHE_ENV: production
+      ENVOYOS_VALKEY_HOST: valkey
+      ENVOYOS_VALKEY_PASSWORD_FILE: /run/secrets/valkey_password
+    networks: [cache]
+    secrets: [valkey_password]
+
+secrets:
+  valkey_password:
+    file: /run/envoyos/valkey_password
+
+networks:
+  cache:
+    internal: true

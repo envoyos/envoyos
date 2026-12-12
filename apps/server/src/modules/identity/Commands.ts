@@ -12,6 +12,7 @@ import { HttpServerRequest, HttpServerResponse as Response } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { retryAfter } from "../../platform/ratelimit/Sensitive.ts"
 import { alphaItems, betaItems } from "../fixtures/Schema.ts"
 import { dropCookie, grantCookie, resourceVersion } from "../storage/Access.ts"
 import { administration } from "./Administration.ts"
@@ -52,6 +53,15 @@ export const commands = (config: ServerConfig) =>
           ) return reject
           if (!share && host !== "auth." + config.domain + config.suffix) return reject
           if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return reject
+
+          const retry = yield* retryAfter(op).pipe(Effect.catch(() => Effect.succeed(-1)))
+          if (retry < 0) return Response.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })
+          if (retry) {
+            return Response.jsonUnsafe(
+              { _tag: "RateLimited" },
+              { status: 429, headers: { "retry-after": String(retry) } }
+            )
+          }
 
           const db = yield* Database
           const previous = request.cookies[share ? appCookie("share") : familyCookie]

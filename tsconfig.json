@@ -36,6 +36,15 @@
     },
     {
       "path": "core/storage"
+    },
+    {
+      "path": "core/cache"
+    },
+    {
+      "path": "core/settings"
+    },
+    {
+      "path": "core/search"
     }
   ]
 }

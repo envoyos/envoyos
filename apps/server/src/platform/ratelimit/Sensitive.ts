@@ -1,0 +1,39 @@
+import { Database } from "@envoyos/database/Database"
+import { sql } from "drizzle-orm"
+import { Effect } from "effect"
+
+import { limits } from "./Schema.ts"
+
+const buckets = new Map([
+  ["begin", "login"],
+  ["finish", "login"],
+  ["codes", "login"],
+  ["pair", "pairing"],
+  ["poll", "poll"],
+  ["inspect", "pairing"],
+  ["approve", "pairing"],
+  ["rotate", "pairing"],
+  ["claim", "invitation"],
+  ["invite", "invitation"],
+  ["confirm", "invitation"],
+  ["share-redeem", "redemption"],
+  ["share-create", "publication"]
+])
+
+// Commit the attempt separately so a rejected command cannot roll back its counter.
+/** @stability unstable */
+export const retryAfter = Effect.fn("Admission.sensitive")(function*(operation: string) {
+  const bucket = buckets.get(operation)
+  if (!bucket) return 0
+
+  const db = yield* Database
+  const now = sql`floor(extract(epoch from statement_timestamp()) * 1000)::bigint`
+  const [row] = yield* db.insert(limits).values({ bucket, until: sql`${now}+60000`, used: 1 }).onConflictDoUpdate({
+    target: limits.bucket,
+    set: {
+      used: sql`case when ${limits.until} <= ${now} then 1 else least(${limits.used} + 1, 31) end`,
+      until: sql`case when ${limits.until} <= ${now} then ${now}+60000 else ${limits.until} end`
+    }
+  }).returning({ used: limits.used, remaining: sql<number>`${limits.until}-${now}`.mapWith(Number) })
+  return row.used > 30 ? Math.max(1, Math.ceil(row.remaining / 1000)) : 0
+})

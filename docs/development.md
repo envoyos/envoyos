@@ -105,7 +105,7 @@ Add catalog pages under `apps/uikit/src/pages/<section>/`. Each exports page met
 
 ### Screen previews
 
-Choose **Preview** on a [component page](http://localhost:4000/components/button) to isolate that example. Compare [logo variants](http://localhost:4000/brand/logo) or browse the [SVG library](http://localhost:4000/foundations/icons).
+Choose **Preview** on a [component page](http://localhost:4000/components/button) to isolate that example. Download the [envoyos logo](http://localhost:4000/brand/logo) or browse the [SVG library](http://localhost:4000/foundations/icons).
 
 Run each standalone app in a separate terminal.
 

@@ -5,12 +5,13 @@
  */
 import { ArrowUpRight, BookOpen, Boxes, FileText, Search, UserRound } from "@envoyos/ui/icons"
 import { Launcher } from "@envoyos/ui/Launcher"
-import { Lockup } from "@envoyos/ui/logo"
 import { ThemeSwitch } from "@envoyos/ui/theme"
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 
 import "./home.css"
+
+const Lockup = lazy(() => import("@envoyos/ui/logo").then(({ Lockup }) => ({ default: Lockup })))
 
 function Today() {
   const [now, setNow] = useState(() => new Date())
@@ -71,7 +72,9 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   return (
     <main className="workspace-home">
       <header>
-        <Lockup size="sm" />
+        <Suspense fallback={<span className="h-5 w-24" />}>
+          <Lockup size="sm" />
+        </Suspense>
         <ThemeSwitch className="w-28" />
       </header>
       <section>

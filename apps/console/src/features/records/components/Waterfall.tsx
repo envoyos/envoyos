@@ -1,0 +1,109 @@
+/**
+ * Time-aligned operations in a single distributed trace.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { useState } from "react"
+
+import { display, type Entry, fields, state, title } from "../model/records.ts"
+
+function elapsed(row: Entry) {
+  return typeof row.durationMs === "number" ? Math.max(0, row.durationMs) : 0
+}
+
+/**
+ * Keep the scale independent of search and show missing timings as unknown.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visible: ReadonlyArray<Entry> }) {
+  const [selected, setSelected] = useState<string>()
+  const [zoom, setZoom] = useState(false)
+  const spans = visible.toSorted((a, b) => Number(a.at) - Number(b.at))
+  const current = spans.find((row) => row.id === selected && selected !== undefined) ??
+    spans.find((row) => /error|fail/i.test(state(row))) ?? spans[0]!
+  const parents = new Map(rows.map((row) => [row.span, row]))
+  const start = Math.min(...rows.map((row) => Number(row.at)))
+  const total = Math.max(...rows.map((row) => Number(row.at) - start + elapsed(row)))
+  const scale = Math.max(total, 1)
+  const ticks = [0, 1, 2, 3, 4]
+  const columns = "grid grid-cols-[minmax(115px,32%)_1fr_76px] gap-3 items-center px-4"
+
+  return (
+    <section aria-label="Trace waterfall" className="border-t border-hairline tabular-nums">
+      <header className="flex flex-wrap items-center gap-3 px-4 py-4 text-fg-muted text-xs">
+        <span className="text-fg text-sm font-medium">
+          {rows.some((row) => typeof row.durationMs === "number") ? display("durationMs", total) : "Duration unknown"}
+        </span>
+        <span>{rows.length} spans</span>
+        <span>{rows.filter((row) => /error|fail/i.test(state(row))).length} failed</span>
+        <button
+          aria-pressed={zoom}
+          onClick={() => setZoom(!zoom)}
+          className="ml-auto rounded-md border border-hairline px-2 py-1 hover:bg-hover"
+        >
+          {zoom ? "Fit width" : "Zoom in"}
+        </button>
+      </header>
+      <div className="overflow-x-auto">
+        <div className={zoom ? "min-w-[max(160%,980px)]" : "min-w-[510px]"}>
+          <div className={columns + " h-9 border-y border-hairline bg-panel text-[11px] text-fg-muted"}>
+            Operation<div className="flex justify-between">
+              {ticks.map((tick) => <span key={tick}>{Number((tick * total / 4).toFixed(2))}</span>)}
+            </div>
+            <span className="text-right">Duration</span>
+          </div>
+          {spans.map((row, index) => {
+            let parent = row.parent ? parents.get(row.parent) : undefined
+            const ancestors = new Set<Entry>()
+            while (parent && !ancestors.has(parent) && ancestors.size < 6) {
+              ancestors.add(parent)
+              parent = parent.parent ? parents.get(parent.parent) : undefined
+            }
+            const failed = /error|fail/i.test(state(row))
+
+            return (
+              <button
+                key={String(row.span) + index}
+                aria-pressed={current === row}
+                onClick={() => setSelected(String(row.id))}
+                className={columns +
+                  " w-full text-left border-b border-hairline/60 h-10 hover:bg-hover aria-pressed:bg-selected"}
+              >
+                <span className="truncate text-xs" style={{ paddingLeft: ancestors.size * 10 }} title={title(row)}>
+                  {ancestors.size > 0 ? "↳ " : ""}
+                  {title(row)}
+                </span>
+                <span className="relative h-full bg-[linear-gradient(to_right,var(--color-hairline)_1px,transparent_1px)] bg-size-[25%_100%]">
+                  <span
+                    className={"absolute top-1/2 h-2.5 min-w-px -translate-y-1/2 rounded-[3px] " +
+                      (failed ? "bg-danger" : row.database ? "bg-warning" : "bg-accent-solid")}
+                    style={{
+                      left: (Number(row.at) - start) / scale * 100 + "%",
+                      width: elapsed(row) / scale * 100 + "%"
+                    }}
+                  />
+                </span>
+                <span className="text-right text-xs text-fg-muted">{display("durationMs", row.durationMs)}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      <div className="mx-4 mt-5 mb-16 rounded-lg border border-hairline bg-panel/50 p-4">
+        <h3 className="mb-3 font-medium wrap-anywhere">
+          {title(current)} <span className="ml-2 text-fg-muted">{state(current)}</span>
+        </h3>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-xs">
+          {fields(current).filter(([key]) => !["operation", "outcome", "id"].includes(key)).map(([key, value]) => (
+            <div key={key} className="contents">
+              <dt className="text-fg-muted capitalize">{key === "durationMs" ? "Duration" : key}</dt>
+              <dd className="wrap-anywhere">{display(key, value)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  )
+}

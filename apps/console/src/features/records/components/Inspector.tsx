@@ -13,7 +13,7 @@ import type { bind } from "../../../lib/atomRegistry.ts"
 import type { Page } from "../../shell/model/pages.ts"
 import { actions, type Change, labels } from "../model/actions.ts"
 import { display, type Entry, fields, title, type View } from "../model/records.ts"
-import { Status } from "./Collection.tsx"
+import { Status } from "./Status.tsx"
 
 /**
  * Escape returns to the list. Links retain the selected time window.

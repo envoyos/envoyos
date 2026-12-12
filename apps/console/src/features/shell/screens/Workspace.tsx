@@ -3,10 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { usePreference } from "@envoyos/react/Access"
 import { useQuery } from "@envoyos/react/Requests"
 import { useLive } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
-import { MenuIcon, RefreshCwIcon, Search } from "@envoyos/ui/icons"
+import { MenuIcon, PanelLeftIcon, RefreshCwIcon, Search } from "@envoyos/ui/icons"
 import { Illustration } from "@envoyos/ui/illustration"
 import { Launcher } from "@envoyos/ui/Launcher"
 import { useHotkey } from "@tanstack/react-hotkeys"
@@ -18,6 +19,7 @@ import type { bind } from "../../../lib/atomRegistry.ts"
 import { Collection } from "../../records/components/Collection.tsx"
 import { Confirm } from "../../records/components/Confirm.tsx"
 import { Inspector } from "../../records/components/Inspector.tsx"
+import { ViewMenu } from "../../records/components/ViewMenu.tsx"
 import type { Change } from "../../records/model/actions.ts"
 import { type Entry, keyOf, title } from "../../records/model/records.ts"
 import { Navigation } from "../components/Navigation.tsx"
@@ -49,6 +51,8 @@ export function Workspace(
   const { result, refresh } = useQuery(query)
   const rows = result._tag === "Success" ? result.value : []
   const selected = id && page !== "traces" ? rows.find((row) => keyOf(row) === id) : undefined
+  const [rail, setRail] = usePreference(scenario ? "console.demo.rail" : "console.rail", "open")
+  const collapsed = rail === "closed"
   const [mobile, setMobile] = useState(false)
   const [change, setChange] = useState<Change | null>(null)
   const [message, setMessage] = useState("")
@@ -89,8 +93,11 @@ export function Workspace(
 
   return (
     <div
-      className="flex h-dvh overflow-hidden bg-sidebar text-fg text-[13px] font-[450] tracking-[-.01em] [&_:is(a,button,summary,select)]:cursor-pointer [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-focus [&_:focus-visible]:-outline-offset-2 [&_select]:p-1 [&_select]:rounded-md [&_select]:text-fg-muted [&_select:hover]:bg-hover [&_option]:bg-panel [&_option]:text-fg"
+      className="flex h-dvh overflow-hidden bg-sidebar text-fg text-[13px] font-[450] tracking-[-.01em] [&_:is(a,button,summary,select)]:cursor-pointer [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-focus [&_:focus-visible]:-outline-offset-2"
       onKeyDown={(event) => {
+        if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("[role=\"menu\"]"))) {
+          return
+        }
         if (event.key === "Escape" && !change && !launcher.current?.open) {
           if (mobile) setMobile(false)
           else if (id) close()
@@ -109,6 +116,7 @@ export function Workspace(
       }}
     >
       <Navigation
+        collapsed={collapsed}
         open={mobile}
         close={() => setMobile(false)}
         page={page}
@@ -117,7 +125,8 @@ export function Workspace(
         preview={!!scenario}
       />
       <main
-        className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg md:my-2 md:mr-2 md:rounded-xl md:border md:border-hairline md:shadow-sm"
+        data-collapsed={collapsed}
+        className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg md:data-[collapsed=true]:ml-2 md:my-2 md:mr-2 md:rounded-xl md:border md:border-hairline md:shadow-sm"
         inert={mobile}
       >
         <header className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline pl-[22px] pr-4 max-md:px-2 max-md:[&>svg]:hidden [&>svg]:text-fg-muted [&_h1]:font-[520] [&_h1]:truncate [&_a]:text-fg-muted [&_a]:text-xs">
@@ -127,6 +136,14 @@ export function Workspace(
             onClick={() => setMobile(true)}
           >
             <MenuIcon size={17} />
+          </button>
+          <button
+            className="hidden md:grid place-items-center size-7 rounded-md text-fg-muted hover:bg-hover hover:text-fg"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            onClick={() => setRail(collapsed ? "open" : "closed")}
+          >
+            <PanelLeftIcon size={16} />
           </button>
           <Icon size={16} />
           <h1>{name}</h1>
@@ -147,15 +164,15 @@ export function Workspace(
               <Button size="sm" onClick={() => act("budget", { name: "All applications" })}>Set limit</Button>
             )}
             {page === "traces" && !id && (
-              <select aria-label="Trace type" value={mode} onChange={(e) => update("mode", e.target.value)}>
-                <option value="slow">Slow</option>
-                <option value="failures">Failed</option>
-              </select>
+              <ViewMenu
+                label="Trace type"
+                value={mode === "slow" ? "Slow" : "Failed"}
+                options={["Slow", "Failed"]}
+                change={(value) => update("mode", value === "Slow" ? "slow" : "failures")}
+              />
             )}
             {["overview", "metrics", "logs", "errors", "database", "traces", "infrastructure"].includes(page) && (
-              <select value={since} aria-label="Time range" onChange={(e) => update("since", e.target.value)}>
-                {windows.map((w) => <option key={w}>{w}</option>)}
-              </select>
+              <ViewMenu label="Time range" value={since} options={windows} change={(value) => update("since", value)} />
             )}
             <button
               className="grid size-7 place-items-center rounded-[7px] text-fg-muted hover:bg-hover hover:text-ink"
@@ -165,7 +182,8 @@ export function Workspace(
               <RefreshCwIcon size={14} />
             </button>
             <button
-              className="grid size-7 place-items-center rounded-[7px] text-fg-muted hover:bg-hover hover:text-ink md:hidden"
+              className={"grid size-7 place-items-center rounded-[7px] text-fg-muted hover:bg-hover hover:text-ink " +
+                (collapsed ? "" : "md:hidden")}
               aria-label="Find page"
               onClick={search}
             >
@@ -175,13 +193,21 @@ export function Workspace(
         </header>
         {!scenario && <Watch origin={origin} refresh={refresh} />}
         <div className="relative flex min-h-0 flex-1">
-          <section className="@container min-w-0 flex-1 overflow-auto" key={page + view.before}>
+          <section
+            className="@container min-w-0 flex-1 overflow-auto"
+            key={page + view.before + (page === "traces" ? id : "")}
+          >
             {result._tag === "Initial" ?
               (
                 <div
                   className="grid min-h-[45vh] justify-items-center content-center gap-3 text-fg-muted [&_h2]:font-medium [&_h2]:text-fg"
                   role="status"
                 >
+                  <div className="flex w-[min(420px,75vw)] flex-col gap-4 motion-safe:animate-pulse" aria-hidden="true">
+                    {["w-2/3", "w-full", "w-4/5"].map((width) => (
+                      <div key={width} className={"h-3 rounded bg-field " + width} />
+                    ))}
+                  </div>
                   Loading {name.toLowerCase()}…
                 </div>
               ) :
@@ -191,7 +217,7 @@ export function Workspace(
                   className="grid min-h-[45vh] justify-items-center content-center gap-3 text-fg-muted [&_h2]:font-medium [&_h2]:text-fg"
                   role="alert"
                 >
-                  <Illustration name="Activity" />
+                  <Illustration name={scenario === "offline" ? "Offline" : "Failed"} />
                   <h2>{scenario === "offline" ? "You’re offline" : "Couldn’t load " + name.toLowerCase()}</h2>
                   <Button variant="secondary" onClick={refresh}>Try again</Button>
                 </div>
@@ -203,7 +229,15 @@ export function Workspace(
                       This item is outside the current list. <a href={href(page)}>Clear selection</a>
                     </div>
                   )}
-                  <Collection view={view} href={href} rows={rows} name={name} />
+                  {(scenario === "stale" || scenario === "partial") && (
+                    <div
+                      role="status"
+                      className="border-b border-hairline bg-warning/5 px-5 py-2 text-xs text-fg-muted"
+                    >
+                      {scenario === "stale" ? "Showing the last available snapshot." : "Some sources are unavailable."}
+                    </div>
+                  )}
+                  <Collection act={act} view={view} href={href} rows={rows} name={name} />
                 </>
               )}
           </section>

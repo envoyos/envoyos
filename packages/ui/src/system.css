@@ -3,5 +3,5 @@
 @import "./styles/index.css";
 @import "./access.css";
 
-@source "./{preview,access-panel,button,input,textarea,spinner,theme,segmented-control,Launcher,logo}.tsx";
+@source "./{illustration,preview,access-panel,button,input,textarea,spinner,theme,segmented-control,Launcher,logo}.tsx";
 @source "../../../apps/{auth,home,share}/src/**/*.tsx";

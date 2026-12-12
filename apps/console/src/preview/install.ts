@@ -57,6 +57,13 @@ export function preview(scenario: string) {
     scope: "installation",
     freshness: scenario === "stale" ? "stale" : scenario === "partial" && i % 2 ? "unavailable" : "current",
     collectedAt: now - (scenario === "stale" ? 45 * minute : 15000),
+    readings: Array.from({ length: 32 }, (_, step) => {
+      const n = 31 - step
+      if (id === "errors") return n === 0 ? value : n % 9 === 0 ? 2 : 0
+      if (id === "storage") return Number((value - Math.floor(n / 4) * 0.25).toFixed(2))
+      const scale = 1 + Math.sin(n * (i + 1) * 0.5) * 0.2 + Math.sin(n * 2.3) * 0.12
+      return id === "workflows" ? 1 + n % 4 : Number((value * scale).toFixed(id === "infrastructure" ? 1 : 0))
+    }),
     values: { [unit]: value }
   }))
   const fixtures: Record<Page, Array<Entry>> = {
@@ -135,6 +142,7 @@ export function preview(scenario: string) {
       bytes: 3198485555
     })),
     models: [
+      { name: "Claude", provider: "Claude", status: "Active" },
       { name: "Default", provider: "OpenAI", status: "Active" },
       { name: "Research", provider: "Anthropic", status: "Active" }
     ],
@@ -190,6 +198,7 @@ export function preview(scenario: string) {
       parent: i ? "span-0" : null,
       durationMs: [1260, 14, 28, 1120, 42][i],
       at: now - 180000 + [0, 1, 16, 48, 1180][i]!,
+      database: i === 2 ? { count: 3, totalMs: 19, maxMs: 12, failed: 0 } : null,
       outcome: i === 3 ? "failed" : "completed"
     })),
     metrics: samples,
@@ -218,12 +227,50 @@ export function preview(scenario: string) {
     audit: [{ action: "device.approve", decision: "Allowed", at: now - 33 * minute, trace }],
     settings: [{ name: "Default delivery", preference: "Immediate" }]
   }
-  const records = ({ page }: View) => {
+
+  const records = ({ page, id, mode }: View) => {
+    if (page === "traces" && !id) {
+      const roots: Array<Entry> = fixtures.traces.map((row, index) => ({ ...row, trace: trace.slice(0, -1) + index }))
+      return mode === "failures" ? roots.filter((row) => row.outcome === "failed") : roots
+    }
+    if (page === "traces" && id !== trace) return fixtures.traces.map((row) => ({ ...row, trace: id }))
+
     if (page === "overview") return [...samples, ...runs.slice(0, 8).map((item) => ({ ...item, section: "Runs" }))]
     if (page === "queues") return runs.filter((run) => ["queued", "running"].includes(run.status))
     if (page === "alerts") return fixtures.incidents
     if (page === "activity") return fixtures.events
     return fixtures[page]
+  }
+
+  if (scenario === "large") {
+    for (
+      const page of [
+        "inbox",
+        "audit",
+        "events",
+        "devices",
+        "accounts",
+        "uploads",
+        "integrations",
+        "applications",
+        "schedules",
+        "workflows",
+        "agents",
+        "webhooks",
+        "guests",
+        "storage",
+        "shares"
+      ] as const
+    ) {
+      const examples = fixtures[page]
+      if (!examples.length) continue
+
+      fixtures[page] = Array.from({ length: 120 }, (_, i) => {
+        const item = examples[i % examples.length]!
+
+        return { ...item, id: page + "-" + i, ...(item.name ? { name: item.name + " " + (i + 1) } : {}) }
+      })
+    }
   }
 
   return bind("preview", "local", {

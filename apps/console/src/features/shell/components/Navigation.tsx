@@ -18,9 +18,10 @@ import { groups, type Page, pages } from "../model/pages.ts"
  * @since 0.0.1
  */
 export function Navigation(
-  { page, href, open, close, search, preview }: {
+  { page, href, collapsed, open, close, search, preview }: {
     page: Page
     href: (page: Page) => string
+    collapsed: boolean
     open: boolean
     close: () => void
     search: () => void
@@ -49,7 +50,8 @@ export function Navigation(
     <>
       {open && <button aria-label="Dismiss navigation" className="fixed inset-0 z-30 bg-black/40" onClick={close} />}
       <aside
-        className="flex w-[244px] shrink-0 flex-col bg-sidebar py-2 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[min(300px,88vw)] max-md:hidden max-md:data-[open=true]:flex"
+        data-collapsed={collapsed}
+        className="md:data-[collapsed=true]:hidden flex w-[244px] shrink-0 flex-col bg-sidebar py-2 max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[min(300px,88vw)] max-md:hidden max-md:data-[open=true]:flex"
         data-open={open}
       >
         <header className="flex h-11 shrink-0 items-center gap-1 px-3.5 [&_a]:flex [&_a]:flex-1 [&_a]:items-center [&_a]:gap-2 [&_a]:text-sm [&_a]:font-[550] [&_svg]:rounded-sm">

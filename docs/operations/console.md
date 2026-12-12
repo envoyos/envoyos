@@ -89,3 +89,11 @@ Use `telemetryClient(baseUrl, csrf)` for typed browser requests. For an indented
 ## Inspect recovery evidence
 
 Use `recoveryClient(baseUrl, csrf)` for the owner-only [recovery endpoints](recovery.md#run-and-monitor-backups). Time fields on checkpoint records use Unix milliseconds. A negative measurement means unknown. Use the latest successful drill and the latest attempt together. Restore, release and credential review require an offline operator.
+
+## Explore Console
+
+Collapse the sidebar from the page header. Filter the loaded records by status, application or provider. Select a filter chip to clear it. Expand a resource to see its properties and actions. Open history for related deliveries or account access.
+
+Select a trace to compare span timings. Zoom in and select an operation for its timing and database summary. Filtering keeps the original time scale. Overview trends use successive readings for the active time window while the view stays mounted. Preview history is simulated.
+
+Provider artwork comes from [theSVG](https://thesvg.org/). Console serves local copies from `apps/console/public/providers`.

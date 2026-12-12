@@ -19,3 +19,7 @@ Run `pnpm check` for formatting, lint, Effect type diagnostics, workspace import
 Use `node scripts/bin.ts --help` from the repository root. The compiled equivalent is `node scripts/dist/bin.js --help`. The import check parses TypeScript with Oxc. Use explicit relative imports with extensions and workspace packages with source entries under `src/`. It checks static imports, re-exports and literal dynamic imports. Computed imports and custom resolution aliases are outside that check.
 
 See [CI](docs/ci.md) for workflow coverage, cache ownership and timing reports.
+
+## Start local services
+
+With Docker Compose available, run `pnpm dev` for PostgreSQL and S3 storage, or `pnpm dev --valkey` to include the cache. Run `pnpm dev:stop` to stop the checkout and keep its volumes. See [local development](docs/development.md) for connection settings and port conflicts.

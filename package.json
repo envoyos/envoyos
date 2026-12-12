@@ -16,7 +16,9 @@
     "lint:fix": "oxlint --fix",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prepare": "lefthook install && effect-tsgo patch"
+    "prepare": "lefthook install && effect-tsgo patch",
+    "dev": "node scripts/bin.ts dev",
+    "dev:stop": "node scripts/bin.ts dev stop"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

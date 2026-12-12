@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+    ports:
+      - "127.0.0.1:${ENVOYOS_PG_PORT:?run pnpm dev}:5432"
+    environment:
+      POSTGRES_USER: envoyos
+      POSTGRES_PASSWORD: ${ENVOYOS_PG_PASSWORD:?run pnpm dev}
+      POSTGRES_DB: envoyos
+    configs:
+      - source: init
+        target: /docker-entrypoint-initdb.d/initialize.sql
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U envoyos -d envoyos -Atc 'SELECT 1' | grep -qx 1
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-bucket=envoyos", "-admin.ui=false", "-webdav=false"]
+    ports:
+      - "127.0.0.1:${ENVOYOS_S3_PORT:?run pnpm dev}:8333"
+    environment:
+      AWS_ACCESS_KEY_ID: envoyos
+      AWS_SECRET_ACCESS_KEY: ${ENVOYOS_S3_SECRET:?run pnpm dev}
+    volumes:
+      - seaweedfs:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS --aws-sigv4 aws:amz:us-east-1:s3 -u "$$AWS_ACCESS_KEY_ID:$$AWS_SECRET_ACCESS_KEY" http://127.0.0.1:8333/envoyos/ >/dev/null
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  valkey:
+    image: valkey/valkey:9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+    profiles: ["valkey"]
+    ports:
+      - "127.0.0.1:${ENVOYOS_VALKEY_PORT:?run pnpm dev}:6379"
+    environment:
+      VALKEYCLI_AUTH: ${ENVOYOS_VALKEY_PASSWORD:?run pnpm dev}
+    command: ["sh", "-c", 'exec valkey-server --requirepass "$$VALKEYCLI_AUTH"']
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -qx PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+configs:
+  init:
+    content: |
+      CREATE EXTENSION vector;
+      CREATE DATABASE envoyos_engine;
+
+volumes:
+  postgres:
+  seaweedfs:

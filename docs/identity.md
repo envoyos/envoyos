@@ -61,9 +61,9 @@ Only Alpha and Beta support demos. Guests use the app login and `GET /demo`. Tes
 
 ### Share a fixture
 
-Call `share-create` with `app`, `resourceId`, `expiresAt` in Unix milliseconds, `actions` and `audience`. Supported actions are `preview`, `download` and `upload`. A `guest` audience requires `guestId`. A `link` can require a `passphrase` of 8 to 256 characters. Use `limit: 1` for a single redemption. Publishing with `public` requires `confirm: true`.
+Call `share-create` with `app`, `resourceId`, `expiresAt` in Unix milliseconds, `actions` and `audience`. Supported actions are `preview`, `download` and `upload`. A `guest` audience requires `guestId`. A `link` can require a `passphrase` of 8 to 256 characters. Use `limit: 1` for a single redemption. Publishing with `public` requires `confirm: true`. To list a file name in [public search](workspace.md#find-records), also set `indexPublic: true`, allow preview and omit the redemption limit.
 
-Append `/#` and the returned fragment to the share origin. The viewer clears the fragment and waits for explicit redemption. A session lasts up to 15 minutes. Five failed passphrase attempts block redemption for the rest of the one-minute window. A changed resource, deletion, expiration or revocation blocks subsequent access. Downloaded copies remain with the recipient.
+Append `/#` and the returned fragment to the share origin. The viewer clears the fragment and waits for explicit redemption. A session lasts up to 15 minutes. The [shared attempt limits](workspace.md#choose-a-cache-profile) apply across server processes. Five failed passphrase attempts block redemption for the rest of the one-minute window. A changed resource, deletion, expiration or revocation blocks subsequent access. Downloaded copies remain with the recipient.
 
 The viewer supports [files, collections and upload drops](storage.md). Text remains the default resource type. Each text share accepts up to ten submissions of 4096 characters. The viewer never runs uploaded code.
 

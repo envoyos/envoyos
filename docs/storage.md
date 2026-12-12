@@ -24,7 +24,7 @@ Start with Scalar at `/docs` on the API host. Use `/<app>/storage` on that host 
 
 ## Share a resource
 
-Use [share-create](identity.md) on the auth host. Choose a guest, an unlisted link or an explicitly confirmed public grant. The bucket stays private. Redeem on the share host. The viewer uses a 15-minute session. Revocation blocks the next request, including a new range. It cannot recall a download or interrupt a response already in progress.
+Use [share-create](identity.md) on the auth host. Choose a guest, an unlisted link or an explicitly confirmed public grant. Public files require separate [search listing consent](workspace.md#find-records). The bucket stays private. Redeem on the share host. The viewer uses a 15-minute session. Revocation blocks the next request, including a new range. It cannot recall a download or interrupt a response already in progress.
 
 - For `resourceType: "file"`, use the object ID and grant preview, download or both. A link stays pinned to that version. A preview delivers bytes that a recipient can save.
 - For `collection`, choose a UUID and assign it through `collectionId` during upload or POST `/objects/:id/collection`. Set it to null to remove the file. A collection grant follows current membership, including later additions.

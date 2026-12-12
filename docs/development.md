@@ -5,7 +5,7 @@ Run Docker with Compose 2.23.1 or newer. Run commands from the repository root. 
 | Command             | Result                                                                        |
 | ------------------- | ----------------------------------------------------------------------------- |
 | `pnpm dev`          | Start HTTPS, the API, PostgreSQL and SeaweedFS. Wait for healthy services.    |
-| `pnpm dev --valkey` | Start the same stack with the optional Valkey service.                        |
+| `pnpm dev --valkey` | Enable the [shared cache](workspace.md) with Valkey.                          |
 | `pnpm dev:stop`     | Remove this checkout's containers and network. Keep its database and objects. |
 
 The first start generates credentials and stable loopback ports in `.env.dev.local`. Keep this file private and retain it with the volumes. PostgreSQL reads its initial password only when creating the database. Changing a password in this file does not rotate it in an existing volume.

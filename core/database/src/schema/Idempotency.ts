@@ -1,7 +1,25 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { pgSchema, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core"
 
+/**
+ * PostgreSQL namespace for installation-wide tables.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const core = pgSchema("core")
 
+/**
+ * Request digests and result IDs scoped to one principal, application, operation and key.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const idempotency = core.table("idempotency", {
   principal: text().notNull(),
   application: text().notNull(),

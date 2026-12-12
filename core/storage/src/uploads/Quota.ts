@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { Transaction } from "@envoyos/database/Database"
 import { and, eq, isNull, sum } from "drizzle-orm"
 import { Config, Effect, Schema } from "effect"
@@ -9,7 +13,13 @@ const defaultQuota = Config.schema(
   "ENVOYOS_STORAGE_QUOTA_BYTES"
 ).pipe(Config.withDefault(10 * 1024 ** 3))
 
-/** @stability unstable */
+/**
+ * Acquires the app and owner quota lock and returns the byte limit.
+ *
+ * @stability unstable
+ * @category resource management
+ * @since 0.0.1
+ */
 export const lockQuota = Effect.fnUntraced(function*(tx: Transaction, app: string, owner: string) {
   const limitBytes = yield* defaultQuota
 
@@ -22,7 +32,13 @@ export const lockQuota = Effect.fnUntraced(function*(tx: Transaction, app: strin
   return quota.limitBytes
 })
 
-/** @stability unstable */
+/**
+ * Totals stored bytes and outstanding upload reservations separately.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const usage = Effect.fnUntraced(function*(tx: Transaction, app: string, owner: string) {
   const [stored] = yield* tx.select({ bytes: sum(objects.bytes) }).from(objects).where(and(
     eq(objects.app, app),

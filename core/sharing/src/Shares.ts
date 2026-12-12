@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { guestActive } from "@envoyos/identity/access/index"
 import { audit, type Call, denied, digest, secret } from "@envoyos/identity/Contract"
 import { and, eq, gt, isNull, lte } from "drizzle-orm"
@@ -191,7 +195,13 @@ const redeem = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
   }
 })
 
-/** @stability unstable */
+/**
+ * Resolves the viewer's session and checks that its share still permits access.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
 export const sessionShare = Effect.fnUntraced(function*(call: Call, token: string) {
   const [session] = yield* call.tx.select().from(shareSessions)
     .where(and(eq(shareSessions.digest, digest(token)), gt(shareSessions.expiresAt, call.now)))
@@ -220,7 +230,13 @@ const access = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
   return { id, uploaded: true }
 })
 
-/** @stability unstable */
+/**
+ * Handles grant management, redemption and access to shared resources.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
 export const sharing = Effect.fn("Sharing.dispatch")(
   function*(call: Call, op: string, input: unknown, resolve: Resolve) {
     switch (op) {
@@ -238,7 +254,13 @@ export const sharing = Effect.fn("Sharing.dispatch")(
   }
 )
 
-/** @stability unstable */
+/**
+ * Revokes outstanding shares during account recovery.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const suspendShares = Effect.fn("Sharing.suspend")(function*(call: Call) {
   yield* call.tx.update(shares).set({ revokedAt: call.now }).where(isNull(shares.revokedAt))
 })

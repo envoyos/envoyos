@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Cache, Clock, Config, Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 import { createHash } from "node:crypto"
 
@@ -9,6 +13,14 @@ const policies = {
 }
 
 type Operation = keyof typeof policies
+
+/**
+ * Inputs that isolate cached results by app, audience and source revision.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type ReadKey = {
   readonly operation: Operation
   readonly app: string
@@ -130,7 +142,14 @@ const make = Effect.gen(function*() {
   return { read, stats, invalidate }
 })
 
-/** @stability unstable */
+/**
+ * Service that shares concurrent reads and checks the encoded result against the caller's schema. Callers
+ * must still check current access.
+ *
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
 export class ReadCache extends Context.Service<ReadCache, Effect.Success<typeof make>>()("@envoyos/cache/ReadCache") {
   static readonly layer = Layer.effect(ReadCache, make)
 }

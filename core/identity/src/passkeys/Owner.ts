@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database } from "@envoyos/database/Database"
 import { eq, isNotNull } from "drizzle-orm"
 import { Clock, Effect, Redacted } from "effect"
@@ -6,7 +10,13 @@ import { randomUUID } from "node:crypto"
 import { audit, type Call, denied, digest, secret } from "../Contract.ts"
 import { credentials, owner, recoveryCodes } from "./Schema.ts"
 
-/** @stability unstable */
+/**
+ * Issues a redacted enrollment token valid for 15 minutes while the installation has no enrolled owner.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const issueBootstrap = Effect.gen(function*() {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
@@ -24,7 +34,13 @@ export const issueBootstrap = Effect.gen(function*() {
   return token
 })
 
-/** @stability unstable */
+/**
+ * Invalidates all previous recovery codes and returns the new codes in plaintext once.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const replaceCodes = Effect.fnUntraced(function*(call: Call, ownerId: string) {
   const codes = Array.from({ length: 8 }, () => secret())
 
@@ -35,13 +51,25 @@ export const replaceCodes = Effect.fnUntraced(function*(call: Call, ownerId: str
   return codes
 })
 
-/** @stability unstable */
+/**
+ * Checks a recovery code digest without consuming it.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
 export const checkRecoveryCode = Effect.fnUntraced(function*(call: Call, proof: string) {
   const [valid] = yield* call.tx.select().from(recoveryCodes).where(eq(recoveryCodes.digest, proof))
   if (!valid) return yield* denied
 })
 
-/** @stability unstable */
+/**
+ * Checks the recovery proof and removes the owner's registered passkeys.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const resetOwner = Effect.fnUntraced(function*(call: Call, ownerId: string, proof: string) {
   yield* checkRecoveryCode(call, proof)
   yield* call.tx.delete(credentials).where(eq(credentials.subject, ownerId))

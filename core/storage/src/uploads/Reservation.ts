@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database } from "@envoyos/database/Database"
 import { denied, digest } from "@envoyos/identity/Contract"
 import { and, eq } from "drizzle-orm"
@@ -10,6 +14,13 @@ import { ancestry } from "./Publication.ts"
 import { lockQuota, usage } from "./Quota.ts"
 import { type Upload, uploads } from "./Schema.ts"
 
+/**
+ * An invalid upload, quota violation, conflicting state or content verification failure.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
 export class UploadError extends Schema.TaggedError<UploadError>()("UploadError", {
   reason: Schema.Literals(["Invalid", "QuotaExceeded", "Conflict", "Incomplete", "Integrity"])
 }) {}
@@ -34,9 +45,22 @@ const Request = Schema.Struct({
   temporary: Schema.optionalKey(Schema.Boolean)
 })
 
+/**
+ * File metadata, expected checksum and request key for a resumable upload.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type UploadInput = typeof Request.Type
 
-/** @stability unstable */
+/**
+ * Validates metadata and reserves quota once per matching upload request.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const reserve = Effect.fnUntraced(function*(access: Access, input: UploadInput) {
   if (
     !Schema.is(Request)(input) || Boolean(input.sourceId) !== Boolean(input.variant) ||

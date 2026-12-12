@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { S3Client } from "@aws-sdk/client-s3"
 import { Config, Effect, FileSystem, Option, Redacted, Schema } from "effect"
 
@@ -92,8 +96,29 @@ const open = Effect.fnUntraced(function*(settings: Settings) {
   }
 })
 
-/** @stability unstable */
+/**
+ * Opens scoped storage clients and signers for the configured locations.
+ *
+ * @stability unstable
+ * @category resource management
+ * @since 0.0.1
+ */
 export const locations = Effect.flatMap(configuration, (entries) => Effect.forEach(entries, open))
 
+/**
+ * A bucket, object prefix, origin and clients for one configured location.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Location = Effect.Success<ReturnType<typeof open>>
+
+/**
+ * A lookup that validates the requested location and object key.
+ *
+ * @stability unstable
+ * @category protocols
+ * @since 0.0.1
+ */
 export type Resolve = (id: string, key: string) => Effect.Effect<Location, ProviderError>

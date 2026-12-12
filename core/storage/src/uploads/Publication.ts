@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { and, eq, isNull } from "drizzle-orm"
@@ -13,7 +17,13 @@ const temporaryTtl = Config.schema(
   "ENVOYOS_STORAGE_TEMPORARY_TTL_MS"
 ).pipe(Config.withDefault(86_400_000))
 
-/** @stability unstable */
+/**
+ * Validates the previous object and determines the root and next version.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
 export const ancestry = Effect.fnUntraced(function*(tx: Transaction, row: Upload, now: number) {
   const parentId = row.previousId ?? row.sourceId
   if (!parentId) return { rootId: row.objectId, version: 1 }
@@ -37,7 +47,13 @@ export const ancestry = Effect.fnUntraced(function*(tx: Transaction, row: Upload
   return { rootId: parent.rootId, version: parent.version + 1 }
 })
 
-/** @stability unstable */
+/**
+ * Publishes verified content under the caller's access and quota checks.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const publish = Effect.fnUntraced(function*(access: Access, row: Upload, key: string) {
   const db = yield* Database
   const {

@@ -1,8 +1,19 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { core } from "@envoyos/database/schema/Idempotency"
 import { bigint, boolean, index, text, uuid } from "drizzle-orm/pg-core"
 
 const deadline = () => bigint("expires_at", { mode: "number" }).notNull()
 
+/**
+ * Parent sessions whose removal also revokes their application sessions.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const families = core.table("session_families", {
   id: uuid().primaryKey().defaultRandom(),
   digest: text().unique().notNull(),
@@ -12,6 +23,13 @@ export const families = core.table("session_families", {
   expires: deadline()
 })
 
+/**
+ * Token digests bound to a host, application and session family.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const sessions = core.table("app_sessions", {
   digest: text().primaryKey(),
   family: uuid().notNull().references(() => families.id, { onDelete: "cascade" }),
@@ -19,6 +37,13 @@ export const sessions = core.table("app_sessions", {
   app: text().notNull()
 }, (t) => [index("session_family").on(t.family)])
 
+/**
+ * Short-lived authorization requests and single-use codes bound to a callback.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const flows = core.table("authorization_codes", {
   state: text().primaryKey(),
   app: text().notNull(),
@@ -30,6 +55,13 @@ export const flows = core.table("authorization_codes", {
   expires: deadline()
 })
 
+/**
+ * Access decisions correlated with a request trace.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const events = core.table("identity_audit", {
   id: uuid().primaryKey().defaultRandom(),
   actor: text().notNull(),
@@ -40,6 +72,13 @@ export const events = core.table("identity_audit", {
   trace: text().notNull()
 })
 
+/**
+ * Encrypted credentials with owner, service, purpose and key version.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const vault = core.table("credentials", {
   id: uuid().primaryKey(),
   owner: uuid().notNull(),

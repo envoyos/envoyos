@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { Database } from "@envoyos/database/Database"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { type Effect, Schema } from "effect"
@@ -7,6 +11,13 @@ const key = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,2
 const path = Schema.String.check(Schema.isPattern(/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/))
 const content = Schema.String.check(Schema.makeFilter((value) => !value.includes("\0")))
 
+/**
+ * Schema for a provider revision, including deletions.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const RecordInput = Schema.Struct({
   id: key,
   owner: key,
@@ -15,7 +26,23 @@ export const RecordInput = Schema.Struct({
   text: content.check(Schema.isMaxLength(65536)),
   deleted: Schema.optionalKey(Schema.Boolean)
 })
+
+/**
+ * A provider's projection of one searchable resource at a particular revision.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type RecordInput = typeof RecordInput.Type
+
+/**
+ * Caller and grant context used to isolate search results and recheck access.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Viewer = {
   readonly owner: string
   readonly audience: "owner" | "guest" | "public"
@@ -25,7 +52,13 @@ export type Viewer = {
   readonly targetId?: string
 }
 
-/** @stability unstable */
+/**
+ * A source that enumerates indexable revisions and resolves candidates for the current viewer.
+ *
+ * @stability unstable
+ * @category protocols
+ * @since 0.0.1
+ */
 export interface Provider {
   readonly app: string
   readonly kind: string
@@ -42,6 +75,13 @@ export interface Provider {
   ) => Effect.Effect<RecordInput | undefined, EffectDrizzleQueryError, Database>
 }
 
+/**
+ * A rejected search operation, including conflicts during rebuild or activation.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
 export class SearchError extends Schema.TaggedError<SearchError>()("SearchError", {
   reason: Schema.Literals([
     "InvalidProvider",
@@ -54,7 +94,13 @@ export class SearchError extends Schema.TaggedError<SearchError>()("SearchError"
   ])
 }) {}
 
-/** @stability unstable */
+/**
+ * Checks provider uniqueness and the route constraints for search links.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
 export function registered(providers: ReadonlyArray<Provider>) {
   const names = new Set<string>()
   for (const { app, kind, route, suffix, listOnly } of providers) {
@@ -68,5 +114,20 @@ export function registered(providers: ReadonlyArray<Provider>) {
   return true
 }
 
+/**
+ * Computes a hexadecimal SHA-256 digest of the JSON representation.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
 export const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex")
+
+/**
+ * Identifies the resource, owner and searchable content for a freshness check.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
 export const fingerprint = (row: RecordInput) => digest([row.id, row.owner, row.title, row.text])

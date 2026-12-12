@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { eq } from "drizzle-orm"
@@ -10,7 +14,13 @@ import { type Upload, uploads } from "./Schema.ts"
 
 const identifier = Schema.is(Schema.String.check(Schema.isUUID()))
 
-/** @stability unstable */
+/**
+ * Checks the acting principal's access to the requested upload.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
 export const authorize = Effect.fnUntraced(function*(access: Access, id: string) {
   if (!identifier(id)) return yield* denied
   const db = yield* Database
@@ -27,7 +37,13 @@ export const authorize = Effect.fnUntraced(function*(access: Access, id: string)
   }))
 })
 
-/** @stability unstable */
+/**
+ * Cleans up staging objects and unfinished multipart transfers after a terminal state.
+ *
+ * @stability unstable
+ * @category resource management
+ * @since 0.0.1
+ */
 export const cleanup = Effect.fnUntraced(function*(id: string) {
   const db = yield* Database
   const provider = yield* StorageProvider
@@ -46,7 +62,13 @@ export const cleanup = Effect.fnUntraced(function*(id: string) {
   )
 })
 
-/** @stability unstable */
+/**
+ * Closes a reservation and starts cleanup. Expiration only applies after the upload deadline.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const terminate = Effect.fnUntraced(
   function*(id: string, state: "expired" | "aborted" | "failed", now: number, expectedKey?: string) {
     const db = yield* Database
@@ -69,7 +91,13 @@ export const terminate = Effect.fnUntraced(
   }
 )
 
-/** @stability unstable */
+/**
+ * Rejects terminal uploads and expires overdue reservations.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
 export const pending = Effect.fnUntraced(function*(row: Upload) {
   if (row.state !== "pending") return yield* new UploadError({ reason: "Conflict" })
   const now = yield* Clock.currentTimeMillis

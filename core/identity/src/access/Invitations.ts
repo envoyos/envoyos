@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -32,7 +36,13 @@ const redeemable = (call: Call, invitationDigest: string) =>
     gt(invitations.expires, call.now)
   )
 
-/** @stability unstable */
+/**
+ * Checks whether an invitation can still be claimed for an enabled demo app.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
 export const invitationValid = Effect.fnUntraced(function*(call: Call, invitationDigest: string) {
   const [invite] = yield* call.tx.select({ app: invitations.app }).from(invitations)
     .where(redeemable(call, invitationDigest))
@@ -40,7 +50,13 @@ export const invitationValid = Effect.fnUntraced(function*(call: Call, invitatio
   return !!invite && demoRegistered(call, invite.app)
 })
 
-/** @stability unstable */
+/**
+ * Checks whether the guest exists and remains enabled in this transaction.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
 export const guestActive = Effect.fnUntraced(function*(call: Call, id: string) {
   const [guest] = yield* call.tx.select().from(guests)
     .where(and(eq(guests.id, id), eq(guests.disabled, false))).for("share")
@@ -48,7 +64,13 @@ export const guestActive = Effect.fnUntraced(function*(call: Call, id: string) {
   return guest !== undefined
 })
 
-/** @stability unstable */
+/**
+ * Consumes the invitation digest and binds the pending grant to one guest.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const claimInvitation = Effect.fnUntraced(function*(call: Call, invitationDigest: string, guestId: string) {
   if (call.actor && (call.actor.kind !== "guest" || call.actor.id !== guestId)) return yield* denied
   if (!(yield* invitationValid(call, invitationDigest))) return yield* denied
@@ -73,7 +95,13 @@ const eligible = (call: Call, id: string, app: string) =>
     gt(invitations.expires, call.now)
   )
 
-/** @stability unstable */
+/**
+ * Requires a confirmed, unexpired invitation for the active guest and demo app.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
 export const demoAllowed = Effect.fnUntraced(function*(call: Call, id: string, app: string) {
   if (!demoRegistered(call, app) || !(yield* guestActive(call, id))) return false
 
@@ -136,7 +164,13 @@ const invite = Effect.fnUntraced(function*(call: Call, owner: string, input: unk
   return { id, invitation, redeemUntil, expires }
 })
 
-/** @stability unstable */
+/**
+ * Handles guest invitations and access to records isolated by demo grant.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
 export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: string, input: unknown) {
   if (op === "demo") return yield* demo(call, input)
   if (op === "claim") {

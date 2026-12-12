@@ -1,6 +1,17 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { core } from "@envoyos/database/schema/Idempotency"
 import { bigint, boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
 
+/**
+ * Grants with an audience, allowed actions, expiry and explicit public listing consent.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const shares = core.table("shares", {
   id: uuid().primaryKey(),
   app: text().notNull(),
@@ -23,12 +34,26 @@ export const shares = core.table("shares", {
   revokedAt: bigint("revoked_at", { mode: "number" })
 })
 
+/**
+ * Viewer sessions tied to a specific share for subsequent access checks.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const shareSessions = core.table("share_sessions", {
   digest: text().primaryKey(),
   shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }),
   expiresAt: bigint("expires_at", { mode: "number" }).notNull()
 }, (row) => [index("share_sessions_expiry").on(row.expiresAt)])
 
+/**
+ * Text submissions received through a shared drop.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const shareUploads = core.table("share_uploads", {
   id: uuid().primaryKey(),
   shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }),

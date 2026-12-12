@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
 import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
@@ -9,6 +13,13 @@ import { Effect, Schema } from "effect"
 import { type Definition, definitions, type Scope, scopes } from "./Definitions.ts"
 import { overrides, revisions } from "./Schema.ts"
 
+/**
+ * An invalid change, stale revision or unreadable stored override.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
 export class SettingsError extends Schema.TaggedError<SettingsError>()("SettingsError", {
   reason: Schema.Literals(["Invalid", "Conflict", "Corrupt"])
 }) {}
@@ -96,7 +107,13 @@ const load = Effect.fnUntraced(function*(call: Call, subject: Subject) {
   return { key, revision, value: fallback, source: "default" as const }
 })
 
-/** @stability unstable */
+/**
+ * Resolves the effective value, source and revision directly in the caller's transaction.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const readUncached = Effect.fn("Settings.readUncached")(
   function*(call: Call, app: string, device: string, key: string) {
     return yield* load(call, yield* subject(call, app, device, key))
@@ -131,12 +148,25 @@ const cached = Effect.fnUntraced(function*(call: Call, subject: Subject) {
   )
 }, Effect.retry({ times: 2, while: (e) => e instanceof SettingsError && e.reason === "Conflict" }))
 
-/** @stability unstable */
+/**
+ * Resolves the most specific override at the current revision. Credential references always bypass the
+ * cache.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const read = Effect.fn("Settings.read")(function*(call: Call, app: string, device: string, key: string) {
   return yield* cached(call, yield* subject(call, app, device, key))
 })
 
-/** @stability unstable */
+/**
+ * Evaluates a flag for an owner or an authorized demo guest. A positive result grants no resource access.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
 export const flag = Effect.fn("Settings.flag")(
   function*(call: Call, app: string, device: string, key: "search.enabled" | "search.semantic") {
     const user = yield* subject(call, app, device, key, true)
@@ -199,7 +229,13 @@ const mutate = Effect.fnUntraced(
   }
 )
 
-/** @stability unstable */
+/**
+ * Validates and audits an override if the caller's revision is still current.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const write = (
   call: Call,
   app: string,
@@ -208,17 +244,35 @@ export const write = (
   input: Change & { readonly value: unknown }
 ) => mutate(call, app, device, key, { scope: input.scope, revision: input.revision, value: input.value })
 
-/** @stability unstable */
+/**
+ * Removes one override and returns the effective value at the new revision.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const reset = (call: Call, app: string, device: string, key: string, input: Change) =>
   mutate(call, app, device, key, { scope: input.scope, revision: input.revision })
 
-/** @stability unstable */
+/**
+ * Drops local preference entries for the app after a successful commit.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const invalidate = Effect.fnUntraced(function*(app: string) {
   const cache = yield* ReadCache
   yield* cache.invalidate("settings", app)
 })
 
-/** @stability unstable */
+/**
+ * Checks the installation owner's effective search policy for an enabled app.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
 export const publicSearchEnabled = Effect.fn("Settings.publicSearchEnabled")(function*(call: Call, app: string) {
   if (!call.apps.includes(app)) return false
   const definition = definitions.get("search.enabled")

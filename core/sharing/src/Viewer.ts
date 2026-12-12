@@ -1,3 +1,14 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
+/**
+ * Styles for the standalone share viewer.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const viewerStyle = `
   :root { color-scheme: light dark; font: 16px/1.5 system-ui; }
   main { max-width: 34rem; margin: 12vh auto; padding: 1rem; }
@@ -11,6 +22,13 @@ export const viewerStyle = `
   pre { overflow-wrap: anywhere; white-space: pre-wrap; }
 `
 
+/**
+ * HTML shell for redeeming a share on the isolated viewer host.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const viewerPage = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">

@@ -1,5 +1,11 @@
 /// <reference lib="dom" />
 
+/**
+ * Redeems share fragments and handles authorized previews and uploads on the share host.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { abortUpload, upload as sendFile, type UploadOptions } from "@envoyos/client/Uploads"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"

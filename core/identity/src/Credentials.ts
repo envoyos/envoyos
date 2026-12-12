@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { and, eq, ne } from "drizzle-orm"
 import { Config, Context, Effect, FileSystem, Layer, Redacted, Schema } from "effect"
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
@@ -14,6 +18,13 @@ type Metadata = Pick<typeof vault.$inferSelect, "owner" | "service" | "purpose" 
 const associated = (record: Metadata) =>
   Buffer.from(JSON.stringify([record.owner, record.service, record.id, record.purpose, record.version]))
 
+/**
+ * A vault failure that conceals key material and credential contents.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
 export class VaultError extends Schema.TaggedError<VaultError>()("VaultError", {}) {}
 
 const make = Effect.gen(function*() {
@@ -108,7 +119,14 @@ const make = Effect.gen(function*() {
   return { store, use, rotate }
 })
 
-/** @stability unstable */
+/**
+ * Service that encrypts credentials, restricts use by owner, service and purpose, and rotates one record at
+ * a time.
+ *
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
 export class Credentials
   extends Context.Service<Credentials, Effect.Success<typeof make>>()("@envoyos/identity/Credentials")
 {

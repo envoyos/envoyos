@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database } from "@envoyos/database/Database"
 import { Console, Effect, Layer, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
@@ -26,7 +30,13 @@ const show = <A, E>(task: Effect.Effect<A, E, Database | StorageProvider>) =>
     Effect.flatMap((value) => Console.log(JSON.stringify(value)))
   )
 
-/** @stability unstable */
+/**
+ * Operator commands for object reconciliation and storage relocation.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
 export const storage = Command.make("storage").pipe(Command.withSubcommands([
   Command.make("history", { app }, (input) => show(history(input.app))),
   Command.make("reconcile", { app, apply }, (input) => show(reconcile(input.app, input.apply))),

@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -42,7 +46,13 @@ const verification = (origin: string, challenge: string) => ({
   requireUserPresence: true
 })
 
-/** @stability unstable */
+/**
+ * Creates WebAuthn options for the requested subject and ceremony.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export const optionsFor = Effect.fnUntraced(function*(call: Call, subject: string | null, guest: boolean) {
   const rpID = new URL(call.origin).hostname
   if (!subject) {
@@ -67,7 +77,13 @@ export const optionsFor = Effect.fnUntraced(function*(call: Call, subject: strin
   ).pipe(Effect.catch(() => denied))
 })
 
-/** @stability unstable */
+/**
+ * Verifies a registration response against the issued challenge and expected origin.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
 export const registration = Effect.fnUntraced(function*(call: Call, challenge: string, input: unknown) {
   const credential = yield* Schema.decodeUnknownEffect(Registration)(input).pipe(Effect.catch(() => denied))
 
@@ -84,7 +100,13 @@ export const registration = Effect.fnUntraced(function*(call: Call, challenge: s
   return { id, publicKey: Buffer.from(publicKey).toString("base64url"), counter }
 })
 
-/** @stability unstable */
+/**
+ * Checks a passkey assertion against its stored public key and signature counter.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
 export const authenticate = Effect.fnUntraced(function*(call: Call, challenge: string, input: unknown) {
   const credential = yield* Schema.decodeUnknownEffect(Assertion)(input).pipe(Effect.catch(() => denied))
   const [key] = yield* call.tx.select().from(credentials).where(eq(credentials.id, credential.id)).for("update")

@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { and, eq, gt, isNull, lte } from "drizzle-orm"
 import { Effect } from "effect"
 
@@ -5,13 +9,42 @@ import { guestActive } from "./access/Invitations.ts"
 import { type Actor, audit, type Call, denied, digest, secret } from "./Contract.ts"
 import { families, flows, sessions } from "./Schema.ts"
 
+/**
+ * Host-only cookie name for the authentication session.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const familyCookie = "__Host-envoyos"
+
+/**
+ * Returns the host-only cookie name for one application.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const appCookie = (app: string) => "__Host-envoyos-" + app
+
+/**
+ * Derives the CSRF proof for a specific session token and app.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
 export const proof = (token: string, app: string) => digest("csrf:" + app + ":" + token)
 
 type Family = typeof families.$inferSelect
 
-/** @stability unstable */
+/**
+ * Replaces the previous session family and returns the new plaintext token.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const login = Effect.fn("Sessions.login")(function*(call: Call, actor: Actor, previous: string | undefined) {
   const token = secret()
   if (previous) yield* call.tx.delete(families).where(eq(families.digest, digest(previous)))
@@ -27,7 +60,13 @@ export const login = Effect.fn("Sessions.login")(function*(call: Call, actor: Ac
   return token
 })
 
-/** @stability unstable */
+/**
+ * Resolves a live session and its verification age. Supply both app and host for an application token.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const resolve = Effect.fnUntraced(function*(call: Call, token: string | undefined, app?: string, host?: string) {
   if (!token) return undefined
   const tx = call.tx
@@ -53,7 +92,13 @@ export const resolve = Effect.fnUntraced(function*(call: Call, token: string | u
   return { id: family.id, actor: { kind: family.kind, id: family.subject, fresh: family.verified + 300000 > call.now } }
 })
 
-/** @stability unstable */
+/**
+ * Starts a callback-bound authorization request and returns its state and browser nonce.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export const beginFlow = Effect.fn("Sessions.begin")(function*(call: Call, app: string, callback: string) {
   const state = secret()
   const nonce = secret()
@@ -71,7 +116,13 @@ export const beginFlow = Effect.fn("Sessions.begin")(function*(call: Call, app: 
   return { state, nonce }
 })
 
-/** @stability unstable */
+/**
+ * Binds an unused authorization request to a family and returns the callback URL with a one-minute code.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const issueCode = Effect.fn("Sessions.authorize")(function*(call: Call, state: string, family: string) {
   const code = secret()
   const [row] = yield* call.tx.update(flows).set({ family, code: digest(code), expires: call.now + 60000 }).where(and(
@@ -83,7 +134,13 @@ export const issueCode = Effect.fn("Sessions.authorize")(function*(call: Call, s
   return row.callback + "?code=" + code + "&state=" + state
 })
 
-/** @stability unstable */
+/**
+ * Consumes a code and verifies the browser nonce before issuing a host-bound app session.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const exchange = Effect.fn("Sessions.exchange")(
   function*(call: Call, app: string, host: string, callback: string, state: string, code: string, nonce: string) {
     const [row] = yield* call.tx.delete(flows).where(

@@ -26,6 +26,8 @@ const connection = Effect.gen(function*() {
 })
 
 /**
+ * Runs the selected migration operation with the migrator role and reports the affected batches.
+ *
  * @stability unstable
  * @category migrations
  * @since 0.0.1
@@ -77,7 +79,13 @@ const operation = (mode: "migrate" | "status" | "check") =>
     })
   )
 
-/** @stability unstable */
+/**
+ * CLI commands for checking, inspecting and applying the migration history.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
 export const database = Command.make("database").pipe(
   Command.withDescription("Manage EnvoyOS PostgreSQL migrations"),
   Command.withSubcommands([operation("migrate"), operation("status"), operation("check")])

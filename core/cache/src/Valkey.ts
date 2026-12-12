@@ -1,7 +1,18 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import * as NodeRedis from "@effect/platform-node/NodeRedis"
 import { Config, Context, Effect, Fiber, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import * as Redis from "effect/persistence/Redis"
 
+/**
+ * A missing value in the configured Valkey secret.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
 export class EmptyPassword extends Schema.TaggedError<EmptyPassword>()("EmptyValkeyPassword", {}) {}
 
 const password = Effect.gen(function*() {
@@ -12,7 +23,14 @@ const password = Effect.gen(function*() {
   return Redacted.make((yield* fs.readFileString(path.value)).trimEnd())
 })
 
-/** @stability unstable */
+/**
+ * Opens an authenticated connection in the current scope. Reads and writes time out while the server
+ * reconnects.
+ *
+ * @stability unstable
+ * @category resource management
+ * @since 0.0.1
+ */
 export const connect = Effect.gen(function*() {
   const host = yield* Config.String("ENVOYOS_VALKEY_HOST").pipe(Config.withDefault("127.0.0.1"))
   const port = yield* Config.Port("ENVOYOS_VALKEY_PORT").pipe(Config.withDefault(6379))

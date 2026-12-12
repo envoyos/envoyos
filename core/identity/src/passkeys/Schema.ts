@@ -1,7 +1,18 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { core } from "@envoyos/database/schema/Idempotency"
 import { sql } from "drizzle-orm"
 import { bigint, boolean, check, index, text, uuid } from "drizzle-orm/pg-core"
 
+/**
+ * The installation's single owner and pending bootstrap proof.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const owner = core.table("owner", {
   singleton: boolean().primaryKey().default(true),
   id: uuid().notNull().unique(),
@@ -11,6 +22,13 @@ export const owner = core.table("owner", {
   check("single_owner", sql`${t.singleton}`)
 ])
 
+/**
+ * WebAuthn public keys and signature counters for enrolled subjects.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const credentials = core.table("passkeys", {
   id: text().primaryKey(),
   subject: uuid().notNull(),
@@ -20,6 +38,13 @@ export const credentials = core.table("passkeys", {
   index("passkeys_subject").on(t.subject)
 ])
 
+/**
+ * Expiring challenges that bind a passkey ceremony to its intended operation.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const challenges = core.table("passkey_challenges", {
   challenge: text().primaryKey(),
   mode: text({ enum: ["bootstrap", "recover", "add", "login", "guest"] }).notNull(),
@@ -30,6 +55,13 @@ export const challenges = core.table("passkey_challenges", {
   index("passkey_expiration").on(t.expiresAt)
 ])
 
+/**
+ * Digests of the current set of recovery codes.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const recoveryCodes = core.table("recovery_codes", {
   digest: text().primaryKey()
 })

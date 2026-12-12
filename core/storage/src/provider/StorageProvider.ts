@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
@@ -16,6 +20,13 @@ import { invalid, ProviderError, providerError, removed, send } from "./Errors.t
 import { locations, type Resolve } from "./Locations.ts"
 import { attachment, expiry, multipart } from "./Multipart.ts"
 
+/**
+ * Exposes the failure type shared by storage adapters.
+ *
+ * @stability unstable
+ * @category re-exports
+ * @since 0.0.1
+ */
 export { ProviderError } from "./Errors.ts"
 
 type Range = { readonly start: number; readonly end: number }
@@ -220,7 +231,13 @@ const make = Effect.gen(function*() {
   }
 })
 
-/** @stability unstable */
+/**
+ * Service that scopes object operations and presigned URLs to configured buckets and prefixes.
+ *
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
 export class StorageProvider extends Context.Service<StorageProvider, Effect.Success<typeof make>>()(
   "@envoyos/storage/provider/StorageProvider"
 ) {

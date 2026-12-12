@@ -1,3 +1,14 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
+/**
+ * HTML shell served on the authentication host.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const authPage = `<!doctype html>
 <html lang="en">
 <head>

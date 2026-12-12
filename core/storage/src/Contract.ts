@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { Transaction } from "@envoyos/database/Database"
 import type { Unauthorized } from "@envoyos/identity/Contract"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
@@ -6,7 +10,13 @@ import { randomUUID } from "node:crypto"
 
 import { events } from "./maintenance/Schema.ts"
 
-/** @stability unstable */
+/**
+ * The storage owner, acting principal and authorization check for each upload or access step.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Access = {
   app: string
   owner: string
@@ -19,7 +29,13 @@ export type Access = {
   ) => Effect.Effect<void, Unauthorized | EffectDrizzleQueryError>
 }
 
-/** @stability unstable */
+/**
+ * Records a storage change in the same transaction as the affected resource.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const event = Effect.fnUntraced(
   function*(tx: Transaction, app: string, owner: string, kind: string, target: string, now: number) {
     yield* tx.insert(events).values({ id: randomUUID(), app, owner, kind, target, createdAt: now })

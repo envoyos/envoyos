@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Config, Duration, Effect, FileSystem, Option, Redacted, Schema } from "effect"
 
 const boundedDuration = Schema.DurationFromString.check(Schema.makeFilter((duration) => {
@@ -18,7 +22,13 @@ const connection = Effect.gen(function*() {
   return { host: "postgres", port: 5432, database: "envoyos", username: "envoyos_runtime", password }
 })
 
-/** @stability unstable */
+/**
+ * Pool limits and runtime credentials. A mounted password file takes precedence over the connection URL.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
 export const databaseConfig = Effect.gen(function*() {
   const credentials = yield* connection
   const maxConnections = yield* Config.schema(

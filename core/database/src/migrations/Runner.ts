@@ -13,6 +13,8 @@ import * as Effect from "effect/Effect"
 import { databaseReason } from "../DatabaseError.ts"
 
 /**
+ * A migration failure safe to display to the operator.
+ *
  * @stability unstable
  * @category errors
  * @since 0.0.1
@@ -132,6 +134,8 @@ const run = Effect.fnUntraced(function*(mode: Mode, fixtures: boolean, runtime: 
 })
 
 /**
+ * Verifies the applied history before inspecting or applying pending batches under the migrator role.
+ *
  * @stability unstable
  * @category migrations
  * @since 0.0.1
@@ -139,6 +143,8 @@ const run = Effect.fnUntraced(function*(mode: Mode, fixtures: boolean, runtime: 
 export const runMigrations = (mode: Mode, fixtures: boolean) => run(mode, fixtures, false)
 
 /**
+ * Rejects startup when the runtime role sees divergent or pending migrations.
+ *
  * @stability unstable
  * @category migrations
  * @since 0.0.1

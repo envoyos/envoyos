@@ -28,3 +28,13 @@ Do not build internal Promise APIs, use async functions for application workflow
 Follow the server's config, platform, modules and roles boundaries. Keep server tests under test/unit, test/integration or test/e2e with fixtures and setup beside them. Whole-browser journeys belong in apps/e2e.
 
 Separate imports, related settings, validation, side effects and returns with blank lines where the logic changes. Keep related lines together. Comment only when a constraint or reason would otherwise be lost. Keep required tooling annotations.
+
+## Maintainability and API documentation
+
+Write for someone who has never seen the conversation. Group files by domain and keep each file focused on one responsibility. Keep a short, single-use expression near its caller. Extract a named function when it expresses a domain rule, removes real duplication or makes a complex path easier to follow. Avoid top-level helpers that only rename a single operation.
+
+Before adding a schema, policy, query or adapter, look for its existing owner. Reuse the same definition wherever the contract and meaning match. Start beside the callers, move shared domain logic into its owning core package and keep browser-safe wire contracts under packages. Never pull server code into a browser bundle. Similar shapes with different permissions or lifetimes can stay separate.
+
+Follow Effect TSDoc conventions in source modules. Start each module with a short purpose, `@stability` and `@since`. Document each public declaration with a useful description followed by `@stability`, `@category` and `@since`. Use `unstable` and `0.0.1` for new platform APIs in this release. Explain preconditions, units, side effects and failure behavior when they affect callers. Keep implementation comments for non-obvious reasons. Update docs in the same change as the contract.
+
+Before committing, reread the diff as an external maintainer. Check for duplicate domain rules, redundant queries, unnecessary indirection, missing TSDoc and stale examples. Verify public behavior after moving code.

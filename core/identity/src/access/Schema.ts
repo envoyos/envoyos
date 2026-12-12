@@ -1,6 +1,17 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { core } from "@envoyos/database/schema/Idempotency"
 import { bigint, boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
 
+/**
+ * Pairing requests and device grants scoped by app, action and optional resource.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const devices = core.table("devices", {
   id: uuid().primaryKey(),
   kind: text().notNull(),
@@ -20,11 +31,25 @@ export const devices = core.table("devices", {
   revoked: boolean().default(false).notNull()
 }, (row) => [index("devices_pair_until").on(row.pairUntil)])
 
+/**
+ * Guest identities that the owner can disable across invitations.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const guests = core.table("guests", {
   id: text().primaryKey(),
   disabled: boolean().default(false).notNull()
 })
 
+/**
+ * Time-limited app grants with separate claim and owner confirmation steps.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const invitations = core.table("invitations", {
   id: uuid().primaryKey(),
   owner: text().notNull(),
@@ -39,6 +64,13 @@ export const invitations = core.table("invitations", {
   revoked: boolean().default(false).notNull()
 }, (row) => [index("invitations_recipient").on(row.guestId, row.app)])
 
+/**
+ * Guest records attached to a single invitation.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const demoItems = core.table("demo_items", {
   id: uuid().primaryKey(),
   grant: uuid().notNull().references(() => invitations.id),

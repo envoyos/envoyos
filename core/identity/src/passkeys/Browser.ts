@@ -1,3 +1,9 @@
+/**
+ * Runs browser passkey ceremonies and owner access controls on the authentication host.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Effect, Schema } from "effect"
 
 const field = document.querySelector<HTMLInputElement>("#secret")!

@@ -1,8 +1,34 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { DateTime, Option, Schema } from "effect"
 
+/**
+ * Schema for the override levels in descending order of precedence.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const scopes = Schema.Literals(["device", "application", "owner"])
+
+/**
+ * The level at which an override applies.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Scope = typeof scopes.Type
 
+/**
+ * Versioned setting contract with allowed scopes, decoder and fallback.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export interface Definition {
   readonly key: string
   readonly application: string
@@ -13,6 +39,13 @@ export interface Definition {
   readonly kind: "preference" | "flag" | "credential"
 }
 
+/**
+ * Builds the registry and rejects duplicate keys, invalid scopes and incompatible defaults.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export function register(definitions: ReadonlyArray<Definition>): ReadonlyMap<string, Definition> {
   const registry = new Map<string, Definition>()
   for (const definition of definitions) {
@@ -43,6 +76,13 @@ const searchFlags = {
   version: 1
 } as const
 
+/**
+ * Built-in preferences, search flags and application credential references.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
 export const definitions = register([
   {
     key: "timezone",

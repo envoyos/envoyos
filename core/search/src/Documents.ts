@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm"
@@ -7,6 +11,13 @@ import { dimension, embed, initialModel } from "./Embeddings.ts"
 import { fingerprint, type Provider, RecordInput, registered, SearchError, type Viewer } from "./Providers.ts"
 import { documents, embeddings, state } from "./Schema.ts"
 
+/**
+ * Applies one provider revision to the search index.
+ *
+ * @stability unstable
+ * @category re-exports
+ * @since 0.0.1
+ */
 export { upsert } from "./Indexing.ts"
 
 const candidates = Schema.Array(
@@ -81,7 +92,13 @@ type Options = {
 }
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0
 
-/** @stability unstable */
+/**
+ * Ranks indexed candidates and resolves each against current access and content before returning the page.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const search = Effect.fn("Search.query")(
   function*(providers: ReadonlyArray<Provider>, viewer: Viewer, input: string, options: Options = {}) {
     if (!registered(providers)) return yield* new SearchError({ reason: "InvalidProvider" })

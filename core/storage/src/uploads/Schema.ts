@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { sql } from "drizzle-orm"
 import {
   bigint,
@@ -12,6 +16,13 @@ import {
   uuid
 } from "drizzle-orm/pg-core"
 
+/**
+ * PostgreSQL namespace for file metadata, upload reservations and maintenance records.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const storage = pgSchema("storage")
 
 const scope = () => ({ app: text().notNull(), owner: text().notNull() })
@@ -29,11 +40,25 @@ const descriptors = () => ({
   collectionId: uuid("collection_id")
 })
 
+/**
+ * Byte limits per app and owner.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const quotas = storage.table("quotas", {
   ...scope(),
   limitBytes: bigint("limit_bytes", { mode: "number" }).notNull()
 }, (r) => [primaryKey({ columns: [r.app, r.owner] })])
 
+/**
+ * Physical copies shared by objects with matching content within an owner and app.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const blobs = storage.table("blobs", {
   id: uuid().primaryKey(),
   ...scope(),
@@ -48,6 +73,13 @@ export const blobs = storage.table("blobs", {
   uniqueIndex("blob_location").on(r.location, r.key)
 ])
 
+/**
+ * Logical files, versions and derivatives referencing stored blobs.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const objects = storage.table("objects", {
   id: uuid().primaryKey(),
   ...scope(),
@@ -69,6 +101,13 @@ export const objects = storage.table("objects", {
   index("object_collection").on(r.collectionId)
 ])
 
+/**
+ * Resumable upload reservations and their publication or cleanup state.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const uploads = storage.table("uploads", {
   id: uuid().primaryKey(),
   ...scope(),
@@ -97,6 +136,13 @@ export const uploads = storage.table("uploads", {
   index("upload_candidate").on(r.candidateKey)
 ])
 
+/**
+ * Provider receipts keyed by upload and one-based part number.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const uploadParts = storage.table("upload_parts", {
   uploadId: uuid("upload_id").notNull().references(() => uploads.id, { onDelete: "cascade" }),
   number: integer().notNull(),
@@ -104,4 +150,11 @@ export const uploadParts = storage.table("upload_parts", {
   bytes: integer().notNull()
 }, (r) => [primaryKey({ columns: [r.uploadId, r.number] })])
 
+/**
+ * A persisted reservation with the information needed to resume or clean up an upload.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Upload = typeof uploads.$inferSelect

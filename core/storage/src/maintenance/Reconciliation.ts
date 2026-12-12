@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database } from "@envoyos/database/Database"
 import { and, eq, isNull, lte, ne, or } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -39,7 +43,13 @@ const protectedKey = Effect.fnUntraced(function*(location: string, key: string, 
   )) > 0
 })
 
-/** @stability unstable */
+/**
+ * Reports storage inconsistencies. Cleanup requires an explicit request to apply changes.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
 export const reconcile = Effect.fn("Storage.reconcile")(function*(app: string, apply = false) {
   const provider = yield* StorageProvider
   if (!provider.locations.length) return yield* new ProviderError({ reason: "Unavailable" })

@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -6,19 +10,37 @@ import { embed, initialModel } from "./Embeddings.ts"
 import { fingerprint, type Provider, RecordInput, registered, SearchError } from "./Providers.ts"
 import { documents, embeddings, state } from "./Schema.ts"
 
-/** @stability unstable */
+/**
+ * Initializes and locks the index state for the caller's transaction.
+ *
+ * @stability unstable
+ * @category resource management
+ * @since 0.0.1
+ */
 export const lockIndex = Effect.fnUntraced(function*(tx: Transaction) {
   yield* tx.insert(state).values({ id: 1, active: initialModel, generation: 0 }).onConflictDoNothing()
   const [current] = yield* tx.select().from(state).where(eq(state.id, 1)).for("update")
   return current
 })
 
-/** @stability unstable */
+/**
+ * Updates the active model and increments the generation used to invalidate cached searches.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const advance = Effect.fnUntraced(function*(tx: Transaction, active: string) {
   yield* tx.update(state).set({ active, generation: sql`${state.generation}+1` }).where(eq(state.id, 1))
 })
 
-/** @stability unstable */
+/**
+ * Applies a record under the index lock and preserves deletion markers against older revisions.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const write = Effect.fnUntraced(
   function*(tx: Transaction, provider: Provider, row: RecordInput, active: string, target?: string) {
     if (!Schema.is(RecordInput)(row)) return yield* new SearchError({ reason: "InvalidRecord" })
@@ -65,7 +87,13 @@ export const write = Effect.fnUntraced(
   }
 )
 
-/** @stability unstable */
+/**
+ * Applies one provider update and advances the index generation when the record changes.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const upsert = Effect.fn("Search.upsert")(function*(provider: Provider, row: RecordInput) {
   if (!registered([provider])) return yield* new SearchError({ reason: "InvalidProvider" })
   const db = yield* Database

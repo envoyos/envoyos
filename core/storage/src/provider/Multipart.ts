@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
@@ -13,9 +17,32 @@ import { invalid, removed, send } from "./Errors.ts"
 import type { Resolve } from "./Locations.ts"
 
 type Receipt = { readonly number: number; readonly etag: string }
+
+/**
+ * Lifetime of a presigned request in seconds.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const expiry = 300
+
+/**
+ * Download headers that force untrusted content to open as a binary attachment.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const attachment = { ContentDisposition: "attachment", ContentType: "application/octet-stream" }
 
+/**
+ * Creates multipart operations that resolve the destination for each request.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export const multipart = (resolve: Resolve) => {
   const initiate = Effect.fnUntraced(function*(id: string, key: string) {
     const { bucket, prefix, s3 } = yield* resolve(id, key)

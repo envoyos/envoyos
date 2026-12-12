@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database } from "@envoyos/database/Database"
 import { Console, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
@@ -13,7 +17,13 @@ const show = <A, E>(effect: Effect.Effect<A, E, Database>) =>
     Effect.flatMap((value) => Console.log(JSON.stringify(value)))
   )
 
-/** @stability unstable */
+/**
+ * Operator commands for inspecting index health, resuming rebuilds and activating a model.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
 export const searchCommand = (providers: ReadonlyArray<Provider>) =>
   Command.make("search").pipe(Command.withSubcommands([
     Command.make("status", {}, () => show(diagnostics())),

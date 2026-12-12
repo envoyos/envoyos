@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { defineRelations } from "drizzle-orm"
 import * as PgDrizzle from "drizzle-orm/effect-postgres"
@@ -9,7 +13,13 @@ import { idempotency } from "./schema/Idempotency.ts"
 const relations = defineRelations({ idempotency })
 const pool = Layer.unwrap(Effect.map(databaseConfig, (config) => PgClient.layer(config)))
 
-/** @stability unstable */
+/**
+ * Service that runs Drizzle queries with the application's PostgreSQL role and connection pool.
+ *
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
 export class Database extends Context.Service<Database, PgDrizzle.EffectPgDatabase<typeof relations>>()(
   "@envoyos/database/Database"
 ) {
@@ -18,5 +28,11 @@ export class Database extends Context.Service<Database, PgDrizzle.EffectPgDataba
   )
 }
 
-/** @stability unstable */
+/**
+ * A transaction shared by operations that must commit or roll back together.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export type Transaction = Parameters<Parameters<Database["Service"]["transaction"]>[0]>[0]

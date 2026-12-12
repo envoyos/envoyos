@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { and, desc, eq, gt, isNull, or, sum } from "drizzle-orm"
@@ -31,7 +35,13 @@ const metadata = {
   expiresAt: objects.expiresAt
 }
 
-/** @stability unstable */
+/**
+ * Resolves a live object and its physical blob within the owner and app scope.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const lookup = Effect.fnUntraced(function*(tx: Transaction, scope: Scope, id: string, now: number) {
   const [row] = yield* tx.select({ ...metadata, key: blobs.key, location: blobs.location }).from(objects).innerJoin(
     blobs,
@@ -40,6 +50,13 @@ export const lookup = Effect.fnUntraced(function*(tx: Transaction, scope: Scope,
   return row
 })
 
+/**
+ * Serializes object identity, file metadata and checksum for share validation.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
 export const fingerprint = (
   { id, name, mediaType, bytes, sha256 }: Pick<
     typeof objects.$inferSelect,
@@ -47,7 +64,14 @@ export const fingerprint = (
   >
 ) => JSON.stringify({ id, name, mediaType, bytes, sha256 })
 
-/** @stability unstable */
+/**
+ * Lists live metadata newest first, optionally restricted to a collection, version history or derivative
+ * set.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const catalog = Effect.fnUntraced(
   function*(
     tx: Transaction,
@@ -70,7 +94,13 @@ export const catalog = Effect.fnUntraced(
   }
 )
 
-/** @stability unstable */
+/**
+ * Reports the quota, reservations and physical bytes still eligible for reclamation.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const statistics = Effect.fnUntraced(function*(tx: Transaction, scope: Scope) {
   const { app, owner } = scope
   const limit = yield* lockQuota(tx, app, owner)
@@ -86,7 +116,13 @@ export const statistics = Effect.fnUntraced(function*(tx: Transaction, scope: Sc
   }
 })
 
-/** @stability unstable */
+/**
+ * Changes collection membership or deletes an object while holding the quota lock.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const mutate = Effect.fnUntraced(
   function*(
     scope: Scope,

@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { sql } from "drizzle-orm"
 import {
   bigint,
@@ -11,6 +15,13 @@ import {
   text
 } from "drizzle-orm/pg-core"
 
+/**
+ * PostgreSQL namespace for the rebuildable search index.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const searchSchema = pgSchema("search")
 const key = () => ({
   app: text().notNull(),
@@ -18,6 +29,13 @@ const key = () => ({
   id: text().notNull()
 })
 
+/**
+ * Searchable revisions and deletion markers keyed by application, resource kind and ID.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const documents = searchSchema.table("documents", {
   ...key(),
   owner: text().notNull(),
@@ -41,6 +59,13 @@ const vector = customType<{ data: Array<number>; driverData: string }>({
   fromDriver: (value) => JSON.parse(value)
 })
 
+/**
+ * Model-specific vectors tied to a document's input digest.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const embeddings = searchSchema.table("embeddings", {
   ...key(),
   model: text().notNull(),
@@ -53,12 +78,26 @@ export const embeddings = searchSchema.table("embeddings", {
     .onDelete("cascade")
 ])
 
+/**
+ * The active model and generation shared by all search providers.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const state = searchSchema.table("state", {
   id: integer().primaryKey(),
   active: text().notNull(),
   generation: bigint({ mode: "number" }).notNull()
 })
 
+/**
+ * Per-model checkpoints with a provider registry digest for safe resumption.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
 export const rebuilds = searchSchema.table("rebuilds", {
   model: text().primaryKey(),
   registry: text().notNull(),

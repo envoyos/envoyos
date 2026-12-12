@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { and, eq, gt, lte } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -108,7 +112,13 @@ const finish = Effect.fnUntraced(function*(call: Call, input: unknown, installat
   return { login, recover: mode === "recover", result: { id: subject, kind: login.kind, codes } }
 })
 
-/** @stability unstable */
+/**
+ * Handles enrollment, authentication and recovery within the current identity transaction.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
 export const passkeys = Effect.fn("Passkeys.command")(function*(call: Call, op: string, input: unknown) {
   if (op === "begin") return yield* begin(call, input)
   if (op !== "finish" && op !== "codes") return yield* denied

@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database } from "@envoyos/database/Database"
 import { and, eq, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -11,6 +15,13 @@ import { publish } from "./Publication.ts"
 import { reserve, UploadError, type UploadInput } from "./Reservation.ts"
 import { type Upload, uploads } from "./Schema.ts"
 
+/**
+ * Exposes the input and failure types for upload requests.
+ *
+ * @stability unstable
+ * @category re-exports
+ * @since 0.0.1
+ */
 export { UploadError, type UploadInput }
 
 const inspect = Effect.fnUntraced(function*(row: Upload) {
@@ -27,17 +38,35 @@ const inspect = Effect.fnUntraced(function*(row: Upload) {
   return { ...details, state: row.state, received }
 })
 
-/** @stability unstable */
+/**
+ * Reserves space or reopens a matching upload and reports the received parts.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
 export const start = Effect.fn("Uploads.start")(function*(access: Access, input: UploadInput) {
   return yield* inspect(yield* reserve(access, input))
 })
 
-/** @stability unstable */
+/**
+ * Checks access and refreshes the upload's current progress.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const status = Effect.fn("Uploads.status")(function*(access: Access, id: string) {
   return yield* inspect(yield* authorize(access, id))
 })
 
-/** @stability unstable */
+/**
+ * Issues a short-lived URL for the requested part and expected byte length.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
 export const sign = Effect.fn("Uploads.sign")(function*(access: Access, id: string, number: number) {
   const row = yield* authorize(access, id)
   yield* pending(row)
@@ -93,7 +122,13 @@ const candidate = Effect.fnUntraced(function*(row: Upload) {
   return key
 })
 
-/** @stability unstable */
+/**
+ * Verifies the uploaded content and returns the published object ID on success or replay.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const complete = Effect.fn("Uploads.complete")(function*(access: Access, id: string) {
   const row = yield* authorize(access, id)
   if (row.state !== "completed") {
@@ -117,12 +152,24 @@ export const complete = Effect.fn("Uploads.complete")(function*(access: Access, 
   return { id: row.objectId }
 })
 
-/** @stability unstable */
+/**
+ * Cancels the reservation and cleans up the provider upload.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const abort = Effect.fn("Uploads.abort")(function*(access: Access, id: string) {
   const row = yield* authorize(access, id)
   yield* terminate(row.id, "aborted", yield* Clock.currentTimeMillis)
   return { ok: true as const }
 })
 
-/** @stability unstable */
+/**
+ * Terminates a pending upload only if its deadline has passed.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const expire = (id: string, now: number) => terminate(id, "expired", now)

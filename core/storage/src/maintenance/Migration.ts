@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database } from "@envoyos/database/Database"
 import { and, eq, isNull, lte, ne } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -8,6 +12,13 @@ import { StorageProvider } from "../provider/StorageProvider.ts"
 import { blobs } from "../uploads/Schema.ts"
 import { moves } from "./Schema.ts"
 
+/**
+ * A rejected blob relocation or rollback.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
 export class MigrationError extends Schema.TaggedError<MigrationError>()("StorageMigrationError", {
   reason: Schema.Literals(["Conflict", "Integrity", "Expired", "InvalidLocation"])
 }) {}
@@ -15,7 +26,13 @@ export class MigrationError extends Schema.TaggedError<MigrationError>()("Storag
 const conflict = Effect.fail(new MigrationError({ reason: "Conflict" }))
 const retention = 7 * 86400000
 
-/** @stability unstable */
+/**
+ * Reserves a move to a configured destination before any bytes change location.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const prepare = Effect.fn("Storage.prepare")(function*(blobId: string, destination: string) {
   const db = yield* Database
   const provider = yield* StorageProvider
@@ -46,7 +63,13 @@ export const prepare = Effect.fn("Storage.prepare")(function*(blobId: string, de
   }))
 })
 
-/** @stability unstable */
+/**
+ * Verifies the target copy before changing the location read by clients.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const switchLocation = Effect.fn("Storage.switchLocation")(
   function*(id: string, rollback = false, apply = true) {
     const db = yield* Database
@@ -107,7 +130,13 @@ export const switchLocation = Effect.fn("Storage.switchLocation")(
   }
 )
 
-/** @stability unstable */
+/**
+ * Lists recorded blob moves for one application.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const history = Effect.fn("Storage.history")(function*(app: string) {
   const db = yield* Database
   return yield* db.select({
@@ -120,7 +149,13 @@ export const history = Effect.fn("Storage.history")(function*(app: string) {
   }).from(moves).innerJoin(blobs, eq(blobs.id, moves.blobId)).where(eq(blobs.app, app)).orderBy(moves.createdAt)
 })
 
-/** @stability unstable */
+/**
+ * Plans or applies moves of eligible blobs to the selected location.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
 export const migrate = Effect.fn("Storage.migrate")(
   function*(app: string, destination: string, days: number, apply: boolean) {
     const db = yield* Database

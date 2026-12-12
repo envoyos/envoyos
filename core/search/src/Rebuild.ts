@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { and, count, eq, max, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
@@ -32,7 +36,13 @@ const coverage = Effect.fnUntraced(function*(tx: Transaction, model: string) {
   return result
 })
 
-/** @stability unstable */
+/**
+ * Reports active model coverage, index age and saved rebuild progress.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.1
+ */
 export const diagnostics = Effect.fn("Search.diagnostics")(function*() {
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
@@ -57,7 +67,13 @@ export const diagnostics = Effect.fn("Search.diagnostics")(function*() {
   }))
 })
 
-/** @stability unstable */
+/**
+ * Switches models only after a completed rebuild covers all current documents.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const activate = Effect.fn("Search.activate")(function*(model: string) {
   if (!dimension(model)) return yield* new SearchError({ reason: "UnknownModel" })
   const db = yield* Database
@@ -150,7 +166,13 @@ const step = Effect.fnUntraced(function*(providers: ReadonlyArray<Provider>, job
   }))
 })
 
-/** @stability unstable */
+/**
+ * Processes bounded batches from the saved provider cursor. Restarting discards that model's cursor.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
 export const rebuild = Effect.fn("Search.rebuild")(
   function*(providers: ReadonlyArray<Provider>, model = initialModel, batch = 50, steps = 1, restart = false) {
     if (!dimension(model)) return yield* new SearchError({ reason: "UnknownModel" })

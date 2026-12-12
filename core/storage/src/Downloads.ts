@@ -1,3 +1,7 @@
+/**
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { Clock, Effect } from "effect"
@@ -7,6 +11,13 @@ import type { Access } from "./Contract.ts"
 import { lookup } from "./Objects.ts"
 import { StorageProvider } from "./provider/StorageProvider.ts"
 
+/**
+ * Parses one HTTP byte range into inclusive offsets. Returns `undefined` for an unsatisfiable range.
+ *
+ * @stability unstable
+ * @category decoding
+ * @since 0.0.1
+ */
 export function byteRange(value: string, size: number) {
   const match = /^bytes=(\d*)-(\d*)$/.exec(value)
   if (!match || (!match[1] && !match[2]) || !size) return
@@ -19,7 +30,13 @@ export function byteRange(value: string, size: number) {
 const safe =
   /^(?:image\/(?:png|jpeg|gif|webp|avif)|audio\/(?:mpeg|ogg|wav|mp4|webm)|video\/(?:mp4|webm|ogg)|text\/plain)$/
 
-/** @stability unstable */
+/**
+ * Checks current access before issuing a signed URL or streaming a preview or attachment.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
 export const download = Effect.fn("Storage.download")(
   function*(access: Access, id: string, mode: "direct" | "preview" | "download", header?: string) {
     const db = yield* Database

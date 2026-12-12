@@ -11,7 +11,7 @@ import {
   CommandIcon,
   MoveHorizontalIcon,
   OrbitIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
 import { motion } from "motion/react"
 
 import { FADE_UP, staggered } from "../docs/motion.ts"

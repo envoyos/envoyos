@@ -13,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
-import { toast } from "@envoyos/ui/toast"
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
@@ -32,7 +31,8 @@ import {
   UndoIcon,
   ZoomInIcon,
   ZoomOutIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { toast } from "@envoyos/ui/toast"
 
 import { Note, Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

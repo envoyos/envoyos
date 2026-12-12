@@ -11,8 +11,8 @@ import {
   BreadcrumbSeparator
 } from "@envoyos/ui/breadcrumb"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@envoyos/ui/dropdown-menu"
+import { ChevronRightIcon, FileTextIcon, FolderIcon, HouseIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
-import { ChevronRightIcon, FileTextIcon, FolderIcon, HouseIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar } from "../../docs/samples/team.ts"

@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react"
 
 import { Badge } from "@envoyos/ui/badge"
+import { BookOpenIcon, ClockIcon, KeyboardIcon, PlayIcon } from "@envoyos/ui/icons"
 import {
   Menubar,
   MenubarCheckboxItem,
@@ -16,7 +17,6 @@ import {
   MenubarTrigger
 } from "@envoyos/ui/menubar"
 import { toast } from "@envoyos/ui/toast"
-import { BookOpenIcon, ClockIcon, KeyboardIcon, PlayIcon } from "lucide-react"
 
 import { ConfirmDialog } from "../../docs/confirm-dialog.tsx"
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"

@@ -10,9 +10,9 @@ import {
   CommandList
 } from "@envoyos/ui/command"
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@envoyos/ui/dialog"
+import { FolderIcon, SearchIcon } from "@envoyos/ui/icons"
 import { Kbd, KbdGroup } from "@envoyos/ui/kbd"
 import { toast } from "@envoyos/ui/toast"
-import { FolderIcon, SearchIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import { PROJECTS } from "../../docs/samples/team.ts"

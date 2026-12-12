@@ -5,7 +5,7 @@ import {
   CollapsiblePanel as CollapsiblePanelPrimitive,
   CollapsibleTrigger as CollapsibleTriggerPrimitive
 } from "@ui-sdk/react/collapsible"
-import { ChevronDownIcon } from "lucide-react"
+import { ChevronDownIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
 import type { WithClass, WithNode } from "./lib/display-types.ts"

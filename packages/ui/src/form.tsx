@@ -13,8 +13,8 @@ import {
 } from "react"
 import { flushSync } from "react-dom"
 
-import { CircleAlertIcon } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { CircleAlertIcon } from "./icons.tsx"
 
 import { Button, type ButtonProps } from "./button.tsx"
 import { Field, FieldError, type FieldProps } from "./field.tsx"

@@ -11,8 +11,8 @@ import {
   CalendarWeekdays,
   CalendarWeeks
 } from "@ui-sdk/react/calendar"
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"

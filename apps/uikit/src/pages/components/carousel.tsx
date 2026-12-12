@@ -14,7 +14,6 @@ import {
   CarouselPrevious,
   CarouselViewport
 } from "@envoyos/ui/carousel"
-import { toast } from "@envoyos/ui/toast"
 import {
   ArrowRightIcon,
   BarChart3Icon,
@@ -24,7 +23,8 @@ import {
   MessagesSquareIcon,
   QuoteIcon,
   ReceiptIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { toast } from "@envoyos/ui/toast"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar } from "../../docs/samples/team.ts"

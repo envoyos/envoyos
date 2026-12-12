@@ -2,6 +2,7 @@ import { type ChangeEvent, useCallback, useState } from "react"
 
 import { Avatar } from "@envoyos/ui/avatar"
 import { Button } from "@envoyos/ui/button"
+import { CheckIcon, CopyIcon, InfoIcon, MessageSquareIcon, Share2Icon, UsersIcon } from "@envoyos/ui/icons"
 import {
   Popover,
   PopoverClose,
@@ -11,7 +12,6 @@ import {
   PopoverTrigger
 } from "@envoyos/ui/popover"
 import { toast } from "@envoyos/ui/toast"
-import { CheckIcon, CopyIcon, InfoIcon, MessageSquareIcon, Share2Icon, UsersIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, TEAM } from "../../docs/samples/team.ts"

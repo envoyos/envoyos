@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react"
 
 import { cn } from "./lib/cn.ts"
 
-/** A lucide icon in a soft circle: what an empty state is about, at a glance. */
+/** An icon in a soft circle: what an empty state is about, at a glance. */
 export function EmptyIcon({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
   return (
     <span
@@ -20,7 +20,7 @@ export function EmptyIcon({ children, className }: { readonly children: ReactNod
 export type EmptyProps = Omit<ComponentProps<"div">, "title"> & {
   readonly title: ReactNode
   readonly description?: ReactNode
-  /** A lucide icon, shown in a soft circle above the title. */
+  /** An icon, shown in a soft circle above the title. */
   readonly icon?: ReactNode
   readonly actions?: ReactNode
 }

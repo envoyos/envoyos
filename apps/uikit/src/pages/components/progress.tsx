@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
+import { RocketIcon, RotateCcwIcon, UploadIcon, XIcon } from "@envoyos/ui/icons"
 import { Progress, ProgressSteps, type Step, type StepStatus } from "@envoyos/ui/progress"
 import { toast } from "@envoyos/ui/toast"
-import { RocketIcon, RotateCcwIcon, UploadIcon, XIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

@@ -2,7 +2,6 @@ import { Effect } from "effect"
 import { type ReactNode, useCallback, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@envoyos/ui/tooltip"
 import {
   ArrowRightIcon,
   CopyIcon,
@@ -11,7 +10,8 @@ import {
   SendIcon,
   SettingsIcon,
   Trash2Icon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@envoyos/ui/tooltip"
 
 import { ConfirmDialog } from "../../docs/confirm-dialog.tsx"
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"

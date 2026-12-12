@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { RotateCwIcon } from "@envoyos/ui/icons"
 import { OTPInput } from "@envoyos/ui/otp-input"
 import { Spinner } from "@envoyos/ui/spinner"
 import { toast } from "@envoyos/ui/toast"
-import { RotateCwIcon } from "lucide-react"
 import { TextMorph } from "torph/react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"

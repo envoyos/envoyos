@@ -16,7 +16,7 @@ import {
   DatePickerPreset as DatePickerPresetPrimitive,
   DatePickerTrigger as DatePickerTriggerPrimitive
 } from "@ui-sdk/react/date-picker"
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react"
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "./icons.tsx"
 
 import { dayClass, navButton, weekdayClass } from "./calendar.tsx"
 import { useHaptics } from "./haptics.tsx"

@@ -1,8 +1,8 @@
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react"
 
+import { CheckIcon, CopyIcon } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
 import { MorphHeight } from "@envoyos/ui/morph"
-import { CheckIcon, CopyIcon } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { highlight } from "sugar-high"
 import { TextMorph } from "torph/react"

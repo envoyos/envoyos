@@ -5,7 +5,7 @@ import {
   PasswordInputControl,
   PasswordInputToggle
 } from "@ui-sdk/react/password-input"
-import { EyeIcon, EyeOffIcon } from "lucide-react"
+import { EyeIcon, EyeOffIcon } from "./icons.tsx"
 
 import { fieldSurface } from "./input.tsx"
 import { cn } from "./lib/cn.ts"

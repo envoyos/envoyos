@@ -2,8 +2,8 @@ import { useCallback, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
 import { Checkbox, CheckboxGroup } from "@envoyos/ui/checkbox"
+import { CheckIcon } from "@envoyos/ui/icons"
 import { Label } from "@envoyos/ui/label"
-import { CheckIcon } from "lucide-react"
 import { TextMorph } from "torph/react"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"

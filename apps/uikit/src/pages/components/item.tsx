@@ -10,9 +10,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
+import { CopyIcon, EllipsisIcon, RotateCcwIcon, ShieldCheckIcon, ShieldIcon, UserMinusIcon } from "@envoyos/ui/icons"
 import { Item, ItemGroup, ItemLink } from "@envoyos/ui/item"
 import { toast } from "@envoyos/ui/toast"
-import { CopyIcon, EllipsisIcon, RotateCcwIcon, ShieldCheckIcon, ShieldIcon, UserMinusIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import { avatar, type Member, TEAM } from "../../docs/samples/team.ts"

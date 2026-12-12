@@ -2,9 +2,9 @@ import { Link, Outlet, useRouterState } from "@tanstack/react-router"
 import { lazy, Suspense } from "react"
 
 import { HapticsProvider } from "@envoyos/ui/haptics"
+import { MenuIcon } from "@envoyos/ui/icons"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@envoyos/ui/sidebar"
 import { Toaster } from "@envoyos/ui/toast"
-import { MenuIcon } from "lucide-react"
 import { MotionConfig } from "motion/react"
 
 import { Logo } from "./logo.tsx"

@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import { useDebouncedValue } from "@tanstack/react-pacer"
-import { ArrowUpRight, type LucideIcon, Search, X } from "lucide-react"
 import { type RefObject, useState } from "react"
+import { ArrowUpRight, Search, type SystemIcon, X } from "./icons.tsx"
 
 import { Button } from "./button.tsx"
 
@@ -18,7 +18,7 @@ import { Button } from "./button.tsx"
 export function Launcher(
   { dialog, entries }: {
     dialog: RefObject<HTMLDialogElement | null>
-    entries: ReadonlyArray<{ name: string; href: string; icon?: LucideIcon }>
+    entries: ReadonlyArray<{ name: string; href: string; icon?: SystemIcon }>
   }
 ) {
   const [query, setQuery] = useState("")

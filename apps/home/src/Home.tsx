@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { BookOpen, Boxes, FileText, Moon, Pause, Play, Search, Sun, UserRound } from "@envoyos/ui/icons"
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { BookOpen, Boxes, FileText, Moon, Pause, Play, Search, Sun, UserRound } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import { usePreference } from "@envoyos/react/Access"

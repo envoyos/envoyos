@@ -1,8 +1,8 @@
 import { type ComponentType, type ReactNode, useCallback, useMemo, useState } from "react"
 
+import { AtSignIcon, BellIcon, FlaskConicalIcon, MailIcon, MegaphoneIcon } from "@envoyos/ui/icons"
 import { Label } from "@envoyos/ui/label"
 import { Switch } from "@envoyos/ui/switch"
-import { AtSignIcon, BellIcon, FlaskConicalIcon, MailIcon, MegaphoneIcon } from "lucide-react"
 import { TextMorph } from "torph/react"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"

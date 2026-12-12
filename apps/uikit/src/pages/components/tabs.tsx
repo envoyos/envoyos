@@ -2,8 +2,8 @@ import { useCallback, useState } from "react"
 
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
+import { ActivityIcon, FolderIcon, UserIcon } from "@envoyos/ui/icons"
 import { Tabs, TabsList, TabsPanel, TabsPanels, TabsTab } from "@envoyos/ui/tabs"
-import { ActivityIcon, FolderIcon, UserIcon } from "lucide-react"
 import { TextMorph } from "torph/react"
 
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"

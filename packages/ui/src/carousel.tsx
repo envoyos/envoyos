@@ -10,7 +10,7 @@ import {
   CarouselPrevious as CarouselPreviousPrimitive,
   CarouselViewport as CarouselViewportPrimitive
 } from "@ui-sdk/react/carousel"
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
 import type { WithClass, WithNode } from "./lib/display-types.ts"

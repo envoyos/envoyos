@@ -10,7 +10,7 @@ import {
   NavigationMenuTrigger as NavigationMenuTriggerPrimitive,
   NavigationMenuViewport as NavigationMenuViewportPrimitive
 } from "@ui-sdk/react/navigation-menu"
-import { ChevronDownIcon } from "lucide-react"
+import { ChevronDownIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
 

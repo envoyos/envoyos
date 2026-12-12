@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import { Avatar } from "@envoyos/ui/avatar"
 import { Button } from "@envoyos/ui/button"
+import { RefreshCwIcon } from "@envoyos/ui/icons"
 import { Skeleton, SkeletonBox, SkeletonProvider } from "@envoyos/ui/skeleton"
-import { RefreshCwIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar } from "../../docs/samples/team.ts"

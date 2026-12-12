@@ -15,7 +15,7 @@ import {
   SelectValue as SelectValuePrimitive
 } from "@ui-sdk/react/select"
 import type { VariantProps } from "class-variance-authority"
-import { CheckIcon, ChevronDownIcon, SearchIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, SearchIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"

@@ -4,6 +4,7 @@ import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@envoyos/ui/field"
+import { FolderIcon, UserPlusIcon, UsersIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import {
   Sheet,
@@ -18,7 +19,6 @@ import {
 } from "@envoyos/ui/sheet"
 import { Textarea } from "@envoyos/ui/textarea"
 import { toast } from "@envoyos/ui/toast"
-import { FolderIcon, UserPlusIcon, UsersIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, TEAM } from "../../docs/samples/team.ts"

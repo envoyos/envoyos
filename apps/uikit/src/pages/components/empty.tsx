@@ -3,8 +3,6 @@ import { useCallback, useMemo, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
 import { Empty } from "@envoyos/ui/empty"
-import { InputClear, InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
-import { toast } from "@envoyos/ui/toast"
 import {
   FileSpreadsheetIcon,
   FileTextIcon,
@@ -15,7 +13,9 @@ import {
   SearchIcon,
   UnplugIcon,
   UploadIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { InputClear, InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
+import { toast } from "@envoyos/ui/toast"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { PROJECTS } from "../../docs/samples/team.ts"
@@ -206,7 +206,7 @@ function SearchFiles() {
 const PROPS = [
   { name: "title", type: "ReactNode", description: "What's missing, in a few words." },
   { name: "description", type: "ReactNode", description: "Only if the fix isn't obvious." },
-  { name: "icon", type: "ReactNode", description: "A lucide icon in a soft circle, where it helps." },
+  { name: "icon", type: "ReactNode", description: "An icon in a soft circle, where it helps." },
   { name: "actions", type: "ReactNode", description: "The next step." }
 ] as const
 

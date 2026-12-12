@@ -19,7 +19,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
-import { toast } from "@envoyos/ui/toast"
 import {
   BuildingIcon,
   CheckIcon,
@@ -34,7 +33,8 @@ import {
   SunIcon,
   SunMoonIcon,
   UserIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { toast } from "@envoyos/ui/toast"
 
 import { ConfirmDialog } from "../../docs/confirm-dialog.tsx"
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"

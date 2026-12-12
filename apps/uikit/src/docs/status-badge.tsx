@@ -1,4 +1,4 @@
-import { CheckIcon } from "lucide-react"
+import { CheckIcon } from "@envoyos/ui/icons"
 
 /**
  * The toast's filled status badge at 16px: a solid green circle with a white check once `met`, a soft

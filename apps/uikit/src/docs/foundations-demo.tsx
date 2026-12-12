@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useState } from "react"
 
-import { RotateCcwIcon } from "lucide-react"
+import { RotateCcwIcon } from "@envoyos/ui/icons"
 
 /** Remounts its children on demand so a one-shot animation can be watched again. */
 export function Replay({

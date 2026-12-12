@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
-import { CircleCheckIcon, CircleIcon, MessageSquareIcon, SlidersHorizontalIcon } from "lucide-react"
+import { CircleCheckIcon, CircleIcon, MessageSquareIcon, SlidersHorizontalIcon } from "@envoyos/ui/icons"
 
 import { avatar } from "./samples/team.ts"
 

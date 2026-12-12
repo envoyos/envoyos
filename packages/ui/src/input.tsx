@@ -6,7 +6,7 @@ import {
   InputGroup as InputGroupPrimitive
 } from "@ui-sdk/react/input"
 import { cva, type VariantProps } from "class-variance-authority"
-import { XIcon } from "lucide-react"
+import { XIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
 

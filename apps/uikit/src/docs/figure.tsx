@@ -1,4 +1,4 @@
-import { ArrowDownRightIcon, ArrowUpRightIcon, MinusIcon } from "lucide-react"
+import { ArrowDownRightIcon, ArrowUpRightIcon, MinusIcon } from "@envoyos/ui/icons"
 import { odometer } from "torph/plugins/odometer"
 import { TextMorph } from "torph/react"
 

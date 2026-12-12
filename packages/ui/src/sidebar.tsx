@@ -13,8 +13,8 @@ import { flushSync } from "react-dom"
 
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { mergeProps } from "@ui-sdk/react/primitive"
-import { PanelLeftIcon, SearchIcon } from "lucide-react"
 import { motion } from "motion/react"
+import { PanelLeftIcon, SearchIcon } from "./icons.tsx"
 
 import { Button, type ButtonProps } from "./button.tsx"
 import { Drawer, DrawerContent, DrawerTitle } from "./drawer.tsx"

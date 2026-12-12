@@ -2,8 +2,8 @@ import { useCallback, useState } from "react"
 
 import { Badge, BadgeCount } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
+import { AtSignIcon, CheckCheckIcon, CheckIcon, InboxIcon, MailPlusIcon, SparklesIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
-import { AtSignIcon, CheckCheckIcon, CheckIcon, InboxIcon, MailPlusIcon, SparklesIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

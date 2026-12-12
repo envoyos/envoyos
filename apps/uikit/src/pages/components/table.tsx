@@ -11,6 +11,16 @@ import {
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
 import {
+  BellIcon,
+  CopyIcon,
+  EllipsisIcon,
+  GlobeIcon,
+  LanguagesIcon,
+  MailIcon,
+  ShieldCheckIcon,
+  UserMinusIcon
+} from "@envoyos/ui/icons"
+import {
   GroupedList,
   GroupedListRow,
   type SortDirection,
@@ -24,16 +34,6 @@ import {
   TableValue
 } from "@envoyos/ui/table"
 import { toast } from "@envoyos/ui/toast"
-import {
-  BellIcon,
-  CopyIcon,
-  EllipsisIcon,
-  GlobeIcon,
-  LanguagesIcon,
-  MailIcon,
-  ShieldCheckIcon,
-  UserMinusIcon
-} from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, type Member, TEAM } from "../../docs/samples/team.ts"

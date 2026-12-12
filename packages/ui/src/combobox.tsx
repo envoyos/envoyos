@@ -18,7 +18,7 @@ import {
   ComboboxTrigger as ComboboxTriggerPrimitive,
   ComboboxValue
 } from "@ui-sdk/react/combobox"
-import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"

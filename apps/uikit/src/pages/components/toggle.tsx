@@ -1,7 +1,5 @@
 import { useState } from "react"
 
-import { cn } from "@envoyos/ui/lib/cn"
-import { Toggle, ToggleGroup, ToggleIcon } from "@envoyos/ui/toggle"
 import {
   AlignCenterIcon,
   AlignLeftIcon,
@@ -12,7 +10,9 @@ import {
   PinIcon,
   StarIcon,
   UnderlineIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { cn } from "@envoyos/ui/lib/cn"
+import { Toggle, ToggleGroup, ToggleIcon } from "@envoyos/ui/toggle"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import { PROJECTS } from "../../docs/samples/team.ts"

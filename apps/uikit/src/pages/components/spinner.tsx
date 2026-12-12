@@ -1,8 +1,8 @@
 import { Button } from "@envoyos/ui/button"
+import { SaveIcon } from "@envoyos/ui/icons"
 import { Spinner } from "@envoyos/ui/spinner"
 import { toast } from "@envoyos/ui/toast"
 import { Effect } from "effect"
-import { SaveIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

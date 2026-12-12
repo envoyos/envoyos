@@ -1,7 +1,7 @@
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@envoyos/ui/hover-card"
-import { CalendarIcon, FolderIcon } from "lucide-react"
+import { CalendarIcon, FolderIcon } from "@envoyos/ui/icons"
 
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, TEAM } from "../../docs/samples/team.ts"

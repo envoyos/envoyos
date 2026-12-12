@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@envoyos/ui/alert-dialog"
-import { Trash2Icon } from "lucide-react"
+import { Trash2Icon } from "@envoyos/ui/icons"
 
 const TRASH = <Trash2Icon aria-hidden="true" />
 

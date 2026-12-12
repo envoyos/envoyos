@@ -17,11 +17,11 @@ import {
   DialogTrigger
 } from "@envoyos/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { CopyIcon, CreditCardIcon, LinkIcon, MailIcon, Share2Icon, UserPlusIcon, UsersIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Label } from "@envoyos/ui/label"
 import { NativeSelect, NativeSelectOption } from "@envoyos/ui/native-select"
 import { toast } from "@envoyos/ui/toast"
-import { CopyIcon, CreditCardIcon, LinkIcon, MailIcon, Share2Icon, UserPlusIcon, UsersIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, TEAM } from "../../docs/samples/team.ts"

@@ -9,7 +9,7 @@ import {
   DatePickerSeparator,
   DatePickerTrigger
 } from "@envoyos/ui/date-picker"
-import { CalendarDaysIcon } from "lucide-react"
+import { CalendarDaysIcon } from "@envoyos/ui/icons"
 import { TextMorph } from "torph/react"
 
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"

@@ -2,9 +2,9 @@ import { useCallback, useState } from "react"
 
 import { Avatar } from "@envoyos/ui/avatar"
 import { buttonVariants } from "@envoyos/ui/button"
+import { CheckIcon, CopyIcon, ExternalLinkIcon, PauseIcon, PlayIcon, PlusIcon, SearchIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@envoyos/ui/tooltip"
-import { CheckIcon, CopyIcon, ExternalLinkIcon, PauseIcon, PlayIcon, PlusIcon, SearchIcon } from "lucide-react"
 import { TextMorph } from "torph/react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"

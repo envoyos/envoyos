@@ -1,9 +1,9 @@
 import { useCallback, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
+import { PlusIcon, UsersIcon } from "@envoyos/ui/icons"
 import { ease } from "@envoyos/ui/lib/motion"
 import { MorphHeight, MorphSwap } from "@envoyos/ui/morph"
-import { PlusIcon, UsersIcon } from "lucide-react"
 import { TextMorph } from "torph/react"
 
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"

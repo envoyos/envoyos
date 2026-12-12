@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react"
 
-import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
+import { MonitorIcon, MoonIcon, SunIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
 import { SegmentedControl, SegmentedControlItem } from "./segmented-control.tsx"

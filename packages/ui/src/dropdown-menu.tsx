@@ -18,7 +18,7 @@ import {
   MenuTrigger as MenuTriggerPrimitive
 } from "@ui-sdk/react/menu"
 import type { VariantProps } from "class-variance-authority"
-import { CheckIcon, ChevronRightIcon } from "lucide-react"
+import { CheckIcon, ChevronRightIcon } from "./icons.tsx"
 
 import { buttonVariants } from "./button.tsx"
 import { useHaptics } from "./haptics.tsx"

@@ -21,8 +21,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
-import { Progress } from "@envoyos/ui/progress"
-import { toast } from "@envoyos/ui/toast"
 import {
   ChevronRightIcon,
   CircleCheckIcon,
@@ -32,7 +30,9 @@ import {
   FolderIcon,
   HardDriveIcon,
   SparklesIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { Progress } from "@envoyos/ui/progress"
+import { toast } from "@envoyos/ui/toast"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import { ICONS } from "../../docs/overlays-icons.tsx"

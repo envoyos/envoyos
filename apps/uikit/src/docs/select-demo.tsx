@@ -11,7 +11,7 @@ import {
   SquareKanbanIcon,
   TableIcon,
   UploadIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
 
 import { avatar, PROJECTS, TEAM } from "./samples/team.ts"
 

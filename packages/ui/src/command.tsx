@@ -13,7 +13,7 @@ import {
   CommandShortcut
 } from "@ui-sdk/react/command"
 import { DialogShortcut } from "@ui-sdk/react/dialog"
-import { SearchIcon } from "lucide-react"
+import { SearchIcon } from "./icons.tsx"
 
 import { Dialog, DialogContent, type DialogProps, DialogTitle, DialogTrigger } from "./dialog.tsx"
 import { cn } from "./lib/cn.ts"

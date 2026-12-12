@@ -9,8 +9,8 @@ import {
   ToastTitle,
   type ToastType
 } from "@ui-sdk/react/toast"
-import { CheckIcon, XIcon } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
+import { CheckIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
@@ -35,7 +35,7 @@ const ICON_BADGE: Partial<
   info: { className: "bg-info-solid", icon: <InfoGlyph /> }
 }
 
-/** A bare "!" (lucide only draws it inside a shape), drawn on the same 24px grid as the icons. */
+/** A bare "!", drawn on the same 24px grid as the icons. */
 function ExclamationGlyph() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3.25} strokeLinecap="round">

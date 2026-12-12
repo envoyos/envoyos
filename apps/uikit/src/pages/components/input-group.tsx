@@ -4,9 +4,6 @@ import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
-import { InputAddon, InputClear, InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
-import { Item, ItemGroup } from "@envoyos/ui/item"
-import { toast } from "@envoyos/ui/toast"
 import {
   AtSignIcon,
   CheckIcon,
@@ -17,7 +14,10 @@ import {
   MailIcon,
   SearchIcon,
   XIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { InputAddon, InputClear, InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
+import { Item, ItemGroup } from "@envoyos/ui/item"
+import { toast } from "@envoyos/ui/toast"
 import { TextMorph } from "torph/react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"

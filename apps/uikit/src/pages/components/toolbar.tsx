@@ -2,16 +2,6 @@ import { type ChangeEvent, type MouseEvent, useCallback, useMemo, useState } fro
 
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
-import { toast } from "@envoyos/ui/toast"
-import {
-  Toolbar,
-  ToolbarButton,
-  ToolbarGroup,
-  ToolbarInput,
-  ToolbarLink,
-  ToolbarSeparator,
-  ToolbarToggle
-} from "@envoyos/ui/toolbar"
 import {
   ArrowDownAZIcon,
   DownloadIcon,
@@ -22,7 +12,17 @@ import {
   PlayIcon,
   PlusIcon,
   ShareIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { toast } from "@envoyos/ui/toast"
+import {
+  Toolbar,
+  ToolbarButton,
+  ToolbarGroup,
+  ToolbarInput,
+  ToolbarLink,
+  ToolbarSeparator,
+  ToolbarToggle
+} from "@envoyos/ui/toolbar"
 
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, type Project, PROJECTS } from "../../docs/samples/team.ts"

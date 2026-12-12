@@ -2,8 +2,8 @@ import { type ComponentProps, createContext, type MouseEvent, type ReactNode, us
 
 import { Collapsible as CollapsibleRoot, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { mergeProps, renderElement, type RenderProp } from "@ui-sdk/react/primitive"
-import { ChevronRightIcon } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
+import { ChevronRightIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
 import { spring } from "./lib/motion.ts"

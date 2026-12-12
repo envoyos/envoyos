@@ -11,7 +11,7 @@ import {
   Trash2Icon,
   UserPlusIcon,
   UsersIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
 
 /** Icon elements as module constants, so passing them as props doesn't create new JSX each render. */
 export const ICONS = {

@@ -12,10 +12,10 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@envoyos/ui/dialog"
+import { BuildingIcon, ChevronLeftIcon, FactoryIcon, StoreIcon } from "@envoyos/ui/icons"
 import { MorphSwap } from "@envoyos/ui/morph"
 import { RadioCard, RadioGroup } from "@envoyos/ui/radio-group"
 import { toast } from "@envoyos/ui/toast"
-import { BuildingIcon, ChevronLeftIcon, FactoryIcon, StoreIcon } from "lucide-react"
 
 interface Choice {
   readonly value: string

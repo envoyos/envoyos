@@ -10,6 +10,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
+import {
+  CheckIcon,
+  ChevronsUpDownIcon,
+  CopyIcon,
+  EllipsisIcon,
+  FolderIcon,
+  InboxIcon,
+  LayoutDashboardIcon,
+  LogOutIcon,
+  PlusIcon,
+  SettingsIcon,
+  UserIcon,
+  UserPlusIcon,
+  UsersIcon
+} from "@envoyos/ui/icons"
 import { Kbd } from "@envoyos/ui/kbd"
 import {
   Sidebar,
@@ -36,21 +51,6 @@ import {
   useSidebar
 } from "@envoyos/ui/sidebar"
 import { toast } from "@envoyos/ui/toast"
-import {
-  CheckIcon,
-  ChevronsUpDownIcon,
-  CopyIcon,
-  EllipsisIcon,
-  FolderIcon,
-  InboxIcon,
-  LayoutDashboardIcon,
-  LogOutIcon,
-  PlusIcon,
-  SettingsIcon,
-  UserIcon,
-  UserPlusIcon,
-  UsersIcon
-} from "lucide-react"
 
 import { avatar, PROJECTS, TEAM } from "./samples/team.ts"
 import { SidebarView } from "./sidebar-views.tsx"

@@ -1,18 +1,18 @@
 import { useCallback, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
-import { spring } from "@envoyos/ui/lib/motion"
-import { MorphHeight, MorphSwap } from "@envoyos/ui/morph"
 import {
   Building2Icon,
   CalendarIcon,
   CalendarRangeIcon,
   CheckIcon,
   ChevronLeftIcon,
-  type LucideIcon,
+  type SystemIcon,
   UserIcon,
   UsersIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { spring } from "@envoyos/ui/lib/motion"
+import { MorphHeight, MorphSwap } from "@envoyos/ui/morph"
 import { AnimatePresence, motion } from "motion/react"
 
 import { Replay } from "../../docs/foundations-demo.tsx"
@@ -108,7 +108,7 @@ function SpringLane({ name, value, use }: (typeof SPRINGS)[number]) {
 
 interface Choice {
   readonly id: string
-  readonly Icon: LucideIcon
+  readonly Icon: SystemIcon
   readonly title: string
   readonly detail: string
   readonly price: string

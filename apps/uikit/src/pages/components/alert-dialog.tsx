@@ -17,9 +17,9 @@ import {
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
 import { Button } from "@envoyos/ui/button"
+import { EraserIcon, FolderIcon, KeyRoundIcon, PauseIcon, PlayIcon, RotateCcwIcon, Trash2Icon } from "@envoyos/ui/icons"
 import { Meter } from "@envoyos/ui/meter"
 import { toast } from "@envoyos/ui/toast"
-import { EraserIcon, FolderIcon, KeyRoundIcon, PauseIcon, PlayIcon, RotateCcwIcon, Trash2Icon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, type Member, TEAM } from "../../docs/samples/team.ts"

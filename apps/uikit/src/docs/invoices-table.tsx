@@ -24,7 +24,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
-import { toast } from "@envoyos/ui/toast"
 import {
   BanknoteIcon,
   CheckIcon,
@@ -34,11 +33,12 @@ import {
   EllipsisIcon,
   EyeIcon,
   FilterIcon,
-  type LucideIcon,
   SendIcon,
+  type SystemIcon,
   WalletIcon,
   XIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { toast } from "@envoyos/ui/toast"
 
 import { type Payment, PAYMENTS } from "./samples/team.ts"
 
@@ -58,7 +58,7 @@ const STATUS: Record<
 
 const STATUSES = Object.keys(STATUS) as ReadonlyArray<Payment["status"]>
 
-const METHOD: Record<Payment["method"], { readonly label: string; readonly Icon: LucideIcon }> = {
+const METHOD: Record<Payment["method"], { readonly label: string; readonly Icon: SystemIcon }> = {
   card: { label: "Card", Icon: CreditCardIcon },
   bank: { label: "Bank transfer", Icon: BanknoteIcon },
   paypal: { label: "PayPal", Icon: WalletIcon }

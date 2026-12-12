@@ -2,18 +2,18 @@ import { useCallback, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@envoyos/ui/collapsible"
-import { Label } from "@envoyos/ui/label"
-import { Switch } from "@envoyos/ui/switch"
-import { toast } from "@envoyos/ui/toast"
 import {
   DollarSignIcon,
-  type LucideIcon,
   MousePointerClickIcon,
+  type SystemIcon,
   TrendingDownIcon,
   TrendingUpIcon,
   UserPlusIcon,
   UsersIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { Label } from "@envoyos/ui/label"
+import { Switch } from "@envoyos/ui/switch"
+import { toast } from "@envoyos/ui/toast"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
@@ -31,7 +31,7 @@ interface Metric {
   readonly value: string
   readonly change: string
   readonly up: boolean
-  readonly Icon: LucideIcon
+  readonly Icon: SystemIcon
 }
 
 const METRICS: ReadonlyArray<Metric> = [

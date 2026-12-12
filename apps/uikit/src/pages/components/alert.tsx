@@ -3,8 +3,8 @@ import { useCallback, useMemo, useState } from "react"
 
 import { Alert, type AlertProps } from "@envoyos/ui/alert"
 import { Button } from "@envoyos/ui/button"
+import { PauseIcon, PlayIcon, PlugIcon, RotateCcwIcon, XIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
-import { PauseIcon, PlayIcon, PlugIcon, RotateCcwIcon, XIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

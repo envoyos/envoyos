@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react"
 
+import { ClockIcon } from "@envoyos/ui/icons"
 import { TimePicker, twelveHour } from "@envoyos/ui/time-picker"
-import { ClockIcon } from "lucide-react"
 
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

@@ -3,16 +3,6 @@ import { useCallback, useState } from "react"
 import { Avatar } from "@envoyos/ui/avatar"
 import { Button } from "@envoyos/ui/button"
 import {
-  Timeline,
-  TimelineConnector,
-  TimelineDescription,
-  TimelineItem,
-  TimelineMarker,
-  TimelineTime,
-  TimelineTitle
-} from "@envoyos/ui/timeline"
-import { toast } from "@envoyos/ui/toast"
-import {
   CheckIcon,
   ChevronDownIcon,
   CircleAlertIcon,
@@ -23,7 +13,17 @@ import {
   RocketIcon,
   RotateCcwIcon,
   UserPlusIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import {
+  Timeline,
+  TimelineConnector,
+  TimelineDescription,
+  TimelineItem,
+  TimelineMarker,
+  TimelineTime,
+  TimelineTitle
+} from "@envoyos/ui/timeline"
+import { toast } from "@envoyos/ui/toast"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar } from "../../docs/samples/team.ts"

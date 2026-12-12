@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { ArrowUpRight, CloudUpload, Download, FileText, Link2, Link2Off, Send } from "lucide-react"
+import { ArrowUpRight, CloudUpload, Download, FileText, Link2, Link2Off, Send } from "@envoyos/ui/icons"
 
 import { AccessPanel } from "@envoyos/ui/access-panel"
 import { Button } from "@envoyos/ui/button"

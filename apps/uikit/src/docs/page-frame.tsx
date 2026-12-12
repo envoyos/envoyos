@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react"
+import { ArrowLeftIcon, ArrowRightIcon } from "@envoyos/ui/icons"
 import { motion } from "motion/react"
 import { Suspense } from "react"
 

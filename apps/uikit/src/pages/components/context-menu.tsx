@@ -14,9 +14,9 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger
 } from "@envoyos/ui/context-menu"
+import { BellIcon, BellOffIcon, PlayIcon } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
 import { toast } from "@envoyos/ui/toast"
-import { BellIcon, BellOffIcon, PlayIcon } from "lucide-react"
 
 import { ConfirmDialog } from "../../docs/confirm-dialog.tsx"
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"

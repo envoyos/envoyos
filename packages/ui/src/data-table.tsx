@@ -44,9 +44,9 @@ import {
 } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
 
-import { ArrowUpIcon, Columns3Icon, SearchIcon, XIcon } from "lucide-react"
 import { AnimatePresence, motion, MotionConfig } from "motion/react"
 import { TextMorph } from "torph/react"
+import { ArrowUpIcon, Columns3Icon, SearchIcon, XIcon } from "./icons.tsx"
 
 import { Checkbox } from "./checkbox.tsx"
 import {

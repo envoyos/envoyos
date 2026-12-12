@@ -2,8 +2,8 @@ import { Effect } from "effect"
 import { useCallback, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
+import { ArchiveIcon, CircleDotIcon, FileTextIcon, RotateCcwIcon, SaveIcon, UsersIcon } from "@envoyos/ui/icons"
 import { toast } from "@envoyos/ui/toast"
-import { ArchiveIcon, CircleDotIcon, FileTextIcon, RotateCcwIcon, SaveIcon, UsersIcon } from "lucide-react"
 
 import { Note, Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

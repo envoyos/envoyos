@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from "react"
 
 import { Chart, ChartCard, type ChartSeries, Sparkline } from "@envoyos/ui/chart"
+import { LogOutIcon, MousePointerClickIcon, UserPlusIcon, UsersIcon } from "@envoyos/ui/icons"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
-import { LogOutIcon, MousePointerClickIcon, UserPlusIcon, UsersIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { PAYMENTS, TRAFFIC } from "../../docs/samples/team.ts"

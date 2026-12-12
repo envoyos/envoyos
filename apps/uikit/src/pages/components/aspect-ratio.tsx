@@ -2,7 +2,7 @@ import { useCallback, useState } from "react"
 
 import { AspectRatio } from "@envoyos/ui/aspect-ratio"
 import { Badge } from "@envoyos/ui/badge"
-import { ImageIcon, PauseIcon, PlayIcon } from "lucide-react"
+import { ImageIcon, PauseIcon, PlayIcon } from "@envoyos/ui/icons"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import { avatar } from "../../docs/samples/team.ts"

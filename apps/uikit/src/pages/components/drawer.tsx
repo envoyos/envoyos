@@ -15,9 +15,9 @@ import {
   DrawerTitle,
   DrawerTrigger
 } from "@envoyos/ui/drawer"
+import { ActivityIcon, CheckIcon, FolderIcon, RefreshCwIcon, SettingsIcon, UsersIcon } from "@envoyos/ui/icons"
 import { Switch } from "@envoyos/ui/switch"
 import { toast } from "@envoyos/ui/toast"
-import { ActivityIcon, CheckIcon, FolderIcon, RefreshCwIcon, SettingsIcon, UsersIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, PROJECTS, TEAM } from "../../docs/samples/team.ts"

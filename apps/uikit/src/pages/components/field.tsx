@@ -3,9 +3,9 @@ import { type FormEvent, useCallback, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@envoyos/ui/field"
+import { CircleCheckIcon, GlobeIcon, PlusIcon } from "@envoyos/ui/icons"
 import { Input, InputAddon, InputGroup, InputGroupInput, InputIcon } from "@envoyos/ui/input"
 import { Switch } from "@envoyos/ui/switch"
-import { CircleCheckIcon, GlobeIcon, PlusIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

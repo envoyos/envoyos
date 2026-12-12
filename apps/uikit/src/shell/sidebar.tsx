@@ -3,6 +3,27 @@ import { type ChangeEvent, type ComponentType, useCallback, useDeferredValue, us
 import { Link, useRouterState } from "@tanstack/react-router"
 
 import {
+  BookOpenIcon,
+  CircleDotIcon,
+  CompassIcon,
+  DropletIcon,
+  GaugeIcon,
+  type IconProps,
+  LayersIcon,
+  LayoutGridIcon,
+  LayoutPanelLeftIcon,
+  ListIcon,
+  MessageCircleIcon,
+  MonitorIcon,
+  MoonIcon,
+  MousePointerClickIcon,
+  PaletteIcon,
+  SparklesIcon,
+  SunIcon,
+  TableIcon,
+  TextCursorInputIcon
+} from "@envoyos/ui/icons"
+import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -20,32 +41,11 @@ import {
   useSidebar
 } from "@envoyos/ui/sidebar"
 import { type ThemePreference, ThemeSwitch, useTheme } from "@envoyos/ui/theme"
-import {
-  BookOpenIcon,
-  CircleDotIcon,
-  CompassIcon,
-  DropletIcon,
-  GaugeIcon,
-  LayersIcon,
-  LayoutGridIcon,
-  LayoutPanelLeftIcon,
-  ListIcon,
-  type LucideProps,
-  MessageCircleIcon,
-  MonitorIcon,
-  MoonIcon,
-  MousePointerClickIcon,
-  PaletteIcon,
-  SparklesIcon,
-  SunIcon,
-  TableIcon,
-  TextCursorInputIcon
-} from "lucide-react"
 
 import { type DocPage, groupsOf, SECTIONS } from "../registry.ts"
 import { Logo } from "./logo.tsx"
 
-const GROUP_ICONS: Readonly<Record<string, ComponentType<LucideProps>>> = {
+const GROUP_ICONS: Readonly<Record<string, ComponentType<IconProps>>> = {
   Logo: DropletIcon,
   Basics: PaletteIcon,
   Motion: SparklesIcon,

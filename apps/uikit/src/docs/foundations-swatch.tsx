@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react"
 
 import { useHaptics } from "@envoyos/ui/haptics"
+import { CheckIcon } from "@envoyos/ui/icons"
 import { cn } from "@envoyos/ui/lib/cn"
-import { CheckIcon } from "lucide-react"
 
 export interface Token {
   readonly name: string

@@ -14,7 +14,7 @@ import {
   ShieldOff,
   Ticket,
   UserPlus
-} from "lucide-react"
+} from "@envoyos/ui/icons"
 
 import { AccessPanel } from "@envoyos/ui/access-panel"
 import { Button } from "@envoyos/ui/button"

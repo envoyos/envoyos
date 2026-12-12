@@ -9,8 +9,8 @@ import {
   PaginationNext,
   PaginationPrevious
 } from "@ui-sdk/react/pagination"
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { LayoutGroup, motion, MotionConfig } from "motion/react"
+import { ChevronLeftIcon, ChevronRightIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"

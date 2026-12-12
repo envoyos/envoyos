@@ -2,8 +2,6 @@ import { type ReactNode, useCallback, useState } from "react"
 
 import { Avatar } from "@envoyos/ui/avatar"
 import { Badge } from "@envoyos/ui/badge"
-import { MorphHeight, MorphSwap } from "@envoyos/ui/morph"
-import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 import {
   ActivityIcon,
   FolderIcon,
@@ -12,7 +10,9 @@ import {
   LayoutGridIcon,
   ListIcon,
   UsersIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { MorphHeight, MorphSwap } from "@envoyos/ui/morph"
+import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import { avatar, PROJECTS, TEAM } from "../../docs/samples/team.ts"

@@ -23,7 +23,7 @@ import {
   type SnapPoint
 } from "@ui-sdk/react/drawer"
 import type { VariantProps } from "class-variance-authority"
-import { XIcon } from "lucide-react"
+import { XIcon } from "./icons.tsx"
 
 import { buttonVariants } from "./button.tsx"
 import { cn } from "./lib/cn.ts"

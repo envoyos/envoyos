@@ -1,9 +1,9 @@
 import { useCallback, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
+import { Trash2Icon, UploadIcon } from "@envoyos/ui/icons"
 import { Meter } from "@envoyos/ui/meter"
 import { toast } from "@envoyos/ui/toast"
-import { Trash2Icon, UploadIcon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

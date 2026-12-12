@@ -1,7 +1,5 @@
 import { Avatar } from "@envoyos/ui/avatar"
 import { Button } from "@envoyos/ui/button"
-import { Separator } from "@envoyos/ui/separator"
-import { toast } from "@envoyos/ui/toast"
 import {
   BookOpenIcon,
   Building2Icon,
@@ -10,7 +8,9 @@ import {
   HistoryIcon,
   KeyRoundIcon,
   MailIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { Separator } from "@envoyos/ui/separator"
+import { toast } from "@envoyos/ui/toast"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar, type Member, TEAM } from "../../docs/samples/team.ts"

@@ -1,26 +1,5 @@
-import {
-  ArrowUpRightIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronLeftIcon,
-  CopyIcon,
-  GlobeIcon,
-  KeyRoundIcon,
-  LockIcon,
-  type LucideIcon,
-  MessageCircleIcon,
-  PauseIcon,
-  PlusIcon,
-  QrCodeIcon,
-  SearchIcon,
-  SendIcon,
-  SettingsIcon,
-  ShareIcon,
-  SlidersHorizontalIcon,
-  SparklesIcon,
-  UserRoundIcon,
-  XIcon
-} from "lucide-react"
+import * as glyphs from "@envoyos/ui/icons"
+import { useState } from "react"
 
 import { CodeBlock, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
@@ -29,62 +8,56 @@ export const meta: PageMeta = {
   title: "Icons",
   group: "Basics",
   order: 5,
-  lead: "Lucide at 1.75 stroke. 16px inside controls, 20px on their own. Icon-only buttons always carry an aria-label.",
-  uses: ["lucide-react"]
+  lead: "Drawn on a 20px grid. Select a glyph to see its import and compare sizes."
 }
 
-const ICONS: ReadonlyArray<{ readonly name: string; readonly Icon: LucideIcon }> = [
-  { name: "Plus", Icon: PlusIcon },
-  { name: "Check", Icon: CheckIcon },
-  { name: "X", Icon: XIcon },
-  { name: "ChevronLeft", Icon: ChevronLeftIcon },
-  { name: "ChevronDown", Icon: ChevronDownIcon },
-  { name: "Copy", Icon: CopyIcon },
-  { name: "Share", Icon: ShareIcon },
-  { name: "QrCode", Icon: QrCodeIcon },
-  { name: "Send", Icon: SendIcon },
-  { name: "ArrowUpRight", Icon: ArrowUpRightIcon },
-  { name: "Search", Icon: SearchIcon },
-  { name: "Settings", Icon: SettingsIcon },
-  { name: "SlidersHorizontal", Icon: SlidersHorizontalIcon },
-  { name: "Lock", Icon: LockIcon },
-  { name: "KeyRound", Icon: KeyRoundIcon },
-  { name: "Pause", Icon: PauseIcon },
-  { name: "MessageCircle", Icon: MessageCircleIcon },
-  { name: "UserRound", Icon: UserRoundIcon },
-  { name: "Globe", Icon: GlobeIcon },
-  { name: "Sparkles", Icon: SparklesIcon }
-]
-
-const SIZES = [16, 20, 24] as const
+const icons = Object.entries(glyphs).filter((entry): entry is [string, glyphs.SystemIcon] =>
+  typeof entry[1] === "function"
+).filter(([name]) => !name.endsWith("Icon") || !(name.slice(0, -4) in glyphs))
 
 export default function IconsPage() {
+  const [query, setQuery] = useState("")
+  const [selected, setSelected] = useState("Search")
+  const [name, Icon] = icons.find(([key]) => key === selected) ?? icons[0]!
+  const matches = icons.filter(([key]) => key.toLowerCase().includes(query.toLowerCase()))
+
   return (
     <>
-      <Section title="Set">
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-          {ICONS.map(({ name, Icon }) => (
-            <div
-              key={name}
-              className="flex flex-col items-center gap-3 rounded-xl bg-bg px-2 py-5 shadow-hairline"
+      <div className="flex items-center justify-center gap-10 rounded-xl border border-hairline bg-bg-2 py-8">
+        {[16, 20, 24, 32].map((size) => (
+          <div key={size} className="grid justify-items-center gap-3">
+            <span className="grid h-8 place-items-center">
+              <Icon size={size} />
+            </span>
+            <span className="font-mono text-xs text-fg-subtle">{size}px</span>
+          </div>
+        ))}
+      </div>
+      <CodeBlock code={"import { " + name + " } from \"@envoyos/ui/icons\"\n\n<" + name + " size={16} />"} />
+      <Section title="Library">
+        <input
+          type="search"
+          aria-label="Search icons"
+          className="w-full rounded-md bg-field px-3 py-2 text-sm focus-ring"
+          placeholder={"Search " + icons.length + " icons"}
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-1">
+          {matches.map(([key, Glyph]) => (
+            <button
+              key={key}
+              type="button"
+              className="grid min-w-0 justify-items-center gap-3 rounded-md px-1 py-4 hover:bg-hover aria-pressed:bg-field focus-ring"
+              aria-pressed={key === name}
+              onClick={() => setSelected(key)}
             >
-              <Icon className="size-5 text-fg" strokeWidth={1.75} aria-hidden="true" />
-              <span className="truncate font-mono text-[11px] text-fg-subtle">{name}</span>
-            </div>
+              <Glyph />
+              <span className="max-w-full truncate text-xs text-fg-muted">{key.replace(/Icon$/, "")}</span>
+            </button>
           ))}
         </div>
-      </Section>
-
-      <Section title="Sizes">
-        <div className="flex items-end gap-10 rounded-2xl bg-bg p-8 shadow-hairline">
-          {SIZES.map((size) => (
-            <div key={size} className="flex flex-col items-center gap-3">
-              <SparklesIcon size={size} strokeWidth={1.75} className="text-fg" aria-hidden="true" />
-              <span className="font-mono text-[11px] text-fg-subtle">{size}px</span>
-            </div>
-          ))}
-        </div>
-        <CodeBlock code={`<CopyIcon className="size-4" strokeWidth={1.75} aria-hidden="true" />`} />
+        {!matches.length && <p role="status">No matching icons</p>}
       </Section>
     </>
   )

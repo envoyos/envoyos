@@ -14,8 +14,8 @@ import {
   DialogTitle,
   DialogTrigger
 } from "@envoyos/ui/dialog"
+import { Archive, CheckCircle2, CircleAlert, Copy, Workflow as WorkflowIcon } from "@envoyos/ui/icons"
 import { Effect } from "effect"
-import { Archive, CheckCircle2, CircleAlert, Copy, Workflow as WorkflowIcon } from "lucide-react"
 import { useState } from "react"
 
 import type { PageMeta } from "../../registry.ts"

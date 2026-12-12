@@ -1,6 +1,6 @@
 import { useCallback } from "react"
 
-import { ArrowDownUpIcon } from "lucide-react"
+import { ArrowDownUpIcon } from "./icons.tsx"
 
 import {
   DropdownMenu,

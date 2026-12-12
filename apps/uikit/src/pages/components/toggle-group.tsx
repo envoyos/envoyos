@@ -1,7 +1,6 @@
 import { useState } from "react"
 
 import { Avatar } from "@envoyos/ui/avatar"
-import { ToggleGroup, ToggleGroupItem } from "@envoyos/ui/toggle-group"
 import {
   AlignCenterIcon,
   AlignLeftIcon,
@@ -14,7 +13,8 @@ import {
   StarIcon,
   ThumbsUpIcon,
   UnderlineIcon
-} from "lucide-react"
+} from "@envoyos/ui/icons"
+import { ToggleGroup, ToggleGroupItem } from "@envoyos/ui/toggle-group"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
 import { avatar, PROJECTS, TEAM } from "../../docs/samples/team.ts"

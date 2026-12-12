@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react"
 
-import { ArrowUpIcon, ChevronRightIcon } from "lucide-react"
+import { ArrowUpIcon, ChevronRightIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
 

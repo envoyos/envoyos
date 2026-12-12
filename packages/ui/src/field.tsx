@@ -9,8 +9,8 @@ import {
   FieldLegend as FieldLegendPrimitive,
   FieldSet as FieldSetPrimitive
 } from "@ui-sdk/react/field"
-import { CircleAlertIcon } from "lucide-react"
 import { motion, useAnimate, useReducedMotion } from "motion/react"
+import { CircleAlertIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"

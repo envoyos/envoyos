@@ -13,7 +13,7 @@ import {
   AutocompleteLabel as AutocompleteLabelPrimitive,
   AutocompleteList as AutocompleteListPrimitive
 } from "@ui-sdk/react/autocomplete"
-import { SearchIcon, XIcon } from "lucide-react"
+import { SearchIcon, XIcon } from "./icons.tsx"
 
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"

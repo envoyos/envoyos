@@ -2,9 +2,9 @@ import { useCallback, useMemo, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
 import { DonutChart, type DonutSegment, RadialGauge } from "@envoyos/ui/donut-chart"
+import { GlobeIcon, LinkIcon, MailIcon, PlusIcon, SearchIcon, Share2Icon, Trash2Icon } from "@envoyos/ui/icons"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 import { toast } from "@envoyos/ui/toast"
-import { GlobeIcon, LinkIcon, MailIcon, PlusIcon, SearchIcon, Share2Icon, Trash2Icon } from "lucide-react"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"

@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react"
 
 import { Field, FieldDescription, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { CircleCheckIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
-import { CircleCheckIcon } from "lucide-react"
 import { TextMorph } from "torph/react"
 
 import { Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"

@@ -1,35 +1,58 @@
+/**
+ * Original envoyos marks on a 24-unit grid.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { useMemo } from "react"
 
 import { cn } from "./lib/cn.ts"
 
-export interface DropMarkProps {
+/**
+ * Paths use even-odd winding for the counters.
+ * @stability unstable
+ * @category brand
+ * @since 0.0.1
+ */
+export const marks = {
+  Relay: "M2 17 10 3h5L7 17zM8 21 18 3l3 5.2L14 21zM16.5 21l5-9 2 3.6-3 5.4z",
+  Pulse:
+    "M12 1C5.9 1 1 5.9 1 12s4.9 11 11 11c4.5 0 8.4-2.7 10.1-6.5h-5.6A6.5 6.5 0 0 1 5.8 14H23v-2C23 5.9 18.1 1 12 1Zm0 4.5c2.9 0 5.4 1.9 6.2 4.5H5.8A6.5 6.5 0 0 1 12 5.5Z",
+  Fold: "M1 5l11-4 11 4-11 5zM1 8l9 4v11l-9-5zM14 12l9-4v5l-9 5zM14 20l9-5v3l-9 5z",
+  Axis:
+    "M10 1h4l.9 6.6L21 5l2 3.5-5.4 4L23 16l-2 3.5-6.1-2.8L14 23h-4l-.9-6.3L3 19.5 1 16l5.4-3.5L1 8.5 3 5l6.1 2.6ZM12 9l-3 3 3 3 3-3Z"
+} as const
+
+/**
+ * Dimensions are CSS pixels. Supply a label when the mark stands alone.
+ * @stability unstable
+ * @category brand
+ * @since 0.0.1
+ */
+export interface BrandMarkProps {
   readonly size?: number
-  /** Set when the mark stands alone; without it the mark is decorative. */
   readonly label?: string
   readonly className?: string
+  readonly variant?: keyof typeof marks | undefined
 }
 
 /**
- * EnvoyOS mark: a drop with a wave of water inside. One ink, `currentColor`, so it follows the text
- * colour on paper and on ink; the water is the same ink at lower opacity.
+ * Monochrome symbol that inherits the surrounding ink.
+ * @stability unstable
+ * @category brand
+ * @since 0.0.1
  */
-export function DropMark({ size = 24, label, className }: DropMarkProps) {
-  const a11y = label === undefined ? { "aria-hidden": true } : { role: "img", "aria-label": label }
+export function BrandMark({ size = 24, label, className, variant = "Pulse" }: BrandMarkProps) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" className={className} {...a11y}>
-      <path
-        d="M12 3.25S5.5 9.6 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 9.6 12 3.25 12 3.25Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.75}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M7.75 14.75c1.42-1.4 2.83-1.4 4.25 0s2.83 1.4 4.25 0a4.25 4.25 0 0 1-8.5 0Z"
-        fill="currentColor"
-        fillOpacity={0.55}
-      />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      className={className}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={!label}
+    >
+      <path d={marks[variant]} fillRule="evenodd" fill="currentColor" />
     </svg>
   )
 }
@@ -41,14 +64,18 @@ const LOCKUP_SIZES = {
 } as const
 
 /**
- * Mark and the "EnvoyOS" wordmark, both in the current text colour. `wordmarkClassName` lets a sidebar fade the
- * word in its icon rail.
+ * Wordmark with the selected symbol at the same optical size.
+ * @category brand
+ * @stability unstable
+ * @since 0.0.1
  */
 export function Lockup({
   size = "md",
   className,
+  variant,
   wordmarkClassName
 }: {
+  readonly variant?: keyof typeof marks | undefined
   readonly size?: keyof typeof LOCKUP_SIZES
   readonly className?: string
   readonly wordmarkClassName?: string
@@ -56,7 +83,7 @@ export function Lockup({
   const dimensions = LOCKUP_SIZES[size]
   return (
     <span className={cn("inline-flex items-center", dimensions.gap, className)}>
-      <DropMark size={dimensions.mark} className="shrink-0" />
+      <BrandMark variant={variant} size={dimensions.mark} className="shrink-0" />
       <span
         className={cn(
           "font-display leading-none font-semibold tracking-[-0.045em] whitespace-nowrap",
@@ -64,7 +91,7 @@ export function Lockup({
           wordmarkClassName
         )}
       >
-        EnvoyOS
+        envoyos
       </span>
     </span>
   )
@@ -84,7 +111,7 @@ export function AppIcon({ size = 64, tone = "ink" }: { readonly size?: number; r
       )}
       style={box}
     >
-      <DropMark size={Math.round(size * 0.62)} />
+      <BrandMark size={Math.round(size * 0.62)} />
     </span>
   )
 }

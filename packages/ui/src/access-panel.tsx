@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from "react"
 
-import { DropMark } from "./logo.tsx"
+import { BrandMark } from "./logo.tsx"
 import { ThemeSwitch } from "./theme.tsx"
 
 /**
@@ -21,7 +21,7 @@ export function AccessPanel({ title, children }: { readonly title?: string; read
     <main className="access-shell">
       <header>
         <span>
-          <DropMark size={24} />EnvoyOS
+          <BrandMark size={24} />envoyos
         </span>
         <ThemeSwitch className="w-28" />
       </header>

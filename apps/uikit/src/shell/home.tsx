@@ -59,13 +59,10 @@ function Sample({ slug }: { readonly slug: string }) {
  */
 export function Home() {
   return (
-    <div className="mx-auto w-full max-w-[920px] px-4 pt-12 pb-24 sm:px-8 lg:pt-16">
+    <div className="mx-auto w-full max-w-[920px] px-4 pt-8 pb-20 sm:px-8 lg:pt-10">
       <motion.header {...FADE_UP} className="flex items-center gap-3">
-        <h1 className="font-display text-[34px] font-medium tracking-[-0.035em] text-fg">EnvoyOS UI</h1>
+        <h1 className="font-display text-[27px] font-[590] tracking-[-0.02em] text-fg">envoyos UI</h1>
         <span className="rounded-sm bg-pill px-2 py-1 font-mono text-xs text-fg-muted">0.0.1</span>
-        <a className="ms-auto rounded-sm px-2 py-1 text-sm text-fg-muted hover:bg-hover focus-ring" href="/?preview">
-          Preview
-        </a>
       </motion.header>
 
       <section className="mt-10">
@@ -75,7 +72,7 @@ export function Home() {
             <motion.li key={page.slug} {...staggered(index)}>
               <PageLink
                 page={page}
-                className="group flex h-full items-center gap-2.5 rounded-lg bg-bg p-3 text-sm font-medium shadow-card transition-[background-color,box-shadow] hover:bg-bg-2 hover:shadow-raised focus-ring sm:gap-4 sm:p-4 dark:bg-bg-2 dark:hover:bg-field"
+                className="group flex h-full items-center gap-2.5 rounded-lg bg-bg p-3 text-[13px] font-medium border border-hairline transition-[background-color,box-shadow] hover:bg-bg-2 hover:shadow-raised focus-ring sm:gap-3 sm:p-3 dark:bg-panel dark:hover:bg-field"
               >
                 <span
                   aria-hidden="true"
@@ -107,7 +104,7 @@ export function Home() {
                   <li key={page.slug}>
                     <PageLink
                       page={page}
-                      className="-mx-2 flex min-h-9 items-center rounded-sm px-2 text-sm text-fg transition-colors hover:bg-hover focus-ring pointer-coarse:min-h-11"
+                      className="-mx-2 flex min-h-8 items-center rounded-sm px-2 text-sm text-fg transition-colors hover:bg-hover focus-ring pointer-coarse:min-h-11"
                     >
                       {page.meta.title}
                     </PageLink>

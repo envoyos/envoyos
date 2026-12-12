@@ -1,90 +1,68 @@
-import type { ReactNode } from "react"
+/**
+ * Compare original marks at interface and display sizes.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Download } from "@envoyos/ui/icons"
+import { BrandMark, Lockup, marks } from "@envoyos/ui/logo"
+import { useState } from "react"
 
-import { AppIcon, DropMark, Lockup } from "@envoyos/ui/logo"
-import { CodeBlock, Note, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
   title: "Logo",
   group: "Logo",
   order: 1,
-  lead:
-    "Drop: a single drop with the tide rising inside. One ink, on paper or on ink, never a brand colour, so it sits on any surface."
+  lead: "Choose a mark to compare it on light and dark surfaces."
 }
 
-const MARK_SIZES = [16, 20, 24, 32, 48, 64] as const
-const ICON_SIZES = [32, 48, 64, 96] as const
-
-// Fixed paper and ink panels, independent of the page theme, so both grounds are always visible.
-const PAPER = "rounded-2xl bg-white p-6 text-[#171717] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.06)]"
-const INK = "rounded-2xl bg-[#171717] p-6 text-white"
-
-// The kit's Specimen labels use theme text, which can't sit on both fixed grounds; these follow the panel.
-function Sized({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <div className="flex min-h-12 items-center justify-center">{children}</div>
-      <span className="font-mono text-[11px] opacity-65">{label}</span>
-    </div>
-  )
-}
-
-function Grounds({ children, className }: { readonly children: ReactNode; readonly className: string }) {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className={`${PAPER} ${className}`}>{children}</div>
-      <div className={`${INK} ${className}`}>{children}</div>
-    </div>
-  )
-}
+const options = Object.keys(marks) as Array<keyof typeof marks>
 
 export default function LogoPage() {
+  const [variant, select] = useState<keyof typeof marks>("Pulse")
+  const svg =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path fill-rule=\"evenodd\" fill=\"currentColor\" d=\"" +
+    marks[variant] + "\"/></svg>"
+
   return (
-    <>
-      <Section title="Mark">
-        <Grounds className="flex flex-wrap items-end gap-6">
-          {MARK_SIZES.map((size) => (
-            <Sized key={size} label={`${size}px`}>
-              <DropMark size={size} />
-            </Sized>
-          ))}
-        </Grounds>
-      </Section>
-
-      <Section title="Lockup">
-        <Grounds className="flex flex-col items-start gap-6">
-          <Lockup size="lg" />
-          <Lockup size="md" />
-          <Lockup size="sm" />
-        </Grounds>
-      </Section>
-
-      <Section title="App icon">
-        <div className="flex flex-wrap items-end gap-6 rounded-2xl bg-bg p-6 shadow-hairline">
-          {ICON_SIZES.map((size) => (
-            <Sized key={`ink-${size}`} label={`ink ${size}`}>
-              <AppIcon size={size} tone="ink" />
-            </Sized>
-          ))}
-          {ICON_SIZES.map((size) => (
-            <Sized key={`paper-${size}`} label={`paper ${size}`}>
-              <AppIcon size={size} tone="paper" />
-            </Sized>
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Use">
-        <Note tone="do">Ink on paper, paper on ink. Let the mark take the text colour so it follows the theme.</Note>
-        <Note tone="dont">No coloured tiles, gradients or recoloured water. Nothing smaller than 16px.</Note>
-        <CodeBlock
-          code={`import { AppIcon, DropMark, Lockup } from "@envoyos/ui/logo";
-
-<DropMark size={24} label="EnvoyOS" />
-<Lockup size="sm" />
-<AppIcon size={64} tone="ink" />`}
-        />
-      </Section>
-    </>
+    <div className="grid gap-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {options.map((name) => (
+          <button
+            type="button"
+            key={name}
+            aria-pressed={name === variant}
+            onClick={() => select(name)}
+            className="group grid justify-items-center gap-5 rounded-lg border border-hairline bg-bg-2 px-2 py-5 hover:bg-field aria-pressed:border-accent aria-pressed:bg-accent-50 focus-ring"
+          >
+            <BrandMark variant={name} size={42} />
+            <span className="flex items-center gap-2 text-sm">
+              <span className="size-3 rounded-full border border-border-strong group-aria-pressed:border-4 group-aria-pressed:border-accent" />
+              {name}
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="grid overflow-hidden rounded-xl border border-hairline sm:grid-cols-2">
+        {["bg-[#f7f8f8] text-[#101113]", "bg-[#101113] text-[#f7f8f8]"].map((theme) => (
+          <div key={theme} className={"grid justify-items-center gap-10 py-12 " + theme}>
+            <Lockup size="lg" variant={variant} />
+            <div className="flex items-center gap-5">
+              {[16, 20, 24, 32, 48].map((size) => <BrandMark variant={variant} size={size} key={size} />)}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Lockup size="sm" variant={variant} />
+        <a
+          download={"envoyos-" + variant.toLowerCase() + ".svg"}
+          href={"data:image/svg+xml," + encodeURIComponent(svg)}
+          className="inline-flex items-center gap-2 rounded-md bg-panel px-3 py-2 text-sm font-medium shadow-control hover:bg-control-hover focus-ring"
+        >
+          <Download size={15} /> Download {variant} SVG
+        </a>
+      </div>
+    </div>
   )
 }

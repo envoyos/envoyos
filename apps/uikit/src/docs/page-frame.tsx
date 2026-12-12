@@ -31,24 +31,15 @@ export function PageFrame({ page }: { readonly page: DocPage }) {
     <motion.article
       key={`${page.section}/${page.slug}`}
       {...FADE_UP}
-      className="mx-auto w-full max-w-[960px] px-4 pt-12 pb-24 sm:px-8 lg:pt-12"
+      className="mx-auto w-full max-w-[960px] px-4 pt-8 pb-20 sm:px-8 lg:pt-10"
     >
-      <header className="mb-10 flex flex-col gap-2.5">
-        <div className="flex items-center justify-between text-sm font-medium text-fg-subtle">
-          <span>{meta.group}</span>
-          <a
-            className="rounded-sm px-2 py-1 hover:bg-hover focus-ring"
-            href={"/?preview=" + page.section + "/" + page.slug}
-          >
-            Preview
-          </a>
-        </div>
-        <h1 className="font-display text-[30px] leading-9 font-medium tracking-[-0.03em] text-fg sm:text-[34px] sm:leading-10">
+      <header className="mb-8 flex flex-col gap-1.5">
+        <h1 className="font-display text-[27px] leading-9 font-[590] tracking-[-0.02em] text-ink">
           {meta.title}
         </h1>
         {meta.lead ?
           (
-            <p className="max-w-[620px] text-[15px] leading-6 text-fg-muted text-pretty">
+            <p className="max-w-[620px] text-sm leading-[22px] text-fg-muted text-pretty">
               {meta.lead}
             </p>
           ) :
@@ -73,7 +64,7 @@ export function PageFrame({ page }: { readonly page: DocPage }) {
           null}
       </header>
 
-      <div className="flex flex-col gap-12">
+      <div className="flex min-w-0 flex-col gap-9">
         <Suspense fallback={<p role="status">Loading example…</p>}>
           <Component />
         </Suspense>
@@ -81,7 +72,7 @@ export function PageFrame({ page }: { readonly page: DocPage }) {
 
       <nav
         aria-label="Pager"
-        className="mt-24 grid grid-cols-2 gap-3 border-t border-hairline pt-8"
+        className="mt-12 grid grid-cols-2 gap-3 border-t border-hairline pt-8"
       >
         {previous ?
           (

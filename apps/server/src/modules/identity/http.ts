@@ -48,7 +48,7 @@ export const identityRoutes = (config: ServerConfig) => {
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>${title} · EnvoyOS</title><style>${styles}</style></head>
+<title>${title} · envoyos</title><style>${styles}</style></head>
 <body><div id="root"></div><script type="module" src="/browser.js"></script></body></html>`,
       {
         contentType: "text/html; charset=utf-8",

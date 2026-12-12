@@ -81,7 +81,7 @@ export function SegmentedControlItem({
     <SegmentedControlItemPrimitive
       {...props}
       className={cn(
-        "inline-flex flex-1 items-center justify-center gap-1.5 rounded-(--seg-inner) px-3 font-medium whitespace-nowrap text-fg-muted select-none",
+        "inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-(--seg-inner) px-3 font-medium whitespace-nowrap text-fg-muted select-none",
         "transition-[color,scale] duration-150 hover:text-fg active:scale-[0.97] focus-ring data-checked:text-ink",
         "data-disabled:pointer-events-none data-disabled:not-in-data-disabled:opacity-45 [&_svg]:size-4",
         className

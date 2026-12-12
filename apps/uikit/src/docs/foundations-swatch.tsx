@@ -13,7 +13,7 @@ export interface Token {
 
 /** Page backgrounds of each theme, so alpha tokens show as they land on the page. */
 const LIGHT_PAGE = "#ffffff"
-const DARK_PAGE = "#0e0e10"
+const DARK_PAGE = "#0f1011"
 
 function Half({ page, value, theme }: { readonly page: string; readonly value: string; readonly theme: string }) {
   const base = useMemo(() => ({ background: page }), [page])

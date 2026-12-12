@@ -185,9 +185,9 @@ export function SidebarMenuItem({
 }
 
 const menuButton = cn(
-  "peer/menu-button relative isolate flex w-full min-w-0 items-center gap-3 overflow-hidden text-left font-medium whitespace-nowrap text-fg-muted outline-none select-none",
+  "peer/menu-button relative isolate flex w-full min-w-0 items-center gap-2.5 overflow-hidden text-left font-medium whitespace-nowrap text-text-secondary outline-none select-none",
   "transition-[color,background-color] duration-150 ease-out hover:bg-hover hover:text-fg focus-ring active:bg-pressed",
-  "data-active:text-fg data-active:hover:bg-transparent",
+  "data-active:text-ink data-active:hover:bg-transparent",
   "disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45",
   "[&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon [&>svg]:transition-colors hover:[&>svg]:text-fg data-active:[&>svg]:text-current",
   "[&>span]:min-w-0 [&>span]:truncate [&>span]:transition-opacity [&>span]:duration-150 group-data-[collapsible=icon]/sidebar:[&>span]:opacity-0",
@@ -195,10 +195,10 @@ const menuButton = cn(
 )
 
 const MENU_SIZES = {
-  sm: "h-8 rounded-sm px-3 text-sm",
+  sm: "h-8 rounded-sm px-3 text-[13px]",
   // Phones get 44px rows, a comfortable touch target.
   md:
-    "h-8 rounded-sm px-3 text-sm group-data-[mobile]/sidebar:h-11 group-data-[mobile]/sidebar:rounded-md group-data-[mobile]/sidebar:text-base",
+    "h-8 rounded-sm px-3 text-[13px] group-data-[mobile]/sidebar:h-11 group-data-[mobile]/sidebar:rounded-md group-data-[mobile]/sidebar:text-base",
   lg: "h-12 rounded-md px-3 text-base [&>svg]:size-5"
 } as const
 
@@ -371,10 +371,10 @@ export function SidebarMenuSkeleton({
       data-slot="sidebar-menu-skeleton"
       className={cn("flex h-9 items-center gap-3 px-3", className)}
     >
-      {showIcon ? <span className="size-4 shrink-0 animate-pulse rounded-[5px] bg-field-2" /> : null}
+      {showIcon ? <span className="size-4 shrink-0 animate-pulse rounded-[5px] bg-selected" /> : null}
       <span
         style={bar}
-        className="h-3 animate-pulse rounded-full bg-field-2 group-data-[collapsible=icon]/sidebar:hidden"
+        className="h-3 animate-pulse rounded-full bg-selected group-data-[collapsible=icon]/sidebar:hidden"
       />
     </div>
   )
@@ -426,9 +426,9 @@ export function SidebarMenuSubButton({
     "aria-current": isActive ? "page" : undefined,
     onClick: press,
     className: cn(
-      "relative isolate flex w-full min-w-0 items-center gap-2.5 rounded-sm px-2.5 font-medium whitespace-nowrap text-fg-muted outline-none select-none",
+      "relative isolate flex w-full min-w-0 items-center gap-2.5 rounded-sm px-2.5 font-medium whitespace-nowrap text-text-secondary outline-none select-none",
       "transition-[color,background-color] duration-150 ease-out hover:bg-hover hover:text-fg focus-ring active:bg-pressed",
-      "data-active:text-fg data-active:hover:bg-transparent [&>span]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon data-active:[&>svg]:text-current",
+      "data-active:text-ink data-active:hover:bg-transparent [&>span]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-icon data-active:[&>svg]:text-current",
       size === "sm"
         ? "h-7 text-[13px] group-data-[mobile]/sidebar:h-9"
         : "h-7 text-[13px] group-data-[mobile]/sidebar:h-10 group-data-[mobile]/sidebar:text-[15px]",

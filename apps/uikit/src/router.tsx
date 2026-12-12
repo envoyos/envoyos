@@ -33,7 +33,8 @@ export const router = createRouter({
   routeTree: rootRoute.addChildren([homeRoute, pageRoute]),
   ...(history ? { history } : {}),
   defaultPreload: "intent",
-  scrollRestoration: true
+  scrollRestoration: true,
+  scrollToTopSelectors: ["[data-slot=\"sidebar-inset\"]"]
 })
 
 declare module "@tanstack/react-router" {

@@ -69,7 +69,7 @@ export const optionsFor = Effect.fnUntraced(function*(call: Call, subject: strin
   return yield* Effect.tryPromise(() =>
     generateRegistrationOptions({
       rpID,
-      rpName: "EnvoyOS",
+      rpName: "envoyos",
       userName: guest ? "Guest " + subject.slice(0, 8) : "Owner",
       userID: new TextEncoder().encode(subject),
       authenticatorSelection: { residentKey: "required", userVerification: "required" },

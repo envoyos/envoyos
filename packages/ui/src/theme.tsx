@@ -108,10 +108,10 @@ export function ThemeSwitch({ className, labels = false }: { readonly className?
       value={preference}
       onValueChange={change}
       aria-label="Theme"
-      className={cn(className)}
+      className={cn("min-w-0", className)}
     >
       {OPTIONS.map(({ value, label, Icon }) => (
-        <SegmentedControlItem key={value} value={value} aria-label={label}>
+        <SegmentedControlItem className={labels ? "px-1 text-xs" : "px-0"} key={value} value={value} aria-label={label}>
           <Icon aria-hidden="true" />
           {labels ? label : null}
         </SegmentedControlItem>

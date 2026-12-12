@@ -6,7 +6,6 @@ import {
   BookOpenIcon,
   CircleDotIcon,
   CompassIcon,
-  DropletIcon,
   GaugeIcon,
   type IconProps,
   LayersIcon,
@@ -17,6 +16,7 @@ import {
   MonitorIcon,
   MoonIcon,
   MousePointerClickIcon,
+  OrbitIcon,
   PaletteIcon,
   SparklesIcon,
   SunIcon,
@@ -46,7 +46,7 @@ import { type DocPage, groupsOf, SECTIONS } from "../registry.ts"
 import { Logo } from "./logo.tsx"
 
 const GROUP_ICONS: Readonly<Record<string, ComponentType<IconProps>>> = {
-  Logo: DropletIcon,
+  Logo: OrbitIcon,
   Basics: PaletteIcon,
   Motion: SparklesIcon,
   Actions: MousePointerClickIcon,
@@ -192,7 +192,7 @@ export function KitSidebar() {
       <SidebarHeader className="group/header relative h-14 flex-row items-center gap-1 py-0">
         <Link
           to="/"
-          aria-label="EnvoyOS UI home"
+          aria-label="envoyos UI home"
           className="flex h-9 min-w-0 items-center rounded-sm ps-[9px] pe-2 transition-opacity duration-150 focus-ring group-data-[collapsible=icon]/sidebar:group-focus-within/header:opacity-0 group-data-[collapsible=icon]/sidebar:group-hover/header:opacity-0"
         >
           <Logo wordmarkClassName="transition-opacity duration-150 group-data-[collapsible=icon]/sidebar:opacity-0" />

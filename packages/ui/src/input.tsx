@@ -18,7 +18,7 @@ import { cn } from "./lib/cn.ts"
  */
 export const fieldSurface = cva(
   [
-    "w-full min-w-0 bg-field text-fg outline-none",
+    "w-full min-w-0 bg-panel shadow-hairline text-fg outline-none",
     "transition-[background-color,box-shadow,opacity] duration-150 ease-out",
     "hover:bg-[color-mix(in_srgb,var(--color-field),var(--color-ink)_3%)]",
     "focus-visible:bg-bg has-[:is(input,textarea):focus-visible]:bg-bg",
@@ -40,16 +40,16 @@ export const fieldSurface = cva(
   {
     variants: {
       size: {
-        sm: "h-9 rounded-[10px] text-sm",
-        md: "h-12 rounded-md text-base",
-        lg: "h-14 rounded-lg text-[17px]"
+        sm: "h-8 rounded-sm text-[13px]",
+        md: "h-9 rounded-md text-sm pointer-coarse:h-11 pointer-coarse:text-base",
+        lg: "h-11 rounded-lg text-base"
       }
     },
     defaultVariants: { size: "md" }
   }
 )
 
-const PADDING = { sm: "px-3", md: "px-4", lg: "px-[18px]" } as const
+const PADDING = { sm: "px-3", md: "px-3", lg: "px-[18px]" } as const
 
 type Size = NonNullable<VariantProps<typeof fieldSurface>["size"]>
 

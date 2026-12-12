@@ -23,11 +23,11 @@ export function Section({
 }) {
   const anchor = id ?? title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-")
   return (
-    <section aria-labelledby={anchor} className="flex flex-col gap-5">
+    <section aria-labelledby={anchor} className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-1.5">
         <h2
           id={anchor}
-          className="scroll-mt-24 text-[18px] leading-6 font-semibold tracking-[-0.02em] text-fg"
+          className="scroll-mt-24 text-[15px] leading-6 font-[560] tracking-[-0.012em] text-fg"
         >
           <a href={`#${anchor}`} className="outline-none focus-visible:underline">
             {title}
@@ -41,7 +41,7 @@ export function Section({
 }
 
 const STAGES = {
-  plain: "bg-bg dark:bg-bg-2",
+  plain: "bg-panel",
   beige: "bg-bg",
   white: "bg-bg",
   // The table header's tint: a demo that needs to stand off the page without a raised card colour.
@@ -50,9 +50,9 @@ const STAGES = {
 } as const
 
 const MIN_HEIGHTS = {
-  sm: "min-h-36",
-  md: "min-h-56",
-  lg: "min-h-80",
+  sm: "min-h-28",
+  md: "min-h-44",
+  lg: "min-h-64",
   xl: "min-h-[440px]"
 } as const
 
@@ -76,10 +76,10 @@ export function Preview({
   const [showCode, setShowCode] = useState(false)
   const toggle = useCallback(() => setShowCode((value) => !value), [])
   return (
-    <div className="overflow-hidden rounded-xl shadow-card">
+    <div className="overflow-hidden rounded-lg border border-hairline">
       <div
         className={cn(
-          "relative flex flex-wrap items-center justify-center gap-3 p-6 sm:p-10",
+          "relative flex flex-wrap items-center justify-center gap-3 px-4 py-7 sm:px-6 sm:py-8",
           STAGES[stage],
           MIN_HEIGHTS[height],
           className
@@ -94,7 +94,7 @@ export function Preview({
               type="button"
               onClick={toggle}
               aria-expanded={showCode}
-              className="flex h-10 w-full items-center gap-2 px-4 text-[13px] font-medium text-fg-muted transition-colors hover:text-ink focus-ring"
+              className="flex h-9 w-full items-center gap-2 px-4 text-xs font-medium text-fg-muted transition-colors hover:text-ink focus-ring"
             >
               <motion.svg
                 width="12"

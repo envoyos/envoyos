@@ -17,41 +17,51 @@ const t = (name: string, variable: string, light: string, dark: string = light):
 })
 
 const TEXT = [
-  t("Ink", "--color-ink", "#1c1d22", "#f2f2f4"),
-  t("On ink", "--color-on-ink", "#ffffff", "#111216"),
-  t("Foreground", "--color-fg", "#23252a", "#ededef"),
-  t("Muted", "--color-fg-muted", "#565861", "#b0b0b6"),
-  t("Subtle", "--color-fg-subtle", "#676973", "#9999a2"),
-  t("Faint", "--color-fg-faint", "#a0a2ac", "#565862"),
-  t("Icon", "--color-icon", "#676973", "#98989f"),
-  t("Icon strong", "--color-icon-strong", "#23252a", "#e8e9ed")
+  t("Ink", "--color-ink", "#191a1d", "#f7f8f8"),
+  t("On ink", "--color-on-ink", "#ffffff", "#08090a"),
+  t("Foreground", "--color-fg", "#232427", "#e6e7e9"),
+  t("Muted", "--color-fg-muted", "#525458", "#b2b5ba"),
+  t("Subtle", "--color-fg-subtle", "#66696f", "#96999f"),
+  t("Faint", "--color-fg-faint", "#a3a5aa", "#62666d"),
+  t("Icon", "--color-icon", "#65676d", "#96999f"),
+  t("Icon strong", "--color-icon-strong", "#28292c", "#d0d6e0")
 ]
 
 const SURFACES = [
-  t("Sidebar", "--color-sidebar", "#f7f7f8", "#080809"),
-  t("Background", "--color-bg", "#ffffff", "#0e0e10"),
-  t("Surface 2", "--color-bg-2", "#f7f8fa", "#151517"),
-  t("Surface 3", "--color-bg-3", "#eff0f3", "#232326"),
-  t("Surface 3 hover", "--color-bg-3-hover", "#e7e8ed", "#2e2e32"),
-  t("Field", "--color-field", "#f4f5f8", "#19191c"),
-  t("Field 2", "--color-field-2", "#e9eaef", "#2a2a2e"),
-  t("Popover", "--color-popover", "#ffffff", "#1b1b1e"),
-  t("Tooltip", "--color-tooltip", "#eff0f3", "#29292d"),
+  t("Panel", "--color-panel", "#fcfcfc", "#121314"),
+  t("Selected", "--color-selected", "#ebebee", "#1e2023"),
+  t("Control border", "--color-control-border", "#dcdde0", "#34343a"),
+  t("Control hover", "--color-control-hover", "#f4f4f5", "#292a2e"),
+  t("Control active", "--color-control-active", "#ebebed", "#202125"),
+  t("Text secondary", "--color-text-secondary", "#45474b", "#d0d6e0"),
+  t("Text primary", "--color-text-primary", "#141517", "#f7f8f8"),
+  t("Icon muted", "--color-icon-muted", "#73767b", "#8a8f98"),
+  t("Focus", "--color-focus", "#505dc1", "#919aff"),
+
+  t("Sidebar", "--color-sidebar", "#f6f6f7", "#08090a"),
+  t("Background", "--color-bg", "#ffffff", "#0f1011"),
+  t("Surface 2", "--color-bg-2", "#fafafa", "#141516"),
+  t("Surface 3", "--color-bg-3", "#efeff0", "#232326"),
+  t("Surface 3 hover", "--color-bg-3-hover", "#e8e8ea", "#2c2d30"),
+  t("Field", "--color-field", "#f3f3f4", "#191a1b"),
+  t("Field 2", "--color-field-2", "#e8e8ea", "#28282c"),
+  t("Popover", "--color-popover", "#ffffff", "#1c1c1f"),
+  t("Tooltip", "--color-tooltip", "#f0f0f2", "#28282c"),
   t("Overlay", "--color-overlay", "#191a1f", "#141416"),
   t("Scrim", "--color-scrim", "rgb(0 0 0 / 0.2)", "rgb(0 0 0 / 0.56)")
 ]
 
 const LINES = [
-  t("Hairline", "--color-hairline", "#eeeff2", "#242427"),
-  t("Border", "--color-border", "#e0e1e6", "#2d2d31"),
-  t("Border strong", "--color-border-strong", "#c6c8d0", "#424247"),
+  t("Hairline", "--color-hairline", "#e8e8ea", "#23252a"),
+  t("Border", "--color-border", "#dcdde0", "#303135"),
+  t("Border strong", "--color-border-strong", "#bdbfc4", "#44464a"),
   t("Hover", "--color-hover", "rgb(0 0 0 / 0.05)", "rgb(255 255 255 / 0.06)"),
   t("Pressed", "--color-pressed", "rgb(0 0 0 / 0.1)", "rgb(255 255 255 / 0.1)")
 ]
 
 const SOFT = [
   t("Beige", "--color-beige", "#f8f8fa", "#18191d"),
-  t("Pill", "--color-pill", "#eff0f3", "#1e1e21"),
+  t("Pill", "--color-pill", "#f1f1f2", "#1c1d20"),
   t("Outline", "--color-outline", "#777a87", "#737684")
 ]
 

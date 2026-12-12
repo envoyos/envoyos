@@ -48,7 +48,7 @@ export function Screen() {
       <div id="passkeys">
         <div id="welcome">
           <Fingerprint />
-          <h1>Sign in to EnvoyOS</h1>
+          <h1>Sign in to envoyos</h1>
           <p>Use the passkey saved on your device.</p>
           <Button block variant="primary" id="login" data-mode="login">Sign in</Button>
         </div>

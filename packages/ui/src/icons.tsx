@@ -13,8 +13,8 @@ import type { ComponentProps } from "react"
  */
 export type IconProps = ComponentProps<"svg"> & { readonly size?: number | string }
 
-function glyph(path: string) {
-  return function Glyph({ size = 20, strokeWidth = 1.55, ...props }: IconProps) {
+function glyph(path: string, plane?: string) {
+  return function Glyph({ size = 20, strokeWidth = 1.8, ...props }: IconProps) {
     return (
       <svg
         viewBox="0 0 20 20"
@@ -28,6 +28,7 @@ function glyph(path: string) {
         aria-hidden={props["aria-label"] ? undefined : true}
         {...props}
       >
+        {plane && <path d={plane} stroke="none" fill="currentColor" opacity={0.2} />}
         <path d={path} />
       </svg>
     )
@@ -216,7 +217,7 @@ export const BoldIcon = /* @__PURE__ */ glyph("M5 3h6a3.5 3.5 0 1 1 0 7H5m0-7v14
  * @stability unstable
  * @since 0.0.1
  */
-export const BookOpen = /* @__PURE__ */ glyph("M10 5Q6 3 2 4v12q4-1 8 1 4-2 8-1V4q-4-1-8 1v12")
+export const BookOpen = /* @__PURE__ */ glyph("M10 5Q6 3 2 4v12q4-1 8 1 4-2 8-1V4q-4-1-8 1v12", "M2 4l8 1v12l-8-1Z")
 
 /**
  * BookOpen glyph.
@@ -340,7 +341,7 @@ export const ChevronLeftIcon = /* @__PURE__ */ glyph("M12 5l-5 5 5 5")
  * @stability unstable
  * @since 0.0.1
  */
-export const ChevronRight = /* @__PURE__ */ glyph("M8 5l5 5-5 5")
+export const ChevronRight = /* @__PURE__ */ glyph("M8 5.5l4.5 4.5L8 14.5")
 
 /**
  * ChevronRight glyph.
@@ -458,7 +459,10 @@ export const CommandIcon = /* @__PURE__ */ glyph(
  * @stability unstable
  * @since 0.0.1
  */
-export const CompassIcon = /* @__PURE__ */ glyph("M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Z M13.5 6.5 11 11l-4.5 2.5L9 9Z")
+export const CompassIcon = /* @__PURE__ */ glyph(
+  "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Z M13.5 6.5 11 11l-4.5 2.5L9 9Z",
+  "M13.5 6.5 11 11l-4.5 2.5L9 9Z"
+)
 
 /**
  * Copy glyph.
@@ -630,7 +634,10 @@ export const FlaskConicalIcon = /* @__PURE__ */ glyph("M7 2h6M8 2v6l-5 8q0 1 1 1
  * @stability unstable
  * @since 0.0.1
  */
-export const FolderIcon = /* @__PURE__ */ glyph("M2 4h6l2 2h8v10H2Z")
+export const FolderIcon = /* @__PURE__ */ glyph(
+  "M2 5q0-2 2-2h3l3 3h6q2 0 2 2v7q0 2-2 2H4q-2 0-2-2Z",
+  "M2 5q0-2 2-2h3l3 3h6q2 0 2 2v7q0 2-2 2H4q-2 0-2-2Z"
+)
 
 /**
  * FolderKanban glyph.
@@ -638,7 +645,10 @@ export const FolderIcon = /* @__PURE__ */ glyph("M2 4h6l2 2h8v10H2Z")
  * @stability unstable
  * @since 0.0.1
  */
-export const FolderKanbanIcon = /* @__PURE__ */ glyph("M2 4h6l2 2h8v10H2Z M6 9v4m4-4v2m4-2v3")
+export const FolderKanbanIcon = /* @__PURE__ */ glyph(
+  "M2 5q0-2 2-2h3l3 3h6q2 0 2 2v7q0 2-2 2H4q-2 0-2-2ZM6 9v4m4-4v2m4-2v3",
+  "M2 5q0-2 2-2h3l3 3h6q2 0 2 2v7q0 2-2 2H4q-2 0-2-2Z"
+)
 
 /**
  * FolderOpen glyph.
@@ -734,7 +744,10 @@ export const ImageIcon = /* @__PURE__ */ glyph("M2 3h16v14H2zM2 14l5-5 4 4 3-3 4
  * @stability unstable
  * @since 0.0.1
  */
-export const InboxIcon = /* @__PURE__ */ glyph("M2 10l3-7h10l3 7v6H2zM2 10h5l1 2h4l1-2h5")
+export const InboxIcon = /* @__PURE__ */ glyph(
+  "M2 10 4 4.5Q4.5 3 6 3h8q1.5 0 2 1.5l2 5.5v4q0 3-3 3H5q-3 0-3-3zM2 10h5l1 2h4l1-2h5",
+  "M2 10h5l1 2h4l1-2h5v6H2Z"
+)
 
 /**
  * Info glyph.
@@ -806,7 +819,7 @@ export const LaptopIcon = Laptop
  * @stability unstable
  * @since 0.0.1
  */
-export const LayersIcon = /* @__PURE__ */ glyph("M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4")
+export const LayersIcon = /* @__PURE__ */ glyph("M2 6l8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4", "M2 6l8-4 8 4-8 4z")
 
 /**
  * LayoutDashboard glyph.
@@ -822,7 +835,10 @@ export const LayoutDashboardIcon = /* @__PURE__ */ glyph("M2 3h7v8H2zM12 3h6v4h-
  * @stability unstable
  * @since 0.0.1
  */
-export const LayoutGridIcon = /* @__PURE__ */ glyph("M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z")
+export const LayoutGridIcon = /* @__PURE__ */ glyph(
+  "M4 3h3q1 0 1 1v3q0 1-1 1H4q-1 0-1-1V4q0-1 1-1Zm9 0h3q1 0 1 1v3q0 1-1 1h-3q-1 0-1-1V4q0-1 1-1ZM4 12h3q1 0 1 1v3q0 1-1 1H4q-1 0-1-1v-3q0-1 1-1Zm9 0h3q1 0 1 1v3q0 1-1 1h-3q-1 0-1-1v-3q0-1 1-1Z",
+  "M3 3h5v5H3zM12 12h5v5h-5z"
+)
 
 /**
  * LayoutPanelLeft glyph.
@@ -830,7 +846,10 @@ export const LayoutGridIcon = /* @__PURE__ */ glyph("M3 3h5v5H3zM12 3h5v5h-5zM3 
  * @stability unstable
  * @since 0.0.1
  */
-export const LayoutPanelLeftIcon = /* @__PURE__ */ glyph("M2 3h16v14H2zM8 3v14M8 10h10")
+export const LayoutPanelLeftIcon = /* @__PURE__ */ glyph(
+  "M4.5 3h11Q18 3 18 5.5v9q0 2.5-2.5 2.5h-11Q2 17 2 14.5v-9Q2 3 4.5 3ZM8 3v14M8 10h10",
+  "M2 3h6v14H2z"
+)
 
 /**
  * Link2 glyph.
@@ -894,7 +913,10 @@ export const LogOutIcon = LogOut
  * @stability unstable
  * @since 0.0.1
  */
-export const Mail = /* @__PURE__ */ glyph("M2 4h16v12H2zM2 5l8 6 8-6")
+export const Mail = /* @__PURE__ */ glyph(
+  "M4.5 3h11Q18 3 18 5.5v9q0 2.5-2.5 2.5h-11Q2 17 2 14.5v-9Q2 3 4.5 3ZM3 5l6 5q1 1 2 0l6-5",
+  "M3 4l7 6 7-6Z"
+)
 
 /**
  * Mail glyph.
@@ -934,7 +956,10 @@ export const MenuIcon = /* @__PURE__ */ glyph("M3 5h14M3 10h14M3 15h14")
  * @stability unstable
  * @since 0.0.1
  */
-export const MessageCircleIcon = /* @__PURE__ */ glyph("M10 2a8 8 0 1 1-4 15l-4 1 1-4a8 8 0 0 1 7-12Z")
+export const MessageCircleIcon = /* @__PURE__ */ glyph(
+  "M10 2a8 8 0 1 1-4 15l-4 1 1-4a8 8 0 0 1 7-12Z",
+  "M10 2a8 8 0 1 1-4 15l-4 1 1-4a8 8 0 0 1 7-12Z"
+)
 
 /**
  * MessageSquare glyph.
@@ -966,7 +991,10 @@ export const MinusIcon = /* @__PURE__ */ glyph("M3 10h14")
  * @stability unstable
  * @since 0.0.1
  */
-export const MonitorIcon = /* @__PURE__ */ glyph("M3 3h14q1 0 1 1v9q0 1-1 1H3q-1 0-1-1V4q0-1 1-1ZM10 14v3m-4 0h8")
+export const MonitorIcon = /* @__PURE__ */ glyph(
+  "M3 3h14q1 0 1 1v9q0 1-1 1H3q-1 0-1-1V4q0-1 1-1ZM10 14v3m-4 0h8",
+  "M2 3h16v11H2z"
+)
 
 /**
  * Moon glyph.
@@ -998,7 +1026,10 @@ export const MoreHorizontalIcon = /* @__PURE__ */ glyph("M4 10h.5m5.25 0h.5m5.25
  * @stability unstable
  * @since 0.0.1
  */
-export const MousePointerClickIcon = /* @__PURE__ */ glyph("M7 7l11 4-5 2-2 5zM2 6h1m3-4v1M2 2l1 1m8-1-1 1M2 11l1-1")
+export const MousePointerClickIcon = /* @__PURE__ */ glyph(
+  "M6 6l12 5-5 2-2 5zM2 6h1m3-4v1M2 2l1 1m8-1-1 1M2 11l1-1",
+  "M6 6l12 5-5 2-2 5z"
+)
 
 /**
  * MoveHorizontal glyph.
@@ -1042,7 +1073,10 @@ export const PaletteIcon = /* @__PURE__ */ glyph(
  * @stability unstable
  * @since 0.0.1
  */
-export const PanelLeftIcon = /* @__PURE__ */ glyph("M2 4h16v12H2zM7 4v12")
+export const PanelLeftIcon = /* @__PURE__ */ glyph(
+  "M4.5 3h11Q18 3 18 5.5v9q0 2.5-2.5 2.5h-11Q2 17 2 14.5v-9Q2 3 4.5 3ZM8 3v14",
+  "M2 3h6v14H2z"
+)
 
 /**
  * Pause glyph.
@@ -1174,7 +1208,7 @@ export const RocketIcon = /* @__PURE__ */ glyph(
  * @stability unstable
  * @since 0.0.1
  */
-export const RotateCcwIcon = /* @__PURE__ */ glyph("M3 4v5h5M3 9a7 7 0 1 1 1 5M10 6v4l3 2")
+export const RotateCcwIcon = /* @__PURE__ */ glyph("M3 4v5h5M3 9a7 7 0 1 1 1 5")
 
 /**
  * RotateCw glyph.
@@ -1198,7 +1232,7 @@ export const SaveIcon = /* @__PURE__ */ glyph("M3 3h11l3 3v11H3zM7 3v5h6V3M7 17v
  * @stability unstable
  * @since 0.0.1
  */
-export const Search = /* @__PURE__ */ glyph("M14 8.5a5.75 5.75 0 1 1-11.5 0 5.75 5.75 0 1 1 11.5 0ZM12.5 12.5l5 5")
+export const Search = /* @__PURE__ */ glyph("M14 8.5a5.6 5.6 0 1 1-11.2 0 5.6 5.6 0 1 1 11.2 0ZM12.6 12.6l4.6 4.6")
 
 /**
  * Search glyph.
@@ -1258,7 +1292,10 @@ export const ShareIcon = /* @__PURE__ */ glyph("M3 10v7h14v-7M10 12V2M6 6l4-4 4 
  * @stability unstable
  * @since 0.0.1
  */
-export const ShieldCheck = /* @__PURE__ */ glyph("M10 2l7 3v5q0 5-7 8-7-3-7-8V5z M7 10l2 2 4-5")
+export const ShieldCheck = /* @__PURE__ */ glyph(
+  "M10 2l7 3v5q0 5-7 8-7-3-7-8V5z M7 10l2 2 4-5",
+  "M10 2l7 3v5q0 5-7 8-7-3-7-8V5z"
+)
 
 /**
  * ShieldCheck glyph.
@@ -1366,7 +1403,10 @@ export const SunMoonIcon = /* @__PURE__ */ glyph("M14 11a5 5 0 0 1-5-6 5.5 5.5 0
  * @stability unstable
  * @since 0.0.1
  */
-export const TableIcon = /* @__PURE__ */ glyph("M2 3h16v14H2zM2 8h16M2 12h16M8 8v9")
+export const TableIcon = /* @__PURE__ */ glyph(
+  "M4.5 3h11Q18 3 18 5.5v9q0 2.5-2.5 2.5h-11Q2 17 2 14.5v-9Q2 3 4.5 3ZM2 8h16M2 12.5h16M8 8v9",
+  "M2 3h16v5H2z"
+)
 
 /**
  * Terminal glyph.
@@ -1502,7 +1542,10 @@ export const UserPlusIcon = UserPlus
  * @stability unstable
  * @since 0.0.1
  */
-export const UserRound = /* @__PURE__ */ glyph("M13.5 6a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM3 17q1-5 7-5t7 5")
+export const UserRound = /* @__PURE__ */ glyph(
+  "M13.5 6a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM3 17q1-5 7-5t7 5",
+  "M13.5 6a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z"
+)
 
 /**
  * UserRound glyph.

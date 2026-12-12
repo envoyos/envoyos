@@ -6,43 +6,53 @@
   --font-display: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-  --color-ink: #1c1d22;
-  --color-ink-hover: #34353b;
+  --color-panel: #fcfcfc;
+  --color-selected: #ebebee;
+  --color-control-border: #dcdde0;
+  --color-control-hover: #f4f4f5;
+  --color-control-active: #ebebed;
+  --color-text-secondary: #45474b;
+  --color-text-primary: #141517;
+  --color-icon-muted: #73767b;
+  --color-focus: #505dc1;
+
+  --color-ink: #191a1d;
+  --color-ink-hover: #303135;
   /* Text and icons on an `ink` fill. */
   --color-on-ink: #ffffff;
-  --color-fg: #23252a;
-  --color-fg-muted: #565861;
-  --color-fg-subtle: #676973;
-  --color-fg-faint: #a0a2ac;
-  --color-icon: #676973;
-  --color-icon-strong: #23252a;
+  --color-fg: #232427;
+  --color-fg-muted: #525458;
+  --color-fg-subtle: #66696f;
+  --color-fg-faint: #a3a5aa;
+  --color-icon: #65676d;
+  --color-icon-strong: #28292c;
 
-  --color-sidebar: #f7f7f8;
+  --color-sidebar: #f6f6f7;
   --color-bg: #ffffff;
-  --color-bg-2: #f7f8fa;
-  --color-bg-3: #eff0f3;
-  --color-bg-3-hover: #e7e8ed;
-  --color-field: #f4f5f8;
-  --color-field-2: #e9eaef;
-  --color-hairline: #eeeff2;
+  --color-bg-2: #fafafa;
+  --color-bg-3: #efeff0;
+  --color-bg-3-hover: #e8e8ea;
+  --color-field: #f3f3f4;
+  --color-field-2: #e8e8ea;
+  --color-hairline: #e8e8ea;
   /* A timeline's rails and the lines between its rows: as quiet as a hairline can be and still read. */
-  --color-divider: #e6e7ec;
-  --color-border: #e0e1e6;
-  --color-border-strong: #c6c8d0;
+  --color-divider: #eaeaec;
+  --color-border: #dcdde0;
+  --color-border-strong: #bdbfc4;
   --color-overlay: #191a1f;
   --color-scrim: rgb(0 0 0 / 0.2);
   /* Menus, popovers, selects and dialogs stay in the page theme, raised by shadow-menu. */
   --color-popover: #ffffff;
   /* Tooltips sit one grey step off the page, with a ring, instead of inverting. */
-  --color-tooltip: #eff0f3;
-  --color-tooltip-fg: #23252a;
+  --color-tooltip: #f0f0f2;
+  --color-tooltip-fg: #202124;
   /* State layers laid over any surface: hover, pressed or selected. */
   --color-hover: rgb(0 0 0 / 0.05);
   --color-pressed: rgb(0 0 0 / 0.1);
 
   --color-beige: #f8f8fa;
-  --color-pill: #eff0f3;
-  --color-pill-hover: #e7e8ed;
+  --color-pill: #f1f1f2;
+  --color-pill-hover: #e8e8ea;
   --color-outline: #777a87;
 
   --color-accent-50: #f5f5ff;
@@ -97,6 +107,7 @@
   --radius-3xl: 20px;
 
   --shadow-hairline: var(--elevation-hairline);
+  --shadow-control: var(--elevation-control);
   --shadow-card: var(--elevation-card);
   --shadow-raised: var(--elevation-raised);
   --shadow-popover: var(--elevation-popover);
@@ -160,6 +171,7 @@
  */
 :where(:root) {
   --elevation-hairline: 0 0 0 1px var(--color-border);
+  --elevation-control: inset 0 1px 0 #ffffff0a, 0 0 0 1px var(--color-control-border), 0 1px 1px #00000012, 0 3px 2px #0000000a, 0 5px 2px #00000003;
   --elevation-card: 0 0 0 1px var(--color-divider), 0 1px 3px rgb(20 20 30 / 0.05);
   --elevation-raised: 0 0 0 1px var(--color-border), 0 4px 12px rgb(20 20 30 / 0.07);
   --elevation-popover: 0 0 0 1px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.08);

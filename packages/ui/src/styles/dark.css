@@ -1,40 +1,50 @@
 .dark {
   color-scheme: dark;
 
-  --color-ink: #f2f2f4;
-  --color-ink-hover: #dedee3;
-  --color-on-ink: #111216;
-  --color-fg: #ededef;
-  --color-fg-muted: #b0b0b6;
-  --color-fg-subtle: #9999a2;
-  --color-fg-faint: #565862;
-  --color-icon: #98989f;
-  --color-icon-strong: #e8e9ed;
+  --color-panel: #121314;
+  --color-selected: #1e2023;
+  --color-control-border: #34343a;
+  --color-control-hover: #292a2e;
+  --color-control-active: #202125;
+  --color-text-secondary: #d0d6e0;
+  --color-text-primary: #f7f8f8;
+  --color-icon-muted: #8a8f98;
+  --color-focus: #919aff;
 
-  --color-sidebar: #080809;
-  --color-bg: #0e0e10;
-  --color-bg-2: #151517;
+  --color-ink: #f7f8f8;
+  --color-ink-hover: #e5e5e6;
+  --color-on-ink: #08090a;
+  --color-fg: #e6e7e9;
+  --color-fg-muted: #b2b5ba;
+  --color-fg-subtle: #96999f;
+  --color-fg-faint: #62666d;
+  --color-icon: #96999f;
+  --color-icon-strong: #d0d6e0;
+
+  --color-sidebar: #08090a;
+  --color-bg: #0f1011;
+  --color-bg-2: #141516;
   /* Controls sit one step above the raised surface so secondary buttons read on cards and in menus. */
   --color-bg-3: #232326;
-  --color-bg-3-hover: #2e2e32;
-  --color-field: #19191c;
-  --color-field-2: #2a2a2e;
-  --color-hairline: #242427;
+  --color-bg-3-hover: #2c2d30;
+  --color-field: #191a1b;
+  --color-field-2: #28282c;
+  --color-hairline: #23252a;
 
-  --color-divider: #202023;
-  --color-border: #2d2d31;
-  --color-border-strong: #424247;
+  --color-divider: #1f2022;
+  --color-border: #303135;
+  --color-border-strong: #44464a;
   --color-overlay: #141416;
   --color-scrim: rgb(0 0 0 / 0.56);
-  --color-popover: #1b1b1e;
-  --color-tooltip: #29292d;
-  --color-tooltip-fg: #f2f2f4;
+  --color-popover: #1c1c1f;
+  --color-tooltip: #28282c;
+  --color-tooltip-fg: #f7f8f8;
   --color-hover: rgb(255 255 255 / 0.06);
   --color-pressed: rgb(255 255 255 / 0.1);
 
   --color-beige: #18191d;
-  --color-pill: #1e1e21;
-  --color-pill-hover: #28282c;
+  --color-pill: #1c1d20;
+  --color-pill-hover: #28292b;
   --color-outline: #737684;
 
   --color-accent-50: #191b2b;
@@ -72,7 +82,8 @@
   --color-chart-3: #56c4b2;
 
   --elevation-hairline: 0 0 0 1px var(--color-border);
-  --elevation-card: 0 0 0 1px var(--color-hairline), 0 2px 5px rgb(0 0 0 / 0.16);
+  --elevation-control: inset 0 1px 0 #ffffff0a, 0 0 0 1px var(--color-control-border), 0 1px 1px #00000012, 0 3px 2px #0000000a, 0 5px 2px #00000003;
+  --elevation-card: 0 0 0 1px var(--color-hairline), inset 0 1px 0 #ffffff04, 0 1px 2px #0002, 0 6px 14px #0001;
   --elevation-raised: 0 0 0 1px var(--color-border), 0 4px 14px rgb(0 0 0 / 0.26);
   --elevation-popover: var(--elevation-menu);
   --elevation-overlay: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 0 0 1px var(--color-border), 0 24px 64px rgb(0 0 0 / 0.56);

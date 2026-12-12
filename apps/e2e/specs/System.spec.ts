@@ -27,7 +27,7 @@ test("catalog keeps the selected theme across deep links and reloads", async ({ 
   await page.getByLabel("Dark", { exact: true }).click()
   await page.reload()
 
-  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(14, 14, 16)")
+  await expect(page.locator("html")).toHaveCSS("background-color", "rgb(15, 16, 17)")
   await page.getByRole("button", { name: "Show code" }).first().click()
   await expect(page.getByRole("button", { name: "Hide code" })).toBeVisible()
 

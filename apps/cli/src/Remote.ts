@@ -58,7 +58,7 @@ export const remote = Effect.gen(function*() {
     const challenge = yield* request("pair", {
       app: "system",
       kind: "terminal",
-      label: "EnvoyOS CLI",
+      label: "envoyos CLI",
       actions: ["inspect"]
     }).pipe(Effect.flatMap(pair))
 

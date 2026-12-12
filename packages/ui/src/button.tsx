@@ -10,7 +10,7 @@ import { Spinner } from "./spinner.tsx"
 export const buttonVariants = cva(
   [
     "group/button relative inline-flex max-w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap select-none",
-    "font-[550] tracking-[-0.01em] outline-none focus-ring press data-loading:active:scale-100!",
+    "font-[530] tracking-[-0.01em] outline-none focus-ring press data-loading:active:scale-100!",
     // Pending sets aria-disabled to block presses, but a busy button keeps its full colour.
     "disabled:opacity-45 aria-disabled:not-data-pending:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0",
     // Small buttons keep a 44px hit area on touch screens without changing their layout.
@@ -21,14 +21,9 @@ export const buttonVariants = cva(
       variant: {
         primary: "shadow-knob bg-ink text-on-ink not-data-disabled:hover:bg-ink-hover",
         secondary:
-          "shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_1px_2px_rgb(0_0_0/0.12)] bg-bg-3 text-fg not-data-disabled:hover:bg-bg-3-hover",
+          "shadow-control bg-panel text-text-primary not-data-disabled:hover:bg-control-hover not-data-disabled:active:bg-control-active",
         soft: "bg-field text-fg not-data-disabled:hover:bg-field-2",
-        // Aave: a hairline card in light, a flat fill one step above secondary in dark where rings read
-        // as noise. That step keeps it visible inside an input well, which is `field` in dark.
-        outline: [
-          "bg-bg text-fg shadow-hairline not-data-disabled:hover:bg-bg-2",
-          "dark:bg-field-2 dark:shadow-none dark:not-data-disabled:hover:bg-[color-mix(in_srgb,var(--color-field-2),var(--color-ink)_8%)]"
-        ],
+        outline: "bg-transparent text-fg shadow-hairline not-data-disabled:hover:bg-hover",
         ghost: "text-fg not-data-disabled:hover:bg-hover not-data-disabled:active:bg-pressed",
         accent:
           "shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_3px_rgb(0_0_0/0.18)] bg-accent-solid text-white not-data-disabled:hover:bg-accent-solid-hover",
@@ -44,14 +39,14 @@ export const buttonVariants = cva(
       },
       size: {
         xs: "h-7 rounded-sm px-2.5 text-[13px] [&_svg]:size-3.5",
-        sm: "h-8 rounded-sm px-3 text-sm [&_svg]:size-4",
-        md: "h-10 rounded-md px-4 text-[15px] [&_svg]:size-4",
-        lg: "h-12 rounded-lg px-5 text-base [&_svg]:size-[18px]",
-        xl: "h-[52px] rounded-xl px-6 text-[17px] [&_svg]:size-5",
+        sm: "h-8 rounded-sm px-3 text-[13px] [&_svg]:size-4",
+        md: "h-9 rounded-md px-3.5 text-sm [&_svg]:size-4",
+        lg: "h-10 rounded-md px-4 text-[15px] [&_svg]:size-[18px]",
+        xl: "h-12 rounded-lg px-5 text-base [&_svg]:size-5",
         "icon-xs": "size-7 rounded-sm [&_svg]:size-3.5",
         "icon-sm": "size-8 rounded-sm [&_svg]:size-4",
-        icon: "size-10 rounded-md [&_svg]:size-[18px]",
-        "icon-lg": "size-12 rounded-lg [&_svg]:size-5"
+        icon: "size-9 rounded-md [&_svg]:size-[18px]",
+        "icon-lg": "size-10 rounded-lg [&_svg]:size-5"
       },
       shape: {
         rounded: "",

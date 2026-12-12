@@ -28,7 +28,7 @@ export function RadioGroup({ className, onValueChange, ...props }: RadioGroupPro
 }
 
 const DOT =
-  "block size-2 rounded-full bg-white transition-[scale,opacity] duration-300 ease-overshoot starting:scale-0 starting:opacity-0 ending:scale-0 ending:opacity-0 ending:duration-150 ending:ease-out"
+  "block size-1.5 rounded-full bg-white transition-[scale,opacity] duration-300 ease-overshoot starting:scale-0 starting:opacity-0 ending:scale-0 ending:opacity-0 ending:duration-150 ending:ease-out"
 
 export type RadioProps = Omit<ComponentProps<typeof RadioPrimitive>, "className" | "children"> & {
   readonly className?: string
@@ -40,7 +40,7 @@ export function Radio({ className, ...props }: RadioProps) {
     <RadioPrimitive
       {...props}
       className={cn(
-        "grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] border-icon bg-bg dark:bg-transparent",
+        "grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-icon bg-bg dark:bg-transparent",
         "transition-[background-color,border-color,box-shadow,scale] duration-200 ease-snappy focus-ring",
         "hover:border-[color-mix(in_srgb,var(--color-icon),var(--color-icon-strong)_35%)] active:scale-90 active:duration-75",
         "data-checked:border-accent-solid data-checked:bg-accent-solid aria-invalid:border-danger",
@@ -89,7 +89,7 @@ export function RadioCard({
         {description ? <span className="text-[13px] text-fg-subtle">{description}</span> : null}
       </span>
       {trailing ? <span className="shrink-0 text-[15px] text-fg-muted tabular">{trailing}</span> : null}
-      <span className="grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] border-icon transition-[background-color,border-color] duration-200 group-hover/card:border-icon-strong group-data-checked/card:border-accent-solid group-data-checked/card:bg-accent-solid">
+      <span className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-icon transition-[background-color,border-color] duration-200 group-hover/card:border-icon-strong group-data-checked/card:border-accent-solid group-data-checked/card:bg-accent-solid">
         <RadioIndicator className={DOT} />
       </span>
     </RadioPrimitive>

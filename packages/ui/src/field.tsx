@@ -70,7 +70,7 @@ export function FieldLabel({
     <FieldLabelPrimitive
       {...props}
       className={cn(
-        "flex items-center justify-between gap-2 text-sm leading-5 font-medium text-fg-muted transition-colors data-disabled:opacity-50 data-invalid:text-danger-fg",
+        "flex items-center justify-between gap-2 text-[13px] leading-5 font-medium text-fg-muted transition-colors data-disabled:opacity-50 data-invalid:text-danger-fg",
         className
       )}
     />
@@ -87,7 +87,7 @@ export function FieldDescription({
     <FieldDescriptionPrimitive
       {...props}
       className={cn(
-        "text-[13px] leading-[18px] text-fg-subtle data-disabled:opacity-50",
+        "text-xs leading-4 text-fg-subtle data-disabled:opacity-50",
         className
       )}
     />
@@ -106,7 +106,7 @@ export function FieldError({
   return (
     <FieldErrorPrimitive
       {...props}
-      className={cn("text-[13px] leading-[18px] font-medium text-danger-fg", className)}
+      className={cn("text-xs leading-4 font-medium text-danger-fg", className)}
     >
       {(state) => (
         <motion.span

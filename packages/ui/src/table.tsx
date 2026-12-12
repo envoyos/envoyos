@@ -51,14 +51,14 @@ export function GroupedListRow({
     <>
       {media ? <span className="flex shrink-0 items-center">{media}</span> : null}
       <span className="min-w-0 flex-1 truncate font-medium text-fg">{title}</span>
-      {value ? <span className="max-w-[50%] shrink-0 truncate text-[15px] text-fg-muted tabular">{value}</span> : null}
+      {value ? <span className="max-w-[50%] shrink-0 truncate text-[13px] text-fg-muted tabular">{value}</span> : null}
       {trailing}
       {onPress ?
         <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-icon" strokeWidth={2} /> :
         null}
     </>
   )
-  const row = "flex h-14 w-full items-center gap-3 px-4 text-left"
+  const row = "flex h-10 pointer-coarse:h-12 w-full items-center gap-3 px-4 text-[13px] text-left"
   return (
     <li {...props} className={cn("[&+&]:shadow-[inset_0_1px_0_var(--color-hairline)]", className)}>
       {onPress ?
@@ -120,7 +120,7 @@ export function Table({ className, layout = "scroll", containerClassName, ...pro
       <table
         {...props}
         className={cn(
-          "w-full caption-bottom border-separate border-spacing-0 text-[15px]",
+          "w-full caption-bottom border-separate border-spacing-0 text-[13px]",
           className
         )}
       />
@@ -172,7 +172,7 @@ export function TableHead({ className, sort, onSort, numeric = false, children, 
       {...props}
       aria-sort={sort}
       className={cn(
-        "h-11 border-b border-hairline px-4 text-left align-middle text-[11px] leading-[13px] font-semibold tracking-[0.04em] whitespace-nowrap text-fg-subtle uppercase",
+        "h-8 border-b border-hairline px-4 text-left align-middle text-xs font-medium whitespace-nowrap text-fg-subtle",
         numeric && "text-right",
         className
       )}
@@ -183,7 +183,7 @@ export function TableHead({ className, sort, onSort, numeric = false, children, 
             type="button"
             onClick={onSort}
             className={cn(
-              "group/sort -mx-1.5 inline-flex items-center gap-1 rounded-xs px-1.5 py-1 font-semibold tracking-[inherit] uppercase transition-colors hover:text-fg focus-ring data-[sort=ascending]:text-fg data-[sort=descending]:text-fg",
+              "group/sort -mx-1.5 inline-flex items-center gap-1 rounded-xs px-1.5 py-1 font-medium transition-colors hover:text-fg focus-ring data-[sort=ascending]:text-fg data-[sort=descending]:text-fg",
               // The arrow leads in a numeric column, so the label lines up with the right-aligned numbers.
               numeric && "flex-row-reverse"
             )}
@@ -215,7 +215,7 @@ export function TableCell({ className, numeric = false, label, ...props }: Table
       {...props}
       data-label={label}
       className={cn(
-        "h-14 border-b border-hairline px-4 align-middle whitespace-nowrap",
+        "h-10 pointer-coarse:h-12 border-b border-divider px-4 align-middle whitespace-nowrap",
         numeric && "text-right tabular",
         className
       )}

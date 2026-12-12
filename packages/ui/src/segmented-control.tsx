@@ -11,13 +11,13 @@ import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
 
 const root = cva(
-  "relative inline-flex isolate items-stretch rounded-md bg-field p-1 [--seg-inner:8px] data-disabled:opacity-45 data-[orientation=vertical]:flex-col",
+  "relative inline-flex isolate items-stretch rounded-lg bg-field p-[3px] [--seg-inner:7px] data-disabled:opacity-45 data-[orientation=vertical]:flex-col",
   {
     variants: {
       size: {
         sm: "h-8 rounded-[10px] p-[3px] text-[13px] [--seg-inner:7px]",
-        md: "h-10 text-sm",
-        lg: "h-12 rounded-lg text-[15px] [--seg-inner:10px]"
+        md: "h-9 text-[13px]",
+        lg: "h-11 rounded-xl text-sm [--seg-inner:9px]"
       },
       block: { true: "flex w-full", false: "" }
     },
@@ -82,7 +82,7 @@ export function SegmentedControlItem({
       {...props}
       className={cn(
         "inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-(--seg-inner) px-3 font-medium whitespace-nowrap text-fg-muted select-none",
-        "transition-[color,scale] duration-150 hover:text-fg active:scale-[0.97] focus-ring data-checked:text-ink",
+        "transition-colors duration-150 hover:text-fg hover:duration-0 focus-ring data-checked:text-ink",
         "data-disabled:pointer-events-none data-disabled:not-in-data-disabled:opacity-45 [&_svg]:size-4",
         className
       )}

@@ -248,6 +248,10 @@
   }
 }
 
+.switching-theme *, .switching-theme *::before, .switching-theme *::after {
+  transition: none !important;
+}
+
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }

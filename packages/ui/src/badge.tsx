@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "./lib/cn.ts"
 
 export const badgeVariants = cva(
-  "inline-flex shrink-0 items-center gap-1.5 rounded-full font-semibold whitespace-nowrap tabular [&_svg]:size-3.5 [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center gap-1 rounded-full font-medium whitespace-nowrap tabular [&_svg]:size-3.5 [&_svg]:shrink-0",
   {
     variants: {
       tone: {
@@ -20,9 +20,9 @@ export const badgeVariants = cva(
         glass: "bg-white/20 text-white backdrop-blur-sm"
       },
       size: {
-        sm: "h-[22px] px-2 text-[11px]",
-        md: "h-[26px] px-2.5 text-xs",
-        lg: "h-8 px-3 text-[13px]"
+        sm: "h-[18px] px-1.5 text-[11px]",
+        md: "h-5 px-2 text-[11px]",
+        lg: "h-6 px-2.5 text-xs"
       }
     },
     defaultVariants: { tone: "neutral", size: "md" }

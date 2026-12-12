@@ -8,19 +8,16 @@ import { ease } from "./lib/motion.ts"
 
 /*
  * Each variant also names its colour as `--surface`, so children that ring themselves in the surface
- * (a stacked avatar) match it. In dark, the elevated card steps up from the page with a white ring and
- * a small drop (Aave).
+ * (a stacked avatar) match it.
  */
 export const cardVariants = cva("relative flex flex-col rounded-xl text-fg", {
   variants: {
     variant: {
-      elevated: "bg-bg shadow-card [--surface:var(--color-bg)] dark:bg-bg-2 dark:[--surface:var(--color-bg-2)]",
+      elevated: "bg-panel shadow-card [--surface:var(--color-panel)]",
       outline: "bg-bg shadow-hairline [--surface:var(--color-bg)]",
       flat: "bg-beige [--surface:var(--color-beige)]",
       field: "bg-field [--surface:var(--color-field)]"
     },
-    // A clickable card lifts its shadow on hover and nothing else: no fill, no press scale (only
-    // buttons and small controls scale), so the card never changes size or colour under the pointer.
     interactive: {
       true: "cursor-pointer outline-none transition-shadow duration-200 ease-snappy hover:shadow-raised focus-ring",
       false: ""
@@ -49,7 +46,7 @@ export function CardTitle({ className, children, ...props }: ComponentProps<"h3"
   return (
     <h3
       {...props}
-      className={cn("text-base leading-5 font-semibold tracking-[-0.012em] text-fg", className)}
+      className={cn("text-[15px] leading-5 font-medium text-fg", className)}
     >
       {children}
     </h3>

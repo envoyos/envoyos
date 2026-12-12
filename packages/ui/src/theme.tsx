@@ -36,8 +36,14 @@ function prefersDark(): boolean {
 function applyTheme(preference: ThemePreference): void {
   const dark = preference === "dark" || (preference === "system" && prefersDark())
   const root = document.documentElement
+  if (root.classList.contains("dark") === dark) return
+
+  // Surface and foreground transitions otherwise cross at different speeds.
+  root.classList.add("switching-theme")
   root.classList.toggle("dark", dark)
   root.style.colorScheme = dark ? "dark" : "light"
+  void getComputedStyle(root).colorScheme
+  root.classList.remove("switching-theme")
 }
 
 /**

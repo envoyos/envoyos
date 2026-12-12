@@ -1,0 +1,5686 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e292ac93-e20a-4736-bf70-a514be2f7e81",
+  "prevIds": [
+    "f1add010-e334-4b06-a147-412bba83f7d3"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "integrations"
+      ],
+      "writes": [
+        "s|sch|integrations",
+        "n|sch|integrations",
+        "e|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "webhooks"
+      ],
+      "writes": [
+        "s|sch|webhooks",
+        "n|sch|webhooks",
+        "e|sch|webhooks"
+      ]
+    },
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "notifications"
+      ],
+      "writes": [
+        "s|sch|notifications",
+        "n|sch|notifications",
+        "e|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "authorizations"
+      ],
+      "writes": [
+        "s|tbl|integrations.authorizations",
+        "n|tbl|integrations.authorizations",
+        "e|tbl|integrations.authorizations",
+        "n|rel|integrations.authorizations",
+        "n|type|integrations.authorizations",
+        "n|rel|integrations.authorizations_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "bindings"
+      ],
+      "writes": [
+        "s|tbl|integrations.bindings",
+        "n|tbl|integrations.bindings",
+        "e|tbl|integrations.bindings",
+        "n|rel|integrations.bindings",
+        "n|type|integrations.bindings",
+        "n|rel|integrations.bindings_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "connections"
+      ],
+      "writes": [
+        "s|tbl|integrations.connections",
+        "n|tbl|integrations.connections",
+        "e|tbl|integrations.connections",
+        "n|rel|integrations.connections",
+        "n|type|integrations.connections",
+        "n|rel|integrations.connections_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "executions"
+      ],
+      "writes": [
+        "s|tbl|integrations.executions",
+        "n|tbl|integrations.executions",
+        "e|tbl|integrations.executions",
+        "n|rel|integrations.executions",
+        "n|type|integrations.executions",
+        "n|rel|integrations.executions_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "grants"
+      ],
+      "writes": [
+        "s|tbl|integrations.grants",
+        "n|tbl|integrations.grants",
+        "e|tbl|integrations.grants",
+        "n|rel|integrations.grants",
+        "n|type|integrations.grants",
+        "n|rel|integrations.grants_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "syncs"
+      ],
+      "writes": [
+        "s|tbl|integrations.syncs",
+        "n|tbl|integrations.syncs",
+        "e|tbl|integrations.syncs",
+        "n|rel|integrations.syncs",
+        "n|type|integrations.syncs",
+        "n|rel|integrations.syncs_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "targets"
+      ],
+      "writes": [
+        "s|tbl|integrations.targets",
+        "n|tbl|integrations.targets",
+        "e|tbl|integrations.targets",
+        "n|rel|integrations.targets",
+        "n|type|integrations.targets",
+        "n|rel|integrations.targets_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "webhooks",
+        "attempts"
+      ],
+      "writes": [
+        "s|tbl|webhooks.attempts",
+        "n|tbl|webhooks.attempts",
+        "e|tbl|webhooks.attempts",
+        "n|rel|webhooks.attempts",
+        "n|type|webhooks.attempts",
+        "n|rel|webhooks.attempts_pkey"
+      ],
+      "reads": [
+        "n|sch|webhooks"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "webhooks",
+        "deliveries"
+      ],
+      "writes": [
+        "s|tbl|webhooks.deliveries",
+        "n|tbl|webhooks.deliveries",
+        "e|tbl|webhooks.deliveries",
+        "n|rel|webhooks.deliveries",
+        "n|type|webhooks.deliveries",
+        "n|rel|webhooks.deliveries_pkey"
+      ],
+      "reads": [
+        "n|sch|webhooks"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "webhooks",
+        "endpoints"
+      ],
+      "writes": [
+        "s|tbl|webhooks.endpoints",
+        "n|tbl|webhooks.endpoints",
+        "e|tbl|webhooks.endpoints",
+        "n|rel|webhooks.endpoints",
+        "n|type|webhooks.endpoints",
+        "n|rel|webhooks.endpoints_pkey"
+      ],
+      "reads": [
+        "n|sch|webhooks"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "webhooks",
+        "receipts"
+      ],
+      "writes": [
+        "s|tbl|webhooks.receipts",
+        "n|tbl|webhooks.receipts",
+        "e|tbl|webhooks.receipts",
+        "n|rel|webhooks.receipts",
+        "n|type|webhooks.receipts",
+        "n|rel|webhooks.receipts_pkey"
+      ],
+      "reads": [
+        "n|sch|webhooks"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "challenges"
+      ],
+      "writes": [
+        "s|tbl|notifications.challenges",
+        "n|tbl|notifications.challenges",
+        "e|tbl|notifications.challenges",
+        "n|rel|notifications.challenges",
+        "n|type|notifications.challenges",
+        "n|rel|notifications.challenges_pkey",
+        "n|rel|notifications.challenges_link_key"
+      ],
+      "reads": [
+        "n|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "channels"
+      ],
+      "writes": [
+        "s|tbl|notifications.channels",
+        "n|tbl|notifications.channels",
+        "e|tbl|notifications.channels",
+        "n|rel|notifications.channels",
+        "n|type|notifications.channels",
+        "n|rel|notifications.channels_pkey"
+      ],
+      "reads": [
+        "n|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "deliveries"
+      ],
+      "writes": [
+        "s|tbl|notifications.deliveries",
+        "n|tbl|notifications.deliveries",
+        "e|tbl|notifications.deliveries",
+        "n|rel|notifications.deliveries",
+        "n|type|notifications.deliveries",
+        "n|rel|notifications.deliveries_pkey"
+      ],
+      "reads": [
+        "n|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "inbox"
+      ],
+      "writes": [
+        "s|tbl|notifications.inbox",
+        "n|tbl|notifications.inbox",
+        "e|tbl|notifications.inbox",
+        "n|rel|notifications.inbox",
+        "n|type|notifications.inbox",
+        "n|rel|notifications.inbox_pkey"
+      ],
+      "reads": [
+        "n|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "occurrences"
+      ],
+      "writes": [
+        "s|tbl|notifications.occurrences",
+        "n|tbl|notifications.occurrences",
+        "e|tbl|notifications.occurrences",
+        "n|rel|notifications.occurrences",
+        "n|type|notifications.occurrences",
+        "n|rel|notifications.occurrences_pkey"
+      ],
+      "reads": [
+        "n|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "preferences"
+      ],
+      "writes": [
+        "s|tbl|notifications.preferences",
+        "n|tbl|notifications.preferences",
+        "e|tbl|notifications.preferences",
+        "n|rel|notifications.preferences",
+        "n|type|notifications.preferences",
+        "n|rel|notifications.preferences_pkey"
+      ],
+      "reads": [
+        "n|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "receipts"
+      ],
+      "writes": [
+        "s|tbl|notifications.receipts",
+        "n|tbl|notifications.receipts",
+        "e|tbl|notifications.receipts",
+        "n|rel|notifications.receipts",
+        "n|type|notifications.receipts",
+        "n|rel|notifications.receipts_pkey"
+      ],
+      "reads": [
+        "n|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "bindings",
+        "binding_slot"
+      ],
+      "writes": [
+        "s|idx|integrations.binding_slot",
+        "n|idx|integrations.binding_slot",
+        "e|idx|integrations.binding_slot",
+        "n|rel|integrations.binding_slot"
+      ],
+      "reads": [
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations",
+        "n|col|integrations.bindings.owner",
+        "n|col|integrations.bindings.app",
+        "n|col|integrations.bindings.environment",
+        "n|col|integrations.bindings.slot"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "connections",
+        "account_subject"
+      ],
+      "writes": [
+        "s|idx|integrations.account_subject",
+        "n|idx|integrations.account_subject",
+        "e|idx|integrations.account_subject",
+        "n|rel|integrations.account_subject"
+      ],
+      "reads": [
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|col|integrations.connections.owner",
+        "n|col|integrations.connections.provider",
+        "n|col|integrations.connections.origin",
+        "n|col|integrations.connections.subject"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "executions",
+        "execution_key"
+      ],
+      "writes": [
+        "s|idx|integrations.execution_key",
+        "n|idx|integrations.execution_key",
+        "e|idx|integrations.execution_key",
+        "n|rel|integrations.execution_key"
+      ],
+      "reads": [
+        "n|tbl|integrations.executions",
+        "n|sch|integrations",
+        "n|col|integrations.executions.owner",
+        "n|col|integrations.executions.app",
+        "n|col|integrations.executions.key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "executions",
+        "execution_budget"
+      ],
+      "writes": [
+        "s|idx|integrations.execution_budget",
+        "n|idx|integrations.execution_budget",
+        "e|idx|integrations.execution_budget",
+        "n|rel|integrations.execution_budget"
+      ],
+      "reads": [
+        "n|tbl|integrations.executions",
+        "n|sch|integrations",
+        "n|col|integrations.executions.connection",
+        "n|col|integrations.executions.updated"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "executions",
+        "execution_history"
+      ],
+      "writes": [
+        "s|idx|integrations.execution_history",
+        "n|idx|integrations.execution_history",
+        "e|idx|integrations.execution_history",
+        "n|rel|integrations.execution_history"
+      ],
+      "reads": [
+        "n|tbl|integrations.executions",
+        "n|sch|integrations",
+        "n|col|integrations.executions.owner",
+        "n|col|integrations.executions.started"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "syncs",
+        "sync_due"
+      ],
+      "writes": [
+        "s|idx|integrations.sync_due",
+        "n|idx|integrations.sync_due",
+        "e|idx|integrations.sync_due",
+        "n|rel|integrations.sync_due"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|col|integrations.syncs.state",
+        "n|col|integrations.syncs.due"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "integrations",
+        "syncs",
+        "sync_binding"
+      ],
+      "writes": [
+        "s|idx|integrations.sync_binding",
+        "n|idx|integrations.sync_binding",
+        "e|idx|integrations.sync_binding",
+        "n|rel|integrations.sync_binding"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|col|integrations.syncs.binding",
+        "n|col|integrations.syncs.revision",
+        "n|col|integrations.syncs.operation"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
+        "deliveries",
+        "hook_delivery"
+      ],
+      "writes": [
+        "s|idx|webhooks.hook_delivery",
+        "n|idx|webhooks.hook_delivery",
+        "e|idx|webhooks.hook_delivery",
+        "n|rel|webhooks.hook_delivery"
+      ],
+      "reads": [
+        "n|tbl|webhooks.deliveries",
+        "n|sch|webhooks",
+        "n|col|webhooks.deliveries.endpoint",
+        "n|col|webhooks.deliveries.event"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
+        "deliveries",
+        "hook_due"
+      ],
+      "writes": [
+        "s|idx|webhooks.hook_due",
+        "n|idx|webhooks.hook_due",
+        "e|idx|webhooks.hook_due",
+        "n|rel|webhooks.hook_due"
+      ],
+      "reads": [
+        "n|tbl|webhooks.deliveries",
+        "n|sch|webhooks",
+        "n|col|webhooks.deliveries.state",
+        "n|col|webhooks.deliveries.due"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
+        "deliveries",
+        "hook_history"
+      ],
+      "writes": [
+        "s|idx|webhooks.hook_history",
+        "n|idx|webhooks.hook_history",
+        "e|idx|webhooks.hook_history",
+        "n|rel|webhooks.hook_history"
+      ],
+      "reads": [
+        "n|tbl|webhooks.deliveries",
+        "n|sch|webhooks",
+        "n|col|webhooks.deliveries.endpoint",
+        "n|col|webhooks.deliveries.created"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
+        "endpoints",
+        "hook_owner"
+      ],
+      "writes": [
+        "s|idx|webhooks.hook_owner",
+        "n|idx|webhooks.hook_owner",
+        "e|idx|webhooks.hook_owner",
+        "n|rel|webhooks.hook_owner"
+      ],
+      "reads": [
+        "n|tbl|webhooks.endpoints",
+        "n|sch|webhooks",
+        "n|col|webhooks.endpoints.owner"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
+        "endpoints",
+        "hook_source"
+      ],
+      "writes": [
+        "s|idx|webhooks.hook_source",
+        "n|idx|webhooks.hook_source",
+        "e|idx|webhooks.hook_source",
+        "n|rel|webhooks.hook_source"
+      ],
+      "reads": [
+        "n|tbl|webhooks.endpoints",
+        "n|sch|webhooks",
+        "n|col|webhooks.endpoints.connection"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
+        "endpoints",
+        "hook_app"
+      ],
+      "writes": [
+        "s|idx|webhooks.hook_app",
+        "n|idx|webhooks.hook_app",
+        "e|idx|webhooks.hook_app",
+        "n|rel|webhooks.hook_app"
+      ],
+      "reads": [
+        "n|tbl|webhooks.endpoints",
+        "n|sch|webhooks",
+        "n|col|webhooks.endpoints.app",
+        "n|col|webhooks.endpoints.enabled"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
+        "receipts",
+        "hook_receipt"
+      ],
+      "writes": [
+        "s|idx|webhooks.hook_receipt",
+        "n|idx|webhooks.hook_receipt",
+        "e|idx|webhooks.hook_receipt",
+        "n|rel|webhooks.hook_receipt"
+      ],
+      "reads": [
+        "n|tbl|webhooks.receipts",
+        "n|sch|webhooks",
+        "n|col|webhooks.receipts.provider",
+        "n|col|webhooks.receipts.connection",
+        "n|col|webhooks.receipts.delivery"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "webhooks",
+        "receipts",
+        "hook_received"
+      ],
+      "writes": [
+        "s|idx|webhooks.hook_received",
+        "n|idx|webhooks.hook_received",
+        "e|idx|webhooks.hook_received",
+        "n|rel|webhooks.hook_received"
+      ],
+      "reads": [
+        "n|tbl|webhooks.receipts",
+        "n|sch|webhooks",
+        "n|col|webhooks.receipts.endpoint",
+        "n|col|webhooks.receipts.received"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "channels",
+        "channel_owner"
+      ],
+      "writes": [
+        "s|idx|notifications.channel_owner",
+        "n|idx|notifications.channel_owner",
+        "e|idx|notifications.channel_owner",
+        "n|rel|notifications.channel_owner"
+      ],
+      "reads": [
+        "n|tbl|notifications.channels",
+        "n|sch|notifications",
+        "n|col|notifications.channels.owner",
+        "n|col|notifications.channels.kind"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "channels",
+        "channel_address"
+      ],
+      "writes": [
+        "s|idx|notifications.channel_address",
+        "n|idx|notifications.channel_address",
+        "e|idx|notifications.channel_address",
+        "n|rel|notifications.channel_address"
+      ],
+      "reads": [
+        "n|tbl|notifications.channels",
+        "n|sch|notifications",
+        "n|col|notifications.channels.owner",
+        "n|col|notifications.channels.fingerprint"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "deliveries",
+        "delivery_destination"
+      ],
+      "writes": [
+        "s|idx|notifications.delivery_destination",
+        "n|idx|notifications.delivery_destination",
+        "e|idx|notifications.delivery_destination",
+        "n|rel|notifications.delivery_destination"
+      ],
+      "reads": [
+        "n|tbl|notifications.deliveries",
+        "n|sch|notifications",
+        "n|col|notifications.deliveries.occurrence",
+        "n|col|notifications.deliveries.channel"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "deliveries",
+        "notification_due"
+      ],
+      "writes": [
+        "s|idx|notifications.notification_due",
+        "n|idx|notifications.notification_due",
+        "e|idx|notifications.notification_due",
+        "n|rel|notifications.notification_due"
+      ],
+      "reads": [
+        "n|tbl|notifications.deliveries",
+        "n|sch|notifications",
+        "n|col|notifications.deliveries.state",
+        "n|col|notifications.deliveries.due"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "inbox",
+        "inbox_group"
+      ],
+      "writes": [
+        "s|idx|notifications.inbox_group",
+        "n|idx|notifications.inbox_group",
+        "e|idx|notifications.inbox_group",
+        "n|rel|notifications.inbox_group"
+      ],
+      "reads": [
+        "n|tbl|notifications.inbox",
+        "n|sch|notifications",
+        "n|col|notifications.inbox.owner",
+        "n|col|notifications.inbox.app",
+        "n|col|notifications.inbox.category",
+        "n|col|notifications.inbox.group_key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "inbox",
+        "inbox_page"
+      ],
+      "writes": [
+        "s|idx|notifications.inbox_page",
+        "n|idx|notifications.inbox_page",
+        "e|idx|notifications.inbox_page",
+        "n|rel|notifications.inbox_page"
+      ],
+      "reads": [
+        "n|tbl|notifications.inbox",
+        "n|sch|notifications",
+        "n|col|notifications.inbox.owner",
+        "n|col|notifications.inbox.updated",
+        "n|col|notifications.inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "occurrences",
+        "notification_once"
+      ],
+      "writes": [
+        "s|idx|notifications.notification_once",
+        "n|idx|notifications.notification_once",
+        "e|idx|notifications.notification_once",
+        "n|rel|notifications.notification_once"
+      ],
+      "reads": [
+        "n|tbl|notifications.occurrences",
+        "n|sch|notifications",
+        "n|col|notifications.occurrences.owner",
+        "n|col|notifications.occurrences.app",
+        "n|col|notifications.occurrences.dedupe"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "occurrences",
+        "inbox_history"
+      ],
+      "writes": [
+        "s|idx|notifications.inbox_history",
+        "n|idx|notifications.inbox_history",
+        "e|idx|notifications.inbox_history",
+        "n|rel|notifications.inbox_history"
+      ],
+      "reads": [
+        "n|tbl|notifications.occurrences",
+        "n|sch|notifications",
+        "n|col|notifications.occurrences.item",
+        "n|col|notifications.occurrences.at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "authorizations"
+      ],
+      "writes": [
+        "s|fk|integrations.authorizations.authorizations_reconnect_connections_id_fkey",
+        "n|fk|integrations.authorizations.authorizations_reconnect_connections_id_fkey",
+        "e|fk|integrations.authorizations.authorizations_reconnect_connections_id_fkey",
+        "n|con|integrations.authorizations.authorizations_reconnect_connections_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.authorizations",
+        "n|sch|integrations",
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|col|integrations.authorizations.reconnect",
+        "n|col|integrations.connections.id",
+        "e|uniqueness|integrations.connections.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "bindings"
+      ],
+      "writes": [
+        "s|fk|integrations.bindings.bindings_connection_connections_id_fkey",
+        "n|fk|integrations.bindings.bindings_connection_connections_id_fkey",
+        "e|fk|integrations.bindings.bindings_connection_connections_id_fkey",
+        "n|con|integrations.bindings.bindings_connection_connections_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations",
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|col|integrations.bindings.connection",
+        "n|col|integrations.connections.id",
+        "e|uniqueness|integrations.connections.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "connections"
+      ],
+      "writes": [
+        "s|fk|integrations.connections.connections_credential_credentials_id_fkey",
+        "n|fk|integrations.connections.connections_credential_credentials_id_fkey",
+        "e|fk|integrations.connections.connections_credential_credentials_id_fkey",
+        "n|con|integrations.connections.connections_credential_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|integrations.connections.credential",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "executions"
+      ],
+      "writes": [
+        "s|fk|integrations.executions.executions_binding_bindings_id_fkey",
+        "n|fk|integrations.executions.executions_binding_bindings_id_fkey",
+        "e|fk|integrations.executions.executions_binding_bindings_id_fkey",
+        "n|con|integrations.executions.executions_binding_bindings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.executions",
+        "n|sch|integrations",
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations",
+        "n|col|integrations.executions.binding",
+        "n|col|integrations.bindings.id",
+        "e|uniqueness|integrations.bindings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "executions"
+      ],
+      "writes": [
+        "s|fk|integrations.executions.executions_connection_connections_id_fkey",
+        "n|fk|integrations.executions.executions_connection_connections_id_fkey",
+        "e|fk|integrations.executions.executions_connection_connections_id_fkey",
+        "n|con|integrations.executions.executions_connection_connections_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.executions",
+        "n|sch|integrations",
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|col|integrations.executions.connection",
+        "n|col|integrations.connections.id",
+        "e|uniqueness|integrations.connections.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "grants"
+      ],
+      "writes": [
+        "s|fk|integrations.grants.grants_binding_bindings_id_fkey",
+        "n|fk|integrations.grants.grants_binding_bindings_id_fkey",
+        "e|fk|integrations.grants.grants_binding_bindings_id_fkey",
+        "n|con|integrations.grants.grants_binding_bindings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.grants",
+        "n|sch|integrations",
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations",
+        "n|col|integrations.grants.binding",
+        "n|col|integrations.bindings.id",
+        "e|uniqueness|integrations.bindings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "syncs"
+      ],
+      "writes": [
+        "s|fk|integrations.syncs.syncs_binding_bindings_id_fkey",
+        "n|fk|integrations.syncs.syncs_binding_bindings_id_fkey",
+        "e|fk|integrations.syncs.syncs_binding_bindings_id_fkey",
+        "n|con|integrations.syncs.syncs_binding_bindings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.syncs",
+        "n|sch|integrations",
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations",
+        "n|col|integrations.syncs.binding",
+        "n|col|integrations.bindings.id",
+        "e|uniqueness|integrations.bindings.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "targets"
+      ],
+      "writes": [
+        "s|fk|integrations.targets.targets_connection_connections_id_fkey",
+        "n|fk|integrations.targets.targets_connection_connections_id_fkey",
+        "e|fk|integrations.targets.targets_connection_connections_id_fkey",
+        "n|con|integrations.targets.targets_connection_connections_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.targets",
+        "n|sch|integrations",
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|col|integrations.targets.connection",
+        "n|col|integrations.connections.id",
+        "e|uniqueness|integrations.connections.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "webhooks",
+        "attempts"
+      ],
+      "writes": [
+        "s|fk|webhooks.attempts.attempts_delivery_deliveries_id_fkey",
+        "n|fk|webhooks.attempts.attempts_delivery_deliveries_id_fkey",
+        "e|fk|webhooks.attempts.attempts_delivery_deliveries_id_fkey",
+        "n|con|webhooks.attempts.attempts_delivery_deliveries_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|webhooks.attempts",
+        "n|sch|webhooks",
+        "n|tbl|webhooks.deliveries",
+        "n|sch|webhooks",
+        "n|col|webhooks.attempts.delivery",
+        "n|col|webhooks.deliveries.id",
+        "e|uniqueness|webhooks.deliveries.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "webhooks",
+        "deliveries"
+      ],
+      "writes": [
+        "s|fk|webhooks.deliveries.deliveries_endpoint_endpoints_id_fkey",
+        "n|fk|webhooks.deliveries.deliveries_endpoint_endpoints_id_fkey",
+        "e|fk|webhooks.deliveries.deliveries_endpoint_endpoints_id_fkey",
+        "n|con|webhooks.deliveries.deliveries_endpoint_endpoints_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|webhooks.deliveries",
+        "n|sch|webhooks",
+        "n|tbl|webhooks.endpoints",
+        "n|sch|webhooks",
+        "n|col|webhooks.deliveries.endpoint",
+        "n|col|webhooks.endpoints.id",
+        "e|uniqueness|webhooks.endpoints.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "webhooks",
+        "endpoints"
+      ],
+      "writes": [
+        "s|fk|webhooks.endpoints.endpoints_connection_connections_id_fkey",
+        "n|fk|webhooks.endpoints.endpoints_connection_connections_id_fkey",
+        "e|fk|webhooks.endpoints.endpoints_connection_connections_id_fkey",
+        "n|con|webhooks.endpoints.endpoints_connection_connections_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|webhooks.endpoints",
+        "n|sch|webhooks",
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|col|webhooks.endpoints.connection",
+        "n|col|integrations.connections.id",
+        "e|uniqueness|integrations.connections.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "webhooks",
+        "endpoints"
+      ],
+      "writes": [
+        "s|fk|webhooks.endpoints.endpoints_credential_credentials_id_fkey",
+        "n|fk|webhooks.endpoints.endpoints_credential_credentials_id_fkey",
+        "e|fk|webhooks.endpoints.endpoints_credential_credentials_id_fkey",
+        "n|con|webhooks.endpoints.endpoints_credential_credentials_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|webhooks.endpoints",
+        "n|sch|webhooks",
+        "n|tbl|core.credentials",
+        "n|sch|core",
+        "n|col|webhooks.endpoints.credential",
+        "n|col|core.credentials.id",
+        "e|uniqueness|core.credentials.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "webhooks",
+        "receipts"
+      ],
+      "writes": [
+        "s|fk|webhooks.receipts.receipts_endpoint_endpoints_id_fkey",
+        "n|fk|webhooks.receipts.receipts_endpoint_endpoints_id_fkey",
+        "e|fk|webhooks.receipts.receipts_endpoint_endpoints_id_fkey",
+        "n|con|webhooks.receipts.receipts_endpoint_endpoints_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|webhooks.receipts",
+        "n|sch|webhooks",
+        "n|tbl|webhooks.endpoints",
+        "n|sch|webhooks",
+        "n|col|webhooks.receipts.endpoint",
+        "n|col|webhooks.endpoints.id",
+        "e|uniqueness|webhooks.endpoints.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "webhooks",
+        "receipts"
+      ],
+      "writes": [
+        "s|fk|webhooks.receipts.receipts_connection_connections_id_fkey",
+        "n|fk|webhooks.receipts.receipts_connection_connections_id_fkey",
+        "e|fk|webhooks.receipts.receipts_connection_connections_id_fkey",
+        "n|con|webhooks.receipts.receipts_connection_connections_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|webhooks.receipts",
+        "n|sch|webhooks",
+        "n|tbl|integrations.connections",
+        "n|sch|integrations",
+        "n|col|webhooks.receipts.connection",
+        "n|col|integrations.connections.id",
+        "e|uniqueness|integrations.connections.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "deliveries"
+      ],
+      "writes": [
+        "s|fk|notifications.deliveries.deliveries_occurrence_occurrences_id_fkey",
+        "n|fk|notifications.deliveries.deliveries_occurrence_occurrences_id_fkey",
+        "e|fk|notifications.deliveries.deliveries_occurrence_occurrences_id_fkey",
+        "n|con|notifications.deliveries.deliveries_occurrence_occurrences_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|notifications.deliveries",
+        "n|sch|notifications",
+        "n|tbl|notifications.occurrences",
+        "n|sch|notifications",
+        "n|col|notifications.deliveries.occurrence",
+        "n|col|notifications.occurrences.id",
+        "e|uniqueness|notifications.occurrences.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "deliveries"
+      ],
+      "writes": [
+        "s|fk|notifications.deliveries.deliveries_channel_channels_id_fkey",
+        "n|fk|notifications.deliveries.deliveries_channel_channels_id_fkey",
+        "e|fk|notifications.deliveries.deliveries_channel_channels_id_fkey",
+        "n|con|notifications.deliveries.deliveries_channel_channels_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|notifications.deliveries",
+        "n|sch|notifications",
+        "n|tbl|notifications.channels",
+        "n|sch|notifications",
+        "n|col|notifications.deliveries.channel",
+        "n|col|notifications.channels.id",
+        "e|uniqueness|notifications.channels.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "occurrences"
+      ],
+      "writes": [
+        "s|fk|notifications.occurrences.occurrences_item_inbox_id_fkey",
+        "n|fk|notifications.occurrences.occurrences_item_inbox_id_fkey",
+        "e|fk|notifications.occurrences.occurrences_item_inbox_id_fkey",
+        "n|con|notifications.occurrences.occurrences_item_inbox_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|notifications.occurrences",
+        "n|sch|notifications",
+        "n|tbl|notifications.inbox",
+        "n|sch|notifications",
+        "n|col|notifications.occurrences.item",
+        "n|col|notifications.inbox.id",
+        "e|uniqueness|notifications.inbox.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "name": "integrations",
+        "entityType": "schemas"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "name": "webhooks",
+        "entityType": "schemas"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "name": "notifications",
+        "entityType": "schemas"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "name": "authorizations",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "name": "bindings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "name": "connections",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "name": "executions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "name": "grants",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "name": "syncs",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "name": "targets",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "name": "attempts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "name": "deliveries",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "name": "endpoints",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "name": "receipts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "name": "challenges",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "name": "channels",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "name": "deliveries",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "name": "inbox",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "name": "occurrences",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "name": "preferences",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "name": "receipts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "authorizations",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "authorizations",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "authorizations",
+        "name": "session",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "authorizations",
+        "name": "callback",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "authorizations",
+        "name": "label",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "authorizations",
+        "name": "reconnect",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "authorizations",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "authorizations",
+        "name": "expires",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "app",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "slot",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "environment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "connection",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "connection_revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "target",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "active",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "provider",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "origin",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "subject",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "label",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "credential",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "scopes",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "expires",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "last_used",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "checked",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "health",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'healthy'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "revocation",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "failures",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "cooldown",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "app",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "binding",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "connection",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "target",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "operation",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "source",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "started",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "updated",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "trace",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "attempts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "approvedBy",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "grants",
+        "name": "binding",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "grants",
+        "name": "operation",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "grants",
+        "name": "principal",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "grants",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "grants",
+        "name": "active",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "binding",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "operation",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "input",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "cursor",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "result",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "interval",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "due",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "generation",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "pages",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "last_success",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "targets",
+        "name": "connection",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "targets",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "targets",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "targets",
+        "name": "target",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "targets",
+        "name": "label",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "attempts",
+        "name": "delivery",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "attempts",
+        "name": "generation",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "attempts",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "attempts",
+        "name": "started",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "attempts",
+        "name": "elapsed",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "attempts",
+        "name": "status",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "attempts",
+        "name": "outcome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "attempts",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "event",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "endpoint",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "body",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "generation",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "failures",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "created",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "due",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "label",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "provider",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "connection",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "connection_revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "destination",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "app",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "events",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "credential",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "since",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "rejected",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "last_failure",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "last_rejected",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "endpoint",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "provider",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "connection",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "delivery",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "received",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "challenges",
+        "name": "invitation",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "challenges",
+        "name": "destination",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "challenges",
+        "name": "link",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "challenges",
+        "name": "code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "challenges",
+        "name": "attempts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "challenges",
+        "name": "expires",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "challenges",
+        "name": "sent",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "challenges",
+        "name": "verified",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "challenges",
+        "name": "delivery",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "label",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "destination",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "fingerprint",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "origin",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "device",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "verified",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "disabled",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "created",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "expires",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "attempts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "occurrence",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "channel",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "due",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "attempts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "status",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "batch",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "updated",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "app",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "category",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "group_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "content",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "updated",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "read",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "occurrences",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "occurrences",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "occurrences",
+        "name": "app",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "occurrences",
+        "name": "dedupe",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "occurrences",
+        "name": "item",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "occurrences",
+        "name": "at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "occurrences",
+        "name": "content",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "preferences",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "preferences",
+        "name": "app",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "preferences",
+        "name": "category",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "preferences",
+        "name": "rule",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "receipts",
+        "name": "batch",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "receipts",
+        "name": "channel",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "receipts",
+        "name": "started",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "receipts",
+        "name": "finished",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "receipts",
+        "name": "outcome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "receipts",
+        "name": "status",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "receipts",
+        "name": "total",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "binding_slot",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "app",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "environment",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "slot",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "account_subject",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "provider",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "origin",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "subject",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "execution_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "app",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "execution_budget",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "connection",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "updated",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "execution_history",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "started",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "sync_due",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "state",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "due",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "sync_binding",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "binding",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "revision",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "operation",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "hook_delivery",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "endpoint",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "event",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "hook_due",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "state",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "due",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "hook_history",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "endpoint",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "hook_owner",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "hook_source",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "connection",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "hook_app",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "app",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "enabled",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "hook_receipt",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "provider",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "connection",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "delivery",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "hook_received",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "endpoint",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "received",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "channel_owner",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "kind",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "channel_address",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "fingerprint",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "delivery_destination",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "occurrence",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "channel",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "notification_due",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "state",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "due",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "inbox_group",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "app",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "category",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "group_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "inbox_page",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "updated",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "occurrences",
+        "name": "notification_once",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "app",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "dedupe",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "occurrences",
+        "name": "inbox_history",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "item",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "authorizations",
+        "name": "authorizations_reconnect_connections_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reconnect"
+        ],
+        "schemaTo": "integrations",
+        "tableTo": "connections",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "bindings_connection_connections_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "connection"
+        ],
+        "schemaTo": "integrations",
+        "tableTo": "connections",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "connections_credential_credentials_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "credential"
+        ],
+        "schemaTo": "core",
+        "tableTo": "credentials",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "executions_binding_bindings_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "binding"
+        ],
+        "schemaTo": "integrations",
+        "tableTo": "bindings",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "executions_connection_connections_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "connection"
+        ],
+        "schemaTo": "integrations",
+        "tableTo": "connections",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "grants",
+        "name": "grants_binding_bindings_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "binding"
+        ],
+        "schemaTo": "integrations",
+        "tableTo": "bindings",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "syncs_binding_bindings_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "binding"
+        ],
+        "schemaTo": "integrations",
+        "tableTo": "bindings",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "targets",
+        "name": "targets_connection_connections_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "connection"
+        ],
+        "schemaTo": "integrations",
+        "tableTo": "connections",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "attempts",
+        "name": "attempts_delivery_deliveries_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "delivery"
+        ],
+        "schemaTo": "webhooks",
+        "tableTo": "deliveries",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "deliveries_endpoint_endpoints_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "endpoint"
+        ],
+        "schemaTo": "webhooks",
+        "tableTo": "endpoints",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "endpoints_connection_connections_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "connection"
+        ],
+        "schemaTo": "integrations",
+        "tableTo": "connections",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "endpoints_credential_credentials_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "credential"
+        ],
+        "schemaTo": "core",
+        "tableTo": "credentials",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "receipts_endpoint_endpoints_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "endpoint"
+        ],
+        "schemaTo": "webhooks",
+        "tableTo": "endpoints",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "receipts_connection_connections_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "connection"
+        ],
+        "schemaTo": "integrations",
+        "tableTo": "connections",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "deliveries_occurrence_occurrences_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "occurrence"
+        ],
+        "schemaTo": "notifications",
+        "tableTo": "occurrences",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "deliveries_channel_channels_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "channel"
+        ],
+        "schemaTo": "notifications",
+        "tableTo": "channels",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "occurrences",
+        "name": "occurrences_item_inbox_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "item"
+        ],
+        "schemaTo": "notifications",
+        "tableTo": "inbox",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "grants",
+        "name": "grants_pkey",
+        "columns": [
+          "binding",
+          "operation",
+          "principal"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "targets",
+        "name": "targets_pkey",
+        "columns": [
+          "connection",
+          "kind",
+          "target"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "attempts",
+        "name": "attempts_pkey",
+        "columns": [
+          "delivery",
+          "generation"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "preferences",
+        "name": "preferences_pkey",
+        "columns": [
+          "owner",
+          "app",
+          "category"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "authorizations",
+        "name": "authorizations_pkey",
+        "columns": [
+          "state"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "bindings_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "connections_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "executions",
+        "name": "executions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "syncs",
+        "name": "syncs_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "deliveries",
+        "name": "deliveries_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "endpoints",
+        "name": "endpoints_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "webhooks",
+        "table": "receipts",
+        "name": "receipts_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "challenges",
+        "name": "challenges_pkey",
+        "columns": [
+          "invitation"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "channels",
+        "name": "channels_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "deliveries",
+        "name": "deliveries_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "inbox",
+        "name": "inbox_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "occurrences",
+        "name": "occurrences_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "receipts",
+        "name": "receipts_pkey",
+        "columns": [
+          "batch"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "challenges",
+        "name": "challenges_link_key",
+        "nameExplicit": false,
+        "columns": [
+          "link"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

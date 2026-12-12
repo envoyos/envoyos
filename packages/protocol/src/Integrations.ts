@@ -1,0 +1,142 @@
+/**
+ * Wire contracts for connection setup, permissions and operation execution.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Schema } from "effect"
+
+const id = Schema.String.check(Schema.isUUID())
+
+const label = Schema.NonEmptyString.check(Schema.isMaxLength(128), Schema.isPattern(/\S/))
+
+const name = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,159}$/))
+
+const text = Schema.NonEmptyString.check(Schema.isMaxLength(2048))
+
+const positive = Schema.Int.check(Schema.isGreaterThan(0))
+
+/**
+ * Deployment boundaries are independent even when they share a database.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const environment = Schema.Literals(["development", "staging", "production"])
+
+/**
+ * Account creation and reconnection always require explicit owner participation.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const authorize = Schema.Struct({
+  label,
+  operations: Schema.Array(name).check(Schema.isMinLength(1), Schema.isMaxLength(250)),
+  reconnect: Schema.optionalKey(id)
+})
+
+/**
+ * Personal API keys go directly to the trusted account adapter.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const tokenProvider = Schema.Literals(["github", "cloudflare", "vercel", "anthropic", "resend"])
+
+const keyFields = {
+  label,
+  key: Schema.Redacted(text),
+  reconnect: Schema.optionalKey(id)
+}
+
+/**
+ * Token connections resolve the service host on the server.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const tokenConnection = Schema.Struct({ ...keyFields, provider: tokenProvider })
+
+/**
+ * PostHog supports approved regional and private instances.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const posthog = Schema.Struct({ ...keyFields, origin: text })
+
+/**
+ * Display labels never participate in routing.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const rename = Schema.Struct({ label, description: Schema.String.check(Schema.isMaxLength(500)) })
+
+/**
+ * Replacing an existing slot requires its last observed revision.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const bind = Schema.Struct({
+  app: name,
+  environment,
+  slot: name,
+  connection: id,
+  kind: name,
+  target: text,
+  operations: Schema.Array(name).check(Schema.isMinLength(1), Schema.isMaxLength(250)),
+  revision: Schema.optionalKey(positive)
+})
+
+/**
+ * A stable request key pins one invocation, including an approval resume.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const invocation = Schema.Struct({
+  binding: id,
+  revision: positive,
+  operation: name,
+  input: Schema.Record(Schema.String, Schema.Json),
+  key: name,
+  cursor: Schema.optionalKey(text)
+})
+
+/**
+ * Scheduled reads have their own cursor and encrypted input.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const schedule = Schema.Struct({
+  binding: id,
+  revision: positive,
+  operation: name,
+  input: Schema.Record(Schema.String, Schema.Json),
+  interval: Schema.Int.check(Schema.isBetween({ minimum: 60000, maximum: 2147483647 }))
+})
+
+/**
+ * Review the exact pending input before authorizing one attempt.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const decision = Schema.Struct({
+  digest: Schema.NonEmptyString,
+  action: Schema.Literals(["approve", "reject", "confirmed", "absent"])
+})

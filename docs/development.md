@@ -70,3 +70,7 @@ Scalar runs at `/docs` on the API host. Follow [identity setup](identity.md) to 
 For the standalone API, set `ENVOYOS_DATABASE_URL` for the runtime role on a migrated database. Run `pnpm build` then `pnpm start`. Defaults are `ENVOYOS_BIND=127.0.0.1`, `ENVOYOS_PORT=8080`, `ENVOYOS_DOMAIN=envoyos.localhost`, `ENVOYOS_HTTPS_PORT=443`, `ENVOYOS_ROLE=all`, `ENVOYOS_REVISION=development` and `ENVOYOS_FIXTURES=false`. Set the HTTP Host to the configured API host. SIGTERM stops admission and allows five seconds for active requests.
 
 Run `pnpm test:unit`, `pnpm test:integration` or `pnpm test:http` for a server suite. Run `pnpm test` for the Docker-free suites. Run `pnpm test:database` for disposable PostgreSQL tests. To run Chromium, install it once with `pnpm --filter @envoyos/e2e exec playwright install chromium --only-shell`, then run `pnpm dev` and `pnpm test:browser`. The tests accept the local certificate and expect both apps. Failure traces stay under `research/scratchpad/playwright`.
+
+## Local connected accounts
+
+`pnpm dev` adds a random `ENVOYOS_DEV_VAULT_KEY` to the private `.env.dev.local` file without replacing existing passwords. The development server uses it only with fixtures enabled. Keep this file with the local volumes. Losing it makes saved local credentials unreadable. Set optional provider configuration in `.env.integrations.local`, then rerun `pnpm dev`. See [connected accounts](integrations.md).

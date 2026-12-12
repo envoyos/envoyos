@@ -22,6 +22,10 @@ const secret = Schema.Redacted(Schema.String.check(Schema.isPattern(/^[0-9a-f]{4
 const databaseRoles = ["RUNTIME", "MIGRATOR", "ENGINE"] as const
 
 const services = Config.all({
+  ENVOYOS_DEV_VAULT_KEY: Config.schema(
+    Schema.Redacted(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
+    "ENVOYOS_DEV_VAULT_KEY"
+  ),
   ENVOYOS_PG_PORT: Config.schema(port, "ENVOYOS_PG_PORT"),
   ENVOYOS_S3_PORT: Config.schema(port, "ENVOYOS_S3_PORT"),
   ENVOYOS_VALKEY_PORT: Config.schema(port, "ENVOYOS_VALKEY_PORT"),
@@ -63,6 +67,10 @@ const configure = Effect.gen(function*() {
     const value = yield* Config.option(Config.Redacted(name)).parse(provider)
     if (Option.isNone(value)) additions.push(name + "=" + randomBytes(24).toString("hex"))
   }
+
+  const vault = yield* Config.option(Config.Redacted("ENVOYOS_DEV_VAULT_KEY")).parse(provider)
+
+  if (Option.isNone(vault)) additions.push("ENVOYOS_DEV_VAULT_KEY=" + randomBytes(32).toString("hex"))
 
   if (additions.length) {
     yield* fs.writeFileString(config, "\n" + additions.join("\n") + "\n", { flag: "a" })

@@ -50,6 +50,12 @@
       "path": "core/events"
     },
     {
+      "path": "core/integrations"
+    },
+    {
+      "path": "core/notifications"
+    },
+    {
       "path": "core/workflows"
     },
     {

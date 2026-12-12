@@ -14,6 +14,19 @@
  * @since 0.0.1
  */
 export const lifecycle = [
+  { name: "notification.created", resource: "notification", search: false },
+  { name: "notification.updated", resource: "notification", search: false },
+  { name: "webhook.received", resource: "webhook", search: false },
+  { name: "connection.created", resource: "connection", search: false },
+  { name: "connection.updated", resource: "connection", search: false },
+  { name: "connection.disconnected", resource: "connection", search: false },
+  { name: "connection.health", resource: "connection", search: false },
+  { name: "binding.changed", resource: "binding", search: false },
+  { name: "integration.completed", resource: "integration", search: false },
+  { name: "integration.failed", resource: "integration", search: false },
+  { name: "integration.approval", resource: "integration", search: false },
+  { name: "sync.updated", resource: "sync", search: false },
+
   { name: "application.enabled", resource: "application", search: false },
   { name: "application.disabled", resource: "application", search: false },
   { name: "identity.invitation.created", resource: "invitation", search: false },

@@ -14,6 +14,9 @@ services:
       ENVOYOS_DATABASE_MIGRATION_URL: postgresql://envoyos_migrator:${ENVOYOS_MIGRATOR_PASSWORD:?run pnpm dev}@postgres:5432/envoyos
 
   server:
+    env_file:
+      - path: ../.env.integrations.local
+        required: false
     image: ${COMPOSE_PROJECT_NAME}-server
     depends_on:
       seaweedfs:
@@ -25,6 +28,8 @@ services:
       dockerfile: infrastructure/server.Dockerfile
     environment:
       ENVOYOS_FIXTURES: "true"
+      ENVOYOS_ENVIRONMENT: development
+      ENVOYOS_DEV_VAULT_KEY: ${ENVOYOS_DEV_VAULT_KEY:-}
       ENVOYOS_HTTPS_PORT: ${ENVOYOS_HTTPS_PORT:?missing HTTPS port}
       ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}
       ENVOYOS_S3_SECRET: ${ENVOYOS_S3_SECRET:?run pnpm dev}

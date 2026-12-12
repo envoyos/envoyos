@@ -34,7 +34,7 @@ export interface Claim {
   readonly retries: number
   readonly started: number
 }
-const replaySafe = new Set(["search", "search.rebuild", "live"])
+const replaySafe = new Set(["search", "search.rebuild", "live", "webhooks", "inbox"])
 
 const active = (claim: Claim, now: number) =>
   and(

@@ -1,0 +1,25 @@
+{
+  "name": "@envoyos/notifications",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": {
+      "envoyos-source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@envoyos/database": "workspace:*",
+    "@envoyos/events": "workspace:*",
+    "@envoyos/identity": "workspace:*",
+    "@envoyos/protocol": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/web-push": "3.6.4",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:",
+    "web-push": "4.0.0"
+  }
+}

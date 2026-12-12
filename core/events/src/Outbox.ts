@@ -30,19 +30,26 @@ export const publish = Effect.fn("Events.publish")(
     }
   ) {
     const contract = definition(change.name, change.version ?? 1)
+
     if (
       !contract || !change.id || !change.app ||
       change.revision !== undefined && (!Number.isSafeInteger(change.revision) || change.revision < 0)
     ) return yield* new EventError({ reason: "Invalid" })
+
     const span = yield* Effect.currentSpan.pipe(Effect.option)
     const trace = change.trace ?? (span._tag === "Some" ? span.value.traceId : null)
+
+    // Conditional subscribers are resolved by a database trigger for every publication path.
+    const direct = contract.subscribers.filter((id) => id !== "webhooks" && id !== "inbox")
+
     const { rows: [row] } = yield* tx.execute<{ id: string }>(sql`
       select events.publish(
         ${change.app}, ${change.name}, ${contract.resource}, ${change.id},
         ${change.revision ?? null}::bigint, ${trace}, ${change.parent?.correlation ?? null}::uuid,
-        ${change.parent?.id ?? null}::uuid, ${contract.version}, ${JSON.stringify(contract.subscribers)}::jsonb
+        ${change.parent?.id ?? null}::uuid, ${contract.version}, ${JSON.stringify(direct)}::jsonb
       ) as id
     `)
+
     return row.id
   }
 )

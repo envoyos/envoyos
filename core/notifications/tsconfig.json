@@ -1,0 +1,30 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "**/dist",
+    "**/node_modules",
+    "**/research"
+  ],
+  "references": [
+    {
+      "path": "../../core/database"
+    },
+    {
+      "path": "../../packages/protocol"
+    },
+    {
+      "path": "../../core/identity"
+    },
+    {
+      "path": "../../core/events"
+    }
+  ],
+  "compilerOptions": {
+    "types": [
+      "node"
+    ]
+  }
+}

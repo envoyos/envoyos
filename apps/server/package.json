@@ -11,6 +11,8 @@
     "@envoyos/database": "workspace:*",
     "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",
+    "@envoyos/integrations": "workspace:*",
+    "@envoyos/notifications": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/search": "workspace:*",
     "@envoyos/settings": "workspace:*",

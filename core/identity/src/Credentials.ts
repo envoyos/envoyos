@@ -5,18 +5,21 @@
  * @since 0.0.1
  */
 import { and, eq, ne } from "drizzle-orm"
-import { Config, Context, Effect, FileSystem, Layer, Redacted, Schema } from "effect"
+import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
 
 import { audit, type Call, denied } from "./Contract.ts"
 import { vault } from "./Schema.ts"
 
 const version = Schema.String.check(Schema.isPattern(/^[a-z0-9_-]{1,32}$/))
+
 const keys = Schema.fromJsonString(Schema.Struct({
   current: version,
   keys: Schema.Record(version, Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/)))
 }))
+
 type Metadata = Pick<typeof vault.$inferSelect, "owner" | "service" | "purpose" | "id" | "version">
+
 const associated = (record: Metadata) =>
   Buffer.from(JSON.stringify([record.owner, record.service, record.id, record.purpose, record.version]))
 
@@ -29,10 +32,14 @@ const associated = (record: Metadata) =>
  */
 export class VaultError extends Schema.TaggedError<VaultError>()("VaultError", {}) {}
 
-const make = Effect.gen(function*() {
+const fileSource = Effect.gen(function*() {
   const file = yield* Config.String("ENVOYOS_VAULT_FILE")
   const fs = yield* FileSystem.FileSystem
-  const source = Redacted.make(yield* fs.readFileString(file))
+
+  return Redacted.make(yield* fs.readFileString(file))
+})
+
+const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
   const ring = yield* Schema.decodeUnknownEffect(keys)(Redacted.value(source)).pipe(
     Effect.mapError(() => new VaultError())
   )
@@ -40,16 +47,20 @@ const make = Effect.gen(function*() {
   const material = new Map(
     Object.entries(ring.keys).map(([name, key]) => [name, Redacted.make(Buffer.from(key, "hex"))])
   )
+
   if (!material.has(current)) return yield* new VaultError()
 
   const seal = Effect.fnUntraced(function*(record: Metadata, value: Redacted.Redacted<string>) {
     const key = material.get(current)
+
     if (!key) return yield* new VaultError()
+
     return yield* Effect.try({
       try: () => {
         const nonce = randomBytes(12)
         const cipher = createCipheriv("aes-256-gcm", Redacted.value(key), nonce)
         cipher.setAAD(associated({ ...record, version: current }))
+
         return Buffer.concat([nonce, cipher.update(Redacted.value(value), "utf8"), cipher.final(), cipher.getAuthTag()])
           .toString("base64")
       },
@@ -58,13 +69,16 @@ const make = Effect.gen(function*() {
   })
   const open = Effect.fnUntraced(function*(record: typeof vault.$inferSelect) {
     const key = material.get(record.version)
+
     if (!key) return yield* new VaultError()
+
     return yield* Effect.try({
       try: () => {
         const buf = Buffer.from(record.ciphertext, "base64")
         const cipher = createDecipheriv("aes-256-gcm", Redacted.value(key), buf.subarray(0, 12), { authTagLength: 16 })
         cipher.setAAD(associated(record))
         cipher.setAuthTag(buf.subarray(-16))
+
         return Redacted.make(Buffer.concat([cipher.update(buf.subarray(12, -16)), cipher.final()]).toString("utf8"))
       },
       catch: () => new VaultError()
@@ -74,10 +88,12 @@ const make = Effect.gen(function*() {
   const store = Effect.fn("Credentials.store")(
     function*(call: Call, service: string, purpose: string, value: Redacted.Redacted<string>) {
       if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+
       const row = { id: randomUUID(), owner: call.actor.id, service, purpose, version: current }
       const ciphertext = yield* seal(row, value)
       yield* call.tx.insert(vault).values({ ...row, ciphertext })
       yield* audit(call, "credential.store", row.id)
+
       return row.id
     }
   )
@@ -91,6 +107,7 @@ const make = Effect.gen(function*() {
       operation: (value: Redacted.Redacted<string>) => Effect.Effect<A, E, R>
     ) {
       if (call.actor?.kind !== "owner") return yield* denied
+
       const [row] = yield* call.tx.select().from(vault).where(
         and(
           eq(vault.id, id),
@@ -100,25 +117,57 @@ const make = Effect.gen(function*() {
           eq(vault.suspended, false)
         )
       ).for("share")
+
       if (!row) return yield* denied
+
       yield* audit(call, "credential.use", id)
+
       return yield* operation(yield* open(row))
     }
   )
 
   const rotate = Effect.fn("Credentials.rotate")(function*(call: Call) {
     if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+
     const [row] = yield* call.tx.select().from(vault).where(
       and(eq(vault.owner, call.actor.id), ne(vault.version, current))
     ).limit(1).for("update")
+
     if (!row) return { complete: true }
+
     const ciphertext = yield* seal(row, yield* open(row))
     yield* call.tx.update(vault).set({ version: current, ciphertext }).where(eq(vault.id, row.id))
     yield* audit(call, "credential.rotate", row.id)
+
     return { complete: false, id: row.id }
   })
 
-  return { store, use, rotate }
+  const replace = Effect.fn("Credentials.replace")(function*(
+    call: Call,
+    id: string,
+    service: string,
+    purpose: string,
+    value: Redacted.Redacted<string>
+  ) {
+    if (call.actor?.kind !== "owner") return yield* denied
+
+    const [row] = yield* call.tx.select().from(vault).where(and(
+      eq(vault.id, id),
+      eq(vault.owner, call.actor.id),
+      eq(vault.service, service),
+      eq(vault.purpose, purpose),
+      eq(vault.suspended, false)
+    )).for("update")
+
+    if (!row) return yield* denied
+
+    const ciphertext = yield* seal(row, value)
+
+    yield* call.tx.update(vault).set({ ciphertext, version: current }).where(eq(vault.id, id))
+    yield* audit(call, "credential.replace", row.id)
+  })
+
+  return { store, use, rotate, replace }
 })
 
 /**
@@ -130,7 +179,32 @@ const make = Effect.gen(function*() {
  * @since 0.0.1
  */
 export class Credentials
-  extends Context.Service<Credentials, Effect.Success<typeof make>>()("@envoyos/identity/Credentials")
+  extends Context.Service<Credentials, Effect.Success<ReturnType<typeof make>>>()("@envoyos/identity/Credentials")
 {
-  static readonly layer = Layer.effect(Credentials, make)
+  static readonly layer = Layer.effect(Credentials, Effect.flatMap(fileSource, make))
+
+  static readonly optionalLayer = Layer.unwrap(Effect.gen(function*() {
+    const file = yield* Config.option(Config.String("ENVOYOS_VAULT_FILE"))
+
+    if (Option.isSome(file)) return Credentials.layer
+
+    const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
+
+    if (fixtures) {
+      const key = yield* Config.option(Config.Redacted("ENVOYOS_DEV_VAULT_KEY"))
+
+      if (Option.isSome(key) && Redacted.value(key.value)) {
+        const ring = Redacted.make(JSON.stringify({ current: "dev", keys: { dev: Redacted.value(key.value) } }))
+
+        return Layer.effect(Credentials, make(ring))
+      }
+    }
+
+    const unavailable = () => Effect.fail(new VaultError())
+
+    return Layer.succeed(
+      Credentials,
+      Credentials.of({ store: unavailable, use: unavailable, rotate: unavailable, replace: unavailable })
+    )
+  }))
 }

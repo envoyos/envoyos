@@ -9,6 +9,8 @@ export default defineConfig({
     "./core/settings/src/Schema.ts",
     "./core/search/src/Schema.ts",
     "./core/events/src/**/Schema.ts",
+    "./core/integrations/src/**/Schema.ts",
+    "./core/notifications/src/**/Schema.ts",
     "./core/workflows/src/**/Schema.ts",
     "./apps/server/src/platform/ratelimit/Schema.ts",
     "./core/storage/src/**/Schema.ts"

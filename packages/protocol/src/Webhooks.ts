@@ -1,0 +1,65 @@
+/**
+ * Browser-safe subscription and signed relay payloads.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Schema } from "effect"
+
+const eventName = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/))
+
+const label = Schema.String.check(Schema.isPattern(/^[^\r\n]{1,80}$/))
+
+const events = Schema.Array(eventName).check(Schema.isMinLength(1), Schema.isMaxLength(100))
+
+/**
+ * A Standard Webhooks signing key with 32 bytes of random material.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const signingKey = Schema.String.check(Schema.isPattern(/^whsec_[A-Za-z0-9+/]{43}=$/))
+
+/**
+ * Receiver registrations bind one account. Destinations subscribe to one app's named events.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const registration = Schema.Union([
+  Schema.Struct({
+    direction: Schema.Literal("incoming"),
+    label,
+    events,
+    key: signingKey,
+    connection: Schema.String.check(Schema.isUUID())
+  }),
+  Schema.Struct({
+    direction: Schema.Literal("outgoing"),
+    label,
+    events,
+    key: signingKey,
+    app: eventName,
+    destination: Schema.NonEmptyString.check(Schema.isMaxLength(2048))
+  })
+])
+
+/**
+ * Validate the event type and payload structure only after verifying the original bytes.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const relayEvent = Schema.Struct({ type: eventName, data: Schema.Record(Schema.String, Schema.Unknown) })
+
+/**
+ * Confirm a previously uncertain delivery or authorize manual recovery.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const replayAction = Schema.Literals(["retry", "confirmed", "absent"])

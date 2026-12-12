@@ -70,10 +70,19 @@ export const catalogue = lifecycle.map(({ name, resource, search }) => ({
   version: 1,
   description: "Refresh " + resource + " from its authorized source after " + name,
   payload: { id: "Non-empty resource identifier" },
-  subscribers: search ? ["live", "search"] : ["live"]
+  subscribers: [
+    "live",
+    ...search ? ["search"] : [],
+    .../^(identity|demo|notification)\./.test(name) ? [] : ["webhooks"],
+    ...["workflow.run.failed", "workflow.approval.requested", "integration.failed", "integration.approval"].includes(
+        name
+      )
+      ? ["inbox"]
+      : []
+  ]
 }))
 
-const contracts = register(catalogue, ["live", "search", "search.rebuild"])
+const contracts = register(catalogue, ["live", "search", "search.rebuild", "webhooks", "inbox"])
 
 /**
  * Resolves the requested wire contract without upgrading a retained event.

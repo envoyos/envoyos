@@ -113,3 +113,5 @@ Choose **Preview** on the [catalog](http://localhost:4000/?preview) or any examp
 - [Workflow](http://localhost:4000/components/workflow?preview) with local state selection and retry
 
 System previews render the real screens on the catalog origin. They use sample data and never initialize the passkey or upload clients. The production auth and share hosts continue to require real credentials and grants. Test the live flows with `pnpm test:browser` on a disposable installation.
+
+See the [application lifecycle](development/applications.md) for query ownership, revocation and upload checkpoints.

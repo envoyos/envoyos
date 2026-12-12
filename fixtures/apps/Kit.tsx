@@ -23,7 +23,7 @@ export const kit = Effect.fnUntraced(function*(app: string, base: URL) {
   const runtime = createRuntime({ principal: access.actor.id, grantRevision: access.csrf, app })
   const load = runtime.query("profile", () => Effect.succeed(access.actor))
   const profile = load("current")
-  const options = { app, baseUrl: base.href }
+  const options = { app, baseUrl: base.href, resource: access.actor.kind === "guest" ? "demo" : "settings" }
   const accounts = ["east", "west"].map((target) => ({
     id: target,
     target,
@@ -49,12 +49,14 @@ export const kit = Effect.fnUntraced(function*(app: string, base: URL) {
     const file = transfer.progress.id
     const selected = choice.selected
 
-    useLive(options, receive)
+    const [connection, setConnection] = useState("connecting")
+
+    useLive({ ...options, onStatus: setConnection })
 
     if (!AsyncResult.isSuccess(actor)) return <p>Loading</p>
 
     return (
-      <main>
+      <main data-connection={connection}>
         <h1>{app === "alpha" ? "Feed" : "Folders"}</h1>
         <label>
           Account<select value={selected?.id ?? ""} onChange={(event) => choice.select(event.currentTarget.value)}>
@@ -89,10 +91,6 @@ export const kit = Effect.fnUntraced(function*(app: string, base: URL) {
         <output data-object={file}>{transfer.progress.phase}</output>
       </main>
     )
-  }
-
-  function receive(event: Parameters<Parameters<typeof useLive>[1]>[0]) {
-    if ("revoked" in event) runtime.revoke()
   }
 
   root.render(

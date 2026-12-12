@@ -173,7 +173,8 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   expect((await request.post(api + "/items", write)).status()).toBe(200)
   expect((await request.get(api + "/items/" + id, { headers: writerHeaders })).status()).toBe(401)
 
-  const guest = await browser.newPage({ ignoreHTTPSErrors: true })
+  const guestContext = await browser.newContext({ ignoreHTTPSErrors: true })
+  const guest = await guestContext.newPage()
   const invite = await command("invite", { app: "alpha", label: "Tester", role: "tester", days: 7, redeemHours: 2 })
   await authenticator(guest)
   await guest.goto(auth)
@@ -188,10 +189,33 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   expect((await guest.request.get(api + "/items/" + id)).status()).toBe(401)
   expect((await guest.request.get(api + "/demo")).status()).toBe(200)
   const verifyRevoked = await workspaceJourney(page, guest, csrf)
+  const offline = await guest.context().newPage()
+  await offline.goto(origins.alpha + "/?kit")
+  const view = offline.getByRole("main")
+  await expect(view).toHaveAttribute("data-connection", "connected")
+
+  const network = await guest.context().newCDPSession(offline)
+  await network.send("Network.enable")
+  const connectivity = (offline: boolean) => network.send("Network.emulateNetworkConditions", {
+    offline,
+    latency: 0,
+    downloadThroughput: -1,
+    uploadThroughput: -1
+  })
+  await connectivity(true)
+  await expect(view).toHaveAttribute("data-connection", "disconnected")
+  await offline.getByLabel("Account").selectOption("west")
+  await expect(offline.getByLabel("Account")).toHaveValue("west")
+
   await command("cancel", { id: invite.id })
+  await connectivity(false)
+  await expect(offline.getByText("Access revoked")).toBeVisible()
+  await expect(view).toHaveCount(0)
+  await offline.close()
+
   await verifyRevoked()
   expect((await guest.request.get(api + "/demo")).status()).toBe(401)
-  await guest.close()
+  await guestContext.close()
 
   const link = await request.post(auth + "/identity/share-create", {
     headers: { origin: auth },

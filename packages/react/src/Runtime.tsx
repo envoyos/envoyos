@@ -9,7 +9,7 @@ import { subscribe, type Subscription } from "@envoyos/client/Live"
 import { Effect, Fiber, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { Atom, AtomRegistry } from "effect/reactivity"
-import { type ReactNode, useEffect, useSyncExternalStore } from "react"
+import { createContext, type ReactNode, use, useEffect, useEffectEvent, useSyncExternalStore } from "react"
 
 /**
  * Resolve the current app cookie through the typed HTTP contract.
@@ -22,6 +22,14 @@ export const session = (baseUrl: string) =>
     Effect.flatMap((client) => client.session()),
     Effect.provide(FetchHttpClient.layer)
   )
+
+const GrantContext = createContext<
+  {
+    readonly app: string
+    readonly principal: string
+    readonly revoke: () => void
+  } | null
+>(null)
 
 /**
  * Construct once per grant. Discard the instance when the principal or grant changes.
@@ -42,6 +50,8 @@ export function createRuntime(scope: { principal: string; app: string; grantRevi
     listeners.forEach((listener) => listener())
     registry.dispose()
   }
+
+  const grant = { app: scope.app, principal: scope.principal, revoke }
 
   function query<A, E>(resource: string, read: (input: string) => Effect.Effect<A, E>) {
     const family = Atom.family((input: string) => {
@@ -74,29 +84,74 @@ export function createRuntime(scope: { principal: string; app: string; grantRevi
       return () => listeners.delete(listener)
     }, () => active)
 
-    return allowed ? <RegistryContext.Provider value={registry}>{children}</RegistryContext.Provider> : denied
+    if (!allowed) return denied
+
+    return (
+      <GrantContext value={grant}>
+        <RegistryContext.Provider value={registry}>{children}</RegistryContext.Provider>
+      </GrantContext>
+    )
   }
 
   return { registry, Boundary, query, revoke, scope }
 }
 
 /**
- * Subscribe inside the router boundary. Unmounting interrupts the event stream.
+ * Subscribe inside the router boundary. A revoked stream clears the grant. If a
+ * reconnect closes without a final event, confirm access through the session endpoint.
+ * Network failure alone must not discard drafts.
  * @stability unstable
  * @category hooks
  * @since 0.0.1
  */
-export function useLive(options: Subscription, receive: (event: Stream.Success<ReturnType<typeof subscribe>>) => void) {
+export function useLive(
+  options: Subscription,
+  receive?: (event: Stream.Success<ReturnType<typeof subscribe>>) => void
+) {
+  const current = use(GrantContext)
+  const grant = current?.app === options.app ? current : null
+  const notify = useEffectEvent((event: Stream.Success<ReturnType<typeof subscribe>>) => receive?.(event))
+  const status = useEffectEvent((value: Parameters<NonNullable<Subscription["onStatus"]>>[0]) =>
+    options.onStatus?.(value)
+  )
+  const { app, resource, id } = options
+  const baseUrl = String(options.baseUrl)
+
   useEffect(() => {
-    const fiber = subscribe(options).pipe(
-      Stream.runForEach((event) => Effect.sync(() => receive(event))),
-      Effect.runFork
-    )
+    let revoked = false
+
+    const watch = Effect.gen(function*() {
+      yield* subscribe({ app, baseUrl, ...(resource ? { resource } : {}), ...(id ? { id } : {}), onStatus: status })
+        .pipe(
+          Stream.runForEach((event) => Effect.sync(() => {
+            if ("revoked" in event) {
+              revoked = true
+              grant?.revoke()
+            }
+
+            notify(event)
+          }))
+        )
+
+      if (!grant || revoked) return
+
+      // EventSource hides the HTTP status, including a 401 after an offline revocation.
+      yield* session(baseUrl).pipe(Effect.match({
+        onFailure: (error) => {
+          if (error._tag === "Unauthorized") grant.revoke()
+        },
+        onSuccess: ({ actor }) => {
+          if (actor.id !== grant.principal) grant.revoke()
+        }
+      }))
+    })
+
+    const fiber = Effect.runFork(watch)
 
     return () => {
       Effect.runFork(Fiber.interrupt(fiber))
     }
-  }, [options, receive])
+  }, [app, baseUrl, resource, id, grant])
 }
 
 /**

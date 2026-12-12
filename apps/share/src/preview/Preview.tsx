@@ -1,20 +1,20 @@
 /**
- * Local scenarios for the share host. Preview never starts the live client.
+ * Local share scenarios without live credentials.
  * @stability unstable
  * @since 0.0.1
  */
-import "@envoyos/ui/system.css"
-import { PreviewPanel, previewState } from "@envoyos/ui/preview"
-import { initializeTheme } from "@envoyos/ui/theme"
-import { Effect } from "effect"
+import { PreviewPanel } from "@envoyos/ui/preview"
 import { useLayoutEffect, useRef } from "react"
-import { createRoot } from "react-dom/client"
 
-import { Screen } from "./Screen.tsx"
+import { ShareScreen } from "../features/share/screens/ShareScreen.tsx"
 
-initializeTheme()
-
-const scenarios = {
+/**
+ * Available states in the preview panel.
+ * @stability unstable
+ * @category fixtures
+ * @since 0.0.1
+ */
+export const scenarios = {
   share: "Passphrase",
   file: "Download",
   text: "Text preview",
@@ -25,21 +25,13 @@ const scenarios = {
   expired: "Expired link"
 } as const
 
-const state = previewState("share", scenarios)
-
-if (state) {
-  createRoot(document.getElementById("root")!).render(<Preview scenario={state} />)
-} else if (import.meta.env.DEV && location.hostname === "localhost") {
-  createRoot(document.getElementById("root")!).render(
-    <main className="grid min-h-dvh place-items-center">
-      <a href="?preview">Preview Share</a>
-    </main>
-  )
-} else {
-  Effect.runFork(Effect.promise(() => import("./Browser.ts")))
-}
-
-function Preview({ scenario }: { scenario: string }) {
+/**
+ * Render sample data without mounting the account or share client.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function Preview({ scenario }: { scenario: string }) {
   const content = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => bindExample(content.current!, scenario), [scenario])
@@ -47,7 +39,7 @@ function Preview({ scenario }: { scenario: string }) {
   return (
     <>
       <div ref={content}>
-        <Screen />
+        <ShareScreen />
       </div>
       <PreviewPanel app="Share" scenarios={scenarios} state={scenario} />
     </>

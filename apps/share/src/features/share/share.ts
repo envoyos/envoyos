@@ -6,7 +6,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { abortUpload, upload as sendFile, type UploadOptions } from "@envoyos/client/Uploads"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -15,7 +14,8 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Schema from "effect/Schema"
 
-import { mount } from "./Mount.tsx"
+import { bindFileDrop } from "./fileDrop.ts"
+import { mount } from "./mount.tsx"
 
 mount()
 
@@ -144,59 +144,7 @@ const main = Effect.gen(function*() {
     }
 
     if (drop && dropId && actions.includes("upload")) {
-      const form = document.querySelector<HTMLFormElement>("#drop")!
-      const source = document.querySelector<HTMLInputElement>("#source")!
-      const discard = document.querySelector<HTMLButtonElement>("#discard")!
-      const transfer = document.querySelector<HTMLProgressElement>("#transfer")!
-      const options: UploadOptions = {
-        base: location.origin + "/storage",
-        authorization: { share: session },
-        slot: dropId,
-        onProgress: ({ phase, transferred, verified }) => {
-          transfer.hidden = false
-          transfer.value = transferred
-
-          message.textContent = phase === "hashing"
-            ? "Checking file…"
-            : transferred + " bytes sent, " + verified + " verified."
-        }
-      }
-
-      form.hidden = false
-      discard.onclick = () =>
-        submit(
-          abortUpload(options).pipe(Effect.map(() => {
-            discard.hidden = true
-            source.value = ""
-            message.textContent = "Upload discarded."
-          }))
-        )
-
-      form.onsubmit = (event) => {
-        event.preventDefault()
-        const selected = source.files?.[0]
-        if (!selected) return
-
-        transfer.max = Math.max(1, selected.size)
-
-        submit(
-          sendFile(selected, options).pipe(Effect.match({
-            onSuccess: () => {
-              transfer.hidden = true
-              discard.hidden = true
-              source.value = ""
-              message.textContent = "File sent."
-            },
-            onFailure: (error) => {
-              transfer.hidden = true
-              discard.hidden = false
-              message.textContent = error.reason === "mismatch"
-                ? "Select the original file to resume."
-                : "Upload failed. Check your link and file, then try again."
-            }
-          }))
-        )
-      }
+      bindFileDrop(session, dropId, message, submit)
       return
     }
 

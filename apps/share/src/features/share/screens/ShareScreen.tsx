@@ -16,7 +16,7 @@ import { Textarea } from "@envoyos/ui/textarea"
  * @category components
  * @since 0.0.1
  */
-export function Screen() {
+export function ShareScreen() {
   return (
     <AccessPanel>
       <fieldset id="controls" aria-label="Shared item">

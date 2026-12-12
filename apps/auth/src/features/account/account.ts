@@ -7,8 +7,9 @@
 import { invitation, post } from "@envoyos/protocol/Consent"
 import { Effect, Schema } from "effect"
 
-import { mount } from "./Mount.tsx"
-import { renderPairingReview } from "./PairingReview.ts"
+import { renderPairingReview } from "./components/PairingReview.ts"
+import { mount } from "./mount.tsx"
+import { authenticate } from "./passkeys.ts"
 
 mount()
 
@@ -22,7 +23,6 @@ const approve = document.querySelector<HTMLButtonElement>("#approve")!
 const buttons = document.querySelectorAll("button")
 const state = new URLSearchParams(location.search).get("continue")
 
-const challenge = Schema.Struct({ challenge: Schema.String, options: Schema.Unknown })
 const enrollment = Schema.Struct({
   id: Schema.optionalKey(Schema.String),
   codes: Schema.optionalKey(Schema.Array(Schema.String))
@@ -61,33 +61,11 @@ function resume() {
   if (state) location.replace("/authorize?state=" + encodeURIComponent(state))
 }
 
-const authenticate = Effect.fnUntraced(function*(mode: string) {
-  const secret = field.value.trim()
-  clear()
-
-  const start = yield* post("begin", { mode, secret }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(challenge)))
-  const credential = yield* Effect.tryPromise((signal) =>
-    mode === "login"
-      ? navigator.credentials.get({
-        signal,
-        publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(
-          start.options as PublicKeyCredentialRequestOptionsJSON
-        )
-      })
-      : navigator.credentials.create({
-        signal,
-        publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(
-          start.options as PublicKeyCredentialCreationOptionsJSON
-        )
-      })
-  )
-
-  if (!(credential instanceof PublicKeyCredential)) return yield* Effect.fail("Passkey required")
-  return yield* post("finish", { challenge: start.challenge, credential: credential.toJSON() })
-})
-
 const access = Effect.fnUntraced(function*(mode: string) {
-  const result = yield* (mode === "codes" ? post("codes", {}) : authenticate(mode)).pipe(
+  const secret = field.value.trim()
+  if (mode !== "codes") clear()
+
+  const result = yield* (mode === "codes" ? post("codes", {}) : authenticate(mode, secret)).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(enrollment))
   )
 

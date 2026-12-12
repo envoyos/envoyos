@@ -22,7 +22,7 @@ Effect.gen(function*() {
         emptyOutDir: false,
         rolldownOptions: { output: { codeSplitting: false } },
         lib: {
-          entry: "apps/" + name + "/src/Main.tsx",
+          entry: "apps/" + name + "/src/client.tsx",
           cssFileName: name,
           formats: ["es"],
           fileName: () => name + ".js"

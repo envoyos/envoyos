@@ -1,21 +1,21 @@
 /**
- * Local scenarios for the auth host. Preview never starts the live client.
+ * Local account scenarios without live credentials.
  * @stability unstable
  * @since 0.0.1
  */
-import "@envoyos/ui/system.css"
-import { PreviewPanel, previewState } from "@envoyos/ui/preview"
-import { initializeTheme } from "@envoyos/ui/theme"
-import { Effect } from "effect"
+import { PreviewPanel } from "@envoyos/ui/preview"
 import { useLayoutEffect, useRef } from "react"
-import { createRoot } from "react-dom/client"
 
-import { renderPairingReview } from "./PairingReview.ts"
-import { Screen } from "./Screen.tsx"
+import { renderPairingReview } from "../features/account/components/PairingReview.ts"
+import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
 
-initializeTheme()
-
-const scenarios = {
+/**
+ * Available states in the preview panel.
+ * @stability unstable
+ * @category fixtures
+ * @since 0.0.1
+ */
+export const scenarios = {
   auth: "Sign in",
   setup: "Enroll or recover",
   invitation: "Email verification",
@@ -27,21 +27,13 @@ const scenarios = {
   signed: "Signed in"
 } as const
 
-const state = previewState("auth", scenarios)
-
-if (state) {
-  createRoot(document.getElementById("root")!).render(<Preview scenario={state} />)
-} else if (import.meta.env.DEV && location.hostname === "localhost") {
-  createRoot(document.getElementById("root")!).render(
-    <main className="grid min-h-dvh place-items-center">
-      <a href="?preview">Preview Account</a>
-    </main>
-  )
-} else {
-  Effect.runFork(Effect.promise(() => import("./Browser.ts")))
-}
-
-function Preview({ scenario }: { scenario: string }) {
+/**
+ * Render sample data without mounting the account or share client.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function Preview({ scenario }: { scenario: string }) {
   const content = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => bindExample(content.current!, scenario), [scenario])
@@ -49,7 +41,7 @@ function Preview({ scenario }: { scenario: string }) {
   return (
     <>
       <div ref={content}>
-        <Screen />
+        <AccountScreen />
       </div>
       <PreviewPanel app="Account" scenarios={scenarios} state={scenario} />
     </>

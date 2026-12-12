@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import "@envoyos/ui/system.css"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 
-import { Screen } from "./Screen.tsx"
+import { ShareScreen } from "./screens/ShareScreen.tsx"
 
 /**
  * Attach the stable DOM used by the ceremony.
@@ -18,5 +17,5 @@ import { Screen } from "./Screen.tsx"
 export function mount() {
   const root = createRoot(document.getElementById("root")!)
 
-  flushSync(() => root.render(<Screen />))
+  flushSync(() => root.render(<ShareScreen />))
 }

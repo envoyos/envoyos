@@ -23,8 +23,6 @@ import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
 import { BrandMark } from "@envoyos/ui/logo"
 
-import "./account.css"
-
 function MoreOptions() {
   const [options, setOptions] = useState(false)
 
@@ -47,7 +45,7 @@ function MoreOptions() {
  * @category components
  * @since 0.0.1
  */
-export function Screen() {
+export function AccountScreen() {
   return (
     <AccessPanel>
       <section id="invitation-proof" hidden>

@@ -1,3 +1,9 @@
+/**
+ * Pairing, rotation and scope enforcement for delegated clients.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { and, desc, eq, gt, isNotNull, isNull, lt } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -5,13 +11,25 @@ import { randomBytes, randomUUID } from "node:crypto"
 import { audit, type Call, denied, digest, secret } from "../Contract.ts"
 import { devices } from "./Schema.ts"
 
-const Pair = Schema.Struct({
+const binding = {
   label: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(80)),
-  kind: Schema.Literals(["device", "service", "agent"]),
-  app: Schema.NonEmptyString,
-  actions: Schema.Array(Schema.Literals(["create", "read"])).check(Schema.isBetweenLength(1, 2)),
-  resource: Schema.optionalKey(Schema.String.check(Schema.isUUID()))
-})
+  app: Schema.NonEmptyString
+}
+
+const Pair = Schema.Union([
+  Schema.Struct({
+    ...binding,
+    kind: Schema.Literals(["device", "service", "agent"]),
+    actions: Schema.Array(Schema.Literals(["create", "read"])).check(Schema.isBetweenLength(1, 2)),
+    resource: Schema.optionalKey(Schema.String.check(Schema.isUUID()))
+  }),
+  Schema.Struct({
+    ...binding,
+    kind: Schema.Literal("worker"),
+    actions: Schema.Tuple([Schema.Literal("execute")]),
+    resource: Schema.optionalKey(Schema.Never)
+  })
+])
 
 const Code = Schema.Struct({ code: Schema.String.check(Schema.isPattern(/^[A-F0-9]{4}(-[A-F0-9]{4}){3}$/)) })
 const Poll = Schema.Struct({ poll: Schema.NonEmptyString.check(Schema.isMaxLength(128)) })
@@ -81,7 +99,13 @@ const poll = Effect.fnUntraced(function*(call: Call, input: unknown) {
   return { status: "approved", id: request.id, token, expires }
 })
 
-/** @stability unstable */
+/**
+ * Handles pairing, token rotation and revocation for clients acting under delegated authority.
+ *
+ * @stability unstable
+ * @category running
+ * @since 0.0.1
+ */
 export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, input: unknown) {
   if (op === "pair") return yield* pair(call, input)
   if (op === "poll") return yield* poll(call, input)
@@ -143,7 +167,14 @@ export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, 
   return row
 })
 
-/** @stability unstable */
+/**
+ * Checks the owner or an active device's app, action and resource scope. Returns the principal for the
+ * operation.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.1
+ */
 export const authorize = Effect.fn("Access.authorize")(function*(
   call: Call,
   token: string | undefined,

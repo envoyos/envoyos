@@ -36,6 +36,9 @@
     },
     {
       "path": "core/search"
+    },
+    {
+      "path": "core/workflows"
     }
   ],
   "include": [

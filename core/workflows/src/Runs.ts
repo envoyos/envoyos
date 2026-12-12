@@ -1,0 +1,239 @@
+/**
+ * Durable submissions and operator controls.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { digest } from "@envoyos/identity/Contract"
+import { imageInput, reportInput } from "@envoyos/protocol/Workflows"
+import { and, asc, count, desc, eq, notInArray, sql } from "drizzle-orm"
+import { Clock, Effect, Schema } from "effect"
+
+import { authorize, bindingRevision, guestGrant } from "./Authority.ts"
+import { conflict, definition, denied, invalid, JobError, validate } from "./Jobs.ts"
+import { attempts as attemptRows, history, runs } from "./Schema.ts"
+import { locked, terminal, transition } from "./Transitions.ts"
+
+/**
+ * An app and principal scoped command with a caller-supplied replay key.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface Submission {
+  readonly app: string
+  readonly job: string
+  readonly input: unknown
+  readonly owner: string
+  readonly key: string
+  readonly guest?: boolean
+  readonly priority?: number
+}
+
+const report = Schema.is(reportInput)
+const image = Schema.is(imageInput)
+
+const accept = Effect.fnUntraced(function*(tx: Transaction, request: Submission, namespace: string, parent?: string) {
+  const { app, job, owner: principal } = request
+  const item = definition(job)
+  if (!item || !/^[A-Za-z0-9._:-]{1,160}$/.test(request.key)) return yield* invalid
+  const input = yield* validate(app, job, request.input)
+  const priority = request.priority ?? item.priority
+  if (!Number.isInteger(priority) || priority < 0 || priority > 4) return yield* invalid
+  if (request.guest && (job !== "demo.echo" || priority > 2)) return yield* denied
+  const key = digest(namespace + request.key)
+  const hash = digest(JSON.stringify([input, priority, parent]))
+  const grant = request.guest ? yield* guestGrant(tx, app, principal) : null
+  const binding = report(input) ? input.bindingId ?? null : null
+  const target = report(input) ? input.resourceId : image(input) ? input.objectId : null
+  const scope = {
+    app,
+    job,
+    principal,
+    grant,
+    binding,
+    target,
+    environment: grant ? "demo" : "private",
+    bindingRevision: binding ? yield* bindingRevision(tx, app, principal, binding) : null
+  }
+  yield* authorize(tx, scope)
+
+  // Serialize admission per app so simultaneous submissions cannot exceed the budget.
+  yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"jobs:" + app},0))`)
+  const [existing] = yield* tx.select().from(runs).where(
+    and(eq(runs.app, app), eq(runs.principal, principal), eq(runs.job, job), eq(runs.key, key))
+  )
+  if (existing) {
+    if (existing.digest !== hash || existing.grant !== grant) return yield* conflict
+    return existing
+  }
+  const [active] = yield* tx.select({ n: count() }).from(runs).where(
+    and(eq(runs.app, app), notInArray(runs.status, terminal), grant ? eq(runs.principal, principal) : undefined)
+  )
+  if (active.n >= (grant ? 10 : 1000)) return yield* new JobError({ reason: "Busy" })
+
+  const now = yield* Clock.currentTimeMillis
+  const [row] = yield* tx.insert(runs).values({
+    ...scope,
+    key,
+    digest: hash,
+    input,
+    priority,
+    version: item.version,
+    parent: parent ?? null,
+    status: job === "image.checksum" ? "waiting_capacity" : "queued",
+    created: now,
+    updated: now,
+    due: now,
+    deadline: now + item.timeout
+  }).returning()
+  yield* tx.insert(history).values({
+    run: row.id,
+    sequence: 0,
+    at: now,
+    state: row.status,
+    actor: principal,
+    detail: "accepted",
+    progress: 0
+  })
+  return row
+})
+
+/**
+ * Commits a validated run and returns the original row for an identical replay.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const submit = Effect.fn("Runs.submit")(function*(request: Submission) {
+  const db = yield* Database
+  return yield* db.transaction((tx) => accept(tx, request, "direct:"))
+})
+
+/**
+ * Records a run in the transaction that advances its schedule.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const submitScheduled = Effect.fnUntraced(function*(tx: Transaction, request: Submission) {
+  return (yield* accept(tx, request, "scheduled:")).id
+})
+
+/**
+ * Returns the latest 100 runs in the requested scope.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fnUntraced(function*(app?: string, principal?: string) {
+  const db = yield* Database
+  return yield* db.select().from(runs).where(
+    and(app ? eq(runs.app, app) : undefined, principal ? eq(runs.principal, principal) : undefined)
+  ).orderBy(desc(runs.created), runs.id).limit(100)
+})
+
+/**
+ * Reads one run without loading its attempts or history.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const get = Effect.fnUntraced(function*(id: string, app?: string, principal?: string) {
+  const db = yield* Database
+  const [row] = yield* db.select().from(runs).where(
+    and(eq(runs.id, id), app ? eq(runs.app, app) : undefined, principal ? eq(runs.principal, principal) : undefined)
+  )
+  if (!row) return yield* new JobError({ reason: "Missing" })
+  return row
+})
+
+/**
+ * Returns execution attempts in generation order.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const attempts = Effect.fnUntraced(function*(id: string) {
+  const db = yield* Database
+  return yield* db.select().from(attemptRows).where(eq(attemptRows.run, id)).orderBy(asc(attemptRows.generation))
+})
+
+/**
+ * Returns retained progress in commit order.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const progress = Effect.fnUntraced(function*(id: string) {
+  const db = yield* Database
+  return yield* db.select().from(history).where(eq(history.run, id)).orderBy(asc(history.sequence))
+})
+
+/**
+ * Loads a run with its attempts and retained progress for operator inspection.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const inspect = Effect.fnUntraced(function*(id: string) {
+  return { run: yield* get(id), attempts: yield* attempts(id), progress: yield* progress(id) }
+})
+
+/**
+ * Stops waiting work immediately or requests confirmation from the active worker.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const cancel = Effect.fn("Runs.cancel")(function*(id: string, actor: string) {
+  const db = yield* Database
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const run = yield* locked(tx, id)
+    if (terminal.includes(run.status) || run.status === "cancelling") return run
+    if (run.status === "reconciling") return yield* conflict
+    return yield* transition(tx, run, actor, "cancel requested", {
+      status: run.status === "running" ? "cancelling" : "cancelled"
+    })
+  }))
+})
+
+/**
+ * Creates a linked run after a terminal failure and rechecks the original authority.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const retry = Effect.fn("Runs.retry")(function*(id: string, key: string) {
+  const db = yield* Database
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const run = yield* locked(tx, id)
+    if (!["failed", "cancelled", "timed_out"].includes(run.status)) return yield* conflict
+    yield* authorize(tx, run)
+    return yield* accept(
+      tx,
+      {
+        app: run.app,
+        job: run.job,
+        owner: run.principal,
+        input: run.input,
+        key,
+        guest: !!run.grant,
+        priority: run.priority
+      },
+      "retry:" + id + ":",
+      id
+    )
+  }))
+})

@@ -305,12 +305,30 @@ importers:
       '@envoyos/storage':
         specifier: workspace:*
         version: link:../../core/storage
+      '@envoyos/workflows':
+        specifier: workspace:*
+        version: link:../../core/workflows
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
+  apps/worker:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -446,6 +464,39 @@ importers:
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../identity
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
+  core/workflows:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@effect/sql-pg':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)
+      '@envoyos/database':
+        specifier: workspace:*
+        version: link:../database
+      '@envoyos/identity':
+        specifier: workspace:*
+        version: link:../identity
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@envoyos/settings':
+        specifier: workspace:*
+        version: link:../settings
+      '@envoyos/storage':
+        specifier: workspace:*
+        version: link:../storage
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

@@ -35,6 +35,9 @@
     },
     {
       "path": "../../core/search"
+    },
+    {
+      "path": "../../core/workflows"
     }
   ],
   "compilerOptions": {

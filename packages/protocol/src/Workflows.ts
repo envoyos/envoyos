@@ -1,0 +1,91 @@
+/**
+ * Browser-safe execution contracts shared by Drizzle, Scalar and the job registry.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Schema } from "effect"
+
+/**
+ * States visible while a durable run waits, executes or reaches a final outcome.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const runStatus = Schema.Literals([
+  "queued",
+  "dispatching",
+  "waiting_capacity",
+  "waiting_signal",
+  "waiting_approval",
+  "running",
+  "retrying",
+  "reconciling",
+  "cancelling",
+  "cancelled",
+  "completed",
+  "failed",
+  "timed_out"
+])
+
+/**
+ * Calendar, interval and one-time schedule definitions. Numeric times use milliseconds.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const scheduleRule = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("cron"),
+    expression: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
+    timezone: Schema.NonEmptyString.check(Schema.isMaxLength(128))
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("interval"),
+    everyMs: Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 31536000000 }))
+  }),
+  Schema.Struct({ kind: Schema.Literal("once"), at: Schema.Int.check(Schema.isGreaterThan(0)) })
+])
+
+const uuid = Schema.String.check(Schema.isUUID())
+
+/**
+ * Search model selection with the active model as fallback.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const repairInput = Schema.Struct({ model: Schema.optionalKey(Schema.Literals(["fixture-v1", "fixture-v2"])) })
+
+/**
+ * Report target and optional integration credential reference.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const reportInput = Schema.Struct({ resourceId: uuid, bindingId: Schema.optionalKey(uuid) })
+
+/**
+ * Reference to a stored image owned by the submitting application.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const imageInput = Schema.Struct({ objectId: uuid })
+
+/**
+ * Bounded demo text and an optional wait for an owner signal.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const echoInput = Schema.Struct({
+  message: Schema.String.check(Schema.isPattern(/^[A-Za-z ]{1,40}$/)),
+  wait: Schema.optionalKey(Schema.Boolean)
+})

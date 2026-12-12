@@ -1,0 +1,114 @@
+/**
+ * Authorization at submission, dispatch and resumption.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { Transaction } from "@envoyos/database/Database"
+import { guests, invitations } from "@envoyos/identity/access/Schema"
+import { owner } from "@envoyos/identity/passkeys/Schema"
+import { vault } from "@envoyos/identity/Schema"
+import { overrides, revisions } from "@envoyos/settings/Schema"
+import { lookup } from "@envoyos/storage/Objects"
+import { and, desc, eq, gt } from "drizzle-orm"
+import { Clock, Effect } from "effect"
+
+import { denied } from "./Jobs.ts"
+import type { Run } from "./Schema.ts"
+
+/**
+ * Finds the current confirmed invitation and optionally pins the original grant.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const guestGrant = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, grant?: string) {
+  const now = yield* Clock.currentTimeMillis
+  const [row] = yield* tx.select({ id: invitations.id }).from(invitations).innerJoin(
+    guests,
+    eq(guests.id, invitations.guestId)
+  )
+    .where(
+      and(
+        eq(invitations.app, app),
+        eq(guests.id, principal),
+        eq(guests.disabled, false),
+        eq(invitations.confirmed, true),
+        eq(invitations.revoked, false),
+        gt(invitations.expires, now),
+        grant ? eq(invitations.id, grant) : undefined
+      )
+    )
+    .orderBy(desc(invitations.expires), invitations.id).limit(1).for("share")
+  if (!row) return yield* denied
+  return row.id
+})
+
+/**
+ * Checks the selected app credential and returns its revision without loading secret material.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const bindingRevision = Effect.fnUntraced(
+  function*(tx: Transaction, app: string, principal: string, id: string) {
+    const [ref] = yield* tx.select({ value: overrides.value, revision: revisions.revision }).from(overrides)
+      .innerJoin(revisions, and(eq(revisions.owner, overrides.owner), eq(revisions.key, overrides.key)))
+      .where(
+        and(
+          eq(overrides.owner, principal),
+          eq(overrides.key, "integration.credential"),
+          eq(overrides.scope, "application"),
+          eq(overrides.target, app)
+        )
+      ).for("share")
+    if (ref?.value !== id) return yield* denied
+    const [credential] = yield* tx.select({ id: vault.id }).from(vault).where(
+      and(
+        eq(vault.id, id),
+        eq(vault.owner, principal),
+        eq(vault.service, app),
+        eq(vault.purpose, "integration"),
+        eq(vault.suspended, false)
+      )
+    ).for("share")
+    if (!credential) return yield* denied
+    return ref.revision
+  }
+)
+
+type Scope = Pick<Run, "app" | "job" | "principal" | "grant" | "binding" | "bindingRevision" | "target" | "environment">
+
+/**
+ * Rechecks the original submitter, environment, binding and resource inside the transaction.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const authorize = Effect.fnUntraced(function*(tx: Transaction, run: Scope) {
+  if (run.environment === "demo") {
+    if (!run.grant || run.job !== "demo.echo") return yield* denied
+    yield* guestGrant(tx, run.app, run.principal, run.grant)
+    return
+  }
+  if (run.principal === "system") {
+    if (run.job !== "search.repair" || run.app !== "system") return yield* denied
+    return
+  }
+
+  const [actor] = yield* tx.select({ id: owner.id }).from(owner).where(eq(owner.id, run.principal)).for("share")
+  if (!actor) return yield* denied
+  if (run.binding && (yield* bindingRevision(tx, run.app, run.principal, run.binding)) !== run.bindingRevision) {
+    return yield* denied
+  }
+
+  if (run.job === "image.checksum") {
+    if (!run.target) return yield* denied
+    const now = yield* Clock.currentTimeMillis
+    const file = yield* lookup(tx, { owner: run.principal, app: run.app }, run.target, now)
+    if (!file?.mediaType.startsWith("image/")) return yield* denied
+  }
+})

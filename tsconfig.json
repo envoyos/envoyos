@@ -45,6 +45,12 @@
     },
     {
       "path": "core/search"
+    },
+    {
+      "path": "core/workflows"
+    },
+    {
+      "path": "apps/worker"
     }
   ]
 }

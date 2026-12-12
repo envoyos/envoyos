@@ -1,0 +1,172 @@
+/**
+ * Approval decisions and external signals bound to exact run inputs.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { digest } from "@envoyos/identity/Contract"
+import { and, desc, eq, isNull } from "drizzle-orm"
+import { Clock, Effect } from "effect"
+
+import { authorize } from "./Authority.ts"
+import { conflict, denied, JobError } from "./Jobs.ts"
+import { approvals, type Run, runs } from "./Schema.ts"
+import { locked, transition } from "./Transitions.ts"
+
+const action = (row: Run) =>
+  digest(
+    JSON.stringify([
+      row.id,
+      row.app,
+      row.job,
+      row.version,
+      row.digest,
+      row.principal,
+      row.environment,
+      row.binding,
+      row.bindingRevision,
+      row.target,
+      row.grant,
+      "publish"
+    ])
+  )
+
+/**
+ * Records an expiring action digest for the owner of the locked run.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const request = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
+  const now = yield* Clock.currentTimeMillis
+  yield* tx.insert(approvals).values({
+    run: row.id,
+    generation: row.generation,
+    digest: action(row),
+    approver: row.principal,
+    expires: Math.min(now + 900000, row.deadline)
+  })
+})
+
+/**
+ * Checks whether the current action still has an unexpired matching approval.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const approved = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
+  const [decision] = yield* tx.select().from(approvals).where(
+    and(
+      eq(approvals.run, row.id),
+      eq(approvals.approver, row.principal),
+      eq(approvals.digest, action(row)),
+      eq(approvals.decision, "approve")
+    )
+  ).orderBy(desc(approvals.generation)).limit(1)
+  return decision !== undefined && decision.expires > (yield* Clock.currentTimeMillis)
+})
+
+/**
+ * Lists open decisions or retrieves one decision belonging to the approver.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fnUntraced(function*(actor: string, id?: string) {
+  const db = yield* Database
+  return yield* db.select({
+    id: approvals.id,
+    run: approvals.run,
+    app: runs.app,
+    job: runs.job,
+    target: runs.target,
+    binding: runs.binding,
+    digest: approvals.digest,
+    expires: approvals.expires,
+    decision: approvals.decision
+  })
+    .from(approvals).innerJoin(runs, eq(runs.id, approvals.run)).where(
+      and(
+        eq(approvals.approver, actor),
+        id ? eq(approvals.id, id) : and(isNull(approvals.decision), eq(runs.status, "waiting_approval"))
+      )
+    ).orderBy(approvals.expires).limit(100)
+})
+
+/**
+ * Applies one decision under a row lock and accepts identical replays.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const decide = Effect.fn("Approvals.decide")(
+  function*(id: string, actor: string, proof: string, decision: "approve" | "reject") {
+    const db = yield* Database
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const [ref] = yield* tx.select({ run: approvals.run }).from(approvals).where(eq(approvals.id, id))
+      if (!ref) return yield* denied
+      const row = yield* locked(tx, ref.run)
+      const [pending] = yield* tx.select().from(approvals).where(eq(approvals.id, id)).for("update")
+      if (!pending || pending.approver !== actor || proof !== pending.digest || action(row) !== proof) {
+        return yield* denied
+      }
+      if (pending.decision === decision) return row
+      if (pending.decision || row.status !== "waiting_approval" || pending.generation !== row.generation) {
+        return yield* conflict
+      }
+      const now = yield* Clock.currentTimeMillis
+      if (pending.expires <= now) return yield* new JobError({ reason: "Expired" })
+      if (decision === "approve") yield* authorize(tx, row)
+      yield* tx.update(approvals).set({ decision, decided: now }).where(eq(approvals.id, id))
+      return yield* transition(
+        tx,
+        row,
+        actor,
+        decision,
+        decision === "approve" ?
+          { status: "queued", generation: row.generation + 1, dispatched: null, due: now } :
+          { status: "cancelled", failure: "Rejected" }
+      )
+    }))
+  }
+)
+
+/**
+ * Resumes the expected generation after a signal or explicit outcome reconciliation.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const signal = Effect.fn("Runs.signal")(
+  function*(id: string, actor: string, generation: number, kind: "continue" | "confirmed" | "absent") {
+    const db = yield* Database
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const row = yield* locked(tx, id)
+      if (row.generation !== generation) return yield* conflict
+      if (kind === "continue" ? row.status !== "waiting_signal" : row.status !== "reconciling") return yield* conflict
+      yield* authorize(tx, row)
+      if (kind === "confirmed") {
+        return yield* transition(tx, row, actor, kind, {
+          status: "completed",
+          progress: 100,
+          output: { confirmed: true }
+        })
+      }
+      const now = yield* Clock.currentTimeMillis
+      if (now >= row.deadline) return yield* transition(tx, row, actor, kind, { status: "timed_out" })
+
+      return yield* transition(tx, row, actor, kind, {
+        status: "queued",
+        generation: generation + 1,
+        dispatched: null,
+        due: now
+      })
+    }))
+  }
+)

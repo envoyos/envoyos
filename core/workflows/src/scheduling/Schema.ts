@@ -1,0 +1,53 @@
+/**
+ * Persisted recurrence definitions and execution claims.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { bigint, boolean, index, integer, jsonb, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+
+import { workflowSchema } from "../Schema.ts"
+import type { Rule } from "./Recurrence.ts"
+
+/**
+ * Revisioned rules and their next due instants in milliseconds.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const schedules = workflowSchema.table("schedules", {
+  id: uuid().primaryKey(),
+  owner: text().notNull(),
+  app: text().notNull(),
+  job: text().notNull(),
+  input: jsonb().notNull(),
+  rule: jsonb().$type<Rule>().notNull(),
+  misfire: text({ enum: ["skip", "catch_up_once", "catch_up_all"] }).notNull(),
+  catchUpLimit: integer("catch_up_limit").notNull(),
+  allowOverlap: boolean("allow_overlap").notNull(),
+  nextAt: bigint("next_at", { mode: "number" }),
+  paused: boolean().notNull().default(false),
+  deleted: boolean().notNull().default(false),
+  revision: integer().notNull().default(1)
+}, (row) => [index("schedules_due").on(row.paused, row.deleted, row.nextAt)])
+
+/**
+ * Unique manual or scheduled occurrences linked to durable runs.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const occurrences = workflowSchema.table("occurrences", {
+  schedule: uuid().notNull().references(() => schedules.id),
+  key: text().notNull(),
+  revision: integer().notNull(),
+  scheduledAt: bigint("scheduled_at", { mode: "number" }),
+  submittedAt: bigint("submitted_at", { mode: "number" }).notNull(),
+  run: uuid().notNull()
+}, (row) => [
+  primaryKey({ columns: [row.schedule, row.key] }),
+  uniqueIndex("occurrence_instant").on(row.schedule, row.scheduledAt),
+  index("occurrence_history").on(row.schedule, row.submittedAt)
+])

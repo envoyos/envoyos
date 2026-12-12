@@ -46,7 +46,7 @@ export default function TypographyPage() {
   return (
     <>
       <Section title="Scale">
-        <Preview stage="plain" className="items-stretch justify-start">
+        <Preview className="items-stretch justify-start">
           <div className="flex w-full min-w-0 flex-col gap-5">
             <TypographyH1>Build interfaces without guessing</TypographyH1>
             <TypographyH2>What shipped this week</TypographyH2>
@@ -68,7 +68,7 @@ export default function TypographyPage() {
       </Section>
 
       <Section title="Quotes and lists">
-        <Preview stage="plain" className="items-stretch justify-start">
+        <Preview className="items-stretch justify-start">
           <div className="flex w-full min-w-0 flex-col gap-5">
             <TypographyBlockquote>
               “Make it work, make it right, make it fast.”
@@ -88,7 +88,7 @@ export default function TypographyPage() {
       </Section>
 
       <Section title="Prose">
-        <Preview stage="plain" className="items-stretch justify-start">
+        <Preview className="items-stretch justify-start">
           <Prose>
             <h2>Weekly summary</h2>
             <p>

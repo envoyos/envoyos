@@ -288,7 +288,6 @@ export default function MotionPage() {
         lead="The title crossfades on its own while the pages scale past each other and the height follows."
       >
         <Preview
-          stage="tinted"
           height="lg"
           code={`<AnimatePresence initial={false}>
   <motion.p key={title} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.17 }}>
@@ -307,7 +306,7 @@ export default function MotionPage() {
       </Section>
 
       <Section title="Springs" lead="For things you drag or interrupt. Press a lane, then press again mid-flight.">
-        <Preview stage="tinted" height="sm">
+        <Preview height="sm">
           <div className="flex w-full flex-col gap-1">
             {SPRINGS.map((lane) => <SpringLane key={lane.name} {...lane} />)}
           </div>
@@ -315,7 +314,7 @@ export default function MotionPage() {
       </Section>
 
       <Section title="Pop" lead="Overshoot for arrivals worth noticing.">
-        <Preview stage="tinted">
+        <Preview>
           <Replay>
             {POP_TRANSITIONS.map((transition, index) => (
               <motion.span

@@ -268,7 +268,6 @@ export default function ItemPage() {
 
       <Section title="Group">
         <Preview
-          stage="white"
           code={`<ItemGroup>\n  <Item interactive title={<ItemLink href="/team/shadcn">shadcn</ItemLink>} actions={<DropdownMenu>…</DropdownMenu>} />\n</ItemGroup>`}
         >
           <Team />
@@ -276,7 +275,7 @@ export default function ItemPage() {
       </Section>
 
       <Section title="One item">
-        <Preview stage="white" code={`<ItemGroup><Item … /></ItemGroup>`}>
+        <Preview code={`<ItemGroup><Item … /></ItemGroup>`}>
           <ItemGroup className="w-full max-w-[440px]">
             <Item media={WEBSITE} title="Website" description="The only project here" actions={ACTIVE} />
           </ItemGroup>

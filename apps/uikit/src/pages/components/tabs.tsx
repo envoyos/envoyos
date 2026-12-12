@@ -127,7 +127,6 @@ export default function TabsPage() {
       <Section title="Underline">
         <Preview
           height="lg"
-          stage="white"
           code={`<Tabs defaultValue="projects">
   <TabsList aria-label="Workspace">
     <TabsTab value="projects">Projects</TabsTab>

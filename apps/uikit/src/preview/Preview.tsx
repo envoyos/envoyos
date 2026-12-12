@@ -12,7 +12,7 @@ import type { DocPage } from "../registry.ts"
 export default function Preview({ page }: { page: DocPage }) {
   return (
     <MotionConfig reducedMotion="user">
-      <main className="mx-auto grid max-w-4xl gap-8 px-4 py-8">
+      <main className="mx-auto grid max-w-[960px] grid-cols-1 gap-8 bg-bg px-4 py-8 sm:px-8">
         <header className="flex flex-wrap items-center gap-3 border-b border-hairline pb-4">
           <h1 className="mr-auto text-lg font-medium">{page.meta.title}</h1>
           <ThemeSwitch className="w-28" />

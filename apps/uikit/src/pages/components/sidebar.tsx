@@ -97,7 +97,6 @@ export default function SidebarPage() {
     <>
       <Section title="Sidebar">
         <Preview
-          stage="plain"
           className="p-0! sm:p-0!"
           code={`<SidebarProvider>
   <Sidebar>
@@ -133,7 +132,7 @@ export default function SidebarPage() {
       </Section>
 
       <Section title="Icon rail">
-        <Preview stage="plain" className="p-0! sm:p-0!">
+        <Preview className="p-0! sm:p-0!">
           <Frame>
             <SidebarProvider contained defaultOpen={false} storageKey={null} shortcut={false}>
               <DemoSidebar />
@@ -143,7 +142,7 @@ export default function SidebarPage() {
       </Section>
 
       <Section title="Loading">
-        <Preview stage="plain" className="p-0! sm:p-0!">
+        <Preview className="p-0! sm:p-0!">
           <Frame>
             <SidebarProvider contained storageKey={null} shortcut={false}>
               <DemoSidebar loading />

@@ -1,120 +1,120 @@
 /**
- * Catalog index with live foundation samples and grouped links to every example.
- *
+ * UI kit overview and component index.
  * @stability unstable
  * @since 0.0.1
  */
-import {
-  ArrowUpRightIcon,
-  AudioLinesIcon,
-  ChartSplineIcon,
-  CommandIcon,
-  MoveHorizontalIcon,
-  OrbitIcon
-} from "@envoyos/ui/icons"
-import { motion } from "motion/react"
+import { Link } from "@tanstack/react-router"
 
-import { FADE_UP, staggered } from "../docs/motion.ts"
+import { buttonVariants } from "@envoyos/ui/button"
+import { ImageIcon, LayersIcon, PaletteIcon } from "@envoyos/ui/icons"
+import { cn } from "@envoyos/ui/lib/cn"
+import { BrandMark } from "@envoyos/ui/logo"
+
 import { PageLink } from "../docs/page-link.tsx"
 import { groupsOf, PAGES } from "../registry.ts"
-import { Mark } from "./logo.tsx"
 
-const foundations = PAGES.filter(({ section }) => section === "brand" || section === "foundations")
+const foundations = PAGES.filter(({ section }) => section !== "components")
 
-function Sample({ slug }: { readonly slug: string }) {
-  switch (slug) {
-    case "logo":
-      return <Mark size={23} />
-    case "colors":
-      return (
-        <span className="flex -space-x-2">
-          <span className="size-4 rounded-full bg-accent-400" />
-          <span className="size-4 rounded-full bg-accent" />
-          <span className="size-4 rounded-full bg-accent-700" />
-        </span>
-      )
-    case "typography":
-      return <span className="font-display text-xl font-medium tracking-tight">Aa</span>
-    case "radius":
-      return <span className="size-5 rounded-tr-xl border-t-2 border-r-2 border-current" />
-    case "spacing":
-      return <MoveHorizontalIcon size={23} />
-    case "icons":
-      return <CommandIcon size={19} />
-    case "motion":
-      return <OrbitIcon size={21} />
-    case "easing":
-      return <ChartSplineIcon size={22} />
-    case "haptics":
-      return <AudioLinesIcon size={22} />
-  }
+function Samples() {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative mb-4 flex h-28 w-full max-w-[340px] justify-center overflow-hidden text-start [mask-image:linear-gradient(black_45%,transparent)]"
+    >
+      {[
+        { title: "Colors", Icon: PaletteIcon, position: "-rotate-6 -translate-x-[72%] translate-y-4" },
+        { title: "Layers", Icon: LayersIcon, position: "z-10 translate-y-1" },
+        { title: "Icons", Icon: ImageIcon, position: "z-20 rotate-6 translate-x-[72%] translate-y-4" }
+      ].map(({ title, Icon, position }) => (
+        <div
+          key={title}
+          className={cn(
+            "absolute flex h-28 w-[36%] flex-col gap-2 rounded-md border border-hairline bg-bg p-3 text-xs font-medium shadow-raised",
+            position
+          )}
+        >
+          <Icon size={14} className="text-icon" />
+          {title}
+          <div className="h-1 rounded-full bg-border" />
+          <div className="h-1 w-2/3 rounded-full bg-border" />
+          <div className="h-1 w-4/5 rounded-full bg-border" />
+        </div>
+      ))}
+    </div>
+  )
 }
 
 /**
- * Resolves the catalog from registered page metadata in sidebar order.
- *
- * @stability unstable
+ * Overview links stay in the catalog so switching examples preserves the active theme.
  * @category navigation
+ * @stability unstable
  * @since 0.0.1
  */
 export function Home() {
   return (
-    <div className="mx-auto w-full max-w-[920px] px-4 pt-8 pb-20 sm:px-8 lg:pt-10">
-      <motion.header {...FADE_UP} className="flex items-center gap-3">
-        <h1 className="font-display text-[27px] font-[590] tracking-[-0.02em] text-fg">envoyos UI</h1>
-        <span className="rounded-sm bg-pill px-2 py-1 font-mono text-xs text-fg-muted">0.0.1</span>
-      </motion.header>
-
-      <section className="mt-10">
-        <h2 className="mb-4 text-sm font-medium text-fg-muted">Brand and foundations</h2>
-        <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {foundations.map((page, index) => (
-            <motion.li key={page.slug} {...staggered(index)}>
-              <PageLink
-                page={page}
-                className="group flex h-full items-center gap-2.5 rounded-lg bg-bg p-3 text-[13px] font-medium border border-hairline transition-[background-color,box-shadow] hover:bg-bg-2 hover:shadow-raised focus-ring sm:gap-3 sm:p-3 dark:bg-panel dark:hover:bg-field"
-              >
-                <span
-                  aria-hidden="true"
-                  className="grid size-8 shrink-0 place-items-center text-fg-muted transition-colors group-hover:text-fg sm:size-10"
-                >
-                  <Sample slug={page.slug} />
-                </span>
-                <span className="min-w-0 text-pretty">{page.meta.title}</span>
-                <ArrowUpRightIcon
-                  aria-hidden="true"
-                  className="ms-auto hidden size-3.5 shrink-0 text-icon opacity-0 transition-opacity group-hover:opacity-100 sm:block"
-                />
-              </PageLink>
-            </motion.li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="mt-12">
-        <h2 className="mb-6 border-b border-hairline pb-3 text-lg font-medium tracking-tight">
-          Components
-        </h2>
-        <div className="columns-2 gap-5 sm:columns-3 sm:gap-8">
-          {groupsOf("components").map(({ group, pages }) => (
-            <div key={group} className="break-inside-avoid pb-7">
-              <h3 className="mb-2 text-[13px] font-medium text-fg-subtle">{group}</h3>
-              <ul>
-                {pages.map((page) => (
-                  <li key={page.slug}>
-                    <PageLink
-                      page={page}
-                      className="-mx-2 flex min-h-8 items-center rounded-sm px-2 text-sm text-fg transition-colors hover:bg-hover focus-ring pointer-coarse:min-h-11"
-                    >
-                      {page.meta.title}
-                    </PageLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+    <div className="w-full px-4 pb-16 sm:px-8">
+      <nav aria-label="Overview sections" className="flex gap-2 py-3">
+        <a href="#overview" className={buttonVariants({ variant: "secondary" })}>Overview</a>
+        <a href="#foundations" className={buttonVariants({ variant: "secondary" })}>Foundations</a>
+        <a href="#components" className={buttonVariants({ variant: "secondary" })}>Components</a>
+      </nav>
+      <header id="overview" className="scroll-mt-24 px-2 py-6 sm:px-6">
+        <span className="mb-5 grid size-6 place-items-center rounded-md bg-accent-solid text-white">
+          <BrandMark size={18} />
+        </span>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">envoyos UI</h1>
+        <p className="mt-1 text-[13px] text-fg-subtle">Version 0.0.1</p>
+      </header>
+      <section className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-dashed border-border px-3 py-8 text-center">
+        <Samples />
+        <h2 className="text-[13px] font-medium">Icons and illustrations</h2>
+        <p className="mt-0.5 text-[13px] text-fg-subtle">Preview empty states and compare icon sizes.</p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          <Link
+            to="/$section/$slug"
+            params={{ section: "foundations", slug: "illustrations" }}
+            className={buttonVariants({})}
+          >
+            <ImageIcon />Illustrations
+          </Link>
+          <Link
+            to="/$section/$slug"
+            params={{ section: "foundations", slug: "icons" }}
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            Icons
+          </Link>
         </div>
       </section>
+      <div className="px-2 sm:px-6">
+        {[
+          { title: "Foundations", groups: [{ group: "Brand and foundations", pages: foundations }] },
+          { title: "Components", groups: groupsOf("components") }
+        ].map(({ title, groups }) => (
+          <section key={title} id={title.toLowerCase()} className="mt-10 scroll-mt-16">
+            <h2 className="mb-4 border-b border-divider pb-3 text-[15px] font-medium">{title}</h2>
+            <div className="columns-2 gap-5 sm:columns-3 sm:gap-8">
+              {groups.map(({ group, pages }) => (
+                <div key={group} className={cn(title === "Components" && "break-inside-avoid pb-7")}>
+                  {title === "Components" && <h3 className="mb-2 text-xs font-medium text-fg-subtle">{group}</h3>}
+                  <ul>
+                    {pages.map((page) => (
+                      <li key={page.slug} className="break-inside-avoid">
+                        <PageLink
+                          page={page}
+                          className="-mx-2 flex min-h-7 items-center rounded-md px-2 text-[13px] text-fg transition-colors hover:bg-hover hover:duration-0 focus-ring pointer-coarse:min-h-11"
+                        >
+                          {page.meta.title}
+                        </PageLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </div>
   )
 }

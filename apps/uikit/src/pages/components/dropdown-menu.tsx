@@ -443,7 +443,7 @@ export default function DropdownMenuPage() {
       </Section>
 
       <Section title="Dark tone">
-        <Preview code={`<DropdownMenuContent tone="dark">…</DropdownMenuContent>`} stage="dots">
+        <Preview code={`<DropdownMenuContent tone="dark">…</DropdownMenuContent>`}>
           <ProjectActions tone="dark" />
         </Preview>
       </Section>

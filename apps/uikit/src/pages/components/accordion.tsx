@@ -165,7 +165,6 @@ export default function AccordionPage() {
 
       <Section title="Grouped">
         <Preview
-          stage="white"
           height="xl"
           code={`<Accordion variant="grouped" multiple>\n  <AccordionItem value="notifications">\n    <AccordionTrigger>Notifications</AccordionTrigger>\n    <AccordionPanel><Switch checked={mentions} onCheckedChange={setMentions} /></AccordionPanel>\n  </AccordionItem>\n</Accordion>`}
         >

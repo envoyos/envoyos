@@ -1,5 +1,5 @@
 import * as glyphs from "@envoyos/ui/icons"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { CodeBlock, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
@@ -17,13 +17,17 @@ const icons = Object.entries(glyphs).filter((entry): entry is [string, glyphs.Sy
 
 export default function IconsPage() {
   const [query, setQuery] = useState("")
+  const sample = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState("Search")
   const [name, Icon] = icons.find(([key]) => key === selected) ?? icons[0]!
   const matches = icons.filter(([key]) => key.toLowerCase().includes(query.toLowerCase()))
 
   return (
     <>
-      <div className="flex items-center justify-center gap-10 rounded-xl border border-hairline bg-bg-2 py-8">
+      <div
+        ref={sample}
+        className="scroll-mt-20 flex items-center justify-center gap-10 rounded-xl border border-hairline bg-bg py-8"
+      >
         {[16, 20, 24, 32].map((size) => (
           <div key={size} className="grid justify-items-center gap-3">
             <span className="grid h-8 place-items-center">
@@ -50,9 +54,12 @@ export default function IconsPage() {
               type="button"
               className="grid min-w-0 justify-items-center gap-3 rounded-md px-1 py-4 hover:bg-hover aria-pressed:bg-field focus-ring"
               aria-pressed={key === name}
-              onClick={() => setSelected(key)}
+              onClick={() => {
+                setSelected(key)
+                sample.current?.scrollIntoView({ block: "nearest" })
+              }}
             >
-              <Glyph />
+              <Glyph size={16} />
               <span className="max-w-full truncate text-xs text-fg-muted">{key.replace(/Icon$/, "")}</span>
             </button>
           ))}

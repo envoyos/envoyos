@@ -70,7 +70,14 @@ function Projects() {
   )
 
   if (projects.length === 0) {
-    return <Empty title="No projects yet" actions={actions} className="max-w-[440px] rounded-2xl bg-bg shadow-card" />
+    return (
+      <Empty
+        illustration="Projects"
+        title="Projects"
+        description="Group related tasks and documents in a project."
+        actions={actions}
+      />
+    )
   }
   return (
     <div className="flex w-full max-w-[440px] flex-col gap-3">
@@ -206,6 +213,11 @@ function SearchFiles() {
 const PROPS = [
   { name: "title", type: "ReactNode", description: "What's missing, in a few words." },
   { name: "description", type: "ReactNode", description: "Only if the fix isn't obvious." },
+  {
+    name: "illustration",
+    type: "IllustrationName",
+    description: "Use a drawing and left-aligned copy in a full-page state."
+  },
   { name: "icon", type: "ReactNode", description: "An icon in a soft circle, where it helps." },
   { name: "actions", type: "ReactNode", description: "The next step." }
 ] as const
@@ -216,7 +228,7 @@ export default function EmptyPage() {
       <Section title="With actions">
         <Preview
           height="xl"
-          code={`<Empty title="No projects yet" actions={<Button onClick={create}><PlusIcon /> New project</Button>} />`}
+          code={`<Empty illustration="Projects" title="Projects" description="Group related tasks and documents in a project." actions={<Button onClick={create}><PlusIcon /> New project</Button>} />`}
         >
           <Projects />
         </Preview>

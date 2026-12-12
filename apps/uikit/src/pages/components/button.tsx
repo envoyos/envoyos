@@ -201,7 +201,7 @@ export default function ButtonPage() {
       </Section>
 
       <Section title="On a card">
-        <Preview stage="plain" className="p-4 sm:p-6">
+        <Preview className="p-4 sm:p-6">
           <div className="flex w-full flex-wrap items-center justify-center gap-3 rounded-[14px] bg-bg-2 p-5 shadow-card">
             {VARIANTS.map((variant) => (
               <Button key={variant} variant={variant}>

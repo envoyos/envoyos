@@ -425,7 +425,6 @@ export default function TablePage() {
 
       <Section title="Data table">
         <Preview
-          stage="white"
           height="xl"
           code={`<Table containerClassName="max-h-80">\n  <TableHeader>\n    <TableRow>\n      <TableHead numeric sort={dir} onSort={toggle}>Projects</TableHead>\n    </TableRow>\n  </TableHeader>\n  <TableBody>\n    <TableRow data-selected>\n      <TableCell numeric>\n        <TableValue detail="18 open tasks">4</TableValue>\n      </TableCell>\n      <TableCell><DropdownMenu>…</DropdownMenu></TableCell>\n    </TableRow>\n  </TableBody>\n</Table>`}
         >

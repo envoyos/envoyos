@@ -40,15 +40,6 @@ export function Section({
   )
 }
 
-const STAGES = {
-  plain: "bg-bg",
-  beige: "bg-bg",
-  white: "bg-panel",
-  // The table header's tint: a demo that needs to stand off the page without a raised card colour.
-  tinted: "bg-bg-2/50",
-  dots: "bg-bg bg-[radial-gradient(circle,var(--color-border-strong)_1px,transparent_1px)] [background-size:16px_16px]"
-} as const
-
 const MIN_HEIGHTS = {
   sm: "min-h-28",
   md: "min-h-44",
@@ -63,13 +54,11 @@ const CLOSED = { rotate: 0 } as const
 export function Preview({
   children,
   code,
-  stage = "plain",
   height = "md",
   className
 }: {
   readonly children: ReactNode
   readonly code?: string
-  readonly stage?: keyof typeof STAGES
   readonly height?: keyof typeof MIN_HEIGHTS
   readonly className?: string
 }) {
@@ -80,7 +69,7 @@ export function Preview({
       <div
         className={cn(
           "relative flex flex-wrap items-center justify-center gap-3 px-4 py-7 sm:px-6 sm:py-8",
-          STAGES[stage],
+          "bg-bg",
           MIN_HEIGHTS[height],
           className
         )}
@@ -89,7 +78,7 @@ export function Preview({
       </div>
       {code ?
         (
-          <div className="border-t border-hairline bg-bg-2/50 dark:bg-bg">
+          <div className="border-t border-hairline bg-bg">
             <button
               type="button"
               onClick={toggle}

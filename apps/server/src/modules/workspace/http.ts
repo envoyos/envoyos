@@ -36,7 +36,14 @@ const failure = (error: unknown) => {
   return reject(503, "Unavailable")
 }
 
-const policy = Effect.fnUntraced(function*(apps: ReadonlyArray<string>, app: string) {
+/**
+ * Recheck the search flags and session before disclosing an authorized resource.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const searchPolicy = Effect.fnUntraced(function*(apps: ReadonlyArray<string>, app: string) {
   return yield* session(
     apps,
     app,
@@ -103,7 +110,7 @@ export const workspace = (apps: ReadonlyArray<string>, app: string) => {
     reset: ({ params, payload }) =>
       setting((call, device) => Settings.reset(call, app, device, params.key, payload), true),
     find: Effect.fnUntraced(function*({ payload, request }) {
-      const before = yield* policy(apps, app)
+      const before = yield* searchPolicy(apps, app)
       if (!before.enabled.length) return { items: [], count: 0 }
 
       const sources = providers(before.enabled).filter((p) =>
@@ -113,7 +120,7 @@ export const workspace = (apps: ReadonlyArray<string>, app: string) => {
         ...payload,
         semanticApps: before.semanticApps
       })
-      const after = yield* policy(apps, app)
+      const after = yield* searchPolicy(apps, app)
       if (JSON.stringify(before) !== JSON.stringify(after)) return yield* denied
 
       const proxy = app !== "system" && !request.headers.host.startsWith("api.")

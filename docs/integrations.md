@@ -1,5 +1,7 @@
 # Connected accounts
 
+Use a [workspace connection](intelligence.md#delegate-tools) to grant an app, agent or MCP client access to selected EnvoyOS operations.
+
 A **connection** holds one encrypted credential and the identity verified by its provider. A **binding** gives an app a named slot for one account, target and environment. Each **grant** permits one operation on that binding. Labels can repeat. Save the binding ID and revision with queued work.
 
 This follows [Executor's account model](https://executor.sh/docs/concepts/providers-and-accounts). Apps use server-defined operations. They cannot choose an arbitrary authenticated URL or read the credential.

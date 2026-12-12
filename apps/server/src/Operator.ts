@@ -5,6 +5,13 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import * as Library from "@envoyos/agents/library/Context"
+import * as Memory from "@envoyos/agents/library/Memory"
+import * as Agents from "@envoyos/agents/Runs"
+import * as Budgets from "@envoyos/ai/Budgets"
+import * as Compare from "@envoyos/ai/evaluations/Compare"
+import * as Models from "@envoyos/ai/Models"
+import * as Reports from "@envoyos/ai/Reports"
 import { uuid } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { catalogue, EventError } from "@envoyos/events/Events"
@@ -21,8 +28,10 @@ import * as Executions from "@envoyos/integrations/Executions"
 import * as Health from "@envoyos/integrations/Health"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Webhooks from "@envoyos/integrations/webhooks/Endpoints"
+import * as Mcp from "@envoyos/mcp/Clients"
 import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
+import * as AI from "@envoyos/protocol/AI"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { JobError, jobs } from "@envoyos/workflows/Jobs"
 import * as Machines from "@envoyos/workflows/Machines"
@@ -274,6 +283,51 @@ const syncs = Command.make("syncs").pipe(Command.withSubcommands([
   )
 ]))
 
+const ai = Command.make("ai").pipe(Command.withSubcommands([
+  Command.make("providers", {}, () => Console.log(JSON.stringify(AI.providers.literals))),
+  Command.make(
+    "models",
+    {},
+    () => withPrincipal((actor) => Models.list(actor).pipe(Effect.map((rows) => rows.map((row) => row.model))))
+  ),
+  Command.make("profiles", {}, () => withPrincipal(Models.list)),
+  Command.make("budgets", {}, () => withPrincipal(Budgets.list)),
+  Command.make("costs", {}, () => withPrincipal((actor) => Reports.costs(actor))),
+  Command.make("evaluations", {}, () => withPrincipal(Compare.history)),
+  Command.make("usage", {}, () => withPrincipal(Budgets.usage)),
+  Command.make("requests", {}, () => withPrincipal(Budgets.usage)),
+  Command.make("inspect", { id }, ({ id }) => withPrincipal((actor) => Reports.inspect(actor, id)))
+]))
+
+const agents = Command.make("agents").pipe(Command.withSubcommands([
+  Command.make("list", {}, () => withPrincipal((actor) => Agents.list(actor))),
+  Command.make("runs", {}, () => withPrincipal((actor) => Agents.history(actor))),
+  Command.make("inspect", { id }, ({ id }) => withPrincipal((actor) => Agents.inspect(actor, id))),
+  Command.make("cancel", { id }, ({ id }) => withPrincipal((actor) => Agents.cancel(actor, id))),
+  Command.make("stop", {}, () => withPrincipal((actor) => Agents.stop(actor, true))),
+  Command.make("resume", {}, () => withPrincipal((actor) => Agents.stop(actor, false)))
+]))
+
+const mcp = Command.make("mcp").pipe(Command.withSubcommands([
+  Command.make("clients", {}, () => asOwner(Mcp.list)),
+  Command.make("grants", {}, () => asOwner((owner) => Mcp.grants(owner))),
+  Command.make("tools", { id }, ({ id }) => asOwner((owner, apps) => Mcp.tools(owner, apps, id))),
+  Command.make("sessions", {}, () => asOwner(Mcp.sessions)),
+  Command.make("history", {}, () => asOwner(Mcp.history))
+]))
+
+const skills = Command.make("skills").pipe(Command.withSubcommands([
+  Command.make("list", {}, () => withPrincipal((actor) => Library.list(actor).pipe(Effect.map((rows) =>
+    rows.map(
+      ({ kind, name, revision, enabled }) => ({ kind, name, revision, enabled })
+    )
+  ))))
+]))
+
+const memory = Command.make("memory").pipe(Command.withSubcommands([
+  Command.make("list", {}, () => withPrincipal(Memory.inventory))
+]))
+
 Command.make("operator").pipe(
   Command.withSubcommands([
     Command.make("jobs").pipe(
@@ -289,7 +343,12 @@ Command.make("operator").pipe(
     bindings,
     webhooks,
     notifications,
-    syncs
+    syncs,
+    ai,
+    agents,
+    skills,
+    memory,
+    mcp
   ]),
   Command.run({ version: "0.0.1" }),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),

@@ -4,6 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { purge } from "@envoyos/agents/library/Memory"
+import { agents } from "@envoyos/agents/Runner"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { observeApplications } from "@envoyos/events/Applications"
 import { sweep } from "@envoyos/integrations/Executions"
@@ -42,12 +44,13 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
 
     if (config.role === "api") return platform(config)
 
-    if (config.role !== "worker") {
-      const apps = config.apps.map((app) => app.id)
+    const apps = config.apps.map((app) => app.id)
 
+    if (config.role !== "worker") {
       yield* installRepair()
       yield* observeApplications(apps)
 
+      yield* poll("Memory.expire", purge, 60)
       yield* poll("Integrations.sync", Sync.tick(apps))
       yield* poll("Integrations.recover", sweep, 60)
       yield* poll("Integrations.health", probe(apps), 60)
@@ -56,7 +59,7 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
       yield* Effect.forkScoped(pump(apps, yield* LiveUpdates))
     }
 
-    const execution = engine(config.role, operations)
+    const execution = engine(config.role, operations, agents(config.role, apps))
 
     return config.role === "all" ? platform(config).pipe(Layer.provide(execution)) : execution
   }))

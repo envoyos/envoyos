@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test"
+import { intelligenceJourney } from "./Intelligence.ts"
 
 import { observeSettings } from "./Live.ts"
 import { origins } from "./Origins.ts"
@@ -58,6 +59,8 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   const session = await (await request.get(system + "/session")).json()
   const admin = { origin: origins.api, "x-envoyos-csrf": session.csrf }
   await workflowJourney(page, guest, csrf, admin)
+
+  await intelligenceJourney(page, guest, headers, admin)
   const origin = { headers: { origin: origins.alpha } }
   expect((await guest.request.get(api + "/live?resource=settings", origin)).status()).toBe(401)
   expect((await request.get(api + "/live?resource=demo", origin)).status()).toBe(401)

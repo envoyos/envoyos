@@ -30,6 +30,8 @@ See [workflows](docs/workflows.md) to submit jobs, approve reports, schedule wor
 
 See [connected accounts](docs/integrations.md) for provider grants, [webhooks](docs/webhooks.md) and [notifications](docs/notifications.md).
 
+See [intelligence](docs/intelligence.md) for model profiles, budgets, retrieval, memory, agents and MCP.
+
 See [events and live updates](docs/events.md) to inspect deliveries, repair a subscriber or connect a static app.
 
 See [database operations](docs/database.md) for Drizzle generation, migration checks, service credentials and upgrade rehearsals.

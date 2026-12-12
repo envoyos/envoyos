@@ -9,12 +9,15 @@ import { Layer } from "effect"
 import { HttpApi, HttpApiBuilder, HttpApiMiddleware, HttpApiScalar, OpenApi } from "effect/http-api"
 
 import type { ServerConfig } from "../config/ServerConfig.ts"
+import { agentRoutes, applicationAgents } from "../modules/agents/Http.ts"
+import { applicationIntelligence, intelligenceRoutes } from "../modules/ai/Http.ts"
 import { eventRoutes } from "../modules/events/Http.ts"
 import { fixtureRoutes } from "../modules/fixtures/http.ts"
 import { reads } from "../modules/fixtures/Reads.ts"
 import { commands } from "../modules/identity/Commands.ts"
 import { applicationIntegrations, integrationRoutes } from "../modules/integrations/Http.ts"
 import { live } from "../modules/live/Http.ts"
+import { mcpRoutes } from "../modules/mcp/Http.ts"
 import { notifications, pushRegistration } from "../modules/notifications/Http.ts"
 import { library, transfers } from "../modules/storage/http.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
@@ -36,6 +39,11 @@ export const apiRoutes = (config: ServerConfig) => {
   const ids = apps.map((a) => a.id)
   const modules = [
     ...fixtureRoutes(apps, revision),
+    agentRoutes(ids),
+    ...ids.map((app) => applicationAgents(ids, app)),
+    intelligenceRoutes(ids),
+    ...ids.map((app) => applicationIntelligence(ids, app)),
+    mcpRoutes(config),
     management(ids),
     eventRoutes(ids),
     integrationRoutes(config),

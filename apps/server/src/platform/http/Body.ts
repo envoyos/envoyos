@@ -7,17 +7,19 @@
 import { ByteSize, Effect } from "effect"
 import { HttpIncomingMessage, type HttpServerRequest } from "effect/http"
 
-const limit = 64 * 1024
+const generation = /^\/[a-z][a-z0-9-]*\/ai\/(?:generate|structured|stream|prompt|grounded)$/
 
 // Node caches the bytes for schema decoding. Chunked requests have no declared size.
 /**
- * Bounds declared and streamed POST bodies at 64 KiB before decoding.
+ * Bounds declared and streamed POST bodies before decoding, allowing bounded media on generation routes.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
 export const acceptsBody = (request: HttpServerRequest.HttpServerRequest) => {
+  const limit = generation.test(request.url.split("?")[0]) ? 13 * 1024 * 1024 : 64 * 1024
+
   if (Number(request.headers["content-length"]) > limit) return Effect.succeed(false)
   if (request.method !== "POST") return Effect.succeed(true)
 

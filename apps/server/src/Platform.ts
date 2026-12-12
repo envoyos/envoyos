@@ -16,6 +16,7 @@ import { createServer } from "node:http"
 import type { ServerConfig } from "./config/ServerConfig.ts"
 import { Items } from "./modules/fixtures/Items.ts"
 import { identityRoutes } from "./modules/identity/http.ts"
+import { endpoint } from "./modules/mcp/Http.ts"
 import { ingress } from "./platform/http/Ingress.ts"
 import { apiRoutes } from "./roles/Api.ts"
 
@@ -31,6 +32,7 @@ const healthy = HttpServerResponse.jsonUnsafe({ ok: true }, { headers: { "cache-
 export const routes = (config: ServerConfig, readiness: Effect.Effect<boolean>) =>
   Layer.mergeAll(
     apiRoutes(config),
+    endpoint(config),
     identityRoutes(config),
     HttpRouter.add("GET", "/health/live", healthy),
     HttpRouter.add(

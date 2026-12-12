@@ -1,0 +1,99 @@
+/**
+ * Typed application generation and owner-only intelligence management.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import * as AI from "@envoyos/protocol/AI"
+import * as Knowledge from "@envoyos/protocol/Knowledge"
+import * as Library from "@envoyos/protocol/Library"
+import { Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
+
+import { uuid, workflowErrors } from "./Contract.ts"
+
+const error = [
+  ...workflowErrors,
+  Schema.TaggedStruct("Limited", {}).annotate({ httpApiStatus: 429 }),
+  Schema.TaggedStruct("Budget", {}).annotate({ httpApiStatus: 402 })
+]
+
+const result = { success: Schema.Json, error }
+
+const id = { id: uuid }
+
+const app = { app: Schema.NonEmptyString }
+
+const history = { history: Schema.optionalKey(Schema.Literal("true")) }
+
+/**
+ * Model profiles, limits, evaluations, library and search index controls.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const intelligence = HttpApiGroup.make("intelligence").add(
+  HttpApiEndpoint.get("providers", "/system/ai/providers", { success: Schema.Array(AI.providers), error }),
+  HttpApiEndpoint.post("connect", "/system/ai/connections", {
+    payload: AI.secret,
+    success: Schema.Struct({ id: uuid }),
+    error
+  }),
+  HttpApiEndpoint.get("profiles", "/system/ai/profiles", { success: Schema.Array(AI.profile), error }),
+  HttpApiEndpoint.get("models", "/system/ai/models", result),
+  HttpApiEndpoint.post("configure", "/system/ai/profiles", { payload: AI.profile, success: AI.profile, error }),
+  HttpApiEndpoint.get("budgets", "/system/ai/budgets", result),
+  HttpApiEndpoint.post("budget", "/system/ai/budgets", { payload: AI.budget, ...result }),
+  HttpApiEndpoint.post("settle", "/system/ai/settle", { payload: AI.settlement, ...result }),
+  HttpApiEndpoint.get("usage", "/system/ai/usage", result),
+  HttpApiEndpoint.get("costs", "/system/ai/costs", {
+    query: { from: Schema.optionalKey(Schema.NumberFromString), to: Schema.optionalKey(Schema.NumberFromString) },
+    ...result
+  }),
+  HttpApiEndpoint.get("requests", "/system/ai/requests", result),
+  HttpApiEndpoint.get("request", "/system/ai/requests/:id", { params: id, ...result }),
+  HttpApiEndpoint.get("history", "/system/ai/evaluations", result),
+  HttpApiEndpoint.post("evaluate", "/system/ai/evaluations", { payload: Knowledge.evaluation, ...result }),
+  HttpApiEndpoint.post("index", "/system/ai/index/:app", { params: app, payload: Knowledge.index, ...result }),
+  HttpApiEndpoint.get("skills", "/system/skills", { query: history, ...result }),
+  HttpApiEndpoint.get("prompts", "/system/prompts", { query: history, ...result }),
+  HttpApiEndpoint.post("publish", "/system/instructions", {
+    payload: Library.instruction,
+    success: Library.instruction,
+    error
+  }),
+  HttpApiEndpoint.get("memories", "/system/memories", result),
+  HttpApiEndpoint.post("remember", "/system/memories", { payload: Library.memory, ...result }),
+  HttpApiEndpoint.post("change", "/system/memories/:id", { params: id, payload: Library.action, ...result })
+)
+
+/**
+ * Bind the app from the session route and never from the model payload.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const applicationAI = <const Name extends string>(name: Name) =>
+  HttpApiGroup.make(name).add(
+    HttpApiEndpoint.post("generate", "/ai/generate", { payload: AI.request, success: AI.result, error }),
+    HttpApiEndpoint.post("stream", "/ai/stream", {
+      payload: AI.request,
+      success: HttpApiSchema.StreamSse({ data: AI.chunk, keepAlive: "5 seconds" }),
+      error
+    }),
+    HttpApiEndpoint.post("structured", "/ai/structured", { payload: AI.request, success: AI.result, error }),
+    HttpApiEndpoint.post("embed", "/ai/embed", { payload: AI.request, success: AI.result, error }),
+    HttpApiEndpoint.post("retrieve", "/ai/retrieve", { payload: Knowledge.query, ...result }),
+    HttpApiEndpoint.post("grounded", "/ai/grounded", { payload: Knowledge.grounded, ...result }),
+    HttpApiEndpoint.post("prompt", "/ai/prompt", {
+      payload: Schema.Struct({
+        input: AI.request,
+        context: Library.selection,
+        parameters: Schema.optionalKey(Schema.JsonObject)
+      }),
+      success: AI.result,
+      error
+    })
+  )

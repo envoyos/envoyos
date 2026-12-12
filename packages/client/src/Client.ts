@@ -4,8 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { agents, forApplication as agentGroup } from "@envoyos/api/Agents"
 import { exampleGroup, system } from "@envoyos/api/Api"
 import { forApplication, integrations } from "@envoyos/api/Integrations"
+import { applicationAI, intelligence } from "@envoyos/api/Intelligence"
+import { mcp } from "@envoyos/api/Mcp"
 import { pushGroup } from "@envoyos/api/Notifications"
 import { workspaceGroup } from "@envoyos/api/Workspace"
 import * as Effect from "effect/Effect"
@@ -98,3 +101,29 @@ export const connectionClient = (baseUrl: string | URL, csrf: string) =>
     baseUrl,
     transformClient: authenticated(csrf)
   }).pipe(Effect.map(({ integrations }) => integrations))
+
+/**
+ * Generate text, stream, search and control delegated runs under the app cookie and CSRF proof.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const intelligenceClient = (baseUrl: string | URL, csrf: string) =>
+  HttpApiClient.make(HttpApi.make("envoyos").add(applicationAI("ai"), agentGroup("agents")), {
+    baseUrl,
+    transformClient: authenticated(csrf)
+  })
+
+/**
+ * Use the system session at the API origin to administer profiles, agents and MCP clients.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const intelligenceAdmin = (baseUrl: string | URL, csrf: string) =>
+  HttpApiClient.make(HttpApi.make("envoyos").add(intelligence, agents, mcp), {
+    baseUrl,
+    transformClient: authenticated(csrf)
+  })

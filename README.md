@@ -23,3 +23,7 @@ See [CI](docs/ci.md) for workflow coverage, cache ownership and timing reports.
 ## Start local services
 
 With Docker Compose available, run `pnpm dev` for PostgreSQL and S3 storage, or `pnpm dev --valkey` to include the cache. Run `pnpm dev:stop` to stop the checkout and keep its volumes. See [local development](docs/development.md) for connection settings and port conflicts.
+
+## Rehearse a Linux host
+
+Follow [host preparation](docs/operations/host.md) on an isolated Linux machine. The host configuration runs PostgreSQL on a private network. The application runtime and public routes arrive in Phase 02.

@@ -1,0 +1,41 @@
+name: envoyos
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+    restart: on-failure
+    networks: [database]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_DB: envoyos
+    secrets: [postgres_password]
+    volumes:
+      - postgres:/var/lib/postgresql
+    shm_size: 256m
+    cpus: 1.5
+    mem_limit: 2g
+    pids_limit: 256
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "envoyos"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"
+
+secrets:
+  postgres_password:
+    file: /run/envoyos/postgres_password
+
+volumes:
+  postgres:
+
+networks:
+  edge: {}
+  application:
+    internal: true
+  database:
+    internal: true

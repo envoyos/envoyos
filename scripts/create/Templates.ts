@@ -21,7 +21,7 @@ export function project(id: string, mode: "system" | "independent" | "headless")
     type: "module",
     ...(web ?
       {
-        scripts: { build: "vite build" },
+        scripts: { dev: "vite dev", build: "vite build" },
         dependencies: {
           "@envoyos/react": "workspace:*",
           ...(mode === "system" ? { "@envoyos/ui": "workspace:*" } : {}),
@@ -30,7 +30,9 @@ export function project(id: string, mode: "system" | "independent" | "headless")
           effect: "catalog:"
         },
         devDependencies: {
-          ...(mode === "system" ? { "@tailwindcss/vite": "4.3.5" } : {}),
+          "@tailwindcss/vite": "4.3.5",
+          "@vitejs/plugin-react": "6.3.1",
+          tailwindcss: "4.3.5",
           vite: "catalog:",
           "@types/react": "19.3.3",
           "@types/react-dom": "19.3.0"
@@ -46,24 +48,34 @@ export function project(id: string, mode: "system" | "independent" | "headless")
     "web/index.html",
     `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${id}</title></head>
-<body><div id="root"></div><script type="module" src="/src/Main.tsx"></script></body></html>
+<body><div id="root"></div><script type="module" src="/src/client.tsx"></script></body></html>
 `
   )
-  if (mode === "system") {
-    files.set(
-      "web/vite.config.ts",
-      `import tailwindcss from "@tailwindcss/vite"
+  files.set(
+    "web/vite.config.ts",
+    `import tailwindcss from "@tailwindcss/vite"
+import viteReact from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-export default defineConfig({ plugins: [tailwindcss()] })
+export default defineConfig({
+  envDir: false,
+  resolve: { tsconfigPaths: true, conditions: ["envoyos-source", "browser", "module", "development|production"] },
+  plugins: [tailwindcss(), viteReact()],
+  server: { host: "localhost" },
+  build: { outDir: "dist/web", emptyOutDir: true }
+})
 `
-    )
-  }
-
-  if (mode === "independent") files.set("web/src/styles.css", "body { margin: 3rem; font: 1rem/1.5 system-ui; }\n")
+  )
 
   files.set(
-    "web/src/Main.tsx",
+    "web/src/styles.css",
+    `@import "${mode === "system" ? "@envoyos/ui/system.css" : "tailwindcss"}";
+@source "./";
+`
+  )
+
+  files.set(
+    "web/src/client.tsx",
     `/**
  * Authenticated entry for ${id}.
  * @stability unstable
@@ -76,7 +88,7 @@ ${
 }import { session } from "@envoyos/react/Runtime"
 import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
-import "${mode === "independent" ? "./styles.css" : "@envoyos/ui/system.css"}"
+import "./styles.css"
 
 const root = createRoot(document.getElementById("root")!)
 const api = new URL("/${id}", location.origin)
@@ -86,7 +98,9 @@ session(api.href).pipe(
   Effect.match({
     onFailure: () => root.render(<a href={api.href + "/login"}>Sign in</a>),
     onSuccess: () => root.render(${
-      mode === "system" ? `<AccessPanel title="${id}"><p>Signed in</p></AccessPanel>` : `<main><h1>${id}</h1></main>`
+      mode === "system"
+        ? `<AccessPanel title="${id}"><p>Signed in</p></AccessPanel>`
+        : `<main className="p-12"><h1>${id}</h1></main>`
     })
   }),
   Effect.runFork

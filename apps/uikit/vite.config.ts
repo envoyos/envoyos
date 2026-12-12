@@ -27,6 +27,7 @@ const pageMetadata: Plugin = {
 
 export default defineConfig(({ mode }) => ({
   envDir: false,
+  server: { host: "localhost", port: 4000, strictPort: true },
   build: { outDir: "dist/web", emptyOutDir: true },
   base: mode === "artifact" ? "./" : "/",
   resolve: { tsconfigPaths: true, conditions: ["envoyos-source", "browser", "module", "development|production"] },

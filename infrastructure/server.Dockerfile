@@ -56,7 +56,7 @@ COPY apps/server apps/server
 COPY packages/ui packages/ui
 COPY apps/auth apps/auth
 COPY apps/share apps/share
-COPY scripts/identity/Build.ts scripts/identity/
+COPY scripts/identity/Build.ts scripts/identity/Vite.ts scripts/identity/
 RUN pnpm exec tsc -b apps/server && node scripts/identity/Build.ts
 
 FROM base

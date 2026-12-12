@@ -4,6 +4,12 @@ Run `pnpm envoyos create app studio --preview` from the workspace root. The prev
 
 After creating an app, run `pnpm install` and `pnpm dev`. Open the app on its registered HTTPS host. Run `pnpm envoyos dev studio` to rebuild the frontend. Restart the server after changing registrations. Inspect what a paired terminal can see with `pnpm envoyos apps inspect studio --json`.
 
+## Web layout
+
+Each web app owns `vite.config.ts`, `src/client.tsx` and the `dev` and `build` scripts. Both web templates use React and Tailwind. Keep preview scenarios in `src/preview`, feature screens under `src/features/<domain>/screens` and shared atoms in `src/atoms`. Add the TanStack Router plugin before the React plugin for file-based routes. Console shows the route tree and shared registry setup.
+
+Run `pnpm preview:auth`, `pnpm preview:share`, `pnpm preview:home`, `pnpm preview:console` or `pnpm preview:uikit`. Open the printed URL with `?preview` for sample data. The UI kit opens directly. Run `pnpm --filter @envoyos/auth build` to build one host. Account and Share emit fixed JS and CSS filenames under `apps/server/dist/browser`. Other system apps build to their own `dist/web` directory. The workspace stages registered product bundles in `dist/products/<id>`.
+
 ## Browser boundary
 
 - Create one runtime per router and grant through `@envoyos/react/Runtime`. Mount its boundary around protected content. Replace it when the principal, app or grant revision changes.
@@ -14,34 +20,24 @@ After creating an app, run `pnpm install` and `pnpm dev`. Open the app on its re
 
 ### React requests
 
-Define operations beside the router. Use the generated HTTP client for the app's API prefix. The runtime supplies Effect's fetch layer. Mount the screen inside `runtime.Boundary`. The hooks reject operations from another grant.
+For system endpoints, use `EnvoyosApiClient` from `@envoyos/client/Atoms`. Set `apiConnectionAtom` on the current registry before mounting protected screens. Keep the credential out of query keys. Define an atom per endpoint and pass the affected keys on each mutation. Give each confirmation its own pending state. Keep passkey challenges and share fragments out of the cache.
 
-```tsx
-import { makeClient } from "@envoyos/client/Client"
-import { QueryResult, useMutation, useQuery } from "@envoyos/react/Requests"
-import { Effect } from "effect"
+```ts
+import { EnvoyosApiClient } from "@envoyos/client/Atoms"
+import { queryKeys } from "@envoyos/client/QueryKeys"
+import { Atom } from "effect/reactivity"
 
-const client = makeClient(baseUrl)
-const item = runtime.query("items", (id) => client.pipe(Effect.flatMap((api) => api.readItem({ params: { id } }))))
-const echo = runtime.mutation((message: string) =>
-  client.pipe(Effect.flatMap((api) => api.echo({ payload: { message } })))
+const historyAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("schedules", "history", {
+    params: { id },
+    reactivityKeys: queryKeys.schedules.detail(id)
+  })
 )
 
-function Item({ id }: { id: string }) {
-  const { result, refresh } = useQuery(item(id))
-  const check = useMutation(echo)
-
-  return (
-    <QueryResult result={result} pending="Loading" failure={() => <button onClick={refresh}>Retry</button>}>
-      {({ message }) => (
-        <button disabled={check.result.waiting} onClick={() => check.submit(message)}>{message}</button>
-      )}
-    </QueryResult>
-  )
-}
+const pauseAtom = EnvoyosApiClient.mutation("schedules", "pause")
 ```
 
-Use `useLiveQuery(item(id), { baseUrl, id })` for a live record. Omit the ID for a collection. A reconnect refreshes the whole read. Each mutation instance shares one result. A second submission interrupts the previous request. Interruption cannot undo a write the server already accepted.
+Use `queryKeys.schedules.changed(id)` when submitting a pause. The list and selected schedule refresh together. A product with a separate API contract defines its own AtomHttpApi service. Keep one registry per grant.
 
 Use `usePreference` from `@envoyos/react/Access` only for non-sensitive display settings. Import `useNow` and `useOnline` from `@envoyos/react/Browser` for clocks and connectivity hints.
 

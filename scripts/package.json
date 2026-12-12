@@ -9,7 +9,6 @@
     "@envoyos/identity": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/storage": "workspace:*",
-    "@tailwindcss/vite": "4.3.5",
     "@types/node": "catalog:",
     "effect": "catalog:",
     "oxc-parser": "0.162.0",

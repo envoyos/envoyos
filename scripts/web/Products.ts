@@ -24,9 +24,7 @@ export const buildProducts = Effect.fnUntraced(function*(selected?: string) {
   for (const app of apps) {
     yield* Effect.tryPromise(() => build({
       root: "modules/" + app.id + "/web",
-      envDir: false,
-
-      resolve: { conditions: ["envoyos-source", "browser", "module", "development|production"] },
+      configFile: "modules/" + app.id + "/web/vite.config.ts",
       build: { outDir: path.resolve("dist", "products", app.id), emptyOutDir: true }
     }))
   }

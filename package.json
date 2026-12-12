@@ -21,8 +21,8 @@
     "dev": "node --conditions=envoyos-source scripts/bin.ts dev",
     "preview:console": "pnpm --filter @envoyos/console dev",
     "preview:home": "pnpm --filter @envoyos/home dev",
-    "preview:auth": "vite apps/auth --config scripts/web/Preview.ts --host localhost --port 4002 --strictPort",
-    "preview:share": "vite apps/share --config scripts/web/Preview.ts --host localhost --port 4003 --strictPort",
+    "preview:auth": "pnpm --filter @envoyos/auth dev",
+    "preview:share": "pnpm --filter @envoyos/share dev",
     "dev:stop": "node --conditions=envoyos-source scripts/bin.ts dev stop",
     "test:unit": "vitest run --project server-unit",
     "test:integration": "vitest run --project server-integration",
@@ -64,7 +64,8 @@
     "runs": "node --conditions=envoyos-source apps/server/src/Operator.ts runs",
     "machines": "node --conditions=envoyos-source apps/server/src/Operator.ts machines",
     "schedules": "node --conditions=envoyos-source apps/server/src/Operator.ts schedules",
-    "approvals": "node --conditions=envoyos-source apps/server/src/Operator.ts approvals"
+    "approvals": "node --conditions=envoyos-source apps/server/src/Operator.ts approvals",
+    "preview:uikit": "pnpm --filter @envoyos/uikit dev"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

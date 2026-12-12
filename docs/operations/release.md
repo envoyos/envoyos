@@ -1,0 +1,46 @@
+# Rehearse a static release
+
+Use a clean checkout with Docker and pnpm. Pick a new immutable revision for every change. Build the backend and the static fixtures from that revision. Each fixture must include its HTML entry, Vite manifest, JS and CSS files and `revision.txt`. Keep the release directory on one local filesystem with hard links, symlinks and atomic rename. Use a single writer and give Caddy read-only access.
+
+## Stage the candidate
+
+Run these commands at the repository root. Use the same value for `ENVOYOS_DISABLED` in the staging environment and on the backend. For example, `ENVOYOS_DISABLED=beta` omits Beta. Keep at least one frontend enabled for this rehearsal.
+
+```sh
+export ENVOYOS_REVISION=$(git rev-parse HEAD)
+root="$PWD/research/scratchpad/rehearsal"
+pnpm build
+pnpm build:fixtures
+docker build --build-arg ENVOYOS_REVISION="$ENVOYOS_REVISION" -t "envoyos-server:$ENVOYOS_REVISION" -f infrastructure/server.Dockerfile .
+image=$(docker image inspect "envoyos-server:$ENVOYOS_REVISION" --format '{{.Id}}')
+node scripts/dist/bin.js release stage --root "$root" --revision "$ENVOYOS_REVISION" \
+  --domain envoyos.localhost --image "$image"
+cat "$root/releases/$ENVOYOS_REVISION/manifest.json"
+```
+
+The local image ID identifies a Docker image on this machine. Use the registry manifest digest for a distributed deployment. Keep a separate trusted copy of the release manifest. Its local checksum detects accidental changes. It cannot authenticate an untrusted writer.
+
+Staging reads every declared chunk, including dynamic imports, before installing files. Identical repeats verify the existing release. A conflicting revision, reused asset URL with different bytes or incomplete build fails. Staging does not switch the active site.
+
+## Activate and verify
+
+For the isolated rehearsal only, set `ENVOYOS_FIXTURES=true`. Start the candidate backend by its recorded digest with the same revision, `ENVOYOS_DOMAIN`, HTTPS port and disabled applications as the edge. Verify readiness and compare the image ID with the manifest. Check that the routing map matches Caddy and that the server remains compatible with already open clients. Keep the previous compatible backend available. The release command switches only the static site.
+
+Mount the whole release directory in Caddy. Resolve each app under `current/<id>`. A mount of the resolved `current` directory alone would stay on the old revision.
+
+```sh
+node scripts/dist/bin.js release activate --root "$root" --revision "$ENVOYOS_REVISION"
+readlink "$root/current"
+```
+
+Activation checks the route map, HTML and every file digest before switching one symlink. Confirm that both hosts load, navigate to a nested route and inspect the API revision. Leave an old tab on the initial page. After activating the next release, click Request details there. The old tab must still load its original lazy chunk. Leave the shared per-app asset directories intact while old clients and rollback targets need them.
+
+## Roll back
+
+Select a known good revision and verify its backend image, schema compatibility and routes. Restore the compatible backend and use the same activation command with the previous revision. Confirm the reported revision and both hosts again. If validation fails, leave the current pointer alone, restore damaged files from a trusted copy and repeat verification. Keep writers stopped if the old backend cannot safely use the current schema.
+
+## Private runtime
+
+Combine `infrastructure/compose.yaml` with `infrastructure/compose.runtime.yaml`. Set `ENVOYOS_IMAGE` to the verified image reference pinned by digest. Validate with `docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --quiet`. The runtime publishes no host ports. It has no fixtures or database access. Attach the tunnel connector to the edge network and preserve the incoming Host. The example in `infrastructure/cloudflared/config.example.yaml` allows only `api.envoyos.xyz`. Configure DNS and credentials separately.
+
+Before rolling back a database-backed release, check the previous server can read and write the current schema. Stop if compatibility is unknown. Phase 003 adds migration checks.

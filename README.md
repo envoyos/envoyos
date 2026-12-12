@@ -43,3 +43,7 @@ Follow [host preparation](docs/operations/host.md) on an isolated Linux machine.
 ## Observe EnvoyOS
 
 Use the [Dokploy guide](docs/operations/dokploy.md) for a small VPS. Choose a [monitoring profile](docs/operations/monitoring.md), [inspect a trace](docs/operations/tracing.md) or [investigate an incident](docs/operations/console.md).
+
+## Back up and recover
+
+Follow the [recovery runbook](docs/operations/recovery.md) before storing irreplaceable data. Use a fresh volume to [rehearse PostgreSQL recovery](docs/operations/postgres-backup.md), [verify files](docs/operations/object-backup.md) and [review held actions](docs/operations/quarantine.md).

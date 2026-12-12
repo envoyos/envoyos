@@ -17,3 +17,7 @@ Run `docker compose -f infrastructure/compose.dokploy.yaml config --quiet` with 
 After deployment, verify `https://api.envoyos.xyz/health/ready`, the certificate on each host and a signed-in request. Follow its [trace](tracing.md) when exporting. Check the external uptime monitor from a different machine.
 
 PostgreSQL has a 1.5 GiB cap, the server 1 GiB, Valkey 256 MiB and Caddy 96 MiB. Valkey starts evicting at 128 MiB. The optional collector adds 160 MiB, bringing the combined long-running container limits to 3 GiB. The server starts with six database connections. Leave space for Dokploy, the OS, one-shot jobs and image updates. Inspect memory pressure, restart counts, pool waits and telemetry drops before tuning. The full local Grafana stack belongs on a larger host.
+
+## Enable backups
+
+The compact and Axiom profiles alone do not schedule backups. After preparing private object storage, the off-site archive and recovery keys, follow the [recovery runbook](recovery.md). The backup-enabled profile includes Axiom, the storage overlay, an archive-enabled PostgreSQL image and an on-demand backup operator. Preserve the project name and data volume. Allow for a PostgreSQL restart, 384 MiB of operator memory and additional WAL disk usage. Run full restore drills on another machine.

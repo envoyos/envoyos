@@ -70,4 +70,4 @@ Pause large writes and protect PostgreSQL headroom. Expand capacity or move veri
 
 ## Backup
 
-When backup reporting is enabled, inspect the last completed backup and WAL archive age. Check destination credentials and capacity. Run the approved recovery procedure. Verify a new backup under 26 hours old and a successful restore rehearsal.
+When backup reporting is enabled, inspect the last completed backup and WAL archive age. Check destination credentials and capacity. Follow the [recovery procedure](../recovery.md). Check for a missing archive segment before deleting anything. Confirm WAL is less than 15 minutes old, the joint point is under 26 hours old and the last drill succeeded within eight days. If the reader cannot verify a file, preserve the previous point and investigate the missing IDs privately.

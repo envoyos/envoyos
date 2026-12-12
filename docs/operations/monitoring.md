@@ -75,3 +75,7 @@ Install `infrastructure/telemetry/uptime/compose.yaml` on an independent host. S
 The probe checks the public HTTPS readiness route every 30 seconds. It rejects redirects, checks certificate expiry and sends no credentials. Replace `targets.json` through `ENVOYOS_UPTIME_TARGETS` to test staging. Test with a controlled receiver first. Stop staging, verify delivery, restart it and confirm the recovery notification.
 
 For an independent missed-heartbeat alert, append `-f infrastructure/compose.telemetry.heartbeat.yaml` to the primary stack. Store a single curl configuration line of the form `url = "https://your-heartbeat-endpoint"` in `/run/envoyos/heartbeat.curl`. Restrict the directory and grant UID 100 read access to this file. Set a three-minute deadline at the external service. The sender pings once a minute only after the internal readiness check passes. Keep the heartbeat URL out of logs and command arguments.
+
+## Monitor recovery
+
+Set `ENVOYOS_BACKUP_ENABLED=true` on the scheduler or combined server when the [backup jobs](recovery.md) are installed. The backup-enabled Compose profile does this. The Storage and recovery dashboard shows verified file bytes, archive lag, pending segments, storage headroom and restore evidence. Mirror the archive, checkpoint and drill alerts in your hosted destination. Monitor the jobs independently if the whole VPS goes offline.

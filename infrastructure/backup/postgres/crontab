@@ -1,0 +1,8 @@
+# Install in the Docker operator's crontab on a host set to UTC.
+ENVOYOS_COMPOSE_PROJECT=REPLACE_WITH_DOKPLOY_PROJECT
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+00 1 * * 0 /usr/local/sbin/envoyos-pg-schedule full
+00 1 * * 1-6 /usr/local/sbin/envoyos-pg-schedule diff
+00 2 * * * /usr/local/sbin/envoyos-pg-schedule check
+00 5 * * * /usr/local/sbin/envoyos-pg-schedule verify

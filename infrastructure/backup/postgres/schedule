@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+
+: "${ENVOYOS_COMPOSE_PROJECT:?set the Dokploy Compose project name}"
+
+case "${1:-}" in
+  full|diff|check|verify) ;;
+  *) echo 'Expected full, diff, check or verify.' >&2; exit 2 ;;
+esac
+
+container=$(docker ps --quiet \
+  --filter "label=com.docker.compose.project=$ENVOYOS_COMPOSE_PROJECT" \
+  --filter 'label=com.docker.compose.service=postgres')
+
+if [ -z "$container" ] || [ "$(printf '%s\n' "$container" | wc -l)" -ne 1 ]; then
+  echo 'Expected one running EnvoyOS PostgreSQL container.' >&2
+  exit 1
+fi
+
+exec docker exec -u postgres "$container" flock -n /tmp/envoyos-backup.lock envoyos-backup "$1"

@@ -36,6 +36,12 @@ jobs:
           docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml -f infrastructure/compose.storage.yaml config --no-interpolate --quiet
           docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml -f infrastructure/compose.cache.yaml config --no-interpolate --quiet
           docker compose -f infrastructure/compose.dev.yaml config --no-interpolate --quiet
+          docker compose -f infrastructure/compose.backup.dokploy.yaml config --quiet --no-interpolate
+          docker compose -f infrastructure/backup/postgres/retention.yaml config --quiet --no-interpolate
+          docker compose \
+            -f infrastructure/backup/restore/compose.yaml \
+            -f infrastructure/backup/restore/operator.yaml \
+            -f infrastructure/backup/restore/client.yaml config --quiet --no-interpolate
           docker compose \
             -f infrastructure/compose.dokploy.yaml config --quiet --no-interpolate
           docker compose \

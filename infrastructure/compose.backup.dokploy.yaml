@@ -1,0 +1,10 @@
+include:
+  - path:
+      - compose.yaml
+      - compose.runtime.yaml
+      - compose.cache.yaml
+      - compose.storage.yaml
+      - dokploy/compact.yaml
+      - compose.telemetry.axiom.yaml
+      - compose.backup.yaml
+      - compose.recovery.yaml

@@ -19,3 +19,5 @@ Keep the median below 60 seconds and p95 below 120 seconds. The separate perform
 3. Verify the same checks run. Never hide failures with retries, quarantine, ignored steps or extra timeouts. If selecting PR tests later, run the full suite when configuration, dependencies, fixtures or generated inputs change. Keep the full main and merge queue checks.
 
 CI parses the compact Dokploy profiles, the private telemetry overlays and the independent uptime stack without secrets. These checks cover Compose structure. Live credentials, resource headroom and off-host alerts require a separate rehearsal.
+
+The Compose check covers the backup-enabled project, retention job and isolated recovery profiles. Run `sh infrastructure/backup/postgres/rehearse.sh` on a Docker host for the encrypted archive outage and point-in-time restore drill. The separate [joint recovery rehearsal](operations/recovery.md#rehearse-on-another-machine) needs the independent reader credentials.

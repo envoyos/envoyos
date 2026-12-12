@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -eq 0 ]; then
+  set -- postgres
+fi
+
+test -s /etc/pgbackrest/conf.d/repository.conf
+
+exec docker-entrypoint.sh "$@" \
+  -c archive_mode=on \
+  -c archive_timeout=300s \
+  -c 'archive_command=pgbackrest --stanza=envoyos archive-push "%p"'

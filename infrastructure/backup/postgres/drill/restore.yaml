@@ -1,0 +1,12 @@
+services:
+  restore:
+    secrets: [drill_ca]
+
+secrets:
+  drill_ca:
+    file: ${ENVOYOS_DRILL_DIRECTORY:?use rehearse.sh}/cert
+
+networks:
+  restore_egress:
+    external: true
+    name: ${ENVOYOS_DRILL_NETWORK:?use rehearse.sh}

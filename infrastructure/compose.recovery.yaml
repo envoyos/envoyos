@@ -1,0 +1,39 @@
+services:
+  server:
+    environment:
+      ENVOYOS_BACKUP_ENABLED: "true"
+
+  backup:
+    profiles: [backup]
+    image: ${ENVOYOS_RECOVERY_IMAGE:?provide the matching recovery image digest}
+    networks: [database, backup_egress]
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 384m
+    cpus: 0.5
+    secrets: [migrator_password, backup_storage, recovery_signing, recovery_public]
+    volumes:
+      - ${ENVOYOS_RECOVERY_REPOSITORY:?mount the independent repository}:/repository
+      - ${ENVOYOS_RECOVERY_KIT:?provide the curated kit directory}:/kit:ro
+    environment:
+      ENVOYOS_ENVIRONMENT: production
+      ENVOYOS_IMAGE: ${ENVOYOS_IMAGE:?provide the verified server image digest}
+      ENVOYOS_MIGRATOR_PASSWORD_FILE: /run/secrets/migrator_password
+      ENVOYOS_STORAGE_FILE: /run/secrets/backup_storage
+      ENVOYOS_RECOVERY_SIGNING_FILE: /run/secrets/recovery_signing
+      ENVOYOS_RECOVERY_PUBLIC_FILE: /run/secrets/recovery_public
+      ENVOYOS_RECOVERY_REPOSITORY: /repository
+      ENVOYOS_RECOVERY_KIT: /kit
+      ENVOYOS_RECOVERY_KEY_ID: ${ENVOYOS_RECOVERY_KEY_ID:?identify the offline identity}
+      ENVOYOS_RECOVERY_RECIPIENT: ${ENVOYOS_RECOVERY_RECIPIENT:?provide the public age recipient}
+
+secrets:
+  backup_storage:
+    file: /run/envoyos/backup-storage
+  recovery_signing:
+    file: /run/envoyos/recovery-signing
+  recovery_public:
+    file: /run/envoyos/recovery-public
+
+networks:
+  backup_egress: {}

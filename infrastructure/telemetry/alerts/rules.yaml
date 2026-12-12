@@ -472,7 +472,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                max(envoyos_backup_age_seconds)
+                max((envoyos_backup_age_seconds < bool 0) + (envoyos_backup_age_seconds > bool 93600))
           - refId: B
             datasourceUid: __expr__
             model:
@@ -480,4 +480,60 @@ groups:
               type: threshold
               expression: A
               conditions:
-                - evaluator: {type: gt, params: [93600]}
+                - evaluator: {type: gt, params: [0]}
+      - uid: envoyos-backup-archive
+        title: Database archive unhealthy
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: Verify backup completion and restore evidence.
+          runbook: docs/operations/incidents/README.md#backup
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                1 - min(envoyos_backup_archive_healthy)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+      - uid: envoyos-backup-drill
+        title: Restore rehearsal overdue or failed
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels: {severity: critical}
+        annotations:
+          summary: Verify backup completion and restore evidence.
+          runbook: docs/operations/incidents/README.md#backup
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: {from: 300, to: 0}
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: >-
+                1 - min(envoyos_backup_drill_healthy)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}

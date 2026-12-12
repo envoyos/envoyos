@@ -1,0 +1,14 @@
+{
+  "name": "envoyos Console",
+  "short_name": "Console",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/assets/envoyos.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

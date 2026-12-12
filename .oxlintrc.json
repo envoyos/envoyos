@@ -59,7 +59,7 @@
     },
     {
       "files": [
-        "apps/{auth,share,home,uikit}/src/*.tsx",
+        "apps/{auth,share,home,console,uikit}/src/*.tsx",
         "modules/*/web/src/**/*.tsx"
       ],
       "rules": {

@@ -47,3 +47,9 @@ Before adding a schema, policy, query or adapter, look for its existing owner. R
 Follow Effect TSDoc conventions in source modules. Start each module with a short purpose, `@stability` and `@since`. Document each public declaration with a useful description followed by `@stability`, `@category` and `@since`. Use `unstable` and `0.0.1` for new platform APIs in this release. Explain preconditions, units, side effects and failure behavior when they affect callers. Keep implementation comments for non-obvious reasons. Update docs in the same change as the contract.
 
 Before committing, reread the diff as an external maintainer. Check for duplicate domain rules, redundant queries, unnecessary indirection, missing TSDoc and stale examples. Verify public behavior after moving code.
+
+## Browser applications
+
+- Follow the Tide and Bluechip web layout. Keep startup in `client.tsx`, routes thin and preview fixtures under `preview/`. Put shared queries in `atoms/` and feature screens, components, hooks and models under `features/<domain>/`. Create folders as they earn a use.
+- Share `EnvoyosApiClient` and `queryKeys`. Keep credentials in the grant registry. Let route loaders and components read the same atoms. Use endpoint queries, keyed families and mutation invalidation. Never serialize protected responses or proofs into HTML.
+- Validate TanStack Form inputs with Effect Schema. Use Tailwind utilities for layout and interaction states. Keep theme definitions, base styles and shared utilities in the kit. Reserve inline styles for values measured or calculated at runtime.

@@ -1,4 +1,14 @@
-# Inspect a deployment
+# Operate envoyos
+
+Open `https://console.envoyos.localhost` on the development stack. Sign in as the owner. Use Cmd+K or Ctrl+K to find a page or a record in the current list. Pin pages with the star. Select a run to inspect its attempts and trace. Review deliveries before replaying an event.
+
+For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.
+
+Home reads a personal summary from `/system/home`. Use Customize to reorder or hide sections. Preferences stay in the current browser. Returning to Home refreshes the summary.
+
+Serve the Console build only on the private operator host. The development edge config does not provision production DNS or private access.
+
+## Inspect a deployment
 
 Sign in with the system owner session. Scalar lists the operator queries under `/docs` on the API host. Each request reads a fixed set of fields. The server accepts no raw PromQL, LogQL, TraceQL or APL.
 

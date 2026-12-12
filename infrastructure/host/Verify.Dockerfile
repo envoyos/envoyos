@@ -5,6 +5,7 @@ COPY packages/ui/package.json packages/ui/
 COPY packages/react/package.json packages/react/
 COPY apps/auth/package.json apps/auth/
 COPY apps/share/package.json apps/share/
+COPY apps/console/package.json apps/console/
 COPY apps/home/package.json apps/home/
 COPY apps/uikit/package.json apps/uikit/
 COPY apps/cli/package.json apps/cli/

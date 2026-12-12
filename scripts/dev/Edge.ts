@@ -38,7 +38,11 @@ export const edgeConfig = Effect.gen(function*() {
 }`
   })
 
-  sites.push("envoyos.localhost {\n  import static home\n}", "ui.envoyos.localhost {\n  import static uikit\n}")
+  sites.push(
+    "console.envoyos.localhost {\n  import static console\n}",
+    "envoyos.localhost {\n  import static home\n}",
+    "ui.envoyos.localhost {\n  import static uikit\n}"
+  )
 
   const path = ".envoyos/sites.caddy"
   const contents = sites.join("\n") + "\n"
@@ -49,5 +53,8 @@ export const edgeConfig = Effect.gen(function*() {
 
   const caddyfile = yield* fs.readFileString("infrastructure/caddy/Caddyfile")
   const revision = createHash("sha256").update(caddyfile).update(contents).digest("hex")
-  return { revision, hosts: ["envoyos.localhost", "ui.envoyos.localhost", ...apps.map((app) => app.host)] }
+  return {
+    revision,
+    hosts: ["envoyos.localhost", "ui.envoyos.localhost", "console.envoyos.localhost", ...apps.map((app) => app.host)]
+  }
 })

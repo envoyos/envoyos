@@ -1,0 +1,21 @@
+{
+  "name": "@envoyos/console",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@envoyos/client": "workspace:*",
+    "@envoyos/protocol": "workspace:*",
+    "@envoyos/react": "workspace:*",
+    "@envoyos/ui": "workspace:*",
+    "@tanstack/react-form": "1.33.6",
+    "@tanstack/react-hotkeys": "0.35.0",
+    "@tanstack/react-pacer": "0.24.1",
+    "@tanstack/react-router": "1.171.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "effect": "catalog:",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

@@ -1,0 +1,70 @@
+/**
+ * Execution projections for the current route.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { EnvoyosApiClient } from "@envoyos/client/Atoms"
+import { queryKeys } from "@envoyos/client/QueryKeys"
+import { Effect } from "effect"
+import { Atom } from "effect/reactivity"
+
+import type { Projection } from "./context.ts"
+
+const eventsListAtom = Atom.family((before: string) =>
+  EnvoyosApiClient.query("events", "list", {
+    query: before ? { before } : {},
+    reactivityKeys: queryKeys.events.list
+  })
+)
+
+const executionJobsAtom = EnvoyosApiClient.query("execution", "jobs", {
+  reactivityKeys: queryKeys.runs.list
+})
+
+/**
+ * Read execution runs for the current session.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const executionRunsAtom = EnvoyosApiClient.query("execution", "runs", {
+  reactivityKeys: queryKeys.runs.list
+})
+
+const executionApprovalsAtom = EnvoyosApiClient.query("execution", "approvals", {
+  reactivityKeys: queryKeys.runs.list
+})
+
+const schedulesListAtom = EnvoyosApiClient.query("schedules", "list", {
+  reactivityKeys: queryKeys.schedules.list
+})
+
+const eventsProjection: Projection = ({ before }, get) => get.result(eventsListAtom(before))
+
+const queuesProjection: Projection = Effect.fnUntraced(function*({ page }, get) {
+  const runs = yield* get.result(executionRunsAtom)
+  return page === "runs"
+    ? runs
+    : runs.filter((item) => ["queued", "dispatching", "running", "waiting_capacity", "retrying"].includes(item.status))
+})
+
+/**
+ * Read execution endpoints through the current grant.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const executionQueries = {
+  "activity": eventsProjection,
+  "events": eventsProjection,
+  "workflows": (_view, get) => get.result(executionJobsAtom),
+  "runs": queuesProjection,
+  "queues": queuesProjection,
+  "approvals": Effect.fnUntraced(function*(_view, get) {
+    return (yield* get.result(executionApprovalsAtom)).map((item) => ({
+      ...item,
+      status: item.decision ?? "Pending"
+    }))
+  }),
+  "schedules": (_view, get) => get.result(schedulesListAtom)
+} satisfies Record<string, Projection>

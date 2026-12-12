@@ -128,3 +128,23 @@ test("a failed workflow keeps its identifier readable and restores keyboard focu
   await page.getByRole("button", { name: "Retry run" }).click()
   await expect(page.getByRole("main").getByRole("status")).toContainText("Retry queued")
 })
+
+test("Console preview retries a failed run locally and keeps the mobile inspector within the viewport", async ({ page }) => {
+  const requests: Array<string> = []
+  page.on("request", (request) => {
+    if (request.url().startsWith(origins.api)) requests.push(request.url())
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(origins.api.replace("api.", "console.") + "/runs?preview")
+  await page.locator("[data-record]").filter({ hasText: /failed/i }).first().click()
+  const properties = page.getByLabel("Properties", { exact: true })
+  await properties.getByRole("button", { name: "Retry run" }).click()
+  await page.getByRole("dialog").getByRole("button", { name: "Retry run" }).click()
+  await expect(properties).toContainText(/completed/i)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await page.getByRole("button", { name: "Close properties" }).click()
+  await page.getByRole("button", { name: "Open navigation" }).click()
+  await page.getByRole("link", { name: "Applications", exact: true }).click()
+  await expect(page.getByRole("heading", { name: "Applications", exact: true })).toBeVisible()
+  expect(requests).toEqual([])
+})

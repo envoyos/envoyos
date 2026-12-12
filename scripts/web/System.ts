@@ -14,12 +14,12 @@ import { build } from "vite"
  * @category building
  * @since 0.0.1
  */
-export const buildSystem = Effect.forEach(["home", "uikit"], (name) => Effect.gen(function*() {
+export const buildSystem = Effect.forEach(["home", "console", "uikit"], (name) => Effect.gen(function*() {
   const result = yield* Effect.tryPromise(() => build({
     root: "apps/" + name,
     configFile: name === "uikit" ? "apps/uikit/vite.config.ts" : false,
     envDir: false,
-    plugins: name === "home" ? tailwindcss() : [],
+    plugins: name !== "uikit" ? tailwindcss() : [],
     resolve: { conditions: ["envoyos-source", "browser", "module", "development|production"] },
     build: { outDir: "dist/web", emptyOutDir: true }
   }))

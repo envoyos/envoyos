@@ -8,7 +8,7 @@ import { PreviewPanel, previewState } from "@envoyos/ui/preview"
 import { initializeTheme } from "@envoyos/ui/theme"
 import { createRoot } from "react-dom/client"
 
-import { Home } from "./Home.tsx"
+import { Home } from "./features/home/screens/HomeScreen.tsx"
 
 initializeTheme()
 

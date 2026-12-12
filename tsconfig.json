@@ -92,6 +92,9 @@
       "path": "apps/share"
     },
     {
+      "path": "apps/console"
+    },
+    {
       "path": "apps/home"
     },
     {

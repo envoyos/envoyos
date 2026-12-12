@@ -1,0 +1,42 @@
+/**
+ * Route parameters shared by preloading and rendering.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { View } from "../features/records/model/records.ts"
+import { pages } from "../features/shell/model/pages.ts"
+
+/**
+ * Supported telemetry windows.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const windows = ["5m", "15m", "1h", "6h", "24h"] as const
+
+/**
+ * Decode route selection and time range.
+ * @stability unstable
+ * @category navigation
+ * @since 0.0.1
+ */
+export function parseRoute(current: string) {
+  const url = new URL(current, location.origin)
+  const params = url.searchParams
+  const [page, name, Icon] = pages.find(([key]) => url.pathname === "/" + key) ?? pages[0]!
+  const since = windows.find((value) => value === params.get("since")) ?? "1h"
+  const id = params.get("id") ?? ""
+  const mode = params.get("mode") === "failures" ? "failures" : "slow"
+  const view: View = { page, id, before: params.get("before") ?? "", since, mode }
+  return { url, params, page, name, Icon, view }
+}
+
+/**
+ * Only the trace waterfall changes the collection on selection.
+ * @stability unstable
+ * @category navigation
+ * @since 0.0.1
+ */
+export function listView(view: View): View {
+  return { ...view, id: view.page === "traces" ? view.id : "" }
+}

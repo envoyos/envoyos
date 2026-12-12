@@ -59,7 +59,7 @@ export function TooltipContent({
       collisionPadding={collisionPadding}
       className={cn(
         tooltipSurface,
-        "flex max-w-[min(260px,calc(100vw-16px))] items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-[13px] leading-[18px] font-medium text-balance wrap-break-word",
+        "flex max-w-[min(260px,calc(100vw-16px))] items-center gap-2 rounded-sm px-2.5 py-1.5 text-[13px] leading-[18px] font-medium text-balance wrap-break-word",
         className
       )}
     >

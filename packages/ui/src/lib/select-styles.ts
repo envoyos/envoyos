@@ -23,7 +23,7 @@ export const listPopup = [
  * and a highlighted row from merging.
  */
 export const listItem = [
-  "relative flex not-first:mt-0.5 min-h-10 cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-[15px] outline-none select-none pointer-coarse:min-h-11",
+  "relative flex not-first:mt-0.5 min-h-8 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-[13px] leading-5 font-medium outline-none select-none pointer-coarse:min-h-11",
   "data-selected:bg-pressed data-highlighted:bg-[linear-gradient(var(--color-hover),var(--color-hover))]",
   "data-disabled:opacity-40 [&_svg]:shrink-0"
 ].join(" ")
@@ -60,7 +60,7 @@ export const fieldFocusWithin = [
 
 export const fieldTrigger = cva(
   [
-    "group/trigger relative inline-flex w-full min-w-0 items-center gap-2 bg-field shadow-[inset_0_0_0_1px_var(--color-border)] text-start text-fg outline-none",
+    "group/trigger relative inline-flex w-full min-w-0 items-center gap-2 bg-panel shadow-hairline text-start text-fg outline-none",
     "transition-[background-color,box-shadow] duration-150",
     fieldHover,
     "focus-ring data-open:bg-bg dark:data-open:bg-field data-open:not-focus-visible:shadow-[inset_0_0_0_1px_var(--color-border-strong)]",
@@ -71,9 +71,9 @@ export const fieldTrigger = cva(
   {
     variants: {
       size: {
-        sm: "h-9 rounded-[10px] px-3 text-sm",
-        md: "h-12 rounded-md px-4 text-base",
-        lg: "h-14 rounded-lg px-[18px] text-[17px]"
+        sm: "h-8 rounded-sm px-3 text-[13px]",
+        md: "h-9 rounded-md px-3 text-sm pointer-coarse:h-11 pointer-coarse:text-base",
+        lg: "h-11 rounded-lg px-4 text-base"
       }
     },
     defaultVariants: { size: "md" }

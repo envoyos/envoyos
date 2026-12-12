@@ -110,7 +110,10 @@ export function DialogHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       {...props}
-      className={cn("flex shrink-0 flex-col items-center gap-1.5 px-14 pt-5 pb-5 text-center", className)}
+      className={cn(
+        "flex shrink-0 flex-col items-center gap-1.5 px-14 py-5 text-center sm:items-start sm:ps-6 sm:text-start",
+        className
+      )}
     />
   )
 }
@@ -125,7 +128,7 @@ export function DialogTitle({
     <DialogTitlePrimitive
       {...props}
       className={cn(
-        "text-lg leading-[22px] font-semibold tracking-[-0.016em] text-fg text-balance",
+        "text-base leading-[22px] font-semibold tracking-[-0.016em] text-fg text-balance",
         className
       )}
     />
@@ -141,7 +144,7 @@ export function DialogDescription({
   return (
     <DialogDescriptionPrimitive
       {...props}
-      className={cn("text-[15px] leading-[21px] text-fg-muted text-pretty", className)}
+      className={cn("text-sm leading-5 text-fg-muted text-pretty", className)}
     />
   )
 }
@@ -160,7 +163,7 @@ export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
     <div
       {...props}
       className={cn(
-        "flex shrink-0 flex-col-reverse gap-2 px-6 pt-2 pb-6 sm:flex-row sm:*:min-w-0 sm:*:flex-1",
+        "flex shrink-0 flex-col-reverse gap-2 px-6 pt-2 pb-6 sm:flex-row sm:justify-end sm:*:min-w-0",
         className
       )}
     />

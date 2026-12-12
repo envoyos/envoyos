@@ -79,7 +79,7 @@ export function ComboboxField({
     <div
       ref={anchor?.setField}
       className={cn(
-        "group/field flex min-h-12 w-full min-w-0 items-center gap-1 rounded-md bg-field pe-1.5 text-fg transition-[background-color,box-shadow] duration-150",
+        "group/field flex min-h-9 pointer-coarse:min-h-11 w-full min-w-0 items-center gap-1 rounded-md bg-panel shadow-hairline pe-1 text-fg transition-[background-color,box-shadow] duration-150",
         fieldHover,
         fieldFocusWithin,
         className
@@ -98,7 +98,7 @@ export function ComboboxInput({
     <ComboboxInputPrimitive
       {...props}
       className={cn(
-        "h-12 min-w-16 flex-1 bg-transparent ps-4 text-base text-fg outline-none placeholder:text-fg-subtle",
+        "h-9 pointer-coarse:h-11 min-w-16 flex-1 bg-transparent ps-3 text-sm pointer-coarse:text-base text-fg outline-none placeholder:text-fg-subtle",
         className
       )}
     />
@@ -106,7 +106,7 @@ export function ComboboxInput({
 }
 
 const iconButton =
-  "grid size-8 shrink-0 place-items-center rounded-sm text-icon transition-[background-color,color,scale,opacity] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring"
+  "grid size-7 pointer-coarse:size-9 shrink-0 place-items-center rounded-sm text-icon transition-[background-color,color,scale,opacity] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring"
 
 export function ComboboxTrigger({
   className,

@@ -128,7 +128,7 @@ export function CommandItem({ className, icon, children, shortcut, ...props }: C
       {...props}
       {...(shortcut === undefined ? {} : { shortcut })}
       className={cn(
-        "group/item flex min-h-11 not-first:mt-0.5 cursor-default items-center gap-3 rounded-md px-3 py-1.5 text-[15px] font-medium text-fg outline-none select-none transition-[background-color] duration-75",
+        "group/item flex min-h-9 pointer-coarse:min-h-11 not-first:mt-0.5 cursor-default items-center gap-2.5 rounded-sm px-3 py-1.5 text-sm font-medium text-fg outline-none select-none transition-[background-color] duration-75",
         "data-highlighted:bg-hover active:bg-pressed data-disabled:opacity-40 data-pending:opacity-60",
         "[&_mark]:bg-transparent [&_mark]:text-accent [&_svg]:size-[18px] [&_svg]:shrink-0",
         className

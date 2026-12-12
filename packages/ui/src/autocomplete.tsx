@@ -78,7 +78,7 @@ export function AutocompleteInput({
     <div
       ref={anchor?.setField}
       className={cn(
-        "flex h-12 w-full min-w-0 items-center gap-2 rounded-md bg-field px-4 text-fg transition-[background-color,box-shadow] duration-150",
+        "flex h-9 pointer-coarse:h-11 w-full min-w-0 items-center gap-2 rounded-md bg-panel shadow-hairline px-3 text-fg transition-[background-color,box-shadow] duration-150",
         fieldHover,
         fieldFocusWithin
       )}
@@ -87,7 +87,7 @@ export function AutocompleteInput({
       <AutocompleteInputPrimitive
         {...props}
         className={cn(
-          "min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-subtle",
+          "min-w-0 flex-1 bg-transparent text-sm pointer-coarse:text-base text-fg outline-none placeholder:text-fg-subtle",
           className
         )}
       />
@@ -95,7 +95,7 @@ export function AutocompleteInput({
         (
           <AutocompleteClearPrimitive
             aria-label="Clear"
-            className="-me-2 grid size-8 shrink-0 animate-pop-in place-items-center rounded-sm text-icon transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring motion-reduce:animate-none"
+            className="-me-2 grid size-7 pointer-coarse:size-9 shrink-0 animate-pop-in place-items-center rounded-sm text-icon transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring motion-reduce:animate-none"
           >
             <XIcon aria-hidden="true" className="size-4" />
           </AutocompleteClearPrimitive>

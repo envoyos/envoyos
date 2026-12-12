@@ -14,9 +14,8 @@ import { useHaptics } from "./haptics.tsx"
 import { fieldSurface } from "./input.tsx"
 import { cn } from "./lib/cn.ts"
 
-// Radius is the well's 12px minus the 6px inset. White keys on the grey well in light; in dark they go flat one step above the well (Aave).
 const STEP = [
-  "grid size-9 shrink-0 place-items-center rounded-xs bg-bg text-fg shadow-hairline",
+  "grid size-7 pointer-coarse:size-9 shrink-0 place-items-center rounded-xs bg-bg text-fg shadow-hairline",
   "transition-[background-color,scale,opacity] duration-150 hover:bg-bg-2 active:scale-90 focus-ring",
   "dark:bg-field-2 dark:shadow-none dark:hover:bg-[color-mix(in_srgb,var(--color-field-2),var(--color-ink)_8%)]",
   "data-disabled:pointer-events-none data-disabled:opacity-35",
@@ -54,7 +53,7 @@ export function NumberInput({
       <NumberInputGroup
         className={cn(
           fieldSurface(),
-          "group/number flex items-center gap-2 px-1.5 data-scrubbing:bg-bg dark:data-scrubbing:bg-field"
+          "group/number flex items-center gap-2 px-1 data-scrubbing:bg-bg dark:data-scrubbing:bg-field"
         )}
       >
         <NumberInputDecrement aria-label="Decrease" className={STEP} onClick={tick}>
@@ -64,7 +63,7 @@ export function NumberInput({
           {...(id === undefined ? {} : { id })}
           {...(placeholder === undefined ? {} : { placeholder })}
           {...(ariaLabel === undefined ? {} : { "aria-label": ariaLabel })}
-          className="h-full min-w-0 flex-1 bg-transparent text-center text-ellipsis text-[17px] font-semibold tabular-nums tracking-[-0.02em] outline-none placeholder:font-normal placeholder:text-fg-subtle"
+          className="h-full min-w-0 flex-1 bg-transparent text-center text-ellipsis text-sm pointer-coarse:text-base font-medium tabular-nums tracking-[-0.02em] outline-none placeholder:font-normal placeholder:text-fg-subtle"
         />
         {unit ?
           (

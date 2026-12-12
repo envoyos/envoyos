@@ -33,8 +33,8 @@ export const toggleVariants = cva(
           "hover:bg-[color-mix(in_oklab,var(--toggle-tone)_10%,transparent)] hover:[&_svg]:text-(color:--toggle-tone)",
           "active:bg-[color-mix(in_oklab,var(--toggle-tone)_16%,transparent)]",
           "data-pressed:[&_svg]:fill-current data-pressed:[&_svg]:text-(color:--toggle-tone)",
-          "[&_svg]:transition-[scale,color] [&_svg]:duration-150 [&_svg]:ease-out active:[&_svg]:scale-80",
-          "data-pressed:not-active:[&_svg]:duration-500 data-pressed:not-active:[&_svg]:ease-overshoot",
+          "[&_svg]:transition-[scale,color] [&_svg]:duration-150 [&_svg]:ease-out active:[&_svg]:opacity-80",
+          "data-pressed:not-active:[&_svg]:duration-150 data-pressed:not-active:[&_svg]:ease-swift",
           "motion-reduce:[&_svg]:transition-none motion-reduce:active:[&_svg]:scale-100"
         ]
       },

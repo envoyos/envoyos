@@ -3,13 +3,9 @@ import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "reac
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react"
 
 import { cn } from "./lib/cn.ts"
+import { transition } from "./lib/motion.ts"
 
 const INSTANT = { duration: 0 } as const
-// CSS's own `ease`, which ConnectKit uses for both the box and its pages.
-const CSS_EASE = [0.25, 0.1, 0.25, 1] as const
-// ConnectKit's box: height follows the page over 200ms.
-const MORPH = { duration: 0.2, ease: CSS_EASE } as const
-
 /** Animates its own height to whatever its children measure, so a tray grows and shrinks between steps. */
 export function MorphHeight({
   children,
@@ -43,7 +39,7 @@ export function MorphHeight({
       className={cn("relative overflow-hidden", className)}
       initial={false}
       animate={target}
-      transition={reduced ? INSTANT : MORPH}
+      transition={reduced ? INSTANT : transition.morph}
     >
       <div ref={inner}>{children}</div>
     </motion.div>
@@ -56,25 +52,13 @@ const still: Variants = {
   exit: { opacity: 0, transition: { duration: 0.12 } }
 }
 
-// ConnectKit's page change, frame for frame: both pages crossfade over 200ms with CSS ease, the new one
-// above the old. Forward, the new page grows in from 0.85 while the old one swells out to 1.1; back, the
-// reverse. The old page leaves one frame late so the two never blank out together.
-const PAGE = { duration: 0.2, ease: CSS_EASE } as const
 const swap: Variants = {
-  enter: (direction: number) => ({ opacity: 0, scale: direction >= 0 ? 0.85 : 1.1, zIndex: 2 }),
-  center: { opacity: 1, scale: 1, zIndex: 2, transition: PAGE },
-  exit: (direction: number) => ({
-    opacity: 0,
-    scale: direction >= 0 ? 1.1 : 0.85,
-    zIndex: 1,
-    transition: { ...PAGE, delay: direction >= 0 ? 1 / 60 : 0 }
-  })
+  enter: (direction: number) => ({ opacity: 0, x: direction >= 0 ? 4 : -4 }),
+  center: { opacity: 1, x: 0, transition: transition.swift },
+  exit: { opacity: 0, transition: transition.fade }
 }
 
-/**
- * ConnectKit's page change: the new view scales in as the old one scales away, both at once.
- * `direction` −1 reverses it for "back". Pair with `MorphHeight` for a tray.
- */
+/** Use a negative direction for back navigation. */
 export function MorphSwap({
   id,
   direction = 1,

@@ -8,7 +8,7 @@ import { cn } from "./lib/cn.ts"
 
 const track = cva(
   [
-    "group/switch relative inline-flex shrink-0 items-center rounded-full bg-switch p-0.5",
+    "group/switch relative before:absolute before:inset-[-5px] inline-flex shrink-0 items-center rounded-full bg-switch p-0.5",
     "transition-[background-color,opacity] duration-150 ease-out focus-ring",
     "hover:bg-[color-mix(in_srgb,var(--color-switch),var(--color-ink)_8%)] data-checked:bg-accent-solid data-checked:hover:bg-accent-solid-hover data-invalid:shadow-[inset_0_0_0_1.5px_var(--color-danger)]",
     "data-disabled:pointer-events-none data-disabled:not-in-[label]:opacity-45"
@@ -16,7 +16,7 @@ const track = cva(
   {
     variants: {
       size: {
-        sm: "h-4 w-7",
+        sm: "h-3.5 w-[22px]",
         md: "h-5 w-[30px] p-[3px]",
         lg: "h-[26px] w-11"
       }
@@ -25,21 +25,14 @@ const track = cva(
   }
 )
 
-/**
- * Pressing stretches the knob toward the travel direction, then it springs across. Widths are in px so
- * the travel lands exactly on the far edge.
- */
 const thumb = cva(
-  "block rounded-full bg-white shadow-(--shadow-knob) transition-[translate,width] duration-150 ease-out will-change-transform",
+  "block rounded-full bg-white shadow-(--shadow-knob) transition-transform duration-150 ease-swift",
   {
     variants: {
       size: {
-        sm:
-          "size-3 group-active/switch:w-3.5 group-data-checked/switch:translate-x-3 group-data-checked/switch:group-active/switch:translate-x-2.5",
-        md:
-          "size-3.5 group-active/switch:w-4 group-data-checked/switch:translate-x-2.5 group-data-checked/switch:group-active/switch:translate-x-2",
-        lg:
-          "size-[22px] group-active/switch:w-[27px] group-data-checked/switch:translate-x-[18px] group-data-checked/switch:group-active/switch:translate-x-[13px]"
+        sm: "size-2.5 group-data-checked/switch:translate-x-2",
+        md: "size-3.5 group-data-checked/switch:translate-x-2.5",
+        lg: "size-[22px] group-data-checked/switch:translate-x-[18px]"
       }
     },
     defaultVariants: { size: "md" }

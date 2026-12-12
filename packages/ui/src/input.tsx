@@ -153,7 +153,7 @@ export function InputClear({
       aria-label="Clear"
       {...props}
       className={cn(
-        "relative grid size-6 shrink-0 place-items-center rounded-full bg-field-2 text-icon-strong transition-[background-color,color,scale] duration-150 hover:bg-[color-mix(in_srgb,var(--color-field-2),var(--color-ink)_8%)] hover:text-fg active:scale-90 focus-ring",
+        "relative grid size-6 shrink-0 place-items-center rounded-full bg-field-2 text-icon-strong transition-[background-color,color,scale] duration-150 hover:bg-[color-mix(in_srgb,var(--color-field-2),var(--color-ink)_8%)] hover:text-fg focus-ring",
         "pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5",
         "animate-pop-in motion-reduce:animate-none",
         className

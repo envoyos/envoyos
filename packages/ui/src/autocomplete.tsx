@@ -95,7 +95,7 @@ export function AutocompleteInput({
         (
           <AutocompleteClearPrimitive
             aria-label="Clear"
-            className="-me-2 grid size-6 pointer-coarse:size-9 shrink-0 animate-pop-in place-items-center rounded-sm text-icon transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring motion-reduce:animate-none"
+            className="-me-2 grid size-6 pointer-coarse:size-9 shrink-0 animate-pop-in place-items-center rounded-sm text-icon transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-ink focus-ring motion-reduce:animate-none"
           >
             <XIcon aria-hidden="true" className="size-4" />
           </AutocompleteClearPrimitive>

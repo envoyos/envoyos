@@ -603,7 +603,7 @@ export function DataTable<TData extends RowData>({
               data-overflow-end={edges.end || undefined}
               style={scrollStyle}
               className={cn(
-                "overflow-x-auto overscroll-contain transition-[padding] duration-300 ease-snappy",
+                "overflow-x-auto overscroll-contain transition-[padding] duration-150 ease-snappy",
                 "data-overflow-start:[--fade-l:32px] data-overflow-end:[--fade-r:32px] [mask-image:linear-gradient(to_right,transparent,#000_var(--fade-l,0px),#000_calc(100%-var(--fade-r,0px)),transparent)]",
                 virtual && "overflow-y-auto",
                 selectable && selected.length > 0 && "pb-16"
@@ -791,7 +791,7 @@ export function DataTableAction({
       type="button"
       onClick={onClick}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium whitespace-nowrap transition-[background-color,scale] duration-150 hover:bg-white/10 active:scale-95 focus-ring [&_svg]:size-4",
+        "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium whitespace-nowrap transition-[background-color,scale] duration-150 hover:bg-white/10 focus-ring [&_svg]:size-4",
         // Phones fit only the icons in the bar. Zero-size text stays in the accessible name, which
         // `sr-only` can't do for a bare text child.
         "max-sm:size-9 max-sm:justify-center max-sm:gap-0 max-sm:px-0 max-sm:text-[0px]",

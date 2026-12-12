@@ -19,10 +19,10 @@ import { Spinner } from "./spinner.tsx"
 export { createToaster, toast } from "@ui-sdk/react/toast"
 
 const ICON_MOTION = {
-  initial: { opacity: 0, scale: 0.4, filter: "blur(3px)" },
-  animate: { opacity: 1, scale: 1, filter: "blur(0px)" },
-  exit: { opacity: 0, scale: 0.4, filter: "blur(3px)" },
-  transition: { type: "spring", stiffness: 520, damping: 26 }
+  initial: { opacity: 0, scale: 0.96 },
+  animate: { opacity: 1, scale: 1 },
+  exit: { opacity: 0, scale: 0.96 },
+  transition: { duration: 0.1 }
 } as const
 
 // Filled status badges: a solid circle with a white glyph, which reads on both themes' surfaces.
@@ -62,8 +62,8 @@ function ToastIcon({ type }: { readonly type: ToastType }) {
     <span
       aria-hidden="true"
       className={cn(
-        "relative grid shrink-0 place-items-center transition-[width,margin] duration-300 ease-snappy",
-        visible ? "me-0 w-5" : "-me-2.5 w-0"
+        "relative grid shrink-0 place-items-center transition-[width,margin] duration-150 ease-snappy",
+        visible ? "me-0 w-4" : "-me-2 w-0"
       )}
     >
       <AnimatePresence mode="popLayout" initial={false}>
@@ -72,9 +72,9 @@ function ToastIcon({ type }: { readonly type: ToastType }) {
             <motion.span
               key="loading"
               {...ICON_MOTION}
-              className="grid size-5 place-items-center text-icon-strong"
+              className="grid size-4 place-items-center text-icon-strong"
             >
-              <Spinner size={18} />
+              <Spinner size={16} />
             </motion.span>
           ) :
           badge ?
@@ -83,7 +83,7 @@ function ToastIcon({ type }: { readonly type: ToastType }) {
               key={type}
               {...ICON_MOTION}
               className={cn(
-                "grid size-5 place-items-center rounded-full text-white [&_svg]:size-3",
+                "grid size-4 place-items-center rounded-full text-white [&_svg]:size-3",
                 badge.className
               )}
             >
@@ -116,22 +116,22 @@ function ToastView({ data }: { readonly data: ToastData<ReactNode> }) {
   return (
     <Toast
       className={cn(
-        "pointer-events-auto absolute inset-x-0 bottom-0 mx-auto w-max max-w-full group-data-[align=start]/toasts:ms-0 group-data-[align=end]/toasts:me-0 overflow-hidden rounded-lg bg-popover text-fg shadow-popover outline-none select-none focus-visible:shadow-focus",
+        "pointer-events-auto absolute inset-x-0 bottom-0 mx-auto w-full max-w-full group-data-[align=start]/toasts:ms-0 group-data-[align=end]/toasts:me-0 overflow-hidden rounded-xl py-[0.5px] bg-popover text-fg shadow-popover outline-none select-none focus-visible:shadow-focus",
         "h-(--toast-height) [--y:calc(var(--toast-index)*-10px)] [scale:calc(1-var(--toast-index)*0.05)] [translate:var(--toast-swipe-x,0px)_calc(var(--y)+var(--toast-swipe-y,0px))] [z-index:calc(100-var(--toast-index))]",
-        "transition-[translate,scale,opacity,height] duration-[400ms] ease-snappy",
+        "transition-[translate,scale,opacity,height] duration-200 ease-snappy",
         "not-data-front:not-data-expanded:h-(--toast-front-height) data-expanded:[--y:calc(-1*(var(--toast-offset)+var(--toast-index)*10px))] data-expanded:[scale:1]",
         "data-starting-style:transition-none data-starting-style:data-front:[--y:calc(100%+24px)] data-ending-style:opacity-0 data-starting-style:not-data-front:opacity-0",
         "data-swiping:transition-none motion-reduce:transition-opacity"
       )}
     >
-      <div className="flex items-start gap-2.5 p-3.5">
+      <div className="flex items-start gap-2 px-3 py-3">
         <ToastIcon type={type} />
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
           <div className="min-w-0 max-w-[22rem] flex-auto [overflow-wrap:anywhere]">
-            <ToastTitle className="text-[13px] leading-5 font-medium tracking-[-0.01em]" />
+            <ToastTitle className="text-[13px] leading-4 font-normal tracking-[-0.01em]" />
             <ToastDescription className="mt-1 text-[13px] leading-[18px] text-fg-muted" />
           </div>
-          <ToastAction className="ms-auto min-h-8 max-w-full rounded-sm bg-ink px-2.5 py-1 text-xs leading-5 font-medium text-on-ink [overflow-wrap:anywhere] hover:bg-ink-hover active:scale-95 focus-ring data-pending:opacity-60" />
+          <ToastAction className="ms-auto min-h-8 max-w-full rounded-sm bg-ink px-2.5 py-1 text-xs leading-5 font-medium text-on-ink [overflow-wrap:anywhere] hover:bg-ink-hover focus-ring data-pending:opacity-60" />
         </div>
       </div>
     </Toast>
@@ -146,11 +146,11 @@ export type ToasterProps = Omit<ComponentProps<typeof ToastRegion>, "children" |
   readonly className?: string
 }
 
-/** Mount once. Show each message at its natural width. Keep stacked messages apart so wider ones remain readable. */
+/** Mount once. Keep stacked messages apart so wider ones remain readable. */
 export function Toaster({
   className,
   side = "bottom",
-  align = "center",
+  align = "end",
   maxVisible = 3,
   expanded = true,
   ...props
@@ -163,9 +163,9 @@ export function Toaster({
       maxVisible={maxVisible}
       expanded={expanded}
       className={cn(
-        "group/toasts pointer-events-none fixed z-[60] w-[min(560px,calc(100vw-40px))] h-(--toast-front-height) transition-[height] duration-[400ms] ease-snappy",
-        "data-[side=bottom]:bottom-[max(20px,env(safe-area-inset-bottom))] data-[side=top]:top-5",
-        "data-[align=center]:left-1/2 data-[align=center]:-translate-x-1/2 data-[align=end]:right-5 data-[align=start]:left-5",
+        "group/toasts pointer-events-none fixed z-[60] w-[min(384px,calc(100vw-32px))] h-(--toast-front-height) transition-[height] duration-200 ease-snappy",
+        "data-[side=bottom]:bottom-[max(24px,env(safe-area-inset-bottom))] data-[side=top]:top-5",
+        "data-[align=center]:left-1/2 data-[align=center]:-translate-x-1/2 data-[align=end]:right-4 sm:data-[align=end]:right-6 data-[align=start]:left-4 sm:data-[align=start]:left-6",
         "data-expanded:h-[calc(var(--toast-stack-height)+(var(--toast-count)-1)*10px)]",
         className
       )}

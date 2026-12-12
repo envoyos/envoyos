@@ -11,7 +11,7 @@ import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
 import { ease } from "./lib/motion.ts"
 
-const DRAW = { duration: 0.32, ease: ease.snappy } as const
+const DRAW = { duration: 0.1, ease: ease.snappy } as const
 const DRAWN = { pathLength: 1, opacity: 1 } as const
 const HIDDEN = { pathLength: 0, opacity: 0 } as const
 
@@ -23,7 +23,7 @@ function Mark({
   readonly indeterminate: boolean
 }) {
   return (
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3.5">
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-3">
       <motion.path
         d="M3.5 8.4 6.6 11.3 12.6 4.9"
         stroke="currentColor"
@@ -78,9 +78,9 @@ export function Checkbox({ className, onCheckedChange, ...props }: CheckboxProps
       {...props}
       onCheckedChange={change}
       className={cn(
-        "grid size-4 shrink-0 place-items-center rounded-xs border-[1.25px] border-icon bg-bg text-white dark:bg-transparent",
-        "transition-[background-color,border-color,box-shadow,scale] duration-200 ease-snappy focus-ring",
-        "hover:border-[color-mix(in_srgb,var(--color-icon),var(--color-icon-strong)_35%)] active:scale-90 active:duration-75",
+        "grid size-3.5 relative before:absolute before:inset-[-5px] pointer-coarse:size-5 shrink-0 place-items-center rounded-[3px] border border-icon bg-bg text-white dark:bg-transparent",
+        "transition-[background-color,border-color,box-shadow,scale] duration-[80ms] ease-out focus-ring",
+        "hover:border-[color-mix(in_srgb,var(--color-icon),var(--color-icon-strong)_35%)] active:duration-75",
         // The solid accent keeps the white tick readable in dark, where `accent` itself turns light.
         "data-checked:border-accent-solid data-checked:bg-accent-solid data-indeterminate:border-accent-solid data-indeterminate:bg-accent-solid",
         "aria-invalid:border-danger",

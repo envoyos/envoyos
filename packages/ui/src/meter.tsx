@@ -39,7 +39,7 @@ export function Meter({
       <MeterTrack className="relative h-2 w-full overflow-hidden rounded-full bg-field-2">
         <MeterIndicator
           className={cn(
-            "absolute inset-y-0 left-0 rounded-full transition-[width,background-color] duration-500 ease-snappy",
+            "absolute inset-y-0 left-0 rounded-full transition-[width,background-color] duration-200 ease-snappy",
             fill
           )}
         />

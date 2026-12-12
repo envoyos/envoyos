@@ -1,6 +1,7 @@
 import { Button } from "@envoyos/ui/button"
+import { useState } from "react"
 
-import { CodeBlock, Note, Preview, PropsTable, Section, Specimen } from "../../docs/kit.tsx"
+import { CodeBlock, Note, Section } from "../../docs/kit.tsx"
 import type { PageMeta } from "../../registry.ts"
 
 export const meta: PageMeta = {
@@ -12,64 +13,53 @@ export const meta: PageMeta = {
 }
 
 const KINDS = [
-  { name: "light", type: "12ms, 0.4", default: "Button", description: "Every button press." },
+  { name: "light", type: "12ms, 0.4", source: "Button" },
   {
     name: "selection",
     type: "8ms, 0.25",
-    default: "Switch, select",
-    description: "A value changed."
+    source: "Switch, select"
   },
   {
     name: "success",
     type: "preset",
-    default: "Toast",
-    description: "Something finished well."
+    source: "Toast"
   },
   {
     name: "nudge",
     type: "preset",
-    default: "Destructive confirm",
-    description: "Pay attention before this lands."
+    source: "Destructive confirm"
   },
-  { name: "error", type: "preset", default: "Field error", description: "That didn't work." }
+  { name: "error", type: "preset", source: "Field error" }
 ] as const
 
-const HAPTIC_COLUMNS = ["Kind", "Pattern", "Used by", "Means"] as const
-
 export default function HapticsPage() {
+  const [selected, setSelected] = useState<(typeof KINDS)[number]["name"] | null>(null)
+
   return (
     <>
-      <Section title="Try them" lead="Open this page on a phone to feel them.">
-        <Preview>
-          <Specimen label="light">
-            <Button haptic="light">Save</Button>
-          </Specimen>
-          <Specimen label="selection">
-            <Button variant="secondary" haptic="selection">
-              Select
-            </Button>
-          </Specimen>
-          <Specimen label="success">
-            <Button variant="accent" haptic="success">
-              Done
-            </Button>
-          </Specimen>
-          <Specimen label="nudge">
-            <Button variant="danger-soft" haptic="nudge">
-              Delete
-            </Button>
-          </Specimen>
-          <Specimen label="error">
-            <Button variant="outline" haptic="error">
-              Retry
-            </Button>
-          </Specimen>
-        </Preview>
-      </Section>
-
-      <Section title="Kinds">
-        <PropsTable rows={KINDS} columns={HAPTIC_COLUMNS} />
-        <Note>Anything a haptic says must also be visible.</Note>
+      <Section title="Feedback" lead="Try a pattern on a supported phone. A check marks the last one you selected.">
+        <div className="divide-y divide-hairline rounded-lg border border-hairline">
+          {KINDS.map(({ name, type, source }) => (
+            <div key={name} className="flex items-center gap-3 px-4 py-3 text-[13px]">
+              <div className="min-w-0 flex-1">
+                <div className="font-medium capitalize">{name}</div>
+                <div className="text-xs text-fg-muted">{source}</div>
+              </div>
+              <span className="font-mono text-xs text-fg-subtle">{type}</span>
+              <Button
+                variant="secondary"
+                haptic={name}
+                aria-label={"Try " + name}
+                aria-pressed={selected === name}
+                onClick={() => setSelected(name)}
+                className="min-w-14"
+              >
+                {selected === name ? "✓" : "Try"}
+              </Button>
+            </div>
+          ))}
+        </div>
+        <Note>Always show a visible result, even when vibration is unavailable.</Note>
       </Section>
 
       <Section title="Setup">

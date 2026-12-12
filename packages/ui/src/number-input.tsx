@@ -16,7 +16,7 @@ import { cn } from "./lib/cn.ts"
 
 const STEP = [
   "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-xs bg-bg text-fg shadow-hairline",
-  "transition-[background-color,scale,opacity] duration-150 hover:bg-bg-2 active:scale-90 focus-ring",
+  "transition-[background-color,scale,opacity] duration-150 hover:bg-bg-2 focus-ring",
   "dark:bg-field-2 dark:shadow-none dark:hover:bg-[color-mix(in_srgb,var(--color-field-2),var(--color-ink)_8%)]",
   "data-disabled:pointer-events-none data-disabled:opacity-35",
   // A disabled field already dims as a whole; its steppers must not fade a second time.

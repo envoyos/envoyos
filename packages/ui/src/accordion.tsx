@@ -63,7 +63,7 @@ export type AccordionTriggerProps = WithNode<ComponentProps<typeof AccordionTrig
   readonly icon?: ReactNode
 }
 
-/** The plus turns into a cross on the swift curve, which overshoots a touch like a spring. */
+/** The plus rotates in place to keep both states aligned. */
 export function AccordionTrigger({ className, children, icon, ...props }: AccordionTriggerProps) {
   return (
     <AccordionHeader className="m-0">
@@ -100,7 +100,7 @@ export function AccordionPanel({
   return (
     <AccordionPanelPrimitive
       {...props}
-      className="h-(--accordion-panel-height) overflow-hidden opacity-100 transition-[height,opacity] duration-300 ease-snappy starting:h-0 starting:opacity-0 ending:h-0 ending:opacity-0 ending:duration-200 motion-reduce:transition-none"
+      className="h-(--accordion-panel-height) overflow-hidden opacity-100 transition-[height,opacity] duration-150 ease-snappy starting:h-0 starting:opacity-0 ending:h-0 ending:opacity-0 ending:duration-200 motion-reduce:transition-none"
     >
       <div
         className={cn(

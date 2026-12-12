@@ -28,7 +28,7 @@ export function RadioGroup({ className, onValueChange, ...props }: RadioGroupPro
 }
 
 const DOT =
-  "block size-1.5 rounded-full bg-white transition-[scale,opacity] duration-300 ease-overshoot starting:scale-0 starting:opacity-0 ending:scale-0 ending:opacity-0 ending:duration-150 ending:ease-out"
+  "block size-1.5 rounded-full bg-white transition-[scale,opacity] duration-100 ease-swift starting:scale-95 starting:opacity-0 ending:scale-95 ending:opacity-0 ending:duration-150 ending:ease-out"
 
 export type RadioProps = Omit<ComponentProps<typeof RadioPrimitive>, "className" | "children"> & {
   readonly className?: string
@@ -42,7 +42,7 @@ export function Radio({ className, ...props }: RadioProps) {
       className={cn(
         "grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-icon bg-bg dark:bg-transparent",
         "transition-[background-color,border-color,box-shadow,scale] duration-200 ease-snappy focus-ring",
-        "hover:border-[color-mix(in_srgb,var(--color-icon),var(--color-icon-strong)_35%)] active:scale-90 active:duration-75",
+        "hover:border-[color-mix(in_srgb,var(--color-icon),var(--color-icon-strong)_35%)] active:duration-75",
         "data-checked:border-accent-solid data-checked:bg-accent-solid aria-invalid:border-danger",
         "data-disabled:pointer-events-none data-disabled:not-in-[label]:opacity-45",
         className

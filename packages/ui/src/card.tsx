@@ -67,8 +67,8 @@ export function CardFooter({ className, ...props }: ComponentProps<"div">) {
 
 const REVEAL_FROM = {
   opacity: 0,
-  scale: 0.8,
-  rotateX: 40,
+  scale: 0.98,
+  rotateX: 4,
   filter: "grayscale(1) brightness(1.1)"
 } as const
 const REVEAL_TO = {
@@ -77,10 +77,10 @@ const REVEAL_TO = {
   rotateX: 0,
   filter: "grayscale(0) brightness(1)"
 } as const
-const REVEAL = { duration: 0.8, ease: ease.overshoot } as const
+const REVEAL = { duration: 0.2, ease: ease.swift } as const
 const SHINE_FROM = { x: "-120%" } as const
 const SHINE_TO = { x: "120%" } as const
-const SHINE = { duration: 1.1, delay: 0.35, ease: ease.snappy } as const
+const SHINE = { duration: 0.25, delay: 0.05, ease: ease.snappy } as const
 
 export type NameCardProps = {
   readonly name: string
@@ -128,7 +128,7 @@ export function NameCard({
               initial={SHINE_FROM}
               animate={SHINE_TO}
               transition={SHINE}
-              className="pointer-events-none absolute inset-0 bg-[linear-gradient(105deg,transparent_30%,rgb(255_255_255/0.4)_50%,transparent_70%)]"
+              className="pointer-events-none absolute inset-0 bg-[linear-gradient(105deg,transparent_30%,rgb(255_255_255/0.12)_50%,transparent_70%)]"
             />
           ) :
           null}

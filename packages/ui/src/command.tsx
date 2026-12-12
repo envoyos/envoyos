@@ -36,12 +36,11 @@ export function CommandInput({
   ...props
 }: Styled<ComponentProps<typeof CommandInputPrimitive>>) {
   return (
-    <div className="flex h-14 shrink-0 items-center gap-3 px-4 shadow-[inset_0_-1px_0_var(--color-border)]">
-      <SearchIcon aria-hidden="true" className="size-[18px] shrink-0 text-icon" />
+    <div className="flex h-[46px] shrink-0 items-center px-[18px] pt-1.5">
       <CommandInputPrimitive
         {...props}
         className={cn(
-          "h-full min-w-0 flex-1 bg-transparent text-[16px] tracking-[-0.01em] text-fg outline-none placeholder:text-fg-subtle [&::-webkit-search-cancel-button]:hidden",
+          "h-full min-w-0 flex-1 bg-transparent text-[13px] pointer-coarse:text-base tracking-[-0.01em] text-fg outline-none placeholder:text-fg-subtle [&::-webkit-search-cancel-button]:hidden",
           className
         )}
       />
@@ -57,7 +56,7 @@ export function CommandList({
     <CommandListPrimitive
       {...props}
       className={cn(
-        "max-h-[min(360px,50dvh)] min-h-0 scroll-py-2 overflow-y-auto overscroll-contain p-2 empty:hidden",
+        "max-h-[min(404px,calc(80dvh-46px))] min-h-0 scroll-py-2 overflow-y-auto overscroll-contain px-1.5 pb-1.5 empty:hidden",
         className
       )}
     />
@@ -128,15 +127,15 @@ export function CommandItem({ className, icon, children, shortcut, ...props }: C
       {...props}
       {...(shortcut === undefined ? {} : { shortcut })}
       className={cn(
-        "group/item flex min-h-9 pointer-coarse:min-h-11 not-first:mt-0.5 cursor-default items-center gap-2.5 rounded-sm px-3 py-1.5 text-sm font-medium text-fg outline-none select-none transition-[background-color] duration-75",
+        "group/item flex min-h-[42px] pointer-coarse:min-h-11 my-0.5 cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-[13px] font-normal text-fg outline-none select-none transition-[background-color] duration-150 data-highlighted:duration-0",
         "data-highlighted:bg-hover active:bg-pressed data-disabled:opacity-40 data-pending:opacity-60",
-        "[&_mark]:bg-transparent [&_mark]:text-accent [&_svg]:size-[18px] [&_svg]:shrink-0",
+        "[&_mark]:bg-transparent [&_mark]:text-accent [&_svg]:size-4 [&_svg]:shrink-0",
         className
       )}
     >
       {icon ?
         (
-          <CommandItemIcon className="grid size-7 shrink-0 place-items-center rounded-sm bg-popover text-icon-strong shadow-hairline transition-colors duration-75 group-data-highlighted/item:text-fg">
+          <CommandItemIcon className="grid size-4 shrink-0 place-items-center text-icon transition-colors duration-75 group-data-highlighted/item:text-fg">
             {icon}
           </CommandItemIcon>
         ) :
@@ -144,7 +143,7 @@ export function CommandItem({ className, icon, children, shortcut, ...props }: C
       {children}
       {shortcut ?
         (
-          <CommandShortcut className="ms-auto shrink-0 ps-4 text-[13px] font-normal tracking-[0.02em] text-fg-subtle tabular" />
+          <CommandShortcut className="ms-auto shrink-0 ps-4 text-[11px] font-normal tracking-[0.02em] text-fg-subtle tabular" />
         ) :
         null}
     </CommandItemPrimitive>
@@ -215,7 +214,8 @@ export function CommandDialog({
       </DialogTrigger>
       <DialogContent
         showClose={false}
-        className="mt-[12vh] mb-auto w-[min(560px,calc(100%-2rem))] data-[presentation=sheet]:mt-0"
+        dimBackground={presentation === "sheet"}
+        className="mt-[13dvh] mb-auto w-[min(720px,calc(100%-2rem))] bg-popover data-[presentation=sheet]:mt-0"
       >
         <DialogTitle className="sr-only">{label}</DialogTitle>
         {children}

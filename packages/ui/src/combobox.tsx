@@ -106,7 +106,7 @@ export function ComboboxInput({
 }
 
 const iconButton =
-  "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-sm text-icon transition-[background-color,color,scale,opacity] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring"
+  "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-sm text-icon transition-[background-color,color,scale,opacity] duration-150 hover:bg-hover hover:text-ink focus-ring"
 
 export function ComboboxTrigger({
   className,
@@ -120,7 +120,7 @@ export function ComboboxTrigger({
     >
       <ChevronDownIcon
         aria-hidden="true"
-        className="size-4 transition-transform duration-300 ease-snappy group-data-open/chev:rotate-180"
+        className="size-4 transition-transform duration-150 ease-snappy group-data-open/chev:rotate-180"
       />
     </ComboboxTriggerPrimitive>
   )

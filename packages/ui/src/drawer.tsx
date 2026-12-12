@@ -125,8 +125,7 @@ export function DrawerContent({
   )
   return (
     <>
-      {/* The drawer drives the backdrop's opacity with the drag, so only the colour and blur come from here. */}
-      <DrawerBackdrop className="fixed inset-0 z-50 bg-scrim dark:backdrop-blur-[10px]" />
+      <DrawerBackdrop className="fixed inset-0 z-50 bg-scrim" />
       <DrawerContentPrimitive
         {...props}
         onWheel={wheel}

@@ -27,7 +27,7 @@ export function Launcher(
 
   return (
     <dialog
-      className="m-auto w-[min(30rem,92vw)] rounded-xl border border-hairline bg-popover text-left text-fg shadow-overlay backdrop:bg-black/35 backdrop:backdrop-blur-sm"
+      className="mx-auto mt-[13dvh] mb-auto w-[min(45rem,92vw)] rounded-xl border border-hairline bg-popover text-left text-fg shadow-overlay backdrop:bg-transparent"
       ref={dialog}
       aria-label="Open"
       onClose={() => setQuery("")}
@@ -42,11 +42,11 @@ export function Launcher(
         items[(index + step + items.length) % items.length]?.focus()
       }}
     >
-      <div className="flex items-center gap-3 border-b border-hairline px-4 py-3">
+      <div className="flex items-center gap-2 px-4 pt-2 pb-1">
         <Search size={18} className="text-fg-muted" />
         <input
           autoFocus
-          className="min-w-0 flex-1 text-base outline-none placeholder:text-fg-subtle"
+          className="min-w-0 flex-1 text-[13px] pointer-coarse:text-base outline-none placeholder:text-fg-subtle"
           aria-label="Find an app"
           placeholder="Find an app…"
           value={query}
@@ -63,7 +63,7 @@ export function Launcher(
           <X />
         </Button>
       </div>
-      <div className="grid gap-0.5 p-2 text-sm">
+      <div className="grid gap-1 p-1.5 text-[13px]">
         {matches.map((entry) => {
           const Icon = entry.icon
 

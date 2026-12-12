@@ -118,19 +118,19 @@
   --shadow-knob: var(--elevation-knob);
   --shadow-focus: 0 0 0 2px var(--color-bg), 0 0 0 3px var(--color-focus);
 
-  --ease-swift: cubic-bezier(0.175, 0.885, 0.32, 1.1);
+  --ease-swift: cubic-bezier(0.2, 0, 0, 1);
   --ease-snappy: cubic-bezier(0.19, 1, 0.22, 1);
   --ease-overshoot: cubic-bezier(0.175, 0.885, 0.32, 1.275);
   --ease-anticipate: cubic-bezier(1, -0.4, 0.35, 0.95);
   --ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
   --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-sheet: cubic-bezier(0.15, 1.15, 0.6, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-quick-out: cubic-bezier(0, 0, 0.2, 1);
 
   --animate-spin: spin 0.8s linear infinite;
   --animate-shimmer: shimmer 1.6s var(--ease-in-out) infinite;
   --animate-shake: shake 0.32s var(--ease-in-out);
-  --animate-pop-in: pop-in 0.45s var(--ease-overshoot) both;
+  --animate-pop-in: pop-in 100ms var(--ease-swift) both;
 
   @keyframes shimmer {
     from {
@@ -160,7 +160,7 @@
   @keyframes pop-in {
     from {
       opacity: 0;
-      scale: 0.6;
+      scale: 0.96;
     }
   }
 }

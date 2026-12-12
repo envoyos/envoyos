@@ -4,23 +4,23 @@ type Bezier = readonly [number, number, number, number]
 
 /** Same curves as the `--ease-*` tokens, for motion and torph. */
 export const ease = {
-  swift: [0.175, 0.885, 0.32, 1.1],
+  swift: [0.2, 0, 0, 1],
   snappy: [0.19, 1, 0.22, 1],
   overshoot: [0.175, 0.885, 0.32, 1.275],
   anticipate: [1, -0.4, 0.35, 0.95],
   inOut: [0.42, 0, 0.58, 1],
   outQuint: [0.23, 1, 0.32, 1],
-  sheet: [0.15, 1.15, 0.6, 1],
+  sheet: [0.32, 0.72, 0, 1],
   quickOut: [0, 0, 0.2, 1]
 } as const satisfies Record<string, Bezier>
 
 export const duration = {
   instant: 0.1,
   fast: 0.15,
-  base: 0.22,
-  slow: 0.3,
-  morph: 0.4,
-  reveal: 0.8
+  base: 0.15,
+  slow: 0.25,
+  morph: 0.2,
+  reveal: 0.2
 } as const
 
 export const spring = {

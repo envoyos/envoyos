@@ -31,7 +31,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "28×16, 34×20 or 44×26."
+    description: "22×14, 30×20 or 44×26."
   },
   {
     name: "disabled / readOnly",

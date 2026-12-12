@@ -164,7 +164,7 @@ const PROPS = [
   {
     name: "side / align",
     type: "\"bottom\" | \"top\" / \"start\" | \"center\" | \"end\"",
-    default: "\"bottom\" / \"center\"",
+    default: "\"bottom\" / \"end\"",
     description: "On Toaster."
   },
   {

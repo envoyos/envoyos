@@ -60,7 +60,7 @@ export function PasswordInput({
       </span>
       <PasswordInputToggle
         className={cn(
-          "relative grid shrink-0 place-items-center text-icon transition-[background-color,color,scale] duration-150 hover:bg-field-2 hover:text-ink active:scale-90 focus-ring",
+          "relative grid shrink-0 place-items-center text-icon transition-[background-color,color,scale] duration-150 hover:bg-field-2 hover:text-ink focus-ring",
           "pointer-coarse:before:absolute pointer-coarse:before:inset-[min(0px,calc((100%-44px)/2))]",
           SIZES[size].toggle
         )}

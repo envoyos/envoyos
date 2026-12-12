@@ -4,7 +4,6 @@ import {
   Command,
   CommandDialog,
   CommandEmpty,
-  CommandFooter,
   CommandGroup,
   CommandGroupLabel,
   CommandInput,
@@ -103,7 +102,6 @@ function Palette() {
             ))}
           </CommandGroup>
         </CommandList>
-        <CommandFooter />
       </Command>
     </CommandDialog>
   )
@@ -200,7 +198,6 @@ export default function CommandPage() {
         <CommandItem value="New project" icon={<PlusIcon />} shortcut="mod+n">New project</CommandItem>
       </CommandGroup>
     </CommandList>
-    <CommandFooter />
   </Command>
 </CommandDialog>`}
         >

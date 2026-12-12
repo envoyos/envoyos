@@ -78,7 +78,7 @@ export function OTPInput({
         void animate(
           "[data-slot=otp-input-slot]",
           BOUNCE,
-          { duration: 0.42, ease: ease.swift, delay: stagger(0.035) }
+          { duration: 0.15, ease: ease.swift, delay: stagger(0.015) }
         )
       }
       onValueCommit?.(value, details)

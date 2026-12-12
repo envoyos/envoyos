@@ -249,9 +249,7 @@ export function KitSidebar() {
       <SidebarFooter>
         {collapsed ?
           <RailThemeButton /> :
-          // Laid out at the expanded width from the first frame, so it is uncovered as the rail widens
-          // instead of squeezing its labels and thumb through every width on the way.
-          <ThemeSwitch labels className="shrink-0 md:w-[calc(var(--sidebar-width)-1.5rem)]" />}
+          <ThemeSwitch className="w-28 shrink-0 self-center" />}
       </SidebarFooter>
     </Sidebar>
   )

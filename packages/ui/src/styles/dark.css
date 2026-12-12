@@ -37,7 +37,7 @@
   --color-border: lch(14.16% 1.48 272);
   --color-border-strong: lch(25.68% 1.93 272);
   --color-overlay: #141416;
-  --color-scrim: rgb(0 0 0 / .48);
+  --color-scrim: rgb(0 0 0 / .4);
   --color-popover: lch(12.72% .85 272);
   --color-tooltip: lch(12.72% .85 272);
   --color-tooltip-fg: lch(91.178% 1.425 272);

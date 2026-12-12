@@ -26,29 +26,36 @@ export type CalendarProps = Omit<RootProps, "className" | "children"> & {
   readonly bare?: boolean
 }
 
+export function calendarGridClass(range: boolean) {
+  return cn(
+    "col-span-3 border-separate border-spacing-y-2 pointer-coarse:border-spacing-y-0.5",
+    range ? "border-spacing-x-0 pointer-fine:[&_td]:w-[34px]" : "border-spacing-x-2 pointer-coarse:border-spacing-x-0"
+  )
+}
+
 export const navButton =
   "grid size-7 pointer-coarse:size-9 place-items-center rounded-sm text-icon-strong outline-none transition-[background-color,color] duration-150 hover:duration-0 hover:bg-hover hover:text-ink active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-30"
 
 /**
  * Days sit on state layers, so they read the same on a card or inside a popover. Range ends are ink
- * squares joined by a pressed-layer band; today is accent-600 (it must read on the range band too) with a dot that follows the text colour.
+ * circles joined by a pressed-layer band; today is accent-600 (it must read on the range band too) with a dot that follows the text colour.
  * The pick fades in rather than popping, so paging months and first render stay still.
  */
 export const dayClass = [
-  "relative table-cell size-8 rounded-sm p-0 pointer-coarse:size-9 text-center align-middle text-[13px] font-medium tabular outline-none select-none",
+  "relative table-cell size-[26px] rounded-full p-0 pointer-coarse:size-9 text-center align-middle text-xs font-normal tabular outline-none select-none",
   "transition-[background-color,color] duration-150 hover:duration-0 hover:bg-hover active:bg-pressed focus-ring",
-  "data-today:text-accent-600 data-today:after:absolute data-today:after:bottom-1 data-today:after:left-1/2 data-today:after:size-1 data-today:after:-translate-x-1/2 data-today:after:rounded-full data-today:after:bg-current",
+  "data-today:text-accent-600 data-today:after:absolute data-today:after:bottom-0.5 data-today:after:left-1/2 data-today:after:size-1 data-today:after:-translate-x-1/2 data-today:after:rounded-full data-today:after:bg-current",
   "data-outside:text-fg-subtle data-disabled:pointer-events-none data-disabled:text-fg-faint",
   "data-unavailable:text-fg-faint data-unavailable:line-through data-unavailable:hover:bg-transparent",
   "data-range-middle:rounded-none data-range-middle:bg-pressed data-preview:bg-pressed",
   "data-selected:not-data-range-middle:bg-ink data-selected:not-data-range-middle:text-on-ink",
   "data-range-start:not-data-range-end:rounded-e-none data-range-end:not-data-range-start:rounded-s-none",
   // The band rounds off where a week wraps, so each row reads as its own segment.
-  "data-range-middle:first:rounded-s-sm data-range-middle:last:rounded-e-sm data-range-start:last:rounded-e-sm data-range-end:first:rounded-s-sm"
+  "data-range-middle:first:rounded-s-full data-range-middle:last:rounded-e-full data-range-start:last:rounded-e-full data-range-end:first:rounded-s-full"
 ].join(" ")
 
 export const weekdayClass =
-  "table-cell h-7 w-8 p-0 pointer-coarse:w-9 text-center align-middle text-[12px] font-medium text-fg-subtle [&_abbr]:no-underline"
+  "table-cell h-[26px] w-[26px] p-0 pointer-coarse:w-9 text-center align-middle text-[12px] font-medium text-fg-subtle [&_abbr]:no-underline"
 
 function renderWeekday(index: number) {
   return (
@@ -64,7 +71,7 @@ function renderDay(cell: { readonly date: string }) {
 }
 
 const STILL = { opacity: 1, x: 0 } as const
-const ENTER = { duration: 0.35, ease: ease.snappy } as const
+const ENTER = { duration: 0.15, ease: ease.snappy } as const
 
 /** Months slide in from the side you paged towards. */
 export function Calendar({
@@ -132,7 +139,7 @@ export function Calendar({
         transition={ENTER}
         className="col-span-3"
       >
-        <CalendarGrid className="border-separate border-spacing-x-0 border-spacing-y-0.5">
+        <CalendarGrid className={calendarGridClass(props.mode === "range")}>
           <CalendarWeekdays>{renderWeekday}</CalendarWeekdays>
           <CalendarWeeks>{renderDay}</CalendarWeeks>
         </CalendarGrid>

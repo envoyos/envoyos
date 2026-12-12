@@ -78,7 +78,7 @@ export function SidebarGroupLabel({ className, children, ...props }: ComponentPr
       <ChevronRightIcon
         aria-hidden="true"
         strokeWidth={2.5}
-        className="ms-auto size-3.5 shrink-0 transition-[rotate,opacity] duration-300 ease-snappy group-data-open/group-label:rotate-90 group-data-[collapsible=icon]/sidebar:opacity-0"
+        className="ms-auto size-3.5 shrink-0 transition-[rotate,opacity] duration-150 ease-snappy group-data-open/group-label:rotate-90 group-data-[collapsible=icon]/sidebar:opacity-0"
       />
     </CollapsibleTrigger>
   )
@@ -92,7 +92,7 @@ export function SidebarGroupAction({ className, type = "button", ...props }: Com
       type={type}
       data-slot="sidebar-group-action"
       className={cn(
-        "absolute top-3 right-1 grid size-6 place-items-center rounded-sm text-icon outline-none transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-ink focus-ring active:scale-90 group-data-[collapsible=icon]/sidebar:hidden [&>svg]:size-4",
+        "absolute top-3 right-1 grid size-6 place-items-center rounded-sm text-icon outline-none transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-ink focus-ring group-data-[collapsible=icon]/sidebar:hidden [&>svg]:size-4",
         className
       )}
     />
@@ -100,7 +100,7 @@ export function SidebarGroupAction({ className, type = "button", ...props }: Com
 }
 
 const panel =
-  "h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-300 ease-snappy starting:h-0 starting:opacity-0 ending:h-0 ending:opacity-0 ending:duration-200 motion-reduce:transition-none"
+  "h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-150 ease-snappy starting:h-0 starting:opacity-0 ending:h-0 ending:opacity-0 ending:duration-200 motion-reduce:transition-none"
 
 export function SidebarGroupContent({ className, children, ...props }: ComponentProps<"div">) {
   const collapsible = use(GroupContext)
@@ -271,7 +271,7 @@ export function SidebarMenuButton({
             <ChevronRightIcon
               aria-hidden="true"
               strokeWidth={2.25}
-              className="ms-auto size-3.5! text-icon transition-[rotate,opacity] duration-300 ease-snappy group-data-open/menu-item:rotate-90 group-data-[collapsible=icon]/sidebar:opacity-0"
+              className="ms-auto size-3.5! text-icon transition-[rotate,opacity] duration-150 ease-snappy group-data-open/menu-item:rotate-90 group-data-[collapsible=icon]/sidebar:opacity-0"
             />
           ) :
           null}
@@ -326,7 +326,7 @@ export function SidebarMenuAction({
       data-slot="sidebar-menu-action"
       className={cn(
         "absolute top-1 right-1 group-data-[mobile]/sidebar:top-2 grid size-7 place-items-center rounded-sm text-icon outline-none transition-[background-color,color,opacity,scale] duration-150",
-        "hover:bg-hover hover:text-ink focus-ring active:scale-90 [&>svg]:size-4",
+        "hover:bg-hover hover:text-ink focus-ring [&>svg]:size-4",
         "peer-data-[size=sm]/menu-button:top-0.5 peer-data-[size=lg]/menu-button:top-2.5 group-data-[collapsible=icon]/sidebar:hidden",
         showOnHover &&
           "pointer-fine:opacity-0 group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 data-open:opacity-100",

@@ -103,8 +103,8 @@ function ProjectActions() {
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogAction variant="primary" action={pause}>Pause</AlertDialogAction>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction variant="primary" action={pause}>Pause</AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
@@ -122,8 +122,8 @@ function ProjectActions() {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogAction action={remove}>Delete</AlertDialogAction>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction action={remove}>Delete</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
@@ -175,13 +175,13 @@ function EraseData() {
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
+                  <AlertDialogCancel variant="ghost">Cancel</AlertDialogCancel>
                   <AlertDialogHoldAction
                     label="Hold to erase"
                     holdingLabel="Keep holding"
                     doneLabel="Erased"
                     onConfirm={erase}
                   />
-                  <AlertDialogCancel variant="ghost">Cancel</AlertDialogCancel>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
@@ -259,8 +259,8 @@ function ApiKeyRow({
             <AlertDialogDescription>Apps that use it stop working right away.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogAction action={revoke}>Revoke</AlertDialogAction>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction action={revoke}>Revoke</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -298,8 +298,8 @@ function ConfirmFromCode() {
         <AlertDialogContent>
           <ConfirmBody />
           <AlertDialogFooter>
-            <AlertDialogAction>Remove</AlertDialogAction>
             <AlertDialogCancel>Keep</AlertDialogCancel>
+            <AlertDialogAction>Remove</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -413,8 +413,8 @@ export default function AlertDialogPage() {
       <AlertDialogDescription>Billing and its 48 tasks are gone for good.</AlertDialogDescription>
     </AlertDialogHeader>
     <AlertDialogFooter>
-      <AlertDialogAction action={deleteProject}>Delete</AlertDialogAction>
       <AlertDialogCancel>Cancel</AlertDialogCancel>
+      <AlertDialogAction action={deleteProject}>Delete</AlertDialogAction>
     </AlertDialogFooter>
   </AlertDialogContent>
 </AlertDialog>`}

@@ -18,7 +18,7 @@ import {
 } from "@ui-sdk/react/date-picker"
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from "./icons.tsx"
 
-import { dayClass, navButton, weekdayClass } from "./calendar.tsx"
+import { calendarGridClass, dayClass, navButton, weekdayClass } from "./calendar.tsx"
 import { useHaptics } from "./haptics.tsx"
 import { cn } from "./lib/cn.ts"
 import { floatingSurface } from "./lib/overlays-styles.ts"
@@ -28,7 +28,10 @@ type RootProps = ComponentProps<typeof DatePickerRoot>
 type Classed<T> = Omit<T, "className"> & { readonly className?: string }
 
 /** The calendar anchors to the whole field shell rather than the focused input. */
-const FieldContext = createContext<HTMLDivElement | null>(null)
+const FieldContext = createContext<{ readonly field: HTMLDivElement | null; readonly range: boolean }>({
+  field: null,
+  range: false
+})
 
 export type DatePickerProps = Classed<Omit<RootProps, "children">> & {
   readonly children?: ReactNode
@@ -60,7 +63,7 @@ export function DatePicker({ className, onValueChange, children, ...props }: Dat
         className
       )}
     >
-      <FieldContext value={field}>{children}</FieldContext>
+      <FieldContext value={{ field, range: props.mode === "range" }}>{children}</FieldContext>
     </DatePickerRoot>
   )
 }
@@ -89,7 +92,7 @@ export function DatePickerSeparator() {
 }
 
 const iconButton =
-  "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-sm text-icon-strong outline-none transition-[background-color,color,scale,opacity] duration-150 hover:bg-hover hover:text-ink active:scale-90 focus-ring"
+  "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-sm text-icon-strong outline-none transition-[background-color,color,scale,opacity] duration-150 hover:bg-hover hover:text-ink focus-ring"
 
 export function DatePickerTrigger({
   className,
@@ -158,7 +161,7 @@ export function DatePickerContent({
   align = "start",
   ...props
 }: DatePickerContentProps) {
-  const field = use(FieldContext)
+  const { field, range } = use(FieldContext)
   return (
     <DatePickerContentPrimitive
       {...(field ? { anchor: field } : {})}
@@ -186,7 +189,7 @@ export function DatePickerContent({
         <CalendarNext className={navButton}>
           <ChevronRightIcon aria-hidden="true" className="size-4" />
         </CalendarNext>
-        <CalendarGrid className="col-span-3 border-separate border-spacing-x-0 border-spacing-y-0.5">
+        <CalendarGrid className={calendarGridClass(range)}>
           <CalendarWeekdays>{renderWeekday}</CalendarWeekdays>
           <CalendarWeeks>{renderDay}</CalendarWeeks>
         </CalendarGrid>

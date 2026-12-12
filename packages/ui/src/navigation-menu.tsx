@@ -59,7 +59,7 @@ export function NavigationMenuList({
       <NavigationMenuIndicator
         className={cn(
           "pointer-events-none absolute top-0 left-0 -z-10 h-(--active-item-height) w-(--active-item-width) translate-x-(--active-item-left) translate-y-(--active-item-top) rounded-md bg-hover opacity-0",
-          "transition-[translate,width,opacity] duration-300 ease-swift data-open:opacity-100 motion-reduce:transition-none"
+          "transition-[translate,width,opacity] duration-150 ease-swift data-open:opacity-100 motion-reduce:transition-none"
         )}
       />
     </NavigationMenuListPrimitive>
@@ -83,7 +83,7 @@ export function NavigationMenuTrigger({
       {children}
       <ChevronDownIcon
         aria-hidden="true"
-        className="size-3.5 text-icon transition-transform duration-300 ease-snappy group-data-open/nav:rotate-180"
+        className="size-3.5 text-icon transition-transform duration-150 ease-snappy group-data-open/nav:rotate-180"
       />
     </NavigationMenuTriggerPrimitive>
   )
@@ -106,7 +106,7 @@ export function NavigationMenuContent({
       {...props}
       className={cn(
         "absolute start-0 top-0 max-h-(--panel-height) w-max max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain p-2 outline-none",
-        "transition-[opacity,translate] duration-300 ease-snappy starting:opacity-0 ending:opacity-0",
+        "transition-[opacity,translate] duration-150 ease-snappy starting:opacity-0 ending:opacity-0",
         "data-[motion=from-end]:starting:translate-x-12 data-[motion=to-end]:ending:translate-x-12",
         "data-[motion=from-start]:starting:-translate-x-12 data-[motion=to-start]:ending:-translate-x-12",
         "motion-reduce:transition-none",

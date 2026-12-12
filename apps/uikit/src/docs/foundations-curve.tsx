@@ -8,8 +8,8 @@ import { curveReach, Track } from "./foundations-track.tsx"
 
 type Bezier = readonly [number, number, number, number]
 
-const SIZE = 120
-const PAD = 14
+const SIZE = 84
+const PAD = 8
 
 /** Plots y from -0.4 to 1.4 so overshoot and anticipation stay visible. */
 function yOf(y: number): number {
@@ -44,7 +44,7 @@ export function CurveCard({
   const { copy, copied } = useCopy(css)
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl bg-bg p-4 shadow-card">
+    <div className="flex flex-col gap-4 rounded-lg border border-hairline bg-bg p-4">
       <button
         type="button"
         onClick={play}
@@ -56,7 +56,7 @@ export function CurveCard({
           height={SIZE}
           viewBox={`0 0 ${SIZE} ${SIZE}`}
           aria-hidden="true"
-          className="shrink-0 rounded-lg bg-beige"
+          className="shrink-0 rounded-md bg-bg-2"
         >
           <line x1={PAD} x2={SIZE - PAD} y1={yOf(0)} y2={yOf(0)} stroke="var(--color-border-strong)" />
           <line x1={PAD} x2={SIZE - PAD} y1={yOf(1)} y2={yOf(1)} stroke="var(--color-border-strong)" />
@@ -64,12 +64,12 @@ export function CurveCard({
             d={path}
             fill="none"
             stroke="var(--color-accent)"
-            strokeWidth="2.5"
+            strokeWidth="1.5"
             strokeLinecap="round"
           />
         </svg>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="font-semibold text-fg">{name}</span>
+          <span className="text-[13px] font-medium text-fg">{name}</span>
           <span className="text-[13px] text-fg-muted text-pretty">{use}</span>
           <span className="font-mono text-[11px] text-fg-subtle">{duration * 1000}ms</span>
         </div>
@@ -87,7 +87,7 @@ export function CurveCard({
       <button
         type="button"
         onClick={copy}
-        className="flex h-9 items-center justify-between rounded-md bg-bg-2 px-3 font-mono text-[12px] text-fg-muted transition-colors hover:text-ink focus-ring"
+        className="flex h-8 items-center justify-between rounded-md bg-bg-2 px-3 font-mono text-[12px] text-fg-muted transition-colors hover:text-ink focus-ring"
       >
         <span className="truncate">{css}</span>
         <span className="ml-4 shrink-0 font-sans text-[12px] font-medium">

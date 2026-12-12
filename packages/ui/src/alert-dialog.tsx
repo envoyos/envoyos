@@ -68,7 +68,7 @@ export function AlertDialogContent({ className, children, ...props }: AlertDialo
       <AlertDialogBackdrop className={backdrop} />
       <AlertDialogContentPrimitive
         {...props}
-        className={cn(dialogSurface, "w-[min(360px,calc(100%-2rem))] overflow-y-auto overscroll-contain", className)}
+        className={cn(dialogSurface, "w-[min(480px,calc(100%-2rem))] overflow-y-auto overscroll-contain", className)}
       >
         {children}
       </AlertDialogContentPrimitive>
@@ -94,12 +94,12 @@ export function AlertDialogHeader({
   readonly children?: ReactNode
 }) {
   return (
-    <div className={cn("flex shrink-0 flex-col items-center gap-2 px-6 pt-7 pb-5 text-center", className)}>
+    <div className={cn("relative flex shrink-0 flex-col gap-1.5 px-5 pt-5 text-start has-[>span]:ps-12", className)}>
       {icon ?
         (
           <span
             className={cn(
-              "mb-2 grid size-14 place-items-center rounded-full animate-pop-in [&_svg]:size-6",
+              "absolute start-5 top-5 grid size-6 place-items-center rounded-sm [&_svg]:size-4",
               MEDIA_TONE[tone]
             )}
           >
@@ -122,7 +122,7 @@ export function AlertDialogTitle({
     <AlertDialogTitlePrimitive
       {...props}
       className={cn(
-        "text-lg leading-[22px] font-semibold tracking-[-0.016em] text-fg text-balance",
+        "text-[15px] leading-[23px] font-semibold tracking-[-0.016em] text-ink text-balance",
         className
       )}
     />
@@ -138,13 +138,13 @@ export function AlertDialogDescription({
   return (
     <AlertDialogDescriptionPrimitive
       {...props}
-      className={cn("text-[15px] leading-[21px] text-fg-muted text-pretty", className)}
+      className={cn("text-[15px] leading-[23px] text-fg-muted text-pretty", className)}
     />
   )
 }
 
 export function AlertDialogFooter({ className, ...props }: ComponentProps<"div">) {
-  return <div {...props} className={cn("flex shrink-0 flex-col gap-2 px-6 pb-6", className)} />
+  return <div {...props} className={cn("flex shrink-0 flex-wrap items-center justify-end gap-2 p-5", className)} />
 }
 
 export type AlertDialogCloseProps =
@@ -160,7 +160,7 @@ export function AlertDialogCancel({
   variant = "secondary",
   size = "lg",
   shape,
-  block = true,
+  block = false,
   ...props
 }: AlertDialogCloseProps) {
   return (
@@ -177,7 +177,7 @@ export function AlertDialogAction({
   variant = "danger",
   size = "lg",
   shape,
-  block = true,
+  block = false,
   value = "confirm",
   ...props
 }: AlertDialogCloseProps) {
@@ -282,7 +282,7 @@ export function AlertDialogHoldAction({
         onKeyUp={keyUp}
         onContextMenu={preventDefault}
         className={cn(
-          "group/hold relative h-12 w-full touch-none overflow-hidden rounded-lg bg-danger-tint text-base font-[550] text-danger-fg select-none focus-ring",
+          "group/hold relative h-8 min-w-32 px-3 touch-none overflow-hidden rounded-full bg-danger-tint text-[13px] font-[550] text-danger-fg select-none focus-ring",
           "transition-[scale] duration-200 ease-snappy active:scale-[0.98]",
           className
         )}

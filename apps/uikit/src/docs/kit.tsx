@@ -70,7 +70,7 @@ export function Preview({
       <div
         className={cn(
           "relative flex flex-wrap items-center justify-center gap-3 px-4 py-6 sm:px-7 sm:py-7",
-          "bg-sidebar",
+          "bg-bg",
           MIN_HEIGHTS[height],
           className
         )}

@@ -10,9 +10,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@envoyos/ui/alert-dialog"
-import { Trash2Icon } from "@envoyos/ui/icons"
-
-const TRASH = <Trash2Icon aria-hidden="true" />
 
 /**
  * The confirm a demo opens before a destructive menu item or button runs, so a "Delete" in a demo
@@ -36,13 +33,13 @@ export function ConfirmDialog({
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
-        <AlertDialogHeader icon={TRASH}>
+        <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogAction action={onConfirm}>{confirmLabel}</AlertDialogAction>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction action={onConfirm}>{confirmLabel}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

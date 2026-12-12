@@ -57,6 +57,7 @@ export type DialogContentProps =
     readonly children?: ReactNode
     /** The corner close button. Hide it when the dialog must be answered. */
     readonly showClose?: boolean
+    readonly dimBackground?: boolean
     /** Animate height as the content changes, for multi-step trays. */
     readonly morph?: boolean
   }
@@ -65,6 +66,7 @@ export function DialogContent({
   className,
   children,
   showClose = true,
+  dimBackground = true,
   morph = true,
   ...props
 }: DialogContentProps) {
@@ -88,7 +90,7 @@ export function DialogContent({
   )
   return (
     <>
-      <DialogBackdrop className={backdrop} />
+      <DialogBackdrop className={cn(backdrop, !dimBackground && "bg-transparent")} />
       <DialogContentPrimitive
         {...props}
         className={cn(
@@ -111,7 +113,7 @@ export function DialogHeader({ className, ...props }: ComponentProps<"div">) {
     <div
       {...props}
       className={cn(
-        "flex shrink-0 flex-col items-center gap-1.5 px-14 py-5 text-center sm:items-start sm:ps-6 sm:text-start",
+        "flex shrink-0 flex-col items-start gap-1.5 ps-5 pe-12 py-5 text-start",
         className
       )}
     />
@@ -128,7 +130,7 @@ export function DialogTitle({
     <DialogTitlePrimitive
       {...props}
       className={cn(
-        "text-base leading-[22px] font-semibold tracking-[-0.016em] text-fg text-balance",
+        "text-[15px] leading-[23px] font-semibold tracking-[-0.016em] text-fg text-balance",
         className
       )}
     />
@@ -153,7 +155,7 @@ export function DialogBody({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       {...props}
-      className={cn("-mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-1 pb-4", className)}
+      className={cn("-mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-4", className)}
     />
   )
 }
@@ -163,7 +165,7 @@ export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
     <div
       {...props}
       className={cn(
-        "flex shrink-0 flex-col-reverse gap-2 px-6 pt-2 pb-6 sm:flex-row sm:justify-end sm:*:min-w-0",
+        "flex shrink-0 flex-col-reverse gap-2 px-5 pt-2 pb-5 sm:flex-row sm:justify-end sm:*:min-w-0",
         className
       )}
     />
@@ -180,7 +182,7 @@ export function DialogClose({
   variant = "secondary",
   size = "lg",
   shape,
-  block = true,
+  block = false,
   ...props
 }: DialogCloseProps) {
   return (

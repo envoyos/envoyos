@@ -23,7 +23,7 @@ const trackVariants = cva("relative w-full overflow-hidden rounded-full bg-field
 })
 
 const indicatorVariants = cva(
-  "absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 ease-snappy data-complete:bg-valid motion-reduce:transition-none",
+  "absolute inset-y-0 left-0 rounded-full transition-[width] duration-200 ease-snappy data-complete:bg-valid motion-reduce:transition-none",
   {
     variants: {
       tone: { ink: "bg-ink", accent: "bg-accent", valid: "bg-valid" }
@@ -83,10 +83,10 @@ export interface Step {
   readonly status: StepStatus
 }
 
-const POP_IN = { opacity: 0, scale: 0.3 } as const
+const POP_IN = { opacity: 0, scale: 0.96 } as const
 const POP = { opacity: 1, scale: 1 } as const
-const POP_OUT = { opacity: 0, scale: 0.6 } as const
-const POP_SPRING = { duration: 0.45, ease: ease.overshoot } as const
+const POP_OUT = { opacity: 0, scale: 0.96 } as const
+const POP_SPRING = { duration: 0.15, ease: ease.swift } as const
 
 function StepIcon({ status }: { readonly status: StepStatus }) {
   return (
@@ -159,7 +159,7 @@ export function ProgressSteps({
           <StepIcon status={step.status} />
           <span
             className={cn(
-              "min-w-0 flex-1 truncate font-medium transition-colors duration-300",
+              "min-w-0 flex-1 truncate font-medium transition-colors duration-150",
               step.status === "pending" ? "text-fg-subtle" : "text-fg",
               step.status === "error" && "text-danger-fg"
             )}

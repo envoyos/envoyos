@@ -1,6 +1,6 @@
 /** Keep the popup anchored to its trigger during scale transitions. */
 export const popupMotion =
-  "origin-(--transform-origin) transition-[opacity,scale] duration-100 ease-out starting:scale-96 starting:opacity-0 ending:scale-96 ending:opacity-0 motion-reduce:transition-opacity"
+  "origin-(--transform-origin) transition-[opacity,scale] duration-100 ease-quick-out starting:scale-[0.99] starting:opacity-0 ending:scale-[0.99] ending:opacity-0 motion-reduce:transition-opacity"
 
 /** Menus and list popups: the in-theme surface with an inset matching the separator bleed. */
 export const menuSurface = `z-50 rounded-xl bg-popover p-1.5 text-fg shadow-menu outline-none ${popupMotion}`
@@ -17,7 +17,7 @@ export const sheetPresentation =
 
 /** Use larger targets for touch without changing desktop menu density. */
 export const menuItem =
-  "relative flex min-h-8 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-[13px] leading-5 font-[450] text-fg outline-none select-none transition-[background-color,color] duration-75 data-highlighted:bg-hover active:bg-pressed data-disabled:opacity-40 data-pending:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0"
+  "relative flex min-h-8 pointer-coarse:min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-[13px] leading-5 font-normal text-fg outline-none select-none transition-[background-color,color] duration-150 data-highlighted:duration-0 data-highlighted:bg-hover active:bg-pressed data-disabled:opacity-40 data-pending:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0"
 
 /** Small heading over a group of items. */
 export const menuLabel = "px-2.5 pt-2 pb-1 text-[12px] leading-4 font-medium text-fg-subtle"
@@ -29,13 +29,13 @@ export const menuSeparator = "-mx-1.5 my-1.5 h-px bg-hairline"
 export const shortcutText = "ms-auto ps-5 font-sans text-[13px] font-normal tracking-[0.02em] text-fg-subtle tabular"
 
 export const backdrop =
-  "fixed inset-0 z-50 bg-scrim transition-opacity duration-100 ease-out starting:opacity-0 ending:opacity-0 motion-reduce:transition-none"
+  "fixed inset-0 z-50 bg-scrim transition-opacity duration-100 ease-quick-out starting:opacity-0 ending:opacity-0 motion-reduce:transition-none"
 
 export const dialogSurface =
-  `fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[min(400px,calc(100%-2rem))] flex-col overflow-hidden rounded-[21px] bg-panel text-fg shadow-overlay outline-none transition-opacity duration-100 starting:opacity-0 ending:opacity-0 motion-reduce:transition-none`
+  `fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-[min(400px,calc(100%-2rem))] flex-col overflow-hidden rounded-xl bg-panel text-fg shadow-overlay outline-[0.5px] -outline-offset-[0.5px] outline-border transition-opacity duration-100 starting:opacity-0 ending:opacity-0 motion-reduce:transition-none`
 
 /** Drawers and sheets: the same surface as a dialog; the drawer itself moves them. */
 export const sheetSurface = `bg-popover text-fg shadow-overlay`
 
 export const iconCloseButton =
-  "absolute top-3 right-3 z-10 grid size-8 place-items-center rounded-sm text-icon transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-fg active:scale-90 active:bg-pressed focus-ring"
+  "absolute top-3 right-3 z-10 grid size-8 place-items-center rounded-sm text-icon transition-[background-color,color,scale] duration-150 hover:bg-hover hover:text-fg active:bg-pressed focus-ring"

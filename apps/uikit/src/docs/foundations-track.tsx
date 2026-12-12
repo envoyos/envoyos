@@ -6,16 +6,6 @@ import { motion, type Transition } from "motion/react"
 const START = { x: "0%" } as const
 const END = { x: "100%" } as const
 
-/** How far past its target a spring travels, as a fraction of the distance (damped oscillator). */
-export function springOvershoot(spring: {
-  readonly stiffness: number
-  readonly damping: number
-  readonly mass: number
-}): number {
-  const ratio = spring.damping / (2 * Math.sqrt(spring.stiffness * spring.mass))
-  return ratio < 1 ? Math.exp((-Math.PI * ratio) / Math.sqrt(1 - ratio * ratio)) : 0
-}
-
 /** How far a cubic-bézier curve dips below its start and runs past its end, as fractions of the distance. */
 export function curveReach(curve: readonly [number, number, number, number]): {
   readonly before: number

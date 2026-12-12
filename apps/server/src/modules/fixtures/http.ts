@@ -4,17 +4,44 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { exampleGroup } from "@envoyos/api/Api"
+import { exampleGroup, sessionGroup } from "@envoyos/api/Api"
 import { Database } from "@envoyos/database/Database"
 import { Unauthorized } from "@envoyos/identity/Contract"
 import type { Application } from "@envoyos/protocol/Application"
 import { Effect } from "effect"
+import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { RequestId } from "../../platform/http/RequestId.ts"
 import { appSession, context } from "../identity/BrowserSession.ts"
 import { Items } from "./Items.ts"
 import { fixtureRead } from "./Reads.ts"
+
+const readSession = (id: string) => Effect.fnUntraced(function*() {
+  const request = yield* HttpServerRequest.HttpServerRequest
+  const db = yield* Database
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const call = yield* context(tx, request, [id])
+    return yield* appSession(call, request, id)
+  })).pipe(Effect.catch((e) => e instanceof Unauthorized ? Effect.fail(e) : Effect.die(e)))
+})
+
+/**
+ * Mount the shared session endpoint for independent products.
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export function productSession(id: string) {
+  const group = sessionGroup(id).prefix(`/${id}`)
+  const layer = HttpApiBuilder.group(
+    HttpApi.make("envoyos").add(group),
+    id,
+    (handlers) => handlers.handle("session", readSession(id))
+  )
+
+  return { group, layer }
+}
 
 /**
  * Builds fixture contracts and layers for enabled applications.
@@ -27,13 +54,7 @@ export const fixtureRoutes = (apps: ReadonlyArray<Application>, revision: string
   const group = exampleGroup(id).prefix(`/${id}`)
 
   const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (handlers) => handlers.handleAll({
-    session: Effect.fnUntraced(function*({ request }) {
-      const db = yield* Database
-      return yield* db.transaction((tx) => Effect.gen(function*() {
-        const call = yield* context(tx, request, [id])
-        return yield* appSession(call, request, id)
-      })).pipe(Effect.catch((e) => e instanceof Unauthorized ? Effect.fail(e) : Effect.die(e)))
-    }),
+    session: readSession(id),
     readItem: () => fixtureRead(id),
     demo: () => fixtureRead(id),
     createItem: Effect.fnUntraced(function*({ headers, payload, request }) {

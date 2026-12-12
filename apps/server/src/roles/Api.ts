@@ -12,7 +12,7 @@ import type { ServerConfig } from "../config/ServerConfig.ts"
 import { agentRoutes, applicationAgents } from "../modules/agents/Http.ts"
 import { applicationIntelligence, intelligenceRoutes } from "../modules/ai/Http.ts"
 import { eventRoutes } from "../modules/events/Http.ts"
-import { fixtureRoutes } from "../modules/fixtures/http.ts"
+import { fixtureRoutes, productSession } from "../modules/fixtures/http.ts"
 import { reads } from "../modules/fixtures/Reads.ts"
 import { commands } from "../modules/identity/Commands.ts"
 import { applicationIntegrations, integrationRoutes } from "../modules/integrations/Http.ts"
@@ -40,8 +40,10 @@ import { directory, operations, workspace } from "../modules/workspace/http.ts"
 export const apiRoutes = (config: ServerConfig) => {
   const { apps, revision } = config
   const ids = apps.map((a) => a.id)
+  const fixtures = apps.filter((app) => config.fixtures && (app.id === "alpha" || app.id === "beta"))
   const modules = [
-    ...fixtureRoutes(apps, revision),
+    ...fixtureRoutes(fixtures, revision),
+    ...apps.filter((app) => !fixtures.includes(app)).map((app) => productSession(app.id)),
     telemetryRoutes(ids),
     recoveryRoutes(ids),
     ...ids.map((app) => browserTelemetry(ids, app, revision)),
@@ -84,7 +86,7 @@ export const apiRoutes = (config: ServerConfig) => {
       Layer.provide([ownerRoutes(config), commands(config), ...modules.map(({ layer }) => layer)]),
       Layer.provide(HttpApiMiddleware.layerProblemDetails())
     ),
-    ...apps.map((a) => reads(a.id)),
+    ...fixtures.map((a) => reads(a.id)),
     HttpApiScalar.layer(api, { path: "/docs", scalar: { withDefaultFonts: false, agent: { disabled: true } } })
   )
 }

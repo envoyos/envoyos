@@ -69,7 +69,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
-      - run: echo '127.0.0.1 alpha.envoyos.localhost beta.envoyos.localhost api.envoyos.localhost auth.envoyos.localhost share.envoyos.localhost storage.envoyos.localhost' | sudo tee -a /etc/hosts
+      - run: echo '127.0.0.1 envoyos.localhost ui.envoyos.localhost alpha.envoyos.localhost beta.envoyos.localhost api.envoyos.localhost auth.envoyos.localhost share.envoyos.localhost storage.envoyos.localhost' | sudo tee -a /etc/hosts
       - name: Start the disposable stack with a loopback model
         run: |
           echo 'ENVOYOS_AI_FIXTURE_ORIGIN=http://127.0.0.1:4992' > .env.intelligence.local

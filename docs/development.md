@@ -80,3 +80,17 @@ Run `pnpm test:unit`, `pnpm test:integration` or `pnpm test:http` for a server s
 Run `pnpm dev --telemetry` for the private monitoring stack. Use `pnpm dev --full` to include Valkey too. Open Grafana at http://127.0.0.1:33000 as admin using the generated `ENVOYOS_GRAFANA_PASSWORD` in `.env.dev.local`. Keep that file private. Stop the stack with `pnpm dev:stop` before switching back to `pnpm dev`.
 
 The optional `.env.telemetry.local` supplies server overrides. Leave external destinations unset for local work. See [monitoring](operations/monitoring.md), [error reporting](operations/errors.md) and [trace inspection](operations/tracing.md).
+
+## Application development
+
+Run `pnpm envoyos create app studio --preview` to inspect the files. Omit `--preview` to generate an independent frontend. Choose `--system` for system styling or `--headless` for a domain package. Run `pnpm install` and `pnpm dev` after registration. Use `pnpm envoyos dev studio` to rebuild one existing frontend. Each app stores local notes in its own research folder.
+
+Use `pnpm envoyos create widget studio recent` for a widget descriptor. The same syntax accepts command, job and integration. These are declarations. Scheduling, provider grants and execution need explicit implementation. The central registry is under packages/protocol/src/products.json. Generation writes it last. If interrupted, inspect the reported paths and pending registry before retrying.
+
+Each router owns one React runtime per principal, app and grant revision. Share a query between its loader and component, then discard the runtime on revocation. Use separate upload checkpoint slots for concurrent files. Preferences belong to the current origin.
+
+## Terminal
+
+Set ENVOYOS_DOMAIN and ENVOYOS_HTTPS_PORT for a trusted installation. The defaults are envoyos.xyz and 443. Run `pnpm envoyos doctor`, then `pnpm envoyos login`. Review the pairing code on the auth host. The OS credential store holds the read-only token for up to 30 days.
+
+Use `apps list`, `apps inspect <id>`, `jobs list`, `machines`, `backup status` and `logs --follow` after `pnpm envoyos`. Add `--json` for scripts. Clients, invites, shares and bindings support list and revoke by ID. Confirm changes in the browser. Logout revokes the current device. Run migrations separately with the privileged operator profile.

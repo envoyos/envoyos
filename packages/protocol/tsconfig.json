@@ -1,7 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "include": [
-    "src/**/*.ts"
+    "src/**/*.ts",
+    "src/products.json"
   ],
   "exclude": [
     "**/dist",
@@ -10,6 +11,7 @@
   ],
   "references": [],
   "compilerOptions": {
-    "types": []
+    "types": [],
+    "resolveJsonModule": true
   }
 }

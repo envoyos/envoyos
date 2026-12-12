@@ -10,6 +10,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHash, randomBytes } from "node:crypto"
 
 import { buildFixtures } from "../fixtures/Build.ts"
+import { buildProducts } from "../web/Products.ts"
+import { buildSystem } from "../web/System.ts"
 import { edgeConfig } from "./Edge.ts"
 
 const config = ".env.dev.local"
@@ -170,7 +172,12 @@ export const dev = Command.make(
     telemetry: Flag.Boolean("telemetry").pipe(Flag.withDefault(false)),
     full: Flag.Boolean("full").pipe(Flag.withDefault(false))
   },
-  ({ valkey, telemetry, full }) => buildFixtures.pipe(Effect.andThen(compose("up", valkey || full, telemetry || full)))
+  ({ valkey, telemetry, full }) =>
+    buildFixtures.pipe(
+      Effect.andThen(buildSystem),
+      Effect.andThen(buildProducts()),
+      Effect.andThen(compose("up", valkey || full, telemetry || full))
+    )
 ).pipe(
   Command.withDescription("Build the applications and start local HTTPS, API and storage"),
   Command.withSubcommands([stop])

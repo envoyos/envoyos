@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@effect/sql-pg": "catalog:",
-    "@envoyos/client": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/identity": "workspace:*",
+    "@envoyos/protocol": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"

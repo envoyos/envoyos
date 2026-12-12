@@ -1,7 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "include": [
-    "**/*.ts"
+    "**/*.ts",
+    "**/*.tsx"
   ],
   "exclude": [
     "**/dist",
@@ -14,6 +15,9 @@
     },
     {
       "path": "../../packages/telemetry-browser"
+    },
+    {
+      "path": "../../packages/react"
     }
   ],
   "compilerOptions": {

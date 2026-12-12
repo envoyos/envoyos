@@ -56,6 +56,22 @@
           }
         ]
       }
+    },
+    {
+      "files": [
+        "apps/{auth,share,home,uikit}/src/*.tsx",
+        "modules/*/web/src/**/*.tsx"
+      ],
+      "rules": {
+        "import/no-unassigned-import": [
+          "error",
+          {
+            "allow": [
+              "**/*.css"
+            ]
+          }
+        ]
+      }
     }
   ]
 }

@@ -1,6 +1,13 @@
 FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
 WORKDIR /workspace
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY packages/ui/package.json packages/ui/
+COPY packages/react/package.json packages/react/
+COPY apps/auth/package.json apps/auth/
+COPY apps/share/package.json apps/share/
+COPY apps/home/package.json apps/home/
+COPY apps/uikit/package.json apps/uikit/
+COPY apps/cli/package.json apps/cli/
 COPY scripts/package.json scripts/
 COPY core/database/package.json core/database/
 COPY apps/server/package.json apps/server/

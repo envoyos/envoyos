@@ -20,6 +20,22 @@ const failures = [
 ] as const
 const protectedErrors = [unauthorized, ...failures] as const
 
+const sessionEndpoint = HttpApiEndpoint.get("session", "/session", {
+  success: Schema.Struct({
+    actor: Schema.Struct({ id: Schema.String, kind: Schema.Literals(["owner", "guest"]), fresh: Schema.Boolean }),
+    csrf: Schema.String
+  }),
+  error: protectedErrors
+}).annotate(OpenApi.Summary, "Read the current app session and CSRF proof")
+
+/**
+ * Application sessions without fixture read or write endpoints.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const sessionGroup = <const Id extends string>(id: Id) => HttpApiGroup.make(id).add(sessionEndpoint)
+
 /**
  * Discovery requires the owner.
  *
@@ -69,13 +85,7 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
       success: Schema.Struct({ id: Schema.String, message: Schema.String }),
       error: failures
     }).annotate(OpenApi.Summary, "Echo a nonblank message of up to 256 characters"),
-    HttpApiEndpoint.get("session", "/session", {
-      success: Schema.Struct({
-        actor: Schema.Struct({ id: Schema.String, kind: Schema.Literals(["owner", "guest"]), fresh: Schema.Boolean }),
-        csrf: Schema.String
-      }),
-      error: protectedErrors
-    }).annotate(OpenApi.Summary, "Read the current app session and CSRF proof"),
+    sessionEndpoint,
     HttpApiEndpoint.get("readItem", "/items/:id", {
       params: { id: uuid },
       success: Schema.Struct({ id: Schema.String, message: Schema.String }),
@@ -129,6 +139,8 @@ export const identity = HttpApiGroup.make("identity").add(
         "vault",
         "vault-rotate",
         "vault-resume",
+        "terminal",
+        "binding-revoke",
         "pair",
         "poll",
         "inspect",

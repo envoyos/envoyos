@@ -1,0 +1,17 @@
+{
+  "name": "@envoyos/home",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@envoyos/react": "workspace:*",
+    "@envoyos/ui": "workspace:*",
+    "@tanstack/react-hotkeys": "0.35.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "effect": "catalog:",
+    "lucide-react": "1.89.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

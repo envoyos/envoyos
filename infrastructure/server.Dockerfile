@@ -27,6 +27,9 @@ RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.jso
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --filter @envoyos/server... --prod --frozen-lockfile --ignore-scripts
 
 FROM dependencies AS build
+COPY packages/ui/package.json packages/ui/
+COPY apps/auth/package.json apps/auth/
+COPY apps/share/package.json apps/share/
 COPY scripts/package.json scripts/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --ignore-scripts
 COPY tsconfig.base.json ./
@@ -50,6 +53,9 @@ COPY core/notifications core/notifications
 COPY core/workflows core/workflows
 COPY packages/client packages/client
 COPY apps/server apps/server
+COPY packages/ui packages/ui
+COPY apps/auth apps/auth
+COPY apps/share apps/share
 COPY scripts/identity/Build.ts scripts/identity/
 RUN pnpm exec tsc -b apps/server && node scripts/identity/Build.ts
 
@@ -71,7 +77,6 @@ COPY --from=build /workspace/core/telemetry/dist core/telemetry/dist
 COPY --from=build /workspace/core/mcp/dist core/mcp/dist
 COPY --from=build /workspace/core/notifications/dist core/notifications/dist
 COPY --from=build /workspace/core/workflows/dist core/workflows/dist
-COPY --from=build /workspace/packages/client/dist packages/client/dist
 COPY --from=build /workspace/apps/server/dist apps/server/dist
 COPY --from=build /workspace/packages/api/dist packages/api/dist
 COPY --from=build /workspace/packages/protocol/dist packages/protocol/dist

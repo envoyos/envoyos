@@ -16,7 +16,7 @@
       "path": "../../core/identity"
     },
     {
-      "path": "../../packages/client"
+      "path": "../../packages/protocol"
     }
   ],
   "compilerOptions": {

@@ -1,0 +1,19 @@
+{
+  "name": "@envoyos/react",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.tsx"
+  },
+  "dependencies": {
+    "@effect/atom-react": "4.2.1",
+    "@envoyos/client": "workspace:*",
+    "@envoyos/protocol": "workspace:*",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "effect": "catalog:",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

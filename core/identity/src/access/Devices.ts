@@ -19,6 +19,13 @@ const binding = {
 const Pair = Schema.Union([
   Schema.Struct({
     ...binding,
+    kind: Schema.Literal("terminal"),
+    app: Schema.Literal("system"),
+    actions: Schema.Tuple([Schema.Literal("inspect")]),
+    resource: Schema.optionalKey(Schema.Never)
+  }),
+  Schema.Struct({
+    ...binding,
     kind: Schema.Literals(["device", "service", "agent"]),
     actions: Schema.Array(Schema.Literals(["create", "read"])).check(Schema.isBetweenLength(1, 2)),
     resource: Schema.optionalKey(Schema.String.check(Schema.isUUID()))
@@ -46,7 +53,10 @@ const details = {
 }
 
 const pair = Effect.fnUntraced(function*(call: Call, input: unknown) {
-  if (call.actor?.kind === "guest" || !Schema.is(Pair)(input) || !call.apps.includes(input.app)) return yield* denied
+  if (
+    call.actor?.kind === "guest" || !Schema.is(Pair)(input) ||
+    (input.kind !== "terminal" && !call.apps.includes(input.app))
+  ) return yield* denied
 
   const id = randomUUID()
   const code = randomBytes(8).toString("hex").toUpperCase().replace(/(.{4})(?=.)/g, "$1-")
@@ -80,7 +90,7 @@ const poll = Effect.fnUntraced(function*(call: Call, input: unknown) {
     lt(devices.polls, 120)
   )).for("update")
 
-  if (!request || !call.apps.includes(request.app)) return yield* denied
+  if (!request || (request.kind !== "terminal" && !call.apps.includes(request.app))) return yield* denied
 
   const match = eq(devices.id, request.id)
   if (!request.owner) {
@@ -134,7 +144,7 @@ export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, 
       gt(devices.pairUntil, call.now),
       lt(devices.polls, 120)
     )).for("update")
-    if (!request || !call.apps.includes(request.app)) return yield* denied
+    if (!request || (request.kind !== "terminal" && !call.apps.includes(request.app))) return yield* denied
 
     if (op === "approve") {
       yield* call.tx.update(devices).set({ owner: call.actor.id, codeDigest: null }).where(eq(devices.id, request.id))

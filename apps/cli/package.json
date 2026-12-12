@@ -1,0 +1,16 @@
+{
+  "name": "@envoyos/cli",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "envoyos": "dist/Main.js"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@envoyos/protocol": "workspace:*",
+    "@napi-rs/keyring": "2.1.2",
+    "@types/node": "catalog:",
+    "effect": "catalog:"
+  }
+}

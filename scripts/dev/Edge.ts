@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { fixtureApplications } from "@envoyos/protocol/Application"
+import { fixtureApplications, registeredApplications } from "@envoyos/protocol/Application"
 import { Config, Effect, FileSystem } from "effect"
 import { createHash } from "node:crypto"
 
@@ -18,7 +18,12 @@ import { createHash } from "node:crypto"
 export const edgeConfig = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const disabled = (yield* Config.String("ENVOYOS_DISABLED").pipe(Config.withDefault(""))).split(",")
-  const apps = fixtureApplications("envoyos.localhost").filter((app) => !disabled.includes(app.id))
+  const apps = [
+    ...fixtureApplications("envoyos.localhost"),
+    ...registeredApplications("envoyos.localhost").filter((app) => app.capabilities?.includes("web"))
+  ].filter((
+    app
+  ) => !disabled.includes(app.id))
 
   const sites = apps.map(({ id, host, proxy }) => {
     const route = proxy ?
@@ -29,9 +34,11 @@ export const edgeConfig = Effect.gen(function*() {
       ""
     return `${host} {
   ${route}
-  import static ${id}
+  import static ${id === "alpha" || id === "beta" ? id : "products/" + id}
 }`
   })
+
+  sites.push("envoyos.localhost {\n  import static home\n}", "ui.envoyos.localhost {\n  import static uikit\n}")
 
   const path = ".envoyos/sites.caddy"
   const contents = sites.join("\n") + "\n"
@@ -42,5 +49,5 @@ export const edgeConfig = Effect.gen(function*() {
 
   const caddyfile = yield* fs.readFileString("infrastructure/caddy/Caddyfile")
   const revision = createHash("sha256").update(caddyfile).update(contents).digest("hex")
-  return { revision, hosts: apps.map((app) => app.host) }
+  return { revision, hosts: ["envoyos.localhost", "ui.envoyos.localhost", ...apps.map((app) => app.host)] }
 })

@@ -9,15 +9,22 @@ import { Effect } from "effect"
 import { build } from "vite"
 
 Effect.gen(function*() {
-  for (const [name, path] of [["auth", "identity/src/passkeys"], ["share", "sharing/src"]]) {
+  for (const name of ["auth", "share"]) {
     yield* Effect.tryPromise(() => build({
       configFile: false,
+      define: { "process.env.NODE_ENV": JSON.stringify("production") },
       resolve: { conditions: ["envoyos-source", "browser", "module", "development|production"] },
       envDir: false,
       build: {
         outDir: "apps/server/dist/browser",
         emptyOutDir: false,
-        lib: { entry: "core/" + path + "/Browser.ts", formats: ["es"], fileName: () => name + ".js" }
+        rolldownOptions: { output: { codeSplitting: false } },
+        lib: {
+          entry: "apps/" + name + "/src/Browser.ts",
+          cssFileName: name,
+          formats: ["es"],
+          fileName: () => name + ".js"
+        }
       }
     }))
   }

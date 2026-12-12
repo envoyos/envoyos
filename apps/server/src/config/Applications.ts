@@ -4,37 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Application } from "@envoyos/protocol/Application"
+import { Application, reserved } from "@envoyos/protocol/Application"
 import * as Schema from "effect/Schema"
 
-const reserved = [
-  "auth",
-  "share",
-  "login",
-  "callback",
-  "authorize",
-  "api",
-  "console",
-  "ui",
-  "mcp",
-  "health",
-  "system",
-  "docs",
-  "core",
-  "storage",
-  "events",
-  "search",
-  "identity",
-  "settings",
-  "worker",
-  "workflows",
-  "integrations",
-  "notifications",
-  "webhooks",
-  "intelligence",
-  "public",
-  "information-schema"
-]
 const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
 /**
@@ -55,11 +27,17 @@ export function applications(domain: string, entries: unknown, disabled: Readonl
 
   const apps = Schema.decodeUnknownSync(Schema.Array(Application))(entries)
 
-  for (const { id, host, commands: keys } of apps) {
+  for (const app of apps) {
+    const { id, host, commands: keys } = app
+
     if (ids.has(id)) throw new Error("Duplicate or reserved API prefix: " + id)
     if (hosts.has(host)) throw new Error("Duplicate or reserved host: " + host)
     if (host.length > 253 || !host.endsWith("." + domain) || !label.test(host.slice(0, -domain.length - 1))) {
       throw new Error("Invalid application host for " + id)
+    }
+
+    for (const entry of [...(app.actions ?? []), ...(app.widgets ?? [])]) {
+      if (!entry.id.startsWith(id + ".")) throw new Error("Wrong application scope: " + entry.id)
     }
 
     for (const key of keys) {

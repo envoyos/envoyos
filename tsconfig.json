@@ -78,6 +78,27 @@
     },
     {
       "path": "./packages/telemetry-browser"
+    },
+    {
+      "path": "packages/ui"
+    },
+    {
+      "path": "packages/react"
+    },
+    {
+      "path": "apps/auth"
+    },
+    {
+      "path": "apps/share"
+    },
+    {
+      "path": "apps/home"
+    },
+    {
+      "path": "apps/uikit"
+    },
+    {
+      "path": "apps/cli"
     }
   ]
 }

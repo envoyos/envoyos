@@ -1,7 +1,8 @@
-import { expect, type Page, test } from "@playwright/test"
+import { expect, type Page, request as playwrightRequest, test } from "@playwright/test"
 import { Config, Effect, Option, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { kitJourney } from "../fixtures/Kit.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { storageJourney } from "../fixtures/Storage.ts"
 import { workspaceJourney } from "../fixtures/Workspace.ts"
@@ -125,6 +126,30 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await page.locator("#approve").click()
   await expect(page.locator("#status")).toHaveText("Device approved.")
   const { token } = await command("poll", { poll: pair.poll })
+  const terminal = await playwrightRequest.newContext({ ignoreHTTPSErrors: true })
+  const inspect = (bearer: string, command: string) => terminal.post(auth + "/identity/terminal", {
+    headers: { authorization: "Bearer " + bearer },
+    data: { command }
+  })
+
+  expect((await inspect(token, "jobs")).status()).toBe(401)
+
+  const pairing = await terminal.post(auth + "/identity/pair", {
+    data: { kind: "terminal", app: "system", label: "Test terminal", actions: ["inspect"] }
+  })
+  const challenge = await pairing.json()
+
+  await command("approve", { code: challenge.code })
+  const issued = await terminal.post(auth + "/identity/poll", { data: { poll: challenge.poll } })
+  const grant = await issued.json()
+
+  expect((await inspect(grant.token, "jobs")).status()).toBe(200)
+  expect((await inspect(grant.token, "migrate")).status()).toBe(401)
+  expect((await inspect(grant.token, "logout")).status()).toBe(200)
+  expect((await inspect(grant.token, "jobs")).status()).toBe(401)
+
+  await terminal.dispose()
+
   const stream = api + "/items/" + id + "/stream"
   await page.goto(origins.alpha)
   const reader = await page.evaluateHandle(async ({ url, token }) => {
@@ -180,6 +205,7 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await expect(visitor.locator("#preview")).toHaveText(data.message)
   await expect(visitor).toHaveURL(share + "/")
 
+  await kitJourney(page)
   await storageJourney(page, api, auth, share)
 
   const replacement = await browser.newPage({ ignoreHTTPSErrors: true })

@@ -20,4 +20,3 @@ export { sharing, suspendShares } from "./Shares.ts"
  * @category re-exports
  * @since 0.0.1
  */
-export { viewerPage, viewerStyle } from "./Viewer.ts"

@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { fixtureApplications } from "@envoyos/protocol/Application"
+import { fixtureApplications, registeredApplications } from "@envoyos/protocol/Application"
 import { Config, Effect, Schema } from "effect"
 
 import { applications } from "./Applications.ts"
@@ -35,7 +35,11 @@ export const serverConfig = Effect.gen(function*() {
   const disabled = yield* Config.String("ENVOYOS_DISABLED").pipe(Config.withDefault(""))
 
   const apps = yield* Effect.try(() =>
-    applications(domain, fixtures ? fixtureApplications(domain) : [], disabled.split(",").filter(Boolean))
+    applications(
+      domain,
+      [...registeredApplications(domain), ...(fixtures ? fixtureApplications(domain) : [])],
+      disabled.split(",").filter(Boolean)
+    )
   )
 
   return { role, bind, revision, domain, port, fixtures, suffix: https === 443 ? "" : ":" + https, apps }

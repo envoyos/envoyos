@@ -14,6 +14,9 @@ import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Schema from "effect/Schema"
+import { mount } from "./Screen.tsx"
+
+mount()
 
 const fragment = location.hash.slice(1)
 history.replaceState(null, "", "/")

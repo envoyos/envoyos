@@ -11,10 +11,11 @@ import { audit, secret, Unauthorized } from "@envoyos/identity/Contract"
 import { passkeys } from "@envoyos/identity/passkeys/index"
 import { families, flows, vault } from "@envoyos/identity/Schema"
 import { appCookie, familyCookie, login, resolve } from "@envoyos/identity/Sessions"
+import * as Bindings from "@envoyos/integrations/Bindings"
 import { invite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { sharing, suspendShares } from "@envoyos/sharing/Shares"
 import { eq } from "drizzle-orm"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
@@ -24,6 +25,8 @@ import { alphaItems, betaItems } from "../fixtures/Schema.ts"
 import { dropCookie, grantCookie, resourceVersion } from "../storage/Access.ts"
 import { administration } from "./Administration.ts"
 import { context, cookie } from "./BrowserSession.ts"
+
+import { terminal } from "./Terminal.ts"
 
 const admin = new Set([
   "logout",
@@ -66,7 +69,7 @@ export const commands = (config: ServerConfig) =>
           const request = yield* HttpServerRequest.HttpServerRequest
           const host = request.headers.host
           const share = host === "share." + config.domain + config.suffix
-          const machine = !request.headers.origin && (op === "pair" || op === "poll")
+          const machine = !request.headers.origin && (op === "terminal" || op === "pair" || op === "poll")
           if (
             (!machine && request.headers.origin !== "https://" + host) ||
             share !== (op === "share-access" || op === "share-redeem")
@@ -89,6 +92,14 @@ export const commands = (config: ServerConfig) =>
 
           return yield* db.transaction((tx) => Effect.gen(function*() {
             const base = yield* context(tx, request, apps)
+            if (op === "terminal") {
+              if (!machine || request.headers.cookie) return reject
+
+              return HttpServerResponse.jsonUnsafe(
+                yield* terminal(base, request.headers.authorization, payload.command, config.apps)
+              )
+            }
+
             const session = share ? yield* resolve(base, previous, "share", host) : yield* resolve(base, previous)
             const call = { ...base, actor: session?.actor }
 
@@ -108,6 +119,21 @@ export const commands = (config: ServerConfig) =>
 
             if (op === "email-invite") return HttpServerResponse.jsonUnsafe(yield* invite(call, payload))
             if (op === "verify-invite") return HttpServerResponse.jsonUnsafe(yield* verifyInvite(call, payload))
+
+            if (op === "binding-revoke") {
+              if (
+                call.actor?.kind !== "owner" || !call.actor.fresh ||
+                !Schema.is(Schema.Struct({ id: Schema.String.check(Schema.isUUID()), revision: Schema.Int }))(payload)
+              ) return reject
+
+              yield* Bindings.revoke(
+                { owner: call.actor.id, apps, fresh: true, trace: call.traceId },
+                payload.id,
+                payload.revision
+              )
+
+              return HttpServerResponse.jsonUnsafe({ revoked: true })
+            }
 
             if (admin.has(op)) return yield* administration(call, session?.id, op, payload)
 

@@ -6,6 +6,7 @@
  */
 import { guestActive } from "@envoyos/identity/access/index"
 import { audit, type Call, denied, digest, secret } from "@envoyos/identity/Contract"
+import { ShareOptions } from "@envoyos/protocol/Sharing"
 import { and, eq, gt, isNull, lte } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import * as Effect from "effect/Effect"
@@ -20,21 +21,6 @@ const decodeFile = Schema.decodeUnknownEffect(
 )
 const action = Schema.Literals(["preview", "download", "upload"])
 const passphrase = Schema.optional(Schema.String.check(Schema.isBetweenLength(8, 256)))
-const createInput = Schema.Struct({
-  app: Schema.NonEmptyString,
-  resourceId: id,
-  resourceType: Schema.optional(Schema.Literals(["text", "file", "collection", "drop"])),
-  maxBytes: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1099511627776 }))),
-  maxFiles: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000 }))),
-  audience: Schema.Literals(["guest", "link", "public"]),
-  guestId: Schema.optional(id),
-  actions: Schema.NonEmptyArray(action).check(Schema.isMaxLength(3)),
-  expiresAt: Schema.Int,
-  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_000_000 }))),
-  indexPublic: Schema.optional(Schema.Boolean),
-  confirm: Schema.optional(Schema.Boolean),
-  passphrase
-})
 const revokeInput = Schema.Struct({ id })
 const redeemInput = Schema.Struct({
   fragment: Schema.String.check(Schema.isBetweenLength(36, 180)),
@@ -62,7 +48,7 @@ const hashPassword = (message: string, nonce: string) =>
   })
 
 const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: Resolve) {
-  if (call.actor?.kind !== "owner" || !Schema.is(createInput)(input)) return yield* denied
+  if (call.actor?.kind !== "owner" || !Schema.is(ShareOptions)(input)) return yield* denied
 
   const { app, resourceId, audience, actions, expiresAt, limit, passphrase, guestId } = input
   if (!call.apps.includes(app) || expiresAt <= call.now || new Set(actions).size !== actions.length) {

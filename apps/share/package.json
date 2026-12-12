@@ -1,0 +1,15 @@
+{
+  "name": "@envoyos/share",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@envoyos/client": "workspace:*",
+    "@envoyos/ui": "workspace:*",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "effect": "catalog:",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

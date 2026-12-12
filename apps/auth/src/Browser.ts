@@ -4,7 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { invitation, post } from "@envoyos/protocol/Consent"
 import { Effect, Schema } from "effect"
+import { mount } from "./Screen.tsx"
+
+mount()
 
 const field = document.querySelector<HTMLInputElement>("#secret")!
 const status = document.querySelector<HTMLElement>("#status")!
@@ -26,7 +30,8 @@ const requested = Schema.Struct({
   actions: Schema.Array(Schema.String),
   resource: Schema.NullOr(Schema.String),
   label: Schema.String,
-  kind: Schema.String
+  kind: Schema.String,
+  pairUntil: Schema.Number
 })
 
 function clear() {
@@ -43,21 +48,6 @@ function resume() {
   clear()
   if (state) location.replace("/authorize?state=" + encodeURIComponent(state))
 }
-
-const post = Effect.fnUntraced(function*(op: string, body: unknown) {
-  const response = yield* Effect.tryPromise((signal) =>
-    fetch("/identity/" + op, {
-      signal,
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    })
-  )
-
-  if (!response.ok) return yield* Effect.fail("Access denied")
-  const result: unknown = yield* Effect.tryPromise(() => response.json())
-  return result
-})
 
 const authenticate = Effect.fnUntraced(function*(mode: string) {
   const secret = field.value.trim()
@@ -130,6 +120,11 @@ const inspect = Effect.gen(function*() {
     "Code: " + code,
     "Name: " + request.label,
     "Type: " + request.kind,
+    "Environment: " + location.host,
+    "Pair before: " + new Date(request.pairUntil).toLocaleString(),
+    ...(request.kind === "terminal"
+      ? ["Read operational logs, jobs, backup status, machines, applications and grants for 30 days."]
+      : []),
     "Application: " + request.app,
     "Actions: " + request.actions.join(", "),
     "Resource: " + (request.resource ?? "All permitted resources")
@@ -182,9 +177,7 @@ if (invitationLink) {
 
   document.querySelector<HTMLButtonElement>("#send-proof")!.onclick = () =>
     run(Effect.gen(function*() {
-      const result = yield* post("verify-invite", { link: invitationLink }).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ delivery: Schema.String })))
-      )
+      const result = yield* invitation(invitationLink).request
 
       status.textContent = result.delivery === "accepted"
         ? "Check your email for a new code. Earlier codes have expired."
@@ -193,9 +186,7 @@ if (invitationLink) {
 
   document.querySelector<HTMLButtonElement>("#check-proof")!.onclick = () =>
     run(Effect.gen(function*() {
-      const result = yield* post("verify-invite", { link: invitationLink, code: proof.value }).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ invitation: Schema.NonEmptyString })))
-      )
+      const result = yield* invitation(invitationLink).verify(proof.value)
 
       proof.value = ""
       challengeForm.hidden = true
@@ -203,4 +194,25 @@ if (invitationLink) {
       document.querySelector<HTMLDetailsElement>("#passkeys details")!.open = true
       status.textContent = "Address verified. Accept the invitation with a passkey or use your existing guest account."
     }))
+}
+
+const review = new URLSearchParams(location.search)
+const target = review.get("id")
+const operation = review.get("revoke")
+const revision = Number(review.get("revision"))
+
+if (
+  target && Schema.is(Schema.String.check(Schema.isUUID()))(target) && operation &&
+  ["revoke", "cancel", "share-revoke", "binding-revoke"].includes(operation)
+) {
+  const section = document.querySelector<HTMLElement>("#review")!
+
+  section.hidden = false
+  document.querySelector<HTMLElement>("#target")!.textContent = operation + " · " + target
+  document.querySelector<HTMLButtonElement>("#revoke")!.onclick = () => run(Effect.gen(function*() {
+    yield* post(operation, operation === "binding-revoke" ? { id: target, revision } : { id: target })
+
+    section.hidden = true
+    status.textContent = "Access revoked."
+  }))
 }

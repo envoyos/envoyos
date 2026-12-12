@@ -1,0 +1,135 @@
+.lake,
+.dawn {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.dawn {
+  text-align: center;
+  color: #253e51;
+  isolation: isolate;
+  background: #c6dae0;
+}
+.lake {
+  z-index: -2;
+  pointer-events: none;
+}
+.dawn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse 31% 25% at 50% 24%,
+    #ffeeda77,
+    transparent
+  );
+}
+.dawn time {
+  display: block;
+  font-size: clamp(4rem, 10vmin, 8rem);
+  line-height: 1.12;
+  letter-spacing: -0.075em;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+  margin-top: 14svh;
+}
+.dawn p {
+  margin: 0.5rem;
+  font-size: 1rem;
+  font-weight: 500;
+}
+.dawn nav {
+  position: absolute;
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.35rem;
+  background: #fff9f0de;
+  backdrop-filter: blur(18px);
+  padding: 0.35rem;
+  border-radius: 2rem;
+  box-shadow: 0 4px 20px #2a2d4133;
+}
+.dawn nav button {
+  background: transparent;
+  border: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-radius: 2rem;
+  padding: 0.7rem;
+  color: #253e51;
+}
+.dawn nav button:hover {
+  background: #ffffff94;
+}
+.dawn nav svg {
+  width: 19px;
+  height: 19px;
+}
+.cloud {
+  animation: drift 48s ease-in-out infinite alternate;
+}
+.ripples {
+  animation: drift 14s ease-in-out infinite alternate;
+}
+.fall {
+  animation: fall linear infinite;
+}
+@keyframes drift {
+  to {
+    transform: translateX(60px);
+  }
+}
+@keyframes fall {
+  0% {
+    transform: translate(-110px, -40px) rotate(0);
+  }
+  50% {
+    transform: translate(90px, 500px) rotate(340deg);
+  }
+  100% {
+    transform: translate(150px, 1090px) rotate(620deg);
+  }
+}
+.still .lake * {
+  animation-play-state: paused;
+}
+:root[data-theme="dark"] .lake {
+  filter: brightness(0.48) hue-rotate(26deg);
+}
+:root[data-theme="dark"] .dawn {
+  color: white;
+}
+:root[data-theme="dark"] .dawn::before {
+  background: none;
+}
+@media (max-aspect-ratio: 4/5) {
+  .dawn time {
+    margin-top: 18svh;
+  }
+}
+@media (max-aspect-ratio: 2/3) {
+  .cat {
+    transform: translate(706px,885px) scale(.8);
+  }
+  .blossoms {
+    transform: translate(110px, 12px);
+  }
+}
+@media (min-aspect-ratio: 2/1) {
+  .lake {
+    transform: scaleY(.8);
+    height: 125%;
+    top: -12.5%;
+  }
+}
+.stars {
+  display: none;
+}
+:root[data-theme="dark"] .stars {
+  display: block;
+}

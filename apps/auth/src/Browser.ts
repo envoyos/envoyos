@@ -6,7 +6,8 @@
  */
 import { invitation, post } from "@envoyos/protocol/Consent"
 import { Effect, Schema } from "effect"
-import { mount } from "./Screen.tsx"
+
+import { mount } from "./Mount.tsx"
 
 mount()
 

@@ -3,58 +3,54 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Button, Input, Panel } from "@envoyos/ui/Controls"
-import "@envoyos/ui/system.css"
-import { flushSync } from "react-dom"
-import { createRoot } from "react-dom/client"
+import { AccessPanel } from "@envoyos/ui/access-panel"
+import { Button } from "@envoyos/ui/button"
+import { Input } from "@envoyos/ui/input"
+import { Textarea } from "@envoyos/ui/textarea"
 
 /**
- * Attach the stable DOM used by the ceremony.
+ * Shared markup for the live host and the isolated catalog. Only the host binds requests.
  * @stability unstable
- * @category operations
+ * @category components
  * @since 0.0.1
  */
-export function mount() {
-  const root = createRoot(document.getElementById("root")!)
-
-  flushSync(() =>
-    root.render(
-      <Panel title="Shared item">
-        <fieldset id="controls">
-          <legend>Access</legend>
-          <form id="redeem">
-            <p>
-              Invited by name? <a href="/login?app=share" target="_blank" rel="noopener noreferrer">Sign in</a>{" "}
-              and return to this tab.
-            </p>
-            <label>
-              Passphrase, if required<Input id="passphrase" type="password" autoComplete="off" maxLength={256} />
-            </label>
-            <Button type="submit" variant="primary">Open shared item</Button>
-          </form>
-          <pre id="preview"></pre>
-          <div id="file" hidden>
-            <p id="name"></p>
-            <div id="media"></div>
-            <a id="save" hidden>Download file</a>
-          </div>
-          <form id="drop" hidden>
-            <label>
-              File to send<Input id="source" type="file" required />
-            </label>
-            <Button type="submit">Send file</Button>
-            <Button type="button" id="discard" hidden>Discard unfinished upload</Button>
-          </form>
-          <Button id="download" hidden>Download text</Button>
-          <form id="upload" hidden>
-            <label>
-              Text to send<textarea id="content" maxLength={4096} required></textarea>
-            </label>
-            <Button type="submit">Send text</Button>
-          </form>
-        </fieldset>
-        <p role="status" id="message"></p>
-      </Panel>
-    )
+export function Screen() {
+  return (
+    <AccessPanel title="Shared item">
+      <fieldset id="controls">
+        <legend>Access</legend>
+        <form id="redeem">
+          <p>
+            Invited by name? <a href="/login?app=share" target="_blank" rel="noopener noreferrer">Sign in</a>{" "}
+            and return to this tab.
+          </p>
+          <label>
+            Passphrase, if required<Input id="passphrase" type="password" autoComplete="off" maxLength={256} />
+          </label>
+          <Button type="submit" variant="primary">Open shared item</Button>
+        </form>
+        <pre id="preview"></pre>
+        <div id="file" hidden>
+          <p id="name"></p>
+          <div id="media"></div>
+          <a id="save" hidden>Download file</a>
+        </div>
+        <form id="drop" hidden>
+          <label>
+            File to send<Input id="source" type="file" required />
+          </label>
+          <Button type="submit">Send file</Button>
+          <Button type="button" id="discard" hidden>Discard unfinished upload</Button>
+        </form>
+        <Button variant="secondary" id="download" hidden>Download text</Button>
+        <form id="upload" hidden>
+          <label>
+            Text to send<Textarea id="content" maxLength={4096} required />
+          </label>
+          <Button type="submit">Send text</Button>
+        </form>
+      </fieldset>
+      <p role="status" id="message"></p>
+    </AccessPanel>
   )
 }

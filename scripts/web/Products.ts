@@ -25,7 +25,7 @@ export const buildProducts = Effect.fnUntraced(function*(selected?: string) {
     yield* Effect.tryPromise(() => build({
       root: "modules/" + app.id + "/web",
       envDir: false,
-      configFile: false,
+
       resolve: { conditions: ["envoyos-source", "browser", "module", "development|production"] },
       build: { outDir: path.resolve("dist", "products", app.id), emptyOutDir: true }
     }))

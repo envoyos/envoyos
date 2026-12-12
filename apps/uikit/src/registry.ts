@@ -1,4 +1,4 @@
-import type { ComponentType } from "react"
+import { type ComponentType, lazy } from "react"
 
 export interface PageMeta {
   readonly title: string
@@ -25,7 +25,12 @@ export interface DocPage {
   readonly Component: ComponentType
 }
 
-const modules = import.meta.glob<PageModule>("./pages/*/*.tsx", { eager: true })
+const modules = import.meta.glob<PageModule>("./pages/*/*.tsx")
+const metadata = import.meta.glob<PageMeta>("./pages/*/*.tsx", {
+  eager: true,
+  query: "?page-meta",
+  import: "default"
+})
 
 export const SECTIONS: ReadonlyArray<{ readonly id: Section; readonly label: string }> = [
   { id: "brand", label: "Brand" },
@@ -65,8 +70,8 @@ export const PAGES: ReadonlyArray<DocPage> = Object.entries(modules)
     return {
       section: section as Section,
       slug: file,
-      meta: module.meta,
-      Component: module.default
+      meta: metadata[path]!,
+      Component: lazy(module)
     }
   })
   .toSorted(

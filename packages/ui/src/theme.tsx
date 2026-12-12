@@ -46,6 +46,7 @@ function notify(): void {
 }
 
 function subscribe(listener: () => void): () => void {
+  applyTheme(readPreference())
   listeners.add(listener)
   const media = matchMedia(DARK_QUERY)
   // The OS switching themes matters only while following the system.

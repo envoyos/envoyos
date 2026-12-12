@@ -29,7 +29,12 @@ export function project(id: string, mode: "system" | "independent" | "headless")
           "react-dom": "19.3.1",
           effect: "catalog:"
         },
-        devDependencies: { vite: "catalog:", "@types/react": "19.3.3", "@types/react-dom": "19.3.0" }
+        devDependencies: {
+          ...(mode === "system" ? { "@tailwindcss/vite": "4.3.5" } : {}),
+          vite: "catalog:",
+          "@types/react": "19.3.3",
+          "@types/react-dom": "19.3.0"
+        }
       } :
       {})
   }
@@ -44,6 +49,17 @@ export function project(id: string, mode: "system" | "independent" | "headless")
 <body><div id="root"></div><script type="module" src="/src/Main.tsx"></script></body></html>
 `
   )
+  if (mode === "system") {
+    files.set(
+      "web/vite.config.ts",
+      `import tailwindcss from "@tailwindcss/vite"
+import { defineConfig } from "vite"
+
+export default defineConfig({ plugins: [tailwindcss()] })
+`
+    )
+  }
+
   if (mode === "independent") files.set("web/src/styles.css", "body { margin: 3rem; font: 1rem/1.5 system-ui; }\n")
 
   files.set(
@@ -53,7 +69,11 @@ export function project(id: string, mode: "system" | "independent" | "headless")
  * @stability unstable
  * @since 0.0.1
  */
-import { session } from "@envoyos/react/Runtime"
+${
+  mode === "system"
+    ? "import { AccessPanel } from \"@envoyos/ui/access-panel\"\n"
+    : ""
+}import { session } from "@envoyos/react/Runtime"
 import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
 import "${mode === "independent" ? "./styles.css" : "@envoyos/ui/system.css"}"
@@ -65,7 +85,9 @@ api.hostname = location.hostname.replace(/^[^.]+/, "api")
 session(api.href).pipe(
   Effect.match({
     onFailure: () => root.render(<a href={api.href + "/login"}>Sign in</a>),
-    onSuccess: () => root.render(<main><h1>${id}</h1></main>)
+    onSuccess: () => root.render(${
+      mode === "system" ? `<AccessPanel title="${id}"><p>Signed in</p></AccessPanel>` : `<main><h1>${id}</h1></main>`
+    })
   }),
   Effect.runFork
 )

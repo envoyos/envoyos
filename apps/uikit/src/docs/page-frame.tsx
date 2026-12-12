@@ -1,5 +1,6 @@
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react"
 import { motion } from "motion/react"
+import { Suspense } from "react"
 
 import { type DocPage, PAGES } from "../registry.ts"
 import { FADE_UP } from "./motion.ts"
@@ -33,7 +34,15 @@ export function PageFrame({ page }: { readonly page: DocPage }) {
       className="mx-auto w-full max-w-[960px] px-4 pt-12 pb-24 sm:px-8 lg:pt-12"
     >
       <header className="mb-10 flex flex-col gap-2.5">
-        <p className="text-sm font-medium text-fg-subtle">{meta.group}</p>
+        <div className="flex items-center justify-between text-sm font-medium text-fg-subtle">
+          <span>{meta.group}</span>
+          <a
+            className="rounded-sm px-2 py-1 hover:bg-hover focus-ring"
+            href={"/?preview=" + page.section + "/" + page.slug}
+          >
+            Preview
+          </a>
+        </div>
         <h1 className="font-display text-[30px] leading-9 font-medium tracking-[-0.03em] text-fg sm:text-[34px] sm:leading-10">
           {meta.title}
         </h1>
@@ -65,7 +74,9 @@ export function PageFrame({ page }: { readonly page: DocPage }) {
       </header>
 
       <div className="flex flex-col gap-12">
-        <Component />
+        <Suspense fallback={<p role="status">Loading example…</p>}>
+          <Component />
+        </Suspense>
       </div>
 
       <nav

@@ -6,7 +6,8 @@
 import { useDebouncedValue } from "@tanstack/react-pacer"
 import { type RefObject, useState } from "react"
 
-import { Button, Input } from "./Controls.tsx"
+import { Button } from "./button.tsx"
+import { Input } from "./input.tsx"
 
 /**
  * Only pass destinations already authorized for this host.
@@ -25,7 +26,12 @@ export function Launcher(
   const matches = entries.filter((entry) => entry.name.toLowerCase().includes(term.trim().toLowerCase()))
 
   return (
-    <dialog ref={dialog} aria-label="Open" onClose={() => setQuery("")}>
+    <dialog
+      className="m-auto w-[min(30rem,92vw)] rounded-xl bg-popover p-3 text-left text-fg shadow-overlay backdrop:bg-black/40"
+      ref={dialog}
+      aria-label="Open"
+      onClose={() => setQuery("")}
+    >
       <Input
         autoFocus
         aria-label="Find an app"
@@ -44,11 +50,15 @@ export function Launcher(
           }
         }}
       />
-      <div className="destinations">
-        {matches.map((entry) => <a key={entry.href} href={entry.href}>{entry.name}</a>)}
+      <div className="my-2 grid gap-1 text-sm">
+        {matches.map((entry) => (
+          <a className="rounded-md px-3 py-2.5 hover:bg-hover focus-ring" key={entry.href} href={entry.href}>
+            {entry.name}
+          </a>
+        ))}
         {!matches.length && <p role="status">No matches</p>}
       </div>
-      <Button onClick={() => dialog.current?.close()}>Close</Button>
+      <Button variant="ghost" size="sm" onClick={() => dialog.current?.close()}>Close</Button>
     </dialog>
   )
 }

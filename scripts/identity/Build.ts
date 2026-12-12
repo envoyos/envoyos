@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { NodeRuntime } from "@effect/platform-node"
+import tailwindcss from "@tailwindcss/vite"
 import { Effect } from "effect"
 import { build } from "vite"
 
@@ -15,6 +16,7 @@ Effect.gen(function*() {
       define: { "process.env.NODE_ENV": JSON.stringify("production") },
       resolve: { conditions: ["envoyos-source", "browser", "module", "development|production"] },
       envDir: false,
+      plugins: tailwindcss(),
       build: {
         outDir: "apps/server/dist/browser",
         emptyOutDir: false,

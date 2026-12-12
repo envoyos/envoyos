@@ -1,4 +1,5 @@
-import { Link, Outlet } from "@tanstack/react-router"
+import { Link, Outlet, useRouterState } from "@tanstack/react-router"
+import { lazy, Suspense } from "react"
 
 import { HapticsProvider } from "@envoyos/ui/haptics"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@envoyos/ui/sidebar"
@@ -9,7 +10,20 @@ import { MotionConfig } from "motion/react"
 import { Logo } from "./logo.tsx"
 import { KitSidebar } from "./sidebar.tsx"
 
+const Preview = lazy(() => import("../preview/Preview.tsx"))
+
 export function Shell() {
+  const location = useRouterState({ select: (state) => state.location })
+  const preview = new URLSearchParams(location.searchStr).get("preview")
+
+  if (preview !== null) {
+    return (
+      <Suspense fallback={<p role="status">Loading preview…</p>}>
+        <Preview state={preview || location.pathname.slice(1) || "home"} />
+      </Suspense>
+    )
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <HapticsProvider>

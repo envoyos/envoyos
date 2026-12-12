@@ -49,3 +49,38 @@ test("mobile catalog search opens a page and returns focus on Escape", async ({ 
   await page.keyboard.press("Escape")
   await expect(open).toBeFocused()
 })
+
+test("screen previews are linkable and cannot submit live operations", async ({ page }) => {
+  const requests: Array<string> = []
+
+  page.on("request", (request) => {
+    if (request.method() !== "GET" || request.url().includes("/identity/")) requests.push(request.url())
+  })
+
+  await page.goto(kit + "/?preview=auth")
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(page.getByRole("status")).toHaveText("Signed in.")
+
+  await page.getByLabel("Preview screen").selectOption("share")
+  await page.getByRole("button", { name: "Open shared item" }).click()
+  await expect(page).toHaveURL(kit + "/?preview=file")
+  await page.reload()
+  await expect(page.getByText("Lake at dawn.txt")).toBeVisible()
+  expect(requests).toEqual([])
+})
+
+test("a failed workflow keeps its identifier readable and restores keyboard focus", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 })
+  await page.goto(kit + "/components/workflow?preview")
+
+  const retry = page.getByRole("button", { name: "Retry", exact: true })
+  await retry.focus()
+  await retry.press("Enter")
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(retry).toBeFocused()
+  await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 360)
+  await retry.click()
+  await page.getByRole("button", { name: "Retry run" }).click()
+  await expect(page.getByRole("main").getByRole("status")).toContainText("Retry queued")
+})

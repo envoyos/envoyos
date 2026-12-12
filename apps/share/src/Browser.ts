@@ -14,7 +14,8 @@ import * as HttpBody from "effect/http/HttpBody"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Schema from "effect/Schema"
-import { mount } from "./Screen.tsx"
+
+import { mount } from "./Mount.tsx"
 
 mount()
 
@@ -40,14 +41,14 @@ const uploaded = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String })
 const main = Effect.gen(function*() {
   const client = yield* HttpClient.HttpClient
   const run = yield* FiberSet.makeRuntime<never, void, never>()
-  const controls = document.querySelector("fieldset")!
+  const controls = document.querySelector<HTMLFieldSetElement>("#controls")!
   const message = document.querySelector<HTMLElement>("#message")!
-  const passphrase = document.querySelector("input")!
-  const content = document.querySelector("textarea")!
+  const passphrase = document.querySelector<HTMLInputElement>("#passphrase")!
+  const content = document.querySelector<HTMLTextAreaElement>("#content")!
   const redeem = document.querySelector<HTMLFormElement>("#redeem")!
   const download = document.querySelector<HTMLButtonElement>("#download")!
   const upload = document.querySelector<HTMLFormElement>("#upload")!
-  const preview = document.querySelector("pre")!
+  const preview = document.querySelector<HTMLPreElement>("#preview")!
 
   if (!fragment) {
     controls.hidden = true

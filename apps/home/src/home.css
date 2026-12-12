@@ -35,7 +35,7 @@
   font-variant-numeric: tabular-nums;
   margin-top: 14svh;
 }
-.dawn p {
+.dawn > p {
   margin: 0.5rem;
   font-size: 1rem;
   font-weight: 500;
@@ -47,7 +47,8 @@
   transform: translateX(-50%);
   display: flex;
   gap: 0.35rem;
-  background: #fff9f0de;
+  background: color-mix(in srgb, var(--color-popover) 88%, transparent);
+  color: var(--color-fg);
   backdrop-filter: blur(18px);
   padding: 0.35rem;
   border-radius: 2rem;
@@ -61,10 +62,10 @@
   gap: 0.6rem;
   border-radius: 2rem;
   padding: 0.7rem;
-  color: #253e51;
+  color: inherit;
 }
 .dawn nav button:hover {
-  background: #ffffff94;
+  background: var(--color-hover);
 }
 .dawn nav svg {
   width: 19px;
@@ -98,13 +99,13 @@
 .still .lake * {
   animation-play-state: paused;
 }
-:root[data-theme="dark"] .lake {
+:root.dark .lake {
   filter: brightness(0.48) hue-rotate(26deg);
 }
-:root[data-theme="dark"] .dawn {
+:root.dark .dawn {
   color: white;
 }
-:root[data-theme="dark"] .dawn::before {
+:root.dark .dawn::before {
   background: none;
 }
 @media (max-aspect-ratio: 4/5) {
@@ -130,6 +131,11 @@
 .stars {
   display: none;
 }
-:root[data-theme="dark"] .stars {
+:root.dark .stars {
   display: block;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lake * {
+    animation: none;
+  }
 }

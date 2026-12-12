@@ -63,6 +63,9 @@ export function Home() {
       <motion.header {...FADE_UP} className="flex items-center gap-3">
         <h1 className="font-display text-[34px] font-medium tracking-[-0.035em] text-fg">EnvoyOS UI</h1>
         <span className="rounded-sm bg-pill px-2 py-1 font-mono text-xs text-fg-muted">0.0.1</span>
+        <a className="ms-auto rounded-sm px-2 py-1 text-sm text-fg-muted hover:bg-hover focus-ring" href="/?preview">
+          Preview
+        </a>
       </motion.header>
 
       <section className="mt-10">

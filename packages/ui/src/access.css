@@ -1,0 +1,62 @@
+@layer components {
+  .access-panel {
+    & :is(section, fieldset, form, #passkeys) {
+      display: grid;
+      gap: 0.875rem;
+      min-width: 0;
+    }
+
+    & :is(label, summary, legend, h2) {
+      font-weight: 550;
+    }
+
+    & label {
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    & details[open] > :not(summary) {
+      width: 100%;
+      margin-top: 0.75rem;
+    }
+
+    & summary {
+      padding-block: 0.65rem;
+      cursor: pointer;
+    }
+
+    & :is(summary, a):focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 3px;
+    }
+
+    & a {
+      color: var(--color-accent);
+      text-decoration: underline;
+    }
+
+    & :is(pre, p) {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    & pre:not(:empty) {
+      padding: 0.875rem;
+      background: var(--color-field);
+      border-radius: var(--radius-md);
+    }
+
+    & :is(video, img, audio) {
+      max-width: 100%;
+      margin-block: 1rem;
+    }
+
+    & [role="status"] {
+      color: var(--color-fg-muted);
+    }
+
+    & :is(pre, [role="status"]):empty {
+      display: none;
+    }
+  }
+}

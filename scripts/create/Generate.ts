@@ -54,6 +54,8 @@ export const generate = Effect.fnUntraced(function*(args: ReadonlyArray<string>)
     ) return yield* Effect.fail("Reserved or existing application: " + id)
 
     for (const group of ["apps", "packages", "core", "modules"]) {
+      if (!(yield* fs.exists(group))) continue
+
       for (const item of yield* fs.readDirectory(group)) {
         const folder = group + "/" + item
         const candidates = group === "modules" ? ["web", "domain"].map((child) => folder + "/" + child) : [folder]

@@ -1188,6 +1188,9 @@ importers:
       tailwind-merge:
         specifier: 3.7.3
         version: 3.7.3
+      tailwindcss:
+        specifier: 4.3.5
+        version: 4.3.5
       torph:
         specifier: 0.2.0
         version: 0.2.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1212,6 +1215,9 @@ importers:
       '@envoyos/storage':
         specifier: workspace:*
         version: link:../core/storage
+      '@tailwindcss/vite':
+        specifier: 4.3.5
+        version: 4.3.5(vite@8.4.2(@types/node@26.6.12)(jiti@2.7.0))
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

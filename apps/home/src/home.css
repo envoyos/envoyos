@@ -1,141 +1,98 @@
-.lake,
-.dawn {
+.station,
+.lake {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
 }
-.dawn {
+.station {
   text-align: center;
-  color: #253e51;
   isolation: isolate;
-  background: #c6dae0;
+  color: white;
+  background: #14356b;
 }
 .lake {
-  z-index: -2;
+  z-index: -1;
+  container-type: size;
   pointer-events: none;
 }
-.dawn::before {
-  content: "";
+.lake canvas {
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(
-    ellipse 31% 25% at 50% 24%,
-    #ffeeda77,
-    transparent
-  );
-}
-.dawn time {
-  display: block;
-  font-size: clamp(4rem, 10vmin, 8rem);
-  line-height: 1.12;
-  letter-spacing: -0.075em;
-  font-weight: 450;
-  font-variant-numeric: tabular-nums;
-  margin-top: 14svh;
-}
-.dawn > p {
-  margin: 0.5rem;
-  font-size: 1rem;
-  font-weight: 500;
-}
-.dawn nav {
-  position: absolute;
-  bottom: max(4vh, env(safe-area-inset-bottom));
+  top: 50%;
   left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 0.35rem;
-  background: color-mix(in srgb, var(--color-popover) 88%, transparent);
-  color: var(--color-fg);
-  backdrop-filter: blur(18px);
-  padding: 0.35rem;
-  border-radius: 2rem;
-  box-shadow: 0 4px 20px #2a2d4133;
+  translate: -50% -50%;
+  max-width: none;
+  width: max(100cqw, 177.69cqh);
+  aspect-ratio: 1672/941;
+  background: center/cover url("./art/valley.webp");
 }
-.dawn nav button {
-  background: transparent;
-  border: none;
+@media (max-aspect-ratio: 1/1) {
+  .lake canvas {
+    width: max(100cqw, 52.79cqh);
+    aspect-ratio: 911/1726;
+    background-image: url("./art/portrait.webp");
+  }
+}
+.station header {
+  position: absolute;
+  top: 23%;
+  left: 50%;
+  translate: -50% -50%;
+  text-shadow:
+    0 2px 22px #14295966,
+    0 1px 4px #0a193c3b;
+  white-space: nowrap;
+}
+.station time {
+  display: block;
+  font-weight: 400;
+  font-size: clamp(3.75rem, 11vmin, 7.5rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.075em;
+  line-height: 1.1;
+}
+.station header p {
+  font-size: clamp(1rem, 2vmin, 1.3rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.station nav {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  border-radius: 2rem;
-  padding: 0.7rem;
-  color: inherit;
+  position: absolute;
+  bottom: max(5%, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50%;
+  border-radius: 32px;
+  padding: 5px;
+  gap: 4px;
+  background: #14182bad;
+  border: 1px solid #ffffff40;
+  box-shadow:
+    inset 0 1px #ffffff21,
+    0 5px 18px #0a0e2240;
+  backdrop-filter: blur(24px) saturate(140%);
 }
-.dawn nav button:hover {
-  background: var(--color-hover);
-}
-.dawn nav svg {
-  width: 19px;
-  height: 19px;
-}
-.cloud {
-  animation: drift 48s ease-in-out infinite alternate;
-}
-.ripples {
-  animation: drift 14s ease-in-out infinite alternate;
-}
-.fall {
-  animation: fall linear infinite;
-}
-@keyframes drift {
-  to {
-    transform: translateX(60px);
-  }
-}
-@keyframes fall {
-  0% {
-    transform: translate(-110px, -40px) rotate(0);
-  }
-  50% {
-    transform: translate(90px, 500px) rotate(340deg);
-  }
-  100% {
-    transform: translate(150px, 1090px) rotate(620deg);
-  }
-}
-.still .lake * {
-  animation-play-state: paused;
-}
-:root.dark .lake {
-  filter: brightness(0.48) hue-rotate(26deg);
-}
-:root.dark .dawn {
+.station nav button {
   color: white;
+  font-size: 14px;
 }
-:root.dark .dawn::before {
-  background: none;
+.station nav button:hover {
+  background: #ffffff24;
 }
-@media (max-aspect-ratio: 4/5) {
-  .dawn time {
-    margin-top: 18svh;
+.station nav kbd {
+  color: #fffd;
+  font: inherit;
+  font-size: 12px;
+  margin-left: 12px;
+  border: 1px solid #fff3;
+  padding: 0 5px;
+  border-radius: 5px;
+}
+@media (max-aspect-ratio: 1/1) {
+  .station header {
+    top: 26%;
   }
-}
-@media (max-aspect-ratio: 2/3) {
-  .cat {
-    transform: translate(706px,885px) scale(.8);
-  }
-  .blossoms {
-    transform: translate(110px, 12px);
-  }
-}
-@media (min-aspect-ratio: 2/1) {
-  .lake {
-    transform: scaleY(.8);
-    height: 125%;
-    top: -12.5%;
-  }
-}
-.stars {
-  display: none;
-}
-:root.dark .stars {
-  display: block;
-}
-@media (prefers-reduced-motion: reduce) {
-  .lake * {
-    animation: none;
+  .station time {
+    font-size: clamp(4rem, 18vw, 6rem);
   }
 }

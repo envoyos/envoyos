@@ -4,10 +4,10 @@
  * @since 0.0.1
  */
 import { useDebouncedValue } from "@tanstack/react-pacer"
+import { ArrowUpRight, type LucideIcon, Search, X } from "lucide-react"
 import { type RefObject, useState } from "react"
 
 import { Button } from "./button.tsx"
-import { Input } from "./input.tsx"
 
 /**
  * Only pass destinations already authorized for this host.
@@ -18,7 +18,7 @@ import { Input } from "./input.tsx"
 export function Launcher(
   { dialog, entries }: {
     dialog: RefObject<HTMLDialogElement | null>
-    entries: ReadonlyArray<{ name: string; href: string }>
+    entries: ReadonlyArray<{ name: string; href: string; icon?: LucideIcon }>
   }
 ) {
   const [query, setQuery] = useState("")
@@ -27,38 +27,60 @@ export function Launcher(
 
   return (
     <dialog
-      className="m-auto w-[min(30rem,92vw)] rounded-xl bg-popover p-3 text-left text-fg shadow-overlay backdrop:bg-black/40"
+      className="m-auto w-[min(30rem,92vw)] rounded-xl border border-hairline bg-popover text-left text-fg shadow-overlay backdrop:bg-black/35 backdrop:backdrop-blur-sm"
       ref={dialog}
       aria-label="Open"
       onClose={() => setQuery("")}
-    >
-      <Input
-        autoFocus
-        aria-label="Find an app"
-        placeholder="Find an app"
-        value={query}
-        onChange={(event) => setQuery(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown") {
-            event.preventDefault()
-            dialog.current?.querySelector("a")?.focus()
-          }
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-            const match = entries.find((entry) => entry.name.toLowerCase().includes(query.trim().toLowerCase()))
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
 
-            if (match) location.assign(match.href)
-          }
-        }}
-      />
-      <div className="my-2 grid gap-1 text-sm">
-        {matches.map((entry) => (
-          <a className="rounded-md px-3 py-2.5 hover:bg-hover focus-ring" key={entry.href} href={entry.href}>
-            {entry.name}
-          </a>
-        ))}
-        {!matches.length && <p role="status">No matches</p>}
+        event.preventDefault()
+        const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("input, a"))
+        const index = items.indexOf(document.activeElement as HTMLElement)
+        const step = event.key === "ArrowDown" ? 1 : -1
+
+        items[(index + step + items.length) % items.length]?.focus()
+      }}
+    >
+      <div className="flex items-center gap-3 border-b border-hairline px-4 py-3">
+        <Search size={18} className="text-fg-muted" />
+        <input
+          autoFocus
+          className="min-w-0 flex-1 text-base outline-none placeholder:text-fg-subtle"
+          aria-label="Find an app"
+          placeholder="Find an app…"
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              const match = entries.find((entry) => entry.name.toLowerCase().includes(query.trim().toLowerCase()))
+
+              if (match) location.assign(match.href)
+            }
+          }}
+        />
+        <Button variant="ghost" size="icon-xs" aria-label="Close" onClick={() => dialog.current?.close()}>
+          <X />
+        </Button>
       </div>
-      <Button variant="ghost" size="sm" onClick={() => dialog.current?.close()}>Close</Button>
+      <div className="grid gap-0.5 p-2 text-sm">
+        {matches.map((entry) => {
+          const Icon = entry.icon
+
+          return (
+            <a
+              className="flex items-center gap-3 rounded-md px-3 py-3 hover:bg-hover focus-visible:bg-hover focus-ring"
+              key={entry.href}
+              href={entry.href}
+            >
+              {Icon && <Icon size={17} className="text-fg-muted" />}
+              {entry.name}
+              <ArrowUpRight size={15} className="ml-auto text-fg-subtle" />
+            </a>
+          )
+        })}
+        {!matches.length && <p className="p-6 text-center text-fg-muted" role="status">No matching apps</p>}
+      </div>
     </dialog>
   )
 }

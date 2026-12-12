@@ -41,7 +41,16 @@ export const buildSystem = Effect.forEach(["home", "uikit"], (name) => Effect.ge
     if (item.type === "chunk" && item.isEntry) visit(item.fileName)
   }
 
-  const size = result.output.filter((item) => item.type === "asset" || initial.has(item.fileName)).reduce(
+  const paintings = result.output.filter((item) => item.fileName.endsWith(".webp"))
+  for (const item of paintings) {
+    if (item.type === "asset" && item.source.length > 650000) {
+      return yield* Effect.fail("Wallpaper exceeds 650 kB: " + item.fileName)
+    }
+  }
+
+  const size = result.output.filter((item) =>
+    item.type === "asset" ? !paintings.includes(item) : initial.has(item.fileName)
+  ).reduce(
     (sum, item) => sum + gzipSync(item.type === "chunk" ? item.code : item.source).length,
     0
   )

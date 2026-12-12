@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { Moon, Pause, Play, Search, Sun } from "lucide-react"
+import { BookOpen, Boxes, FileText, Moon, Pause, Play, Search, Sun, UserRound } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
 import { usePreference } from "@envoyos/react/Access"
@@ -54,16 +54,19 @@ export function Home({ preview = false, showLauncher = false }: { preview?: bool
   }, [showLauncher])
 
   return (
-    <main className={paused ? "dawn still" : "dawn"}>
-      <Lake />
-      <Clock />
+    <main className="station">
+      <Lake paused={paused} />
+      <header>
+        <Clock />
+      </header>
       <nav aria-label="Home">
-        <Button variant="ghost" shape="pill" onClick={open}>
-          <Search />Open
+        <Button variant="ghost" aria-label="Open" shape="pill" onClick={open}>
+          <Search />Open app <kbd>{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
         </Button>
         <Button
           variant="ghost"
           shape="pill"
+          size="icon"
           aria-label={paused ? "Resume motion" : "Pause motion"}
           onClick={() => setMotion(paused ? "auto" : "still")}
         >
@@ -72,6 +75,7 @@ export function Home({ preview = false, showLauncher = false }: { preview?: bool
         <Button
           variant="ghost"
           shape="pill"
+          size="icon"
           aria-label={dark ? "Light theme" : "Dark theme"}
           onClick={() => setTheme(dark ? "light" : "dark")}
         >
@@ -80,16 +84,17 @@ export function Home({ preview = false, showLauncher = false }: { preview?: bool
       </nav>
       <Launcher
         dialog={dialog}
-        entries={preview ?
-          [
-            { name: "UI kit", href: "/" },
-            { name: "Account", href: "/?preview=auth" },
-            { name: "Shared item", href: "/?preview=share" }
-          ] :
-          ["ui", "auth", "api"].map((host) => ({
-            name: host === "ui" ? "UI kit" : host === "auth" ? "Account" : "API reference",
-            href: "https://" + host + "." + location.host + (host === "api" ? "/docs" : "/")
-          }))}
+        entries={[
+          { name: "UI kit", icon: Boxes, href: preview ? "/" : "https://ui." + location.host + "/" },
+          {
+            name: "Account",
+            icon: UserRound,
+            href: preview ? "/?preview=auth" : "https://auth." + location.host + "/"
+          },
+          preview ?
+            { name: "Shared item", icon: FileText, href: "/?preview=share" } :
+            { name: "API reference", icon: BookOpen, href: "https://api." + location.host + "/docs" }
+        ]}
       />
     </main>
   )

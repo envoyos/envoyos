@@ -112,6 +112,8 @@ Choose **Preview** on the [catalog](http://localhost:4000/?preview) or any examp
 - [Shared file](http://localhost:4000/?preview=file) and [upload](http://localhost:4000/?preview=uploading)
 - [Workflow](http://localhost:4000/components/workflow?preview) with local state selection and retry
 
+Home chooses a portrait or landscape wallpaper by viewport aspect ratio. Each WebP has a 650 kB limit. Adjust the light and water coordinates in `apps/home/src/Lake.tsx` when changing the artwork. Motion stops on hidden tabs, with reduced motion or when paused.
+
 System previews render the real screens on the catalog origin. They use sample data and never initialize the passkey or upload clients. The production auth and share hosts continue to require real credentials and grants. Test the live flows with `pnpm test:browser` on a disposable installation.
 
 See the [application lifecycle](development/applications.md) for query ownership, revocation and upload checkpoints.

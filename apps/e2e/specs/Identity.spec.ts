@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto"
 
 import { origins } from "../fixtures/Origins.ts"
 import { storageJourney } from "../fixtures/Storage.ts"
+import { workspaceJourney } from "../fixtures/Workspace.ts"
 
 const auth = origins.api.replace("api.", "auth.")
 const share = origins.api.replace("api.", "share.")
@@ -139,7 +140,9 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await expect(guest).toHaveURL(origins.alpha + "/")
   expect((await guest.request.get(api + "/items/" + id)).status()).toBe(401)
   expect((await guest.request.get(api + "/demo")).status()).toBe(200)
+  const verifyRevoked = await workspaceJourney(page, guest, csrf)
   await command("cancel", { id: invite.id })
+  await verifyRevoked()
   expect((await guest.request.get(api + "/demo")).status()).toBe(401)
   await guest.close()
 

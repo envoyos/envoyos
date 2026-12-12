@@ -34,6 +34,7 @@ jobs:
           docker compose -f infrastructure/compose.yaml config --quiet
           docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --no-interpolate --quiet
           docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml -f infrastructure/compose.storage.yaml config --no-interpolate --quiet
+          docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml -f infrastructure/compose.cache.yaml config --no-interpolate --quiet
           docker compose -f infrastructure/compose.dev.yaml config --no-interpolate --quiet
           node scripts/dist/bin.js --version
       - run: pnpm test:database
@@ -48,8 +49,8 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
       - run: echo '127.0.0.1 alpha.envoyos.localhost beta.envoyos.localhost api.envoyos.localhost auth.envoyos.localhost share.envoyos.localhost storage.envoyos.localhost' | sudo tee -a /etc/hosts
-      - run: pnpm dev
-      - name: Exercise identity and storage on the disposable CI installation
+      - run: pnpm dev --valkey
+      - name: Exercise identity, storage and workspace services on the disposable CI installation
         run: |
           ENVOYOS_TEST_BOOTSTRAP="$(
             . ./.env.dev.local

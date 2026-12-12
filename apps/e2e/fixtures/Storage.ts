@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test"
 import { createHash, randomUUID } from "node:crypto"
 
 import { origins } from "./Origins.ts"
+import { publicationJourney } from "./Publication.ts"
 
 const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex")
 
@@ -147,5 +148,6 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   await visitor.getByText("Send file").click()
   expect((await refused).status()).toBe(401)
   expect((await visitor.request.get(share + "/storage/objects")).status()).toBe(404)
+  await publicationJourney(page, visitor, auth, share, id!)
   await visitor.close()
 }

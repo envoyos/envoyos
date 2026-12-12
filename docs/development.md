@@ -4,7 +4,7 @@ Run Docker with Compose 2.23.1 or newer. Run commands from the repository root. 
 
 | Command             | Result                                                                        |
 | ------------------- | ----------------------------------------------------------------------------- |
-| `pnpm dev`          | Start PostgreSQL and SeaweedFS. Wait for healthy services.                    |
+| `pnpm dev`          | Start HTTPS, the API, PostgreSQL and SeaweedFS. Wait for healthy services.    |
 | `pnpm dev --valkey` | Start the same stack with the optional Valkey service.                        |
 | `pnpm dev:stop`     | Remove this checkout's containers and network. Keep its database and objects. |
 
@@ -46,3 +46,24 @@ docker volume rm "${project}_postgres" "${project}_seaweedfs"
 ```
 
 Start again with `pnpm dev` to initialize fresh volumes with the same local credentials.
+
+## Open the local sites
+
+Run `pnpm dev` after changes. It builds both sites and the server. The command prints three HTTPS URLs. Caddy listens on the PostgreSQL port plus three. Set `ENVOYOS_HTTPS_PORT` in the shell to override it. If local DNS needs help, map `alpha.envoyos.localhost`, `beta.envoyos.localhost` and `api.envoyos.localhost` to `127.0.0.1`.
+
+Caddy issues local certificates. The CLI leaves system trust unchanged. To inspect a site with curl, copy the public development CA from your checkout's edge container. Use the project name printed by the CLI.
+
+```sh
+docker cp "${project}-edge-1:/data/caddy/pki/authorities/local/root.crt" .envoyos/root.crt
+curl --cacert .envoyos/root.crt "https://api.envoyos.localhost:${port}/openapi.json"
+```
+
+Alpha calls the central API at `/alpha/example`. Beta opts into a same-origin proxy at `/api/example`. Caddy rewrites it to `/beta/example`. The server checks the host and browser origin against the enabled app's prefix. Use `ENVOYOS_DISABLED=beta pnpm dev` to remove Beta and its API. Run `pnpm dev` again to restore it.
+
+Scalar runs at `/docs` on the API host. Owner routes return 401 until identity is available. Public liveness and readiness probes expose only `ok`. The server accepts up to 64 concurrent requests and 64 KiB per JSON body. Per minute, one process allows 600 reads, 120 writes and 60 visits to Scalar.
+
+## Run the server and tests
+
+Run `pnpm build` then `pnpm start` for the API alone. Defaults are `ENVOYOS_BIND=127.0.0.1`, `ENVOYOS_PORT=8080`, `ENVOYOS_DOMAIN=envoyos.localhost`, `ENVOYOS_HTTPS_PORT=443`, `ENVOYOS_ROLE=all`, `ENVOYOS_REVISION=development` and `ENVOYOS_FIXTURES=false`. Set the HTTP Host to the configured API host. SIGTERM stops admission and allows five seconds for active requests.
+
+Run `pnpm test:unit`, `pnpm test:integration` or `pnpm test:http` for a server suite. Run `pnpm test` for all Vitest suites. To run Chromium, install it once with `pnpm --filter @envoyos/e2e exec playwright install chromium --only-shell`, then run `pnpm dev` and `pnpm test:browser`. The tests accept the local certificate and expect both apps. Failure traces stay under `research/scratchpad/playwright`.

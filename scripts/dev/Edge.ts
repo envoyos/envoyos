@@ -1,0 +1,30 @@
+import { fixtureApplications } from "@envoyos/protocol/Application"
+import { Config, Effect, FileSystem } from "effect"
+
+export const edgeHosts = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const disabled = (yield* Config.String("ENVOYOS_DISABLED").pipe(Config.withDefault(""))).split(",")
+  const apps = fixtureApplications("envoyos.localhost").filter((app) => !disabled.includes(app.id))
+
+  const sites = apps.map(({ id, host, proxy }) => {
+    const route = proxy ?
+      `handle_path /api/* {
+    rewrite * /${id}{uri}
+    reverse_proxy server:8080
+  }` :
+      ""
+    return `${host} {
+  ${route}
+  import static ${id}
+}`
+  })
+
+  const path = ".envoyos/sites.caddy"
+  const contents = sites.join("\n") + "\n"
+  if (!(yield* fs.exists(path)) || (yield* fs.readFileString(path)) !== contents) {
+    yield* fs.makeDirectory(".envoyos", { recursive: true })
+    yield* fs.writeFileString(path, contents)
+  }
+
+  return apps.map((app) => app.host)
+})

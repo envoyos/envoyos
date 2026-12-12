@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f1e8">
+  <title>Beta</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <header>Beta <small>EnvoyOS post office</small></header>
+    <article>
+      <svg viewBox="0 0 82 58" width="82" height="58" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M1 20q10-6 20 0t20 0M1 29q10-6 20 0t20 0M1 38q10-6 20 0t20 0"/>
+        <g transform="rotate(-12 54 29)">
+          <circle cx="54" cy="29" r="26"/><circle cx="54" cy="29" r="22"/>
+          <path d="M41 20h26v18H41Zm0 0 13 11 13-11"/>
+        </g>
+      </svg>
+      <h1 tabindex="-1">Return mail</h1>
+      <form>
+        <label for="message">Write a note and the server will send it back.</label>
+        <input id="message" placeholder="Your message" maxlength="256" pattern=".*\S.*" required>
+        <button type="submit">Send note</button>
+      </form>
+      <section hidden>
+        <h2>Response body</h2>
+        <pre></pre>
+        <p>Client build <span></span></p>
+      </section>
+      <output aria-live="polite">Connecting…</output>
+    </article>
+    <footer>
+      <code></code>
+      <a href="/request/details">Request details</a>
+    </footer>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

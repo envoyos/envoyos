@@ -1,0 +1,112 @@
+import { makeClient } from "@envoyos/client/Client"
+import * as Effect from "effect/Effect"
+import * as FiberSet from "effect/FiberSet"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+
+export const connect = Effect.fn("Fixture.connect")(
+  function*(
+    id: string,
+    base: URL,
+    loadDetails: Effect.Effect<{ readonly revision: string }, unknown>
+  ) {
+    const client = yield* makeClient(base)
+    const run = yield* FiberSet.makeRuntime<never, void, never>()
+    const status = document.querySelector("output")!
+    const response = document.querySelector("pre")!
+    const form = document.querySelector("form")!
+    const message = document.querySelector("input")!
+    const submit = document.querySelector("button")!
+    const link = document.querySelector("a")!
+    const details = document.querySelector("section")!
+    const endpoint = document.querySelector("code")!
+    const heading = document.querySelector("h1")!
+    const title = heading.textContent
+
+    function reportError(reason: string) {
+      status.textContent = reason
+      status.dataset.state = "error"
+    }
+
+    function check(text?: string) {
+      submit.disabled = true
+      status.textContent = "Waiting for a reply…"
+      status.dataset.state = "pending"
+      response.textContent = ""
+      endpoint.textContent = `${text ? "POST" : "GET"} ${base.href}/example`
+
+      const request = Effect.gen(function*() {
+        if (text) return yield* client.echo({ payload: { message: text } })
+        return yield* client.example()
+      })
+
+      run(request.pipe(
+        Effect.match({
+          onFailure: () => reportError("Request failed. Check the API and try again."),
+          onSuccess: (result) => {
+            if (result.id !== id) return reportError("Unexpected application. Check the route.")
+            response.textContent = JSON.stringify(result, null, 2)
+            status.textContent = "message" in result ? result.message : `${result.name} connected`
+            status.dataset.state = "ready"
+          }
+        }),
+        Effect.ensuring(Effect.sync(() => {
+          submit.disabled = false
+        }))
+      ))
+    }
+
+    function renderRoute() {
+      const show = location.pathname === "/request/details"
+      form.hidden = show
+      details.hidden = !show
+      link.href = show ? "/" : "/request/details"
+      link.textContent = show ? "Back to " + document.title : "Request details"
+      heading.textContent = show ? "Request details" : title
+
+      if (show) {
+        const build = details.querySelector("span")!
+        run(loadDetails.pipe(Effect.match({
+          onSuccess: ({ revision }) => {
+            build.textContent = revision
+          },
+          onFailure: () => {
+            build.textContent = "Could not load this build. Refresh the page."
+          }
+        })))
+      }
+    }
+
+    yield* Effect.callback<void>((resume) => {
+      const listeners = new AbortController()
+
+      const signal = listeners.signal
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault()
+        if (!submit.disabled) check(message.value.trim())
+      }, { signal })
+
+      link.addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+        event.preventDefault()
+        history.pushState(null, "", link.href)
+
+        renderRoute()
+        heading.focus()
+      }, { signal })
+
+      window.addEventListener("popstate", renderRoute, { signal })
+      window.addEventListener("pagehide", (event) => {
+        // A page kept in the back/forward cache resumes with the same DOM and listeners.
+        if (!event.persisted) resume(Effect.void)
+      }, { signal })
+
+      renderRoute()
+      check()
+
+      return Effect.sync(() => listeners.abort())
+    })
+  },
+  Effect.scoped,
+  Effect.provide(FetchHttpClient.layer)
+)

@@ -1,28 +1,36 @@
-import { Console, Effect, Schema } from "effect"
+import { Config, ConfigProvider, Console, Effect, FileSystem, Path, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
-import { spawnSync } from "node:child_process"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHash, randomBytes } from "node:crypto"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
-import { parseEnv } from "node:util"
+
+import { buildFixtures } from "../fixtures/Build.ts"
+import { edgeHosts } from "./Edge.ts"
 
 const config = ".env.dev.local"
 
-const port = Schema.String.check(Schema.isPattern(/^[1-9][0-9]{3,4}$/))
-const secret = Schema.String.check(Schema.isPattern(/^[0-9a-f]{48}$/))
-const parseSettings = Schema.decodeUnknownOption(Schema.Struct({
-  ENVOYOS_PG_PORT: port,
-  ENVOYOS_S3_PORT: port,
-  ENVOYOS_VALKEY_PORT: port,
-  ENVOYOS_PG_PASSWORD: secret,
-  ENVOYOS_S3_SECRET: secret,
-  ENVOYOS_VALKEY_PASSWORD: secret
-}))
+const port = Schema.String.check(
+  Schema.isPattern(/^[1-9][0-9]{3,4}$/),
+  Schema.makeFilter((value) => Number(value) <= 65535)
+)
+const secret = Schema.Redacted(Schema.String.check(Schema.isPattern(/^[0-9a-f]{48}$/)))
+const services = Config.all({
+  ENVOYOS_PG_PORT: Config.schema(port, "ENVOYOS_PG_PORT"),
+  ENVOYOS_S3_PORT: Config.schema(port, "ENVOYOS_S3_PORT"),
+  ENVOYOS_VALKEY_PORT: Config.schema(port, "ENVOYOS_VALKEY_PORT"),
+  ENVOYOS_PG_PASSWORD: Config.schema(secret, "ENVOYOS_PG_PASSWORD"),
+  ENVOYOS_S3_SECRET: Config.schema(secret, "ENVOYOS_S3_SECRET"),
+  ENVOYOS_VALKEY_PASSWORD: Config.schema(secret, "ENVOYOS_VALKEY_PASSWORD")
+})
 
-const configure = () => {
-  const workspace = createHash("sha256").update(process.cwd()).digest("hex")
+const configure = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+
+  const workspace = createHash("sha256").update(path.resolve(".")).digest("hex")
   // Each worktree owns its Compose resources, even if two checkouts share a directory name.
   const project = "envoyos-" + workspace.slice(0, 12)
-  if (!existsSync(config)) {
+
+  if (!(yield* fs.exists(config))) {
     const base = 20000 + (parseInt(workspace.slice(0, 4), 16) % 30000)
     const contents = [
       `ENVOYOS_PG_PORT=${base}`,
@@ -32,49 +40,67 @@ const configure = () => {
       `ENVOYOS_S3_SECRET=${randomBytes(24).toString("hex")}`,
       `ENVOYOS_VALKEY_PASSWORD=${randomBytes(24).toString("hex")}`
     ]
-    writeFileSync(config, contents.join("\n") + "\n", { flag: "wx", mode: 0o600 })
+    yield* fs.writeFileString(config, contents.join("\n") + "\n", { flag: "wx", mode: 0o600 })
   }
-  const settings = parseSettings(parseEnv(readFileSync(config, "utf8")))
-  if (settings._tag === "None") throw new Error(`Invalid ports or credentials in ${config}. See docs/development.md.`)
-  return { project, settings: settings.value }
-}
 
-const compose = (action: "up" | "down", valkey: boolean) =>
-  Effect.try({
-    try: () => {
-      const { project, settings } = configure()
-      const args = [
-        "compose",
-        "-p",
-        project,
-        "-f",
-        "infrastructure/compose.dev.yaml",
-        "--env-file",
-        "/dev/null",
-        ...(action === "down" || valkey ? ["--profile", "valkey"] : []),
-        ...(action === "down" ? ["down"] : ["up", "--wait"])
-      ]
-      const result = spawnSync("docker", args, {
-        stdio: "inherit",
-        env: { ...process.env, ...settings }
-      })
-      if (result.error) throw result.error
-      if (result.status !== 0) {
-        throw new Error(`Docker Compose failed for ${project}. If a port is busy, change its value in ${config}.`)
-      }
-      return { project, settings }
-    },
-    catch: (reason) => reason instanceof Error ? reason.message : String(reason)
-  }).pipe(
-    Effect.flatMap(({ project, settings }) =>
-      Console.log(
-        action === "down"
-          ? `${project} stopped. Volumes preserved.`
-          : `${project} ready on 127.0.0.1. PostgreSQL ${settings.ENVOYOS_PG_PORT}, S3 ${settings.ENVOYOS_S3_PORT}` +
-            (valkey ? `, Valkey ${settings.ENVOYOS_VALKEY_PORT}` : "")
-      )
-    )
+  const provider = yield* ConfigProvider.fromDotEnv({ path: config })
+  const settings = yield* services.parse(provider).pipe(
+    Effect.mapError(() => `Invalid ports or credentials in ${config}. See docs/development.md.`)
   )
+
+  const https = yield* Config.String("ENVOYOS_HTTPS_PORT").pipe(
+    Config.withDefault(String(Number(settings.ENVOYOS_PG_PORT) + 3))
+  )
+  if (!Schema.is(port)(https)) return yield* Effect.fail("Invalid ENVOYOS_HTTPS_PORT")
+
+  const ports = [settings.ENVOYOS_PG_PORT, settings.ENVOYOS_S3_PORT, settings.ENVOYOS_VALKEY_PORT, https]
+  if (new Set(ports).size !== ports.length) return yield* Effect.fail("Development ports must be distinct.")
+
+  return { project, settings: { ...settings, ENVOYOS_HTTPS_PORT: https } }
+})
+
+const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey: boolean) {
+  const { project, settings } = yield* configure
+  const hosts = action === "up" ? yield* edgeHosts : []
+
+  const args = [
+    "compose",
+    "-p",
+    project,
+    "-f",
+    "infrastructure/compose.dev.yaml",
+    "-f",
+    "infrastructure/compose.edge.yaml",
+    "--env-file",
+    "/dev/null",
+    ...(action === "down" || valkey ? ["--profile", "valkey"] : []),
+    ...(action === "down" ? ["down"] : ["up", "--build", "--wait"])
+  ]
+
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const code = yield* spawner.exitCode(ChildProcess.make("docker", args, {
+    stdin: "inherit",
+    stdout: "inherit",
+    stderr: "inherit",
+    env: settings,
+    extendEnv: true
+  }))
+
+  if (code !== 0) {
+    return yield* Effect.fail(`Docker Compose failed for ${project}. If a port is busy, change its value in ${config}.`)
+  }
+
+  yield* Console.log(
+    action === "down"
+      ? `${project} stopped. Volumes preserved.`
+      : `${project} ready on 127.0.0.1. PostgreSQL ${settings.ENVOYOS_PG_PORT}, S3 ${settings.ENVOYOS_S3_PORT}` +
+        (valkey ? `, Valkey ${settings.ENVOYOS_VALKEY_PORT}` : "") +
+        "\n" +
+        [...hosts, "api.envoyos.localhost"].map((host) =>
+          "https://" + host + ":" + settings.ENVOYOS_HTTPS_PORT + (host.startsWith("api.") ? "/docs" : "")
+        ).join("\n")
+  )
+})
 
 const stop = Command.make("stop", {}, () => compose("down", false)).pipe(
   Command.withDescription("Stop this checkout's services and preserve volumes")
@@ -83,8 +109,8 @@ const stop = Command.make("stop", {}, () => compose("down", false)).pipe(
 export const dev = Command.make(
   "dev",
   { valkey: Flag.Boolean("valkey").pipe(Flag.withDefault(false)) },
-  ({ valkey }) => compose("up", valkey)
+  ({ valkey }) => buildFixtures.pipe(Effect.andThen(compose("up", valkey)))
 ).pipe(
-  Command.withDescription("Start PostgreSQL and SeaweedFS, optionally with Valkey"),
+  Command.withDescription("Build the applications and start local HTTPS, API and storage"),
   Command.withSubcommands([stop])
 )

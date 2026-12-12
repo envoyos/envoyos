@@ -3,6 +3,7 @@ WORKDIR /workspace
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY scripts/package.json scripts/
 COPY apps/server/package.json apps/server/
+COPY apps/e2e/package.json apps/e2e/
 COPY packages/protocol/package.json packages/protocol/
 COPY packages/api/package.json packages/api/
 COPY packages/client/package.json packages/client/

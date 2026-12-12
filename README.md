@@ -1,6 +1,6 @@
 # EnvoyOS
 
-Private application platform targeting 0.0.1. The workspace currently builds repository tooling.
+Private application platform targeting 0.0.1. One Effect server serves typed APIs for independent browser applications.
 
 ## Install
 
@@ -16,14 +16,14 @@ See the [toolchain](architecture/toolchain.md) for dependency decisions. Applica
 
 Run `pnpm check` for formatting, lint, Effect type diagnostics, workspace imports and tests. Run `pnpm build` to emit JavaScript and declarations. Use `pnpm format` to rewrite changed files and `pnpm test:watch` for focused work. Run `pnpm run prepare` to reinstall local Git hooks and the compiler patch if install scripts were disabled.
 
-Use `node scripts/bin.ts --help` from the repository root. The compiled equivalent is `node scripts/dist/bin.js --help`. The import check parses TypeScript with Oxc. Use explicit relative imports with extensions and workspace packages with source entries under `src/`. It checks static imports, re-exports and literal dynamic imports. Computed imports and custom resolution aliases are outside that check.
+Use `node --conditions=envoyos-source scripts/bin.ts --help` from the repository root. The compiled equivalent is `node scripts/dist/bin.js --help`. The import check parses TypeScript with Oxc. Use explicit relative imports with extensions and workspace packages with source entries under `src/`. It checks static imports, re-exports and literal dynamic imports. Computed imports and custom resolution aliases are outside that check.
 
 See [CI](docs/ci.md) for workflow coverage, cache ownership and timing reports.
 
 ## Start local services
 
-With Docker Compose available, run `pnpm dev` for PostgreSQL and S3 storage, or `pnpm dev --valkey` to include the cache. Run `pnpm dev:stop` to stop the checkout and keep its volumes. See [local development](docs/development.md) for connection settings and port conflicts.
+With Docker Compose available, run `pnpm dev` for two HTTPS sites, Scalar, PostgreSQL and S3 storage, or `pnpm dev --valkey` to include the cache. Run `pnpm dev:stop` to stop the checkout and keep its volumes. See [local development](docs/development.md) for connection settings and port conflicts.
 
 ## Rehearse a Linux host
 
-Follow [host preparation](docs/operations/host.md) on an isolated Linux machine. The host configuration runs PostgreSQL on a private network. The application runtime and public routes arrive in Phase 02.
+Follow [host preparation](docs/operations/host.md) on an isolated Linux machine. The host configuration runs PostgreSQL on a private network. See the [release rehearsal](docs/operations/release.md) for the private runtime and static rollback.

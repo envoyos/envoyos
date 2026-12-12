@@ -1,0 +1,5 @@
+# The tunnel and Caddy share a private network. Keep the original Host.
+ingress:
+  - hostname: api.envoyos.xyz
+    service: http://edge:8080
+  - service: http_status:404

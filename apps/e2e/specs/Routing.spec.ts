@@ -1,0 +1,40 @@
+import { expect, test } from "@playwright/test"
+
+import { origins } from "../fixtures/Origins.ts"
+
+for (
+  const { app, url } of [
+    { app: "alpha", url: origins.api + "/alpha/example" },
+    { app: "beta", url: origins.beta + "/api/example" }
+  ] as const
+) {
+  test(app + " sends a typed request and reopens a deep link", async ({ page }) => {
+    const first = page.waitForResponse(url)
+    await page.goto(origins[app])
+    expect(await (await first).json()).toMatchObject({ id: app })
+    await expect(page.locator("output")).toHaveAttribute("data-state", "ready")
+
+    await page.getByRole("textbox").fill("Round trip")
+    await page.getByRole("button").click()
+    await expect(page.locator("output")).toHaveText("Round trip")
+
+    await page.getByRole("link", { name: "Request details" }).click()
+    await expect(page.locator("section span")).not.toBeEmpty()
+
+    await page.reload()
+    await expect(page.locator("section pre")).toContainText("\"id\": \"" + app + "\"")
+  })
+}
+
+test("the static host has no API proxy or fallback for missing assets", async ({ request }) => {
+  expect((await request.get(origins.alpha + "/api/example")).status()).toBe(404)
+  expect((await request.get(origins.alpha + "/assets/absent.js")).status()).toBe(404)
+})
+
+test("Scalar renders the central contract", async ({ page }) => {
+  await page.goto(origins.api + "/docs")
+  await expect(page.getByRole("heading", { name: "EnvoyOS API" })).toBeVisible()
+
+  await page.getByRole("link", { name: "alpha", exact: true }).click()
+  await expect(page.locator("body")).toContainText("/alpha/example")
+})

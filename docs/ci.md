@@ -1,12 +1,12 @@
 # Check a change
 
-Run `pnpm install --frozen-lockfile`, then `pnpm check` and `pnpm build`. Pull requests, merge groups and pushes to main run the same commands on Ubuntu. A new commit cancels the older run for that pull request. After the build, CI validates the provisioning script and both Compose files and runs the compiled CLI. A failed step fails the job.
+Run `pnpm install --frozen-lockfile`, then `pnpm check` and `pnpm build`. Pull requests, merge groups and pushes to main run the same commands on Ubuntu. A new commit cancels the older run for that pull request. After the build, CI validates the provisioning script and the Compose definitions and runs the compiled CLI. A parallel Chromium job starts the local Compose stack and checks direct and proxied traffic, deep links, missing assets and Scalar.
 
 Only pushes to main can save the pnpm store. Every run can restore it. The key covers the runner OS and architecture, Node, pnpm, workspace manifests, lockfile, pnpm settings and patches. CI regenerates every build and test result from the checked out source.
 
 ## Measure the baseline
 
-Run `node scripts/bin.ts ci-timings` with GitHub CLI authenticated against this repository. Set `GH_REPO=owner/name` to override the remote. The CI performance workflow runs this command each Monday at 04:27 UTC. You can also dispatch it manually.
+Run `node --conditions=envoyos-source scripts/bin.ts ci-timings` with GitHub CLI authenticated against this repository. Set `GH_REPO=owner/name` to override the remote. The CI performance workflow runs this command each Monday at 04:27 UTC. You can also dispatch it manually.
 
 The command reads up to 150 successful main pushes. Inspect the revision range, runner labels, store cache state and elapsed seconds. The wall time covers workflow start through completion. Job wait starts at job creation. Setup includes checkout and dependency installation. Work excludes post-job cleanup. The last job to finish identifies where to investigate first.
 

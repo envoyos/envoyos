@@ -1,0 +1,9 @@
+{
+  admin off
+  auto_https off
+}
+
+http://api.envoyos.xyz:8080 {
+  encode gzip
+  reverse_proxy server:8080
+}

@@ -1,0 +1,36 @@
+services:
+  server:
+    build:
+      context: ..
+      dockerfile: infrastructure/server.Dockerfile
+    environment:
+      ENVOYOS_FIXTURES: "true"
+      ENVOYOS_HTTPS_PORT: ${ENVOYOS_HTTPS_PORT:?missing HTTPS port}
+      ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}
+      ENVOYOS_REVISION: ${ENVOYOS_REVISION:-development}
+    healthcheck:
+      test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+    networks: [api]
+  edge:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    depends_on:
+      server:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ENVOYOS_HTTPS_PORT:?missing HTTPS port}:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../.envoyos:/etc/envoyos:ro
+      - ../fixtures/apps/alpha/dist:/srv/current/alpha:ro
+      - ../fixtures/apps/beta/dist:/srv/current/beta:ro
+      - certificates:/data
+    environment:
+      ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}
+    networks: [api]
+networks:
+  api: {}
+volumes:
+  certificates:

@@ -18,7 +18,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: node scripts/bin.ts ci-timings
+      - run: node --conditions=envoyos-source scripts/bin.ts ci-timings
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}

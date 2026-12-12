@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111416">
+  <title>Alpha</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <svg width="30" height="27" viewBox="0 0 30 27" fill="currentColor" aria-hidden="true">
+      <path d="M0 25 12 2h6L6 25Zm10 0 10-19 3 6-7 13Zm10 0 5-9 5 9Z"/>
+    </svg>
+    Alpha
+    <small>EnvoyOS</small>
+  </header>
+  <main>
+    <div class="label">Direct API</div>
+    <h1 tabindex="-1">Request monitor</h1>
+    <article>
+      <code></code>
+      <form>
+        <label for="message">Message</label>
+        <div class="row">
+          <input id="message" value="Hello from Alpha" maxlength="256" pattern=".*\S.*" required>
+          <button type="submit">Send request</button>
+        </div>
+      </form>
+      <section hidden>
+        <h2>Response body</h2>
+        <pre></pre>
+        <p>Client build <span></span></p>
+      </section>
+      <output aria-live="polite">Connecting…</output>
+    </article>
+    <a href="/request/details">Request details</a>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

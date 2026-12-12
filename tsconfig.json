@@ -21,6 +21,9 @@
     },
     {
       "path": "./tsconfig.tests.json"
+    },
+    {
+      "path": "./apps/e2e"
     }
   ]
 }

@@ -30,5 +30,18 @@ jobs:
         run: |
           sh -n infrastructure/host/provision.sh
           docker compose -f infrastructure/compose.yaml config --quiet
+          docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --no-interpolate --quiet
           docker compose -f infrastructure/compose.dev.yaml config --no-interpolate --quiet
           node scripts/dist/bin.js --version
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
+      - run: echo '127.0.0.1 alpha.envoyos.localhost beta.envoyos.localhost api.envoyos.localhost' | sudo tee -a /etc/hosts
+      - run: pnpm dev
+      - run: pnpm test:browser

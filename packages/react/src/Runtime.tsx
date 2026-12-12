@@ -3,13 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { RegistryContext, useAtomValue } from "@effect/atom-react"
+import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react"
 import { makeClient } from "@envoyos/client/Client"
 import { subscribe, type Subscription } from "@envoyos/client/Live"
-import { Effect, Fiber, Stream } from "effect"
-import { FetchHttpClient } from "effect/http"
+import { Effect, Stream } from "effect"
+import { FetchHttpClient, type HttpClient } from "effect/http"
 import { Atom, AtomRegistry } from "effect/reactivity"
-import { createContext, type ReactNode, use, useEffect, useEffectEvent, useSyncExternalStore } from "react"
+import { createContext, type ReactNode, use, useMemo, useState, useSyncExternalStore } from "react"
+import { useEventCallback } from "usehooks-ts"
 
 /**
  * Resolve the current app cookie through the typed HTTP contract.
@@ -53,16 +54,20 @@ export function createRuntime(scope: { principal: string; app: string; grantRevi
 
   const grant = { app: scope.app, principal: scope.principal, revoke }
 
-  function query<A, E>(resource: string, read: (input: string) => Effect.Effect<A, E>) {
+  function request<Input, A, E>(operation: (input: Input) => Effect.Effect<A, E, HttpClient.HttpClient>, input: Input) {
+    return Effect.suspend(() =>
+      active ? operation(input).pipe(Effect.provide(FetchHttpClient.layer)) : Effect.interrupt
+    )
+  }
+
+  function query<A, E>(resource: string, read: (input: string) => Effect.Effect<A, E, HttpClient.HttpClient>) {
     const family = Atom.family((input: string) => {
       let lastRevision = -1
-      const atom = Atom.make(Effect.suspend(() => {
-        if (!active) return Effect.interrupt
-
-        return read(input)
-      }))
+      const atom = Atom.make(request(read, input))
 
       return {
+        registry,
+        app: scope.app,
         atom,
         resource,
         preload: Effect.suspend(() => active ? AtomRegistry.getResult(registry, atom) : Effect.interrupt),
@@ -76,6 +81,12 @@ export function createRuntime(scope: { principal: string; app: string; grantRevi
     })
 
     return family
+  }
+
+  function mutation<Input, A, E>(write: (input: Input) => Effect.Effect<A, E, HttpClient.HttpClient>) {
+    const atom = Atom.fn<Input>()((input) => request(write, input)).pipe(Atom.setIdleTTL(0))
+
+    return { registry, atom }
   }
 
   function Boundary({ children, denied = null }: { children: ReactNode; denied?: ReactNode }) {
@@ -93,11 +104,11 @@ export function createRuntime(scope: { principal: string; app: string; grantRevi
     )
   }
 
-  return { registry, Boundary, query, revoke, scope }
+  return { registry, Boundary, query, mutation, revoke, scope }
 }
 
 /**
- * Subscribe inside the router boundary. A revoked stream clears the grant. If a
+ * Return the connection status and subscribe inside the router boundary. A revoked stream clears the grant. If a
  * reconnect closes without a final event, confirm access through the session endpoint.
  * Network failure alone must not discard drafts.
  * @stability unstable
@@ -110,17 +121,22 @@ export function useLive(
 ) {
   const current = use(GrantContext)
   const grant = current?.app === options.app ? current : null
-  const notify = useEffectEvent((event: Stream.Success<ReturnType<typeof subscribe>>) => receive?.(event))
-  const status = useEffectEvent((value: Parameters<NonNullable<Subscription["onStatus"]>>[0]) =>
+
+  const notify = useEventCallback((event: Stream.Success<ReturnType<typeof subscribe>>) => receive?.(event))
+
+  const [connection, setConnection] = useState<Parameters<NonNullable<Subscription["onStatus"]>>[0]>("connecting")
+  const status = useEventCallback((value: typeof connection) => {
+    setConnection(value)
     options.onStatus?.(value)
-  )
+  })
+
   const { app, resource, id } = options
   const baseUrl = String(options.baseUrl)
 
-  useEffect(() => {
-    let revoked = false
+  const watch = useMemo(() =>
+    Atom.make(Effect.gen(function*() {
+      let revoked = false
 
-    const watch = Effect.gen(function*() {
       yield* subscribe({ app, baseUrl, ...(resource ? { resource } : {}), ...(id ? { id } : {}), onStatus: status })
         .pipe(
           Stream.runForEach((event) => Effect.sync(() => {
@@ -144,14 +160,11 @@ export function useLive(
           if (actor.id !== grant.principal) grant.revoke()
         }
       }))
-    })
+    })).pipe(Atom.setIdleTTL(0)), [app, baseUrl, resource, id, grant, notify, status])
 
-    const fiber = Effect.runFork(watch)
+  useAtomMount(watch)
 
-    return () => {
-      Effect.runFork(Fiber.interrupt(fiber))
-    }
-  }, [app, baseUrl, resource, id, grant])
+  return connection
 }
 
 /**

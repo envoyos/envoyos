@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useNow } from "@envoyos/react/Browser"
 import {
   ArrowUpRight,
   BookOpen,
@@ -16,20 +17,14 @@ import {
 import { Launcher } from "@envoyos/ui/Launcher"
 import { ThemeSwitch } from "@envoyos/ui/theme"
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef } from "react"
 
 import "./home.css"
 
 const Lockup = lazy(() => import("@envoyos/ui/logo").then(({ Lockup }) => ({ default: Lockup })))
 
 function Today() {
-  const [now, setNow] = useState(() => new Date())
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30000)
-
-    return () => clearInterval(timer)
-  }, [])
+  const now = useNow(30000)
 
   return (
     <time dateTime={now.toISOString()}>

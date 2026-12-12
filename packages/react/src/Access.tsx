@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { useState } from "react"
+import { useLocalStorage } from "usehooks-ts"
 
 /**
  * Show these fields before sending confirmation to the server.
@@ -42,11 +43,11 @@ export function useChoice(options: ReadonlyArray<Choice>) {
  * @since 0.0.1
  */
 export function usePreference(key: string, fallback: string) {
-  const slot = "envoyos.preference." + key
-  const [value, set] = useState(() => localStorage.getItem(slot) ?? fallback)
+  const [value, set] = useLocalStorage("envoyos.preference." + key, fallback, {
+    serializer: (text) => text,
+    deserializer: (text) => text,
+    initializeWithValue: false
+  })
 
-  return [value, (next: string) => {
-    localStorage.setItem(slot, next)
-    set(next)
-  }] as const
+  return [value, set] as const
 }

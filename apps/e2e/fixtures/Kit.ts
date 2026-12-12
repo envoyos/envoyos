@@ -16,6 +16,9 @@ export async function kitJourney(page: Page) {
     })
     await screen.goto(origins[app] + "/?kit")
 
+    await screen.getByRole("button", { name: "Check API" }).click()
+    await expect(screen.getByText("Connected to " + app)).toBeVisible()
+
     const accounts = screen.getByLabel("Account")
     await accounts.focus()
     await accounts.press("p")

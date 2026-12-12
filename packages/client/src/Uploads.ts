@@ -10,6 +10,7 @@ import { signedLink, uploadAttempt } from "@envoyos/api/Transfers"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import * as Effect from "effect/Effect"
+import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http"
 import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
 
@@ -72,44 +73,47 @@ export interface Destination {
 const completed = Schema.Struct({ id: Schema.String })
 const aborted = Schema.Struct({ ok: Schema.Literal(true) })
 
-const request = Effect.fnUntraced(function*(url: string, init: RequestInit) {
-  const response = yield* Effect.tryPromise({
-    try: (signal) => fetch(url, { ...init, signal, redirect: "error", referrerPolicy: "no-referrer" }),
-    catch: () => new UploadError({ reason: "network" })
-  })
+const request = Effect.fnUntraced(
+  function*(message: HttpClientRequest.HttpClientRequest, credentials: "omit" | "include") {
+    // Signed part URLs must never enter tracing or receive application credentials.
+    const response = yield* HttpClient.execute(message).pipe(
+      Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+      Effect.provideService(FetchHttpClient.RequestInit, {
+        credentials,
+        referrerPolicy: "no-referrer",
+        redirect: "error"
+      }),
+      Effect.provide(FetchHttpClient.layer),
+      Effect.mapError(() => new UploadError({ reason: "network" }))
+    )
 
-  if (response.status === 429) {
-    const seconds = Number(response.headers.get("retry-after"))
-    if (seconds > 0 && seconds <= 60) yield* Effect.sleep(seconds * 1000)
+    if (response.status === 429) {
+      const seconds = Number(response.headers["retry-after"])
+
+      if (seconds > 0 && seconds <= 60) yield* Effect.sleep(seconds * 1000)
+    }
+
+    if (response.status < 200 || response.status >= 300) {
+      return yield* new UploadError({ reason: "response", status: response.status })
+    }
+
+    return response
   }
-
-  if (!response.ok) {
-    return yield* new UploadError({ reason: "response", status: response.status })
-  }
-
-  return response
-})
+)
 
 const command = <A>(options: UploadOptions, schema: Schema.Codec<A>, path: string, body?: unknown) => {
   const auth = options.authorization
-  const headers = new Headers()
-  if ("csrf" in auth) headers.set("X-EnvoyOS-CSRF", auth.csrf)
-  else headers.set("X-EnvoyOS-Share", auth.share)
+  const url = options.base + "/uploads" + path
+  const message = body === undefined
+    ? HttpClientRequest.get(url)
+    : HttpClientRequest.post(url).pipe(HttpClientRequest.bodyJsonUnsafe(body))
+  const authorized = "csrf" in auth
+    ? HttpClientRequest.setHeader(message, "X-EnvoyOS-CSRF", auth.csrf)
+    : HttpClientRequest.setHeader(message, "X-EnvoyOS-Share", auth.share)
 
-  const init: RequestInit = { credentials: "include", headers }
-  if (body !== undefined) {
-    headers.set("Content-Type", "application/json")
-    init.method = "POST"
-    init.body = JSON.stringify(body)
-  }
-
-  return request(options.base + "/uploads" + path, init).pipe(
-    Effect.flatMap((response) =>
-      Effect.tryPromise({
-        try: () => response.json(),
-        catch: () => new UploadError({ reason: "network" })
-      })
-    ),
+  return request(authorized, "include").pipe(
+    Effect.flatMap((response) => response.json),
+    Effect.catchTag("HttpClientError", () => Effect.fail(new UploadError({ reason: "network" }))),
     Effect.flatMap(Schema.decodeUnknownEffect(schema)),
     Effect.catchTag("SchemaError", () => Effect.fail(new UploadError({ reason: "response" }))),
     Effect.timeout(path.endsWith("/complete") ? "1 hour" : "2 minutes"),
@@ -209,7 +213,7 @@ export const upload = Effect.fnUntraced(function*(file: File, options: UploadOpt
   const send = Effect.fnUntraced(function*(number: number) {
     const body = file.slice((number - 1) * partSize, number * partSize)
     const { url } = yield* command(options, signedLink, path + "/sign", { number })
-    yield* request(url, { method: "PUT", credentials: "omit", body }).pipe(
+    yield* request(HttpClientRequest.put(url, { body: HttpBody.raw(body) }), "omit").pipe(
       Effect.timeout("5 minutes"),
       Effect.catchTag("TimeoutError", () => Effect.fail(new UploadError({ reason: "network" })))
     )

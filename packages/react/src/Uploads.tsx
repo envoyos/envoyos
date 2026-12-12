@@ -3,9 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { abortUpload, upload, type UploadOptions, type UploadProgress } from "@envoyos/client/Uploads"
-import { Effect, Fiber } from "effect"
-import { useEffect, useRef, useState } from "react"
+import { Effect, Semaphore } from "effect"
+import { Atom } from "effect/reactivity"
+import { useMemo } from "react"
 
 type Transfer = {
   phase: UploadProgress["phase"] | "selecting" | "paused" | "canceled" | "failed"
@@ -16,6 +18,60 @@ type Transfer = {
 
 const initial: Transfer = { phase: "selecting", transferred: 0, verified: 0 }
 
+function transferSlot() {
+  const progress = Atom.make<Transfer>(initial)
+  const lock = Semaphore.makeUnsafe(1)
+  let file: File | null = null
+
+  const command = Atom.fn<{ action: "start" | "pause" | "cancel"; options: UploadOptions }>()(
+    ({ action, options }, context) =>
+      Effect.gen(function*() {
+        const update = (value: Transfer) => context.set(progress, value)
+        const failed = () => update({ ...context.registry.get(progress), phase: "failed" })
+
+        if (action === "pause") {
+          update({ ...context.registry.get(progress), phase: "paused" })
+          return
+        }
+
+        if (action === "cancel") {
+          return yield* abortUpload(options).pipe(Effect.match({
+            onFailure: failed,
+            onSuccess: () => {
+              file = null
+              update({ ...initial, phase: "canceled" })
+            }
+          }))
+        }
+
+        if (!file) return
+
+        yield* upload(file, {
+          ...options,
+          onProgress: (value) => {
+            update(value)
+            options.onProgress?.(value)
+          }
+        }).pipe(Effect.match({
+          onFailure: failed,
+          onSuccess: ({ id }) => {
+            file = null
+            update({ ...context.registry.get(progress), phase: "complete", id })
+          }
+        }))
+      }).pipe(lock.withPermits(1))
+  ).pipe(Atom.setIdleTTL(0))
+
+  return {
+    progress,
+    command,
+    hasFile: () => file !== null,
+    select(selected: File) {
+      file = selected
+    }
+  }
+}
+
 /**
  * Mount once per slot. Resume reuses the original file and storage checkpoint.
  * @stability unstable
@@ -23,78 +79,24 @@ const initial: Transfer = { phase: "selecting", transferred: 0, verified: 0 }
  * @since 0.0.1
  */
 export function useUpload(options: UploadOptions) {
-  const [progress, set] = useState<Transfer>(initial)
-  const file = useRef<File | null>(null)
-  const task = useRef<Fiber.Fiber<void> | null>(null)
-  const generation = useRef(0)
+  const transfer = useMemo(transferSlot, [options.base, options.slot])
+  const progress = useAtomValue(transfer.progress)
+  const submit = useAtomSet(transfer.command)
 
-  function replace(effect: Effect.Effect<void>) {
-    const previous = task.current
+  function start(selected?: File) {
+    if (selected) transfer.select(selected)
+    if (!transfer.hasFile()) return
 
-    task.current = Effect.runFork(previous ? Fiber.interrupt(previous).pipe(Effect.andThen(effect)) : effect)
+    submit({ action: "start", options })
   }
-
-  function start(selected = file.current) {
-    if (!selected) return
-
-    file.current = selected
-    const current = ++generation.current
-
-    replace(
-      upload(selected, {
-        ...options,
-        onProgress: (value) => {
-          if (current !== generation.current) return
-
-          set(value)
-          options.onProgress?.(value)
-        }
-      }).pipe(Effect.match({
-        onFailure: () => {
-          if (current === generation.current) set((value) => ({ ...value, phase: "failed" }))
-        },
-        onSuccess: ({ id }) => {
-          if (current !== generation.current) return
-
-          file.current = null
-          set((value) => ({ ...value, phase: "complete", id }))
-        }
-      }))
-    )
-  }
-
-  useEffect(() => () => {
-    generation.current++
-    if (task.current) Effect.runFork(Fiber.interrupt(task.current))
-  }, [])
 
   return {
     progress,
     start,
     retry: () => start(),
     pause() {
-      if (!file.current) return
-
-      generation.current++
-      replace(Effect.void)
-      set((value) => ({ ...value, phase: "paused" }))
+      if (transfer.hasFile()) submit({ action: "pause", options })
     },
-    cancel() {
-      const current = ++generation.current
-
-      replace(
-        abortUpload(options).pipe(Effect.match({
-          onFailure: () => {
-            if (current === generation.current) set((value) => ({ ...value, phase: "failed" }))
-          },
-          onSuccess: () => {
-            if (current !== generation.current) return
-
-            file.current = null
-            set({ ...initial, phase: "canceled" })
-          }
-        }))
-      )
-    }
+    cancel: () => submit({ action: "cancel", options })
   }
 }

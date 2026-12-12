@@ -1,0 +1,95 @@
+/**
+ * Grant-bound subscriptions and rendering for Effect HTTP operations.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react"
+import type { Subscription } from "@envoyos/client/Live"
+import type { Cause } from "effect"
+import type { AsyncResult, Atom, AtomRegistry } from "effect/reactivity"
+import { type ReactNode, use } from "react"
+
+import { useLive } from "./Runtime.tsx"
+
+interface Bound<T> {
+  readonly atom: T
+  readonly registry: AtomRegistry.AtomRegistry
+}
+
+interface Query<A, E> extends Bound<Atom.Atom<AsyncResult.AsyncResult<A, E>>> {
+  readonly app: string
+  readonly resource: string
+  readonly invalidate: (revision?: number) => void
+}
+
+function useBoundAtom<T>(operation: Bound<T>) {
+  if (use(RegistryContext) !== operation.registry) {
+    throw new Error("Mount the operation inside its own runtime.Boundary")
+  }
+
+  return operation.atom
+}
+
+/**
+ * Subscribe to the same read a route loader preloaded. Refresh preserves the previous result.
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
+export function useQuery<A, E>(query: Query<A, E>) {
+  const result = useAtomValue(useBoundAtom(query))
+
+  return { result, refresh: () => query.invalidate() }
+}
+
+/**
+ * Refresh a query on resource changes and reconnects. Only a single record
+ * has an ordered revision history. Collection hints always trigger a read.
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
+export function useLiveQuery<A, E>(query: Query<A, E>, options: Omit<Subscription, "app" | "resource">) {
+  const read = useQuery(query)
+  const connection = useLive({ ...options, app: query.app, resource: query.resource }, (event) => {
+    if ("revoked" in event) return
+
+    query.invalidate(options.id && "revision" in event ? event.revision : undefined)
+  })
+
+  return { ...read, connection }
+}
+
+/**
+ * Submit a typed command. A new submission interrupts the previous one.
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
+export function useMutation<Input, A, E>(command: Bound<Atom.AtomResultFn<Input, A, E>>) {
+  const [result, submit] = useAtom(useBoundAtom(command))
+
+  return { result, submit: (input: Input) => submit(() => input) }
+}
+
+/**
+ * Render the latest value during refresh and keep typed failure causes available.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function QueryResult<A, E>({ result, pending, failure, children }: {
+  readonly result: AsyncResult.AsyncResult<A, E>
+  readonly pending: ReactNode
+  readonly failure: (cause: Cause.Cause<E>) => ReactNode
+  readonly children: (value: A, refreshing: boolean) => ReactNode
+}) {
+  switch (result._tag) {
+    case "Initial":
+      return pending
+    case "Failure":
+      return failure(result.cause)
+    case "Success":
+      return children(result.value, result.waiting)
+  }
+}

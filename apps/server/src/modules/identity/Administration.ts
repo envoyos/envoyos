@@ -1,3 +1,10 @@
+/**
+ * Owner controls for sessions, credentials and publication grants.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { uuid as identifier } from "@envoyos/api/Contract"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
@@ -10,10 +17,16 @@ import { HttpServerResponse as Response } from "effect/http"
 
 import { cookie } from "./BrowserSession.ts"
 
-const target = Schema.Struct({ id: Schema.String.check(Schema.isUUID()) })
+const target = Schema.Struct({ id: identifier })
 const credential = Schema.Struct({ id: Schema.NonEmptyString })
 
-/** @stability unstable */
+/**
+ * Runs an administrative operation after checking the current owner session.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const administration = Effect.fnUntraced(
   function*(call: Call, session: string | undefined, op: string, input: unknown) {
     const { actor, tx } = call

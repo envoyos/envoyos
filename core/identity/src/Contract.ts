@@ -1,4 +1,6 @@
 /**
+ * Principal and request context shared by authorization checks.
+ *
  * @stability unstable
  * @since 0.0.1
  */

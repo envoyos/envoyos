@@ -1,18 +1,37 @@
 /// <reference lib="dom" />
 
+/**
+ * Resumable browser uploads with local checkpoints.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { signedLink as signed, uploadAttempt as attempt } from "@envoyos/api/Transfers"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import * as Effect from "effect/Effect"
 import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
 
-/** @stability unstable */
+/**
+ * Transfer failure with an optional response status and a safe reason.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
 export class UploadError extends Schema.TaggedError<UploadError>()("UploadError", {
   reason: Schema.Literals(["network", "response", "file", "mismatch", "storage", "expired"]),
   status: Schema.optional(Schema.Number)
 }) {}
 
-/** @stability unstable */
+/**
+ * Byte counts distinguish transferred bytes from verified bytes.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export interface UploadProgress {
   readonly phase: "hashing" | "uploading" | "verifying" | "complete"
   readonly transferred: number
@@ -20,7 +39,13 @@ export interface UploadProgress {
   readonly expiresAt?: number
 }
 
-/** @stability unstable */
+/**
+ * Authorization, checkpoint slot and concurrency for one transfer.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export interface UploadOptions {
   readonly base: string
   readonly authorization: { readonly csrf: string } | { readonly share: string }
@@ -29,7 +54,13 @@ export interface UploadOptions {
   readonly onProgress?: (progress: UploadProgress) => void
 }
 
-/** @stability unstable */
+/**
+ * Version, derivative and collection links for the new object.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export interface Destination {
   readonly previousId?: string
   readonly sourceId?: string
@@ -38,17 +69,6 @@ export interface Destination {
   readonly temporary?: boolean
 }
 
-const attempt = Schema.Struct({
-  id: Schema.String,
-  objectId: Schema.String,
-  bytes: Schema.Number,
-  partSize: Schema.Int.check(Schema.isGreaterThan(0)),
-  sha256: Schema.String,
-  expiresAt: Schema.Number,
-  received: Schema.Array(Schema.Int),
-  state: Schema.String
-})
-const signed = Schema.Struct({ url: Schema.String })
 const completed = Schema.Struct({ id: Schema.String })
 const aborted = Schema.Struct({ ok: Schema.Literal(true) })
 
@@ -132,9 +152,11 @@ const forget = (options: UploadOptions, id: string) =>
   })
 
 /**
- * Give each pending upload its own slot scoped to the caller and destination.
- * Interrupt the fiber to pause. Run again with the same file and slot to resume.
+ * Uploads and verifies a file. Use a separate slot for each transfer. Interrupt the fiber to pause and reuse the same file and slot to resume.
+ *
  * @stability unstable
+ * @category operations
+ * @since 0.0.1
  */
 export const upload = Effect.fnUntraced(function*(file: File, options: UploadOptions, destination: Destination = {}) {
   options.onProgress?.({ phase: "hashing", transferred: 0, verified: 0 })
@@ -209,7 +231,13 @@ export const upload = Effect.fnUntraced(function*(file: File, options: UploadOpt
   return result
 })
 
-/** Interrupt the current transfer before aborting its reservation. @stability unstable */
+/**
+ * Aborts the saved reservation and clears its slot. Interrupt the transfer first.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const abortUpload = Effect.fnUntraced(function*(options: UploadOptions) {
   const id = yield* checkpoint(options, (key) => localStorage.getItem(key))
   if (!id) return

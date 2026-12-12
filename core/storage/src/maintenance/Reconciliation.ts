@@ -1,4 +1,6 @@
 /**
+ * Comparison of live file references with physical objects before cleanup.
+ *
  * @stability unstable
  * @since 0.0.1
  */

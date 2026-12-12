@@ -1,4 +1,6 @@
 /**
+ * Publication of verified uploads and owner-scoped content reuse.
+ *
  * @stability unstable
  * @since 0.0.1
  */

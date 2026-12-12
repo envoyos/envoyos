@@ -1,4 +1,6 @@
 /**
+ * Resumable transfer operations for authorized callers.
+ *
  * @stability unstable
  * @since 0.0.1
  */

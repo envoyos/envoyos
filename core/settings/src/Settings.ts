@@ -1,4 +1,6 @@
 /**
+ * Preference resolution, optimistic writes and feature flag evaluation.
+ *
  * @stability unstable
  * @since 0.0.1
  */

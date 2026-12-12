@@ -1,4 +1,6 @@
 /**
+ * Persistent owner enrollment, passkeys and recovery state.
+ *
  * @stability unstable
  * @since 0.0.1
  */

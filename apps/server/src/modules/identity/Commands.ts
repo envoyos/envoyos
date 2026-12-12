@@ -1,3 +1,9 @@
+/**
+ * Identity command routing and host restrictions.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { identity } from "@envoyos/api/Api"
 import { Database } from "@envoyos/database/Database"
 import { access, suspendAccess } from "@envoyos/identity/access/index"
@@ -33,7 +39,13 @@ const admin = new Set([
 ])
 const reject = Response.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })
 
-/** @stability unstable */
+/**
+ * Applies sensitive operation limits before processing authenticated commands.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
 export const commands = (config: ServerConfig) =>
   HttpApiBuilder.group(
     HttpApi.make("envoyos").add(identity),

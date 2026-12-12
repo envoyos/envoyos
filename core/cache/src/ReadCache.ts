@@ -1,4 +1,6 @@
 /**
+ * Bounded, revision-aware read caching with shared in-flight loads.
+ *
  * @stability unstable
  * @since 0.0.1
  */

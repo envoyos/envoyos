@@ -1,4 +1,6 @@
 /**
+ * Encryption and rotation of owner-controlled service credentials.
+ *
  * @stability unstable
  * @since 0.0.1
  */

@@ -1,4 +1,6 @@
 /**
+ * Scoped application database pool and Drizzle transactions.
+ *
  * @stability unstable
  * @since 0.0.1
  */

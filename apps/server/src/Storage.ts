@@ -1,3 +1,9 @@
+/**
+ * Storage maintenance command entry point.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { storage } from "@envoyos/storage/maintenance/Command"
 import { ConfigProvider, Effect } from "effect"

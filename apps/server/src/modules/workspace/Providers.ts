@@ -1,3 +1,10 @@
+/**
+ * Search providers for fixtures, sandbox items and stored files.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { uuid as identifier } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { demoItems, guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
@@ -9,7 +16,7 @@ import { Clock, Effect, Schema } from "effect"
 import { alphaItems, betaItems } from "../fixtures/Schema.ts"
 import { publicFiles } from "./PublicFiles.ts"
 
-const uuid = Schema.is(Schema.String.check(Schema.isUUID()))
+const uuid = Schema.is(identifier)
 const note = (row: { id: string; message: string; owner: string }): RecordInput => ({
   id: row.id,
   owner: row.owner,
@@ -84,6 +91,13 @@ function files(app: string): Provider {
   }
 }
 
+/**
+ * Builds a predicate for an unexpired confirmed guest invitation.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const currentGrant = (app: string, guest: string, now: number) =>
   and(
     eq(invitations.app, app),
@@ -138,7 +152,13 @@ function demos(app: string): Provider {
   }
 }
 
-/** @stability unstable */
+/**
+ * Builds the provider registry for enabled apps with separate public and private audiences.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const providers = (apps: ReadonlyArray<string>) => apps.flatMap((app) => {
   const table = app === "alpha" ? alphaItems : app === "beta" ? betaItems : undefined
   return table ? [notes(app, table), demos(app), files(app), publicFiles(app)] : [files(app), publicFiles(app)]

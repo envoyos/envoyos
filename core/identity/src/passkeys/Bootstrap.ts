@@ -1,4 +1,6 @@
 /**
+ * Local enrollment entry point for an unclaimed installation.
+ *
  * @stability unstable
  * @since 0.0.1
  */

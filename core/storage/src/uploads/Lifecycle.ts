@@ -1,4 +1,6 @@
 /**
+ * Expiry and cancellation of pending uploads.
+ *
  * @stability unstable
  * @since 0.0.1
  */

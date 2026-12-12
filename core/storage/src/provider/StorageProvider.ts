@@ -1,4 +1,6 @@
 /**
+ * Object operations and short-lived transfer URLs across configured storage locations.
+ *
  * @stability unstable
  * @since 0.0.1
  */

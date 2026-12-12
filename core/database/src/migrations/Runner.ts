@@ -1,4 +1,6 @@
 /**
+ * Serialized Drizzle migrations and checks for divergent history.
+ *
  * @stability unstable
  * @since 0.0.1
  */

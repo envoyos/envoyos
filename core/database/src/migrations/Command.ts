@@ -1,4 +1,6 @@
 /**
+ * Operator interface to migration history and compatibility checks.
+ *
  * @stability unstable
  * @since 0.0.1
  */

@@ -1,4 +1,6 @@
 /**
+ * Guest enrollment and access to invitation-scoped demo records.
+ *
  * @stability unstable
  * @since 0.0.1
  */

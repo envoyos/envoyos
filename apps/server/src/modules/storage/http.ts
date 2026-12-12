@@ -1,3 +1,9 @@
+/**
+ * File transfers and owner library routes.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { libraryGroup, storageGroup } from "@envoyos/api/Storage"
 import { Database } from "@envoyos/database/Database"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
@@ -38,7 +44,13 @@ const run = Effect.fnUntraced(
   Effect.catch(failure)
 )
 
-/** @stability unstable */
+/**
+ * Builds transfer endpoints for an application or the share host.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const transfers = (apps: ReadonlyArray<string>, app?: string) => {
   const id = "storage:" + (app ?? "share")
   const group = storageGroup(id).prefix(app ? `/${app}/storage` : "/storage")
@@ -71,7 +83,13 @@ export const transfers = (apps: ReadonlyArray<string>, app?: string) => {
   return { group, layer }
 }
 
-/** @stability unstable */
+/**
+ * Builds the version and object listing routes for one application.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const library = (app: string) => {
   const id = "library:" + app
   const group = libraryGroup(id).prefix(`/${app}/storage`)

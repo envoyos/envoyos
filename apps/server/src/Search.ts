@@ -1,3 +1,9 @@
+/**
+ * Index maintenance against the same application registry as the server.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { searchCommand } from "@envoyos/search/Command"
 import { ConfigProvider, Effect } from "effect"

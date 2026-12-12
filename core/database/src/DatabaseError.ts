@@ -1,4 +1,6 @@
 /**
+ * Safe classification of database failures without exposing queries.
+ *
  * @stability unstable
  * @since 0.0.1
  */

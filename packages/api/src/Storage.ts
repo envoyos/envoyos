@@ -1,28 +1,24 @@
+/**
+ * Storage operations shared by application and share hosts.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Schema as S } from "effect"
 import { HttpApiEndpoint as Endpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { invalid, unauthorized, unavailable, uuid } from "./Contract.ts"
+import { signedLink as link, uploadAttempt as attempt } from "./Transfers.ts"
 
-const uuid = S.String.check(S.isUUID())
 const error = [
-  S.TaggedStruct("Invalid", {}).annotate({ httpApiStatus: 400 }),
-  S.TaggedStruct("Unauthorized", {}).annotate({ httpApiStatus: 401 }),
+  invalid,
+  unauthorized,
   S.Struct({ _tag: S.Literals(["Conflict", "Incomplete", "Integrity"]) }).annotate({ httpApiStatus: 409 }),
   S.TaggedStruct("QuotaExceeded", {}).annotate({ httpApiStatus: 413 }),
-  S.TaggedStruct("Unavailable", {}).annotate({ httpApiStatus: 503 })
+  unavailable
 ]
 const params = { id: uuid }
 const payload = S.Struct({})
 const optionalId = S.optionalKey(uuid)
-const attempt = S.Struct({
-  id: uuid,
-  objectId: uuid,
-  bytes: S.Int,
-  sha256: S.String,
-  partSize: S.Int,
-  received: S.Array(S.Int),
-  expiresAt: S.Int,
-  state: S.String
-})
-const link = S.Struct({ url: S.String })
 const ok = S.Struct({ ok: S.Boolean })
 const file = S.Struct({
   id: uuid,
@@ -41,7 +37,13 @@ const file = S.Struct({
 })
 const files = S.Array(file)
 
-/** @stability unstable */
+/**
+ * Creates the reservation, upload and verification contract for one access scope.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const storageGroup = <const Id extends string>(id: Id) =>
   HttpApiGroup.make(id).add(
     Endpoint.post("start", "/uploads", {
@@ -74,7 +76,13 @@ export const storageGroup = <const Id extends string>(id: Id) =>
     "Send the application session and CSRF proof on mutations. The share host accepts only a current grant for the requested operation."
   )
 
-/** @stability unstable */
+/**
+ * Creates the owner library contract for files, versions and derivatives.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const libraryGroup = <const Id extends string>(id: Id) =>
   HttpApiGroup.make(id).add(
     Endpoint.get("objects", "/objects", { error, success: files }),

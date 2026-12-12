@@ -1,4 +1,6 @@
 /**
+ * Private bucket configurations and scoped S3 clients.
+ *
  * @stability unstable
  * @since 0.0.1
  */

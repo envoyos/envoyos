@@ -1,4 +1,6 @@
 /**
+ * Admission and replay checks for new uploads.
+ *
  * @stability unstable
  * @since 0.0.1
  */

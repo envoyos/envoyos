@@ -1,4 +1,6 @@
 /**
+ * Replay records scoped to an application, principal and operation.
+ *
  * @stability unstable
  * @since 0.0.1
  */

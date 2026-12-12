@@ -1,4 +1,6 @@
 /**
+ * Candidate ranking and live authorization before exposing search metadata.
+ *
  * @stability unstable
  * @since 0.0.1
  */

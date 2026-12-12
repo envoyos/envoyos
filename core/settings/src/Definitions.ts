@@ -1,4 +1,6 @@
 /**
+ * Versioned preference schemas, allowed scopes and fallback values.
+ *
  * @stability unstable
  * @since 0.0.1
  */

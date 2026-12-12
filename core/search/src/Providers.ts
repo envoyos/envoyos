@@ -1,4 +1,6 @@
 /**
+ * Resource enumeration and permission checks required of search providers.
+ *
  * @stability unstable
  * @since 0.0.1
  */

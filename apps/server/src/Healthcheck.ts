@@ -1,3 +1,9 @@
+/**
+ * Container readiness probe against the local API port.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { NodeHttpClient, NodeRuntime } from "@effect/platform-node"
 import { Config, ConfigProvider, Effect } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"

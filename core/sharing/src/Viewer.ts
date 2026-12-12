@@ -1,4 +1,6 @@
 /**
+ * Share-host page for explicit recipient redemption.
+ *
  * @stability unstable
  * @since 0.0.1
  */

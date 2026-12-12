@@ -1,3 +1,9 @@
+/**
+ * Transactional replay protection for application writes.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { Database, Transaction } from "@envoyos/database/Database"
 import { databaseReason } from "@envoyos/database/DatabaseError"
 import { idempotency } from "@envoyos/database/schema/Idempotency"
@@ -5,7 +11,22 @@ import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Schema } from "effect"
 import { createHash } from "node:crypto"
 
+/**
+ * An existing key refers to a different request.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
 export class Conflict extends Schema.TaggedError<Conflict>()("Conflict", {}) {}
+
+/**
+ * The database could not confirm the outcome.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
 export class Unavailable extends Schema.TaggedError<Unavailable>()("Unavailable", {}) {}
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex")
@@ -22,7 +43,13 @@ interface Mutation {
   readonly write: (tx: Transaction) => Effect.Effect<unknown, EffectDrizzleQueryError>
 }
 
-/** @stability unstable */
+/**
+ * Authorizes and commits the mutation and replay record in the same transaction.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const runOnce = Effect.fn("Idempotency.runOnce")(function*(db: Database["Service"], mutation: Mutation) {
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const principal = yield* mutation.authorize(tx)

@@ -1,4 +1,6 @@
 /**
+ * Public operations for owner authentication.
+ *
  * @stability unstable
  * @since 0.0.1
  */

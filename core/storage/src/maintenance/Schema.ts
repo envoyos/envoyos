@@ -1,4 +1,6 @@
 /**
+ * Storage migration checkpoints and rollback records.
+ *
  * @stability unstable
  * @since 0.0.1
  */

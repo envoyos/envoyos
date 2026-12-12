@@ -1,4 +1,6 @@
 /**
+ * Permission-checked downloads and byte ranges.
+ *
  * @stability unstable
  * @since 0.0.1
  */

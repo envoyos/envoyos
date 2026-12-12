@@ -1,4 +1,6 @@
 /**
+ * Operator commands for resuming rebuilds and changing the active model.
+ *
  * @stability unstable
  * @since 0.0.1
  */

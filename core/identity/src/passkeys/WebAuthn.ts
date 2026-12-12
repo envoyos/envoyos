@@ -1,4 +1,6 @@
 /**
+ * WebAuthn verification against the configured relying party.
+ *
  * @stability unstable
  * @since 0.0.1
  */

@@ -1,4 +1,6 @@
 /**
+ * Authentication page served on the trusted identity host.
+ *
  * @stability unstable
  * @since 0.0.1
  */

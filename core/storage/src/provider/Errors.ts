@@ -1,4 +1,6 @@
 /**
+ * Translation of provider failures into storage error reasons.
+ *
  * @stability unstable
  * @since 0.0.1
  */

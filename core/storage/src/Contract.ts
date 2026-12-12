@@ -1,4 +1,6 @@
 /**
+ * Access scopes, audit events and safe storage failures.
+ *
  * @stability unstable
  * @since 0.0.1
  */

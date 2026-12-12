@@ -10,6 +10,7 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as OpenApi from "effect/http-api/OpenApi"
 import * as Schema from "effect/Schema"
+import { conflict, unauthorized, uuid } from "./Contract.ts"
 
 const requestId = { requestId: Schema.String }
 const failures = [
@@ -17,7 +18,7 @@ const failures = [
   Schema.TaggedStruct("RateLimited", requestId).annotate({ httpApiStatus: 429 }),
   Schema.TaggedStruct("Unavailable", requestId).annotate({ httpApiStatus: 503 })
 ] as const
-const protectedErrors = [Schema.TaggedStruct("Unauthorized", {}).annotate({ httpApiStatus: 401 }), ...failures] as const
+const protectedErrors = [unauthorized, ...failures] as const
 
 /**
  * Discovery requires the owner.
@@ -76,7 +77,7 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
       error: protectedErrors
     }).annotate(OpenApi.Summary, "Read the current app session and CSRF proof"),
     HttpApiEndpoint.get("readItem", "/items/:id", {
-      params: { id: Schema.String.check(Schema.isUUID()) },
+      params: { id: uuid },
       success: Schema.Struct({ id: Schema.String, message: Schema.String }),
       error: protectedErrors
     }).annotate(OpenApi.Summary, "Read one authorized fixture item"),
@@ -95,15 +96,21 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
         "idempotency-key": Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9._:-]{1,128}$/))
       }),
       payload: Schema.Struct({
-        id: Schema.String.check(Schema.isUUID()),
+        id: uuid,
         message: Schema.String.check(Schema.isMaxLength(256), Schema.isPattern(/\S/))
       }),
-      success: Schema.Struct({ id: Schema.String.check(Schema.isUUID()) }),
-      error: [...protectedErrors, Schema.TaggedStruct("Conflict", {}).annotate({ httpApiStatus: 409 })]
+      success: Schema.Struct({ id: uuid }),
+      error: [...protectedErrors, conflict]
     }).annotate(OpenApi.Summary, "Create a local fixture item once per idempotency key")
   ).middleware(HttpApiMiddleware.ProblemDetails)
 
-/** @stability unstable */
+/**
+ * Identity commands accepted on the authentication and share hosts.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const identity = HttpApiGroup.make("identity").add(
   HttpApiEndpoint.post("command", "/identity/:operation", {
     params: {

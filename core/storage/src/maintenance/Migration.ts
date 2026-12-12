@@ -1,4 +1,6 @@
 /**
+ * Verified movement of stored objects between configured locations.
+ *
  * @stability unstable
  * @since 0.0.1
  */

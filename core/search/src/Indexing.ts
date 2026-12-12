@@ -1,4 +1,6 @@
 /**
+ * Revision guards for out-of-order updates and deletions.
+ *
  * @stability unstable
  * @since 0.0.1
  */

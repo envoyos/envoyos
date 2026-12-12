@@ -1,4 +1,6 @@
 /**
+ * Part signing, verification and completion for S3 uploads.
+ *
  * @stability unstable
  * @since 0.0.1
  */

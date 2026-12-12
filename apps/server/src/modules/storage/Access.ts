@@ -1,3 +1,9 @@
+/**
+ * Current authorization for storage reads and uploads.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { denied, digest } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
@@ -12,11 +18,32 @@ import type { HttpServerRequest } from "effect/http"
 
 import { appSession, context } from "../identity/BrowserSession.ts"
 
+/**
+ * Cookie identifying a redeemed resource grant.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const grantCookie = "__Host-envoyos-resource"
+
+/**
+ * Cookie identifying a drop uploader.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const dropCookie = "__Host-envoyos-uploader"
 type Request = HttpServerRequest.HttpServerRequest
 
-/** @stability unstable */
+/**
+ * Returns the current file fingerprint or the collection or drop ID for a grant.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const resourceVersion = Effect.fnUntraced(
   function*(tx: Transaction, app: string, id: string, type: string, now: number) {
     if (type === "drop" || type === "collection") return id
@@ -27,7 +54,13 @@ export const resourceVersion = Effect.fnUntraced(
   }
 )
 
-/** @stability unstable */
+/**
+ * Resolves access and supplies a fresh authorization check for the requested operation.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const authorize = Effect.fnUntraced(
   function*(
     request: Request,

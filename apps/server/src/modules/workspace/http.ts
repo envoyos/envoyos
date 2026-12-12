@@ -1,3 +1,9 @@
+/**
+ * Preference resolution and permission-aware search.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { maintenance, publicSearch, workspaceGroup } from "@envoyos/api/Workspace"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
@@ -12,7 +18,7 @@ import { Effect } from "effect"
 import { HttpServerRequest, HttpServerResponse as Response } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { appSession, context, cookie, deviceCookie } from "../identity/BrowserSession.ts"
+import { context, cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
 import { currentGrant, providers } from "./Providers.ts"
 import { publicFiles } from "./PublicFiles.ts"
 
@@ -29,24 +35,6 @@ const failure = (error: unknown) => {
   }
   return reject(503, "Unavailable")
 }
-
-const session = Effect.fnUntraced(
-  function*<A, E, R>(
-    apps: ReadonlyArray<string>,
-    app: string,
-    work: (call: Call, device: string) => Effect.Effect<A, E, R>
-  ) {
-    const db = yield* Database
-    const request = yield* HttpServerRequest.HttpServerRequest
-    const device = request.cookies[deviceCookie] ?? ""
-    return yield* db.transaction((tx) => Effect.gen(function*() {
-      const call = yield* context(tx, request, apps)
-      const { actor } = yield* appSession(call, request, app)
-      if (app === "system" && actor.kind !== "owner") return yield* denied
-      return yield* work({ ...call, actor }, device)
-    }))
-  }
-)
 
 const policy = Effect.fnUntraced(function*(apps: ReadonlyArray<string>, app: string) {
   return yield* session(
@@ -85,7 +73,13 @@ const policy = Effect.fnUntraced(function*(apps: ReadonlyArray<string>, app: str
   )
 })
 
-/** @stability unstable */
+/**
+ * Builds scoped settings and search routes for one app or the system.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const workspace = (apps: ReadonlyArray<string>, app: string) => {
   const id = "workspace:" + app
   const group = workspaceGroup(id).prefix(`/${app}`)
@@ -133,7 +127,13 @@ export const workspace = (apps: ReadonlyArray<string>, app: string) => {
   return { group, layer }
 }
 
-/** @stability unstable */
+/**
+ * Builds owner-only cache and index maintenance operations.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const operations = (apps: ReadonlyArray<string>) => {
   const owner = <A, E, R>(work: Effect.Effect<A, E, R>) =>
     session(apps, "system", () => Effect.void).pipe(Effect.andThen(work), Effect.catch(failure))
@@ -151,7 +151,13 @@ export const operations = (apps: ReadonlyArray<string>) => {
   return { group: maintenance, layer }
 }
 
-/** @stability unstable */
+/**
+ * Rechecks public listing policy before returning file links on the share host.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const directory = (apps: ReadonlyArray<string>) => {
   const layer = HttpApiBuilder.group(
     HttpApi.make("envoyos").add(publicSearch),

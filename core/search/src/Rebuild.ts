@@ -1,4 +1,6 @@
 /**
+ * Checkpointed provider scans and coverage checks before model activation.
+ *
  * @stability unstable
  * @since 0.0.1
  */

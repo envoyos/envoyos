@@ -1,4 +1,6 @@
 /**
+ * Runtime connection credentials and bounded pool settings.
+ *
  * @stability unstable
  * @since 0.0.1
  */

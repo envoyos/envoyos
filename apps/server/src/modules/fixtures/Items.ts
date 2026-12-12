@@ -1,3 +1,9 @@
+/**
+ * Fixture writes with durable replay protection.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database } from "@envoyos/database/Database"
 import { Context, Effect, Layer } from "effect"
 import type { HttpServerRequest } from "effect/http"
@@ -32,7 +38,13 @@ const make = Effect.gen(function*() {
   return { create }
 })
 
-/** @stability unstable */
+/**
+ * Service for committing an application record under its idempotency key.
+ *
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
 export class Items extends Context.Service<Items, Effect.Success<typeof make>>()("@envoyos/server/fixtures/Items") {
   static readonly layer = Layer.effect(Items, make)
 }

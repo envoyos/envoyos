@@ -1,4 +1,6 @@
 /**
+ * App-scoped browser sessions and single-use authorization exchanges.
+ *
  * @stability unstable
  * @since 0.0.1
  */

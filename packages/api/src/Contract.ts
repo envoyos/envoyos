@@ -1,0 +1,67 @@
+/**
+ * Common HTTP identifiers and failure responses.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Schema } from "effect"
+
+/**
+ * Schema for UUIDs in paths and payloads.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const uuid = Schema.String.check(Schema.isUUID())
+
+/**
+ * Invalid request fields, reported as HTTP 400.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export const invalid = Schema.TaggedStruct("Invalid", {}).annotate({ httpApiStatus: 400 })
+
+/**
+ * Missing or insufficient authority, reported as HTTP 401.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export const unauthorized = Schema.TaggedStruct("Unauthorized", {}).annotate({ httpApiStatus: 401 })
+
+/**
+ * An incompatible revision or replay, reported as HTTP 409.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export const conflict = Schema.TaggedStruct("Conflict", {}).annotate({ httpApiStatus: 409 })
+
+/**
+ * A temporary service failure, reported as HTTP 503.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export const unavailable = Schema.TaggedStruct("Unavailable", {}).annotate({ httpApiStatus: 503 })
+
+/**
+ * Workflow responses that distinguish missing resources from conflicting transitions.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export const workflowErrors = [
+  invalid,
+  unauthorized,
+  Schema.TaggedStruct("Missing", {}).annotate({ httpApiStatus: 404 }),
+  conflict,
+  unavailable
+]

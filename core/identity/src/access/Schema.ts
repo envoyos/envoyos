@@ -1,4 +1,6 @@
 /**
+ * Delegated device access and isolated guest data.
+ *
  * @stability unstable
  * @since 0.0.1
  */

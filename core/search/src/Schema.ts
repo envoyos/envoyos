@@ -1,4 +1,6 @@
 /**
+ * Revisioned documents, deletion markers and model-specific embeddings.
+ *
  * @stability unstable
  * @since 0.0.1
  */

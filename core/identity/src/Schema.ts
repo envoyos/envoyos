@@ -1,4 +1,6 @@
 /**
+ * Session families, authorization flows, audit records and encrypted credentials.
+ *
  * @stability unstable
  * @since 0.0.1
  */

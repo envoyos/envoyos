@@ -1,3 +1,9 @@
+/**
+ * Request-scoped identity and browser redirects.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
 import { type Call, denied, secret } from "@envoyos/identity/Contract"
@@ -7,22 +13,47 @@ import { HttpServerRequest, HttpServerResponse as Response } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 
+/**
+ * Host-only cookie name used for device preferences.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
 export const deviceCookie = "__Host-envoyos-preferences"
 
 type Request = HttpServerRequest.HttpServerRequest
 
-/** @stability unstable */
+/**
+ * Sets a secure HTTP-only cookie with a bounded lifetime.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const cookie = (name: string, value: string, age: Duration.Input = "7 days") =>
   Response.setCookieUnsafe(name, value, { path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge: age })
 
-/** @stability unstable */
+/**
+ * Builds the transaction context with request origin, clock and trace ID.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const context = Effect.fnUntraced(function*(tx: Transaction, request: Request, apps: ReadonlyArray<string>) {
   const now = yield* Clock.currentTimeMillis
   const { traceId } = yield* Effect.orDie(Effect.currentSpan)
   return { tx, now, traceId, actor: undefined, apps, origin: "https://" + request.headers.host } satisfies Call
 })
 
-/** @stability unstable */
+/**
+ * Checks app membership, active grants and POST origin proof before returning the actor.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const appSession = Effect.fnUntraced(function*(call: Call, request: Request, app: string) {
   const token = request.cookies[appCookie(app)]
   const session = yield* resolve(call, token, app, request.headers.host)
@@ -37,7 +68,38 @@ export const appSession = Effect.fnUntraced(function*(call: Call, request: Reque
   return { actor, csrf }
 })
 
-/** @stability unstable */
+/**
+ * Runs a browser operation within an authenticated transaction and restricts system access to the owner.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const session = Effect.fnUntraced(
+  function*<A, E, R>(
+    apps: ReadonlyArray<string>,
+    app: string,
+    work: (call: Call, device: string) => Effect.Effect<A, E, R>
+  ) {
+    const db = yield* Database
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const device = request.cookies[deviceCookie] ?? ""
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const call = yield* context(tx, request, apps)
+      const { actor } = yield* appSession(call, request, app)
+      if (app === "system" && actor.kind !== "owner") return yield* denied
+      return yield* work({ ...call, actor }, device)
+    }))
+  }
+)
+
+/**
+ * Handles sign-in redirects and exchanges the authorization code at the registered host.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
   const request = yield* HttpServerRequest.HttpServerRequest
   const db = yield* Database

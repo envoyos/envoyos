@@ -1,4 +1,6 @@
 /**
+ * Public entry points for owner and recipient sharing operations.
+ *
  * @stability unstable
  * @since 0.0.1
  */

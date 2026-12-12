@@ -1,4 +1,6 @@
 /**
+ * File versions, physical blobs, upload reservations and quotas.
+ *
  * @stability unstable
  * @since 0.0.1
  */

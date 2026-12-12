@@ -1,4 +1,6 @@
 /**
+ * Fixed concept vectors for exercising model changes without an external provider.
+ *
  * @stability unstable
  * @since 0.0.1
  */

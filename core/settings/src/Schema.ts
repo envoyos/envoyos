@@ -1,4 +1,6 @@
 /**
+ * Scoped overrides and monotonic revisions retained across resets.
+ *
  * @stability unstable
  * @since 0.0.1
  */

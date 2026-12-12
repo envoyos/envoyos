@@ -1,4 +1,6 @@
 /**
+ * Operator commands for storage repair, migration and recovery.
+ *
  * @stability unstable
  * @since 0.0.1
  */

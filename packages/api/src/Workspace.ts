@@ -1,11 +1,18 @@
+/**
+ * Workspace settings, search and maintenance contracts.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Schema as S } from "effect"
 import { HttpApiEndpoint as Endpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { conflict, invalid, unauthorized, unavailable } from "./Contract.ts"
 
 const error = [
-  S.TaggedStruct("Invalid", {}).annotate({ httpApiStatus: 400 }),
-  S.TaggedStruct("Unauthorized", {}).annotate({ httpApiStatus: 401 }),
-  S.TaggedStruct("Conflict", {}).annotate({ httpApiStatus: 409 }),
-  S.TaggedStruct("Unavailable", {}).annotate({ httpApiStatus: 503 })
+  invalid,
+  unauthorized,
+  conflict,
+  unavailable
 ]
 const params = { key: S.String.check(S.isPattern(/^[a-zA-Z0-9._-]{1,128}$/)) }
 const change = {
@@ -32,7 +39,13 @@ const options = {
   offset: S.optionalKey(S.Int.check(S.isBetween({ minimum: 0, maximum: 200 })))
 }
 
-/** @stability unstable */
+/**
+ * Creates app-scoped settings and search endpoints.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const workspaceGroup = <const Id extends string>(id: Id) =>
   HttpApiGroup.make(id).add(
     Endpoint.get("read", "/settings/:key", { params, error, success: setting }).annotate(
@@ -74,7 +87,14 @@ const diagnostics = S.Struct({
   rebuilds: S.Array(progress)
 })
 const model = S.Literals(["fixture-v1", "fixture-v2"])
-/** @stability unstable */
+
+/**
+ * Owner operations for cache diagnostics and search model activation.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const maintenance = HttpApiGroup.make("workspaceMaintenance").add(
   Endpoint.get("cache", "/system/cache", {
     error,
@@ -105,7 +125,13 @@ export const maintenance = HttpApiGroup.make("workspaceMaintenance").add(
   Endpoint.post("activate", "/system/search/activate", { error, payload: S.Struct({ model }), success: diagnostics })
 )
 
-/** @stability unstable */
+/**
+ * Share-host search limited to explicitly listed files.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
 export const publicSearch = HttpApiGroup.make("publicSearch").add(
   Endpoint.post("published", "/search", {
     payload: S.Struct(options),

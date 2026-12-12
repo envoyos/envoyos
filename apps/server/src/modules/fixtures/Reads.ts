@@ -1,3 +1,10 @@
+/**
+ * Authorized fixture reads and guest sandbox access.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { uuid as identifier } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { access } from "@envoyos/identity/access/index"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
@@ -9,10 +16,16 @@ import { appSession, context } from "../identity/BrowserSession.ts"
 import { authority } from "./Authority.ts"
 import { alphaItems, betaItems } from "./Schema.ts"
 
-const uuid = Schema.is(Schema.String.check(Schema.isUUID()))
+const uuid = Schema.is(identifier)
 const reject = Response.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })
 
-/** @stability unstable */
+/**
+ * Resolves a record or demo operation in the current application.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const fixtureRead = (app: string) => {
   const table = app === "alpha" ? alphaItems : app === "beta" ? betaItems : undefined
   return Effect.gen(function*() {
@@ -54,7 +67,13 @@ export const fixtureRead = (app: string) => {
   })
 }
 
-/** @stability unstable */
+/**
+ * Mounts the read and stream routes for one fixture.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
 export const reads = (app: string) => {
   const read = fixtureRead(app)
 

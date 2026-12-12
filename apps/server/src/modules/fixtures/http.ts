@@ -1,3 +1,9 @@
+/**
+ * Per-application fixture routes.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { exampleGroup } from "@envoyos/api/Api"
 import { Database } from "@envoyos/database/Database"
 import { Unauthorized } from "@envoyos/identity/Contract"
@@ -10,7 +16,13 @@ import { appSession, context } from "../identity/BrowserSession.ts"
 import { Items } from "./Items.ts"
 import { fixtureRead } from "./Reads.ts"
 
-/** @stability unstable */
+/**
+ * Builds fixture contracts and layers for enabled applications.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const fixtureRoutes = (apps: ReadonlyArray<Application>, revision: string) => apps.map(({ id, name }) => {
   const group = exampleGroup(id).prefix(`/${id}`)
 

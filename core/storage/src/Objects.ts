@@ -1,4 +1,6 @@
 /**
+ * Live file metadata, version chains and owner-scoped object changes.
+ *
  * @stability unstable
  * @since 0.0.1
  */

@@ -1,3 +1,9 @@
+/**
+ * Identity pages and browser sign-in endpoints.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Unauthorized } from "@envoyos/identity/Contract"
 import { authPage } from "@envoyos/identity/passkeys/Page"
 import { viewerPage } from "@envoyos/sharing/Viewer"
@@ -8,7 +14,13 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse as Response } from "e
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { navigation } from "./BrowserSession.ts"
 
-/** @stability unstable */
+/**
+ * Mounts account and share pages on their designated hosts.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
 export const identityRoutes = (config: ServerConfig) => {
   const navigate = navigation(config).pipe(Effect.catch((e) =>
     e instanceof Unauthorized ?

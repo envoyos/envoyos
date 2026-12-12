@@ -1,4 +1,6 @@
 /**
+ * Dispatch of invitation and paired-client access commands.
+ *
  * @stability unstable
  * @since 0.0.1
  */

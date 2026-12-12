@@ -1,4 +1,6 @@
 /**
+ * Part tracking and validation for resumable file transfers.
+ *
  * @stability unstable
  * @since 0.0.1
  */

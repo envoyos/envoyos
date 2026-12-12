@@ -1,4 +1,6 @@
 /**
+ * Resource grants, redemptions and share sessions.
+ *
  * @stability unstable
  * @since 0.0.1
  */

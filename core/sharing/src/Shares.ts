@@ -1,4 +1,6 @@
 /**
+ * Publication, redemption and live grant checks for shared resources.
+ *
  * @stability unstable
  * @since 0.0.1
  */

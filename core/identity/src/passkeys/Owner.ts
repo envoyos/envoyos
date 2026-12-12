@@ -1,4 +1,6 @@
 /**
+ * Owner enrollment, authentication and recovery operations.
+ *
  * @stability unstable
  * @since 0.0.1
  */

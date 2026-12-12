@@ -1,4 +1,6 @@
 /**
+ * Optional authenticated cache transport with bounded command latency.
+ *
  * @stability unstable
  * @since 0.0.1
  */

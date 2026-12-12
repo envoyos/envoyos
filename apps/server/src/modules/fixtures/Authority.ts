@@ -1,3 +1,9 @@
+/**
+ * Authorization for application fixture records.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import type { Transaction } from "@envoyos/database/Database"
 import { authorize } from "@envoyos/identity/access/Devices"
 import { denied } from "@envoyos/identity/Contract"
@@ -6,7 +12,13 @@ import type { HttpServerRequest } from "effect/http"
 
 import { appSession, context } from "../identity/BrowserSession.ts"
 
-/** @stability unstable */
+/**
+ * Validates the scoped bearer or browser session in the record transaction.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const authority = Effect.fnUntraced(
   function*(tx: Transaction, request: HttpServerRequest.HttpServerRequest, app: string, action: string, id: string) {
     const call = yield* context(tx, request, [app])

@@ -1,3 +1,9 @@
+/**
+ * Durable attempt limits shared by API processes.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Database } from "@envoyos/database/Database"
 import { sql } from "drizzle-orm"
 import { Effect } from "effect"
@@ -21,7 +27,13 @@ const buckets = new Map([
 ])
 
 // Commit the attempt separately so a rejected command cannot roll back its counter.
-/** @stability unstable */
+/**
+ * Charges a sensitive attempt before the command transaction and returns a retry delay in seconds.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export const retryAfter = Effect.fn("Admission.sensitive")(function*(operation: string) {
   const bucket = buckets.get(operation)
   if (!bucket) return 0

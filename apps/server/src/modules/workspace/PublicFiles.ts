@@ -1,3 +1,10 @@
+/**
+ * Public file discovery with explicit listing consent.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { uuid as identifier } from "@envoyos/api/Contract"
 import { Database } from "@envoyos/database/Database"
 import { digest } from "@envoyos/identity/Contract"
 import type { Provider } from "@envoyos/search/Providers"
@@ -7,7 +14,13 @@ import { objects } from "@envoyos/storage/uploads/Schema"
 import { and, arrayContains, eq, gt, isNull, or } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
-/** @stability unstable */
+/**
+ * Resolves opted-in preview grants and rechecks current file availability.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export function publicFiles(app: string): Provider {
   const rows = Effect.fnUntraced(function*(after: string | undefined, limit: number, id?: string) {
     const db = yield* Database
@@ -49,7 +62,7 @@ export function publicFiles(app: string): Provider {
     route: "/" + app + "/share",
     enumerate: rows,
     resolve: Effect.fnUntraced(function*(viewer, id) {
-      if (viewer.audience !== "public" || !Schema.is(Schema.String.check(Schema.isUUID()))(id)) return
+      if (viewer.audience !== "public" || !Schema.is(identifier)(id)) return
       const [row] = yield* rows(undefined, 1, id)
       return row
     })

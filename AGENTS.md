@@ -1,0 +1,20 @@
+# EnvoyOS
+
+Target the platform release `0.0.1`. Use `@envoyos/*` for workspace packages. Keep them private unless the owner requests publication. The current task is planning. Check the tree before assuming a service or command exists.
+
+## Where work belongs
+
+- Keep platform plans in the root `research/`. The runtime, infrastructure, shared contracts, Console, Home, system UI and release work belong there.
+- Give each product its own `modules/<id>/research/`. Keep the whole product together, including its frontend, server, schema, design system and extensions. A product has its own numbering starting at 001.
+- For work that crosses a boundary, put the common contract and rollout in the root plan. Link each product's adoption plan in both directions. Keep one owner for each decision.
+- In a fresh clone, add a line containing `research/` to the local exclude file returned by `git rev-parse --git-path info/exclude` if absent. The unanchored rule covers every depth. Never force-add local research. Keep durable architecture decisions and runbooks in tracked docs when the behavior lands.
+- At each scope, create `plan/`, `progress/` and `scratchpad/` under its research folder. Read relevant root and module plans, latest progress and legacy `progress.md` before work. Use the next local plan number. Write `progress/NNN-P-slug.md` for step P of plan NNN. For unplanned work use `progress/000-YYYY-MM-DD-slug.md`. Include status, date, evidence, commits and next action. Never import scratch work.
+- Root plans 001 through 015 describe the release. Root `research/README.md` indexes them locally. A missing research directory in a new clone means the local notes must be transferred separately.
+
+## Engineering
+
+Follow Gilfoyle Mode and Unslop. Model the domain first. Keep authority, persistence and side effects explicit. Prove each change on its real surface. Use Technical Writing for docs. Apply Effect Conventions and Effect Fullstack against the installed version before editing Effect code. Follow Testing Guidelines and Faster CI. Measure before tuning. Keep the full checks on main and the merge queue.
+
+Apps own their appearance. Share contracts and behavior only where useful. Keep browser imports free of server dependencies. Never change a standalone product checkout as a side effect of platform work.
+
+Keep changes in separate Conventional Commits. Do not push, open a PR, publish or deploy without a request.

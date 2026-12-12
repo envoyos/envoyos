@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "references": [{ "path": "./scripts" }],
+  "include": ["*.config.ts", "scripts/test/**/*.ts"],
+  "compilerOptions": {
+    "rootDir": ".",
+    "rewriteRelativeImportExtensions": false,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "types": ["node"]
+  }
+}

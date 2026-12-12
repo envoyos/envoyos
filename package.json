@@ -7,7 +7,16 @@
   "type": "module",
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "effect-tsgo tsrs -b tsconfig.json"
+    "typecheck": "effect-tsgo tsrs -b tsconfig.json",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm circular && pnpm test",
+    "circular": "node scripts/bin.ts circular",
+    "format": "dprint fmt",
+    "format:check": "dprint check",
+    "lint": "oxlint --deny-warnings",
+    "lint:fix": "oxlint --fix",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepare": "lefthook install && effect-tsgo patch"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

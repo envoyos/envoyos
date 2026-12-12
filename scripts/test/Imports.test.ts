@@ -1,0 +1,31 @@
+import { assert, it } from "@effect/vitest"
+import { inspectImports } from "../Imports.ts"
+
+it("rejects forbidden imports through re-exports, relative paths and deferred imports", () => {
+  const problems = inspectImports(
+    new Map([
+      ["core/a/src/A.ts", "export * from \"../../../apps/home/src/App.ts\""],
+      ["modules/a/web/src/App.ts", "import(\"@envoyos/database\")"],
+      ["modules/b/server/src/B.ts", "import \"../../../a/server/src/A.ts\""],
+      ["apps/home/src/Page.ts", "import \"@envoyos/client\""]
+    ]),
+    new Map([["@envoyos/database", "core/database"], ["@envoyos/client", "packages/client"]])
+  )
+  assert.deepStrictEqual(problems.map((p) => p.split(": ")[0]), [
+    "core/a/src/A.ts imports ../../../apps/home/src/App.ts",
+    "modules/a/web/src/App.ts imports @envoyos/database",
+    "modules/b/server/src/B.ts imports ../../../a/server/src/A.ts"
+  ])
+})
+
+it("reports runtime cycles but accepts type-only references", () => {
+  const problems = inspectImports(
+    new Map([
+      ["a.ts", "import \"./b.ts\"; import \"./c.ts\""],
+      ["b.ts", "export * from \"./a.ts\""],
+      ["c.ts", "import type { A } from \"./a.ts\""]
+    ]),
+    new Map()
+  )
+  assert.deepStrictEqual(problems, ["Import cycle: a.ts -> b.ts -> a.ts"])
+})

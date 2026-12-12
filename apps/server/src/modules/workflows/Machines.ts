@@ -41,7 +41,7 @@ export const machines = (apps: ReadonlyArray<string>) => {
 
   const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), "machines", (h) => h.handleAll({
     list: () => owner((call) => Machines.list(call)),
-    inspect: ({ params }) => owner((call) => Machines.list(call, params.id).pipe(Effect.map((rows) => rows[0]))),
+    inspect: ({ params }) => owner((call) => Machines.inspect(call, params.id)),
     configure: ({ params, payload }) =>
       owner((call) => Machines.configure(call, params.id, payload.capabilities, payload.capacity)),
     drain: ({ params, payload }) => owner((call) => Machines.drain(call, params.id, payload.draining)),

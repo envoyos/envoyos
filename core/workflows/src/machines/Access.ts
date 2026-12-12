@@ -7,9 +7,10 @@
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { devices } from "@envoyos/identity/access/Schema"
 import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
-import { and, eq, gt } from "drizzle-orm"
+import { and, desc, eq, gt } from "drizzle-orm"
 import { Effect } from "effect"
 
+import { attempts, runs } from "../Schema.ts"
 import { machines } from "./Schema.ts"
 
 /**
@@ -69,6 +70,41 @@ export const list = Effect.fnUntraced(function*(call: Call, id?: string) {
     online: !row.revoked && call.apps.includes(row.app) && (row.expires ?? 0) > call.now &&
       row.heartbeat !== null && row.heartbeat + leaseMs > call.now
   }))
+})
+
+/**
+ * Return the latest 30 attempts for this owner's worker, without job inputs or outputs.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const inspect = Effect.fn("Machines.inspect")(function*(call: Call, id: string) {
+  if (call.actor?.kind !== "owner") return yield* denied
+
+  const [machine] = yield* list(call, id)
+  if (!machine) return yield* denied
+
+  const history = yield* call.tx.select({
+    run: attempts.run,
+    job: runs.job,
+    generation: attempts.generation,
+    started: attempts.started,
+    finished: attempts.finished,
+    outcome: attempts.outcome,
+    lease: attempts.lease
+  }).from(attempts).innerJoin(runs, eq(runs.id, attempts.run)).where(and(
+    eq(attempts.machine, id),
+    eq(runs.principal, call.actor.id),
+    eq(runs.app, machine.app)
+  )).orderBy(desc(attempts.started), desc(attempts.run), desc(attempts.generation)).limit(30)
+
+  return {
+    ...machine,
+    attempts: history.map(({ lease, ...attempt }) => ({
+      ...attempt,
+      active: attempt.finished === null && lease !== null && lease > call.now
+    }))
+  }
 })
 
 /**

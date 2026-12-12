@@ -30,6 +30,19 @@ const details = Schema.Struct({
   capabilities: Schema.Array(Schema.String),
   draining: Schema.Boolean
 })
+const inspection = Schema.Struct({
+  ...details.fields,
+  attempts: Schema.Array(Schema.Struct({
+    run: uuid,
+    job: Schema.String,
+    generation: Schema.Int,
+    started: Schema.Int,
+    finished: Schema.NullOr(Schema.Int),
+    outcome: Schema.NullOr(Schema.String),
+    active: Schema.Boolean
+  }))
+})
+
 const result = Schema.Struct({ id: uuid })
 
 const lease = { run: uuid, generation: Schema.Int.check(Schema.isGreaterThan(0)) }
@@ -75,7 +88,7 @@ export const Ack = Schema.Struct({ run: uuid })
  */
 export const machines = HttpApiGroup.make("machines").add(
   HttpApiEndpoint.get("list", "/system/machines", { error, success: Schema.Array(details) }),
-  HttpApiEndpoint.get("inspect", "/system/machines/:id", { params, error, success: details }),
+  HttpApiEndpoint.get("inspect", "/system/machines/:id", { params, error, success: inspection }),
   HttpApiEndpoint.post("configure", "/system/machines/:id/capabilities", {
     params,
     payload: Schema.Struct({ capabilities, capacity }),

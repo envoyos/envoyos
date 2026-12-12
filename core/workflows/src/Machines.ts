@@ -19,7 +19,7 @@ import { machines } from "./machines/Schema.ts"
 import { attempts, type Run, runs } from "./Schema.ts"
 import { transition } from "./Transitions.ts"
 
-export { configure, drain, heartbeat, list, revoke, status } from "./machines/Access.ts"
+export { configure, drain, heartbeat, inspect, list, revoke, status } from "./machines/Access.ts"
 
 const checksum = "image.checksum"
 const validInput = Schema.is(imageInput)

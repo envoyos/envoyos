@@ -89,10 +89,17 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Machines", (it) => {
 
         const lease = yield* command((call) => Machines.claim(call, first.token))
         assert.include(lease, { run: run.id, generation: 1 })
+
+        const worker = yield* command((call) => Machines.inspect(call, first.id))
+        assert.include(worker.attempts[0], { run: run.id, active: true })
+        assert.isEmpty((yield* command((call) => Machines.inspect(call, second.id))).attempts)
+
         const next = yield* enqueue("secondary")
         assert.isNull(yield* command((call) => Machines.claim(call, first.token)))
         yield* cancel(next.id, id)
         yield* TestClock.adjust("46 seconds")
+        assert.isFalse((yield* command((call) => Machines.inspect(call, first.id))).attempts[0].active)
+
         yield* Machines.expire
         yield* Machines.expire
         assert.strictEqual((yield* inspect(run.id)).run.status, "waiting_capacity")

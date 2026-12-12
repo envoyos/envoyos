@@ -101,3 +101,5 @@ Select a time bar to narrow the returned records. Median and P95 describe the re
 Provider artwork comes from [theSVG](https://thesvg.org/). Console serves local copies from `apps/console/public/providers`.
 
 Open an application at `/applications/<id>` to see its registration, recent runs, schedules and events. These panels filter the latest records available to the owner. Select a run or event to inspect it. The Queues page groups active work by execution stage. Use Cmd+K or Ctrl+K to search pages and loaded records.
+
+Machine inspection returns the latest 30 attempts scoped to the owner, application and worker. The server evaluates lease expiry. Job inputs and outputs stay out of this history.

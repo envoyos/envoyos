@@ -1,0 +1,208 @@
+/**
+ * Overlapping UTC spending limits and owner review of uncertain provider charges.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { audit } from "@envoyos/identity/Contract"
+import { context, deployment, type Principal } from "@envoyos/integrations/Authority"
+import { send } from "@envoyos/notifications/Inbox"
+import type * as AI from "@envoyos/protocol/AI"
+import { and, desc, eq, gte, sql } from "drizzle-orm"
+import { Clock, Effect } from "effect"
+
+import { reject } from "./Errors.ts"
+import { limits, requests } from "./Schema.ts"
+
+/**
+ * Optional server attribution. Untrusted application payloads cannot assign an agent.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface Attribution {
+  readonly agent?: string
+  readonly run?: string
+  readonly workflow?: string
+}
+
+const boundary = (period: typeof AI.budget.Type["period"], now: number) => {
+  const day = new Date(now)
+
+  day.setUTCHours(0, 0, 0, 0)
+
+  if (period === "month") day.setUTCDate(1)
+  if (period === "week") day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7)
+
+  return day.getTime()
+}
+
+/**
+ * Serializes limit edits, reservations and owner reconciliation in one deployment.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const lock = Effect.fnUntraced(function*(tx: Transaction, principal: Principal) {
+  const environment = yield* deployment
+  const identity = "budget:" + environment + ":" + principal.owner
+
+  yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${identity},0))`)
+
+  return environment
+})
+
+/**
+ * Adds or replaces the ceiling for this exact set of scope dimensions.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const configure = Effect.fn("AI.budget")(function*(principal: Principal, config: typeof AI.budget.Type) {
+  if (!principal.fresh || config.app && !principal.apps.includes(config.app)) return yield* reject("Denied")
+
+  const db = yield* Database
+  const key = JSON.stringify([config.period, config.app, config.agent, config.provider])
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const environment = yield* lock(tx, principal)
+    const [row] = yield* tx.insert(limits).values({ owner: principal.owner, environment, key, config })
+      .onConflictDoUpdate({
+        target: [limits.owner, limits.environment, limits.key],
+        set: { config }
+      }).returning()
+
+    yield* audit(yield* context(tx, principal), "ai.budget", row.id)
+
+    return row
+  }))
+})
+
+/**
+ * Returns all owner policies for this deployment.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fn("AI.budgets")(function*(principal: Principal) {
+  const db = yield* Database
+  const environment = yield* deployment
+
+  return yield* db.select().from(limits).where(
+    and(eq(limits.owner, principal.owner), eq(limits.environment, environment))
+  )
+})
+
+/**
+ * Returns a bounded page of usage records without prompts or response payloads.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const usage = Effect.fn("AI.usage")(function*(principal: Principal) {
+  const db = yield* Database
+  const environment = yield* deployment
+
+  return yield* db.select().from(requests).where(and(
+    eq(requests.owner, principal.owner),
+    eq(requests.environment, environment)
+  )).orderBy(desc(requests.started), desc(requests.id)).limit(500)
+})
+
+/**
+ * Checks all applicable limits while holding the caller's reservation lock.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const check = Effect.fnUntraced(function*(tx: Transaction, attempt: typeof requests.$inferInsert) {
+  const { owner, environment, app, provider, agent, started, estimated, reserved } = attempt
+  const policies = yield* tx.select().from(limits).where(
+    and(eq(limits.owner, owner), eq(limits.environment, environment))
+  )
+
+  for (const { config, id } of policies) {
+    if (
+      config.app && config.app !== app || config.agent && config.agent !== agent ||
+      config.provider && config.provider !== provider
+    ) continue
+
+    if (config.paused || config.perRequest !== undefined && reserved > config.perRequest) return yield* reject("Budget")
+
+    const start = boundary(config.period, started)
+    const [usage] = yield* tx.select({
+      spent: sql<number>`coalesce(sum(coalesce(${requests.cost},${requests.reserved})),0)`.mapWith(Number),
+      count: sql<number>`count(*)`.mapWith(Number),
+      tokens: sql<number>`coalesce(sum(coalesce(${requests.input}::bigint+${requests.output},${requests.estimated})),0)`
+        .mapWith(Number)
+    }).from(requests).where(and(
+      eq(requests.owner, owner),
+      eq(requests.environment, environment),
+      gte(requests.started, start),
+      config.agent ? eq(requests.agent, config.agent) : undefined,
+      config.app ? eq(requests.app, config.app) : undefined,
+      config.provider ? eq(requests.provider, config.provider) : undefined
+    ))
+
+    if (
+      usage.spent + reserved > config.limit ||
+      config.requests !== undefined && usage.count >= config.requests ||
+      config.tokens !== undefined && usage.tokens + estimated > config.tokens
+    ) {
+      return yield* reject("Budget")
+    }
+
+    if (config.notifyAt && config.limit > 0 && (usage.spent + reserved) * 100 >= config.limit * config.notifyAt) {
+      yield* send(tx, owner, {
+        app: config.app ?? "system",
+        category: "budget",
+        dedupe: "budget:" + id + ":" + start,
+        urgency: "high",
+        title: "AI spending threshold reached",
+        summary: "Charges and pending reservations reached " + config.notifyAt + "% of a configured limit."
+      })
+    }
+  }
+})
+
+/**
+ * Resolve an ambiguous charge once. A stale in-flight row can be recovered after the maximum timeout.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const reconcile = Effect.fn("AI.reconcile")(function*(principal: Principal, input: typeof AI.settlement.Type) {
+  if (!principal.fresh) return yield* reject("Denied")
+
+  const db = yield* Database
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const environment = yield* lock(tx, principal)
+    const now = yield* Clock.currentTimeMillis
+    const [row] = yield* tx.select().from(requests).where(and(
+      eq(requests.owner, principal.owner),
+      eq(requests.environment, environment),
+      eq(requests.id, input.id)
+    )).for("update")
+
+    if (!row) return yield* reject("Denied")
+
+    if (row.cost === input.cost) return row
+    if (row.cost !== null || row.state === "running" && row.started + 660000 > now) return yield* reject("Conflict")
+
+    const [updated] = yield* tx.update(requests).set({ cost: input.cost, state: "reconciled", finished: now })
+      .where(eq(requests.id, row.id)).returning()
+
+    yield* audit(yield* context(tx, principal), "ai.reconcile", row.id)
+
+    return updated
+  }))
+})

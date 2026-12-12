@@ -1,0 +1,231 @@
+/**
+ * Model revisions, private routing and owner-authorized credential references.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database } from "@envoyos/database/Database"
+import { audit } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { context, deployment, type Principal } from "@envoyos/integrations/Authority"
+import { credential } from "@envoyos/integrations/Connections"
+import * as AI from "@envoyos/protocol/AI"
+import { and, eq, sql } from "drizzle-orm"
+import { Config, Effect, Schema } from "effect"
+
+import { reject } from "./Errors.ts"
+import { profiles } from "./Schema.ts"
+
+/**
+ * A specific immutable profile revision resolved before dispatch.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Profile = typeof AI.profile.Type & { readonly revision: number }
+
+/**
+ * Stores a provider key as a purpose-bound Phase 9 vault reference.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const connect = Effect.fn("AI.connect")(function*(principal: Principal, secret: typeof AI.secret.Type) {
+  if (!principal.fresh) return yield* reject("Denied")
+
+  const db = yield* Database
+  const credentials = yield* Credentials
+  const environment = yield* deployment
+
+  const id = yield* db.transaction((tx) => Effect.gen(function*() {
+    return yield* credentials.store(
+      yield* context(tx, principal),
+      "ai",
+      environment + ":" + secret.provider,
+      secret.key
+    )
+  }))
+
+  return { id }
+})
+
+/**
+ * Lists current model profiles visible to the owner in this environment.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fn("AI.profiles")(function*(principal: Principal) {
+  const db = yield* Database
+  const environment = yield* deployment
+  const rows = yield* db.select().from(profiles).where(and(
+    eq(profiles.owner, principal.owner),
+    eq(profiles.environment, environment),
+    eq(profiles.current, true)
+  )).orderBy(profiles.name)
+
+  return rows.map((row) => ({ ...row.config, revision: row.revision }))
+})
+
+/**
+ * Creates a revision only when the submitted previous revision is current.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const configure = Effect.fn("AI.configure")(function*(principal: Principal, input: typeof AI.profile.Type) {
+  if (!principal.fresh) return yield* reject("Denied")
+
+  const config = yield* Schema.decodeUnknownEffect(AI.profile)(input).pipe(Effect.mapError(() => reject("Invalid")))
+  const { provider, connection, integration, name, modes } = config
+
+  if (config.apps.some((app) => !principal.apps.includes(app))) return yield* reject("Denied")
+
+  if (config.maxTokens > config.context || connection && integration || integration && provider !== "anthropic") {
+    return yield* reject("Invalid")
+  }
+
+  const localOnly = [name, ...config.aliases].some((alias) => alias === "private" || alias === "local") ||
+    config.privacy.some((value) => value === "private" || value === "restricted")
+
+  if (provider !== "ollama" && localOnly) {
+    return yield* reject("Denied")
+  }
+
+  if (provider === "anthropic" && modes.some((mode) => !["text", "structured", "vision", "rerank"].includes(mode))) {
+    return yield* reject("Invalid")
+  }
+
+  if (provider !== "openai" && modes.some((mode) => mode === "transcription" || mode === "image")) {
+    return yield* reject("Invalid")
+  }
+
+  const db = yield* Database
+  const environment = yield* deployment
+  const { owner } = principal
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const lock = JSON.stringify([owner, environment, name])
+
+    yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock},0))`)
+
+    const [previous] = yield* tx.select().from(profiles).where(and(
+      eq(profiles.owner, owner),
+      eq(profiles.environment, environment),
+      eq(profiles.name, name),
+      eq(profiles.current, true)
+    )).for("update")
+
+    if (previous?.revision !== input.revision) return yield* reject("Conflict")
+
+    if (previous) yield* tx.update(profiles).set({ current: false }).where(eq(profiles.id, previous.id))
+
+    const revision = (previous?.revision ?? 0) + 1
+    const call = yield* context(tx, principal)
+    const [stored] = yield* tx.insert(profiles).values({
+      owner,
+      environment,
+      name,
+      revision,
+      config: { ...config, revision },
+      current: true,
+      created: call.now
+    }).returning()
+
+    yield* audit(call, "ai.configure", stored.id)
+
+    return stored.config
+  }))
+})
+
+/**
+ * Returns deterministic fallback candidates without relaxing the original privacy policy.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const resolve = Effect.fn("AI.resolve")(
+  function*(principal: Principal, app: string, input: typeof AI.request.Type, streaming = false) {
+    if (!principal.apps.includes(app)) return yield* reject("Denied")
+
+    const privacy = input.privacy ?? (input.profile === "private" ? "private" : "internal")
+    const mode = input.mode ?? "text"
+
+    if (privacy === "restricted" && !principal.fresh) return yield* reject("Denied")
+
+    if (
+      (mode === "vision" || mode === "transcription") !== Boolean(input.media) ||
+      input.media && !input.media.mime.startsWith(mode === "vision" ? "image/" : "audio/") ||
+      (mode === "structured" || mode === "rerank") !== Boolean(input.schema) ||
+      input.tools?.length && mode !== "text" ||
+      streaming && !["text", "structured", "vision", "rerank"].includes(mode)
+    ) {
+      return yield* reject("Invalid")
+    }
+
+    const candidates = (yield* list(principal)).filter((profile) =>
+      profile.enabled && profile.apps.includes(app) && profile.modes.includes(mode) &&
+      profile.privacy.includes(privacy) &&
+      (!streaming || profile.streaming) && (!input.tools?.length || profile.tools) &&
+      (!input.maxTokens || input.maxTokens <= profile.maxTokens) &&
+      (input.revision === undefined ?
+        profile.name === input.profile || profile.aliases.includes(input.profile) :
+        profile.revision === input.revision && profile.name === input.profile) &&
+      (privacy !== "private" && privacy !== "restricted" || profile.provider === "ollama")
+    )
+
+    if (!candidates.length) return yield* reject("Denied")
+
+    return candidates.sort((left, right) =>
+      Number(right.name === input.profile) - Number(left.name === input.profile) ||
+      (left.priority ?? 100) - (right.priority ?? 100) || left.name.localeCompare(right.name)
+    )
+  }
+)
+
+/**
+ * Reads the configured credential without exposing it to application code.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const access = Effect.fnUntraced(function*(principal: Principal, profile: Profile) {
+  if (profile.integration) {
+    const access = yield* credential(principal, profile.integration)
+
+    if (access.account.provider !== "anthropic" || profile.provider !== "anthropic") return yield* reject("Denied")
+
+    return access.token
+  }
+
+  const id = profile.connection
+
+  if (!id) {
+    const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
+    const fixture = yield* Config.String("ENVOYOS_AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))
+
+    if (profile.provider === "ollama" || fixtures && fixture) return undefined
+
+    return yield* reject("Denied")
+  }
+
+  const db = yield* Database
+  const credentials = yield* Credentials
+  const environment = yield* deployment
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    return yield* credentials.use(
+      yield* context(tx, principal),
+      id,
+      "ai",
+      environment + ":" + profile.provider,
+      Effect.succeed
+    )
+  }))
+})

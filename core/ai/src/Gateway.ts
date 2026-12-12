@@ -1,0 +1,168 @@
+/**
+ * One dispatch path for synchronous results, agents, retrieval and streaming.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { Database } from "@envoyos/database/Database"
+import type { Credentials } from "@envoyos/identity/Credentials"
+import type { Principal } from "@envoyos/integrations/Authority"
+import * as AI from "@envoyos/protocol/AI"
+import { Cause, Clock, Effect, Exit, Option, Queue, Schema, Stream } from "effect"
+
+import type { Attribution } from "./Budgets.ts"
+import { finish, reserve } from "./budgets/Ledger.ts"
+import { AIError, reject } from "./Errors.ts"
+import { validators } from "./generation/Structured.ts"
+import { access, resolve } from "./Models.ts"
+import { dispatch, prepare } from "./providers/Transport.ts"
+
+type Emit = (chunk: typeof AI.chunk.Type) => Effect.Effect<void>
+
+const run = Effect.fn("AI.generate")(function*(
+  principal: Principal,
+  app: string,
+  request: typeof AI.request.Type,
+  source: Attribution,
+  emit?: Emit
+) {
+  const input = yield* Schema.decodeUnknownEffect(AI.request, { onExcessProperty: "error" })(request).pipe(
+    Effect.mapError(() => reject("Invalid"))
+  )
+
+  const candidates = yield* resolve(principal, app, input, Boolean(emit))
+  const checks = yield* validators(input)
+
+  let attempt = 0
+  let failure: AIError = reject("Unavailable")
+
+  for (const profile of candidates) {
+    const prepared = yield* Effect.result(Effect.gen(function*() {
+      const key = yield* access(principal, profile)
+
+      return yield* prepare(profile, input, Boolean(emit), key)
+    }))
+
+    if (prepared._tag === "Failure") {
+      failure = prepared.failure instanceof AIError ? prepared.failure : reject("Unavailable")
+      continue
+    }
+
+    const outcome = yield* Effect.uninterruptibleMask((restore) => Effect.gen(function*() {
+      const row = yield* reserve(principal, app, input, profile, attempt, source)
+      const metadata = {
+        id: row.id,
+        profile: row.profile,
+        revision: row.revision,
+        provider: row.provider,
+        reserved: row.reserved
+      }
+
+      let first: number | null = null
+
+      const onText = emit ?
+        Effect.fnUntraced(function*(text: string) {
+          if (first === null) {
+            first = yield* Clock.currentTimeMillis
+
+            yield* emit({ type: "started", id: row.id, profile: row.profile })
+          }
+
+          yield* emit({ type: "text", text })
+        }) :
+        undefined
+
+      const response = yield* Effect.exit(restore(
+        dispatch(prepared.success, input, checks, onText).pipe(
+          Effect.timeout(profile.timeoutMs ?? 60000),
+          Effect.mapError((error) => error instanceof AIError ? error : reject("Unknown"))
+        )
+      ))
+
+      if (Exit.isFailure(response)) {
+        const error = Option.getOrElse(Cause.findErrorOption(response.cause), () => reject("Interrupted"))
+        const rejected = error.reason === "Limited" || error.reason === "Denied" || error.reason === "Invalid"
+
+        yield* finish(
+          row.id,
+          profile,
+          first,
+          rejected ? { input: 0, output: 0, cached: 0, tools: 0, reasoning: 0 } : undefined,
+          error.reason
+        )
+
+        if (first === null && error.reason === "Limited") {
+          return { retry: error } as const
+        }
+
+        return yield* Effect.failCause(response.cause)
+      }
+
+      const { counts, payload } = response.value
+      const cost = yield* finish(row.id, profile, first ?? (yield* Clock.currentTimeMillis), counts)
+
+      return { result: { ...metadata, ...payload, cost }, started: first !== null } as const
+    }))
+
+    if (outcome.retry) {
+      failure = outcome.retry
+      attempt++
+      continue
+    }
+
+    const result = outcome.result
+
+    if (emit) {
+      if (!outcome.started) yield* emit({ type: "started", id: result.id, profile: result.profile })
+
+      for (const proposal of result.tools) {
+        yield* emit({ type: "tool", proposal })
+      }
+    }
+
+    return result
+  }
+
+  return yield* failure
+}, Effect.mapError((error) => error instanceof AIError ? error : reject("Unavailable")))
+
+/**
+ * Generate a typed response after reserving the maximum cost under every applicable limit.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const generate = (
+  principal: Principal,
+  app: string,
+  request: typeof AI.request.Type,
+  source: Attribution = {}
+): Effect.Effect<typeof AI.result.Type, AIError, Database | Credentials> => run(principal, app, request, source)
+
+/**
+ * Stream validated proposals and text deltas. Closing the stream interrupts the HTTP request.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const stream = (
+  principal: Principal,
+  app: string,
+  request: typeof AI.request.Type,
+  source: Attribution = {}
+) =>
+  Stream.callback<typeof AI.chunk.Type, never, Database | Credentials>((queue) => Effect.gen(function*() {
+    const emit: Emit = (chunk) => Queue.offer(queue, chunk).pipe(Effect.asVoid)
+
+    const outcome = yield* Effect.result(run(principal, app, request, source, emit))
+
+    if (outcome._tag === "Success") {
+      yield* emit({ type: "completed", result: outcome.success })
+    } else {
+      yield* emit({ type: "failed", reason: outcome.failure.reason })
+    }
+
+    yield* Queue.end(queue)
+  }), { bufferSize: 8 })

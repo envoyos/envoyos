@@ -1,0 +1,83 @@
+/**
+ * Conservative reservation and exact microdollar settlement for each priced model revision.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type * as AI from "@envoyos/protocol/AI"
+import { Effect } from "effect"
+
+import { reject } from "../Errors.ts"
+import type { Profile } from "../Models.ts"
+
+/**
+ * Provider token counts. Cached tokens are part of input, reasoning tokens part of output.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface Counts {
+  readonly input: number
+  readonly output: number
+  readonly cached: number
+  readonly reasoning: number
+  readonly tools: number
+}
+
+/**
+ * Computes integer microdollars with a single upward rounding after summing token charges.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const charge = Effect.fnUntraced(function*(pricing: typeof AI.pricing.Type, counts: Counts) {
+  const { input, output, cached, tools } = counts
+
+  if (
+    cached > input ||
+    Object.values(counts).some((value) => !Number.isSafeInteger(value) || value < 0 || value > 2147483647)
+  ) {
+    return yield* reject("Malformed")
+  }
+
+  const amount = BigInt(input - cached) * BigInt(pricing.input) +
+    BigInt(cached) * BigInt(pricing.cached ?? pricing.input) +
+    BigInt(output) * BigInt(pricing.output)
+  const total = (amount + BigInt(999999)) / BigInt(1000000) + BigInt(pricing.fixed ?? 0) +
+    BigInt(tools) * BigInt(pricing.tool ?? 0)
+
+  if (total > BigInt(1000000000000)) return yield* reject("Budget")
+
+  return Number(total)
+})
+
+/**
+ * Uses the configured context window to bound uncertain tokenization and multimedia costs.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const estimate = Effect.fnUntraced(function*(profile: Profile, input: typeof AI.request.Type) {
+  const pricing = profile.pricing
+  const output = input.mode === "embedding" ? 0 : input.maxTokens ?? profile.maxTokens
+  const bytes = Buffer.byteLength(input.prompt) + Buffer.byteLength(JSON.stringify([input.tools, input.schema]))
+
+  if (!pricing) return yield* reject("Unpriced")
+
+  if (input.mode !== "transcription" && bytes + output > profile.context) return yield* reject("Invalid")
+
+  const inputRate = Math.max(pricing.input, pricing.cached ?? 0)
+
+  // If input is more expensive, a shorter answer can leave more room for billable input.
+  const reserved = yield* charge(
+    { ...pricing, input: inputRate, output: Math.max(inputRate, pricing.output) },
+    { input: profile.context - output, output, cached: 0, reasoning: 0, tools: input.tools?.length ? 64 : 0 }
+  )
+
+  if (input.maxCost !== undefined && reserved > input.maxCost) return yield* reject("Budget")
+
+  return { reserved, estimated: profile.context }
+})

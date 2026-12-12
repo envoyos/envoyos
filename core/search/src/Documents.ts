@@ -38,7 +38,8 @@ const rankCandidates = Effect.fnUntraced(
     query: string,
     words: ReadonlyArray<string>,
     model: string | undefined,
-    window: number
+    window: number,
+    external?: Options["vector"]
   ) {
     const db = yield* Database
     const terms = sql`to_tsvector('english', ${documents.title} || ' ' || ${documents.body})`
@@ -51,7 +52,7 @@ const rankCandidates = Effect.fnUntraced(
     + (${matched})::float / ${words.length}
     + ts_rank_cd(${terms}, ${search}, 32)
     + similarity(${documents.title}, ${query}))`
-    const vector = model ? embed(model, query) : []
+    const vector = external?.values ?? (model ? embed(model, query) : [])
     const useVector = Boolean(model && vector.some((v) => v !== 0))
     const semantic = useVector ?
       sql`case when ${embeddings.model} = ${model} and vector_dims(${embeddings.embedding}) = ${vector.length}
@@ -59,7 +60,7 @@ const rankCandidates = Effect.fnUntraced(
        JSON.stringify(vector)
      }::vector) else 0 end` :
       sql`0`
-    const rank = sql<number>`(${lexical} + ${semantic})`.mapWith(Number)
+    const rank = sql<number>`(${external?.only ? sql`0` : lexical} + ${semantic})`.mapWith(Number)
     const select = db.select({ id: documents.id, revision: documents.revision, digest: documents.digest, rank }).from(
       documents
     )
@@ -81,7 +82,9 @@ const rankCandidates = Effect.fnUntraced(
       eq(documents.app, provider.app),
       eq(documents.kind, provider.kind),
       eq(documents.deleted, false),
-      or(matches, title, similar, useVector ? sql`${semantic} >= 0.5` : undefined)
+      external?.only
+        ? sql`${semantic} >= 0.5`
+        : or(matches, title, similar, useVector ? sql`${semantic} >= 0.5` : undefined)
     )).orderBy(desc(rank), documents.id).limit(window)
   }
 )
@@ -89,6 +92,7 @@ const rankCandidates = Effect.fnUntraced(
 type Options = {
   readonly limit?: number
   readonly offset?: number
+  readonly vector?: { readonly model: string; readonly values: ReadonlyArray<number>; readonly only: boolean }
   readonly semantic?: boolean
   readonly semanticApps?: ReadonlyArray<string>
 }
@@ -115,8 +119,8 @@ export const search = Effect.fn("Search.query")(
     const db = yield* Database
     const cache = yield* ReadCache
     const [current] = yield* db.select().from(state).where(eq(state.id, 1))
-    const active = current?.active ?? initialModel
-    const semantic = options.semantic !== false && dimension(active)
+    const active = options.vector?.model ?? current?.active ?? initialModel
+    const semantic = options.semantic !== false && (options.vector || dimension(active))
     const window = offset + limit + 20
 
     const selections = yield* Effect.forEach(
@@ -125,7 +129,9 @@ export const search = Effect.fn("Search.query")(
         const model = semantic && (options.semanticApps === undefined || options.semanticApps.includes(provider.app))
           ? active
           : undefined
-        const rows = yield* cache.read(
+        const rank = rankCandidates(provider, viewer, query, words, model, window, options.vector)
+
+        const rows = options.vector ? yield* rank : yield* cache.read(
           {
             operation: "search",
             app: provider.app,
@@ -141,7 +147,7 @@ export const search = Effect.fn("Search.query")(
             args: [provider.kind, model, query, window]
           },
           candidates,
-          rankCandidates(provider, viewer, query, words, model, window)
+          rank
         )
         return rows.map((row) => ({ ...row, provider }))
       }),

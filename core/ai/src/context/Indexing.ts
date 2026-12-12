@@ -1,0 +1,179 @@
+/**
+ * Build replacement vectors outside transactions and activate only complete, current indexes.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database } from "@envoyos/database/Database"
+import { deployment, fresh, type Principal } from "@envoyos/integrations/Authority"
+import type { index } from "@envoyos/protocol/Knowledge"
+import { lockIndex } from "@envoyos/search/Indexing"
+import { digest, fingerprint, type Provider, type Viewer } from "@envoyos/search/Providers"
+import { documents, embeddings } from "@envoyos/search/Schema"
+import { and, eq, inArray, sql } from "drizzle-orm"
+import { Clock, Effect } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { reject } from "../Errors.ts"
+import { generate } from "../Gateway.ts"
+import { resolve } from "../Models.ts"
+import { indexes } from "./Schema.ts"
+
+type Profile = typeof index.Type
+
+const match = (actor: Principal, environment: string, app: string) =>
+  and(eq(indexes.owner, actor.owner), eq(indexes.environment, environment), eq(indexes.app, app))
+
+/**
+ * Only a configured owner may authorize indexing for their own application.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const viewer = (actor: Principal): Viewer => ({
+  owner: actor.owner,
+  audience: "owner",
+  grantRevision: "owner",
+  environment: "private"
+})
+
+/**
+ * Requests one vector from a pinned profile. The index cannot mix dimensions or model versions.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const vector = Effect.fn("Knowledge.embed")(
+  function*(actor: Principal, app: string, config: Profile, prompt: string) {
+    const { profile, revision, privacy, dimension } = config
+    const result = yield* generate(actor, app, {
+      profile,
+      revision,
+      privacy,
+      prompt,
+      key: randomUUID(),
+      mode: "embedding"
+    })
+
+    if (result.vector?.length !== dimension || result.profile !== profile || result.revision !== revision) {
+      return yield* reject("Malformed")
+    }
+
+    return [...result.vector]
+  }
+)
+
+const missing = (actor: Principal, app: string, model: string, kinds: Array<string>) =>
+  and(
+    eq(documents.owner, actor.owner),
+    eq(documents.app, app),
+    eq(documents.deleted, false),
+    inArray(documents.kind, kinds),
+    sql`not exists (select 1 from ${embeddings} where ${embeddings.model} = ${model} and ${embeddings.app} = ${documents.app}
+    and ${embeddings.kind} = ${documents.kind} and ${embeddings.id} = ${documents.id} and ${embeddings.digest} = ${documents.digest})`
+  )
+
+/**
+ * Repeated batches fill missing revisions. Rebuilding a previous configuration rolls back to its vectors.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const build = Effect.fn("Knowledge.build")(
+  function*(actor: Principal, app: string, sources: ReadonlyArray<Provider>, config: Profile) {
+    yield* fresh(actor)
+
+    const db = yield* Database
+    const environment = yield* deployment
+    const { profile, revision, privacy, dimension, batch } = config
+
+    yield* resolve(actor, app, { key: randomUUID(), profile, revision, privacy, mode: "embedding", prompt: "validate" })
+
+    const model = digest([environment, actor.owner, app, profile, revision, dimension, privacy])
+    const registered = sources.filter((source) => source.app === app)
+    const filter = missing(actor, app, model, registered.map((source) => source.kind))
+    const pending = yield* db.select().from(documents).where(filter).orderBy(documents.kind, documents.id).limit(batch)
+    let indexed = 0
+
+    for (const row of pending) {
+      const source = registered.find((source) => source.kind === row.kind)
+
+      if (!source) continue
+
+      const live = yield* source.resolve(viewer(actor), row.id)
+
+      if (
+        !live || live.deleted || live.owner !== actor.owner || live.revision !== row.revision ||
+        fingerprint(live) !== row.digest
+      ) continue
+
+      const embedding = yield* vector(actor, app, config, live.title + " " + live.text)
+
+      yield* db.transaction((tx) => Effect.gen(function*() {
+        const [current] = yield* tx.select().from(documents).where(
+          and(
+            eq(documents.app, app),
+            eq(documents.id, row.id),
+            eq(documents.kind, row.kind),
+            eq(documents.digest, row.digest),
+            eq(documents.deleted, false)
+          )
+        ).for("share")
+
+        if (!current) return
+
+        yield* tx.insert(embeddings).values({
+          app,
+          kind: row.kind,
+          id: row.id,
+          model,
+          dimension,
+          digest: row.digest,
+          embedding
+        }).onConflictDoUpdate({
+          target: [embeddings.model, embeddings.app, embeddings.kind, embeddings.id],
+          set: { dimension, digest: row.digest, embedding }
+        })
+        indexed++
+      }))
+    }
+
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      yield* lockIndex(tx)
+
+      const [remaining] = yield* tx.select({ id: documents.id }).from(documents).where(filter).limit(1)
+
+      if (remaining) return { model, indexed, complete: false }
+
+      const scope = match(actor, environment, app)
+      const created = yield* Clock.currentTimeMillis
+
+      yield* tx.update(indexes).set({ active: false }).where(scope)
+      yield* tx.insert(indexes).values({ owner: actor.owner, app, environment, model, active: true, config, created })
+        .onConflictDoUpdate({
+          target: [indexes.owner, indexes.environment, indexes.app, indexes.model],
+          set: { active: true, config, created }
+        })
+
+      return { model, indexed, complete: true }
+    }))
+  }
+)
+
+/**
+ * Resolve the current app index without reading any document content.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const active = Effect.fnUntraced(function*(actor: Principal, app: string) {
+  const db = yield* Database
+  const environment = yield* deployment
+  const [row] = yield* db.select().from(indexes).where(and(match(actor, environment, app), eq(indexes.active, true)))
+
+  return row
+})

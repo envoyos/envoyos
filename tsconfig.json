@@ -2,6 +2,9 @@
   "files": [],
   "references": [
     {
+      "path": "core/database"
+    },
+    {
       "path": "fixtures/apps"
     },
     {

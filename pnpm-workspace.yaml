@@ -9,6 +9,8 @@ packages:
 # Versions referenced by more than one package.json. A dependency only one package uses is pinned
 # in that package.json instead.
 catalog:
+  "@effect/sql-pg": "4.2.1"
+  drizzle-orm: "1.0.0-rc.6"
   "@effect/platform-node": "4.2.1"
   vite: "8.4.2"
   "@types/node": "26.6.12"
@@ -31,5 +33,7 @@ minimumReleaseAgeExclude:
 
 # Dependency install scripts are denied unless listed as true.
 allowBuilds:
+  drizzle-kit: false
+  skills: false
   dprint: false
   lefthook: false

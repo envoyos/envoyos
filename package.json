@@ -24,7 +24,9 @@
     "test:http": "vitest run --project server-e2e",
     "start": "node apps/server/dist/main.js",
     "build:fixtures": "node --conditions=envoyos-source scripts/bin.ts build-fixtures",
-    "test:browser": "pnpm --filter @envoyos/e2e test:browser"
+    "test:browser": "pnpm --filter @envoyos/e2e test:browser",
+    "db:generate": "drizzle-kit generate",
+    "db:generate:fixtures": "drizzle-kit generate --config drizzle.fixtures.config.ts"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
@@ -36,6 +38,7 @@
     "@interfere/landmines": "0.4.0",
     "@types/node": "catalog:",
     "dprint": "0.66.3",
+    "drizzle-kit": "1.0.0-rc.6",
     "effect": "catalog:",
     "lefthook": "2.3.2",
     "oxlint": "1.97.0",

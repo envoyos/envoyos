@@ -1,0 +1,158 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "02152f5e-f2c0-4764-ae7b-e7ab78f20293",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "core"
+      ],
+      "writes": [
+        "s|sch|core",
+        "n|sch|core",
+        "e|sch|core"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "core",
+        "idempotency"
+      ],
+      "writes": [
+        "s|tbl|core.idempotency",
+        "n|tbl|core.idempotency",
+        "e|tbl|core.idempotency",
+        "n|rel|core.idempotency",
+        "n|type|core.idempotency",
+        "n|rel|core.idempotency_pkey"
+      ],
+      "reads": [
+        "n|sch|core"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "name": "core",
+      "entityType": "schemas"
+    },
+    {
+      "schema": "core",
+      "name": "idempotency",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "core",
+      "table": "idempotency",
+      "name": "principal",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "idempotency",
+      "name": "application",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "idempotency",
+      "name": "operation",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "idempotency",
+      "name": "key_digest",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "idempotency",
+      "name": "request_digest",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "idempotency",
+      "name": "result_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "idempotency",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "idempotency",
+      "name": "idempotency_pkey",
+      "columns": [
+        "principal",
+        "application",
+        "operation",
+        "key_digest"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    }
+  ]
+}

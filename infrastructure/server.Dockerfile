@@ -5,6 +5,7 @@ FROM base AS dependencies
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/api/package.json packages/api/
 COPY packages/protocol/package.json packages/protocol/
+COPY core/database/package.json core/database/
 COPY apps/server/package.json apps/server/
 RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --filter @envoyos/server... --prod --frozen-lockfile --ignore-scripts
@@ -14,11 +15,13 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --froze
 COPY tsconfig.base.json ./
 COPY packages/api packages/api
 COPY packages/protocol packages/protocol
+COPY core/database core/database
 COPY apps/server apps/server
 RUN pnpm exec tsc -b apps/server
 
 FROM base
 COPY --from=dependencies /workspace/ ./
+COPY --from=build /workspace/core/database/dist core/database/dist
 COPY --from=build /workspace/apps/server/dist apps/server/dist
 COPY --from=build /workspace/packages/api/dist packages/api/dist
 COPY --from=build /workspace/packages/protocol/dist packages/protocol/dist

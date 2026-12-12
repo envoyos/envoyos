@@ -16,6 +16,9 @@
   },
   "references": [
     {
+      "path": "../core/database"
+    },
+    {
       "path": "../packages/protocol"
     }
   ]

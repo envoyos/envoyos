@@ -2,6 +2,7 @@ FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e63
 WORKDIR /workspace
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY scripts/package.json scripts/
+COPY core/database/package.json core/database/
 COPY apps/server/package.json apps/server/
 COPY apps/e2e/package.json apps/e2e/
 COPY packages/protocol/package.json packages/protocol/

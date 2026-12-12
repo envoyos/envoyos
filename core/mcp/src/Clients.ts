@@ -1,0 +1,199 @@
+/**
+ * Client delegation, owner controls and activity queries.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import * as Tools from "@envoyos/agents/Tools"
+import { Database } from "@envoyos/database/Database"
+import { audit, denied, digest, secret } from "@envoyos/identity/Contract"
+import { context, fresh, type Principal } from "@envoyos/integrations/Authority"
+import { resolve } from "@envoyos/integrations/Bindings"
+import type { registration } from "@envoyos/protocol/Mcp"
+import { and, desc, eq } from "drizzle-orm"
+import { Clock, Effect } from "effect"
+import { randomUUID } from "node:crypto"
+
+import * as Tables from "./Schema.ts"
+
+const summary = (row: typeof Tables.clients.$inferSelect) => ({
+  id: row.id,
+  app: row.app,
+  name: row.name,
+  audience: row.audience,
+  prompts: row.prompts,
+  resources: row.resources,
+  created: row.created,
+  expires: row.expires,
+  revoked: row.revoked
+})
+
+/**
+ * Verifies each live delegation, then returns the new opaque token once.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const issue = Effect.fn("Mcp.issue")(
+  function*(principal: Principal, audience: string, input: typeof registration.Type) {
+    yield* fresh(principal)
+
+    const db = yield* Database
+    const token = secret()
+    const { grants, lifetime, ...details } = input
+    const unique = new Set(grants.map((item) => item.binding + "." + item.operation))
+
+    if (unique.size !== grants.length) return yield* denied
+
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const call = yield* context(tx, principal)
+
+      for (const grant of grants) {
+        const { binding } = yield* resolve(tx, principal, input.app, grant.binding, grant.revision, grant.operation)
+
+        if (binding.target !== grant.target) return yield* denied
+      }
+
+      const [row] = yield* tx.insert(Tables.clients).values({
+        ...details,
+        audience,
+        owner: principal.owner,
+        digest: digest(token),
+        created: call.now,
+        expires: call.now + lifetime * 1000,
+        window: call.now
+      }).returning()
+
+      yield* tx.insert(Tables.grants).values(grants.map((grant) => ({ ...grant, client: row.id })))
+      yield* audit(call, "mcp.issue", row.id)
+
+      return { client: summary(row), token }
+    }))
+  }
+)
+
+/**
+ * Revoking a token closes all of its sessions. Closing a session leaves the token valid.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const revoke = Effect.fn("Mcp.revoke")(function*(principal: Principal, id: string, kind: "client" | "session") {
+  yield* fresh(principal)
+
+  const db = yield* Database
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const { clients, sessions } = Tables
+    const [client] = yield* tx.select({ id: clients.id }).from(clients)
+      .leftJoin(sessions, eq(clients.id, sessions.client))
+      .where(and(eq(clients.owner, principal.owner), kind === "client" ? eq(clients.id, id) : eq(sessions.id, id)))
+      .limit(1)
+
+    if (!client) return yield* denied
+
+    if (kind === "client") {
+      yield* tx.update(clients).set({ revoked: true }).where(eq(clients.id, id))
+    }
+
+    yield* tx.update(sessions).set({ closed: true }).where(
+      kind === "client" ? eq(sessions.client, id) : eq(sessions.id, id)
+    )
+    yield* audit(yield* context(tx, principal), "mcp.revoke." + kind, id)
+
+    return { id }
+  }))
+})
+
+/**
+ * Lists client metadata without credentials or token hashes.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fn("Mcp.list")(function*(owner: string) {
+  const db = yield* Database
+  const rows = yield* db.select().from(Tables.clients).where(eq(Tables.clients.owner, owner)).orderBy(
+    desc(Tables.clients.created)
+  )
+
+  return rows.map(summary)
+})
+
+/**
+ * Lists the latest 100 session management IDs, never transport session handles.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const sessions = Effect.fn("Mcp.sessions")(function*(owner: string) {
+  const db = yield* Database
+  const { sessions, clients } = Tables
+  const rows = yield* db.select({
+    id: sessions.id,
+    client: sessions.client,
+    started: sessions.started,
+    expires: sessions.expires,
+    closed: sessions.closed
+  })
+    .from(sessions).innerJoin(clients, eq(clients.id, sessions.client))
+    .where(eq(clients.owner, owner)).orderBy(desc(sessions.started)).limit(100)
+
+  return rows
+})
+
+/**
+ * Reads the latest 100 dispositions across the owner's clients.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const history = Effect.fn("Mcp.history")(function*(owner: string) {
+  const db = yield* Database
+  const { invocations, clients } = Tables
+  const rows = yield* db.select({ activity: invocations }).from(invocations)
+    .innerJoin(clients, eq(clients.id, invocations.client))
+    .where(eq(clients.owner, owner)).orderBy(desc(invocations.started)).limit(100)
+
+  return rows.map((row) => row.activity)
+})
+
+/**
+ * Returns original delegations for auditing, including revoked clients.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const grants = Effect.fn("Mcp.grants")(function*(owner: string, id?: string) {
+  const db = yield* Database
+  const { grants, clients } = Tables
+  const rows = yield* db.select({ grant: grants }).from(grants).innerJoin(clients, eq(clients.id, grants.client))
+    .where(and(eq(clients.owner, owner), id ? eq(clients.id, id) : undefined))
+
+  return rows.map((row) => row.grant)
+})
+
+/**
+ * Shows only tools that can still be used with this client.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const tools = Effect.fn("Mcp.tools")(function*(owner: string, apps: ReadonlyArray<string>, id: string) {
+  const db = yield* Database
+  const { clients } = Tables
+  const [client] = yield* db.select().from(clients).where(and(eq(clients.id, id), eq(clients.owner, owner)))
+
+  if (!client || client.revoked || client.expires <= (yield* Clock.currentTimeMillis) || !apps.includes(client.app)) {
+    return yield* denied
+  }
+
+  return yield* Tools.list({ owner, apps, trace: randomUUID(), fresh: false }, client.app, yield* grants(owner, id))
+})

@@ -42,6 +42,11 @@ api.envoyos.localhost, auth.envoyos.localhost, share.envoyos.localhost {
   reverse_proxy server:8080
 }
 
+mcp.envoyos.localhost {
+  tls internal
+  reverse_proxy /mcp server:8080
+}
+
 storage.envoyos.localhost {
   tls internal
   header {

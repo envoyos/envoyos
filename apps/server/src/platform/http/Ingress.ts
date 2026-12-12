@@ -30,6 +30,7 @@ export const ingress = (config: ServerConfig) =>
 
       const known = new Set([
         "/docs",
+        "/mcp",
         "/openapi.json",
         "/system/status",
         "/system/applications",
@@ -88,7 +89,9 @@ export const ingress = (config: ServerConfig) =>
               })
             }
 
-            if (method !== "GET" && method !== "POST") return reject(405, "MethodNotAllowed")
+            if (method !== "GET" && method !== "POST" && !(path === "/mcp" && method === "DELETE")) {
+              return reject(405, "MethodNotAllowed")
+            }
 
             return yield* Effect.gen(function*() {
               if (!(yield* acceptsBody(request))) return reject(413, "PayloadTooLarge")

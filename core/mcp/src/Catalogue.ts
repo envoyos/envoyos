@@ -1,0 +1,224 @@
+/**
+ * Scoped discovery, report access and approval status without provider credentials.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import * as Tools from "@envoyos/agents/Tools"
+import { Database } from "@envoyos/database/Database"
+import { denied } from "@envoyos/identity/Contract"
+import { executions, syncs } from "@envoyos/integrations/Schema"
+import { snapshot } from "@envoyos/integrations/Sync"
+import { and, desc, eq, inArray } from "drizzle-orm"
+import { Effect, Schema } from "effect"
+import { McpSchema } from "effect/ai"
+
+import { Current, recheck } from "./Access.ts"
+import { grants } from "./Clients.ts"
+import { invocations } from "./Schema.ts"
+
+/**
+ * Excludes stale permissions even if the client discovered a tool earlier.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const available = Effect.gen(function*() {
+  const client = yield* Current
+
+  yield* recheck(client)
+
+  return yield* Tools.list(client.principal, client.app, yield* grants(client.principal.owner, client.id))
+})
+
+/**
+ * A live delegation with the registered provider schemas.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Entry = Effect.Success<typeof available>[number]
+
+/**
+ * Refuse oversized structured responses without truncating their JSON.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
+export const bounded = (value: unknown) => {
+  const text = JSON.stringify(value)
+
+  return Buffer.byteLength(text) > 256 * 1024 ? denied : Effect.succeed(text)
+}
+
+/**
+ * Selects published snapshots for the exact delegated slot, operation and revision.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const reports = Effect.gen(function*() {
+  const client = yield* Current
+
+  if (!client.resources) return yield* denied
+
+  const entries = yield* available
+  const db = yield* Database
+
+  if (!entries.length) return []
+
+  const rows = yield* db.select({
+    id: syncs.id,
+    binding: syncs.binding,
+    operation: syncs.operation,
+    revision: syncs.revision,
+    updated: syncs.lastSuccess
+  }).from(syncs).where(
+    and(eq(syncs.owner, client.principal.owner), inArray(syncs.binding, entries.map((entry) => entry.binding)))
+  )
+
+  return rows.filter((row) =>
+    row.updated !== null &&
+    entries.some((entry) =>
+      entry.binding === row.binding && entry.revision === row.revision && entry.operation === row.operation
+    )
+  ).map((row) => ({ ...row, uri: "envoyos://reports/" + row.id }))
+})
+
+/**
+ * Revalidate the report's current grant and session before releasing its contents.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const read = Effect.fn("Mcp.read")(function*(id: string) {
+  const client = yield* Current
+  const report = (yield* reports).find((entry) => entry.id === id)
+
+  if (!report) return yield* denied
+
+  const pages = yield* snapshot(client.principal, client.app, id)
+
+  yield* recheck(client)
+
+  return yield* bounded(pages)
+})
+
+/**
+ * A client can see status only for its own still-authorized actions.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const approvals = Effect.gen(function*() {
+  const client = yield* Current
+  const entries = yield* available
+  const db = yield* Database
+  const rows = yield* db.select({
+    id: executions.id,
+    operation: executions.operation,
+    state: executions.state,
+    binding: executions.binding,
+    revision: executions.revision
+  }).from(executions).innerJoin(invocations, eq(invocations.trace, executions.trace))
+    .where(
+      and(eq(invocations.client, client.id), eq(executions.source, "mcp"), eq(executions.owner, client.principal.owner))
+    )
+    .orderBy(desc(executions.started)).limit(50)
+
+  return rows.filter((row) =>
+    entries.some((entry) =>
+      entry.risk !== "read" && entry.binding === row.binding && entry.revision === row.revision &&
+      entry.operation === row.operation
+    )
+  )
+})
+
+const name = Schema.NonEmptyString.check(Schema.isMaxLength(160))
+
+const selected = { operation: name, binding: Schema.String.check(Schema.isUUID()) }
+
+/**
+ * Every action has a client-scoped retry key. The server supplies the pinned revision.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const action = Schema.Struct({
+  key: name,
+  input: Schema.JsonObject,
+  cursor: Schema.optionalKey(Schema.NonEmptyString)
+})
+
+/**
+ * Request contracts for the compact discovery tools.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const helpers = {
+  "envoyos.search": Schema.Struct({
+    query: Schema.optionalKey(name),
+    offset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))
+  }),
+  "envoyos.describe": Schema.Struct(selected),
+  "envoyos.execute": Schema.Struct({ ...selected, ...action.fields }),
+  "envoyos.resources": Schema.Record(Schema.String, Schema.Never),
+  "envoyos.approvals": Schema.Record(Schema.String, Schema.Never)
+}
+
+const descriptions = {
+  "envoyos.search": "Search permitted operations in pages of 20.",
+  "envoyos.describe": "Read input and output schemas for an operation and binding.",
+  "envoyos.execute": "Run a permitted operation. Resubmit the exact request after owner approval.",
+  "envoyos.resources": "List available report snapshots.",
+  "envoyos.approvals": "Check the latest approval receipts. Only the owner can approve changes."
+}
+
+const tool = (name: string, description: string, schema: Schema.Constraint, readOnlyHint: boolean) =>
+  new McpSchema.Tool({
+    name,
+    description,
+    annotations: McpSchema.ToolAnnotations.make({ readOnlyHint }),
+    inputSchema: Schema.decodeUnknownSync(McpSchema.ToolJson)(Schema.toJsonSchemaDocument(schema).schema)
+  })
+
+/**
+ * Operation names can repeat across bindings. Direct calls must select a binding explicitly.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const discover = Effect.gen(function*() {
+  const client = yield* Current
+  const entries = yield* available
+  const names = new Map(entries.map((entry) => [entry.operation, entry]))
+  const tools = Object.entries(helpers).filter(([name]) => name !== "envoyos.resources" || client.resources)
+    .map(([name, schema]) =>
+      tool(name, descriptions[name as keyof typeof descriptions], schema, name !== "envoyos.execute")
+    )
+
+  for (const entry of names.values()) {
+    tools.push(
+      tool(
+        entry.operation,
+        entry.description,
+        Schema.Struct({ binding: selected.binding, ...action.fields }),
+        entry.risk === "read"
+      )
+    )
+  }
+
+  yield* bounded(tools)
+
+  return tools
+})

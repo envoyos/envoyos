@@ -3,14 +3,18 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { accessQueries } from "../features/access/atoms/access.ts"
+import { inboxQueries } from "../features/activity/atoms/inbox.ts"
+import { connectionsQueries } from "../features/connections/atoms/connections.ts"
+import { inventoryQueries } from "../features/data/atoms/inventory.ts"
+import { executionQueries } from "../features/execution/atoms/execution.ts"
+import { homeQueries } from "../features/home/atoms/overview.ts"
+import { intelligenceQueries } from "../features/intelligence/atoms/intelligence.ts"
+import { telemetryQueries } from "../features/observability/atoms/telemetry.ts"
+import { platformQueries } from "../features/platform/atoms/platform.ts"
+import { settingsQueries } from "../features/settings/atoms/settings.ts"
 import type { Page } from "../features/shell/model/pages.ts"
-import { connectionsQueries } from "./connections.ts"
 import type { Projection } from "./context.ts"
-import { executionQueries } from "./execution.ts"
-import { intelligenceQueries } from "./intelligence.ts"
-import { inventoryQueries } from "./inventory.ts"
-import { overviewQueries } from "./overview.ts"
-import { telemetryQueries } from "./telemetry.ts"
 
 /**
  * Each domain owns its endpoint projections.
@@ -23,6 +27,10 @@ export const queries: Record<Page, Projection> = {
   ...executionQueries,
   ...intelligenceQueries,
   ...inventoryQueries,
-  ...overviewQueries,
+  ...accessQueries,
+  ...inboxQueries,
+  ...settingsQueries,
+  ...homeQueries,
+  ...platformQueries,
   ...telemetryQueries
 }

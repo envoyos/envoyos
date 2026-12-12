@@ -11,10 +11,10 @@ import { Atom, Reactivity } from "effect/reactivity"
 
 import { commands } from "../atoms/commands.ts"
 import { inspect } from "../atoms/details.ts"
-import type { Operation } from "../atoms/mutations/input.ts"
+import type { Operation } from "../atoms/operation.ts"
 import { queries } from "../atoms/pages.ts"
-import type { Change } from "../features/records/model/actions.ts"
-import type { Entry, View } from "../features/records/model/records.ts"
+import type { Change } from "./actions.ts"
+import type { Entry, View } from "./records.ts"
 
 class RouteKey extends Data.Class<View> {}
 

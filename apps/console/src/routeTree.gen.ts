@@ -9,1072 +9,1044 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from "./routes/__root"
-import { Route as ConsoleRouteImport } from "./routes/_console"
-import { Route as ConsoleIndexRouteImport } from "./routes/_console/index"
-import { Route as ConsoleaccessAuditRouteImport } from "./routes/_console/(access)/audit"
-import { Route as ConsoleaccessCredentialsRouteImport } from "./routes/_console/(access)/credentials"
-import { Route as ConsoleaccessDevicesRouteImport } from "./routes/_console/(access)/devices"
-import { Route as ConsoleaccessGuestsRouteImport } from "./routes/_console/(access)/guests"
-import { Route as ConsoleaccessSessionsRouteImport } from "./routes/_console/(access)/sessions"
-import { Route as ConsoleaccessSettingsRouteImport } from "./routes/_console/(access)/settings"
-import { Route as ConsoleaccessSharesRouteImport } from "./routes/_console/(access)/shares"
-import { Route as ConsoleconnectionsAccountsRouteImport } from "./routes/_console/(connections)/accounts"
-import { Route as ConsoleconnectionsBindingsRouteImport } from "./routes/_console/(connections)/bindings"
-import { Route as ConsoleconnectionsExecutionsRouteImport } from "./routes/_console/(connections)/executions"
-import { Route as ConsoleconnectionsIntegrationsRouteImport } from "./routes/_console/(connections)/integrations"
-import { Route as ConsoleconnectionsNotificationsRouteImport } from "./routes/_console/(connections)/notifications"
-import { Route as ConsoleconnectionsWebhooksRouteImport } from "./routes/_console/(connections)/webhooks"
-import { Route as ConsoleconsoleActivityRouteImport } from "./routes/_console/(console)/activity"
-import { Route as ConsoleconsoleInboxRouteImport } from "./routes/_console/(console)/inbox"
-import { Route as ConsoleconsoleOverviewRouteImport } from "./routes/_console/(console)/overview"
-import { Route as ConsoledataBackupsRouteImport } from "./routes/_console/(data)/backups"
-import { Route as ConsoledataCacheRouteImport } from "./routes/_console/(data)/cache"
-import { Route as ConsoledataDatabaseRouteImport } from "./routes/_console/(data)/database"
-import { Route as ConsoledataSearchRouteImport } from "./routes/_console/(data)/search"
-import { Route as ConsoledataStorageRouteImport } from "./routes/_console/(data)/storage"
-import { Route as ConsoledataUploadsRouteImport } from "./routes/_console/(data)/uploads"
-import { Route as ConsoleexecutionApprovalsRouteImport } from "./routes/_console/(execution)/approvals"
-import { Route as ConsoleexecutionEventsRouteImport } from "./routes/_console/(execution)/events"
-import { Route as ConsoleexecutionQueuesRouteImport } from "./routes/_console/(execution)/queues"
-import { Route as ConsoleexecutionRunsRouteImport } from "./routes/_console/(execution)/runs"
-import { Route as ConsoleexecutionSchedulesRouteImport } from "./routes/_console/(execution)/schedules"
-import { Route as ConsoleexecutionWorkflowsRouteImport } from "./routes/_console/(execution)/workflows"
-import { Route as ConsoleintelligenceAgentRunsRouteImport } from "./routes/_console/(intelligence)/agent-runs"
-import { Route as ConsoleintelligenceAgentsRouteImport } from "./routes/_console/(intelligence)/agents"
-import { Route as ConsoleintelligenceBudgetsRouteImport } from "./routes/_console/(intelligence)/budgets"
-import { Route as ConsoleintelligenceMcpRouteImport } from "./routes/_console/(intelligence)/mcp"
-import { Route as ConsoleintelligenceModelsRouteImport } from "./routes/_console/(intelligence)/models"
-import { Route as ConsoleintelligenceUsageRouteImport } from "./routes/_console/(intelligence)/usage"
-import { Route as ConsoleobservabilityAlertsRouteImport } from "./routes/_console/(observability)/alerts"
-import { Route as ConsoleobservabilityErrorsRouteImport } from "./routes/_console/(observability)/errors"
-import { Route as ConsoleobservabilityIncidentsRouteImport } from "./routes/_console/(observability)/incidents"
-import { Route as ConsoleobservabilityLogsRouteImport } from "./routes/_console/(observability)/logs"
-import { Route as ConsoleobservabilityMetricsRouteImport } from "./routes/_console/(observability)/metrics"
-import { Route as ConsoleplatformDeploymentsRouteImport } from "./routes/_console/(platform)/deployments"
-import { Route as ConsoleplatformInfrastructureRouteImport } from "./routes/_console/(platform)/infrastructure"
-import { Route as ConsoleplatformMachinesRouteImport } from "./routes/_console/(platform)/machines"
-import { Route as ConsoleobservabilityTracesIndexRouteImport } from "./routes/_console/(observability)/traces.index"
-import { Route as ConsoleobservabilityTracesTraceIdRouteImport } from "./routes/_console/(observability)/traces.$traceId"
-import { Route as ConsoleplatformApplicationsIndexRouteImport } from "./routes/_console/(platform)/applications.index"
-import { Route as ConsoleplatformApplicationsAppIdRouteImport } from "./routes/_console/(platform)/applications.$appId"
+import { Route as AppRouteImport } from "./routes/_app"
+import { Route as AppIndexRouteImport } from "./routes/_app/index"
+import { Route as AppAccountsRouteImport } from "./routes/_app/accounts"
+import { Route as AppActivityRouteImport } from "./routes/_app/activity"
+import { Route as AppAgentRunsRouteImport } from "./routes/_app/agent-runs"
+import { Route as AppAgentsRouteImport } from "./routes/_app/agents"
+import { Route as AppAlertsRouteImport } from "./routes/_app/alerts"
+import { Route as AppApprovalsRouteImport } from "./routes/_app/approvals"
+import { Route as AppAuditRouteImport } from "./routes/_app/audit"
+import { Route as AppBackupsRouteImport } from "./routes/_app/backups"
+import { Route as AppBindingsRouteImport } from "./routes/_app/bindings"
+import { Route as AppBudgetsRouteImport } from "./routes/_app/budgets"
+import { Route as AppCacheRouteImport } from "./routes/_app/cache"
+import { Route as AppCredentialsRouteImport } from "./routes/_app/credentials"
+import { Route as AppDatabaseRouteImport } from "./routes/_app/database"
+import { Route as AppDeploymentsRouteImport } from "./routes/_app/deployments"
+import { Route as AppDevicesRouteImport } from "./routes/_app/devices"
+import { Route as AppErrorsRouteImport } from "./routes/_app/errors"
+import { Route as AppEventsRouteImport } from "./routes/_app/events"
+import { Route as AppExecutionsRouteImport } from "./routes/_app/executions"
+import { Route as AppGuestsRouteImport } from "./routes/_app/guests"
+import { Route as AppInboxRouteImport } from "./routes/_app/inbox"
+import { Route as AppIncidentsRouteImport } from "./routes/_app/incidents"
+import { Route as AppInfrastructureRouteImport } from "./routes/_app/infrastructure"
+import { Route as AppIntegrationsRouteImport } from "./routes/_app/integrations"
+import { Route as AppLogsRouteImport } from "./routes/_app/logs"
+import { Route as AppMachinesRouteImport } from "./routes/_app/machines"
+import { Route as AppMcpRouteImport } from "./routes/_app/mcp"
+import { Route as AppMetricsRouteImport } from "./routes/_app/metrics"
+import { Route as AppModelsRouteImport } from "./routes/_app/models"
+import { Route as AppNotificationsRouteImport } from "./routes/_app/notifications"
+import { Route as AppOverviewRouteImport } from "./routes/_app/overview"
+import { Route as AppQueuesRouteImport } from "./routes/_app/queues"
+import { Route as AppRunsRouteImport } from "./routes/_app/runs"
+import { Route as AppSchedulesRouteImport } from "./routes/_app/schedules"
+import { Route as AppSearchRouteImport } from "./routes/_app/search"
+import { Route as AppSessionsRouteImport } from "./routes/_app/sessions"
+import { Route as AppSettingsRouteImport } from "./routes/_app/settings"
+import { Route as AppSharesRouteImport } from "./routes/_app/shares"
+import { Route as AppStorageRouteImport } from "./routes/_app/storage"
+import { Route as AppUploadsRouteImport } from "./routes/_app/uploads"
+import { Route as AppUsageRouteImport } from "./routes/_app/usage"
+import { Route as AppWebhooksRouteImport } from "./routes/_app/webhooks"
+import { Route as AppWorkflowsRouteImport } from "./routes/_app/workflows"
+import { Route as AppApplicationsIndexRouteImport } from "./routes/_app/applications/index"
+import { Route as AppApplicationsAppIdRouteImport } from "./routes/_app/applications/$appId"
+import { Route as AppTracesIndexRouteImport } from "./routes/_app/traces/index"
+import { Route as AppTracesTraceIdRouteImport } from "./routes/_app/traces/$traceId"
 
-const ConsoleRoute = ConsoleRouteImport.update({
-  id: "/_console",
+const AppRoute = AppRouteImport.update({
+  id: "/_app",
   getParentRoute: () => rootRouteImport,
 } as any)
-const ConsoleIndexRoute = ConsoleIndexRouteImport.update({
+const AppIndexRoute = AppIndexRouteImport.update({
   id: "/",
   path: "/",
-  getParentRoute: () => ConsoleRoute,
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoleaccessAuditRoute = ConsoleaccessAuditRouteImport.update({
-  id: "/(access)/audit",
-  path: "/audit",
-  getParentRoute: () => ConsoleRoute,
+const AppAccountsRoute = AppAccountsRouteImport.update({
+  id: "/accounts",
+  path: "/accounts",
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoleaccessCredentialsRoute =
-  ConsoleaccessCredentialsRouteImport.update({
-    id: "/(access)/credentials",
-    path: "/credentials",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleaccessDevicesRoute = ConsoleaccessDevicesRouteImport.update({
-  id: "/(access)/devices",
-  path: "/devices",
-  getParentRoute: () => ConsoleRoute,
-} as any)
-const ConsoleaccessGuestsRoute = ConsoleaccessGuestsRouteImport.update({
-  id: "/(access)/guests",
-  path: "/guests",
-  getParentRoute: () => ConsoleRoute,
-} as any)
-const ConsoleaccessSessionsRoute = ConsoleaccessSessionsRouteImport.update({
-  id: "/(access)/sessions",
-  path: "/sessions",
-  getParentRoute: () => ConsoleRoute,
-} as any)
-const ConsoleaccessSettingsRoute = ConsoleaccessSettingsRouteImport.update({
-  id: "/(access)/settings",
-  path: "/settings",
-  getParentRoute: () => ConsoleRoute,
-} as any)
-const ConsoleaccessSharesRoute = ConsoleaccessSharesRouteImport.update({
-  id: "/(access)/shares",
-  path: "/shares",
-  getParentRoute: () => ConsoleRoute,
-} as any)
-const ConsoleconnectionsAccountsRoute =
-  ConsoleconnectionsAccountsRouteImport.update({
-    id: "/(connections)/accounts",
-    path: "/accounts",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleconnectionsBindingsRoute =
-  ConsoleconnectionsBindingsRouteImport.update({
-    id: "/(connections)/bindings",
-    path: "/bindings",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleconnectionsExecutionsRoute =
-  ConsoleconnectionsExecutionsRouteImport.update({
-    id: "/(connections)/executions",
-    path: "/executions",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleconnectionsIntegrationsRoute =
-  ConsoleconnectionsIntegrationsRouteImport.update({
-    id: "/(connections)/integrations",
-    path: "/integrations",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleconnectionsNotificationsRoute =
-  ConsoleconnectionsNotificationsRouteImport.update({
-    id: "/(connections)/notifications",
-    path: "/notifications",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleconnectionsWebhooksRoute =
-  ConsoleconnectionsWebhooksRouteImport.update({
-    id: "/(connections)/webhooks",
-    path: "/webhooks",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleconsoleActivityRoute = ConsoleconsoleActivityRouteImport.update({
-  id: "/(console)/activity",
+const AppActivityRoute = AppActivityRouteImport.update({
+  id: "/activity",
   path: "/activity",
-  getParentRoute: () => ConsoleRoute,
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoleconsoleInboxRoute = ConsoleconsoleInboxRouteImport.update({
-  id: "/(console)/inbox",
-  path: "/inbox",
-  getParentRoute: () => ConsoleRoute,
+const AppAgentRunsRoute = AppAgentRunsRouteImport.update({
+  id: "/agent-runs",
+  path: "/agent-runs",
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoleconsoleOverviewRoute = ConsoleconsoleOverviewRouteImport.update({
-  id: "/(console)/overview",
-  path: "/overview",
-  getParentRoute: () => ConsoleRoute,
+const AppAgentsRoute = AppAgentsRouteImport.update({
+  id: "/agents",
+  path: "/agents",
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoledataBackupsRoute = ConsoledataBackupsRouteImport.update({
-  id: "/(data)/backups",
+const AppAlertsRoute = AppAlertsRouteImport.update({
+  id: "/alerts",
+  path: "/alerts",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApprovalsRoute = AppApprovalsRouteImport.update({
+  id: "/approvals",
+  path: "/approvals",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAuditRoute = AppAuditRouteImport.update({
+  id: "/audit",
+  path: "/audit",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBackupsRoute = AppBackupsRouteImport.update({
+  id: "/backups",
   path: "/backups",
-  getParentRoute: () => ConsoleRoute,
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoledataCacheRoute = ConsoledataCacheRouteImport.update({
-  id: "/(data)/cache",
+const AppBindingsRoute = AppBindingsRouteImport.update({
+  id: "/bindings",
+  path: "/bindings",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBudgetsRoute = AppBudgetsRouteImport.update({
+  id: "/budgets",
+  path: "/budgets",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCacheRoute = AppCacheRouteImport.update({
+  id: "/cache",
   path: "/cache",
-  getParentRoute: () => ConsoleRoute,
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoledataDatabaseRoute = ConsoledataDatabaseRouteImport.update({
-  id: "/(data)/database",
+const AppCredentialsRoute = AppCredentialsRouteImport.update({
+  id: "/credentials",
+  path: "/credentials",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDatabaseRoute = AppDatabaseRouteImport.update({
+  id: "/database",
   path: "/database",
-  getParentRoute: () => ConsoleRoute,
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoledataSearchRoute = ConsoledataSearchRouteImport.update({
-  id: "/(data)/search",
-  path: "/search",
-  getParentRoute: () => ConsoleRoute,
+const AppDeploymentsRoute = AppDeploymentsRouteImport.update({
+  id: "/deployments",
+  path: "/deployments",
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoledataStorageRoute = ConsoledataStorageRouteImport.update({
-  id: "/(data)/storage",
-  path: "/storage",
-  getParentRoute: () => ConsoleRoute,
+const AppDevicesRoute = AppDevicesRouteImport.update({
+  id: "/devices",
+  path: "/devices",
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoledataUploadsRoute = ConsoledataUploadsRouteImport.update({
-  id: "/(data)/uploads",
-  path: "/uploads",
-  getParentRoute: () => ConsoleRoute,
+const AppErrorsRoute = AppErrorsRouteImport.update({
+  id: "/errors",
+  path: "/errors",
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoleexecutionApprovalsRoute =
-  ConsoleexecutionApprovalsRouteImport.update({
-    id: "/(execution)/approvals",
-    path: "/approvals",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleexecutionEventsRoute = ConsoleexecutionEventsRouteImport.update({
-  id: "/(execution)/events",
+const AppEventsRoute = AppEventsRouteImport.update({
+  id: "/events",
   path: "/events",
-  getParentRoute: () => ConsoleRoute,
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoleexecutionQueuesRoute = ConsoleexecutionQueuesRouteImport.update({
-  id: "/(execution)/queues",
-  path: "/queues",
-  getParentRoute: () => ConsoleRoute,
+const AppExecutionsRoute = AppExecutionsRouteImport.update({
+  id: "/executions",
+  path: "/executions",
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoleexecutionRunsRoute = ConsoleexecutionRunsRouteImport.update({
-  id: "/(execution)/runs",
-  path: "/runs",
-  getParentRoute: () => ConsoleRoute,
+const AppGuestsRoute = AppGuestsRouteImport.update({
+  id: "/guests",
+  path: "/guests",
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoleexecutionSchedulesRoute =
-  ConsoleexecutionSchedulesRouteImport.update({
-    id: "/(execution)/schedules",
-    path: "/schedules",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleexecutionWorkflowsRoute =
-  ConsoleexecutionWorkflowsRouteImport.update({
-    id: "/(execution)/workflows",
-    path: "/workflows",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleintelligenceAgentRunsRoute =
-  ConsoleintelligenceAgentRunsRouteImport.update({
-    id: "/(intelligence)/agent-runs",
-    path: "/agent-runs",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleintelligenceAgentsRoute =
-  ConsoleintelligenceAgentsRouteImport.update({
-    id: "/(intelligence)/agents",
-    path: "/agents",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleintelligenceBudgetsRoute =
-  ConsoleintelligenceBudgetsRouteImport.update({
-    id: "/(intelligence)/budgets",
-    path: "/budgets",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleintelligenceMcpRoute = ConsoleintelligenceMcpRouteImport.update({
-  id: "/(intelligence)/mcp",
-  path: "/mcp",
-  getParentRoute: () => ConsoleRoute,
+const AppInboxRoute = AppInboxRouteImport.update({
+  id: "/inbox",
+  path: "/inbox",
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoleintelligenceModelsRoute =
-  ConsoleintelligenceModelsRouteImport.update({
-    id: "/(intelligence)/models",
-    path: "/models",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleintelligenceUsageRoute =
-  ConsoleintelligenceUsageRouteImport.update({
-    id: "/(intelligence)/usage",
-    path: "/usage",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleobservabilityAlertsRoute =
-  ConsoleobservabilityAlertsRouteImport.update({
-    id: "/(observability)/alerts",
-    path: "/alerts",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleobservabilityErrorsRoute =
-  ConsoleobservabilityErrorsRouteImport.update({
-    id: "/(observability)/errors",
-    path: "/errors",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleobservabilityIncidentsRoute =
-  ConsoleobservabilityIncidentsRouteImport.update({
-    id: "/(observability)/incidents",
-    path: "/incidents",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleobservabilityLogsRoute =
-  ConsoleobservabilityLogsRouteImport.update({
-    id: "/(observability)/logs",
-    path: "/logs",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleobservabilityMetricsRoute =
-  ConsoleobservabilityMetricsRouteImport.update({
-    id: "/(observability)/metrics",
-    path: "/metrics",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleplatformDeploymentsRoute =
-  ConsoleplatformDeploymentsRouteImport.update({
-    id: "/(platform)/deployments",
-    path: "/deployments",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleplatformInfrastructureRoute =
-  ConsoleplatformInfrastructureRouteImport.update({
-    id: "/(platform)/infrastructure",
-    path: "/infrastructure",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleplatformMachinesRoute = ConsoleplatformMachinesRouteImport.update({
-  id: "/(platform)/machines",
+const AppIncidentsRoute = AppIncidentsRouteImport.update({
+  id: "/incidents",
+  path: "/incidents",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInfrastructureRoute = AppInfrastructureRouteImport.update({
+  id: "/infrastructure",
+  path: "/infrastructure",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppIntegrationsRoute = AppIntegrationsRouteImport.update({
+  id: "/integrations",
+  path: "/integrations",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLogsRoute = AppLogsRouteImport.update({
+  id: "/logs",
+  path: "/logs",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMachinesRoute = AppMachinesRouteImport.update({
+  id: "/machines",
   path: "/machines",
-  getParentRoute: () => ConsoleRoute,
+  getParentRoute: () => AppRoute,
 } as any)
-const ConsoleobservabilityTracesIndexRoute =
-  ConsoleobservabilityTracesIndexRouteImport.update({
-    id: "/(observability)/traces/",
-    path: "/traces/",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleobservabilityTracesTraceIdRoute =
-  ConsoleobservabilityTracesTraceIdRouteImport.update({
-    id: "/(observability)/traces/$traceId",
-    path: "/traces/$traceId",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleplatformApplicationsIndexRoute =
-  ConsoleplatformApplicationsIndexRouteImport.update({
-    id: "/(platform)/applications/",
-    path: "/applications/",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
-const ConsoleplatformApplicationsAppIdRoute =
-  ConsoleplatformApplicationsAppIdRouteImport.update({
-    id: "/(platform)/applications/$appId",
-    path: "/applications/$appId",
-    getParentRoute: () => ConsoleRoute,
-  } as any)
+const AppMcpRoute = AppMcpRouteImport.update({
+  id: "/mcp",
+  path: "/mcp",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMetricsRoute = AppMetricsRouteImport.update({
+  id: "/metrics",
+  path: "/metrics",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppModelsRoute = AppModelsRouteImport.update({
+  id: "/models",
+  path: "/models",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNotificationsRoute = AppNotificationsRouteImport.update({
+  id: "/notifications",
+  path: "/notifications",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOverviewRoute = AppOverviewRouteImport.update({
+  id: "/overview",
+  path: "/overview",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQueuesRoute = AppQueuesRouteImport.update({
+  id: "/queues",
+  path: "/queues",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRunsRoute = AppRunsRouteImport.update({
+  id: "/runs",
+  path: "/runs",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSchedulesRoute = AppSchedulesRouteImport.update({
+  id: "/schedules",
+  path: "/schedules",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSearchRoute = AppSearchRouteImport.update({
+  id: "/search",
+  path: "/search",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSessionsRoute = AppSessionsRouteImport.update({
+  id: "/sessions",
+  path: "/sessions",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: "/settings",
+  path: "/settings",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSharesRoute = AppSharesRouteImport.update({
+  id: "/shares",
+  path: "/shares",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStorageRoute = AppStorageRouteImport.update({
+  id: "/storage",
+  path: "/storage",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUploadsRoute = AppUploadsRouteImport.update({
+  id: "/uploads",
+  path: "/uploads",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUsageRoute = AppUsageRouteImport.update({
+  id: "/usage",
+  path: "/usage",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWebhooksRoute = AppWebhooksRouteImport.update({
+  id: "/webhooks",
+  path: "/webhooks",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppWorkflowsRoute = AppWorkflowsRouteImport.update({
+  id: "/workflows",
+  path: "/workflows",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApplicationsIndexRoute = AppApplicationsIndexRouteImport.update({
+  id: "/applications/",
+  path: "/applications/",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApplicationsAppIdRoute = AppApplicationsAppIdRouteImport.update({
+  id: "/applications/$appId",
+  path: "/applications/$appId",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTracesIndexRoute = AppTracesIndexRouteImport.update({
+  id: "/traces/",
+  path: "/traces/",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTracesTraceIdRoute = AppTracesTraceIdRouteImport.update({
+  id: "/traces/$traceId",
+  path: "/traces/$traceId",
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
-  "/": typeof ConsoleIndexRoute
-  "/audit": typeof ConsoleaccessAuditRoute
-  "/credentials": typeof ConsoleaccessCredentialsRoute
-  "/devices": typeof ConsoleaccessDevicesRoute
-  "/guests": typeof ConsoleaccessGuestsRoute
-  "/sessions": typeof ConsoleaccessSessionsRoute
-  "/settings": typeof ConsoleaccessSettingsRoute
-  "/shares": typeof ConsoleaccessSharesRoute
-  "/accounts": typeof ConsoleconnectionsAccountsRoute
-  "/bindings": typeof ConsoleconnectionsBindingsRoute
-  "/executions": typeof ConsoleconnectionsExecutionsRoute
-  "/integrations": typeof ConsoleconnectionsIntegrationsRoute
-  "/notifications": typeof ConsoleconnectionsNotificationsRoute
-  "/webhooks": typeof ConsoleconnectionsWebhooksRoute
-  "/activity": typeof ConsoleconsoleActivityRoute
-  "/inbox": typeof ConsoleconsoleInboxRoute
-  "/overview": typeof ConsoleconsoleOverviewRoute
-  "/backups": typeof ConsoledataBackupsRoute
-  "/cache": typeof ConsoledataCacheRoute
-  "/database": typeof ConsoledataDatabaseRoute
-  "/search": typeof ConsoledataSearchRoute
-  "/storage": typeof ConsoledataStorageRoute
-  "/uploads": typeof ConsoledataUploadsRoute
-  "/approvals": typeof ConsoleexecutionApprovalsRoute
-  "/events": typeof ConsoleexecutionEventsRoute
-  "/queues": typeof ConsoleexecutionQueuesRoute
-  "/runs": typeof ConsoleexecutionRunsRoute
-  "/schedules": typeof ConsoleexecutionSchedulesRoute
-  "/workflows": typeof ConsoleexecutionWorkflowsRoute
-  "/agent-runs": typeof ConsoleintelligenceAgentRunsRoute
-  "/agents": typeof ConsoleintelligenceAgentsRoute
-  "/budgets": typeof ConsoleintelligenceBudgetsRoute
-  "/mcp": typeof ConsoleintelligenceMcpRoute
-  "/models": typeof ConsoleintelligenceModelsRoute
-  "/usage": typeof ConsoleintelligenceUsageRoute
-  "/alerts": typeof ConsoleobservabilityAlertsRoute
-  "/errors": typeof ConsoleobservabilityErrorsRoute
-  "/incidents": typeof ConsoleobservabilityIncidentsRoute
-  "/logs": typeof ConsoleobservabilityLogsRoute
-  "/metrics": typeof ConsoleobservabilityMetricsRoute
-  "/deployments": typeof ConsoleplatformDeploymentsRoute
-  "/infrastructure": typeof ConsoleplatformInfrastructureRoute
-  "/machines": typeof ConsoleplatformMachinesRoute
-  "/traces/$traceId": typeof ConsoleobservabilityTracesTraceIdRoute
-  "/applications/$appId": typeof ConsoleplatformApplicationsAppIdRoute
-  "/traces/": typeof ConsoleobservabilityTracesIndexRoute
-  "/applications/": typeof ConsoleplatformApplicationsIndexRoute
+  "/": typeof AppIndexRoute
+  "/accounts": typeof AppAccountsRoute
+  "/activity": typeof AppActivityRoute
+  "/agent-runs": typeof AppAgentRunsRoute
+  "/agents": typeof AppAgentsRoute
+  "/alerts": typeof AppAlertsRoute
+  "/approvals": typeof AppApprovalsRoute
+  "/audit": typeof AppAuditRoute
+  "/backups": typeof AppBackupsRoute
+  "/bindings": typeof AppBindingsRoute
+  "/budgets": typeof AppBudgetsRoute
+  "/cache": typeof AppCacheRoute
+  "/credentials": typeof AppCredentialsRoute
+  "/database": typeof AppDatabaseRoute
+  "/deployments": typeof AppDeploymentsRoute
+  "/devices": typeof AppDevicesRoute
+  "/errors": typeof AppErrorsRoute
+  "/events": typeof AppEventsRoute
+  "/executions": typeof AppExecutionsRoute
+  "/guests": typeof AppGuestsRoute
+  "/inbox": typeof AppInboxRoute
+  "/incidents": typeof AppIncidentsRoute
+  "/infrastructure": typeof AppInfrastructureRoute
+  "/integrations": typeof AppIntegrationsRoute
+  "/logs": typeof AppLogsRoute
+  "/machines": typeof AppMachinesRoute
+  "/mcp": typeof AppMcpRoute
+  "/metrics": typeof AppMetricsRoute
+  "/models": typeof AppModelsRoute
+  "/notifications": typeof AppNotificationsRoute
+  "/overview": typeof AppOverviewRoute
+  "/queues": typeof AppQueuesRoute
+  "/runs": typeof AppRunsRoute
+  "/schedules": typeof AppSchedulesRoute
+  "/search": typeof AppSearchRoute
+  "/sessions": typeof AppSessionsRoute
+  "/settings": typeof AppSettingsRoute
+  "/shares": typeof AppSharesRoute
+  "/storage": typeof AppStorageRoute
+  "/uploads": typeof AppUploadsRoute
+  "/usage": typeof AppUsageRoute
+  "/webhooks": typeof AppWebhooksRoute
+  "/workflows": typeof AppWorkflowsRoute
+  "/applications/$appId": typeof AppApplicationsAppIdRoute
+  "/traces/$traceId": typeof AppTracesTraceIdRoute
+  "/applications/": typeof AppApplicationsIndexRoute
+  "/traces/": typeof AppTracesIndexRoute
 }
 export interface FileRoutesByTo {
-  "/": typeof ConsoleIndexRoute
-  "/audit": typeof ConsoleaccessAuditRoute
-  "/credentials": typeof ConsoleaccessCredentialsRoute
-  "/devices": typeof ConsoleaccessDevicesRoute
-  "/guests": typeof ConsoleaccessGuestsRoute
-  "/sessions": typeof ConsoleaccessSessionsRoute
-  "/settings": typeof ConsoleaccessSettingsRoute
-  "/shares": typeof ConsoleaccessSharesRoute
-  "/accounts": typeof ConsoleconnectionsAccountsRoute
-  "/bindings": typeof ConsoleconnectionsBindingsRoute
-  "/executions": typeof ConsoleconnectionsExecutionsRoute
-  "/integrations": typeof ConsoleconnectionsIntegrationsRoute
-  "/notifications": typeof ConsoleconnectionsNotificationsRoute
-  "/webhooks": typeof ConsoleconnectionsWebhooksRoute
-  "/activity": typeof ConsoleconsoleActivityRoute
-  "/inbox": typeof ConsoleconsoleInboxRoute
-  "/overview": typeof ConsoleconsoleOverviewRoute
-  "/backups": typeof ConsoledataBackupsRoute
-  "/cache": typeof ConsoledataCacheRoute
-  "/database": typeof ConsoledataDatabaseRoute
-  "/search": typeof ConsoledataSearchRoute
-  "/storage": typeof ConsoledataStorageRoute
-  "/uploads": typeof ConsoledataUploadsRoute
-  "/approvals": typeof ConsoleexecutionApprovalsRoute
-  "/events": typeof ConsoleexecutionEventsRoute
-  "/queues": typeof ConsoleexecutionQueuesRoute
-  "/runs": typeof ConsoleexecutionRunsRoute
-  "/schedules": typeof ConsoleexecutionSchedulesRoute
-  "/workflows": typeof ConsoleexecutionWorkflowsRoute
-  "/agent-runs": typeof ConsoleintelligenceAgentRunsRoute
-  "/agents": typeof ConsoleintelligenceAgentsRoute
-  "/budgets": typeof ConsoleintelligenceBudgetsRoute
-  "/mcp": typeof ConsoleintelligenceMcpRoute
-  "/models": typeof ConsoleintelligenceModelsRoute
-  "/usage": typeof ConsoleintelligenceUsageRoute
-  "/alerts": typeof ConsoleobservabilityAlertsRoute
-  "/errors": typeof ConsoleobservabilityErrorsRoute
-  "/incidents": typeof ConsoleobservabilityIncidentsRoute
-  "/logs": typeof ConsoleobservabilityLogsRoute
-  "/metrics": typeof ConsoleobservabilityMetricsRoute
-  "/deployments": typeof ConsoleplatformDeploymentsRoute
-  "/infrastructure": typeof ConsoleplatformInfrastructureRoute
-  "/machines": typeof ConsoleplatformMachinesRoute
-  "/traces/$traceId": typeof ConsoleobservabilityTracesTraceIdRoute
-  "/applications/$appId": typeof ConsoleplatformApplicationsAppIdRoute
-  "/traces": typeof ConsoleobservabilityTracesIndexRoute
-  "/applications": typeof ConsoleplatformApplicationsIndexRoute
+  "/accounts": typeof AppAccountsRoute
+  "/activity": typeof AppActivityRoute
+  "/agent-runs": typeof AppAgentRunsRoute
+  "/agents": typeof AppAgentsRoute
+  "/alerts": typeof AppAlertsRoute
+  "/approvals": typeof AppApprovalsRoute
+  "/audit": typeof AppAuditRoute
+  "/backups": typeof AppBackupsRoute
+  "/bindings": typeof AppBindingsRoute
+  "/budgets": typeof AppBudgetsRoute
+  "/cache": typeof AppCacheRoute
+  "/credentials": typeof AppCredentialsRoute
+  "/database": typeof AppDatabaseRoute
+  "/deployments": typeof AppDeploymentsRoute
+  "/devices": typeof AppDevicesRoute
+  "/errors": typeof AppErrorsRoute
+  "/events": typeof AppEventsRoute
+  "/executions": typeof AppExecutionsRoute
+  "/guests": typeof AppGuestsRoute
+  "/inbox": typeof AppInboxRoute
+  "/incidents": typeof AppIncidentsRoute
+  "/infrastructure": typeof AppInfrastructureRoute
+  "/integrations": typeof AppIntegrationsRoute
+  "/logs": typeof AppLogsRoute
+  "/machines": typeof AppMachinesRoute
+  "/mcp": typeof AppMcpRoute
+  "/metrics": typeof AppMetricsRoute
+  "/models": typeof AppModelsRoute
+  "/notifications": typeof AppNotificationsRoute
+  "/overview": typeof AppOverviewRoute
+  "/queues": typeof AppQueuesRoute
+  "/runs": typeof AppRunsRoute
+  "/schedules": typeof AppSchedulesRoute
+  "/search": typeof AppSearchRoute
+  "/sessions": typeof AppSessionsRoute
+  "/settings": typeof AppSettingsRoute
+  "/shares": typeof AppSharesRoute
+  "/storage": typeof AppStorageRoute
+  "/uploads": typeof AppUploadsRoute
+  "/usage": typeof AppUsageRoute
+  "/webhooks": typeof AppWebhooksRoute
+  "/workflows": typeof AppWorkflowsRoute
+  "/": typeof AppIndexRoute
+  "/applications/$appId": typeof AppApplicationsAppIdRoute
+  "/traces/$traceId": typeof AppTracesTraceIdRoute
+  "/applications": typeof AppApplicationsIndexRoute
+  "/traces": typeof AppTracesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  "/_console": typeof ConsoleRouteWithChildren
-  "/_console/": typeof ConsoleIndexRoute
-  "/_console/(access)/audit": typeof ConsoleaccessAuditRoute
-  "/_console/(access)/credentials": typeof ConsoleaccessCredentialsRoute
-  "/_console/(access)/devices": typeof ConsoleaccessDevicesRoute
-  "/_console/(access)/guests": typeof ConsoleaccessGuestsRoute
-  "/_console/(access)/sessions": typeof ConsoleaccessSessionsRoute
-  "/_console/(access)/settings": typeof ConsoleaccessSettingsRoute
-  "/_console/(access)/shares": typeof ConsoleaccessSharesRoute
-  "/_console/(connections)/accounts": typeof ConsoleconnectionsAccountsRoute
-  "/_console/(connections)/bindings": typeof ConsoleconnectionsBindingsRoute
-  "/_console/(connections)/executions": typeof ConsoleconnectionsExecutionsRoute
-  "/_console/(connections)/integrations": typeof ConsoleconnectionsIntegrationsRoute
-  "/_console/(connections)/notifications": typeof ConsoleconnectionsNotificationsRoute
-  "/_console/(connections)/webhooks": typeof ConsoleconnectionsWebhooksRoute
-  "/_console/(console)/activity": typeof ConsoleconsoleActivityRoute
-  "/_console/(console)/inbox": typeof ConsoleconsoleInboxRoute
-  "/_console/(console)/overview": typeof ConsoleconsoleOverviewRoute
-  "/_console/(data)/backups": typeof ConsoledataBackupsRoute
-  "/_console/(data)/cache": typeof ConsoledataCacheRoute
-  "/_console/(data)/database": typeof ConsoledataDatabaseRoute
-  "/_console/(data)/search": typeof ConsoledataSearchRoute
-  "/_console/(data)/storage": typeof ConsoledataStorageRoute
-  "/_console/(data)/uploads": typeof ConsoledataUploadsRoute
-  "/_console/(execution)/approvals": typeof ConsoleexecutionApprovalsRoute
-  "/_console/(execution)/events": typeof ConsoleexecutionEventsRoute
-  "/_console/(execution)/queues": typeof ConsoleexecutionQueuesRoute
-  "/_console/(execution)/runs": typeof ConsoleexecutionRunsRoute
-  "/_console/(execution)/schedules": typeof ConsoleexecutionSchedulesRoute
-  "/_console/(execution)/workflows": typeof ConsoleexecutionWorkflowsRoute
-  "/_console/(intelligence)/agent-runs": typeof ConsoleintelligenceAgentRunsRoute
-  "/_console/(intelligence)/agents": typeof ConsoleintelligenceAgentsRoute
-  "/_console/(intelligence)/budgets": typeof ConsoleintelligenceBudgetsRoute
-  "/_console/(intelligence)/mcp": typeof ConsoleintelligenceMcpRoute
-  "/_console/(intelligence)/models": typeof ConsoleintelligenceModelsRoute
-  "/_console/(intelligence)/usage": typeof ConsoleintelligenceUsageRoute
-  "/_console/(observability)/alerts": typeof ConsoleobservabilityAlertsRoute
-  "/_console/(observability)/errors": typeof ConsoleobservabilityErrorsRoute
-  "/_console/(observability)/incidents": typeof ConsoleobservabilityIncidentsRoute
-  "/_console/(observability)/logs": typeof ConsoleobservabilityLogsRoute
-  "/_console/(observability)/metrics": typeof ConsoleobservabilityMetricsRoute
-  "/_console/(platform)/deployments": typeof ConsoleplatformDeploymentsRoute
-  "/_console/(platform)/infrastructure": typeof ConsoleplatformInfrastructureRoute
-  "/_console/(platform)/machines": typeof ConsoleplatformMachinesRoute
-  "/_console/(observability)/traces/$traceId": typeof ConsoleobservabilityTracesTraceIdRoute
-  "/_console/(platform)/applications/$appId": typeof ConsoleplatformApplicationsAppIdRoute
-  "/_console/(observability)/traces/": typeof ConsoleobservabilityTracesIndexRoute
-  "/_console/(platform)/applications/": typeof ConsoleplatformApplicationsIndexRoute
+  "/_app": typeof AppRouteWithChildren
+  "/_app/accounts": typeof AppAccountsRoute
+  "/_app/activity": typeof AppActivityRoute
+  "/_app/agent-runs": typeof AppAgentRunsRoute
+  "/_app/agents": typeof AppAgentsRoute
+  "/_app/alerts": typeof AppAlertsRoute
+  "/_app/approvals": typeof AppApprovalsRoute
+  "/_app/audit": typeof AppAuditRoute
+  "/_app/backups": typeof AppBackupsRoute
+  "/_app/bindings": typeof AppBindingsRoute
+  "/_app/budgets": typeof AppBudgetsRoute
+  "/_app/cache": typeof AppCacheRoute
+  "/_app/credentials": typeof AppCredentialsRoute
+  "/_app/database": typeof AppDatabaseRoute
+  "/_app/deployments": typeof AppDeploymentsRoute
+  "/_app/devices": typeof AppDevicesRoute
+  "/_app/errors": typeof AppErrorsRoute
+  "/_app/events": typeof AppEventsRoute
+  "/_app/executions": typeof AppExecutionsRoute
+  "/_app/guests": typeof AppGuestsRoute
+  "/_app/inbox": typeof AppInboxRoute
+  "/_app/incidents": typeof AppIncidentsRoute
+  "/_app/infrastructure": typeof AppInfrastructureRoute
+  "/_app/integrations": typeof AppIntegrationsRoute
+  "/_app/logs": typeof AppLogsRoute
+  "/_app/machines": typeof AppMachinesRoute
+  "/_app/mcp": typeof AppMcpRoute
+  "/_app/metrics": typeof AppMetricsRoute
+  "/_app/models": typeof AppModelsRoute
+  "/_app/notifications": typeof AppNotificationsRoute
+  "/_app/overview": typeof AppOverviewRoute
+  "/_app/queues": typeof AppQueuesRoute
+  "/_app/runs": typeof AppRunsRoute
+  "/_app/schedules": typeof AppSchedulesRoute
+  "/_app/search": typeof AppSearchRoute
+  "/_app/sessions": typeof AppSessionsRoute
+  "/_app/settings": typeof AppSettingsRoute
+  "/_app/shares": typeof AppSharesRoute
+  "/_app/storage": typeof AppStorageRoute
+  "/_app/uploads": typeof AppUploadsRoute
+  "/_app/usage": typeof AppUsageRoute
+  "/_app/webhooks": typeof AppWebhooksRoute
+  "/_app/workflows": typeof AppWorkflowsRoute
+  "/_app/": typeof AppIndexRoute
+  "/_app/applications/$appId": typeof AppApplicationsAppIdRoute
+  "/_app/traces/$traceId": typeof AppTracesTraceIdRoute
+  "/_app/applications/": typeof AppApplicationsIndexRoute
+  "/_app/traces/": typeof AppTracesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | "/"
-    | "/audit"
-    | "/credentials"
-    | "/devices"
-    | "/guests"
-    | "/sessions"
-    | "/settings"
-    | "/shares"
     | "/accounts"
-    | "/bindings"
-    | "/executions"
-    | "/integrations"
-    | "/notifications"
-    | "/webhooks"
     | "/activity"
-    | "/inbox"
-    | "/overview"
-    | "/backups"
-    | "/cache"
-    | "/database"
-    | "/search"
-    | "/storage"
-    | "/uploads"
+    | "/agent-runs"
+    | "/agents"
+    | "/alerts"
     | "/approvals"
+    | "/audit"
+    | "/backups"
+    | "/bindings"
+    | "/budgets"
+    | "/cache"
+    | "/credentials"
+    | "/database"
+    | "/deployments"
+    | "/devices"
+    | "/errors"
     | "/events"
+    | "/executions"
+    | "/guests"
+    | "/inbox"
+    | "/incidents"
+    | "/infrastructure"
+    | "/integrations"
+    | "/logs"
+    | "/machines"
+    | "/mcp"
+    | "/metrics"
+    | "/models"
+    | "/notifications"
+    | "/overview"
     | "/queues"
     | "/runs"
     | "/schedules"
-    | "/workflows"
-    | "/agent-runs"
-    | "/agents"
-    | "/budgets"
-    | "/mcp"
-    | "/models"
+    | "/search"
+    | "/sessions"
+    | "/settings"
+    | "/shares"
+    | "/storage"
+    | "/uploads"
     | "/usage"
-    | "/alerts"
-    | "/errors"
-    | "/incidents"
-    | "/logs"
-    | "/metrics"
-    | "/deployments"
-    | "/infrastructure"
-    | "/machines"
-    | "/traces/$traceId"
+    | "/webhooks"
+    | "/workflows"
     | "/applications/$appId"
-    | "/traces/"
+    | "/traces/$traceId"
     | "/applications/"
+    | "/traces/"
   fileRoutesByTo: FileRoutesByTo
   to:
-    | "/"
-    | "/audit"
-    | "/credentials"
-    | "/devices"
-    | "/guests"
-    | "/sessions"
-    | "/settings"
-    | "/shares"
     | "/accounts"
-    | "/bindings"
-    | "/executions"
-    | "/integrations"
-    | "/notifications"
-    | "/webhooks"
     | "/activity"
-    | "/inbox"
-    | "/overview"
-    | "/backups"
-    | "/cache"
-    | "/database"
-    | "/search"
-    | "/storage"
-    | "/uploads"
+    | "/agent-runs"
+    | "/agents"
+    | "/alerts"
     | "/approvals"
+    | "/audit"
+    | "/backups"
+    | "/bindings"
+    | "/budgets"
+    | "/cache"
+    | "/credentials"
+    | "/database"
+    | "/deployments"
+    | "/devices"
+    | "/errors"
     | "/events"
+    | "/executions"
+    | "/guests"
+    | "/inbox"
+    | "/incidents"
+    | "/infrastructure"
+    | "/integrations"
+    | "/logs"
+    | "/machines"
+    | "/mcp"
+    | "/metrics"
+    | "/models"
+    | "/notifications"
+    | "/overview"
     | "/queues"
     | "/runs"
     | "/schedules"
-    | "/workflows"
-    | "/agent-runs"
-    | "/agents"
-    | "/budgets"
-    | "/mcp"
-    | "/models"
+    | "/search"
+    | "/sessions"
+    | "/settings"
+    | "/shares"
+    | "/storage"
+    | "/uploads"
     | "/usage"
-    | "/alerts"
-    | "/errors"
-    | "/incidents"
-    | "/logs"
-    | "/metrics"
-    | "/deployments"
-    | "/infrastructure"
-    | "/machines"
-    | "/traces/$traceId"
+    | "/webhooks"
+    | "/workflows"
+    | "/"
     | "/applications/$appId"
-    | "/traces"
+    | "/traces/$traceId"
     | "/applications"
+    | "/traces"
   id:
     | "__root__"
-    | "/_console"
-    | "/_console/"
-    | "/_console/(access)/audit"
-    | "/_console/(access)/credentials"
-    | "/_console/(access)/devices"
-    | "/_console/(access)/guests"
-    | "/_console/(access)/sessions"
-    | "/_console/(access)/settings"
-    | "/_console/(access)/shares"
-    | "/_console/(connections)/accounts"
-    | "/_console/(connections)/bindings"
-    | "/_console/(connections)/executions"
-    | "/_console/(connections)/integrations"
-    | "/_console/(connections)/notifications"
-    | "/_console/(connections)/webhooks"
-    | "/_console/(console)/activity"
-    | "/_console/(console)/inbox"
-    | "/_console/(console)/overview"
-    | "/_console/(data)/backups"
-    | "/_console/(data)/cache"
-    | "/_console/(data)/database"
-    | "/_console/(data)/search"
-    | "/_console/(data)/storage"
-    | "/_console/(data)/uploads"
-    | "/_console/(execution)/approvals"
-    | "/_console/(execution)/events"
-    | "/_console/(execution)/queues"
-    | "/_console/(execution)/runs"
-    | "/_console/(execution)/schedules"
-    | "/_console/(execution)/workflows"
-    | "/_console/(intelligence)/agent-runs"
-    | "/_console/(intelligence)/agents"
-    | "/_console/(intelligence)/budgets"
-    | "/_console/(intelligence)/mcp"
-    | "/_console/(intelligence)/models"
-    | "/_console/(intelligence)/usage"
-    | "/_console/(observability)/alerts"
-    | "/_console/(observability)/errors"
-    | "/_console/(observability)/incidents"
-    | "/_console/(observability)/logs"
-    | "/_console/(observability)/metrics"
-    | "/_console/(platform)/deployments"
-    | "/_console/(platform)/infrastructure"
-    | "/_console/(platform)/machines"
-    | "/_console/(observability)/traces/$traceId"
-    | "/_console/(platform)/applications/$appId"
-    | "/_console/(observability)/traces/"
-    | "/_console/(platform)/applications/"
+    | "/_app"
+    | "/_app/accounts"
+    | "/_app/activity"
+    | "/_app/agent-runs"
+    | "/_app/agents"
+    | "/_app/alerts"
+    | "/_app/approvals"
+    | "/_app/audit"
+    | "/_app/backups"
+    | "/_app/bindings"
+    | "/_app/budgets"
+    | "/_app/cache"
+    | "/_app/credentials"
+    | "/_app/database"
+    | "/_app/deployments"
+    | "/_app/devices"
+    | "/_app/errors"
+    | "/_app/events"
+    | "/_app/executions"
+    | "/_app/guests"
+    | "/_app/inbox"
+    | "/_app/incidents"
+    | "/_app/infrastructure"
+    | "/_app/integrations"
+    | "/_app/logs"
+    | "/_app/machines"
+    | "/_app/mcp"
+    | "/_app/metrics"
+    | "/_app/models"
+    | "/_app/notifications"
+    | "/_app/overview"
+    | "/_app/queues"
+    | "/_app/runs"
+    | "/_app/schedules"
+    | "/_app/search"
+    | "/_app/sessions"
+    | "/_app/settings"
+    | "/_app/shares"
+    | "/_app/storage"
+    | "/_app/uploads"
+    | "/_app/usage"
+    | "/_app/webhooks"
+    | "/_app/workflows"
+    | "/_app/"
+    | "/_app/applications/$appId"
+    | "/_app/traces/$traceId"
+    | "/_app/applications/"
+    | "/_app/traces/"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  ConsoleRoute: typeof ConsoleRouteWithChildren
+  AppRoute: typeof AppRouteWithChildren
 }
 
 declare module "@tanstack/react-router" {
   interface FileRoutesByPath {
-    "/_console": {
-      id: "/_console"
+    "/_app": {
+      id: "/_app"
       path: ""
       fullPath: "/"
-      preLoaderRoute: typeof ConsoleRouteImport
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
-    "/_console/": {
-      id: "/_console/"
+    "/_app/": {
+      id: "/_app/"
       path: "/"
       fullPath: "/"
-      preLoaderRoute: typeof ConsoleIndexRouteImport
-      parentRoute: typeof ConsoleRoute
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(access)/audit": {
-      id: "/_console/(access)/audit"
-      path: "/audit"
-      fullPath: "/audit"
-      preLoaderRoute: typeof ConsoleaccessAuditRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(access)/credentials": {
-      id: "/_console/(access)/credentials"
-      path: "/credentials"
-      fullPath: "/credentials"
-      preLoaderRoute: typeof ConsoleaccessCredentialsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(access)/devices": {
-      id: "/_console/(access)/devices"
-      path: "/devices"
-      fullPath: "/devices"
-      preLoaderRoute: typeof ConsoleaccessDevicesRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(access)/guests": {
-      id: "/_console/(access)/guests"
-      path: "/guests"
-      fullPath: "/guests"
-      preLoaderRoute: typeof ConsoleaccessGuestsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(access)/sessions": {
-      id: "/_console/(access)/sessions"
-      path: "/sessions"
-      fullPath: "/sessions"
-      preLoaderRoute: typeof ConsoleaccessSessionsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(access)/settings": {
-      id: "/_console/(access)/settings"
-      path: "/settings"
-      fullPath: "/settings"
-      preLoaderRoute: typeof ConsoleaccessSettingsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(access)/shares": {
-      id: "/_console/(access)/shares"
-      path: "/shares"
-      fullPath: "/shares"
-      preLoaderRoute: typeof ConsoleaccessSharesRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(connections)/accounts": {
-      id: "/_console/(connections)/accounts"
+    "/_app/accounts": {
+      id: "/_app/accounts"
       path: "/accounts"
       fullPath: "/accounts"
-      preLoaderRoute: typeof ConsoleconnectionsAccountsRouteImport
-      parentRoute: typeof ConsoleRoute
+      preLoaderRoute: typeof AppAccountsRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(connections)/bindings": {
-      id: "/_console/(connections)/bindings"
-      path: "/bindings"
-      fullPath: "/bindings"
-      preLoaderRoute: typeof ConsoleconnectionsBindingsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(connections)/executions": {
-      id: "/_console/(connections)/executions"
-      path: "/executions"
-      fullPath: "/executions"
-      preLoaderRoute: typeof ConsoleconnectionsExecutionsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(connections)/integrations": {
-      id: "/_console/(connections)/integrations"
-      path: "/integrations"
-      fullPath: "/integrations"
-      preLoaderRoute: typeof ConsoleconnectionsIntegrationsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(connections)/notifications": {
-      id: "/_console/(connections)/notifications"
-      path: "/notifications"
-      fullPath: "/notifications"
-      preLoaderRoute: typeof ConsoleconnectionsNotificationsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(connections)/webhooks": {
-      id: "/_console/(connections)/webhooks"
-      path: "/webhooks"
-      fullPath: "/webhooks"
-      preLoaderRoute: typeof ConsoleconnectionsWebhooksRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(console)/activity": {
-      id: "/_console/(console)/activity"
+    "/_app/activity": {
+      id: "/_app/activity"
       path: "/activity"
       fullPath: "/activity"
-      preLoaderRoute: typeof ConsoleconsoleActivityRouteImport
-      parentRoute: typeof ConsoleRoute
+      preLoaderRoute: typeof AppActivityRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(console)/inbox": {
-      id: "/_console/(console)/inbox"
-      path: "/inbox"
-      fullPath: "/inbox"
-      preLoaderRoute: typeof ConsoleconsoleInboxRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(console)/overview": {
-      id: "/_console/(console)/overview"
-      path: "/overview"
-      fullPath: "/overview"
-      preLoaderRoute: typeof ConsoleconsoleOverviewRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(data)/backups": {
-      id: "/_console/(data)/backups"
-      path: "/backups"
-      fullPath: "/backups"
-      preLoaderRoute: typeof ConsoledataBackupsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(data)/cache": {
-      id: "/_console/(data)/cache"
-      path: "/cache"
-      fullPath: "/cache"
-      preLoaderRoute: typeof ConsoledataCacheRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(data)/database": {
-      id: "/_console/(data)/database"
-      path: "/database"
-      fullPath: "/database"
-      preLoaderRoute: typeof ConsoledataDatabaseRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(data)/search": {
-      id: "/_console/(data)/search"
-      path: "/search"
-      fullPath: "/search"
-      preLoaderRoute: typeof ConsoledataSearchRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(data)/storage": {
-      id: "/_console/(data)/storage"
-      path: "/storage"
-      fullPath: "/storage"
-      preLoaderRoute: typeof ConsoledataStorageRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(data)/uploads": {
-      id: "/_console/(data)/uploads"
-      path: "/uploads"
-      fullPath: "/uploads"
-      preLoaderRoute: typeof ConsoledataUploadsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(execution)/approvals": {
-      id: "/_console/(execution)/approvals"
-      path: "/approvals"
-      fullPath: "/approvals"
-      preLoaderRoute: typeof ConsoleexecutionApprovalsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(execution)/events": {
-      id: "/_console/(execution)/events"
-      path: "/events"
-      fullPath: "/events"
-      preLoaderRoute: typeof ConsoleexecutionEventsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(execution)/queues": {
-      id: "/_console/(execution)/queues"
-      path: "/queues"
-      fullPath: "/queues"
-      preLoaderRoute: typeof ConsoleexecutionQueuesRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(execution)/runs": {
-      id: "/_console/(execution)/runs"
-      path: "/runs"
-      fullPath: "/runs"
-      preLoaderRoute: typeof ConsoleexecutionRunsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(execution)/schedules": {
-      id: "/_console/(execution)/schedules"
-      path: "/schedules"
-      fullPath: "/schedules"
-      preLoaderRoute: typeof ConsoleexecutionSchedulesRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(execution)/workflows": {
-      id: "/_console/(execution)/workflows"
-      path: "/workflows"
-      fullPath: "/workflows"
-      preLoaderRoute: typeof ConsoleexecutionWorkflowsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(intelligence)/agent-runs": {
-      id: "/_console/(intelligence)/agent-runs"
+    "/_app/agent-runs": {
+      id: "/_app/agent-runs"
       path: "/agent-runs"
       fullPath: "/agent-runs"
-      preLoaderRoute: typeof ConsoleintelligenceAgentRunsRouteImport
-      parentRoute: typeof ConsoleRoute
+      preLoaderRoute: typeof AppAgentRunsRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(intelligence)/agents": {
-      id: "/_console/(intelligence)/agents"
+    "/_app/agents": {
+      id: "/_app/agents"
       path: "/agents"
       fullPath: "/agents"
-      preLoaderRoute: typeof ConsoleintelligenceAgentsRouteImport
-      parentRoute: typeof ConsoleRoute
+      preLoaderRoute: typeof AppAgentsRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(intelligence)/budgets": {
-      id: "/_console/(intelligence)/budgets"
-      path: "/budgets"
-      fullPath: "/budgets"
-      preLoaderRoute: typeof ConsoleintelligenceBudgetsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(intelligence)/mcp": {
-      id: "/_console/(intelligence)/mcp"
-      path: "/mcp"
-      fullPath: "/mcp"
-      preLoaderRoute: typeof ConsoleintelligenceMcpRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(intelligence)/models": {
-      id: "/_console/(intelligence)/models"
-      path: "/models"
-      fullPath: "/models"
-      preLoaderRoute: typeof ConsoleintelligenceModelsRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(intelligence)/usage": {
-      id: "/_console/(intelligence)/usage"
-      path: "/usage"
-      fullPath: "/usage"
-      preLoaderRoute: typeof ConsoleintelligenceUsageRouteImport
-      parentRoute: typeof ConsoleRoute
-    }
-    "/_console/(observability)/alerts": {
-      id: "/_console/(observability)/alerts"
+    "/_app/alerts": {
+      id: "/_app/alerts"
       path: "/alerts"
       fullPath: "/alerts"
-      preLoaderRoute: typeof ConsoleobservabilityAlertsRouteImport
-      parentRoute: typeof ConsoleRoute
+      preLoaderRoute: typeof AppAlertsRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(observability)/errors": {
-      id: "/_console/(observability)/errors"
-      path: "/errors"
-      fullPath: "/errors"
-      preLoaderRoute: typeof ConsoleobservabilityErrorsRouteImport
-      parentRoute: typeof ConsoleRoute
+    "/_app/approvals": {
+      id: "/_app/approvals"
+      path: "/approvals"
+      fullPath: "/approvals"
+      preLoaderRoute: typeof AppApprovalsRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(observability)/incidents": {
-      id: "/_console/(observability)/incidents"
-      path: "/incidents"
-      fullPath: "/incidents"
-      preLoaderRoute: typeof ConsoleobservabilityIncidentsRouteImport
-      parentRoute: typeof ConsoleRoute
+    "/_app/audit": {
+      id: "/_app/audit"
+      path: "/audit"
+      fullPath: "/audit"
+      preLoaderRoute: typeof AppAuditRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(observability)/logs": {
-      id: "/_console/(observability)/logs"
-      path: "/logs"
-      fullPath: "/logs"
-      preLoaderRoute: typeof ConsoleobservabilityLogsRouteImport
-      parentRoute: typeof ConsoleRoute
+    "/_app/backups": {
+      id: "/_app/backups"
+      path: "/backups"
+      fullPath: "/backups"
+      preLoaderRoute: typeof AppBackupsRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(observability)/metrics": {
-      id: "/_console/(observability)/metrics"
-      path: "/metrics"
-      fullPath: "/metrics"
-      preLoaderRoute: typeof ConsoleobservabilityMetricsRouteImport
-      parentRoute: typeof ConsoleRoute
+    "/_app/bindings": {
+      id: "/_app/bindings"
+      path: "/bindings"
+      fullPath: "/bindings"
+      preLoaderRoute: typeof AppBindingsRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(platform)/deployments": {
-      id: "/_console/(platform)/deployments"
+    "/_app/budgets": {
+      id: "/_app/budgets"
+      path: "/budgets"
+      fullPath: "/budgets"
+      preLoaderRoute: typeof AppBudgetsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/cache": {
+      id: "/_app/cache"
+      path: "/cache"
+      fullPath: "/cache"
+      preLoaderRoute: typeof AppCacheRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/credentials": {
+      id: "/_app/credentials"
+      path: "/credentials"
+      fullPath: "/credentials"
+      preLoaderRoute: typeof AppCredentialsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/database": {
+      id: "/_app/database"
+      path: "/database"
+      fullPath: "/database"
+      preLoaderRoute: typeof AppDatabaseRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/deployments": {
+      id: "/_app/deployments"
       path: "/deployments"
       fullPath: "/deployments"
-      preLoaderRoute: typeof ConsoleplatformDeploymentsRouteImport
-      parentRoute: typeof ConsoleRoute
+      preLoaderRoute: typeof AppDeploymentsRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(platform)/infrastructure": {
-      id: "/_console/(platform)/infrastructure"
+    "/_app/devices": {
+      id: "/_app/devices"
+      path: "/devices"
+      fullPath: "/devices"
+      preLoaderRoute: typeof AppDevicesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/errors": {
+      id: "/_app/errors"
+      path: "/errors"
+      fullPath: "/errors"
+      preLoaderRoute: typeof AppErrorsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/events": {
+      id: "/_app/events"
+      path: "/events"
+      fullPath: "/events"
+      preLoaderRoute: typeof AppEventsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/executions": {
+      id: "/_app/executions"
+      path: "/executions"
+      fullPath: "/executions"
+      preLoaderRoute: typeof AppExecutionsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/guests": {
+      id: "/_app/guests"
+      path: "/guests"
+      fullPath: "/guests"
+      preLoaderRoute: typeof AppGuestsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/inbox": {
+      id: "/_app/inbox"
+      path: "/inbox"
+      fullPath: "/inbox"
+      preLoaderRoute: typeof AppInboxRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/incidents": {
+      id: "/_app/incidents"
+      path: "/incidents"
+      fullPath: "/incidents"
+      preLoaderRoute: typeof AppIncidentsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/infrastructure": {
+      id: "/_app/infrastructure"
       path: "/infrastructure"
       fullPath: "/infrastructure"
-      preLoaderRoute: typeof ConsoleplatformInfrastructureRouteImport
-      parentRoute: typeof ConsoleRoute
+      preLoaderRoute: typeof AppInfrastructureRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(platform)/machines": {
-      id: "/_console/(platform)/machines"
+    "/_app/integrations": {
+      id: "/_app/integrations"
+      path: "/integrations"
+      fullPath: "/integrations"
+      preLoaderRoute: typeof AppIntegrationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/logs": {
+      id: "/_app/logs"
+      path: "/logs"
+      fullPath: "/logs"
+      preLoaderRoute: typeof AppLogsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/machines": {
+      id: "/_app/machines"
       path: "/machines"
       fullPath: "/machines"
-      preLoaderRoute: typeof ConsoleplatformMachinesRouteImport
-      parentRoute: typeof ConsoleRoute
+      preLoaderRoute: typeof AppMachinesRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(observability)/traces/": {
-      id: "/_console/(observability)/traces/"
-      path: "/traces"
-      fullPath: "/traces/"
-      preLoaderRoute: typeof ConsoleobservabilityTracesIndexRouteImport
-      parentRoute: typeof ConsoleRoute
+    "/_app/mcp": {
+      id: "/_app/mcp"
+      path: "/mcp"
+      fullPath: "/mcp"
+      preLoaderRoute: typeof AppMcpRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(observability)/traces/$traceId": {
-      id: "/_console/(observability)/traces/$traceId"
-      path: "/traces/$traceId"
-      fullPath: "/traces/$traceId"
-      preLoaderRoute: typeof ConsoleobservabilityTracesTraceIdRouteImport
-      parentRoute: typeof ConsoleRoute
+    "/_app/metrics": {
+      id: "/_app/metrics"
+      path: "/metrics"
+      fullPath: "/metrics"
+      preLoaderRoute: typeof AppMetricsRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(platform)/applications/": {
-      id: "/_console/(platform)/applications/"
+    "/_app/models": {
+      id: "/_app/models"
+      path: "/models"
+      fullPath: "/models"
+      preLoaderRoute: typeof AppModelsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/notifications": {
+      id: "/_app/notifications"
+      path: "/notifications"
+      fullPath: "/notifications"
+      preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/overview": {
+      id: "/_app/overview"
+      path: "/overview"
+      fullPath: "/overview"
+      preLoaderRoute: typeof AppOverviewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/queues": {
+      id: "/_app/queues"
+      path: "/queues"
+      fullPath: "/queues"
+      preLoaderRoute: typeof AppQueuesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/runs": {
+      id: "/_app/runs"
+      path: "/runs"
+      fullPath: "/runs"
+      preLoaderRoute: typeof AppRunsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/schedules": {
+      id: "/_app/schedules"
+      path: "/schedules"
+      fullPath: "/schedules"
+      preLoaderRoute: typeof AppSchedulesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/search": {
+      id: "/_app/search"
+      path: "/search"
+      fullPath: "/search"
+      preLoaderRoute: typeof AppSearchRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/sessions": {
+      id: "/_app/sessions"
+      path: "/sessions"
+      fullPath: "/sessions"
+      preLoaderRoute: typeof AppSessionsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/settings": {
+      id: "/_app/settings"
+      path: "/settings"
+      fullPath: "/settings"
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/shares": {
+      id: "/_app/shares"
+      path: "/shares"
+      fullPath: "/shares"
+      preLoaderRoute: typeof AppSharesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/storage": {
+      id: "/_app/storage"
+      path: "/storage"
+      fullPath: "/storage"
+      preLoaderRoute: typeof AppStorageRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/uploads": {
+      id: "/_app/uploads"
+      path: "/uploads"
+      fullPath: "/uploads"
+      preLoaderRoute: typeof AppUploadsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/usage": {
+      id: "/_app/usage"
+      path: "/usage"
+      fullPath: "/usage"
+      preLoaderRoute: typeof AppUsageRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/webhooks": {
+      id: "/_app/webhooks"
+      path: "/webhooks"
+      fullPath: "/webhooks"
+      preLoaderRoute: typeof AppWebhooksRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/workflows": {
+      id: "/_app/workflows"
+      path: "/workflows"
+      fullPath: "/workflows"
+      preLoaderRoute: typeof AppWorkflowsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/applications/": {
+      id: "/_app/applications/"
       path: "/applications"
       fullPath: "/applications/"
-      preLoaderRoute: typeof ConsoleplatformApplicationsIndexRouteImport
-      parentRoute: typeof ConsoleRoute
+      preLoaderRoute: typeof AppApplicationsIndexRouteImport
+      parentRoute: typeof AppRoute
     }
-    "/_console/(platform)/applications/$appId": {
-      id: "/_console/(platform)/applications/$appId"
+    "/_app/applications/$appId": {
+      id: "/_app/applications/$appId"
       path: "/applications/$appId"
       fullPath: "/applications/$appId"
-      preLoaderRoute: typeof ConsoleplatformApplicationsAppIdRouteImport
-      parentRoute: typeof ConsoleRoute
+      preLoaderRoute: typeof AppApplicationsAppIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/traces/": {
+      id: "/_app/traces/"
+      path: "/traces"
+      fullPath: "/traces/"
+      preLoaderRoute: typeof AppTracesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/traces/$traceId": {
+      id: "/_app/traces/$traceId"
+      path: "/traces/$traceId"
+      fullPath: "/traces/$traceId"
+      preLoaderRoute: typeof AppTracesTraceIdRouteImport
+      parentRoute: typeof AppRoute
     }
   }
 }
 
-interface ConsoleRouteChildren {
-  ConsoleIndexRoute: typeof ConsoleIndexRoute
-  ConsoleaccessAuditRoute: typeof ConsoleaccessAuditRoute
-  ConsoleaccessCredentialsRoute: typeof ConsoleaccessCredentialsRoute
-  ConsoleaccessDevicesRoute: typeof ConsoleaccessDevicesRoute
-  ConsoleaccessGuestsRoute: typeof ConsoleaccessGuestsRoute
-  ConsoleaccessSessionsRoute: typeof ConsoleaccessSessionsRoute
-  ConsoleaccessSettingsRoute: typeof ConsoleaccessSettingsRoute
-  ConsoleaccessSharesRoute: typeof ConsoleaccessSharesRoute
-  ConsoleconnectionsAccountsRoute: typeof ConsoleconnectionsAccountsRoute
-  ConsoleconnectionsBindingsRoute: typeof ConsoleconnectionsBindingsRoute
-  ConsoleconnectionsExecutionsRoute: typeof ConsoleconnectionsExecutionsRoute
-  ConsoleconnectionsIntegrationsRoute: typeof ConsoleconnectionsIntegrationsRoute
-  ConsoleconnectionsNotificationsRoute: typeof ConsoleconnectionsNotificationsRoute
-  ConsoleconnectionsWebhooksRoute: typeof ConsoleconnectionsWebhooksRoute
-  ConsoleconsoleActivityRoute: typeof ConsoleconsoleActivityRoute
-  ConsoleconsoleInboxRoute: typeof ConsoleconsoleInboxRoute
-  ConsoleconsoleOverviewRoute: typeof ConsoleconsoleOverviewRoute
-  ConsoledataBackupsRoute: typeof ConsoledataBackupsRoute
-  ConsoledataCacheRoute: typeof ConsoledataCacheRoute
-  ConsoledataDatabaseRoute: typeof ConsoledataDatabaseRoute
-  ConsoledataSearchRoute: typeof ConsoledataSearchRoute
-  ConsoledataStorageRoute: typeof ConsoledataStorageRoute
-  ConsoledataUploadsRoute: typeof ConsoledataUploadsRoute
-  ConsoleexecutionApprovalsRoute: typeof ConsoleexecutionApprovalsRoute
-  ConsoleexecutionEventsRoute: typeof ConsoleexecutionEventsRoute
-  ConsoleexecutionQueuesRoute: typeof ConsoleexecutionQueuesRoute
-  ConsoleexecutionRunsRoute: typeof ConsoleexecutionRunsRoute
-  ConsoleexecutionSchedulesRoute: typeof ConsoleexecutionSchedulesRoute
-  ConsoleexecutionWorkflowsRoute: typeof ConsoleexecutionWorkflowsRoute
-  ConsoleintelligenceAgentRunsRoute: typeof ConsoleintelligenceAgentRunsRoute
-  ConsoleintelligenceAgentsRoute: typeof ConsoleintelligenceAgentsRoute
-  ConsoleintelligenceBudgetsRoute: typeof ConsoleintelligenceBudgetsRoute
-  ConsoleintelligenceMcpRoute: typeof ConsoleintelligenceMcpRoute
-  ConsoleintelligenceModelsRoute: typeof ConsoleintelligenceModelsRoute
-  ConsoleintelligenceUsageRoute: typeof ConsoleintelligenceUsageRoute
-  ConsoleobservabilityAlertsRoute: typeof ConsoleobservabilityAlertsRoute
-  ConsoleobservabilityErrorsRoute: typeof ConsoleobservabilityErrorsRoute
-  ConsoleobservabilityIncidentsRoute: typeof ConsoleobservabilityIncidentsRoute
-  ConsoleobservabilityLogsRoute: typeof ConsoleobservabilityLogsRoute
-  ConsoleobservabilityMetricsRoute: typeof ConsoleobservabilityMetricsRoute
-  ConsoleplatformDeploymentsRoute: typeof ConsoleplatformDeploymentsRoute
-  ConsoleplatformInfrastructureRoute: typeof ConsoleplatformInfrastructureRoute
-  ConsoleplatformMachinesRoute: typeof ConsoleplatformMachinesRoute
-  ConsoleobservabilityTracesTraceIdRoute: typeof ConsoleobservabilityTracesTraceIdRoute
-  ConsoleplatformApplicationsAppIdRoute: typeof ConsoleplatformApplicationsAppIdRoute
-  ConsoleobservabilityTracesIndexRoute: typeof ConsoleobservabilityTracesIndexRoute
-  ConsoleplatformApplicationsIndexRoute: typeof ConsoleplatformApplicationsIndexRoute
+interface AppRouteChildren {
+  AppAccountsRoute: typeof AppAccountsRoute
+  AppActivityRoute: typeof AppActivityRoute
+  AppAgentRunsRoute: typeof AppAgentRunsRoute
+  AppAgentsRoute: typeof AppAgentsRoute
+  AppAlertsRoute: typeof AppAlertsRoute
+  AppApprovalsRoute: typeof AppApprovalsRoute
+  AppAuditRoute: typeof AppAuditRoute
+  AppBackupsRoute: typeof AppBackupsRoute
+  AppBindingsRoute: typeof AppBindingsRoute
+  AppBudgetsRoute: typeof AppBudgetsRoute
+  AppCacheRoute: typeof AppCacheRoute
+  AppCredentialsRoute: typeof AppCredentialsRoute
+  AppDatabaseRoute: typeof AppDatabaseRoute
+  AppDeploymentsRoute: typeof AppDeploymentsRoute
+  AppDevicesRoute: typeof AppDevicesRoute
+  AppErrorsRoute: typeof AppErrorsRoute
+  AppEventsRoute: typeof AppEventsRoute
+  AppExecutionsRoute: typeof AppExecutionsRoute
+  AppGuestsRoute: typeof AppGuestsRoute
+  AppInboxRoute: typeof AppInboxRoute
+  AppIncidentsRoute: typeof AppIncidentsRoute
+  AppInfrastructureRoute: typeof AppInfrastructureRoute
+  AppIntegrationsRoute: typeof AppIntegrationsRoute
+  AppLogsRoute: typeof AppLogsRoute
+  AppMachinesRoute: typeof AppMachinesRoute
+  AppMcpRoute: typeof AppMcpRoute
+  AppMetricsRoute: typeof AppMetricsRoute
+  AppModelsRoute: typeof AppModelsRoute
+  AppNotificationsRoute: typeof AppNotificationsRoute
+  AppOverviewRoute: typeof AppOverviewRoute
+  AppQueuesRoute: typeof AppQueuesRoute
+  AppRunsRoute: typeof AppRunsRoute
+  AppSchedulesRoute: typeof AppSchedulesRoute
+  AppSearchRoute: typeof AppSearchRoute
+  AppSessionsRoute: typeof AppSessionsRoute
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppSharesRoute: typeof AppSharesRoute
+  AppStorageRoute: typeof AppStorageRoute
+  AppUploadsRoute: typeof AppUploadsRoute
+  AppUsageRoute: typeof AppUsageRoute
+  AppWebhooksRoute: typeof AppWebhooksRoute
+  AppWorkflowsRoute: typeof AppWorkflowsRoute
+  AppIndexRoute: typeof AppIndexRoute
+  AppApplicationsAppIdRoute: typeof AppApplicationsAppIdRoute
+  AppTracesTraceIdRoute: typeof AppTracesTraceIdRoute
+  AppApplicationsIndexRoute: typeof AppApplicationsIndexRoute
+  AppTracesIndexRoute: typeof AppTracesIndexRoute
 }
 
-const ConsoleRouteChildren: ConsoleRouteChildren = {
-  ConsoleIndexRoute: ConsoleIndexRoute,
-  ConsoleaccessAuditRoute: ConsoleaccessAuditRoute,
-  ConsoleaccessCredentialsRoute: ConsoleaccessCredentialsRoute,
-  ConsoleaccessDevicesRoute: ConsoleaccessDevicesRoute,
-  ConsoleaccessGuestsRoute: ConsoleaccessGuestsRoute,
-  ConsoleaccessSessionsRoute: ConsoleaccessSessionsRoute,
-  ConsoleaccessSettingsRoute: ConsoleaccessSettingsRoute,
-  ConsoleaccessSharesRoute: ConsoleaccessSharesRoute,
-  ConsoleconnectionsAccountsRoute: ConsoleconnectionsAccountsRoute,
-  ConsoleconnectionsBindingsRoute: ConsoleconnectionsBindingsRoute,
-  ConsoleconnectionsExecutionsRoute: ConsoleconnectionsExecutionsRoute,
-  ConsoleconnectionsIntegrationsRoute: ConsoleconnectionsIntegrationsRoute,
-  ConsoleconnectionsNotificationsRoute: ConsoleconnectionsNotificationsRoute,
-  ConsoleconnectionsWebhooksRoute: ConsoleconnectionsWebhooksRoute,
-  ConsoleconsoleActivityRoute: ConsoleconsoleActivityRoute,
-  ConsoleconsoleInboxRoute: ConsoleconsoleInboxRoute,
-  ConsoleconsoleOverviewRoute: ConsoleconsoleOverviewRoute,
-  ConsoledataBackupsRoute: ConsoledataBackupsRoute,
-  ConsoledataCacheRoute: ConsoledataCacheRoute,
-  ConsoledataDatabaseRoute: ConsoledataDatabaseRoute,
-  ConsoledataSearchRoute: ConsoledataSearchRoute,
-  ConsoledataStorageRoute: ConsoledataStorageRoute,
-  ConsoledataUploadsRoute: ConsoledataUploadsRoute,
-  ConsoleexecutionApprovalsRoute: ConsoleexecutionApprovalsRoute,
-  ConsoleexecutionEventsRoute: ConsoleexecutionEventsRoute,
-  ConsoleexecutionQueuesRoute: ConsoleexecutionQueuesRoute,
-  ConsoleexecutionRunsRoute: ConsoleexecutionRunsRoute,
-  ConsoleexecutionSchedulesRoute: ConsoleexecutionSchedulesRoute,
-  ConsoleexecutionWorkflowsRoute: ConsoleexecutionWorkflowsRoute,
-  ConsoleintelligenceAgentRunsRoute: ConsoleintelligenceAgentRunsRoute,
-  ConsoleintelligenceAgentsRoute: ConsoleintelligenceAgentsRoute,
-  ConsoleintelligenceBudgetsRoute: ConsoleintelligenceBudgetsRoute,
-  ConsoleintelligenceMcpRoute: ConsoleintelligenceMcpRoute,
-  ConsoleintelligenceModelsRoute: ConsoleintelligenceModelsRoute,
-  ConsoleintelligenceUsageRoute: ConsoleintelligenceUsageRoute,
-  ConsoleobservabilityAlertsRoute: ConsoleobservabilityAlertsRoute,
-  ConsoleobservabilityErrorsRoute: ConsoleobservabilityErrorsRoute,
-  ConsoleobservabilityIncidentsRoute: ConsoleobservabilityIncidentsRoute,
-  ConsoleobservabilityLogsRoute: ConsoleobservabilityLogsRoute,
-  ConsoleobservabilityMetricsRoute: ConsoleobservabilityMetricsRoute,
-  ConsoleplatformDeploymentsRoute: ConsoleplatformDeploymentsRoute,
-  ConsoleplatformInfrastructureRoute: ConsoleplatformInfrastructureRoute,
-  ConsoleplatformMachinesRoute: ConsoleplatformMachinesRoute,
-  ConsoleobservabilityTracesTraceIdRoute:
-    ConsoleobservabilityTracesTraceIdRoute,
-  ConsoleplatformApplicationsAppIdRoute: ConsoleplatformApplicationsAppIdRoute,
-  ConsoleobservabilityTracesIndexRoute: ConsoleobservabilityTracesIndexRoute,
-  ConsoleplatformApplicationsIndexRoute: ConsoleplatformApplicationsIndexRoute,
+const AppRouteChildren: AppRouteChildren = {
+  AppAccountsRoute: AppAccountsRoute,
+  AppActivityRoute: AppActivityRoute,
+  AppAgentRunsRoute: AppAgentRunsRoute,
+  AppAgentsRoute: AppAgentsRoute,
+  AppAlertsRoute: AppAlertsRoute,
+  AppApprovalsRoute: AppApprovalsRoute,
+  AppAuditRoute: AppAuditRoute,
+  AppBackupsRoute: AppBackupsRoute,
+  AppBindingsRoute: AppBindingsRoute,
+  AppBudgetsRoute: AppBudgetsRoute,
+  AppCacheRoute: AppCacheRoute,
+  AppCredentialsRoute: AppCredentialsRoute,
+  AppDatabaseRoute: AppDatabaseRoute,
+  AppDeploymentsRoute: AppDeploymentsRoute,
+  AppDevicesRoute: AppDevicesRoute,
+  AppErrorsRoute: AppErrorsRoute,
+  AppEventsRoute: AppEventsRoute,
+  AppExecutionsRoute: AppExecutionsRoute,
+  AppGuestsRoute: AppGuestsRoute,
+  AppInboxRoute: AppInboxRoute,
+  AppIncidentsRoute: AppIncidentsRoute,
+  AppInfrastructureRoute: AppInfrastructureRoute,
+  AppIntegrationsRoute: AppIntegrationsRoute,
+  AppLogsRoute: AppLogsRoute,
+  AppMachinesRoute: AppMachinesRoute,
+  AppMcpRoute: AppMcpRoute,
+  AppMetricsRoute: AppMetricsRoute,
+  AppModelsRoute: AppModelsRoute,
+  AppNotificationsRoute: AppNotificationsRoute,
+  AppOverviewRoute: AppOverviewRoute,
+  AppQueuesRoute: AppQueuesRoute,
+  AppRunsRoute: AppRunsRoute,
+  AppSchedulesRoute: AppSchedulesRoute,
+  AppSearchRoute: AppSearchRoute,
+  AppSessionsRoute: AppSessionsRoute,
+  AppSettingsRoute: AppSettingsRoute,
+  AppSharesRoute: AppSharesRoute,
+  AppStorageRoute: AppStorageRoute,
+  AppUploadsRoute: AppUploadsRoute,
+  AppUsageRoute: AppUsageRoute,
+  AppWebhooksRoute: AppWebhooksRoute,
+  AppWorkflowsRoute: AppWorkflowsRoute,
+  AppIndexRoute: AppIndexRoute,
+  AppApplicationsAppIdRoute: AppApplicationsAppIdRoute,
+  AppTracesTraceIdRoute: AppTracesTraceIdRoute,
+  AppApplicationsIndexRoute: AppApplicationsIndexRoute,
+  AppTracesIndexRoute: AppTracesIndexRoute,
 }
 
-const ConsoleRouteWithChildren =
-  ConsoleRoute._addFileChildren(ConsoleRouteChildren)
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
-  ConsoleRoute: ConsoleRouteWithChildren,
+  AppRoute: AppRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

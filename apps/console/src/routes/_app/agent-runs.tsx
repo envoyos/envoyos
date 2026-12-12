@@ -1,0 +1,14 @@
+import { createFileRoute } from "@tanstack/react-router"
+import { AgentRunsScreen } from "../../features/intelligence/screens/AgentRunsScreen.tsx"
+import { preloadView } from "../../lib/view.ts"
+
+/**
+ * @stability unstable
+ * @category navigation
+ * @since 0.0.1
+ */
+export const Route = createFileRoute("/_app/agent-runs")({
+  staticData: { page: "agent-runs", detailPage: true },
+  loader: preloadView("agent-runs"),
+  component: AgentRunsScreen
+})

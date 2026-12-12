@@ -1,0 +1,100 @@
+/**
+ * Intelligence projections for the current route.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { EnvoyosApiClient } from "@envoyos/client/Atoms"
+import { queryKeys } from "@envoyos/client/QueryKeys"
+import { Effect } from "effect"
+import { Atom } from "effect/reactivity"
+
+import { type Projection, rows } from "../../../atoms/context.ts"
+
+const intelligenceModelsAtom = EnvoyosApiClient.query("intelligence", "models", {
+  reactivityKeys: queryKeys.intelligence.list
+})
+
+const intelligenceBudgetsAtom = EnvoyosApiClient.query("intelligence", "budgets", {
+  reactivityKeys: queryKeys.intelligence.list
+})
+
+const intelligenceUsageAtom = EnvoyosApiClient.query("intelligence", "usage", {
+  reactivityKeys: queryKeys.intelligence.list
+})
+
+const intelligenceCostsAtom = EnvoyosApiClient.query("intelligence", "costs", {
+  query: {},
+  reactivityKeys: queryKeys.intelligence.list
+})
+
+const agentsListAtom = EnvoyosApiClient.query("agents", "list", {
+  reactivityKeys: queryKeys.intelligence.list
+})
+
+const agentsHistoryAtom = EnvoyosApiClient.query("agents", "history", {
+  reactivityKeys: queryKeys.intelligence.list
+})
+
+const mcpClientsAtom = EnvoyosApiClient.query("mcp", "clients", {
+  reactivityKeys: queryKeys.intelligence.list
+})
+
+const mcpSessionsAtom = EnvoyosApiClient.query("mcp", "sessions", {
+  reactivityKeys: queryKeys.intelligence.list
+})
+
+const mcpHistoryAtom = EnvoyosApiClient.query("mcp", "history", {
+  reactivityKeys: queryKeys.intelligence.list
+})
+
+/**
+ * Read intelligence endpoints through the current grant.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const intelligenceQueries = {
+  "models": (_view, get) => get.result(intelligenceModelsAtom).pipe(Effect.map(rows)),
+  "budgets": (_view, get) => get.result(intelligenceBudgetsAtom).pipe(Effect.map(rows)),
+  "usage": Effect.fnUntraced(function*(_view, get) {
+    return [
+      ...rows(yield* get.result(intelligenceUsageAtom)),
+      ...rows(yield* get.result(intelligenceCostsAtom)).map((item) => ({
+        ...item,
+        section: "Costs"
+      }))
+    ]
+  }),
+  "agents": (_view, get) => get.result(agentsListAtom),
+  "agent-runs": (_view, get) => get.result(agentsHistoryAtom).pipe(Effect.map(rows)),
+  "mcp": Effect.fnUntraced(function*(_view, get) {
+    return [
+      ...(yield* get.result(mcpClientsAtom)).map((item) => ({
+        ...item,
+        section: "Clients"
+      })),
+      ...(yield* get.result(mcpSessionsAtom)).map((item) => ({
+        ...item,
+        section: "Sessions"
+      })),
+      ...(yield* get.result(mcpHistoryAtom)).map((item) => ({
+        ...item,
+        section: "Invocations"
+      }))
+    ]
+  })
+} satisfies Record<string, Projection>
+
+const agentsInspectAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("agents", "inspect", { params: { id }, reactivityKeys: queryKeys.intelligence.detail(id) })
+)
+
+/**
+ * Related records loaded when the inspector opens.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const intelligenceDetails = {
+  "agent-runs": ({ id }, get) => get.result(agentsInspectAtom(id)).pipe(Effect.map((run) => run.steps))
+} satisfies Record<string, Projection>

@@ -15,15 +15,15 @@ import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
 import { Predicate } from "effect"
 import { useEffect, useRef, useState } from "react"
 
+import { Confirm } from "../../../components/Confirm.tsx"
+import { Inspector } from "../../../components/Inspector.tsx"
+import { ViewMenu } from "../../../components/ViewMenu.tsx"
+import type { Change } from "../../../lib/actions.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
-import { Confirm } from "../../records/components/Confirm.tsx"
-import { Inspector } from "../../records/components/Inspector.tsx"
-import { ViewMenu } from "../../records/components/ViewMenu.tsx"
-import type { Change } from "../../records/model/actions.ts"
-import { type Entry, keyOf, title } from "../../records/model/records.ts"
+import { type Entry, keyOf, title } from "../../../lib/records.ts"
+import { ScreenContext } from "../../../providers/ScreenContext.tsx"
 import { Navigation } from "../components/Navigation.tsx"
 import { groups, inSettings, type Page, pages } from "../model/pages.ts"
-import { ScreenContext } from "./Screen.tsx"
 
 import { listView, parseRoute, windows } from "../../../lib/view.ts"
 
@@ -45,7 +45,8 @@ export function Workspace(
 ) {
   const router = useRouter()
   const current = useRouterState({ select: (s) => s.location.href })
-  const { url, params, page, name, Icon, view } = parseRoute(current)
+  const route = useRouterState({ select: (state) => state.matches.at(-1)?.staticData })
+  const { url, params, page, name, Icon, view } = parseRoute(current, route?.page ?? "overview")
   const { since, id, mode } = view
   const query = operator.list(listView(view))
   const { result, refresh } = useQuery(query)
@@ -91,8 +92,7 @@ export function Workspace(
   }
 
   const application = page === "applications" ? selected : undefined
-  const detailPage = useRouterState({ select: (s) => s.matches.at(-1)?.staticData.detailPage })
-  const fullPage = !!selected && !!detailPage
+  const fullPage = !!selected && !!route?.detailPage
   const heading = selected && (application || fullPage) ? title(selected) : page === "traces" && id ? "Trace" : name
   const siblings =
     groups.find(([, items]) => items.some(([key]) => key === page))?.[1].filter(([key]) => !inSettings(key)) ?? []
@@ -246,7 +246,6 @@ export function Workspace(
         {!scenario && <Watch origin={origin} refresh={refresh} />}
         <div className="relative flex min-h-0 flex-1">
           <section
-            inert={fullPage}
             className="@container min-w-0 flex-1 overflow-auto"
             key={page + view.before + since + (view.level ?? "") + mode +
               (page === "traces" || page === "applications" ? id : "")}
@@ -291,15 +290,15 @@ export function Workspace(
                       {scenario === "stale" ? "Showing the last available snapshot." : "Some sources are unavailable."}
                     </div>
                   )}
-                  <ScreenContext value={{ operator, view, rows, selected, href, name }}>
+                  <ScreenContext value={{ operator, view, rows, selected, href, name, act, close }}>
                     <Outlet />
                   </ScreenContext>
                 </>
               )}
           </section>
-          {selected && !application && (
+          {selected && !application && !fullPage && (
             <Inspector
-              fullPage={fullPage}
+              fullPage={false}
               key={id}
               view={view}
               row={selected}

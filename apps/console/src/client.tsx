@@ -12,7 +12,7 @@ import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
 
 import type { bind } from "./lib/atomRegistry.ts"
-import { getRouter } from "./router.ts"
+import { getRouter } from "./router.tsx"
 
 initializeTheme()
 const root = createRoot(document.getElementById("root")!)

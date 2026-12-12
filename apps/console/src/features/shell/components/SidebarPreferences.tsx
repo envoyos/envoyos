@@ -7,31 +7,9 @@ import { Button } from "@envoyos/ui/button"
 import { X } from "@envoyos/ui/icons"
 import { type RefObject, useState } from "react"
 
-import { groups, type Page } from "../model/pages.ts"
+import { groups } from "../model/pages.ts"
 
-/**
- * Start with daily destinations. All other pages remain searchable.
- * @stability unstable
- * @category navigation
- * @since 0.0.1
- */
-export const defaults: ReadonlyArray<Page> = [
-  "overview",
-  "inbox",
-  "activity",
-  "applications",
-  "deployments",
-  "workflows",
-  "runs",
-  "queues",
-  "storage",
-  "agents",
-  "usage",
-  "accounts",
-  "logs",
-  "traces",
-  "incidents"
-]
+import { defaults } from "../model/sidebar.ts"
 
 /**
  * Keep visibility separate from access and pinned shortcuts.

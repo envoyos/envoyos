@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { usePreference } from "@envoyos/react/Access"
 import {
   ArrowLeftIcon,
   ChevronDownIcon,
@@ -16,9 +15,10 @@ import {
 import { BrandMark } from "@envoyos/ui/logo"
 import { ThemeSwitch } from "@envoyos/ui/theme"
 import { useEffect, useRef } from "react"
+import { useSidebar } from "../hooks/useSidebar.ts"
 
 import { groups, inSettings, type Page, pages, settingsGroups } from "../model/pages.ts"
-import { defaults, SidebarPreferences } from "./SidebarPreferences.tsx"
+import { SidebarPreferences } from "./SidebarPreferences.tsx"
 
 /**
  * Keep the selected item visible when arriving from a deep link.
@@ -37,11 +37,8 @@ export function Navigation(
     preview: boolean
   }
 ) {
-  const [pins, setPins] = usePreference(preview ? "console.demo.pins" : "console.pins", "")
-  const favorites = pins.split(",").filter(Boolean)
+  const { favorites, setPins, visible, save } = useSidebar(preview)
   const rail = useRef<HTMLElement>(null)
-  const [items, save] = usePreference(preview ? "console.demo.sidebar" : "console.sidebar", defaults.join(","))
-  const visible = items.split(",").filter(Boolean)
   const preferences = useRef<HTMLDialogElement>(null)
   const settings = inSettings(page)
   const lastPage = useRef<Page>("overview")

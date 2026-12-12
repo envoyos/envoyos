@@ -6,7 +6,7 @@
 import type { Effect } from "effect"
 import { Predicate } from "effect"
 import type { Atom } from "effect/reactivity"
-import type { Entry, View } from "../features/records/model/records.ts"
+import type { Entry, View } from "../lib/records.ts"
 
 /**
  * Project grouped metrics and named settings into display rows.

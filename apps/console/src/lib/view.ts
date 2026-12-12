@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { View } from "../features/records/model/records.ts"
-import { pages } from "../features/shell/model/pages.ts"
+import { type Page, pages } from "../features/shell/model/pages.ts"
 import type { ConsoleContext } from "../routes/__root.tsx"
+import type { View } from "./records.ts"
 
 /**
  * Supported telemetry windows.
@@ -21,11 +21,11 @@ export const windows = ["5m", "15m", "1h", "6h", "24h"] as const
  * @category navigation
  * @since 0.0.1
  */
-export function parseRoute(current: string) {
+export function parseRoute(current: string, page: Page) {
   const url = new URL(current, location.origin)
   const params = url.searchParams
-  const [, destination, record] = url.pathname.split("/")
-  const [page, name, Icon] = pages.find(([key]) => key === (destination || "overview")) ?? pages[0]!
+  const record = url.pathname.split("/")[2]
+  const [, name, Icon] = pages.find(([key]) => key === page)!
   const since = windows.find((value) => value === params.get("since")) ?? "1h"
   const id = record || params.get("id") || ""
   const mode = params.get("mode") === "failures" ? "failures" : "slow"
@@ -57,9 +57,11 @@ export function listView(view: View): View {
  * @category navigation
  * @since 0.0.1
  */
-export function preloadView({ context, location }: { context: ConsoleContext; location: { href: string } }) {
-  const { view } = parseRoute(location.href)
-  const { operator } = context
+export function preloadView(page: Page) {
+  return ({ context, location }: { context: ConsoleContext; location: { href: string } }) => {
+    const { view } = parseRoute(location.href, page)
+    const { operator } = context
 
-  operator.runtime.registry.get(operator.list(listView(view)).atom)
+    operator.runtime.registry.get(operator.list(listView(view)).atom)
+  }
 }

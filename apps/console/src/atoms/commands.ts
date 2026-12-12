@@ -3,15 +3,16 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Change } from "../features/records/model/actions.ts"
-import { connectionsCommands } from "./mutations/connections.ts"
-import { deliveriesCommands } from "./mutations/deliveries.ts"
-import { executionCommands } from "./mutations/execution.ts"
-import type { Operation } from "./mutations/input.ts"
-import { intelligenceCommands } from "./mutations/intelligence.ts"
-import { inventoryCommands } from "./mutations/inventory.ts"
-import { notificationsCommands } from "./mutations/notifications.ts"
-import { telemetryCommands } from "./mutations/telemetry.ts"
+import { inventoryCommands } from "../features/access/atoms/inventoryActions.ts"
+import { connectionsCommands } from "../features/connections/atoms/connectionsActions.ts"
+import { deliveriesCommands } from "../features/connections/atoms/deliveriesActions.ts"
+import { searchCommands } from "../features/data/atoms/searchActions.ts"
+import { executionCommands } from "../features/execution/atoms/executionActions.ts"
+import { intelligenceCommands } from "../features/intelligence/atoms/intelligenceActions.ts"
+import { telemetryCommands } from "../features/observability/atoms/telemetryActions.ts"
+import { notificationsCommands } from "../features/settings/atoms/notificationsActions.ts"
+import type { Change } from "../lib/actions.ts"
+import type { Operation } from "./operation.ts"
 
 /**
  * Every action offered by the inspector has a live operation.
@@ -24,6 +25,7 @@ export const commands: Record<Change["action"], Operation> = {
   ...deliveriesCommands,
   ...connectionsCommands,
   ...inventoryCommands,
+  ...searchCommands,
   ...telemetryCommands,
   ...intelligenceCommands,
   ...notificationsCommands

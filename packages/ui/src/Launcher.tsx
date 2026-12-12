@@ -16,7 +16,8 @@ import { Button } from "./button.tsx"
  * @since 0.0.1
  */
 export function Launcher(
-  { dialog, entries }: {
+  { dialog, entries, onClose }: {
+    onClose?: () => void
     dialog: RefObject<HTMLDialogElement | null>
     entries: ReadonlyArray<{ name: string; href: string; icon?: SystemIcon }>
   }
@@ -30,7 +31,10 @@ export function Launcher(
       className="mx-auto mt-[13dvh] mb-auto w-[min(45rem,92vw)] rounded-xl border border-hairline bg-popover text-left text-fg shadow-overlay backdrop:bg-transparent"
       ref={dialog}
       aria-label="Open"
-      onClose={() => setQuery("")}
+      onClose={() => {
+        setQuery("")
+        onClose?.()
+      }}
       onKeyDown={(event) => {
         if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
 

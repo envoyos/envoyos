@@ -16,7 +16,7 @@ type Scenarios = Readonly<Record<string, string>>
  * @stability unstable
  * @since 0.0.1
  */
-export function previewState(app: string, scenarios: Scenarios) {
+export function previewState(app: string, scenarios: Scenarios, routes = false) {
   const { hostname, hash, search, pathname } = location
   if (hostname !== "localhost" && !hostname.endsWith(".localhost")) return null
 
@@ -24,7 +24,7 @@ export function previewState(app: string, scenarios: Scenarios) {
   const requested = parameters.get("preview")
   const key = "envoyos:preview:" + app
 
-  const exit = hash || pathname !== "/" || [...parameters.keys()].some((name) => name !== "preview") ||
+  const exit = hash || !routes && (pathname !== "/" || [...parameters.keys()].some((name) => name !== "preview")) ||
     requested === "off"
   let state = requested
 

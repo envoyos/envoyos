@@ -12,7 +12,9 @@ import { lazy, Suspense, useState } from "react"
 import { type Page, pages } from "../../shell/model/pages.ts"
 import type { Change } from "../model/actions.ts"
 import { display, type Entry, keyOf, state, title, type View } from "../model/records.ts"
+import { ApplicationGrid } from "./Applications.tsx"
 import { MetricTrend } from "./MetricTrend.tsx"
+import { Queues } from "./Queues.tsx"
 import { hasResourceView, ResourceViews } from "./ResourceViews.tsx"
 import { Status } from "./Status.tsx"
 import { Filters, ViewMenu } from "./ViewMenu.tsx"
@@ -254,6 +256,10 @@ export function Collection(
           <>
             {spans ?
               <Waterfall rows={rows} visible={records} /> :
+              page === "queues" ?
+              <Queues rows={records.slice(0, limit)} link={(id) => href("runs", id)} /> :
+              page === "applications" ?
+              <ApplicationGrid rows={records.slice(0, limit)} href={href} /> :
               hasResourceView(page) ?
               <ResourceViews page={page} key={view.since} rows={records.slice(0, limit)} href={href} act={act} /> :
               (
@@ -266,7 +272,7 @@ export function Collection(
                   </div>
                   {records.slice(0, limit).map((row, index) => {
                     const key = keyOf(row)
-                    const target = overview || page === "queues" ? "runs" : page
+                    const target = overview ? "runs" : page
                     const label = title(row)
                     const trace = page === "traces" && typeof row.trace === "string"
                     const detail = trace ? display("durationMs", row.durationMs) : row.value !== undefined

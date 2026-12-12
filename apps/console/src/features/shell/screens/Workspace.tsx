@@ -16,6 +16,7 @@ import { Predicate } from "effect"
 import { useEffect, useRef, useState } from "react"
 
 import type { bind } from "../../../lib/atomRegistry.ts"
+import { ApplicationScreen } from "../../records/components/Applications.tsx"
 import { Collection } from "../../records/components/Collection.tsx"
 import { Confirm } from "../../records/components/Confirm.tsx"
 import { Inspector } from "../../records/components/Inspector.tsx"
@@ -62,6 +63,7 @@ export function Workspace(
   function href(target: Page, record = "", before = target === page ? view.before : "") {
     const query = new URLSearchParams({ since })
     if (scenario) query.set("preview", scenario)
+    if (target === "applications" && record) return "/applications/" + encodeURIComponent(record) + "?" + query
     if (record) query.set("id", record)
     if (before) query.set("before", before)
     if (target === "traces") query.set("mode", mode)
@@ -81,6 +83,13 @@ export function Workspace(
   function act(action: Change["action"], row: Entry) {
     setChange({ action, row, key: crypto.randomUUID(), value: "" })
   }
+
+  const application = page === "applications" ? selected : undefined
+  const heading = application ? title(application) : name
+
+  useEffect(() => {
+    document.title = heading + " - Console - envoyos"
+  }, [heading])
 
   const search = () => launcher.current?.showModal()
   useHotkey("Mod+K", search)
@@ -146,7 +155,8 @@ export function Workspace(
             <PanelLeftIcon size={16} />
           </button>
           <Icon size={16} />
-          <h1>{name}</h1>
+          {application && <a href={href(page)}>Applications</a>}
+          <h1>{heading}</h1>
           {page === "traces" && id && <a href={href("traces")}>All traces</a>}
           <div className="ml-auto flex items-center gap-1 text-xs">
             {page === "inbox" && rows.some((row) => row.status === "Unread") && (
@@ -195,7 +205,7 @@ export function Workspace(
         <div className="relative flex min-h-0 flex-1">
           <section
             className="@container min-w-0 flex-1 overflow-auto"
-            key={page + view.before + (page === "traces" ? id : "")}
+            key={page + view.before + (page === "traces" || page === "applications" ? id : "")}
           >
             {result._tag === "Initial" ?
               (
@@ -237,11 +247,13 @@ export function Workspace(
                       {scenario === "stale" ? "Showing the last available snapshot." : "Some sources are unavailable."}
                     </div>
                   )}
-                  <Collection act={act} view={view} href={href} rows={rows} name={name} />
+                  {application
+                    ? <ApplicationScreen app={application} href={href} view={view} operator={operator} />
+                    : <Collection act={act} view={view} href={href} rows={rows} name={name} />}
                 </>
               )}
           </section>
-          {selected && (
+          {selected && !application && (
             <Inspector key={id} view={view} row={selected} operator={operator} href={href} act={act} close={close} />
           )}
         </div>

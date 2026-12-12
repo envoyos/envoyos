@@ -92,7 +92,7 @@ export function display(key: string, value: unknown): string {
   }
   if (Array.isArray(value)) return value.map((item) => display(key, item)).join(", ") || "—"
   if (typeof value === "object") {
-    return fields(value).map(([name, item]) => name + " · " + display(name, item)).join("  /  ")
+    return fields(value).map(([name, item]) => name + " " + display(name, item)).join("  ")
   }
   return String(value)
 }

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from "./routes/__root"
 import { Route as IndexRouteImport } from "./routes/index"
 import { Route as PageRouteImport } from "./routes/$page"
+import { Route as ApplicationsAppIdRouteImport } from "./routes/applications.$appId"
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -22,31 +23,40 @@ const PageRoute = PageRouteImport.update({
   path: "/$page",
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApplicationsAppIdRoute = ApplicationsAppIdRouteImport.update({
+  id: "/applications/$appId",
+  path: "/applications/$appId",
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute
   "/$page": typeof PageRoute
+  "/applications/$appId": typeof ApplicationsAppIdRoute
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute
   "/$page": typeof PageRoute
+  "/applications/$appId": typeof ApplicationsAppIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   "/": typeof IndexRoute
   "/$page": typeof PageRoute
+  "/applications/$appId": typeof ApplicationsAppIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: "/" | "/$page"
+  fullPaths: "/" | "/$page" | "/applications/$appId"
   fileRoutesByTo: FileRoutesByTo
-  to: "/" | "/$page"
-  id: "__root__" | "/" | "/$page"
+  to: "/" | "/$page" | "/applications/$appId"
+  id: "__root__" | "/" | "/$page" | "/applications/$appId"
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PageRoute: typeof PageRoute
+  ApplicationsAppIdRoute: typeof ApplicationsAppIdRoute
 }
 
 declare module "@tanstack/react-router" {
@@ -65,12 +75,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    "/applications/$appId": {
+      id: "/applications/$appId"
+      path: "/applications/$appId"
+      fullPath: "/applications/$appId"
+      preLoaderRoute: typeof ApplicationsAppIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PageRoute: PageRoute,
+  ApplicationsAppIdRoute: ApplicationsAppIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

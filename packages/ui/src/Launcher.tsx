@@ -28,7 +28,7 @@ export function Launcher(
 
   return (
     <dialog
-      className="mx-auto mt-[13dvh] mb-auto w-[min(45rem,92vw)] rounded-xl border border-hairline bg-popover text-left text-fg shadow-overlay backdrop:bg-transparent"
+      className="mx-auto mt-[13dvh] mb-auto w-[min(45rem,92vw)] rounded-xl border border-hairline bg-popover text-left text-fg shadow-overlay h-[min(30rem,74dvh)] overflow-hidden open:flex open:flex-col backdrop:bg-black/20"
       ref={dialog}
       aria-label="Open"
       onClose={() => {
@@ -46,7 +46,7 @@ export function Launcher(
         items[(index + step + items.length) % items.length]?.focus()
       }}
     >
-      <div className="flex items-center gap-2 px-4 pt-2 pb-1">
+      <div className="flex items-center gap-2 shrink-0 px-4 h-12 border-b border-hairline">
         <Search size={18} className="text-fg-muted" />
         <input
           autoFocus
@@ -67,7 +67,7 @@ export function Launcher(
           <X />
         </Button>
       </div>
-      <div className="grid gap-1 p-1.5 text-[13px]">
+      <div className="grid min-h-0 content-start gap-1 overflow-y-auto overscroll-contain p-1.5 text-[13px]">
         {matches.map((entry) => {
           const Icon = entry.icon
 

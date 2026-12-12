@@ -114,7 +114,7 @@ export function Confirm(
         }}
       >
         <h2 id="confirm-title">{labels[action]}?</h2>
-        <p>{title(row)} {row.id != null && <small>· {String(row.id)}</small>}</p>
+        <p>{title(row)} {row.id != null && <small className="ml-2 text-fg-muted">{String(row.id)}</small>}</p>
         {preview && <p>Only this preview will change.</p>}
         {action === "disconnect" && (
           <p>Apps using this account will lose access. Check the app list before continuing.</p>

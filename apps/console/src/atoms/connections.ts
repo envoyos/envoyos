@@ -70,7 +70,8 @@ export const connectionsQueries = {
   "notifications": (_view, get) => get.result(notificationsChannelsAtom),
   "settings": Effect.fnUntraced(function*(_view, get) {
     return (yield* get.result(notificationsPreferencesAtom)).map((item) => ({
-      name: item.app + " · " + item.category,
+      name: (item.category === "*" ? "All categories" : item.category) + " for " +
+        (item.app === "*" ? "all applications" : item.app),
       preference: item.rule
     }))
   })

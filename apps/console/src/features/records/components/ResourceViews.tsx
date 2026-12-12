@@ -14,7 +14,6 @@ import { ProviderMark } from "./ProviderMark.tsx"
 import { Status } from "./Status.tsx"
 
 const layouts = {
-  applications: "catalog",
   machines: "catalog",
   models: "catalog",
   workflows: "catalog",
@@ -92,7 +91,7 @@ export function ResourceViews({ page, rows, href, act }: Props) {
               typeof row[metric] === "number" && (
                 <div
                   key={index}
-                  title={title(row) + " · " + display(metric, row[metric])}
+                  title={title(row) + " " + display(metric, row[metric])}
                   className={colors[index % colors.length]}
                   style={{ width: 100 * row[metric] / total + "%" }}
                 />
@@ -128,7 +127,7 @@ export function ResourceViews({ page, rows, href, act }: Props) {
             row.version,
             row.revision,
             row.section
-          ].filter((value) => typeof value === "string" && value !== title(row)).join(" · ")
+          ].filter((value) => typeof value === "string" && value !== title(row)).join(" ")
           const history = ["accounts", "events", "activity", "inbox", "webhooks", "agent-runs"].includes(page)
           const headline = title(row)
           const resource = row.resource

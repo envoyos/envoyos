@@ -77,7 +77,9 @@ export function PreviewPanel({ app, scenarios, state }: { app: string; scenarios
         className="fixed right-4 bottom-4 z-50 inline-flex items-center gap-2 rounded-full bg-popover px-3 py-2 text-xs font-medium text-fg-muted shadow-menu hover:text-fg focus-ring"
         onClick={() => panel.current?.showModal()}
       >
-        <SlidersHorizontalIcon size={14} />Preview · {scenarios[state]}
+        <SlidersHorizontalIcon size={14} />
+        <span className="sr-only">Preview </span>
+        {scenarios[state]}
       </button>
       <dialog
         ref={panel}

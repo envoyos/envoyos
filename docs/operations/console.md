@@ -97,3 +97,5 @@ Collapse the sidebar from the page header. Filter the loaded records by status, 
 Select a trace to compare span timings. Zoom in and select an operation for its timing and database summary. Filtering keeps the original time scale. Overview trends use successive readings for the active time window while the view stays mounted. Preview history is simulated.
 
 Provider artwork comes from [theSVG](https://thesvg.org/). Console serves local copies from `apps/console/public/providers`.
+
+Open an application at `/applications/<id>` to see its registration, recent runs, schedules and events. These panels filter the latest records available to the owner. Select a run or event to inspect it. Queues groups active work by execution stage. Use Cmd+K or Ctrl+K to search pages and loaded records.

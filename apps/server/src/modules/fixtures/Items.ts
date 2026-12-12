@@ -1,7 +1,9 @@
 import { Database } from "@envoyos/database/Database"
 import { Context, Effect, Layer } from "effect"
+import type { HttpServerRequest } from "effect/http"
 
 import { runOnce } from "../../platform/http/Idempotency.ts"
+import { authority } from "./Authority.ts"
 import { alphaItems, betaItems } from "./Schema.ts"
 
 const make = Effect.gen(function*() {
@@ -10,13 +12,14 @@ const make = Effect.gen(function*() {
   const create = Effect.fn("FixtureItems.create")(function*(
     application: string,
     key: string,
-    item: { readonly id: string; readonly message: string }
+    item: { readonly id: string; readonly message: string },
+    request: HttpServerRequest.HttpServerRequest
   ) {
     const table = application === "alpha" ? alphaItems : application === "beta" ? betaItems : undefined
     if (!table) return yield* Effect.fail({ _tag: "Unauthorized" } as const)
 
     return yield* runOnce(db, {
-      authorize: Effect.succeed("fixture"),
+      authorize: (tx) => authority(tx, request, application, "create", item.id),
       application,
       operation: "POST /items",
       key,

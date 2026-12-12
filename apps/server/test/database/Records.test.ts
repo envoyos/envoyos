@@ -1,18 +1,43 @@
 import { assert, layer } from "@effect/vitest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
+import { devices } from "@envoyos/identity/access/Schema"
+import { digest, secret } from "@envoyos/identity/Contract"
 import { cosineDistance, eq } from "drizzle-orm"
 import { Effect, Layer } from "effect"
-import { HttpBody } from "effect/http"
+import { HttpBody, HttpServerRequest } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
 import { alphaItems, betaItems } from "../../src/modules/fixtures/Schema.ts"
 import { runOnce } from "../../src/platform/http/Idempotency.ts"
-
 import { domain } from "../fixtures/Applications.ts"
 import { http } from "../setup/Http.ts"
 import { Postgres } from "../setup/Postgres.ts"
+
+const grant = Effect.fnUntraced(function*(app: string) {
+  const db = yield* Database
+  const token = secret()
+  const id = randomUUID()
+  yield* db.insert(devices).values({
+    id,
+    app,
+    tokenDigest: digest(token),
+    label: "test",
+    kind: "device",
+    actions: ["create"],
+    nextPoll: 0,
+    pairUntil: 0,
+    owner: randomUUID(),
+    expires: Number.MAX_SAFE_INTEGER
+  })
+  const headers = { authorization: "Bearer " + token }
+  return {
+    headers,
+    id,
+    request: HttpServerRequest.fromWeb(new Request("https://api." + domain, { method: "POST", headers }))
+  }
+})
 
 layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
   it.effect("serializes competing Drizzle migrations and allows the runtime to verify both journals", () =>
@@ -27,7 +52,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
   it.effect("replays a concurrent HTTP write after reconnect and rejects changed input", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     const id = randomUUID()
-    const headers = { host: "api." + domain, "idempotency-key": randomUUID() }
+    const device = yield* grant("alpha").pipe(Effect.provide(runtime))
+    const headers = { ...device.headers, host: "api." + domain, "idempotency-key": randomUUID() }
 
     const request = Effect.gen(function*() {
       const client = yield* http("", yield* Items)
@@ -42,6 +68,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
 
     yield* request.pipe(Effect.provide(Layer.fresh(runtime)), Effect.scoped)
     yield* request.pipe(Effect.provide(Layer.fresh(runtime)), Effect.scoped)
+    yield* Effect.gen(function*() {
+      const db = yield* Database
+      yield* db.update(devices).set({ revoked: true }).where(eq(devices.id, device.id))
+      const client = yield* http("", yield* Items)
+      const replay = yield* client.post("/alpha/items", {
+        headers,
+        body: HttpBody.jsonUnsafe({ id, message: "first" })
+      })
+      assert.strictEqual(replay.status, 401)
+    }).pipe(Effect.provide(runtime), Effect.scoped)
   }))
 
   it.effect("rolls back the operation key on a failed item insert and keeps equal IDs in separate schemas", () =>
@@ -52,10 +88,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
 
       yield* Effect.gen(function*() {
         const items = yield* Items
-        yield* items.create("alpha", key, { id, message: "one" })
-        yield* items.create("beta", key, { id, message: "two" })
+        const a = yield* grant("alpha")
+        const b = yield* grant("beta")
+        yield* items.create("alpha", key, { id, message: "one" }, a.request)
+        yield* items.create("beta", key, { id, message: "two" }, b.request)
 
-        const error = yield* Effect.flip(items.create("alpha", randomUUID(), { id, message: "duplicate" }))
+        const error = yield* Effect.flip(items.create("alpha", randomUUID(), { id, message: "duplicate" }, a.request))
         assert.strictEqual(error._tag, "Conflict")
       }).pipe(Effect.provide(Layer.fresh(runtime)))
 
@@ -78,7 +116,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
       const operation = {
         application: "alpha",
         operation: "fixture batch",
-        authorize: Effect.succeed("fixture"),
+        authorize: () => Effect.succeed("fixture"),
         key: randomUUID(),
         canonicalRequest: JSON.stringify([id, "first"]),
         resultId: id
@@ -106,7 +144,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
         const denied = yield* Effect.flip(runOnce(db, {
           ...operation,
           write,
-          authorize: Effect.fail({ _tag: "Unauthorized" } as const)
+          authorize: () => Effect.fail({ _tag: "Unauthorized" } as const)
         }))
         assert.strictEqual(denied._tag, "Unauthorized")
       }).pipe(Effect.provide(Layer.fresh(runtime)))

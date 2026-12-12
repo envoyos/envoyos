@@ -11,7 +11,9 @@ export class Unavailable extends Schema.TaggedError<Unavailable>()("Unavailable"
 const digest = (value: string) => createHash("sha256").update(value).digest("hex")
 
 interface Mutation {
-  readonly authorize: Effect.Effect<string, { readonly _tag: "Unauthorized" }>
+  readonly authorize: (
+    tx: Transaction
+  ) => Effect.Effect<string, { readonly _tag: "Unauthorized" } | EffectDrizzleQueryError>
   readonly application: string
   readonly operation: string
   readonly key: string
@@ -22,16 +24,16 @@ interface Mutation {
 
 /** @stability unstable */
 export const runOnce = Effect.fn("Idempotency.runOnce")(function*(db: Database["Service"], mutation: Mutation) {
-  const principal = yield* mutation.authorize
-  const scope = {
-    principal,
-    application: mutation.application,
-    operation: mutation.operation,
-    keyDigest: digest(mutation.key)
-  }
-  const requestDigest = digest(mutation.canonicalRequest)
-
   return yield* db.transaction((tx) => Effect.gen(function*() {
+    const principal = yield* mutation.authorize(tx)
+    const scope = {
+      principal,
+      application: mutation.application,
+      operation: mutation.operation,
+      keyDigest: digest(mutation.key)
+    }
+    const requestDigest = digest(mutation.canonicalRequest)
+
     // A competing insert waits for the winner's commit or rollback before returning.
     const [claim] = yield* tx.insert(idempotency).values({
       ...scope,
@@ -52,6 +54,7 @@ export const runOnce = Effect.fn("Idempotency.runOnce")(function*(db: Database["
 
     return { id: previous.resultId }
   })).pipe(Effect.catch((failure) => Effect.gen(function*() {
+    if (failure._tag === "Unauthorized") return yield* Effect.fail(failure)
     if (failure._tag === "Conflict") return yield* failure
 
     const reason = databaseReason(failure)

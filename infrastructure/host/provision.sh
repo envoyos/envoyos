@@ -14,7 +14,7 @@ if [ ! -s "$SOPS_AGE_KEY_FILE" ]; then
   exit 1
 fi
 
-for secret in postgres runtime migrator engine; do
+for secret in postgres runtime migrator engine vault; do
   file="/etc/envoyos/$secret.sops.json"
   if [ ! -s "$file" ]; then
     echo "Missing $file. Follow docs/operations/host.md first." >&2

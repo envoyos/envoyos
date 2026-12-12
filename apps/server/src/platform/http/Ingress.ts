@@ -40,6 +40,8 @@ export const ingress = (config: ServerConfig) =>
             ? path
             : path.startsWith("/system/applications/")
             ? "/system/applications/:id"
+            : path.startsWith("/identity/")
+            ? "/identity/:operation"
             : "unmatched"
 
           const reject = (status: number, _tag: string) => Response.jsonUnsafe({ _tag, requestId }, { status })
@@ -57,7 +59,8 @@ export const ingress = (config: ServerConfig) =>
                 status: 204,
                 headers: {
                   "access-control-allow-methods": "GET, POST",
-                  "access-control-allow-headers": "Content-Type, Authorization, Idempotency-Key, traceparent, b3"
+                  "access-control-allow-headers":
+                    "Content-Type, Authorization, Idempotency-Key, X-EnvoyOS-CSRF, traceparent, b3"
                 }
               })
             }
@@ -76,9 +79,7 @@ export const ingress = (config: ServerConfig) =>
                 ? Effect.succeed(reject(404, "NotFound"))
                 : Effect.fail(error)
             ),
-            Effect.catchCause((cause) =>
-              Effect.logError("request-failure", cause).pipe(Effect.as(reject(503, "Unavailable")))
-            ),
+            Effect.catchCause(() => Effect.logError("request-failure").pipe(Effect.as(reject(503, "Unavailable")))),
             Effect.annotateLogs({ requestId, traceId, operation })
           )
 
@@ -90,10 +91,15 @@ export const ingress = (config: ServerConfig) =>
           return Response.setHeaders(response, {
             "x-request-id": requestId,
             "cache-control": "no-store",
+            "referrer-policy": "no-referrer",
             "x-content-type-options": "nosniff",
             vary: "Origin",
             ...(trusted && origin
-              ? { "access-control-allow-origin": origin, "access-control-expose-headers": "X-Request-Id" }
+              ? {
+                "access-control-allow-credentials": "true",
+                "access-control-allow-origin": origin,
+                "access-control-expose-headers": "X-Request-Id"
+              }
               : {})
           })
         }).pipe(Effect.withSpan("http.request"))

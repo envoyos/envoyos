@@ -1,4 +1,5 @@
-import { NodeHttpClient, NodeHttpServer } from "@effect/platform-node"
+import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
+import { Database } from "@envoyos/database/Database"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { createServer } from "node:http"
@@ -21,7 +22,18 @@ export const http = Effect.fnUntraced(
     const server = NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })
     const live = HttpRouter.serve(routes(config, Effect.succeed(true)), { disableListenLog: true, disableLogger: true })
       .pipe(
-        Layer.provide(Layer.succeed(Items, items)),
+        Layer.provide([
+          Layer.succeed(Items, items),
+          NodeServices.layer,
+          Database.layer.pipe(
+            Layer.provide([
+              NodeServices.layer,
+              ConfigProvider.layer(
+                ConfigProvider.fromUnknown({ ENVOYOS_DATABASE_URL: "postgres://localhost:1/unused" })
+              )
+            ])
+          )
+        ]),
         Layer.provideMerge(server)
       )
 

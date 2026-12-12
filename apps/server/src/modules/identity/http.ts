@@ -1,0 +1,45 @@
+import { Unauthorized } from "@envoyos/identity/Contract"
+import { authPage } from "@envoyos/identity/passkeys/Page"
+import { viewerPage } from "@envoyos/sharing/Viewer"
+import { Effect, FileSystem, Layer } from "effect"
+import { HttpRouter, HttpServerRequest, HttpServerResponse as Response } from "effect/http"
+
+import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { navigation } from "./BrowserSession.ts"
+
+/** @stability unstable */
+export const identityRoutes = (config: ServerConfig) => {
+  const navigate = navigation(config).pipe(Effect.catch((e) =>
+    e instanceof Unauthorized ?
+      Effect.succeed(Response.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })) :
+      Effect.die(e)
+  ))
+
+  const page = Effect.gen(function*() {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const auth = request.headers.host === "auth." + config.domain + config.suffix
+    if (!auth && request.headers.host !== "share." + config.domain + config.suffix) {
+      return Response.empty({ status: 404 })
+    }
+    if (request.url.split("?")[0] === "/browser.js") {
+      const fs = yield* FileSystem.FileSystem
+      const js = yield* fs.readFileString("apps/server/dist/browser/" + (auth ? "auth" : "share") + ".js")
+      return Response.text(js, { contentType: "text/javascript" })
+    }
+    return Response.text(auth ? authPage : viewerPage, {
+      contentType: "text/html; charset=utf-8",
+      headers: {
+        "content-security-policy":
+          "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+      }
+    })
+  }).pipe(Effect.orDie)
+
+  return Layer.mergeAll(
+    HttpRouter.add("GET", "/", page),
+    HttpRouter.add("GET", "/browser.js", page),
+    ...["/login", "/callback", "/authorize", "/:app/login", "/:app/callback", "/system/session"].map((path) =>
+      HttpRouter.add("GET", path as `/${string}`, navigate)
+    )
+  )
+}

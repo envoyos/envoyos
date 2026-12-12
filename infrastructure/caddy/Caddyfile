@@ -33,7 +33,7 @@
   }
 }
 
-api.envoyos.localhost {
+api.envoyos.localhost, auth.envoyos.localhost, share.envoyos.localhost {
   tls internal
   encode gzip
   reverse_proxy server:8080

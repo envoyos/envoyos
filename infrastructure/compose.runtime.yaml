@@ -24,7 +24,8 @@ services:
       ENVOYOS_ROLE: all
       ENVOYOS_FIXTURES: "false"
       ENVOYOS_RUNTIME_PASSWORD_FILE: /run/secrets/runtime_password
-    secrets: [runtime_password]
+      ENVOYOS_VAULT_FILE: /run/secrets/vault
+    secrets: [runtime_password, vault]
     networks: [application, database]
     read_only: true
     cap_drop: [ALL]
@@ -44,3 +45,7 @@ services:
     networks: [edge, application]
     volumes:
       - ./caddy/production.Caddyfile:/etc/caddy/Caddyfile:ro
+
+secrets:
+  vault:
+    file: /run/envoyos/vault

@@ -1,0 +1,89 @@
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { demoAllowed } from "@envoyos/identity/access/Invitations"
+import { type Call, denied } from "@envoyos/identity/Contract"
+import { appCookie, beginFlow, exchange, familyCookie, issueCode, proof, resolve } from "@envoyos/identity/Sessions"
+import { Clock, type Duration, Effect } from "effect"
+import { HttpServerRequest, HttpServerResponse as Response } from "effect/http"
+
+import type { ServerConfig } from "../../config/ServerConfig.ts"
+
+type Request = HttpServerRequest.HttpServerRequest
+
+/** @stability unstable */
+export const cookie = (name: string, value: string, age: Duration.Input = "7 days") =>
+  Response.setCookieUnsafe(name, value, { path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge: age })
+
+/** @stability unstable */
+export const context = Effect.fnUntraced(function*(tx: Transaction, request: Request, apps: ReadonlyArray<string>) {
+  const now = yield* Clock.currentTimeMillis
+  const { traceId } = yield* Effect.orDie(Effect.currentSpan)
+  return { tx, now, traceId, actor: undefined, apps, origin: "https://" + request.headers.host } satisfies Call
+})
+
+/** @stability unstable */
+export const appSession = Effect.fnUntraced(function*(call: Call, request: Request, app: string) {
+  const token = request.cookies[appCookie(app)]
+  const session = yield* resolve(call, token, app, request.headers.host)
+  if (!session || !token) return yield* denied
+  if (request.headers.authorization !== undefined) return yield* denied
+  const actor = session.actor
+  if (actor.kind === "guest" && app !== "share" && !(yield* demoAllowed(call, actor.id, app))) return yield* denied
+  const csrf = proof(token, app)
+  if (request.method === "POST" && (!request.headers.origin || request.headers["x-envoyos-csrf"] !== csrf)) {
+    return yield* denied
+  }
+  return { actor, csrf }
+})
+
+/** @stability unstable */
+export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
+  const request = yield* HttpServerRequest.HttpServerRequest
+  const db = yield* Database
+  const host = request.headers.host
+  const base = "https://" + host
+  const domain = config.domain + config.suffix
+  const auth = "https://auth." + domain
+  const url = new URL(request.url, base)
+  if (url.origin !== base) return yield* denied
+  const query = url.searchParams
+  const state = query.get("state") ?? ""
+  const apps = config.apps.map((a) => a.id)
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const call = yield* context(tx, request, apps)
+    if (url.pathname === "/authorize" && base === auth) {
+      if (!/^[a-zA-Z0-9_-]{43}$/.test(state)) return yield* denied
+      const session = yield* resolve(call, request.cookies[familyCookie])
+      if (!session) return Response.redirect(auth + "/?continue=" + state)
+      return Response.redirect(yield* issueCode(call, state, session.id))
+    }
+    const share = host === "share." + domain
+    const [, prefix, route] = url.pathname.split("/")
+    const app = share ? "share" : prefix
+    const action = share ? prefix : route
+    const proxy = host !== "api." + domain && !share
+    const entry = config.apps.find((a) => a.id === app)
+    if (!share && !entry && app !== "system") return yield* denied
+    if (app === "system" && proxy) return yield* denied
+    if (proxy && (!entry?.proxy || entry.host + config.suffix !== host)) return yield* denied
+    const callback = base + (share ? "" : proxy ? "/api" : "/" + app) + "/callback"
+    const key = "__Host-flow-" + app
+    if (action === "login") {
+      if ([...query.keys()].some((k) => k !== "app") || (query.has("app") && query.get("app") !== app)) {
+        return yield* denied
+      }
+      const flow = yield* beginFlow(call, app, callback)
+      return Response.redirect(auth + "/authorize?state=" + flow.state).pipe(cookie(key, flow.nonce, "5 minutes"))
+    }
+    if (action === "callback") {
+      const nonce = request.cookies[key]
+      if (!nonce) return yield* denied
+      const { token, actor } = yield* exchange(call, app, host, callback, state, query.get("code") ?? "", nonce)
+      if (actor.kind === "guest" && !share && !(yield* demoAllowed(call, actor.id, app))) return yield* denied
+      const destination = share ? base + "/" : entry ? "https://" + entry.host + config.suffix + "/" : base + "/docs"
+      return Response.redirect(destination).pipe(cookie(key, "", "0 seconds"), cookie(appCookie(app), token))
+    }
+    if (action !== "session") return yield* denied
+    return Response.jsonUnsafe(yield* appSession(call, request, app))
+  }))
+})

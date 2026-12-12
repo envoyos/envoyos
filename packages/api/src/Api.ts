@@ -20,7 +20,7 @@ const failures = [
 const protectedErrors = [Schema.TaggedStruct("Unauthorized", {}).annotate({ httpApiStatus: 401 }), ...failures] as const
 
 /**
- * Discovery requires the owner. Until sign-in is available, these operations always return 401.
+ * Discovery requires the owner.
  *
  * @stability unstable
  * @category models
@@ -47,7 +47,7 @@ export const system = HttpApiGroup.make("system").add(
   }).annotate(OpenApi.Summary, "Look up one application")
 ).prefix("/system").annotate(
   OpenApi.Description,
-  "Owner access is required. These requests return 401 until sign-in is enabled."
+  "Owner access is required. Sign in through /system/login."
 )
 
 /**
@@ -68,8 +68,32 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
       success: Schema.Struct({ id: Schema.String, message: Schema.String }),
       error: failures
     }).annotate(OpenApi.Summary, "Echo a nonblank message of up to 256 characters"),
+    HttpApiEndpoint.get("session", "/session", {
+      success: Schema.Struct({
+        actor: Schema.Struct({ id: Schema.String, kind: Schema.Literals(["owner", "guest"]), fresh: Schema.Boolean }),
+        csrf: Schema.String
+      }),
+      error: protectedErrors
+    }).annotate(OpenApi.Summary, "Read the current app session and CSRF proof"),
+    HttpApiEndpoint.get("readItem", "/items/:id", {
+      params: { id: Schema.String.check(Schema.isUUID()) },
+      success: Schema.Struct({ id: Schema.String, message: Schema.String }),
+      error: protectedErrors
+    }).annotate(OpenApi.Summary, "Read one authorized fixture item"),
+    HttpApiEndpoint.get("demo", "/demo", {
+      success: Schema.Struct({
+        app: Schema.String,
+        environment: Schema.Literal("demo"),
+        role: Schema.String,
+        items: Schema.Array(Schema.Struct({ id: Schema.String, message: Schema.String }))
+      }),
+      error: protectedErrors
+    }).annotate(OpenApi.Summary, "Read the signed-in guest's isolated demo"),
     HttpApiEndpoint.post("createItem", "/items", {
-      headers: Schema.Struct({ "idempotency-key": Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9._:-]{1,128}$/)) }),
+      headers: Schema.Struct({
+        "x-envoyos-csrf": Schema.optionalKey(Schema.String),
+        "idempotency-key": Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9._:-]{1,128}$/))
+      }),
       payload: Schema.Struct({
         id: Schema.String.check(Schema.isUUID()),
         message: Schema.String.check(Schema.isMaxLength(256), Schema.isPattern(/\S/))
@@ -78,3 +102,52 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
       error: [...protectedErrors, Schema.TaggedStruct("Conflict", {}).annotate({ httpApiStatus: 409 })]
     }).annotate(OpenApi.Summary, "Create a local fixture item once per idempotency key")
   ).middleware(HttpApiMiddleware.ProblemDetails)
+
+/** @stability unstable */
+export const identity = HttpApiGroup.make("identity").add(
+  HttpApiEndpoint.post("command", "/identity/:operation", {
+    params: {
+      operation: Schema.Literals([
+        "begin",
+        "finish",
+        "codes",
+        "logout",
+        "sessions",
+        "terminate",
+        "audit",
+        "passkeys",
+        "passkey-remove",
+        "shares",
+        "uploads",
+        "vault",
+        "vault-rotate",
+        "vault-resume",
+        "pair",
+        "poll",
+        "inspect",
+        "approve",
+        "devices",
+        "rotate",
+        "revoke",
+        "invite",
+        "claim",
+        "confirm",
+        "invitations",
+        "cancel",
+        "reset",
+        "disable",
+        "demo",
+        "share-create",
+        "share-revoke",
+        "share-redeem",
+        "share-access"
+      ])
+    },
+    payload: Schema.Record(Schema.String, Schema.Unknown),
+    success: Schema.Unknown,
+    error: protectedErrors
+  }).annotate(OpenApi.Summary, "Manage passkeys, sessions, devices, invitations and shares")
+).annotate(
+  OpenApi.Description,
+  "Use the auth origin for administration and the share origin for redemption and access. Send JSON from the same origin. Pair and poll also accept non-browser clients."
+)

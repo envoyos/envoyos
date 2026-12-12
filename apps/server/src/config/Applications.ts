@@ -3,6 +3,10 @@ import * as Schema from "effect/Schema"
 
 const reserved = [
   "auth",
+  "share",
+  "login",
+  "callback",
+  "authorize",
   "api",
   "console",
   "ui",

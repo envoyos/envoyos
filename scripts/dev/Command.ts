@@ -115,7 +115,7 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
       : `${project} ready on 127.0.0.1. PostgreSQL ${settings.ENVOYOS_PG_PORT}, S3 ${settings.ENVOYOS_S3_PORT}` +
         (valkey ? `, Valkey ${settings.ENVOYOS_VALKEY_PORT}` : "") +
         "\n" +
-        [...hosts, "api.envoyos.localhost"].map((host) =>
+        [...hosts, "auth.envoyos.localhost", "share.envoyos.localhost", "api.envoyos.localhost"].map((host) =>
           "https://" + host + ":" + settings.ENVOYOS_HTTPS_PORT + (host.startsWith("api.") ? "/docs" : "")
         ).join("\n")
   )

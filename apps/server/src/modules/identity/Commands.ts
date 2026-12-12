@@ -1,0 +1,111 @@
+import { identity } from "@envoyos/api/Api"
+import { Database } from "@envoyos/database/Database"
+import { access, suspendAccess } from "@envoyos/identity/access/index"
+import { audit, Unauthorized } from "@envoyos/identity/Contract"
+import { passkeys } from "@envoyos/identity/passkeys/index"
+import { families, flows, vault } from "@envoyos/identity/Schema"
+import { appCookie, familyCookie, login, resolve } from "@envoyos/identity/Sessions"
+import { sharing, suspendShares } from "@envoyos/sharing/Shares"
+import { eq } from "drizzle-orm"
+import { Effect } from "effect"
+import { HttpServerRequest, HttpServerResponse as Response } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
+
+import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { alphaItems, betaItems } from "../fixtures/Schema.ts"
+import { administration } from "./Administration.ts"
+import { context, cookie } from "./BrowserSession.ts"
+
+const admin = new Set([
+  "logout",
+  "terminate",
+  "sessions",
+  "audit",
+  "vault-rotate",
+  "vault-resume",
+  "vault",
+  "uploads",
+  "shares",
+  "passkeys",
+  "passkey-remove"
+])
+const reject = Response.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 })
+
+/** @stability unstable */
+export const commands = (config: ServerConfig) =>
+  HttpApiBuilder.group(
+    HttpApi.make("envoyos").add(identity),
+    "identity",
+    (handlers) =>
+      handlers.handle(
+        "command",
+        Effect.fnUntraced(function*({ params, payload }) {
+          const op = params.operation
+          const request = yield* HttpServerRequest.HttpServerRequest
+          const host = request.headers.host
+          const share = host === "share." + config.domain + config.suffix
+          const machine = !request.headers.origin && (op === "pair" || op === "poll")
+          if (
+            (!machine && request.headers.origin !== "https://" + host) ||
+            share !== (op === "share-access" || op === "share-redeem")
+          ) return reject
+          if (!share && host !== "auth." + config.domain + config.suffix) return reject
+          if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return reject
+
+          const db = yield* Database
+          const previous = request.cookies[share ? appCookie("share") : familyCookie]
+          const apps = config.apps.map((a) => a.id)
+
+          return yield* db.transaction((tx) => Effect.gen(function*() {
+            const base = yield* context(tx, request, apps)
+            const session = share ? yield* resolve(base, previous, "share", host) : yield* resolve(base, previous)
+            const call = { ...base, actor: session?.actor }
+
+            if (op === "begin" || op === "finish" || op === "codes") {
+              const result = yield* passkeys(call, op, payload)
+              const response = Response.jsonUnsafe(result.result)
+              if (!("login" in result) || !result.login) return response
+              if ("recover" in result && result.recover) {
+                yield* tx.delete(flows)
+                yield* tx.delete(families)
+                yield* tx.update(vault).set({ suspended: true })
+                yield* suspendAccess(call)
+                yield* suspendShares(call)
+              }
+              return response.pipe(cookie(familyCookie, yield* login(call, result.login, previous)))
+            }
+
+            if (admin.has(op)) return yield* administration(call, session?.id, op, payload)
+
+            if (op.startsWith("share-")) {
+              const result = yield* sharing(
+                call,
+                op,
+                payload,
+                Effect.fnUntraced(function*(app, id) {
+                  const table = app === "alpha" ? alphaItems : app === "beta" ? betaItems : undefined
+                  if (!table || !apps.includes(app)) return undefined
+                  const [row] = yield* tx.select({ message: table.message }).from(table).where(eq(table.id, id)).for(
+                    "share"
+                  )
+                  return row?.message
+                })
+              )
+              return "denied" in result ? reject : Response.jsonUnsafe(result)
+            }
+            return Response.jsonUnsafe(yield* access(call, op, payload))
+          })).pipe(Effect.catch((error) => Effect.gen(function*() {
+            if (error instanceof Unauthorized) {
+              yield* db.transaction((tx) => Effect.gen(function*() {
+                const call = yield* context(tx, request, apps)
+                const session = share ? yield* resolve(call, previous, "share", host) : yield* resolve(call, previous)
+                yield* audit({ ...call, actor: session?.actor }, op, "identity", "deny")
+              })).pipe(Effect.orDie)
+              return reject
+            }
+            yield* Effect.logError("identity-command-failed").pipe(Effect.annotateLogs({ op }))
+            return Response.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })
+          })))
+        })
+      )
+  )

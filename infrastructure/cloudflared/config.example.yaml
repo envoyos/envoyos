@@ -2,4 +2,8 @@
 ingress:
   - hostname: api.envoyos.xyz
     service: http://edge:8080
+  - hostname: auth.envoyos.xyz
+    service: http://edge:8080
+  - hostname: share.envoyos.xyz
+    service: http://edge:8080
   - service: http_status:404

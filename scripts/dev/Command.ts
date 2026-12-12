@@ -1,4 +1,4 @@
-import { Config, ConfigProvider, Console, Effect, FileSystem, Path, Schema } from "effect"
+import { Config, ConfigProvider, Console, Effect, FileSystem, Option, Path, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHash, randomBytes } from "node:crypto"
@@ -49,16 +49,20 @@ const configure = Effect.gen(function*() {
   }
 
   // Upgrade existing checkouts without changing the credentials that initialized their volumes.
-  const current = yield* fs.readFileString(config)
-  const missing = databaseRoles.map((role) => "ENVOYOS_" + role + "_PASSWORD")
-    .filter((name) => !current.split("\n").some((line) => line.startsWith(name + "=")))
+  let provider = yield* ConfigProvider.fromDotEnv({ path: config })
+  const additions: Array<string> = []
 
-  if (missing.length) {
-    const additions = missing.map((name) => name + "=" + randomBytes(24).toString("hex"))
-    yield* fs.writeFileString(config, "\n" + additions.join("\n") + "\n", { flag: "a" })
+  for (const role of databaseRoles) {
+    const name = "ENVOYOS_" + role + "_PASSWORD"
+    const value = yield* Config.option(Config.Redacted(name)).parse(provider)
+    if (Option.isNone(value)) additions.push(name + "=" + randomBytes(24).toString("hex"))
   }
 
-  const provider = yield* ConfigProvider.fromDotEnv({ path: config })
+  if (additions.length) {
+    yield* fs.writeFileString(config, "\n" + additions.join("\n") + "\n", { flag: "a" })
+    provider = yield* ConfigProvider.fromDotEnv({ path: config })
+  }
+
   const settings = yield* services.parse(provider).pipe(
     Effect.mapError(() => `Invalid ports or credentials in ${config}. See docs/development.md.`)
   )

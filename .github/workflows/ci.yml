@@ -46,6 +46,16 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
-      - run: echo '127.0.0.1 alpha.envoyos.localhost beta.envoyos.localhost api.envoyos.localhost' | sudo tee -a /etc/hosts
+      - run: echo '127.0.0.1 alpha.envoyos.localhost beta.envoyos.localhost api.envoyos.localhost auth.envoyos.localhost share.envoyos.localhost' | sudo tee -a /etc/hosts
       - run: pnpm dev
-      - run: pnpm test:browser
+      - name: Exercise identity on the disposable CI installation
+        run: |
+          ENVOYOS_TEST_BOOTSTRAP="$(
+            . ./.env.dev.local
+            export ENVOYOS_DATABASE_URL="postgresql://envoyos_runtime:${ENVOYOS_RUNTIME_PASSWORD}@127.0.0.1:${ENVOYOS_PG_PORT}/envoyos"
+            node --conditions=envoyos-source scripts/bin.ts bootstrap
+          )"
+          test -n "$ENVOYOS_TEST_BOOTSTRAP"
+          echo "::add-mask::$ENVOYOS_TEST_BOOTSTRAP"
+          export ENVOYOS_TEST_BOOTSTRAP
+          pnpm test:browser

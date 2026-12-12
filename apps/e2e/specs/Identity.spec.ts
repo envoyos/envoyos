@@ -1,0 +1,183 @@
+import { expect, type Page, test } from "@playwright/test"
+import { Config, Effect, Option, Redacted } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { origins } from "../fixtures/Origins.ts"
+
+const auth = origins.api.replace("api.", "auth.")
+const share = origins.api.replace("api.", "share.")
+const bootstrap = await Effect.runPromise(Effect.gen(function*() {
+  return yield* Config.option(Config.Redacted("ENVOYOS_TEST_BOOTSTRAP"))
+}))
+
+async function authenticator(page: Page) {
+  const client = await page.context().newCDPSession(page)
+  await client.send("WebAuthn.enable")
+  const { authenticatorId } = await client.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true
+    }
+  })
+  return () => client.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId })
+}
+
+test.use({ trace: "off" })
+test("owner enrollment, app sessions, a private link and recovery", async ({ page, browser, context }) => {
+  test.skip(Option.isNone(bootstrap), "Requires a disposable installation with a one-use bootstrap secret")
+  const remove = await authenticator(page)
+  await page.goto(auth)
+  await page.locator("summary").first().click()
+  await page.locator("#secret").fill(Redacted.value(Option.getOrThrow(bootstrap)))
+  await page.getByText("Enroll owner", { exact: true }).click()
+  await expect(page.locator("#codes")).not.toBeEmpty()
+  const recovery = (await page.locator("#codes").innerText()).split("\n")[0]
+  await page.locator("#continue").click()
+  await page.locator("summary").filter({ hasText: "Manage owner" }).click()
+  await remove()
+  await authenticator(page)
+  const added = page.waitForResponse(auth + "/identity/finish")
+  await page.getByText("Add passkey", { exact: true }).click()
+  expect((await added).status()).toBe(200)
+  await page.locator("#logout").click()
+  await expect(page.locator("#status")).toHaveText("Signed out.")
+
+  const api = origins.api + "/alpha"
+  const proxy = origins.beta + "/api"
+  const callbacks: Array<string> = []
+  page.on("request", (r) => {
+    if (r.url().startsWith(api + "/callback?")) callbacks.push(r.url())
+  })
+  await page.goto(api + "/login")
+  await page.locator("#login").click()
+  await expect(page).toHaveURL(origins.alpha + "/")
+  await page.goto(proxy + "/login")
+  await expect(page).toHaveURL(origins.beta + "/")
+  const request = context.request
+  expect(callbacks).toHaveLength(1)
+  expect((await request.get(callbacks[0])).status()).toBe(401)
+  expect((await request.get(api + "/login?redirect_uri=https://unregistered.invalid")).status()).toBe(401)
+  await page.goto(origins.api + "/beta/login")
+  await expect(page).toHaveURL(origins.beta + "/")
+  const other = await request.get(origins.api + "/beta/session", { headers: { origin: origins.beta } })
+  expect(other.status()).toBe(200)
+  const session = await request.get(api + "/session", { headers: { origin: origins.alpha } })
+  expect(session.status()).toBe(200)
+  const { csrf } = await session.json()
+  expect((await request.get(proxy + "/session")).status()).toBe(200)
+  expect((await request.get(api + "/session", { headers: { origin: origins.beta } })).status()).toBe(403)
+  const id = randomUUID()
+  const data = { id, message: "Shared only on request" }
+  const headers = { origin: origins.alpha, "idempotency-key": randomUUID() }
+  expect((await request.post(api + "/items", { headers, data })).status()).toBe(401)
+  expect(
+    (await request.post(api + "/items", { headers: { ...headers, "x-envoyos-csrf": (await other.json()).csrf }, data }))
+      .status()
+  ).toBe(401)
+  expect((await request.post(api + "/items", { headers: { ...headers, "x-envoyos-csrf": csrf }, data })).status()).toBe(
+    200
+  )
+
+  const command = async (op: string, input: object) => {
+    const response = await request.post(auth + "/identity/" + op, { headers: { origin: auth }, data: input })
+    expect(response.status(), op).toBe(200)
+    return response.json()
+  }
+
+  expect(await command("passkeys", {})).toHaveLength(2)
+  await request.get(origins.api + "/system/login")
+  expect((await request.get(origins.api + "/system/applications")).status()).toBe(200)
+
+  const pair = await command("pair", { kind: "device", app: "alpha", label: "Reader", actions: ["read"], resource: id })
+  await page.goto(auth)
+  await page.getByText("Pair a device").click()
+  await page.locator("#pairing").fill(pair.code)
+  await page.locator("#inspect").click()
+  await expect(page.locator("#request")).toContainText(id)
+  await page.locator("#approve").click()
+  await expect(page.locator("#status")).toHaveText("Device approved.")
+  const { token } = await command("poll", { poll: pair.poll })
+  const stream = api + "/items/" + id + "/stream"
+  await page.goto(origins.alpha)
+  const reader = await page.evaluateHandle(async ({ url, token }) => {
+    const response = await fetch(url, { headers: { authorization: "Bearer " + token } })
+    if (!response.ok || !response.body) throw new Error("Stream denied")
+    const reader = response.body.getReader()
+    const first = await reader.read()
+    if (first.done) throw new Error("Stream ended early")
+    return reader
+  }, { url: stream, token })
+  expect(await reader.evaluate(async (r) => (await r.read()).done)).toBe(false)
+  await command("revoke", { id: pair.id })
+  expect(await reader.evaluate(async (r) => (await r.read()).done)).toBe(true)
+  expect((await request.get(stream, { headers: { authorization: "Bearer " + token } })).status()).toBe(401)
+
+  const second = await command("pair", { kind: "agent", app: "alpha", label: "Writer", actions: ["create"] })
+  await command("approve", { code: second.code })
+  const writer = await command("poll", { poll: second.poll })
+  const writerHeaders = { authorization: "Bearer " + writer.token, "idempotency-key": randomUUID() }
+  const write = { headers: writerHeaders, data: { id: randomUUID(), message: "Authorized once" } }
+  expect((await request.post(api + "/items", write)).status()).toBe(200)
+  expect((await request.get(api + "/items/" + id, { headers: writerHeaders })).status()).toBe(401)
+
+  const guest = await browser.newPage({ ignoreHTTPSErrors: true })
+  const invite = await command("invite", { app: "alpha", label: "Tester", role: "tester", days: 7, redeemHours: 2 })
+  await authenticator(guest)
+  await guest.goto(auth)
+  await guest.locator("summary").first().click()
+  await guest.locator("#secret").fill(invite.invitation)
+  await guest.getByText("Accept invitation").click()
+  await expect(guest.locator("#status")).toContainText("Waiting for owner approval")
+  expect((await guest.request.get(api + "/login")).status()).toBe(401)
+  await command("confirm", { id: invite.id })
+  await guest.goto(api + "/login")
+  await expect(guest).toHaveURL(origins.alpha + "/")
+  expect((await guest.request.get(api + "/items/" + id)).status()).toBe(401)
+  expect((await guest.request.get(api + "/demo")).status()).toBe(200)
+  await command("cancel", { id: invite.id })
+  expect((await guest.request.get(api + "/demo")).status()).toBe(401)
+  await guest.close()
+
+  const link = await request.post(auth + "/identity/share-create", {
+    headers: { origin: auth },
+    data: { app: "alpha", resourceId: id, audience: "link", actions: ["preview"], expiresAt: Date.now() + 60000 }
+  })
+  expect(link.status()).toBe(200)
+  const { fragment } = await link.json()
+  const visitor = await browser.newPage({ ignoreHTTPSErrors: true })
+  await visitor.goto(share + "/#" + fragment)
+  await visitor.getByText("Open shared item").click()
+  await expect(visitor.locator("#preview")).toHaveText(data.message)
+  await expect(visitor).toHaveURL(share + "/")
+
+  const replacement = await browser.newPage({ ignoreHTTPSErrors: true })
+  await authenticator(replacement)
+  await replacement.goto(auth)
+  await replacement.locator("summary").first().click()
+  await replacement.locator("#secret").fill(recovery)
+  await replacement.getByText("Recover account", { exact: true }).click()
+  await expect(replacement.locator("#codes")).not.toBeEmpty()
+  expect((await request.post(api + "/items", write)).status()).toBe(401)
+  expect((await request.get(api + "/session")).status()).toBe(401)
+  expect((await request.get(proxy + "/session")).status()).toBe(401)
+  expect(
+    (await request.post(auth + "/identity/begin", {
+      headers: { origin: auth },
+      data: { mode: "recover", secret: recovery }
+    })).status()
+  ).toBe(401)
+  expect(
+    (await request.post(share + "/identity/share-redeem", { headers: { origin: share }, data: { fragment } })).status()
+  ).toBe(401)
+  await replacement.locator("#continue").click()
+  await replacement.locator("#logout").click()
+  await expect(replacement.locator("#status")).toHaveText("Signed out.")
+  await replacement.locator("#login").click()
+  await expect(replacement.locator("#status")).toHaveText("Signed in.")
+  await visitor.close()
+  await replacement.close()
+})

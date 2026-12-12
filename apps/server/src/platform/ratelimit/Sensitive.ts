@@ -21,6 +21,8 @@ const buckets = new Map([
   ["rotate", "pairing"],
   ["claim", "invitation"],
   ["invite", "invitation"],
+  ["email-invite", "invitation"],
+  ["verify-invite", "invitation"],
   ["confirm", "invitation"],
   ["share-redeem", "redemption"],
   ["share-create", "publication"]

@@ -137,6 +137,8 @@ export const identity = HttpApiGroup.make("identity").add(
         "rotate",
         "revoke",
         "invite",
+        "email-invite",
+        "verify-invite",
         "claim",
         "confirm",
         "invitations",

@@ -1,0 +1,289 @@
+import { assert, layer } from "@effect/vitest"
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { invitationAccess, invitationValid } from "@envoyos/identity/access/Invitations"
+import { digest } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
+import * as Channels from "@envoyos/notifications/Channels"
+import { tick } from "@envoyos/notifications/Dispatcher"
+import * as Inbox from "@envoyos/notifications/Inbox"
+import { invite, verifyInvite } from "@envoyos/notifications/Invitations"
+import { save } from "@envoyos/notifications/Preferences"
+import { challenges } from "@envoyos/notifications/Schema"
+import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
+import { FetchHttpClient } from "effect/http"
+import { TestClock } from "effect/testing"
+import { createECDH, randomBytes, randomUUID } from "node:crypto"
+import { createServer } from "node:http"
+
+import { Postgres } from "../setup/Postgres.ts"
+
+const secrets = Credentials.layer.pipe(Layer.provide([
+  ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_VAULT_FILE: "key" })),
+  FileSystem.layerNoop({
+    readFileString: () => Effect.succeed(JSON.stringify({
+      current: "current",
+      keys: { current: randomBytes(32).toString("hex") }
+    }))
+  })
+]))
+
+const origin = "https://auth.envoyos.localhost"
+
+const now = Date.UTC(2026, 0, 1, 23, 50)
+
+const actor = { kind: "owner", id: randomUUID(), fresh: true } as const
+
+const call = (tx: Transaction) => ({ tx, actor, apps: ["alpha"], origin, now, traceId: randomUUID() })
+
+const receiver = Effect.gen(function*() {
+  const mail = new Array<string>()
+  const telegram = new Array<string>()
+  const push = new Array<string>()
+  const keys = createECDH("prime256v1")
+  const publicKey = keys.generateKeys().toString("base64url")
+  const token = randomBytes(12).toString("hex")
+
+  const server = createServer((request, response) => {
+    const bytes = new Array<Buffer>()
+
+    request.on("data", (chunk: Buffer) => bytes.push(chunk))
+    request.on("end", () => {
+      const body = Buffer.concat(bytes).toString()
+
+      if (request.url === "/api.resend.com" && request.headers.authorization === "Bearer " + token) {
+        mail.push(body)
+        response.statusCode = body.includes("bounce@example.com") ? 422 : 202
+      } else if (request.url === "/api.telegram.org") {
+        telegram.push(body)
+        response.statusCode = telegram.length === 1 ? 200 : 502
+      } else if (request.url === "/fcm.googleapis.com" && request.headers.authorization?.startsWith("vapid ")) {
+        push.push(body)
+        response.statusCode = 410
+      } else response.statusCode = 403
+
+      response.end("{}")
+    })
+  })
+
+  yield* Effect.acquireRelease(
+    Effect.callback<void>((resume) => {
+      server.listen(0, "127.0.0.1", () => resume(Effect.void))
+    }),
+    () =>
+      Effect.sync(() => {
+        server.closeAllConnections()
+        server.close()
+      })
+  )
+
+  const address = server.address()
+
+  if (!address || typeof address === "string") return yield* Effect.die("No mail receiver port")
+
+  const forward: typeof fetch = (url, init) =>
+    fetch(
+      "http://127.0.0.1:" + address.port + "/" + new URL(String(url)).hostname,
+      init
+    )
+
+  const settings = ConfigProvider.fromUnknown({
+    ENVOYOS_RESEND_API_KEY: token,
+    ENVOYOS_EMAIL_FROM: "owner@example.com",
+    ENVOYOS_TELEGRAM_BOT_TOKEN: "123:" + token,
+    ENVOYOS_VAPID_SUBJECT: "mailto:owner@example.com",
+    ENVOYOS_VAPID_PUBLIC_KEY: publicKey,
+    ENVOYOS_VAPID_PRIVATE_KEY: keys.getPrivateKey().toString("base64url")
+  })
+
+  const services = Layer.mergeAll(
+    secrets,
+    ConfigProvider.layer(settings),
+    Layer.succeed(FetchHttpClient.Fetch, forward)
+  )
+
+  return { mail, telegram, push, services }
+})
+
+const proof = (message: string) => message.match(/\b[0-9]{8}\b/)?.[0] ?? "missing"
+
+layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) => {
+  it.effect("rechecks digest eligibility and isolates rejected push and uncertain Telegram sends", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(now)
+
+      const { runtime } = yield* Postgres
+      const { mail, telegram, push, services } = yield* receiver
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const owner = actor.id
+        const email = yield* db.transaction((tx) =>
+          Channels.register(call(tx), {
+            label: "Mail",
+            destination: { kind: "email", address: "owner@example.com" }
+          }, origin)
+        )
+
+        const chat = yield* db.transaction((tx) =>
+          Channels.register(call(tx), {
+            label: "Telegram",
+            destination: { kind: "telegram", chat: "12345" }
+          }, origin)
+        )
+
+        const device = yield* db.transaction((tx) =>
+          Channels.register(call(tx), {
+            label: "Browser",
+            destination: {
+              kind: "push",
+              device: "phone",
+              endpoint: "https://fcm.googleapis.com/fcm/send/test",
+              keys: {
+                p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+                auth: randomBytes(16).toString("base64url")
+              }
+            }
+          }, origin)
+        )
+
+        assert.deepEqual(yield* db.transaction((tx) => Channels.verify(call(tx), email.id, proof(mail[0]))), {
+          verified: true
+        })
+
+        assert.deepEqual(yield* db.transaction((tx) => Channels.verify(call(tx), chat.id, proof(telegram[0]))), {
+          verified: true
+        })
+
+        const rule = {
+          timezone: "UTC",
+          channels: ["email", "telegram", "push"],
+          urgentBypass: false,
+          quiet: { start: 1320, end: 60 },
+          digest: { minute: 60 }
+        } as const
+
+        yield* db.transaction((tx) => save(tx, owner, { app: "*", category: "*", rule }))
+
+        const message = {
+          app: "alpha",
+          category: "test",
+          title: "Private",
+          summary: "No details leave",
+          group: "failures",
+          urgency: "normal"
+        } as const
+
+        const one = yield* db.transaction((tx) => Inbox.send(tx, owner, { ...message, dedupe: "one" }))
+
+        assert.deepEqual(yield* db.transaction((tx) => Inbox.send(tx, owner, { ...message, dedupe: "one" })), one)
+
+        yield* db.transaction((tx) => Inbox.send(tx, owner, { ...message, dedupe: "two" }))
+        yield* db.transaction((tx) => Inbox.send(tx, owner, { ...message, dedupe: "three", category: "mute" }))
+
+        assert.strictEqual((yield* Inbox.unread(owner)).count, 2)
+        assert.strictEqual((yield* Inbox.list(owner, { category: "test" }))[0].count, 2)
+
+        yield* tick
+
+        assert.lengthOf(mail, 1)
+
+        yield* db.transaction((tx) =>
+          save(tx, owner, { app: "alpha", category: "mute", rule: { ...rule, channels: [] } })
+        )
+
+        yield* TestClock.adjust("71 minutes")
+        yield* Effect.all([tick, tick], { concurrency: 2 })
+
+        assert.lengthOf(mail, 2)
+        assert.include(mail[1], "2 new EnvoyOS notifications")
+        assert.notInclude(mail[1], "Private")
+        assert.lengthOf(push, 1)
+        assert.notInclude(push[0], "notifications")
+        assert.isNotNull((yield* Channels.list(owner)).find((row) => row.id === device.id)?.disabled)
+
+        const { history } = yield* Inbox.inspect(owner, one.id)
+
+        assert.sameMembers(history.map((item) => item.state), [
+          "accepted",
+          "accepted",
+          "rejected",
+          "rejected",
+          "unknown",
+          "unknown"
+        ])
+
+        assert.strictEqual((yield* Inbox.unread(owner)).count, 2)
+
+        assert.strictEqual((yield* db.transaction((tx) => Inbox.markRead(tx, owner, one.id))).count, 1)
+        assert.strictEqual((yield* db.transaction((tx) => Inbox.markRead(tx, owner, one.id))).count, 0)
+        assert.strictEqual((yield* db.transaction((tx) => Inbox.markRead(tx, owner))).count, 1)
+      }).pipe(Effect.provide([services, runtime]))
+    }))
+
+  it.effect("requires mailbox control even with a forwarded link and invalidates old codes on resend", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { mail, services } = yield* receiver
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const request = {
+          email: "reader@example.com",
+          app: "alpha",
+          role: "reader",
+          label: "Reader",
+          days: 1,
+          redeemHours: 1
+        }
+
+        const rejected = yield* db.transaction((tx) => invite(call(tx), { ...request, email: "bounce@example.com" }))
+
+        assert.strictEqual(rejected.delivery, "rejected")
+
+        const invitation = yield* db.transaction((tx) => invite(call(tx), request))
+        const link = mail[1].match(/#invite=([\w-]{43})/)?.[1] ?? ""
+
+        assert.lengthOf(link, 43)
+        assert.isFalse(yield* db.transaction((tx) => invitationValid(call(tx), digest(link))))
+
+        const verify = (secret?: string) =>
+          db.transaction((tx) =>
+            verifyInvite({ ...call(tx), actor: undefined, now: now + (secret ? 62000 : 0) }, { link, code: secret })
+          )
+
+        yield* db.transaction((tx) => verifyInvite({ ...call(tx), actor: undefined }, { link }))
+
+        const first = proof(mail[2])
+
+        yield* db.transaction((tx) => verifyInvite({ ...call(tx), actor: undefined, now: now + 61000 }, { link }))
+
+        assert.deepEqual(yield* verify(first), { verified: false })
+
+        const result = yield* verify(proof(mail[3]))
+
+        if (!("invitation" in result) || !result.invitation) return yield* Effect.die("Missing enrollment token")
+
+        assert.isTrue(yield* db.transaction((tx) => invitationValid(call(tx), digest(result.invitation))))
+        assert.isTrue(yield* Effect.isFailure(verify(proof(mail[3]))))
+
+        yield* db.transaction((tx) => invitationAccess(call(tx), "cancel", { id: invitation.id }))
+
+        assert.isFalse(yield* db.transaction((tx) => invitationValid(call(tx), digest(result.invitation))))
+
+        const revoked = yield* db.transaction((tx) => invite(call(tx), request))
+        const revokedLink = mail[4].match(/#invite=([\w-]{43})/)?.[1] ?? ""
+
+        yield* db.transaction((tx) => invitationAccess(call(tx), "cancel", { id: revoked.id }))
+
+        assert.isTrue(yield* Effect.isFailure(db.transaction((tx) => verifyInvite(call(tx), { link: revokedLink }))))
+        assert.lengthOf(mail, 5)
+
+        yield* TestClock.setTime(now + 3600000)
+        yield* tick
+
+        const pending = yield* db.select({ link: challenges.link, code: challenges.code }).from(challenges)
+
+        assert.isTrue(pending.every((item) => item.link === null && item.code === null))
+      }).pipe(Effect.provide([services, runtime]))
+    }))
+})

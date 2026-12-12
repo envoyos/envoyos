@@ -1,6 +1,7 @@
 import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
@@ -27,6 +28,7 @@ export const http = Effect.fnUntraced(
       .pipe(
         Layer.provide([
           Layer.succeed(Items, items),
+          Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer)),
           LiveUpdates.layer.pipe(Layer.provide(NodeServices.layer)),
           ReadCache.layer.pipe(Layer.provide(NodeServices.layer)),
           StorageProvider.layer.pipe(Layer.provide(NodeServices.layer)),

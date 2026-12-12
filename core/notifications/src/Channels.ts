@@ -1,0 +1,171 @@
+/**
+ * Pair verified destinations with the owner. Destination details stay in the vault.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database } from "@envoyos/database/Database"
+import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { vault } from "@envoyos/identity/Schema"
+import { destination, type registration } from "@envoyos/protocol/Notifications"
+import { and, eq, gt, isNull, lt } from "drizzle-orm"
+import { Effect, Redacted, Schema } from "effect"
+import { randomInt, randomUUID } from "node:crypto"
+
+import { channels } from "./Schema.ts"
+import { deliver } from "./Transport.ts"
+
+/**
+ * One-use numerical proof with at most five attempts.
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const code = () => String(randomInt(100000000)).padStart(8, "0")
+
+/**
+ * Channel summaries omit addresses, endpoints, code digests and key material.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fn("Notifications.channels")(function*(owner: string) {
+  const db = yield* Database
+
+  return yield* db.select({
+    id: channels.id,
+    label: channels.label,
+    kind: channels.kind,
+    origin: channels.origin,
+    device: channels.device,
+    created: channels.created,
+    verified: channels.verified,
+    disabled: channels.disabled
+  }).from(channels).where(eq(channels.owner, owner)).orderBy(channels.created)
+})
+
+/**
+ * Adds a destination or restarts verification. Only a fresh session can change delivery targets.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const register = Effect.fn("Notifications.register")(
+  function*(call: Call, input: typeof registration.Type, origin: string) {
+    if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(destination)(input.destination)) {
+      return yield* denied
+    }
+
+    const owner = call.actor.id
+    const target = input.destination
+    const push = target.kind === "push"
+    const fingerprint = digest(JSON.stringify(push ? [origin, target.device] : target))
+
+    const [previous] = yield* call.tx.select().from(channels).where(
+      and(eq(channels.owner, owner), eq(channels.fingerprint, fingerprint))
+    ).for("update")
+
+    if (previous && previous.created + 60000 > call.now) return yield* denied
+
+    const id = previous?.id ?? randomUUID()
+    const challenge = code()
+
+    const credentials = yield* Credentials
+    const credential = yield* credentials.store(
+      call,
+      "notifications",
+      "destination",
+      Redacted.make(JSON.stringify(target))
+    )
+
+    const details = {
+      owner,
+      label: input.label,
+      kind: target.kind,
+      destination: credential,
+      fingerprint,
+      origin: push ? origin : null,
+      device: push ? target.device : null,
+      created: call.now,
+      verified: push ? call.now : null,
+      disabled: null,
+      code: push ? null : digest(id + challenge),
+      expires: push ? null : call.now + 600000,
+      attempts: 0
+    }
+
+    if (previous) {
+      yield* call.tx.update(channels).set(details).where(eq(channels.id, id))
+
+      yield* call.tx.delete(vault).where(eq(vault.id, previous.destination))
+    } else yield* call.tx.insert(channels).values({ id, ...details })
+
+    yield* audit(call, "notification.register", id)
+
+    const verification = push
+      ? "verified"
+      : (yield* deliver(target, {
+        text: "Verify this EnvoyOS destination with code " + challenge + ". Expires in 10 minutes."
+      }, credential)).outcome
+
+    return { id, verification }
+  }
+)
+
+/**
+ * Returns false on an incorrect proof so the transaction commits its failed-attempt counter.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const verify = Effect.fn("Notifications.verify")(function*(call: Call, id: string, proof: string) {
+  if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+
+  const [row] = yield* call.tx.select().from(channels).where(
+    and(
+      eq(channels.id, id),
+      eq(channels.owner, call.actor.id),
+      isNull(channels.verified),
+      isNull(channels.disabled),
+      gt(channels.expires, call.now),
+      lt(channels.attempts, 5)
+    )
+  ).for("update")
+
+  if (!row) return yield* denied
+
+  const verified = digest(id + proof) === row.code
+
+  yield* call.tx.update(channels).set(verified ? { code: null, verified: call.now } : { attempts: row.attempts + 1 })
+    .where(eq(channels.id, id))
+
+  yield* audit(call, "notification.verify", id, verified ? "allow" : "deny")
+
+  return { verified }
+})
+
+/**
+ * Revokes the address and deletes the associated vault record. Pending sends recheck eligibility.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const disable = Effect.fn("Notifications.disable")(function*(call: Call, id: string) {
+  if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+
+  const [row] = yield* call.tx.update(channels).set({ disabled: call.now, code: null }).where(
+    and(eq(channels.owner, call.actor.id), eq(channels.id, id), isNull(channels.disabled))
+  ).returning()
+
+  if (row) yield* call.tx.delete(vault).where(eq(vault.id, row.destination))
+
+  yield* audit(call, "notification.disable", id)
+
+  return { id }
+})

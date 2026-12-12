@@ -143,8 +143,18 @@ const demo = Effect.fnUntraced(function*(call: Call, body: unknown) {
   }
 })
 
-const invite = Effect.fnUntraced(function*(call: Call, owner: string, input: unknown) {
-  if (!Schema.is(Invite)(input) || !demoRegistered(call, input.app)) return yield* denied
+/**
+ * Creates a time-limited invitation after recent owner verification.
+ *
+ * @stability unstable
+ * @category mutations
+ * @since 0.0.1
+ */
+export const invite = Effect.fnUntraced(function*(call: Call, input: unknown) {
+  if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+
+  const owner = call.actor.id
+  if (!Schema.is(Invite)(input) || "email" in input || !demoRegistered(call, input.app)) return yield* denied
 
   const id = randomUUID()
   const invitation = secret()
@@ -198,7 +208,7 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
     }
   }
   if (!call.actor.fresh) return yield* denied
-  if (op === "invite") return yield* invite(call, call.actor.id, input)
+  if (op === "invite") return yield* invite(call, input)
 
   if (op === "disable") {
     if (!Schema.is(Disable)(input)) return yield* denied

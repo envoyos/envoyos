@@ -11,6 +11,7 @@ import { audit, secret, Unauthorized } from "@envoyos/identity/Contract"
 import { passkeys } from "@envoyos/identity/passkeys/index"
 import { families, flows, vault } from "@envoyos/identity/Schema"
 import { appCookie, familyCookie, login, resolve } from "@envoyos/identity/Sessions"
+import { invite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { sharing, suspendShares } from "@envoyos/sharing/Shares"
 import { eq } from "drizzle-orm"
 import { Effect } from "effect"
@@ -97,6 +98,9 @@ export const commands = (config: ServerConfig) =>
               }
               return response.pipe(cookie(familyCookie, yield* login(call, result.login, previous)))
             }
+
+            if (op === "email-invite") return HttpServerResponse.jsonUnsafe(yield* invite(call, payload))
+            if (op === "verify-invite") return HttpServerResponse.jsonUnsafe(yield* verifyInvite(call, payload))
 
             if (admin.has(op)) return yield* administration(call, session?.id, op, payload)
 

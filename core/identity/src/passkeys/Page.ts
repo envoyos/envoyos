@@ -35,6 +35,13 @@ pre { overflow-wrap: anywhere; white-space: pre-wrap }
 <body>
 <main>
 <h1>Sign in to EnvoyOS</h1>
+<section id="invitation-proof" hidden>
+<h2>Verify invitation</h2>
+<button id="send-proof">Email me a code</button>
+<label>Eight-digit code
+<input id="proof" autocomplete="one-time-code" inputmode="numeric" maxlength="8"></label>
+<button id="check-proof">Verify code</button>
+</section>
 <div id="passkeys">
 <button id="login" data-mode="login">Sign in</button>
 <details>

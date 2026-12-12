@@ -1,0 +1,275 @@
+/**
+ * Persist grouped owner alerts and their channel work in the source transaction.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database, type Transaction } from "@envoyos/database/Database"
+import type { Envelope } from "@envoyos/events/Events"
+import { publish } from "@envoyos/events/Outbox"
+import { denied } from "@envoyos/identity/Contract"
+import { owner as account } from "@envoyos/identity/passkeys/Schema"
+import { type Notification, notification } from "@envoyos/protocol/Notifications"
+import { and, count, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm"
+import { Clock, Effect, Schema } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { due, resolve } from "./Preferences.ts"
+import { channels, deliveries, inbox, occurrences, receipts } from "./Schema.ts"
+
+/**
+ * An identical deduplication key returns the original item. Grouped occurrences reopen a read item.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const send = Effect.fn("Notifications.send")(
+  function*(tx: Transaction, owner: string, input: Notification, parent?: Envelope) {
+    const content = yield* Schema.decodeUnknownEffect(notification, { onExcessProperty: "error" })(input)
+    const { app, category, dedupe } = content
+    const at = yield* Clock.currentTimeMillis
+    const groupKey = content.group === undefined ? "single:" + dedupe : "group:" + content.group
+    const lock = JSON.stringify([owner, app, dedupe])
+
+    yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock},0))`)
+
+    const [prior] = yield* tx.select({ id: occurrences.item }).from(occurrences).where(
+      and(eq(occurrences.owner, owner), eq(occurrences.app, app), eq(occurrences.dedupe, dedupe))
+    )
+
+    if (prior) return prior
+
+    const [item] = yield* tx.insert(inbox).values({ owner, app, category, groupKey, content, updated: at })
+      .onConflictDoUpdate({
+        target: [inbox.owner, inbox.app, inbox.category, inbox.groupKey],
+        set: { content, updated: at, read: null, count: sql`${inbox.count}+1` }
+      }).returning()
+
+    const [occurrence] = yield* tx.insert(occurrences).values({ owner, app, dedupe, item: item.id, at, content })
+      .returning()
+
+    const rule = yield* resolve(tx, owner, content)
+    const destinations = yield* tx.select().from(channels).where(
+      and(eq(channels.owner, owner), isNotNull(channels.verified), isNull(channels.disabled))
+    )
+
+    for (const channel of destinations) {
+      const deliverAt = due(rule, channel.kind, content.urgency, at, at)
+
+      if (deliverAt !== null) {
+        yield* tx.insert(deliveries).values({
+          channel: channel.id,
+          occurrence: occurrence.id,
+          due: deliverAt,
+          updated: at
+        })
+      }
+    }
+
+    yield* publish(tx, {
+      app: "system",
+      name: item.count === 1 ? "notification.created" : "notification.updated",
+      id: item.id,
+      ...parent && { parent }
+    })
+
+    return { id: item.id }
+  }
+)
+
+const alerts = {
+  "workflow.run.failed": {
+    category: "workflow",
+    title: "Workflow failed",
+    summary: "Open the workflow to review the failure.",
+    type: "run"
+  },
+  "workflow.approval.requested": {
+    category: "approval",
+    title: "Approval requested",
+    summary: "Review the proposed action before it runs.",
+    type: "approval"
+  },
+  "integration.failed": {
+    category: "integration",
+    title: "Integration failed",
+    summary: "Open the execution to review the failure.",
+    type: "execution"
+  },
+  "integration.approval": {
+    category: "approval",
+    title: "Integration approval requested",
+    summary: "Review the proposed execution before it runs.",
+    type: "execution"
+  }
+} as const
+
+/**
+ * Projects events into the installation owner's inbox, without exposing job inputs.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const enqueue = Effect.fn("Notifications.enqueue")(function*(tx: Transaction, event: Envelope) {
+  if (!Object.hasOwn(alerts, event.name)) return yield* denied
+
+  const [owner] = yield* tx.select({ id: account.id }).from(account)
+
+  if (!owner) return yield* denied
+
+  const { type, ...alert } = alerts[event.name as keyof typeof alerts]
+
+  yield* send(tx, owner.id, {
+    ...alert,
+    app: event.app,
+    urgency: "high",
+    dedupe: event.id,
+    resource: { type, id: event.resourceId }
+  }, event)
+})
+
+/**
+ * Tests the same routing path as a real alert. No policy or verification checks are bypassed.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const test = Effect.fn("Notifications.test")(function*(owner: string) {
+  const db = yield* Database
+
+  return yield* db.transaction((tx) =>
+    send(tx, owner, {
+      app: "system",
+      category: "test",
+      urgency: "normal",
+      dedupe: randomUUID(),
+      title: "Test notification",
+      summary: "Your EnvoyOS inbox is ready."
+    })
+  )
+})
+
+/**
+ * Filters by source and category. Pass the last ID as the next cursor.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fn("Notifications.list")(
+  function*(owner: string, query: { app?: string; category?: string; before?: string; unread?: string } = {}) {
+    const db = yield* Database
+    const scope = eq(inbox.owner, owner)
+
+    const [cursor] = query.before ? yield* db.select().from(inbox).where(and(scope, eq(inbox.id, query.before))) : []
+
+    if (!cursor && query.before) return yield* denied
+
+    return yield* db.select({
+      id: inbox.id,
+      content: inbox.content,
+      updated: inbox.updated,
+      count: inbox.count,
+      read: inbox.read
+    }).from(inbox).where(
+      and(
+        scope,
+        query.app ? eq(inbox.app, query.app) : undefined,
+        query.category ? eq(inbox.category, query.category) : undefined,
+        query.unread === "true" ? isNull(inbox.read) : undefined,
+        cursor
+          ? or(lt(inbox.updated, cursor.updated), and(eq(inbox.updated, cursor.updated), lt(inbox.id, cursor.id)))
+          : undefined
+      )
+    ).orderBy(desc(inbox.updated), desc(inbox.id)).limit(50)
+  }
+)
+
+/**
+ * Returns occurrence and delivery history with a safe action path into the authenticated system API.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const inspect = Effect.fn("Notifications.inspect")(function*(owner: string, id: string) {
+  const db = yield* Database
+
+  const [item] = yield* db.select().from(inbox).where(and(eq(inbox.owner, owner), eq(inbox.id, id)))
+
+  if (!item) return yield* denied
+
+  const actions = {
+    approval: { label: "Review approval", path: "/system/approvals/" },
+    run: { label: "Open workflow", path: "/system/runs/" },
+    execution: { label: "Open execution", path: "/system/executions/" }
+  }
+
+  const resource = item.content.resource
+  const action = resource
+    ? {
+      label: actions[resource.type].label,
+      path: actions[resource.type].path + resource.id
+    }
+    : null
+
+  const history = yield* db.select({
+    id: occurrences.id,
+    at: occurrences.at,
+    content: occurrences.content,
+    channel: deliveries.channel,
+    state: deliveries.state,
+    due: deliveries.due,
+    attempts: deliveries.attempts,
+    status: deliveries.status,
+    batch: deliveries.batch,
+    started: receipts.started,
+    finished: receipts.finished
+  }).from(occurrences).leftJoin(deliveries, eq(deliveries.occurrence, occurrences.id)).leftJoin(
+    receipts,
+    eq(deliveries.batch, receipts.batch)
+  ).where(and(eq(occurrences.item, id), eq(occurrences.owner, owner))).orderBy(
+    desc(occurrences.at),
+    desc(occurrences.id),
+    deliveries.id
+  ).limit(100)
+
+  return { id, action, history }
+})
+
+/**
+ * Counts unread groups rather than individual delivery attempts.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const unread = Effect.fn("Notifications.unread")(function*(owner: string) {
+  const db = yield* Database
+  const [total] = yield* db.select({ count: count() }).from(inbox).where(
+    and(eq(inbox.owner, owner), isNull(inbox.read))
+  )
+
+  return total
+})
+
+/**
+ * Marks one item or the entire inbox read. Only a state change emits a live update.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const markRead = Effect.fn("Notifications.markRead")(function*(tx: Transaction, owner: string, id?: string) {
+  const read = yield* Clock.currentTimeMillis
+  const rows = yield* tx.update(inbox).set({ read }).where(
+    and(eq(inbox.owner, owner), isNull(inbox.read), id ? eq(inbox.id, id) : undefined)
+  ).returning({ id: inbox.id })
+
+  if (rows.length) yield* publish(tx, { app: "system", name: "notification.updated", id: id ?? "all" })
+
+  return { count: rows.length }
+})

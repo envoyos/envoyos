@@ -6,6 +6,7 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Database } from "@envoyos/database/Database"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ConfigProvider, Effect, Layer, Logger } from "effect"
 
@@ -19,7 +20,7 @@ serverConfig.pipe(
     Effect.map(StorageProvider, (storage) => runtime(config, { tick: tick(config), execute: execute(config, storage) }))
   ),
   Layer.unwrap,
-  Layer.provide([Database.layer, StorageProvider.layer, LiveUpdates.layer]),
+  Layer.provide([Database.layer, Credentials.optionalLayer, StorageProvider.layer, LiveUpdates.layer]),
   Layer.launch,
   Effect.provide([
     NodeServices.layer,

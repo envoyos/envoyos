@@ -171,3 +171,36 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("#passkeys but
     run(access(mode))
   }
 }
+
+const invitationLink = new URLSearchParams(location.hash.slice(1)).get("invite")
+if (invitationLink) {
+  history.replaceState(null, "", location.pathname + location.search)
+
+  const challengeForm = document.querySelector<HTMLElement>("#invitation-proof")!
+  const proof = document.querySelector<HTMLInputElement>("#proof")!
+  challengeForm.hidden = false
+
+  document.querySelector<HTMLButtonElement>("#send-proof")!.onclick = () =>
+    run(Effect.gen(function*() {
+      const result = yield* post("verify-invite", { link: invitationLink }).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ delivery: Schema.String })))
+      )
+
+      status.textContent = result.delivery === "accepted"
+        ? "Check your email for a new code. Earlier codes have expired."
+        : "Could not confirm delivery. Wait a minute before requesting another code."
+    }))
+
+  document.querySelector<HTMLButtonElement>("#check-proof")!.onclick = () =>
+    run(Effect.gen(function*() {
+      const result = yield* post("verify-invite", { link: invitationLink, code: proof.value }).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ invitation: Schema.NonEmptyString })))
+      )
+
+      proof.value = ""
+      challengeForm.hidden = true
+      field.value = result.invitation
+      document.querySelector<HTMLDetailsElement>("#passkeys details")!.open = true
+      status.textContent = "Address verified. Accept the invitation with a passkey or use your existing guest account."
+    }))
+}

@@ -8,6 +8,7 @@
     "@effect-kit/oxc/oxlint"
   ],
   "ignorePatterns": [
+    "**/routeTree.gen.ts",
     "**/dist",
     "**/build",
     "**/coverage",

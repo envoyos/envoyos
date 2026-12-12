@@ -5,6 +5,7 @@
  */
 import type { View } from "../features/records/model/records.ts"
 import { pages } from "../features/shell/model/pages.ts"
+import type { ConsoleContext } from "../routes/__root.tsx"
 
 /**
  * Supported telemetry windows.
@@ -39,4 +40,17 @@ export function parseRoute(current: string) {
  */
 export function listView(view: View): View {
   return { ...view, id: view.page === "traces" ? view.id : "" }
+}
+
+/**
+ * Start the screen atom in the grant registry without blocking navigation.
+ * @stability unstable
+ * @category navigation
+ * @since 0.0.1
+ */
+export function preloadView({ context, location }: { context: ConsoleContext; location: { href: string } }) {
+  const { view } = parseRoute(location.href)
+  const { operator } = context
+
+  operator.runtime.registry.get(operator.list(listView(view)).atom)
 }

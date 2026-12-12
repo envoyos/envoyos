@@ -26,7 +26,9 @@ const pageMetadata: Plugin = {
 }
 
 export default defineConfig(({ mode }) => ({
+  envDir: false,
+  build: { outDir: "dist/web", emptyOutDir: true },
   base: mode === "artifact" ? "./" : "/",
-  resolve: { tsconfigPaths: true },
+  resolve: { tsconfigPaths: true, conditions: ["envoyos-source", "browser", "module", "development|production"] },
   plugins: [pageMetadata, tailwindcss(), viteReact()]
 }))

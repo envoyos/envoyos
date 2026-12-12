@@ -13,6 +13,7 @@
     "arrowFunction.useParentheses": "force"
   },
   "excludes": [
+    "**/routeTree.gen.ts",
     "**/dist",
     "apps/server/drizzle*/**/snapshot.json",
     "**/build",

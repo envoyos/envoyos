@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import tailwindcss from "@tailwindcss/vite"
 import { Effect } from "effect"
 import { gzipSync } from "node:zlib"
 import { build } from "vite"
@@ -17,11 +16,7 @@ import { build } from "vite"
 export const buildSystem = Effect.forEach(["home", "console", "uikit"], (name) => Effect.gen(function*() {
   const result = yield* Effect.tryPromise(() => build({
     root: "apps/" + name,
-    configFile: name === "uikit" ? "apps/uikit/vite.config.ts" : false,
-    envDir: false,
-    plugins: name !== "uikit" ? tailwindcss() : [],
-    resolve: { conditions: ["envoyos-source", "browser", "module", "development|production"] },
-    build: { outDir: "dist/web", emptyOutDir: true }
+    configFile: "apps/" + name + "/vite.config.ts"
   }))
 
   if (!("output" in result)) return yield* Effect.fail("Expected a single build for " + name)

@@ -4,6 +4,8 @@ Open `https://console.envoyos.localhost` on the development stack. Sign in as th
 
 For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.
 
+Console and Home each use their own `vite.config.ts` for development and production. Run `pnpm --filter @envoyos/console build` or `pnpm --filter @envoyos/home build` for one app. The workspace build also checks compressed bundle sizes. Edit Console routes in `apps/console/src/routes`. Vite regenerates `routeTree.gen.ts` during development and builds. Commit the generated file so a clean checkout can type-check before Vite runs.
+
 Home reads a personal summary from `/system/home`. Use Customize to reorder or hide sections. Preferences stay in the current browser. Returning to Home refreshes the summary.
 
 Serve the Console build only on the private operator host. The development edge config does not provision production DNS or private access.

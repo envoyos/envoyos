@@ -12,7 +12,7 @@ import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
 
 import type { bind } from "./lib/atomRegistry.ts"
-import { getRouter } from "./router.tsx"
+import { getRouter } from "./router.ts"
 
 initializeTheme()
 const root = createRoot(document.getElementById("root")!)
@@ -46,7 +46,7 @@ function Denied() {
 }
 
 function mount(operator: ReturnType<typeof bind>) {
-  const router = getRouter(operator, scenario, origin, Denied)
+  const router = getRouter({ operator, scenario, origin })
   const { Boundary } = operator.runtime
 
   root.render(

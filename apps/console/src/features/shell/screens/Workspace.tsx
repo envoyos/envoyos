@@ -23,7 +23,7 @@ import { type Entry, keyOf, title } from "../../records/model/records.ts"
 import { Navigation } from "../components/Navigation.tsx"
 import { type Page, pages } from "../model/pages.ts"
 
-import { listView, parseRoute, windows } from "../../../routes/view.ts"
+import { listView, parseRoute, windows } from "../../../lib/view.ts"
 
 function Watch({ origin, refresh }: { origin: string; refresh: () => void }) {
   const connection = useLive({ baseUrl: origin + "/system", app: "system" }, refresh)

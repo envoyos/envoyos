@@ -6,6 +6,7 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Effect } from "effect"
+import { Atom } from "effect/reactivity"
 
 import { type Projection, rows } from "./context.ts"
 
@@ -25,18 +26,19 @@ const workspaceMaintenanceStatusAtom = EnvoyosApiClient.query("workspaceMaintena
   reactivityKeys: queryKeys.inventory.list
 })
 
-const inventoryProjection =
-  (
-    section: "storage" | "uploads" | "devices" | "sessions" | "audit" | "shares" | "guests" | "credentials"
-  ): Projection =>
-  ({ before }, get) =>
-    get.result(
-      EnvoyosApiClient.query("dashboard", "inventory", {
-        params: { section },
-        query: before ? { before } : {},
-        reactivityKeys: queryKeys.inventory.list
-      })
-    )
+function inventoryProjection(
+  section: "storage" | "uploads" | "devices" | "sessions" | "audit" | "shares" | "guests" | "credentials"
+): Projection {
+  const inventoryAtom = Atom.family((before: string) =>
+    EnvoyosApiClient.query("dashboard", "inventory", {
+      params: { section },
+      query: before ? { before } : {},
+      reactivityKeys: queryKeys.inventory.list
+    })
+  )
+
+  return ({ before }, get) => get.result(inventoryAtom(before))
+}
 
 /**
  * Read inventory endpoints through the current grant.

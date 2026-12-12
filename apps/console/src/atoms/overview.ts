@@ -8,8 +8,8 @@ import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Effect } from "effect"
 
 import type { Projection } from "./context.ts"
-
 import { executionRunsAtom } from "./execution.ts"
+import { sampleAtom } from "./telemetry.ts"
 
 const systemApplicationsAtom = EnvoyosApiClient.query("system", "applications", {
   reactivityKeys: queryKeys.platform.list
@@ -34,18 +34,19 @@ export const overviewQueries = {
     const summaries = yield* Effect.forEach(
       ["health", "infrastructure", "database", "workflows", "storage", "errors"] as const,
       (name) =>
-        get.result(
-          EnvoyosApiClient.query("telemetry", name, {
-            query: { since },
-            reactivityKeys: queryKeys.telemetry.list
-          })
-        ).pipe(
+        get.result(sampleAtom(name, since)).pipe(
           Effect.map((value) => ({ id: name, name, ...value })),
-          Effect.catch(() => Effect.succeed({ id: name, name, freshness: "unavailable" }))
+          Effect.catch((error) =>
+            error._tag === "Unauthorized"
+              ? Effect.fail(error)
+              : Effect.succeed({ id: name, name, freshness: "unavailable" })
+          )
         ),
       { concurrency: 3 }
     )
+
     const runs = yield* get.result(executionRunsAtom)
+
     return [...summaries, ...runs.slice(0, 12).map((item) => ({ ...item, section: "Runs" }))]
   }),
   "applications": (_view, get) => get.result(systemApplicationsAtom),

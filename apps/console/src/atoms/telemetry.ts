@@ -5,6 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
+import type { panel } from "@envoyos/protocol/Telemetry"
 import { Data, Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
@@ -55,16 +56,28 @@ const alertsAtom = EnvoyosApiClient.query("telemetry", "alerts", { reactivityKey
 
 const incidentsAtom = EnvoyosApiClient.query("telemetry", "incidents", { reactivityKeys: queryKeys.telemetry.list })
 
-function metricsProjection(panel: "database" | "infrastructure" | "errors" | "overview"): Projection {
-  const samplesAtom = Atom.family((since: View["since"]) =>
-    EnvoyosApiClient.query("telemetry", panel, {
-      query: { since },
-      reactivityKeys: queryKeys.telemetry.list
-    })
-  )
+class SampleKey extends Data.Class<{ name: typeof panel.Type; since: View["since"] }> {}
 
+const samples = Atom.family(({ name, since }: SampleKey) =>
+  EnvoyosApiClient.query("telemetry", name, {
+    query: { since },
+    reactivityKeys: queryKeys.telemetry.list
+  })
+)
+
+/**
+ * Overview and the full panel share one sample for a given time window.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export function sampleAtom(name: typeof panel.Type, since: View["since"]) {
+  return samples(new SampleKey({ name, since }))
+}
+
+function metricsProjection(name: typeof panel.Type): Projection {
   return Effect.fnUntraced(function*({ since }, get) {
-    const { values, ...sample } = yield* get.result(samplesAtom(since))
+    const { values, ...sample } = yield* get.result(sampleAtom(name, since))
 
     return [{ name: "Last sample", ...sample }, ...rows(values).map((item) => ({ ...item, ...sample }))]
   })

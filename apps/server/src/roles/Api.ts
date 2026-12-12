@@ -1,3 +1,9 @@
+/**
+ * API role assembly and Scalar documentation.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { identity, system } from "@envoyos/api/Api"
 import { Layer } from "effect"
 import { HttpApi, HttpApiBuilder, HttpApiMiddleware, HttpApiScalar, OpenApi } from "effect/http-api"
@@ -8,9 +14,14 @@ import { reads } from "../modules/fixtures/Reads.ts"
 import { commands } from "../modules/identity/Commands.ts"
 import { library, transfers } from "../modules/storage/http.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
+import { management, runRoutes, submissionRoutes } from "../modules/workflows/Http.ts"
+import { machines } from "../modules/workflows/Machines.ts"
+import { schedules } from "../modules/workflows/Schedules.ts"
 import { directory, operations, workspace } from "../modules/workspace/http.ts"
 
 /**
+ * Builds the OpenAPI contract and live route layers from the same registry.
+ *
  * @stability unstable
  * @category layers
  * @since 0.0.1
@@ -20,6 +31,11 @@ export const apiRoutes = (config: ServerConfig) => {
   const ids = apps.map((a) => a.id)
   const modules = [
     ...fixtureRoutes(apps, revision),
+    management(ids),
+    ...ids.map((app) => runRoutes(ids, app)),
+    ...[...ids, "system"].map((app) => submissionRoutes(ids, app)),
+    machines(ids),
+    schedules(ids),
     operations(ids),
     directory(ids),
     ...[...ids, "system"].map((app) => workspace(ids, app)),

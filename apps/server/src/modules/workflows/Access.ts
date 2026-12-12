@@ -1,0 +1,56 @@
+/**
+ * Browser authority and public failure mapping for workflow routes.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { type Actor, denied, Unauthorized } from "@envoyos/identity/Contract"
+import { JobError } from "@envoyos/workflows/Jobs"
+import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
+import { Effect } from "effect"
+import { HttpServerResponse } from "effect/http"
+
+import { session } from "../identity/BrowserSession.ts"
+
+/**
+ * Maps job and schedule failures to safe HTTP responses.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const failure = (error: unknown) => {
+  const reject = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
+  if (error instanceof Unauthorized) return reject(401, "Unauthorized")
+  if (error instanceof JobError || error instanceof ScheduleError) {
+    if (error.reason === "Denied") return reject(401, "Unauthorized")
+    if (error.reason === "Missing") return reject(404, "Missing")
+    if (error.reason === "Invalid") return reject(400, "Invalid")
+    if (error.reason !== "Busy") return reject(409, "Conflict")
+  }
+  return reject(503, "Unavailable")
+}
+
+/**
+ * Checks the session before invoking an app operation outside the session transaction.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const access =
+  (apps: ReadonlyArray<string>, app: string) => <A, R>(work: (actor: Actor) => Effect.Effect<A, unknown, R>) =>
+    session(apps, app, (call) => call.actor ? Effect.succeed(call.actor) : denied).pipe(
+      Effect.flatMap(work),
+      Effect.catch(failure)
+    )
+
+/**
+ * Restricts an operation to the system owner and supplies the principal ID.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const owner = (apps: ReadonlyArray<string>) => <A, R>(work: (id: string) => Effect.Effect<A, unknown, R>) =>
+  access(apps, "system")((actor) => work(actor.id))

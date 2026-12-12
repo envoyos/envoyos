@@ -1,0 +1,159 @@
+/**
+ * Job submission and run inspection contracts.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { runStatus } from "@envoyos/protocol/Workflows"
+import { Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+import { uuid, workflowErrors } from "./Contract.ts"
+
+const params = { id: uuid }
+const key = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._:-]{1,160}$/))
+const job = Schema.Struct({
+  name: Schema.String,
+  scope: Schema.String,
+  version: Schema.Int,
+  group: Schema.String,
+  concurrency: Schema.Int,
+  attempts: Schema.Int,
+  timeout: Schema.Int,
+  priority: Schema.Int
+})
+const run = Schema.Struct({
+  id: uuid,
+  app: Schema.String,
+  job: Schema.String,
+  version: Schema.Int,
+  status: runStatus,
+  created: Schema.Int,
+  updated: Schema.Int,
+  deadline: Schema.Int,
+  due: Schema.Int,
+  priority: Schema.Int,
+  generation: Schema.Int,
+  progress: Schema.Int,
+  sequence: Schema.Int,
+  failures: Schema.Int,
+  failure: Schema.NullOr(Schema.String),
+  output: Schema.Unknown,
+  parent: Schema.NullOr(uuid)
+})
+const progress = Schema.Struct({
+  run: uuid,
+  sequence: Schema.Int,
+  at: Schema.Int,
+  state: runStatus,
+  detail: Schema.String,
+  actor: Schema.String,
+  progress: Schema.Int
+})
+const attempt = Schema.Struct({
+  run: uuid,
+  generation: Schema.Int,
+  machine: Schema.String,
+  started: Schema.Int,
+  finished: Schema.NullOr(Schema.Int),
+  outcome: Schema.NullOr(Schema.String)
+})
+const approval = Schema.Struct({
+  id: uuid,
+  run: uuid,
+  app: Schema.String,
+  job: Schema.String,
+  binding: Schema.NullOr(uuid),
+  target: Schema.NullOr(uuid),
+  digest: Schema.String,
+  expires: Schema.Int,
+  decision: Schema.NullOr(Schema.String)
+})
+const decide = {
+  params,
+  error: workflowErrors,
+  payload: Schema.Struct({ digest: Schema.NonEmptyString }),
+  success: run
+}
+
+/**
+ * Creates a submission endpoint with a caller-supplied replay key.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const submissions = (group: string) =>
+  HttpApiGroup.make(group).add(
+    HttpApiEndpoint.post("submit", "/jobs/:name/run", {
+      params: { name: Schema.String },
+      error: workflowErrors,
+      payload: Schema.Struct({
+        key,
+        input: Schema.Unknown,
+        priority: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 4 })))
+      }),
+      success: run
+    })
+      .annotate(
+        OpenApi.Description,
+        "Reuse a key only for identical input. Priority ranges from 0 (background) through 4 (critical)."
+      )
+  )
+
+/**
+ * Creates read endpoints scoped to the application and principal.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const applicationRuns = (group: string) =>
+  HttpApiGroup.make(group).add(
+    HttpApiEndpoint.get("list", "/runs", { error: workflowErrors, success: Schema.Array(run) }),
+    HttpApiEndpoint.get("inspect", "/runs/:id", { params, error: workflowErrors, success: run })
+  )
+
+/**
+ * System operations for execution history, retries, signals and approval decisions.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const operations = HttpApiGroup.make("execution").add(
+  HttpApiEndpoint.get("jobs", "/system/jobs", { error: workflowErrors, success: Schema.Array(job) }),
+  HttpApiEndpoint.get("job", "/system/jobs/:name", {
+    params: { name: Schema.String },
+    error: workflowErrors,
+    success: job
+  }),
+  HttpApiEndpoint.get("runs", "/system/runs", { error: workflowErrors, success: Schema.Array(run) }),
+  HttpApiEndpoint.get("inspect", "/system/runs/:id", { params, error: workflowErrors, success: run }),
+  HttpApiEndpoint.get("attempts", "/system/runs/:id/attempts", {
+    params,
+    error: workflowErrors,
+    success: Schema.Array(attempt)
+  }),
+  HttpApiEndpoint.get("progress", "/system/runs/:id/progress", {
+    params,
+    error: workflowErrors,
+    success: Schema.Array(progress)
+  }),
+  HttpApiEndpoint.post("cancel", "/system/runs/:id/cancel", { params, error: workflowErrors, success: run }),
+  HttpApiEndpoint.post("retry", "/system/runs/:id/retry", {
+    params,
+    error: workflowErrors,
+    payload: Schema.Struct({ key }),
+    success: run
+  }),
+  HttpApiEndpoint.post("signal", "/system/runs/:id/signal", {
+    params,
+    error: workflowErrors,
+    payload: Schema.Struct({ generation: Schema.Int, kind: Schema.Literals(["continue", "confirmed", "absent"]) }),
+    success: run
+  }),
+  HttpApiEndpoint.get("approvals", "/system/approvals", { error: workflowErrors, success: Schema.Array(approval) }),
+  HttpApiEndpoint.get("approval", "/system/approvals/:id", { params, error: workflowErrors, success: approval }),
+  HttpApiEndpoint.post("approve", "/system/approvals/:id/approve", decide),
+  HttpApiEndpoint.post("reject", "/system/approvals/:id/reject", decide)
+)

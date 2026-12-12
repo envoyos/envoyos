@@ -34,7 +34,13 @@
     "db:migrate": "node --conditions=envoyos-source scripts/bin.ts database migrate",
     "db:status": "node --conditions=envoyos-source scripts/bin.ts database status",
     "db:check": "node --conditions=envoyos-source scripts/bin.ts database check",
-    "db:rehearse": "node --conditions=envoyos-source scripts/bin.ts rehearse-upgrade"
+    "db:rehearse": "node --conditions=envoyos-source scripts/bin.ts rehearse-upgrade",
+    "worker": "node --conditions=envoyos-source apps/worker/src/Main.ts",
+    "jobs": "node --conditions=envoyos-source apps/server/src/Operator.ts jobs",
+    "runs": "node --conditions=envoyos-source apps/server/src/Operator.ts runs",
+    "machines": "node --conditions=envoyos-source apps/server/src/Operator.ts machines",
+    "schedules": "node --conditions=envoyos-source apps/server/src/Operator.ts schedules",
+    "approvals": "node --conditions=envoyos-source apps/server/src/Operator.ts approvals"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

@@ -1,14 +1,24 @@
+/**
+ * Server entry point with scoped database, storage and logging services.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Database } from "@envoyos/database/Database"
+import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ConfigProvider, Effect, Layer, Logger } from "effect"
 
 import { serverConfig } from "./config/ServerConfig.ts"
-import { platform } from "./Platform.ts"
+import { execute, tick } from "./modules/workflows/Dispatcher.ts"
+import { runtime } from "./Runtime.ts"
 
 serverConfig.pipe(
-  Effect.map(platform),
+  Effect.flatMap((config) =>
+    Effect.map(StorageProvider, (storage) => runtime(config, { tick: tick(config), execute: execute(config, storage) }))
+  ),
   Layer.unwrap,
-  Layer.provide(Database.layer),
+  Layer.provide([Database.layer, StorageProvider.layer]),
   Layer.launch,
   Effect.provide([
     NodeServices.layer,

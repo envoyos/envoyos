@@ -1,3 +1,9 @@
+/**
+ * Application registry validation and host isolation.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Application } from "@envoyos/protocol/Application"
 import * as Schema from "effect/Schema"
 
@@ -20,6 +26,8 @@ const reserved = [
   "search",
   "identity",
   "settings",
+  "worker",
+  "workflows",
   "integrations",
   "intelligence",
   "public",
@@ -27,6 +35,13 @@ const reserved = [
 ]
 const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
+/**
+ * Validates host names and reserved prefixes before enabling applications.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
 export function applications(domain: string, entries: unknown, disabled: ReadonlyArray<string> = []) {
   if (domain.length > 253 || !domain.split(".").every((part) => label.test(part))) {
     throw new Error("Invalid ENVOYOS_DOMAIN")

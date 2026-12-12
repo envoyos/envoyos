@@ -1,3 +1,9 @@
+/**
+ * Installation and application discovery.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { system } from "@envoyos/api/Api"
 import { Database } from "@envoyos/database/Database"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
@@ -19,7 +25,13 @@ const owner = Effect.gen(function*() {
   })).pipe(Effect.catch((e) => e instanceof Unauthorized ? denied : Effect.die(e)))
 })
 
-/** @stability unstable */
+/**
+ * Restricts status and application discovery to a system owner session.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
 export const ownerRoutes = (config: ServerConfig) =>
   HttpApiBuilder.group(HttpApi.make("envoyos").add(system), "system", (handlers) => handlers.handleAll({
     status: () =>
@@ -27,7 +39,17 @@ export const ownerRoutes = (config: ServerConfig) =>
         version: "0.0.1",
         revision: config.revision,
         ready: true,
-        capabilities: ["identity", "sharing", "storage", "settings", "cache", "search"]
+        capabilities: [
+          "identity",
+          "sharing",
+          "storage",
+          "settings",
+          "cache",
+          "search",
+          "workflows",
+          "schedules",
+          "machines"
+        ]
       }),
     applications: () => Effect.as(owner, config.apps),
     application: ({ params }) =>

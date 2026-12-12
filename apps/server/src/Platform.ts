@@ -1,7 +1,12 @@
+/**
+ * HTTP service composition, readiness and graceful shutdown.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { NodeHttpServer } from "@effect/platform-node"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
-import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { idempotency } from "@envoyos/database/schema/Idempotency"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Effect, Layer, Ref } from "effect"
@@ -16,7 +21,13 @@ import { apiRoutes } from "./roles/Api.ts"
 
 const healthy = HttpServerResponse.jsonUnsafe({ ok: true }, { headers: { "cache-control": "no-store" } })
 
-/** @stability unstable */
+/**
+ * Builds the HTTP routes and ingress policy without opening a socket.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
 export const routes = (config: ServerConfig, readiness: Effect.Effect<boolean>) =>
   Layer.mergeAll(
     apiRoutes(config),
@@ -36,10 +47,15 @@ export const routes = (config: ServerConfig, readiness: Effect.Effect<boolean>) 
     ingress(config)
   )
 
-/** @stability unstable */
+/**
+ * Serves requests while the database is ready and drains connections on shutdown.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
 export const platform = (config: ServerConfig) =>
   Layer.unwrap(Effect.gen(function*() {
-    yield* checkSchema(config.fixtures)
     const db = yield* Database
     const ready = yield* Ref.make(false)
 

@@ -1,5 +1,11 @@
+/**
+ * Request admission, origin checks and trace correlation.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { Clock, Effect, Option, Semaphore } from "effect"
-import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse as Response } from "effect/http"
+import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
@@ -8,7 +14,13 @@ import { acceptsBody } from "./Body.ts"
 import { origins } from "./Origin.ts"
 import { RequestId } from "./RequestId.ts"
 
-/** @stability unstable */
+/**
+ * Applies process-wide request limits and safe response headers before routing.
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
 export const ingress = (config: ServerConfig) =>
   HttpRouter.middleware(
     Effect.gen(function*() {
@@ -48,9 +60,14 @@ export const ingress = (config: ServerConfig) =>
             "/settings/:key"
             : /^\/[a-z0-9-]+\/search(?:\/|$)/.test(path) ?
             "/search"
+            : path.startsWith("/worker/") ?
+            "/worker/:operation"
+            : /^\/[a-z0-9-]+\/(jobs|runs|machines|schedules|approvals)(\/|$)/.test(path) ?
+            "/workflows/" + path.split("/")[2]
             : "unmatched"
 
-          const reject = (status: number, _tag: string) => Response.jsonUnsafe({ _tag, requestId }, { status })
+          const reject = (status: number, _tag: string) =>
+            HttpServerResponse.jsonUnsafe({ _tag, requestId }, { status })
           const trusted = /^\/[a-zA-Z0-9./_-]*$/.test(path) && !path.includes("..") && !path.includes("//") &&
             allowed(host, path, origin)
 
@@ -58,10 +75,10 @@ export const ingress = (config: ServerConfig) =>
             if (!trusted) return reject(403, "Forbidden")
 
             const retry = admit(method, path, start)
-            if (retry) return Response.setHeader(reject(429, "RateLimited"), "retry-after", String(retry))
+            if (retry) return HttpServerResponse.setHeader(reject(429, "RateLimited"), "retry-after", String(retry))
 
             if (method === "OPTIONS") {
-              return Response.empty({
+              return HttpServerResponse.empty({
                 status: 204,
                 headers: {
                   "access-control-allow-methods": "GET, POST",
@@ -94,7 +111,7 @@ export const ingress = (config: ServerConfig) =>
             Effect.annotateLogs({ requestId, traceId, method, operation, status: response.status, durationMs })
           )
 
-          return Response.setHeaders(response, {
+          return HttpServerResponse.setHeaders(response, {
             "x-request-id": requestId,
             "cache-control": "no-store",
             "referrer-policy": "no-referrer",

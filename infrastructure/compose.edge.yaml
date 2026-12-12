@@ -29,6 +29,7 @@ services:
       ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}
       ENVOYOS_S3_SECRET: ${ENVOYOS_S3_SECRET:?run pnpm dev}
       ENVOYOS_DATABASE_URL: postgresql://envoyos_runtime:${ENVOYOS_RUNTIME_PASSWORD:?run pnpm dev}@postgres:5432/envoyos
+      ENVOYOS_ENGINE_DATABASE_URL: postgresql://envoyos_engine:${ENVOYOS_ENGINE_PASSWORD:?run pnpm dev}@postgres:5432/envoyos_engine
       ENVOYOS_REVISION: ${ENVOYOS_REVISION:-development}
     healthcheck:
       test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]

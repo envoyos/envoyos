@@ -10,9 +10,9 @@ export function origins(config: ServerConfig) {
       if (path === "/" || path === "/browser.js" || path.startsWith("/identity/")) return true
       return host.startsWith("auth.")
         ? path === "/authorize"
-        : path.startsWith("/storage/") || path === "/login" || path === "/callback"
+        : path === "/search" || path.startsWith("/storage/") || path === "/login" || path === "/callback"
     }
-    if (path.startsWith("/storage/") || path.startsWith("/identity/")) return false
+    if (path === "/search" || path.startsWith("/storage/") || path.startsWith("/identity/")) return false
     const endpoint = endpoints.get(path.split("/")[1])
     if (host !== api && (!endpoint?.proxy || host !== endpoint.host)) return false
     if (origin === undefined) return true

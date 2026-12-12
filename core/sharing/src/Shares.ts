@@ -25,6 +25,7 @@ const createInput = Schema.Struct({
   actions: Schema.NonEmptyArray(action).check(Schema.isMaxLength(3)),
   expiresAt: Schema.Int,
   limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_000_000 }))),
+  indexPublic: Schema.optional(Schema.Boolean),
   confirm: Schema.optional(Schema.Boolean),
   passphrase
 })
@@ -67,6 +68,10 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
   if (guestId && !(yield* guestActive(call, guestId))) return yield* denied
 
   const resourceType = input.resourceType ?? "text"
+  if (
+    input.indexPublic &&
+    (audience !== "public" || resourceType !== "file" || !actions.includes("preview") || limit !== undefined)
+  ) return yield* denied
   if (resourceType === "drop" && (actions.length !== 1 || actions[0] !== "upload")) return yield* denied
   if (resourceType !== "drop" && (input.maxFiles !== undefined || input.maxBytes !== undefined)) return yield* denied
   if ((resourceType === "file" || resourceType === "collection") && actions.includes("upload")) return yield* denied
@@ -83,6 +88,7 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
     app,
     resourceId,
     resourceType,
+    indexPublic: input.indexPublic ?? false,
     maxBytes: input.maxBytes ?? 1073741824,
     maxFiles: input.maxFiles ?? 10,
     audience,
@@ -96,6 +102,7 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
   })
   yield* audit(call, audience === "public" ? "share.publish" : "share.create", id)
 
+  if (input.indexPublic) yield* audit(call, "share.index", id)
   return { id, fragment: token ? id + "." + token : id }
 })
 

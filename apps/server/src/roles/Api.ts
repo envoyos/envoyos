@@ -8,6 +8,7 @@ import { reads } from "../modules/fixtures/Reads.ts"
 import { commands } from "../modules/identity/Commands.ts"
 import { library, transfers } from "../modules/storage/http.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
+import { directory, operations, workspace } from "../modules/workspace/http.ts"
 
 /**
  * @stability unstable
@@ -19,6 +20,9 @@ export const apiRoutes = (config: ServerConfig) => {
   const ids = apps.map((a) => a.id)
   const modules = [
     ...fixtureRoutes(apps, revision),
+    operations(ids),
+    directory(ids),
+    ...[...ids, "system"].map((app) => workspace(ids, app)),
     transfers(ids),
     ...ids.map((id) => transfers(ids, id)),
     ...ids.map(library)

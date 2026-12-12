@@ -44,6 +44,10 @@ export const ingress = (config: ServerConfig) =>
             ? "/identity/:operation"
             : /^(?:\/[a-z0-9-]+)?\/storage\//.test(path)
             ? "/storage"
+            : /^\/[a-z0-9-]+\/settings\//.test(path) ?
+            "/settings/:key"
+            : /^\/[a-z0-9-]+\/search(?:\/|$)/.test(path) ?
+            "/search"
             : "unmatched"
 
           const reject = (status: number, _tag: string) => Response.jsonUnsafe({ _tag, requestId }, { status })

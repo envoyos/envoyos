@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "26ec8eae-61dc-46ed-81c7-2148a6e72dad",
+  "prevIds": [
+    "86ece8b8-b1dc-4e24-951c-5683dcfe979a"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "shares",
+        "index_public"
+      ],
+      "writes": [
+        "s|col|core.shares.index_public",
+        "n|col|core.shares.index_public",
+        "e|col|core.shares.index_public"
+      ],
+      "reads": [
+        "n|tbl|core.shares",
+        "n|sch|core"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "shares",
+        "name": "index_public",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import { type Call, denied, secret } from "@envoyos/identity/Contract"
 import { appCookie, beginFlow, exchange, familyCookie, issueCode, proof, resolve } from "@envoyos/identity/Sessions"
 import { Clock, type Duration, Effect } from "effect"
 import { HttpServerRequest, HttpServerResponse as Response } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
+
+export const deviceCookie = "__Host-envoyos-preferences"
 
 type Request = HttpServerRequest.HttpServerRequest
 
@@ -81,7 +83,10 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
       const { token, actor } = yield* exchange(call, app, host, callback, state, query.get("code") ?? "", nonce)
       if (actor.kind === "guest" && !share && !(yield* demoAllowed(call, actor.id, app))) return yield* denied
       const destination = share ? base + "/" : entry ? "https://" + entry.host + config.suffix + "/" : base + "/docs"
-      return Response.redirect(destination).pipe(cookie(key, "", "0 seconds"), cookie(appCookie(app), token))
+      const response = Response.redirect(destination).pipe(cookie(key, "", "0 seconds"), cookie(appCookie(app), token))
+      return share || request.cookies[deviceCookie]
+        ? response
+        : response.pipe(cookie(deviceCookie, secret(), "365 days"))
     }
     if (action !== "session") return yield* denied
     return Response.jsonUnsafe(yield* appSession(call, request, app))

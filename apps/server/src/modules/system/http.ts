@@ -27,7 +27,7 @@ export const ownerRoutes = (config: ServerConfig) =>
         version: "0.0.1",
         revision: config.revision,
         ready: true,
-        capabilities: ["identity", "sharing"]
+        capabilities: ["identity", "sharing", "storage", "settings", "cache", "search"]
       }),
     applications: () => Effect.as(owner, config.apps),
     application: ({ params }) =>

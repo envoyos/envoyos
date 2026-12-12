@@ -58,6 +58,7 @@ export const administration = Effect.fnUntraced(
             app: shares.app,
             resourceId: shares.resourceId,
             resourceType: shares.resourceType,
+            indexPublic: shares.indexPublic,
             maxFiles: shares.maxFiles,
             maxBytes: shares.maxBytes,
             audience: shares.audience,

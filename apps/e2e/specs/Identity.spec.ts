@@ -57,6 +57,28 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await page.goto(api + "/login")
   await page.locator("#login").click()
   await expect(page).toHaveURL(origins.alpha + "/")
+  await expect(page.locator("output")).toHaveAttribute("data-state", "ready")
+
+  const observation = page.waitForResponse((response) =>
+    response.url() === api + "/telemetry/browser" && Boolean(response.request().postData()?.includes("TypeError"))
+  )
+  const marker = randomUUID()
+
+  await page.evaluate((secret) => {
+    window.dispatchEvent(new ErrorEvent("error", {
+      error: new TypeError(secret),
+      message: secret,
+      filename: location.origin + "/assets/script.js?secret=" + secret,
+      lineno: 1,
+      colno: 1
+    }))
+  }, marker)
+
+  const report = await observation
+
+  expect(report.status()).toBe(200)
+  expect(report.request().postData()).not.toContain(marker)
+
   await page.goto(proxy + "/login")
   await expect(page).toHaveURL(origins.beta + "/")
   const request = context.request

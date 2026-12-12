@@ -1,7 +1,10 @@
 import { makeClient } from "@envoyos/client/Client"
+import { install } from "@envoyos/telemetry-browser/BrowserTelemetry"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
+import { HttpClient } from "effect/http"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+
 import { mountLive } from "./Live.ts"
 import { mountUploads } from "./Uploads.ts"
 
@@ -11,7 +14,10 @@ export const connect = Effect.fn("Fixture.connect")(
     base: URL,
     loadDetails: Effect.Effect<{ readonly revision: string }, unknown>
   ) {
-    const client = yield* makeClient(base)
+    const initial = yield* makeClient(base)
+    const telemetry = yield* install(base, import.meta.env.ENVOYOS_REVISION, initial.session())
+    const client = yield* makeClient(base).pipe(Effect.provideService(HttpClient.HttpClient, telemetry.client))
+
     const run = yield* FiberSet.makeRuntime<never, void, never>()
     const status = document.querySelector("output")!
     const response = document.querySelector("pre")!
@@ -63,6 +69,7 @@ export const connect = Effect.fn("Fixture.connect")(
     }
 
     function renderRoute() {
+      const started = performance.now()
       const show = location.pathname === "/request/details"
       form.hidden = show
       details.hidden = !show
@@ -81,6 +88,8 @@ export const connect = Effect.fn("Fixture.connect")(
           }
         })))
       }
+
+      telemetry.navigation(started)
     }
 
     yield* Effect.callback<void>((resume) => {

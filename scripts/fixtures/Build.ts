@@ -4,7 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Config, Effect, FileSystem } from "effect"
+import { browserRevision } from "@envoyos/protocol/BrowserTelemetry"
+import { Config, Effect, FileSystem, Path } from "effect"
 import { build } from "vite"
 
 /**
@@ -16,19 +17,50 @@ import { build } from "vite"
  */
 export const buildFixtures = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  const revision = yield* Config.String("ENVOYOS_REVISION").pipe(Config.withDefault("development"))
+  const { dirname, join } = yield* Path.Path
+  const revision = yield* Config.schema(
+    browserRevision,
+    "ENVOYOS_REVISION"
+  ).pipe(Config.withDefault("development"))
 
   for (const id of ["alpha", "beta"]) {
     const root = `fixtures/apps/${id}`
-    yield* Effect.tryPromise(() => build({
-      root,
-      configFile: false,
-      envDir: false,
-      resolve: { conditions: ["envoyos-source", "browser", "module", "development|production"] },
-      define: { "import.meta.env.ENVOYOS_REVISION": JSON.stringify(revision) },
-      build: { manifest: true }
-    }))
+
+    const result = yield* compile(root, revision)
+    const mapRoot = join("dist", "telemetry-maps", revision, id)
+
+    yield* fs.remove(join(root, "dist"), { recursive: true, force: true })
+
+    for (const item of result.output) {
+      const destination = item.fileName.endsWith(".map")
+        ? join(mapRoot, item.fileName.split("/").at(-1)!)
+        : join(root, "dist", item.fileName)
+
+      yield* fs.makeDirectory(dirname(destination), { recursive: true })
+
+      const content = item.type === "chunk" ? item.code : item.source
+
+      if (typeof content === "string") yield* fs.writeFileString(destination, content)
+      else yield* fs.writeFile(destination, content)
+    }
 
     yield* fs.writeFileString(`${root}/dist/revision.txt`, revision + "\n")
   }
 })
+
+const compile = (root: string, revision: string) =>
+  Effect.tryPromise(() => build({
+    root,
+    configFile: false,
+    envDir: false,
+    resolve: { conditions: ["envoyos-source", "browser", "module", "development|production"] },
+    define: { "import.meta.env.ENVOYOS_REVISION": JSON.stringify(revision) },
+    build: {
+      manifest: true,
+      write: false,
+      sourcemap: "hidden",
+      rolldownOptions: { output: { sourcemapExcludeSources: true } }
+    }
+  })).pipe(
+    Effect.flatMap((result) => "output" in result ? Effect.succeed(result) : Effect.fail("Expected one fixture build"))
+  )

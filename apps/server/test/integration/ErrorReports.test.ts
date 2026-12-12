@@ -1,0 +1,87 @@
+import { NodeHttpServer, NodeServices } from "@effect/platform-node"
+import { assert, it } from "@effect/vitest"
+import { ErrorReporter, reportCause } from "@envoyos/telemetry/errors/Reporter"
+import { Cause, ConfigProvider, Effect, FileSystem, Layer } from "effect"
+import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
+import { randomUUID } from "node:crypto"
+import { createServer } from "node:http"
+
+it.effect("sends grouped defects and private mapped coordinates without credentials or expected failures", () =>
+  Effect.gen(function*() {
+    const envelopes: Array<string> = []
+    const receiver = HttpRouter.serve(
+      HttpRouter.add(
+        "POST",
+        "/api/7/envelope/",
+        Effect.fnUntraced(function*(request) {
+          envelopes.push(yield* request.text)
+
+          return HttpServerResponse.empty({ status: 200 })
+        })
+      ),
+      { disableLogger: true, disableListenLog: true }
+    ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
+
+    const fs = yield* FileSystem.FileSystem
+    const directory = "research/scratchpad"
+    const marker = randomUUID()
+
+    yield* fs.makeDirectory(directory, { recursive: true })
+
+    const root = yield* fs.makeTempDirectoryScoped({ directory, prefix: "private-maps-" })
+
+    yield* fs.makeDirectory(root + "/release/alpha", { recursive: true })
+    yield* fs.writeFileString(
+      root + "/release/alpha/index.js.map",
+      JSON.stringify({
+        version: 3,
+        file: "index.js",
+        sources: ["../../Source.ts"],
+        sourcesContent: [marker],
+        names: [],
+        mappings: "AAAA"
+      })
+    )
+
+    yield* Effect.gen(function*() {
+      const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
+      const dsn = new URL("/7", origin)
+      dsn.username = marker
+
+      const provider = ConfigProvider.fromUnknown({
+        ENVOYOS_ERROR_DSN: dsn.href,
+        ENVOYOS_ERROR_MAPS: root
+      })
+
+      yield* Effect.gen(function*() {
+        const reporter = yield* ErrorReporter
+        const fault = new TypeError(marker, { cause: { secret: marker } })
+
+        yield* reportCause(Cause.fail("Unauthorized"), "alpha")
+        yield* reportCause(Cause.die(fault), "alpha")
+        yield* reportCause(Cause.die(fault), "alpha")
+        yield* reporter.capture({
+          app: "alpha",
+          platform: "browser",
+          type: "ReferenceError",
+          frame: { file: "index.js", line: 1, column: 1 }
+        })
+      }).pipe(
+        Effect.withSpan("test"),
+        Effect.provide(ErrorReporter.layer("release").pipe(Layer.provide(ConfigProvider.layer(provider))))
+      )
+    }).pipe(Effect.provide(receiver))
+
+    assert.lengthOf(envelopes, 3)
+    assert.notInclude(envelopes.join(""), marker)
+
+    const events = envelopes.map((body) => JSON.parse(body.split("\n")[2]))
+
+    assert.deepStrictEqual(events[0].fingerprint, events[1].fingerprint)
+    assert.notStrictEqual(events[0].event_id, events[1].event_id)
+    assert.strictEqual(events[0].release, "release")
+    assert.match(events[0].contexts.trace.trace_id, /^[0-9a-f]{32}$/)
+    assert.deepStrictEqual(events[2].exception.values[0].stacktrace.frames, [
+      { filename: "Source.ts", lineno: 1, colno: 1, in_app: true }
+    ])
+  }).pipe(Effect.provide(NodeServices.layer)))

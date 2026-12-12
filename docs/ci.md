@@ -1,6 +1,6 @@
 # Check a change
 
-Run `pnpm install --frozen-lockfile`, then `pnpm check` and `pnpm build`. Pull requests, merge groups and pushes to main run the same commands on Ubuntu. A new commit cancels the older run for that pull request. A failed step fails the job.
+Run `pnpm install --frozen-lockfile`, then `pnpm check` and `pnpm build`. Pull requests, merge groups and pushes to main run the same commands on Ubuntu. A new commit cancels the older run for that pull request. After the build, CI validates the provisioning script and both Compose files and runs the compiled CLI. A failed step fails the job.
 
 Only pushes to main can save the pnpm store. Every run can restore it. The key covers the runner OS and architecture, Node, pnpm, workspace manifests, lockfile, pnpm settings and patches. CI regenerates every build and test result from the checked out source.
 

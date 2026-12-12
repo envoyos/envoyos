@@ -26,3 +26,9 @@ jobs:
       - name: Check (${{ steps.setup.outputs.cache }})
         run: pnpm check
       - run: pnpm build
+      - name: Validate host and local service definitions
+        run: |
+          sh -n infrastructure/host/provision.sh
+          docker compose -f infrastructure/compose.yaml config --quiet
+          docker compose -f infrastructure/compose.dev.yaml config --no-interpolate --quiet
+          node scripts/dist/bin.js --version

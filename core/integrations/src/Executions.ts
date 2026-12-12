@@ -1,0 +1,334 @@
+/**
+ * Idempotent provider dispatch, explicit approval and sanitized execution receipts.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { publish } from "@envoyos/events/Outbox"
+import { audit, digest } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { vault } from "@envoyos/identity/Schema"
+import type { decision, invocation } from "@envoyos/protocol/Integrations"
+import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm"
+import { Clock, Effect, Metric, Redacted } from "effect"
+
+import { context, fresh, type Principal, reject } from "./Authority.ts"
+import { resolve } from "./Bindings.ts"
+import { credential } from "./Connections.ts"
+import { execute, registered, validate } from "./providers/Operations.ts"
+import { connections, executions } from "./Schema.ts"
+
+type Receipt = typeof executions.$inferSelect
+
+type Invocation = typeof invocation.Type
+
+const elapsed = Metric.gauge("envoyos_integrations_last_duration_ms")
+
+const attempts = Metric.counter("envoyos_integrations_requests")
+
+const failures = Metric.counter("envoyos_integrations_failures")
+
+const actions = (owner: string, app: string, key: string) =>
+  and(eq(executions.owner, owner), eq(executions.app, app), eq(executions.key, key))
+
+const admit = Effect.fnUntraced(
+  function*(tx: Transaction, account: typeof connections.$inferSelect, app: string, operation: string, now: number) {
+    if ((account.cooldown ?? 0) > now) return yield* reject("Limited")
+
+    const recent = yield* tx.select({
+      connection: executions.connection,
+      app: executions.app,
+      operation: executions.operation,
+      state: executions.state
+    }).from(executions).innerJoin(connections, eq(executions.connection, connections.id)).where(and(
+      eq(connections.provider, account.provider),
+      gt(executions.updated, now - 60000),
+      gt(executions.attempts, 0)
+    )).limit(300)
+
+    const own = recent.filter((row) => row.connection === account.id)
+
+    if (
+      recent.length >= 300 || own.length >= 90 || own.filter((row) => row.app === app).length >= 60 ||
+      own.filter((row) => row.operation === operation).length >= 40 ||
+      own.filter((row) => row.state === "running").length >= 4
+    ) {
+      return yield* reject("Limited")
+    }
+  }
+)
+
+const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, request: Invocation, source: string) {
+  const db = yield* Database
+  const key = digest(JSON.stringify([source, request.key]))
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const { owner } = principal
+    const now = yield* Clock.currentTimeMillis
+
+    yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"integration:" + owner},0))`)
+
+    const { account, binding, operation } = yield* resolve(
+      tx,
+      principal,
+      app,
+      request.binding,
+      request.revision,
+      request.operation
+    )
+    const input = yield* validate(operation, request.input)
+    const hash = digest(
+      JSON.stringify([
+        owner,
+        app,
+        binding.id,
+        binding.revision,
+        binding.environment,
+        account.id,
+        account.revision,
+        binding.target,
+        operation.name,
+        input,
+        request.cursor ?? null
+      ])
+    )
+    const [previous] = yield* tx.select().from(executions).where(actions(owner, app, key)).for("update")
+
+    if (previous && previous.digest !== hash) return yield* reject("Conflict")
+    if (previous && previous.state !== "approved") return { row: previous, start: false }
+
+    const pending = !previous && operation.risk !== "read"
+
+    if (previous && previous.updated + 900000 <= now) return yield* reject("Denied")
+    if (!pending) yield* admit(tx, account, app, operation.name, now)
+
+    const [row] = previous
+      ? yield* tx.update(executions).set({ state: "running", updated: now, attempts: previous.attempts + 1 }).where(
+        eq(executions.id, previous.id)
+      ).returning()
+      : yield* tx.insert(executions).values({
+        owner,
+        app,
+        binding: binding.id,
+        revision: binding.revision,
+        connection: account.id,
+        target: binding.target,
+        operation: operation.name,
+        key,
+        digest: hash,
+        state: pending ? "pending" : "running",
+        source,
+        started: now,
+        updated: now,
+        trace: principal.trace,
+        attempts: pending ? 0 : 1
+      }).returning()
+
+    if (pending) {
+      const credentials = yield* Credentials
+      const call = yield* context(tx, principal)
+
+      yield* credentials.store(call, "approval", row.id, Redacted.make(JSON.stringify(request)))
+      yield* publish(tx, { name: "integration.approval", app, id: row.id, trace: principal.trace })
+    }
+
+    return { row, start: !pending }
+  }))
+})
+
+const send = Effect.fnUntraced(function*(principal: Principal, row: Receipt, request: Invocation) {
+  const db = yield* Database
+  const access = yield* credential(principal, row.connection)
+  const { operation, account } = yield* db.transaction((tx) =>
+    resolve(tx, principal, row.app, row.binding, row.revision, row.operation)
+  )
+
+  if (account.id !== access.account.id || account.revision !== access.account.revision) return yield* reject("Conflict")
+
+  yield* Metric.update(attempts, 1)
+
+  return yield* execute(operation, {
+    token: access.token,
+    origin: access.origin,
+    target: row.target,
+    input: request.input,
+    cursor: request.cursor ?? null
+  })
+})
+
+/**
+ * Resubmitting the same key returns its receipt. Only an approved pending request can resume.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const invoke = Effect.fn("Integrations.invoke")(
+  function*(principal: Principal, app: string, request: Invocation, source: "app" | "sync" | "owner" = "app") {
+    const { row, start } = yield* reserve(principal, app, request, source)
+
+    if (!start) return { receipt: row, data: null, next: null }
+
+    const result = yield* Effect.result(send(principal, row, request))
+    const db = yield* Database
+    const now = yield* Clock.currentTimeMillis
+    const error = result._tag === "Failure" ? result.failure : null
+    const reason = error && ("_tag" in error) && (error._tag === "ProviderError" || error._tag === "IntegrationError")
+      ? error.reason
+      : error
+      ? "Unavailable"
+      : null
+    const state = reason === "Unknown" ? "unknown" : reason ? "failed" : "completed"
+
+    yield* Metric.update(elapsed, Math.max(0, now - row.updated))
+
+    if (error) yield* Metric.update(failures, 1)
+
+    const receipt = yield* db.transaction((tx) => Effect.gen(function*() {
+      const [updated] = yield* tx.update(executions).set({ updated: now, state, reason }).where(and(
+        eq(executions.id, row.id),
+        eq(executions.state, "running"),
+        eq(executions.attempts, row.attempts)
+      )).returning()
+
+      if (!updated) return yield* reject("Conflict")
+
+      const [account] = yield* tx.select().from(connections).where(eq(connections.id, row.connection)).for("update")
+      const count = error ? account.failures + 1 : 0
+      const retry = error?._tag === "ProviderError" && error.reason === "Limited"
+        ? error.retryAfter ?? 60
+        : count >= 3
+        ? 60
+        : 0
+      const revoked = reason === "Unauthorized" || reason === "Reauthorize"
+
+      if (account.state === "active") {
+        yield* tx.update(connections).set({
+          lastUsed: now,
+          failures: count,
+          health: revoked ? "consent" : error ? "degraded" : "healthy",
+          ...(revoked ? { state: "reauthorize", revision: account.revision + 1 } : {}),
+          ...(retry ? { cooldown: now + retry * 1000 } : {})
+        }).where(eq(connections.id, account.id))
+
+        if (revoked) yield* publish(tx, { app: "system", name: "connection.health", id: account.id })
+      }
+
+      yield* publish(tx, {
+        app,
+        id: row.id,
+        name: error ? "integration.failed" : "integration.completed",
+        trace: principal.trace
+      })
+
+      return updated
+    }))
+
+    return {
+      receipt,
+      data: result._tag === "Success" ? result.success.data : null,
+      next: result._tag === "Success" ? result.success.next : null
+    }
+  }
+)
+
+/**
+ * Fresh owner decisions apply to the exact pending digest. An absent remote effect still needs a pinned retry.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const decide = Effect.fn("Integrations.decide")(
+  function*(principal: Principal, id: string, request: typeof decision.Type) {
+    yield* fresh(principal)
+
+    const db = yield* Database
+
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const call = yield* context(tx, principal)
+      const [row] = yield* tx.select().from(executions).where(
+        and(eq(executions.id, id), eq(executions.owner, principal.owner))
+      ).for("update")
+
+      if (!row || row.digest !== request.digest) return yield* reject("Denied")
+
+      const { action } = request
+      const reconcile = action === "confirmed" || action === "absent"
+
+      if (row.state !== (reconcile ? "unknown" : "pending")) return yield* reject("Conflict")
+      if (!reconcile && row.started + 900000 <= call.now) return yield* reject("Conflict")
+
+      if (action === "approve" || action === "absent") {
+        yield* resolve(tx, principal, row.app, row.binding, row.revision, row.operation)
+      }
+
+      const state = action === "confirmed" ? "completed" : action === "reject" ? "rejected" : "approved"
+      const [updated] = yield* tx.update(executions).set({ state, approvedBy: principal.owner, updated: call.now })
+        .where(eq(executions.id, id)).returning()
+
+      yield* tx.delete(vault).where(
+        and(eq(vault.owner, principal.owner), eq(vault.service, "approval"), eq(vault.purpose, id))
+      )
+      yield* audit(call, "integration." + action, id)
+
+      return updated
+    }))
+  }
+)
+
+/**
+ * Returns bounded metadata without serialized arguments, results or remote response bodies.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const history = Effect.fn("Integrations.history")(function*(owner: string, id?: string) {
+  const db = yield* Database
+
+  return yield* db.select().from(executions).where(
+    and(eq(executions.owner, owner), id ? eq(executions.id, id) : undefined)
+  )
+    .orderBy(desc(executions.started), desc(executions.id)).limit(100)
+})
+
+/**
+ * Never repeat a write after an interrupted process unless the owner reconciles its outcome.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const sweep = Effect.gen(function*() {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+
+  yield* db.transaction((tx) => Effect.gen(function*() {
+    const expired = yield* tx.update(executions).set({ state: "expired", updated: now }).where(and(
+      inArray(executions.state, ["pending", "approved"]),
+      lt(executions.updated, now - 900000)
+    )).returning({ id: executions.id })
+
+    if (expired.length) {
+      yield* tx.delete(vault).where(
+        and(eq(vault.service, "approval"), inArray(vault.purpose, expired.map((row) => row.id)))
+      )
+    }
+  }))
+
+  const rows = yield* db.select().from(executions).where(
+    and(eq(executions.state, "running"), lt(executions.updated, now - 120000))
+  ).limit(50)
+
+  for (const row of rows) {
+    const state = registered.get(row.operation)?.risk === "read" ? "failed" : "unknown"
+
+    yield* db.update(executions).set({ state, reason: "Interrupted", updated: now }).where(and(
+      eq(executions.id, row.id),
+      eq(executions.state, "running"),
+      eq(executions.updated, row.updated)
+    ))
+  }
+})

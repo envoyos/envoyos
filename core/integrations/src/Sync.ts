@@ -1,0 +1,280 @@
+/**
+ * Scheduled read-only synchronization with encrypted page checkpoints and generation fencing.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database } from "@envoyos/database/Database"
+import { publish } from "@envoyos/events/Outbox"
+import { Credentials } from "@envoyos/identity/Credentials"
+import type { schedule } from "@envoyos/protocol/Integrations"
+import { and, eq, inArray, lte, sql } from "drizzle-orm"
+import { Clock, Effect, Redacted, Schema } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { context, fresh, type Principal, reject } from "./Authority.ts"
+import { resolve } from "./Bindings.ts"
+import { invoke } from "./Executions.ts"
+import { validate } from "./providers/Operations.ts"
+import { bindings, syncs } from "./Schema.ts"
+
+type Sync = typeof syncs.$inferSelect
+
+const summary = ({ input: _, cursor: __, result: ___, ...rest }: Sync) => rest
+
+const checkpoint = Schema.fromJsonString(
+  Schema.Struct({ cursor: Schema.NullOr(Schema.String), pages: Schema.Array(Schema.Json) })
+)
+
+/**
+ * Starts a read subscription. Reconfiguring a subscription invalidates a previous worker's lease.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const create = Effect.fn("Sync.create")(
+  function*(principal: Principal, app: string, request: typeof schedule.Type) {
+    yield* fresh(principal)
+
+    const db = yield* Database
+    const credentials = yield* Credentials
+
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const call = yield* context(tx, principal)
+      const { operation } = yield* resolve(tx, principal, app, request.binding, request.revision, request.operation)
+
+      if (operation.risk !== "read") return yield* reject("Denied")
+
+      const payload = yield* validate(operation, request.input)
+      const [previous] = yield* tx.select().from(syncs).where(
+        and(
+          eq(syncs.binding, request.binding),
+          eq(syncs.revision, request.revision),
+          eq(syncs.operation, operation.name)
+        )
+      ).for("update")
+
+      const id = previous?.id ?? randomUUID()
+
+      const store = Effect.fnUntraced(function*(field: "input" | "cursor" | "result", value: unknown) {
+        const reference = previous?.[field]
+        const purpose = id + ":" + field
+        const encoded = Redacted.make(JSON.stringify(value))
+
+        if (!reference) return yield* credentials.store(call, "sync", purpose, encoded)
+
+        yield* credentials.replace(call, reference, "sync", purpose, encoded)
+
+        return reference
+      })
+
+      const values = {
+        input: yield* store("input", payload),
+        cursor: yield* store("cursor", { cursor: null, pages: [] }),
+        result: yield* store("result", []),
+        state: "ready",
+        interval: request.interval,
+        due: call.now,
+        generation: (previous?.generation ?? 0) + 1,
+        pages: 0,
+        lastSuccess: null,
+        reason: null
+      }
+
+      const [row] = previous
+        ? yield* tx.update(syncs).set(values).where(eq(syncs.id, id)).returning()
+        : yield* tx.insert(syncs).values({
+          ...values,
+          id,
+          owner: principal.owner,
+          binding: request.binding,
+          operation: operation.name,
+          revision: request.revision
+        }).returning()
+
+      return summary(row)
+    }))
+  }
+)
+
+/**
+ * Lists progress without returning the remote cursor or encrypted input.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fn("Sync.list")(function*(owner: string) {
+  const db = yield* Database
+  const rows = yield* db.select().from(syncs).where(eq(syncs.owner, owner))
+
+  return rows.map(summary)
+})
+
+/**
+ * Requests an immediate refresh or stops a subscription, fencing work already in progress.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const change = Effect.fn("Sync.change")(
+  function*(principal: Principal, id: string, action: "refresh" | "pause") {
+    const db = yield* Database
+    const now = yield* Clock.currentTimeMillis
+
+    const [row] = yield* db.update(syncs).set({
+      state: action === "pause" ? "paused" : "ready",
+      due: now,
+      generation: sql`${syncs.generation}+1`
+    }).where(and(eq(syncs.owner, principal.owner), eq(syncs.id, id))).returning()
+
+    if (!row) return yield* reject("Missing")
+
+    return summary(row)
+  }
+)
+
+/**
+ * Rechecks live permissions before returning the last complete snapshot to its app.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const snapshot = Effect.fn("Sync.snapshot")(function*(principal: Principal, app: string, id: string) {
+  const db = yield* Database
+  const credentials = yield* Credentials
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const [row] = yield* tx.select().from(syncs).where(and(eq(syncs.owner, principal.owner), eq(syncs.id, id)))
+
+    if (!row?.result) return yield* reject("Missing")
+
+    yield* resolve(tx, principal, app, row.binding, row.revision, row.operation)
+
+    return yield* credentials.use(
+      yield* context(tx, principal),
+      row.result,
+      "sync",
+      id + ":result",
+      (raw) => Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.Json)))(Redacted.value(raw))
+    )
+  }))
+})
+
+const page = Effect.fn("Sync.page")(function*(row: Sync, apps: ReadonlyArray<string>) {
+  const db = yield* Database
+  const credentials = yield* Credentials
+  const principal = { owner: row.owner, apps, trace: randomUUID(), fresh: false }
+
+  const { app, input, progress } = yield* db.transaction((tx) => Effect.gen(function*() {
+    const [binding] = yield* tx.select().from(bindings).where(eq(bindings.id, row.binding))
+
+    if (!binding || !row.cursor) return yield* reject("Missing")
+
+    yield* resolve(tx, principal, binding.app, row.binding, row.revision, row.operation)
+
+    const call = yield* context(tx, principal)
+    const input = yield* credentials.use(
+      call,
+      row.input,
+      "sync",
+      row.id + ":input",
+      (raw) => Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.JsonObject))(Redacted.value(raw))
+    )
+    const progress = yield* credentials.use(
+      call,
+      row.cursor,
+      "sync",
+      row.id + ":cursor",
+      (raw) => Schema.decodeUnknownEffect(checkpoint)(Redacted.value(raw))
+    )
+
+    return { app: binding.app, input, progress }
+  }))
+
+  const response = yield* invoke(principal, app, {
+    binding: row.binding,
+    revision: row.revision,
+    operation: row.operation,
+    input,
+    key: row.id + "." + row.generation,
+    ...progress.cursor ? { cursor: progress.cursor } : {}
+  }, "sync")
+
+  if (response.receipt.state !== "completed") return yield* reject("Unavailable")
+
+  const pages = [...progress.pages, response.data]
+  const snapshot = JSON.stringify(pages)
+
+  if (
+    pages.length > 100 || Buffer.byteLength(snapshot) > 8388608 || response.next && response.next === progress.cursor
+  ) return yield* reject("Invalid")
+
+  yield* db.transaction((tx) => Effect.gen(function*() {
+    const call = yield* context(tx, principal)
+    const [current] = yield* tx.select().from(syncs).where(
+      and(eq(syncs.id, row.id), eq(syncs.generation, row.generation))
+    ).for("update")
+
+    if (!current?.cursor || !current.result) return
+
+    yield* resolve(tx, principal, app, row.binding, row.revision, row.operation)
+
+    const next = JSON.stringify({ cursor: response.next, pages: response.next ? pages : [] })
+
+    yield* credentials.replace(call, current.cursor, "sync", row.id + ":cursor", Redacted.make(next))
+
+    if (!response.next) {
+      yield* credentials.replace(call, current.result, "sync", row.id + ":result", Redacted.make(snapshot))
+    }
+
+    yield* tx.update(syncs).set({
+      state: "ready",
+      pages: pages.length,
+      reason: null,
+      due: call.now + (response.next ? 0 : row.interval),
+      ...!response.next && { lastSuccess: call.now }
+    }).where(eq(syncs.id, row.id))
+
+    if (!response.next) yield* publish(tx, { name: "sync.updated", app, id: row.id, trace: principal.trace })
+  }))
+})
+
+/**
+ * Claims one page at a time and recovers expired workers from the last durable cursor.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const tick = Effect.fn("Sync.tick")(function*(apps: ReadonlyArray<string>) {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+
+  const jobs = yield* db.transaction((tx) => Effect.gen(function*() {
+    const rows = yield* tx.select().from(syncs).where(and(
+      inArray(syncs.state, ["ready", "running"]),
+      lte(syncs.due, now)
+    )).orderBy(syncs.due).limit(4).for("update", { skipLocked: true })
+
+    return yield* Effect.forEach(rows, (row) =>
+      tx.update(syncs).set({
+        state: "running",
+        generation: row.generation + 1,
+        due: now + 60000
+      }).where(eq(syncs.id, row.id)).returning().pipe(Effect.map(([updated]) => updated)))
+  }))
+
+  yield* Effect.forEach(jobs, (row) => page(row, apps).pipe(Effect.catch((error) => {
+    const blocked = error._tag === "IntegrationError" && error.reason !== "Unavailable" && error.reason !== "Limited"
+
+    return db.update(syncs).set({
+      state: blocked ? "blocked" : "ready",
+      reason: blocked ? "ReviewBinding" : "Retry",
+      due: now + Math.max(60000, row.interval)
+    }).where(and(eq(syncs.id, row.id), eq(syncs.generation, row.generation)))
+  })), { concurrency: 2, discard: true })
+})

@@ -16,6 +16,9 @@
       "path": "../../core/identity"
     },
     {
+      "path": "../../core/integrations"
+    },
+    {
       "path": "../../core/storage"
     },
     {

@@ -15,6 +15,7 @@
     "@effect/sql-pg": "catalog:",
     "@envoyos/database": "workspace:*",
     "@envoyos/identity": "workspace:*",
+    "@envoyos/integrations": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/settings": "workspace:*",
     "@envoyos/storage": "workspace:*",

@@ -1,0 +1,145 @@
+/**
+ * Loopback authorization, calendar and analytics endpoints backed by disposable credentials.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { digest } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
+import { randomBytes, randomUUID } from "node:crypto"
+import { createServer } from "node:http"
+
+/**
+ * Starts a scoped HTTP receiver and binds all provider traffic to its loopback port.
+ *
+ * @stability unstable
+ * @category testing
+ * @since 0.0.1
+ */
+export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
+  const owner = { owner: randomUUID(), fresh: true, trace: randomUUID(), apps: ["alpha", "beta"] }
+  const session = randomUUID()
+  const key = randomUUID()
+  const challenges = new Map<string, string>()
+  const tokens = new Map<string, string>()
+  const refreshes = new Array<string>()
+  const writes = new Array<string>()
+  const reports = new Array<string>()
+  const failures = { reportStatus: 200, reducedScope: false }
+
+  const server = createServer((request, response) => {
+    const chunks = new Array<Buffer>()
+
+    request.on("data", (chunk: Buffer) => chunks.push(chunk))
+    request.on("end", () => {
+      const url = new URL(request.url ?? "/", "http://localhost")
+      const path = url.pathname
+      const body = Buffer.concat(chunks).toString()
+      const token = request.headers.authorization?.slice("Bearer ".length)
+      const subject = token && tokens.get(token)
+
+      const reply = (value: unknown, status = 200) => {
+        response.writeHead(status, { "content-type": "application/json" })
+        response.end(JSON.stringify(value))
+      }
+
+      if (path === "/token") {
+        const fields = new URLSearchParams(body)
+        const code = fields.get("code")
+        const refresh = fields.get("refresh_token")
+        const account = code ?? (refresh && tokens.get(refresh))
+
+        if (!account) return reply({}, 400)
+
+        if (
+          code && (fields.get("redirect_uri") !== callback ||
+            digest(fields.get("code_verifier") ?? "") !== challenges.get(code))
+        ) return reply({}, 400)
+
+        if (refresh) {
+          refreshes.push(account)
+          tokens.delete(refresh)
+        }
+
+        const access = randomUUID()
+        const next = randomUUID()
+
+        tokens.set(access, account)
+        tokens.set(next, account)
+
+        return reply({
+          access_token: access,
+          refresh_token: next,
+          expires_in: 3600,
+          scope: failures.reducedScope
+            ? "https://www.googleapis.com/auth/calendar.readonly"
+            : "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events"
+        })
+      }
+
+      if (path === "/revoke" && tokens.delete(new URLSearchParams(body).get("token") ?? "")) return reply({})
+
+      if (subject) {
+        if (path === "/oauth2/v3/userinfo") return reply({ sub: subject })
+        if (path === "/calendar/v3/users/me/calendarList") return reply({ items: [{ id: "primary" }] })
+
+        if (path === "/calendar/v3/calendars/primary/events") {
+          if (request.method === "POST") {
+            writes.push(subject)
+
+            return reply({ id: "created" })
+          }
+
+          if (url.searchParams.get("pageToken") === "second") return reply({ items: [{ id: subject + "-2" }] })
+
+          return reply({ items: [{ id: subject }], nextPageToken: "second" })
+        }
+      }
+
+      if (token === key) {
+        if (path === "/api/users/@me/") return reply({ uuid: owner.owner, organization: { id: "org" } })
+        if (path === "/api/organizations/org/projects/") return reply({ results: [{ id: 11 }, { id: 22 }] })
+
+        const project = path.match(/^\/api\/projects\/(\d+)\/query\/$/)?.[1]
+
+        if (project && request.method === "POST") {
+          reports.push(project)
+
+          if (failures.reportStatus !== 200) return reply({}, failures.reportStatus)
+
+          return reply({ results: [project] })
+        }
+      }
+
+      reply({}, 403)
+    })
+  })
+
+  yield* Effect.acquireRelease(
+    Effect.callback<void>((resume) => {
+      server.listen(0, "127.0.0.1", () => resume(Effect.void))
+    }),
+    () => Effect.sync(() => {
+      server.closeAllConnections()
+      server.close()
+    })
+  )
+
+  const address = server.address()
+
+  if (!address || typeof address === "string") return yield* Effect.die("Failed to start provider receiver")
+
+  const origin = "http://127.0.0.1:" + address.port
+  const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+    ENVOYOS_FIXTURES: "true",
+    ENVOYOS_DEV_VAULT_KEY: randomBytes(32).toString("hex"),
+    ENVOYOS_GOOGLE_CLIENT_ID: randomUUID(),
+    ENVOYOS_GOOGLE_CLIENT_SECRET: randomUUID(),
+    ENVOYOS_PROVIDER_FIXTURE_ORIGIN: origin,
+    ENVOYOS_ENVIRONMENT: "development"
+  }))
+  const services = Credentials.optionalLayer.pipe(Layer.provideMerge(settings), Layer.provide(FileSystem.layerNoop({})))
+
+  return { owner, session, key, origin, services, challenges, writes, refreshes, reports, failures }
+})

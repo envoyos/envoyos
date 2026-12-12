@@ -8,6 +8,8 @@ import type { Transaction } from "@envoyos/database/Database"
 import { guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
+import { resolve } from "@envoyos/integrations/Bindings"
+import { bindings, grants } from "@envoyos/integrations/Schema"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { lookup } from "@envoyos/storage/Objects"
 import { and, desc, eq, gt } from "drizzle-orm"
@@ -41,7 +43,9 @@ export const guestGrant = Effect.fnUntraced(function*(tx: Transaction, app: stri
       )
     )
     .orderBy(desc(invitations.expires), invitations.id).limit(1).for("share")
+
   if (!row) return yield* denied
+
   return row.id
 })
 
@@ -54,6 +58,20 @@ export const guestGrant = Effect.fnUntraced(function*(tx: Transaction, app: stri
  */
 export const bindingRevision = Effect.fnUntraced(
   function*(tx: Transaction, app: string, principal: string, id: string) {
+    const [slot] = yield* tx.select({ revision: bindings.revision, operation: grants.operation }).from(bindings)
+      .leftJoin(grants, and(eq(grants.binding, bindings.id), eq(grants.active, true), eq(grants.principal, principal)))
+      .where(eq(bindings.id, id)).limit(1)
+
+    if (slot) {
+      if (!slot.operation) return yield* denied
+
+      const actor = { owner: principal, apps: [app], fresh: false, trace: "workflow" }
+
+      yield* resolve(tx, actor, app, id, slot.revision, slot.operation).pipe(Effect.mapError(() => denied))
+
+      return slot.revision
+    }
+
     const [ref] = yield* tx.select({ value: overrides.value, revision: revisions.revision }).from(overrides)
       .innerJoin(revisions, and(eq(revisions.owner, overrides.owner), eq(revisions.key, overrides.key)))
       .where(
@@ -64,7 +82,9 @@ export const bindingRevision = Effect.fnUntraced(
           eq(overrides.target, app)
         )
       ).for("share")
+
     if (ref?.value !== id) return yield* denied
+
     const [credential] = yield* tx.select({ id: vault.id }).from(vault).where(
       and(
         eq(vault.id, id),
@@ -74,7 +94,9 @@ export const bindingRevision = Effect.fnUntraced(
         eq(vault.suspended, false)
       )
     ).for("share")
+
     if (!credential) return yield* denied
+
     return ref.revision
   }
 )
@@ -91,15 +113,18 @@ type Scope = Pick<Run, "app" | "job" | "principal" | "grant" | "binding" | "bind
 export const authorize = Effect.fnUntraced(function*(tx: Transaction, run: Scope) {
   if (run.environment === "demo") {
     if (!run.grant || run.job !== "demo.echo") return yield* denied
+
     yield* guestGrant(tx, run.app, run.principal, run.grant)
     return
   }
+
   if (run.principal === "system") {
     if (run.job !== "search.repair" || run.app !== "system") return yield* denied
     return
   }
 
   const [actor] = yield* tx.select({ id: owner.id }).from(owner).where(eq(owner.id, run.principal)).for("share")
+
   if (!actor) return yield* denied
   if (run.binding && (yield* bindingRevision(tx, run.app, run.principal, run.binding)) !== run.bindingRevision) {
     return yield* denied
@@ -107,8 +132,10 @@ export const authorize = Effect.fnUntraced(function*(tx: Transaction, run: Scope
 
   if (run.job === "image.checksum") {
     if (!run.target) return yield* denied
+
     const now = yield* Clock.currentTimeMillis
     const file = yield* lookup(tx, { owner: run.principal, app: run.app }, run.target, now)
+
     if (!file?.mediaType.startsWith("image/")) return yield* denied
   }
 })

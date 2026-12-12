@@ -15,6 +15,8 @@ services:
 
   server:
     env_file:
+      - path: /run/envoyos/intelligence.env
+        required: false
       - path: /run/envoyos/integrations.env
         required: false
     depends_on:

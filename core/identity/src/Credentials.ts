@@ -85,9 +85,9 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     })
   })
 
-  const store = Effect.fn("Credentials.store")(
+  const save = Effect.fn("Credentials.store")(
     function*(call: Call, service: string, purpose: string, value: Redacted.Redacted<string>) {
-      if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+      if (call.actor?.kind !== "owner") return yield* denied
 
       const row = { id: randomUUID(), owner: call.actor.id, service, purpose, version: current }
       const ciphertext = yield* seal(row, value)
@@ -97,6 +97,12 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
       return row.id
     }
   )
+
+  const store = (call: Call, service: string, purpose: string, value: Redacted.Redacted<string>) =>
+    call.actor?.fresh ? save(call, service, purpose, value) : denied
+
+  const storeManaged = (call: Call, service: "agent" | "approval", purpose: string, value: Redacted.Redacted<string>) =>
+    service === "agent" || service === "approval" ? save(call, service, purpose, value) : denied
 
   const use = Effect.fn("Credentials.use")(
     function*<A, E, R>(
@@ -167,7 +173,7 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     yield* audit(call, "credential.replace", row.id)
   })
 
-  return { store, use, rotate, replace }
+  return { store, storeManaged, use, rotate, replace }
 })
 
 /**
@@ -204,7 +210,13 @@ export class Credentials
 
     return Layer.succeed(
       Credentials,
-      Credentials.of({ store: unavailable, use: unavailable, rotate: unavailable, replace: unavailable })
+      Credentials.of({
+        storeManaged: unavailable,
+        store: unavailable,
+        use: unavailable,
+        rotate: unavailable,
+        replace: unavailable
+      })
     )
   }))
 }

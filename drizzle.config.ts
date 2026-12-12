@@ -11,6 +11,9 @@ export default defineConfig({
     "./core/events/src/**/Schema.ts",
     "./core/integrations/src/**/Schema.ts",
     "./core/notifications/src/**/Schema.ts",
+    "./core/ai/src/**/Schema.ts",
+    "./core/agents/src/**/Schema.ts",
+    "./core/mcp/src/**/Schema.ts",
     "./core/workflows/src/**/Schema.ts",
     "./apps/server/src/platform/ratelimit/Schema.ts",
     "./core/storage/src/**/Schema.ts"

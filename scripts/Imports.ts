@@ -13,7 +13,7 @@ import { parseSync } from "oxc-parser"
 const browser =
   /^(fixtures\/apps|apps\/(home|console|uikit)|packages\/(client|ui|react|protocol|api)|modules\/[^/]+\/(web|ui|extension|uikit))\//
 const server =
-  /^(core\/|apps\/(server|worker)\/|scripts\/|modules\/[^/]+\/server\/|@envoyos\/(core|database|storage|sharing|identity|server|worker|workflows|events|notifications|integrations|cache|search|settings|[^/]+-server)(\/|$)|@effect\/(platform-node|sql-pg))/
+  /^(core\/|apps\/(server|worker)\/|scripts\/|modules\/[^/]+\/server\/|@envoyos\/(core|database|storage|sharing|identity|server|worker|workflows|events|ai|agents|mcp|notifications|integrations|cache|search|settings|[^/]+-server)(\/|$)|@effect\/(platform-node|sql-pg))/
 
 function checkBoundary(file: string, target: string) {
   if (file.startsWith("core/") && /^(apps|modules|fixtures\/apps)\//.test(target)) {

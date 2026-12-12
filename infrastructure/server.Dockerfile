@@ -14,6 +14,9 @@ COPY core/settings/package.json core/settings/
 COPY core/search/package.json core/search/
 COPY core/events/package.json core/events/
 COPY core/integrations/package.json core/integrations/
+COPY core/ai/package.json core/ai/
+COPY core/agents/package.json core/agents/
+COPY core/mcp/package.json core/mcp/
 COPY core/notifications/package.json core/notifications/
 COPY core/workflows/package.json core/workflows/
 COPY packages/client/package.json packages/client/
@@ -36,6 +39,9 @@ COPY core/settings core/settings
 COPY core/search core/search
 COPY core/events core/events
 COPY core/integrations core/integrations
+COPY core/ai core/ai
+COPY core/agents core/agents
+COPY core/mcp core/mcp
 COPY core/notifications core/notifications
 COPY core/workflows core/workflows
 COPY packages/client packages/client
@@ -54,6 +60,9 @@ COPY --from=build /workspace/core/settings/dist core/settings/dist
 COPY --from=build /workspace/core/search/dist core/search/dist
 COPY --from=build /workspace/core/events/dist core/events/dist
 COPY --from=build /workspace/core/integrations/dist core/integrations/dist
+COPY --from=build /workspace/core/ai/dist core/ai/dist
+COPY --from=build /workspace/core/agents/dist core/agents/dist
+COPY --from=build /workspace/core/mcp/dist core/mcp/dist
 COPY --from=build /workspace/core/notifications/dist core/notifications/dist
 COPY --from=build /workspace/core/workflows/dist core/workflows/dist
 COPY --from=build /workspace/packages/client/dist packages/client/dist

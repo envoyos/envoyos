@@ -1,0 +1,51 @@
+/**
+ * Per-application embedding deployments and content-free evaluation results.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { index } from "@envoyos/protocol/Knowledge"
+import { bigint, boolean, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+
+/**
+ * PostgreSQL namespace for knowledge records.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const knowledge = pgSchema("knowledge")
+
+const scope = () => ({
+  id: uuid().primaryKey().defaultRandom(),
+  owner: uuid().notNull(),
+  environment: text().notNull(),
+  app: text().notNull(),
+  created: bigint({ mode: "number" }).notNull()
+})
+
+/**
+ * A replacement stays inactive until every current document has a matching vector.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const indexes = knowledge.table("indexes", {
+  ...scope(),
+  model: text().notNull(),
+  active: boolean().notNull(),
+  config: jsonb().$type<typeof index.Type>().notNull()
+}, (row) => [uniqueIndex("knowledge_model").on(row.owner, row.environment, row.app, row.model)])
+
+/**
+ * Evaluations retain measurements without prompt or completion text.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const evaluations = knowledge.table("evaluations", {
+  ...scope(),
+  report: jsonb().notNull()
+})

@@ -48,6 +48,15 @@
     },
     {
       "path": "core/workflows"
+    },
+    {
+      "path": "core/ai"
+    },
+    {
+      "path": "core/agents"
+    },
+    {
+      "path": "core/mcp"
     }
   ],
   "include": [

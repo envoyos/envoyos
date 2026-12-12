@@ -278,6 +278,12 @@ importers:
       '@effect/sql-pg':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)
+      '@envoyos/agents':
+        specifier: workspace:*
+        version: link:../../core/agents
+      '@envoyos/ai':
+        specifier: workspace:*
+        version: link:../../core/ai
       '@envoyos/api':
         specifier: workspace:*
         version: link:../../packages/api
@@ -296,6 +302,9 @@ importers:
       '@envoyos/integrations':
         specifier: workspace:*
         version: link:../../core/integrations
+      '@envoyos/mcp':
+        specifier: workspace:*
+        version: link:../../core/mcp
       '@envoyos/notifications':
         specifier: workspace:*
         version: link:../../core/notifications
@@ -338,6 +347,96 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
+  core/agents:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@envoyos/cache':
+        specifier: workspace:*
+        version: link:../cache
+      '@envoyos/database':
+        specifier: workspace:*
+        version: link:../database
+      '@envoyos/events':
+        specifier: workspace:*
+        version: link:../events
+      '@envoyos/identity':
+        specifier: workspace:*
+        version: link:../identity
+      '@envoyos/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@envoyos/notifications':
+        specifier: workspace:*
+        version: link:../notifications
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@envoyos/search':
+        specifier: workspace:*
+        version: link:../search
+      '@envoyos/settings':
+        specifier: workspace:*
+        version: link:../settings
+      '@envoyos/storage':
+        specifier: workspace:*
+        version: link:../storage
+      '@envoyos/workflows':
+        specifier: workspace:*
+        version: link:../workflows
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
+  core/ai:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/cache':
+        specifier: workspace:*
+        version: link:../cache
+      '@envoyos/database':
+        specifier: workspace:*
+        version: link:../database
+      '@envoyos/events':
+        specifier: workspace:*
+        version: link:../events
+      '@envoyos/identity':
+        specifier: workspace:*
+        version: link:../identity
+      '@envoyos/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@envoyos/notifications':
+        specifier: workspace:*
+        version: link:../notifications
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@envoyos/search':
+        specifier: workspace:*
+        version: link:../search
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -428,6 +527,57 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
+  core/mcp:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/agents':
+        specifier: workspace:*
+        version: link:../agents
+      '@envoyos/ai':
+        specifier: workspace:*
+        version: link:../ai
+      '@envoyos/cache':
+        specifier: workspace:*
+        version: link:../cache
+      '@envoyos/database':
+        specifier: workspace:*
+        version: link:../database
+      '@envoyos/events':
+        specifier: workspace:*
+        version: link:../events
+      '@envoyos/identity':
+        specifier: workspace:*
+        version: link:../identity
+      '@envoyos/integrations':
+        specifier: workspace:*
+        version: link:../integrations
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@envoyos/search':
+        specifier: workspace:*
+        version: link:../search
+      '@envoyos/settings':
+        specifier: workspace:*
+        version: link:../settings
+      '@envoyos/storage':
+        specifier: workspace:*
+        version: link:../storage
+      '@envoyos/workflows':
+        specifier: workspace:*
+        version: link:../workflows
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

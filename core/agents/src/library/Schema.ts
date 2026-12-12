@@ -1,0 +1,56 @@
+/**
+ * Instruction history and encrypted memory references scoped to a deployment.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { instruction, memory } from "@envoyos/protocol/Library"
+import { bigint, boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+
+/**
+ * PostgreSQL namespace for library records.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const library = pgSchema("library")
+
+const scope = () => ({
+  id: uuid().primaryKey().defaultRandom(),
+  owner: uuid().notNull(),
+  environment: text().notNull(),
+  revision: integer().notNull(),
+  updated: bigint({ mode: "number" }).notNull()
+})
+
+/**
+ * Immutable versions retain the exact text used by an agent.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const instructions = library.table("instructions", {
+  ...scope(),
+  kind: text().notNull(),
+  name: text().notNull(),
+  current: boolean().notNull(),
+  definition: jsonb().$type<typeof instruction.Type>().notNull()
+}, (row) => [uniqueIndex("instruction_revision").on(row.owner, row.environment, row.kind, row.name, row.revision)])
+
+/**
+ * The vault owns the memory contents. Deletion removes both records.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const memories = library.table("memories", {
+  ...scope(),
+  app: text().notNull(),
+  reference: uuid().notNull(),
+  confirmed: boolean().notNull(),
+  expires: bigint({ mode: "number" }),
+  metadata: jsonb().$type<Omit<typeof memory.Type, "content" | "revision" | "id">>().notNull()
+}, (row) => [index("memory_scope").on(row.owner, row.environment, row.app)])

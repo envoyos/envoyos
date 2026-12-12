@@ -14,6 +14,7 @@
  * @since 0.0.1
  */
 export const lifecycle = [
+  { name: "agent.run.updated", resource: "agent", search: false },
   { name: "notification.created", resource: "notification", search: false },
   { name: "notification.updated", resource: "notification", search: false },
   { name: "webhook.received", resource: "webhook", search: false },

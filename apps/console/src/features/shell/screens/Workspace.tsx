@@ -11,21 +11,19 @@ import { MenuIcon, PanelLeftIcon, RefreshCwIcon, Search } from "@envoyos/ui/icon
 import { Illustration } from "@envoyos/ui/illustration"
 import { Launcher } from "@envoyos/ui/Launcher"
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { useRouter, useRouterState } from "@tanstack/react-router"
+import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
 import { Predicate } from "effect"
 import { useEffect, useRef, useState } from "react"
 
 import type { bind } from "../../../lib/atomRegistry.ts"
-import { ApplicationScreen } from "../../records/components/Applications.tsx"
-import { Collection } from "../../records/components/Collection.tsx"
 import { Confirm } from "../../records/components/Confirm.tsx"
 import { Inspector } from "../../records/components/Inspector.tsx"
-import { hasResourceView } from "../../records/components/ResourceViews.tsx"
 import { ViewMenu } from "../../records/components/ViewMenu.tsx"
 import type { Change } from "../../records/model/actions.ts"
 import { type Entry, keyOf, title } from "../../records/model/records.ts"
 import { Navigation } from "../components/Navigation.tsx"
 import { groups, inSettings, type Page, pages } from "../model/pages.ts"
+import { ScreenContext } from "./Screen.tsx"
 
 import { listView, parseRoute, windows } from "../../../lib/view.ts"
 
@@ -93,7 +91,8 @@ export function Workspace(
   }
 
   const application = page === "applications" ? selected : undefined
-  const fullPage = !!selected && hasResourceView(page)
+  const detailPage = useRouterState({ select: (s) => s.matches.at(-1)?.staticData.detailPage })
+  const fullPage = !!selected && !!detailPage
   const heading = selected && (application || fullPage) ? title(selected) : page === "traces" && id ? "Trace" : name
   const siblings =
     groups.find(([, items]) => items.some(([key]) => key === page))?.[1].filter(([key]) => !inSettings(key)) ?? []
@@ -292,9 +291,9 @@ export function Workspace(
                       {scenario === "stale" ? "Showing the last available snapshot." : "Some sources are unavailable."}
                     </div>
                   )}
-                  {application
-                    ? <ApplicationScreen app={application} href={href} view={view} operator={operator} />
-                    : <Collection view={view} href={href} rows={rows} name={name} />}
+                  <ScreenContext value={{ operator, view, rows, selected, href, name }}>
+                    <Outlet />
+                  </ScreenContext>
                 </>
               )}
           </section>

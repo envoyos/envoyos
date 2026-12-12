@@ -24,11 +24,10 @@ export const windows = ["5m", "15m", "1h", "6h", "24h"] as const
 export function parseRoute(current: string) {
   const url = new URL(current, location.origin)
   const params = url.searchParams
-  const detail = /^\/(applications|traces)\/([^/]+)\/?$/.exec(url.pathname)
-  const [page, name, Icon] = pages.find(([key]) => detail ? key === detail[1] : url.pathname === "/" + key) ??
-    pages[0]!
+  const [, destination, record] = url.pathname.split("/")
+  const [page, name, Icon] = pages.find(([key]) => key === (destination || "overview")) ?? pages[0]!
   const since = windows.find((value) => value === params.get("since")) ?? "1h"
-  const id = detail?.[2] ?? params.get("id") ?? ""
+  const id = record || params.get("id") || ""
   const mode = params.get("mode") === "failures" ? "failures" : "slow"
   const level = params.get("level")
   const view: View = {

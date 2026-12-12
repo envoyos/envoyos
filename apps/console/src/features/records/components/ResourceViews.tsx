@@ -11,47 +11,9 @@ import { MetricTrend } from "./MetricTrend.tsx"
 import { ProviderMark } from "./ProviderMark.tsx"
 import { Status } from "./Status.tsx"
 
-const layouts = {
-  machines: "catalog",
-  models: "catalog",
-  workflows: "catalog",
-  agents: "catalog",
-  accounts: "catalog",
-  devices: "catalog",
-  webhooks: "catalog",
-  mcp: "catalog",
-  notifications: "catalog",
-  deployments: "timeline",
-  schedules: "timeline",
-  activity: "timeline",
-  events: "timeline",
-  backups: "timeline",
-  executions: "timeline",
-  incidents: "timeline",
-  alerts: "timeline",
-  "agent-runs": "timeline",
-  database: "metrics",
-  infrastructure: "metrics",
-  metrics: "metrics",
-  errors: "metrics",
-  cache: "metrics",
-  search: "metrics",
-  budgets: "metrics",
-  storage: "volume",
-  usage: "volume",
-  uploads: "volume",
-  inbox: "messages",
-  approvals: "messages",
-  settings: "messages",
-  guests: "messages",
-  bindings: "messages",
-  shares: "messages",
-  sessions: "messages",
-  credentials: "messages"
-} satisfies Partial<Record<Page, string>>
-
 interface Props {
-  page: keyof typeof layouts
+  page: Page
+  layout: "catalog" | "timeline" | "metrics" | "volume" | "messages"
   rows: ReadonlyArray<Entry>
   href: (page: Page, id?: string) => string
 }
@@ -62,8 +24,7 @@ interface Props {
  * @category components
  * @since 0.0.1
  */
-export function ResourceViews({ page, rows, href }: Props) {
-  const layout = layouts[page]
+export function ResourceViews({ page, rows, href, layout }: Props) {
   const Icon = pages.find(([key]) => key === page)![2]
   const timeline = layout === "timeline"
   const cards = layout === "catalog" || layout === "metrics"
@@ -228,14 +189,4 @@ function bytes(value: number) {
 
   return (value / 1000 ** unit).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " +
     ["B", "KB", "MB", "GB"][unit]
-}
-
-/**
- * Keep tables for operation catalogs and the run inspector.
- * @stability unstable
- * @category predicates
- * @since 0.0.1
- */
-export function hasResourceView(page: Page): page is keyof typeof layouts {
-  return Object.hasOwn(layouts, page)
 }

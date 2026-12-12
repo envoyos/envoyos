@@ -18,6 +18,10 @@ export function getRouter(context: ConsoleContext) {
 }
 
 declare module "@tanstack/react-router" {
+  interface StaticDataRouteOption {
+    detailPage?: boolean
+  }
+
   interface Register {
     router: ReturnType<typeof getRouter>
   }

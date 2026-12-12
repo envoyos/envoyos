@@ -4,21 +4,15 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
-import { ArrowUpRight, ChevronRight, Search } from "@envoyos/ui/icons"
+import { ChevronRight, Search } from "@envoyos/ui/icons"
 import { Illustration, type IllustrationName } from "@envoyos/ui/illustration"
 import { useDebouncedValue } from "@tanstack/react-pacer"
-import { lazy, Suspense, useState } from "react"
+import { type ReactNode, useState } from "react"
 
 import { type Page, pages } from "../../shell/model/pages.ts"
 import { display, type Entry, keyOf, state, title, type View } from "../model/records.ts"
-import { ApplicationGrid } from "./Applications.tsx"
-import { MetricTrend } from "./MetricTrend.tsx"
-import { Queues } from "./Queues.tsx"
-import { hasResourceView, ResourceViews } from "./ResourceViews.tsx"
-import { SignalChart } from "./SignalChart.tsx"
 import { Status } from "./Status.tsx"
 import { Filters, ViewMenu } from "./ViewMenu.tsx"
-import { Waterfall } from "./Waterfall.tsx"
 
 const artwork: Record<Page, IllustrationName> = {
   overview: "Monitoring",
@@ -67,9 +61,6 @@ const artwork: Record<Page, IllustrationName> = {
   settings: "Setup"
 }
 
-const Operations = lazy(() => import("./Operations.tsx"))
-const RunVolume = lazy(() => import("./RunVolume.tsx"))
-
 type Link = (page: Page, id?: string, before?: string) => string
 
 function duration(row: Entry) {
@@ -84,52 +75,6 @@ function duration(row: Entry) {
   })
 }
 
-function Samples({ rows, href }: { rows: ReadonlyArray<Entry>; href: Link }) {
-  return (
-    <section
-      className="grid grid-cols-2 gap-2 p-3.5 @min-[720px]:grid-cols-3 @min-[720px]:gap-2.5 @min-[720px]:p-6 [&_time]:@max-[720px]:hidden"
-      aria-label="System health"
-    >
-      {rows.map((row) => {
-        const target = pages.find(([key]) => key === row.id)?.[0] ?? "metrics"
-        const values = Object.entries(row.values ?? {}).slice(0, 3)
-
-        return (
-          <a
-            className="min-w-0 flex flex-col p-3 @min-[720px]:p-4 rounded-lg border border-hairline bg-linear-to-br from-panel to-bg text-xs text-fg-muted hover:border-icon-muted wrap-anywhere"
-            key={keyOf(row)}
-            href={href(target)}
-          >
-            <header className="flex items-center justify-between gap-1 text-fg font-medium text-[13px] capitalize mb-3">
-              {title(row)}
-              <ArrowUpRight size={14} />
-            </header>
-            {values.length && row.freshness !== "unavailable"
-              ? values.map(([key, value]) => (
-                <div key={key}>
-                  <strong className="text-lg @min-[720px]:text-[21px] tracking-tight font-[520] tabular-nums text-ink mr-1">
-                    {display(key, value)}
-                  </strong>{" "}
-                  {key.replaceAll("_", " ")}
-                </div>
-              ))
-              : (
-                <strong className="text-lg @min-[720px]:text-[21px] tracking-tight font-[520] tabular-nums text-ink mr-1">
-                  —
-                </strong>
-              )}
-            <MetricTrend row={row} />
-            <footer className="flex flex-wrap items-center justify-between gap-1 mt-auto pt-3 text-[11px]">
-              <Status row={row} />
-              {typeof row.collectedAt === "number" && <time>{new Date(row.collectedAt).toLocaleTimeString()}</time>}
-            </footer>
-          </a>
-        )
-      })}
-    </section>
-  )
-}
-
 /**
  * Render a page with bounded local filtering and server cursors on supported resources.
  * @stability unstable
@@ -137,7 +82,10 @@ function Samples({ rows, href }: { rows: ReadonlyArray<Entry>; href: Link }) {
  * @since 0.0.1
  */
 export function Collection(
-  { view, rows, href, name }: {
+  { view, rows, href, name, children, range, clearRange }: {
+    children?: (records: ReadonlyArray<Entry>) => ReactNode
+    range?: readonly [number, number] | undefined
+    clearRange?: () => void
     view: View
     rows: ReadonlyArray<Entry>
     href: Link
@@ -146,7 +94,6 @@ export function Collection(
 ) {
   const { page, id } = view
   const overview = page === "overview"
-  const [range, setRange] = useState<readonly [number, number]>()
   const [term, setTerm] = useState("")
   const [filter] = useDebouncedValue(term, { wait: 100 })
   const [status, setStatus] = useState("")
@@ -186,30 +133,8 @@ export function Collection(
   const maxDuration = page === "traces" ? Math.max(1, ...records.map((row) => Number(row.durationMs ?? 0))) : 1
   const Icon = pages.find(([key]) => key === page)![2]
 
-  if ((page === "integrations" || page === "audit" || page === "logs") && rows.length) {
-    return (
-      <Suspense fallback="Loading table…">
-        {page === "logs" && <SignalChart rows={rows} traces={false} range={range} select={setRange} />}
-        <Operations
-          rows={range ? rows.filter((row) => Number(row.at) >= range[0] && Number(row.at) < range[1]) : rows}
-          name={name}
-          link={(key) => href(page, key)}
-        />
-      </Suspense>
-    )
-  }
-
   return (
     <>
-      {page === "traces" && !id && <SignalChart rows={rows} traces range={range} select={setRange} />}
-      {(page === "runs" || page === "queues") && rows.length > 0 && (
-        <Suspense fallback={<div className="h-[158px]" />}>
-          <RunVolume rows={rows} />
-        </Suspense>
-      )}
-      {overview && rows.length > 0 && (
-        <Samples key={view.since} rows={rows.filter((row) => row.freshness)} href={href} />
-      )}
       {rows.length > 0 && (
         <div className="flex flex-wrap min-h-11 py-1.5 items-center px-3 gap-2 @min-[720px]:px-[22px] @min-[720px]:gap-3 text-xs text-fg-muted [&_label]:flex [&_label]:items-center [&_label]:gap-1 [&_label]:min-w-0 [&_h2]:text-sm [&_h2]:text-fg [&_h2]:font-[550] [&>:first-child]:flex-1 [&>:first-child]:min-w-20 [&_input]:min-w-0 [&_input]:w-[min(230px,100%)] [&_input]:text-fg [&_input]:text-[13px] [&_input]:p-1 [&_input]:rounded-sm @max-[480px]:[&_input]:text-base">
           {overview ? <h2>Recent runs</h2> : (
@@ -254,7 +179,7 @@ export function Collection(
               <Button
                 variant="secondary"
                 onClick={() => {
-                  setRange(undefined)
+                  clearRange?.()
                   setTerm("")
                   setStatus("")
                   setApp("")
@@ -268,14 +193,8 @@ export function Collection(
         ) :
         (
           <>
-            {spans ?
-              <Waterfall rows={rows} visible={records} /> :
-              page === "queues" ?
-              <Queues rows={records.slice(0, limit)} link={(id) => href("runs", id)} /> :
-              page === "applications" ?
-              <ApplicationGrid rows={records.slice(0, limit)} href={href} /> :
-              hasResourceView(page) ?
-              <ResourceViews page={page} key={view.since} rows={records.slice(0, limit)} href={href} /> :
+            {children ?
+              children(spans ? records : records.slice(0, limit)) :
               (
                 <>
                   <div className="flex items-center justify-between h-[34px] px-3 @min-[720px]:px-[22px] bg-panel border-y border-hairline text-xs [&_small]:ml-1 [&_small]:text-fg-muted [&_span+span]:text-fg-muted">

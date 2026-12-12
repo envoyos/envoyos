@@ -1,0 +1,236 @@
+import { NodeHttpServer } from "@effect/platform-node"
+import { assert, layer } from "@effect/vitest"
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { inspect, list } from "@envoyos/events/History"
+import { publish } from "@envoyos/events/Outbox"
+import { deliveries } from "@envoyos/events/Schema"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { connections } from "@envoyos/integrations/Schema"
+import * as Endpoints from "@envoyos/integrations/webhooks/Endpoints"
+import { deliver, enqueue } from "@envoyos/integrations/webhooks/Outgoing"
+import type { Dispatch, Response } from "@envoyos/integrations/webhooks/Transport"
+import { and, eq } from "drizzle-orm"
+import { Clock, ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect"
+import { HttpBody, HttpClient, HttpRouter } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import { TestClock } from "effect/testing"
+import { createHmac, randomBytes, randomUUID } from "node:crypto"
+
+import { webhookRoutes } from "../../src/modules/webhooks/Http.ts"
+import { Postgres } from "../setup/Postgres.ts"
+
+const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
+
+const target = "https://relay.example.test/notify"
+
+const secrets = Credentials.layer.pipe(Layer.provide([
+  ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_VAULT_FILE: "key" })),
+  FileSystem.layerNoop({
+    readFileString: () => Effect.succeed(JSON.stringify({
+      current: "current",
+      keys: { current: randomBytes(32).toString("hex") }
+    }))
+  })
+]))
+
+const call = (tx: Transaction) => ({
+  tx,
+  actor,
+  apps: ["alpha"],
+  origin: "local",
+  now: Date.UTC(2026, 0, 1),
+  traceId: randomUUID()
+})
+
+const key = () => "whsec_" + randomBytes(32).toString("base64")
+
+const sign = (secret: string, id: string, time: string, body: string | Buffer) =>
+  "v1," +
+  createHmac("sha256", Buffer.from(secret.slice(6), "base64")).update(id + "." + time + ".").update(body).digest(
+    "base64"
+  )
+
+const { group, layer: routes } = webhookRoutes(["alpha"])
+
+const server = HttpRouter.serve(
+  HttpApiBuilder.layer(HttpApi.make("envoyos").add(group)).pipe(Layer.provide(routes)),
+  { disableListenLog: true, disableLogger: true }
+).pipe(Layer.provideMerge(NodeHttpServer.layerTest))
+
+layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
+  it.effect("commits one signed relay event per account and rejects changed bytes and disconnected senders", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2026, 0, 1))
+
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const credentials = yield* Credentials
+        const client = yield* HttpClient.HttpClient
+
+        const register = Effect.fnUntraced(function*() {
+          const secret = key()
+
+          return yield* db.transaction((tx) => Effect.gen(function*() {
+            const credential = yield* credentials.store(call(tx), "google", "oauth", Redacted.make(randomUUID()))
+            const [account] = yield* tx.insert(connections).values({
+              owner: actor.id,
+              provider: "google",
+              origin: "https://accounts.google.com",
+              subject: randomUUID(),
+              label: "Personal",
+              scopes: [],
+              credential
+            }).returning()
+
+            const endpoint = yield* Endpoints.create(call(tx), {
+              direction: "incoming",
+              connection: account.id,
+              label: "Calendar",
+              events: ["calendar.changed"],
+              key: secret
+            })
+
+            return { endpoint: endpoint.id, secret, connection: account.id }
+          }))
+        })
+
+        const first = yield* register()
+        const second = yield* register()
+        const id = randomUUID()
+        const timestamp = String(Math.floor((yield* Clock.currentTimeMillis) / 1000))
+        const body = "{ \"type\": \"calendar.changed\", \"data\": { \"private\": \"demo\" } }"
+
+        const post = (registration: typeof first, content = body, reference: string = id) =>
+          client.post("/webhooks/google/" + registration.endpoint, {
+            headers: {
+              "webhook-id": reference,
+              "webhook-timestamp": timestamp,
+              "webhook-signature": sign(registration.secret, reference, timestamp, body)
+            },
+            body: HttpBody.text(content, "application/json")
+          })
+
+        const retries = yield* Effect.all([post(first), post(first)], { concurrency: 2 })
+
+        assert.deepEqual(retries.map((response) => response.status), [200, 200])
+        assert.strictEqual((yield* post(first, body + " ")).status, 401)
+        assert.strictEqual((yield* post(second)).status, 200)
+
+        yield* db.update(connections).set({ state: "disconnected" }).where(eq(connections.id, first.connection))
+
+        assert.strictEqual((yield* post(first, body, randomUUID())).status, 401)
+
+        yield* TestClock.adjust("6 minutes")
+
+        assert.strictEqual((yield* post(second, body, randomUUID())).status, 401)
+
+        const facts = yield* list({ name: "webhook.received" })
+
+        assert.lengthOf(facts, 2)
+
+        const history = yield* db.transaction((tx) => Endpoints.history(call(tx), first.endpoint))
+
+        assert.strictEqual(history.incoming[0].kind, "calendar.changed")
+        assert.notInclude(JSON.stringify([facts, history]), "private")
+      }).pipe(Effect.provide(server), Effect.provide([runtime, secrets]))
+    }))
+
+  it.effect("keeps one delivery ID across retries and key rotation and fences ambiguous writes", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2026, 0, 1))
+
+      const { runtime } = yield* Postgres
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const first = key()
+        const second = key()
+        const registration = {
+          direction: "outgoing",
+          destination: target,
+          app: "alpha",
+          events: ["settings.updated"],
+          key: first,
+          label: "View"
+        } as const
+
+        const rejected = yield* Effect.flip(
+          db.transaction((tx) => Endpoints.create(call(tx), { ...registration, destination: target + "/unapproved" }))
+        )
+
+        assert.instanceOf(rejected, Endpoints.WebhookError)
+
+        const endpoint = yield* db.transaction((tx) => Endpoints.create(call(tx), registration))
+        const history = db.transaction((tx) => Endpoints.history(call(tx), endpoint.id))
+
+        const push = Effect.fnUntraced(function*() {
+          const id = yield* db.transaction((tx) =>
+            publish(tx, { app: "alpha", name: "settings.updated", id: "timezone" })
+          )
+          const event = yield* inspect(id)
+          const scheduled = yield* db.select().from(deliveries).where(
+            and(eq(deliveries.event, id), eq(deliveries.subscriber, "webhooks"))
+          )
+          assert.lengthOf(scheduled, 1)
+
+          yield* db.transaction((tx) => enqueue(tx, event))
+          yield* db.transaction((tx) => enqueue(tx, event))
+        })
+
+        yield* push()
+
+        const seen: Array<string> = []
+        const receiver = (request: Dispatch) => Effect.sync((): Response => {
+          const headers = request.headers
+          const id = headers["webhook-id"]
+          const version = headers["webhook-key-version"]
+
+          assert.strictEqual(
+            headers["webhook-signature"],
+            sign(version === "1" ? first : second, id, headers["webhook-timestamp"], request.body)
+          )
+          assert.strictEqual(request.url.href, target)
+          seen.push(id)
+
+          return { status: seen.length === 1 ? 503 : 202, retryAfter: "60" }
+        })
+
+        yield* deliver(receiver)
+        yield* db.transaction((tx) => Endpoints.change(call(tx), endpoint.id, { key: second }))
+        yield* TestClock.adjust("59 seconds")
+        yield* deliver(receiver)
+
+        assert.lengthOf(seen, 1)
+
+        yield* TestClock.adjust("1 second")
+        yield* Effect.all([deliver(receiver), deliver(receiver)], { concurrency: 2 })
+
+        assert.deepEqual(seen, [seen[0], seen[0]])
+
+        const result = yield* history
+
+        assert.strictEqual(result.outgoing[0].state, "accepted")
+        assert.deepEqual(result.attempts.map((attempt) => attempt.version), [2, 1])
+
+        yield* push()
+        yield* deliver(() => Effect.succeed({ failure: "Uncertain" }))
+
+        const current = (yield* history).outgoing[0]
+        assert.strictEqual(current.state, "unknown")
+
+        const retry = yield* Effect.flip(db.transaction((tx) => Endpoints.replay(call(tx), current.id, "retry")))
+
+        assert.instanceOf(retry, Endpoints.WebhookError)
+
+        yield* db.transaction((tx) => Endpoints.replay(call(tx), current.id, "confirmed"))
+        yield* deliver(receiver)
+
+        assert.lengthOf(seen, 2)
+      }).pipe(
+        Effect.provide([runtime, secrets]),
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_WEBHOOK_DESTINATIONS: target })))
+      )
+    }))
+})

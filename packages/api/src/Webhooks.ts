@@ -1,0 +1,103 @@
+/**
+ * Owner-managed signing keys and public delivery endpoint for signed webhook relays.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { registration, relayEvent, replayAction, signingKey } from "@envoyos/protocol/Webhooks"
+import { Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
+
+import { uuid, workflowErrors } from "./Contract.ts"
+
+const error = workflowErrors
+
+const params = { id: uuid }
+
+const receipt = Schema.Struct({ id: uuid, version: Schema.Int })
+
+const nullable = Schema.NullOr(Schema.String)
+
+const optionalTime = Schema.NullOr(Schema.Int)
+
+const endpoint = Schema.Struct({
+  id: uuid,
+  label: Schema.String,
+  provider: nullable,
+  connection: Schema.NullOr(uuid),
+  destination: nullable,
+  app: nullable,
+  events: Schema.Array(Schema.String),
+  enabled: Schema.Boolean,
+  version: Schema.Int,
+  rejected: Schema.Int,
+  lastFailure: nullable,
+  lastRejected: optionalTime
+})
+
+const history = Schema.Struct({
+  incoming: Schema.Array(Schema.Struct({ id: uuid, kind: Schema.String, received: Schema.Int })),
+  outgoing: Schema.Array(
+    Schema.Struct({
+      id: uuid,
+      event: uuid,
+      state: Schema.String,
+      generation: Schema.Int,
+      due: Schema.Int,
+      created: Schema.Int
+    })
+  ),
+  attempts: Schema.Array(
+    Schema.Struct({
+      delivery: uuid,
+      generation: Schema.Int,
+      version: Schema.Int,
+      started: Schema.Int,
+      elapsed: optionalTime,
+      status: optionalTime,
+      outcome: Schema.String,
+      reason: nullable
+    })
+  )
+})
+
+/**
+ * Only the HMAC-verified relay accepts requests without owner authority.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const webhooks = HttpApiGroup.make("webhooks").add(
+  HttpApiEndpoint.get("list", "/system/webhooks", { error, success: Schema.Array(endpoint) }),
+  HttpApiEndpoint.post("create", "/system/webhooks", { error, payload: registration, success: receipt }),
+  HttpApiEndpoint.post("configure", "/system/webhooks/:id/configure", {
+    error,
+    params,
+    payload: Schema.Struct({ enabled: Schema.Boolean }),
+    success: receipt
+  }),
+  HttpApiEndpoint.post("rotate", "/system/webhooks/:id/rotate", {
+    error,
+    params,
+    payload: Schema.Struct({ key: signingKey }),
+    success: receipt
+  }),
+  HttpApiEndpoint.get("history", "/system/webhooks/:id/deliveries", { error, params, success: history }),
+  HttpApiEndpoint.post("replay", "/system/webhooks/deliveries/:id/replay", {
+    error,
+    params,
+    payload: Schema.Struct({ action: replayAction }),
+    success: Schema.Struct({ id: uuid, state: Schema.String })
+  }),
+  HttpApiEndpoint.post("receive", "/webhooks/:provider/:id", {
+    error,
+    params: { id: uuid, provider: Schema.NonEmptyString },
+    payload: relayEvent,
+    success: Schema.Struct({ accepted: Schema.Boolean })
+  })
+    .annotate(
+      OpenApi.Description,
+      "Signed relay only. Send webhook-id, webhook-timestamp in Unix seconds and webhook-signature over the original bytes. Identical retries return the same response."
+    )
+)

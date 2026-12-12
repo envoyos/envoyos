@@ -1,0 +1,99 @@
+/**
+ * Atomic intake for signed provider relays. Store only the delivery reference and digest.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { publish } from "@envoyos/events/Outbox"
+import type { Call } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { relayEvent } from "@envoyos/protocol/Webhooks"
+import { and, eq, sql } from "drizzle-orm"
+import { Effect, Option, Schema } from "effect"
+import { createHash } from "node:crypto"
+
+import { connections } from "../Schema.ts"
+import { endpoints, receipts } from "./Schema.ts"
+import { type Message, verifies } from "./Signature.ts"
+
+const decode = Schema.decodeUnknownOption(Schema.fromJsonString(relayEvent))
+
+/**
+ * Acknowledges a committed receipt or its identical retry. Rejections retain only a failure code.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const receive = Effect.fn("Webhooks.receive")(
+  function*(call: Call, provider: string, id: string, message: Message, signature: string) {
+    if (message.body.byteLength > 65536) return false
+
+    const { tx, now } = call
+
+    const [row] = yield* tx.select({ endpoint: endpoints, connection: connections.id }).from(endpoints)
+      .innerJoin(
+        connections,
+        and(
+          eq(endpoints.connection, connections.id),
+          eq(connections.owner, endpoints.owner),
+          eq(connections.provider, endpoints.provider),
+          eq(connections.state, "active"),
+          eq(connections.revision, endpoints.connectionRevision)
+        )
+      )
+      .where(and(eq(endpoints.id, id), eq(endpoints.provider, provider), eq(endpoints.enabled, true))).for("update")
+
+    if (!row) return false
+
+    const { endpoint, connection } = row
+    const reject = (reason: string) =>
+      tx.update(endpoints).set({ rejected: sql`${endpoints.rejected}+1`, lastRejected: now, lastFailure: reason })
+        .where(eq(endpoints.id, id)).pipe(Effect.as(false))
+
+    const vault = yield* Credentials
+    const valid = yield* vault.use(
+      { ...call, actor: { id: endpoint.owner, kind: "owner", fresh: false } },
+      endpoint.credential,
+      "webhooks",
+      id,
+      (key) => Effect.succeed(verifies(message, key, signature, now))
+    )
+
+    if (!valid) return yield* reject("SignatureOrTime")
+
+    const content = yield* Effect.try(() => new TextDecoder("utf-8", { fatal: true }).decode(message.body)).pipe(
+      Effect.option
+    )
+    const payload = Option.flatMap(content, decode)
+
+    if (Option.isNone(payload) || !endpoint.events.includes(payload.value.type)) return yield* reject("InvalidEvent")
+
+    const delivery = createHash("sha256").update(message.id).digest("hex")
+    const digest = createHash("sha256").update(message.body).digest("hex")
+
+    const [saved] = yield* tx.insert(receipts).values({
+      endpoint: id,
+      provider,
+      connection,
+      delivery,
+      kind: payload.value.type,
+      digest,
+      received: now
+    })
+      .onConflictDoNothing().returning({ id: receipts.id })
+
+    if (!saved) {
+      const [previous] = yield* tx.select({ digest: receipts.digest }).from(receipts)
+        .where(
+          and(eq(receipts.provider, provider), eq(receipts.connection, connection), eq(receipts.delivery, delivery))
+        )
+
+      return previous?.digest === digest ? true : yield* reject("ChangedPayload")
+    }
+
+    yield* publish(tx, { app: "system", name: "webhook.received", id: saved.id, trace: call.traceId })
+
+    return true
+  }
+)

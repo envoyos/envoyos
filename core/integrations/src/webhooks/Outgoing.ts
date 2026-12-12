@@ -1,0 +1,235 @@
+/**
+ * Durable fan-out with stable delivery identities, signing and independent retry decisions.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database, type Transaction } from "@envoyos/database/Database"
+import type { Envelope } from "@envoyos/events/Events"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { and, arrayContains, eq, inArray, isNotNull, lte } from "drizzle-orm"
+import { Clock, Effect, Metric, Random } from "effect"
+
+import { attempts, deliveries, endpoints } from "./Schema.ts"
+import { sign } from "./Signature.ts"
+import { destination, type Dispatch, type Response, send } from "./Transport.ts"
+
+const latency = Metric.gauge("envoyos_webhook_last_ms")
+
+const attemptsSent = Metric.counter("envoyos_webhook_attempts")
+
+/**
+ * Fan out only scoped references to approved destinations in the subscriber receipt transaction.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const enqueue = Effect.fn("Webhooks.enqueue")(function*(tx: Transaction, event: Envelope) {
+  const targets = yield* tx.select({ id: endpoints.id }).from(endpoints).where(
+    and(
+      eq(endpoints.enabled, true),
+      eq(endpoints.app, event.app),
+      isNotNull(endpoints.destination),
+      arrayContains(endpoints.events, [event.name]),
+      lte(endpoints.since, event.occurred)
+    )
+  )
+
+  if (!targets.length) return
+
+  const { id, app, name, version, resource, resourceId, revision, occurred } = event
+  const body = JSON.stringify({ type: name, data: { id, app, version, resource, resourceId, revision, occurred } })
+  const now = yield* Clock.currentTimeMillis
+
+  yield* tx.insert(deliveries).values(
+    targets.map((target) => ({ event: id, endpoint: target.id, body, created: now, due: now }))
+  ).onConflictDoNothing()
+})
+
+const claim = Effect.gen(function*() {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const rows = yield* tx.select({ delivery: deliveries, endpoint: endpoints }).from(deliveries).innerJoin(
+      endpoints,
+      eq(endpoints.id, deliveries.endpoint)
+    )
+      .where(
+        and(
+          eq(endpoints.enabled, true),
+          inArray(deliveries.state, ["pending", "retry", "sending"]),
+          lte(deliveries.due, now)
+        )
+      )
+      .orderBy(deliveries.due, deliveries.id).limit(4).for("update", { of: deliveries, skipLocked: true })
+
+    const batch = []
+
+    for (const { delivery, endpoint } of rows) {
+      const { id } = delivery
+
+      if (delivery.state === "sending") {
+        yield* tx.update(deliveries).set({ state: "unknown" }).where(eq(deliveries.id, id))
+        yield* tx.update(attempts).set({ outcome: "unknown", reason: "ExpiredLease" }).where(
+          and(eq(attempts.delivery, id), eq(attempts.generation, delivery.generation))
+        )
+
+        continue
+      }
+
+      const generation = delivery.generation + 1
+
+      yield* tx.update(deliveries).set({ generation, state: "sending", due: now + 30000 }).where(eq(deliveries.id, id))
+      yield* tx.insert(attempts).values({
+        delivery: id,
+        generation,
+        version: endpoint.version,
+        started: now,
+        outcome: "sending"
+      })
+
+      batch.push({ ...delivery, generation, started: now, version: endpoint.version })
+    }
+
+    return batch
+  }))
+})
+
+type Claim = Effect.Success<typeof claim>[number]
+
+const prepare = Effect.fnUntraced(function*(job: Claim) {
+  const db = yield* Database
+  const vault = yield* Credentials
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const now = yield* Clock.currentTimeMillis
+
+    const [endpoint] = yield* tx.select().from(endpoints).where(
+      and(eq(endpoints.id, job.endpoint), eq(endpoints.enabled, true), eq(endpoints.version, job.version))
+    ).for("share")
+
+    if (!endpoint?.destination || now - job.started >= 15000) return
+
+    const url = yield* destination(endpoint.destination)
+
+    if (!url) return
+
+    const call = {
+      tx,
+      now,
+      actor: { id: endpoint.owner, kind: "owner" as const, fresh: false },
+      apps: [],
+      origin: "webhooks",
+      traceId: job.id
+    }
+
+    const body = Buffer.from(job.body)
+    const timestamp = String(Math.floor(now / 1000))
+
+    const signature = yield* vault.use(
+      call,
+      endpoint.credential,
+      "webhooks",
+      endpoint.id,
+      (key) => Effect.succeed(sign({ id: job.id, timestamp, body }, key))
+    )
+
+    return {
+      url,
+      body,
+      headers: {
+        "webhook-id": job.id,
+        "webhook-timestamp": timestamp,
+        "webhook-signature": signature,
+        "webhook-key-version": String(endpoint.version)
+      }
+    }
+  }))
+})
+
+function disposition(response: Response | undefined) {
+  if (!response) return "failed"
+
+  if ("failure" in response) {
+    if (response.failure === "DNS") return "retry"
+    if (response.failure === "AddressRejected") return "failed"
+
+    return "unknown"
+  }
+
+  if (response.status >= 200 && response.status < 300) return "accepted"
+  if (response.status === 429 || response.status >= 500) return "retry"
+
+  return response.status === 408 ? "unknown" : "failed"
+}
+
+const complete = Effect.fnUntraced(function*(job: Claim, response: Response | undefined) {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+  const { id, generation } = job
+
+  const status = response && "status" in response ? response.status : null
+  const reason = response ? ("failure" in response ? response.failure : null) : "ConfigurationChanged"
+  const result = disposition(response)
+  const failures = job.failures + Number(result === "retry")
+  const state = failures >= 5 && result === "retry" ? "failed" : result
+
+  const retryAfter = response && "retryAfter" in response ? response.retryAfter : undefined
+  const minimum = retryAfter && /^\d+$/.test(retryAfter)
+    ? now + Number(retryAfter) * 1000
+    : Date.parse(retryAfter ?? "")
+  const backoff = state === "retry" ? Math.floor(1000 * 2 ** failures * (1 + (yield* Random.next))) : 0
+  const due = state === "retry" ? Math.max(now + backoff, Number.isSafeInteger(minimum) ? minimum : 0) : now
+
+  yield* db.transaction((tx) => Effect.gen(function*() {
+    const changed = yield* tx.update(deliveries).set({ state, failures, due }).where(
+      and(eq(deliveries.id, id), eq(deliveries.state, "sending"), eq(deliveries.generation, generation))
+    ).returning({ id: deliveries.id })
+
+    if (!changed.length) return
+
+    const elapsed = Math.max(0, now - job.started)
+
+    yield* tx.update(attempts).set({ outcome: state, status, elapsed, reason }).where(
+      and(eq(attempts.delivery, id), eq(attempts.generation, generation))
+    )
+
+    yield* Metric.update(latency, elapsed)
+    yield* Metric.update(attemptsSent, 1)
+  }))
+})
+
+/**
+ * Claims a bounded batch and records results outside network calls. Failed connections never share a transaction.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const deliver = Effect.fn("Webhooks.deliver")(
+  function*(transport: (request: Dispatch) => Effect.Effect<Response>) {
+    const batch = yield* claim
+
+    yield* Effect.forEach(batch, (job) => Effect.gen(function*() {
+      const request = yield* prepare(job).pipe(Effect.catchTags({
+        VaultError: () => Effect.succeed(undefined),
+        Unauthorized: () => Effect.succeed(undefined)
+      }))
+
+      const result = request ? yield* transport(request) : undefined
+
+      yield* complete(job, result)
+    }), { concurrency: 4, discard: true })
+  }
+)
+
+/**
+ * Executes one scheduler pass with DNS pinning and bounded HTTPS requests.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const tick = deliver(send)

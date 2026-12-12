@@ -1,0 +1,236 @@
+/**
+ * Fresh owner approval for endpoint selection, key rotation, disablement and replay.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { catalogue } from "@envoyos/events/Events"
+import { audit, type Call, denied } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
+import { vault } from "@envoyos/identity/Schema"
+import { registration, type replayAction, signingKey } from "@envoyos/protocol/Webhooks"
+import { and, desc, eq } from "drizzle-orm"
+import { Effect, Redacted, Schema } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { connections } from "../Schema.ts"
+import { attempts, deliveries, endpoints, receipts } from "./Schema.ts"
+import { destination } from "./Transport.ts"
+
+/**
+ * Invalid event selection, destination or state change.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class WebhookError extends Schema.TaggedError<WebhookError>()("WebhookError", {
+  reason: Schema.Literals(["Invalid", "Conflict", "Missing"])
+}) {}
+
+const invalid = new WebhookError({ reason: "Invalid" })
+
+const missing = new WebhookError({ reason: "Missing" })
+
+const conflict = new WebhookError({ reason: "Conflict" })
+
+/**
+ * Registers an encrypted key for one active connection or one approved target.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const create = Effect.fn("Webhooks.create")(function*(call: Call, request: typeof registration.Type) {
+  const { actor, tx } = call
+
+  if (actor?.kind !== "owner" || !actor.fresh) return yield* denied
+  if (!Schema.is(registration)(request) || new Set(request.events).size !== request.events.length) return yield* invalid
+
+  const id = randomUUID()
+
+  const route = yield* Effect.gen(function*() {
+    if (request.direction === "incoming") {
+      const [account] = yield* tx.select({
+        connection: connections.id,
+        provider: connections.provider,
+        connectionRevision: connections.revision
+      }).from(connections)
+        .where(
+          and(eq(connections.id, request.connection), eq(connections.owner, actor.id), eq(connections.state, "active"))
+        ).for("share")
+
+      if (!account) return yield* denied
+
+      return account
+    }
+
+    if (request.app !== "system" && !call.apps.includes(request.app)) return yield* denied
+
+    if (
+      !(yield* destination(request.destination)) ||
+      !request.events.every((name) =>
+        catalogue.some((entry) => entry.name === name && entry.subscribers.includes("webhooks"))
+      )
+    ) return yield* invalid
+
+    return { app: request.app, destination: request.destination }
+  })
+
+  const credential = yield* (yield* Credentials).store(call, "webhooks", id, Redacted.make(request.key))
+
+  yield* tx.insert(endpoints).values({
+    ...route,
+    id,
+    owner: actor.id,
+    label: request.label,
+    events: [...request.events],
+    credential,
+    since: call.now
+  })
+
+  yield* audit(call, "webhook.create", id)
+
+  return { id, version: 1 }
+})
+
+/**
+ * Atomically switches signing keys or changes admission. Existing in-flight requests may finish.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const change = Effect.fn("Webhooks.change")(
+  function*(call: Call, id: string, request: { key: string } | { enabled: boolean }) {
+    const { actor, tx } = call
+
+    if (actor?.kind !== "owner" || !actor.fresh) return yield* denied
+
+    const [endpoint] = yield* tx.select().from(endpoints).where(
+      and(eq(endpoints.id, id), eq(endpoints.owner, actor.id))
+    ).for("update")
+
+    if (!endpoint) return yield* missing
+
+    if ("key" in request) {
+      if (!Schema.is(signingKey)(request.key)) return yield* invalid
+
+      const credential = yield* (yield* Credentials).store(call, "webhooks", id, Redacted.make(request.key))
+
+      yield* tx.update(vault).set({ suspended: true }).where(eq(vault.id, endpoint.credential))
+      yield* tx.update(endpoints).set({ version: endpoint.version + 1, credential }).where(eq(endpoints.id, id))
+
+      yield* audit(call, "webhook.rotate", id)
+
+      return { id, version: endpoint.version + 1 }
+    }
+
+    if (request.enabled !== endpoint.enabled) {
+      yield* tx.update(endpoints).set({ enabled: request.enabled, since: call.now }).where(eq(endpoints.id, id))
+
+      yield* audit(call, request.enabled ? "webhook.enable" : "webhook.disable", id)
+    }
+
+    return { id, version: endpoint.version }
+  }
+)
+
+/**
+ * Lists webhook definitions without key references or credential-bearing request data.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const list = Effect.fn("Webhooks.list")(function*(call: Call) {
+  if (call.actor?.kind !== "owner") return yield* denied
+
+  return yield* call.tx.select({
+    id: endpoints.id,
+    label: endpoints.label,
+    provider: endpoints.provider,
+    connection: endpoints.connection,
+    destination: endpoints.destination,
+    app: endpoints.app,
+    events: endpoints.events,
+    enabled: endpoints.enabled,
+    version: endpoints.version,
+    rejected: endpoints.rejected,
+    lastFailure: endpoints.lastFailure,
+    lastRejected: endpoints.lastRejected
+  }).from(endpoints).where(eq(endpoints.owner, call.actor.id)).orderBy(endpoints.id)
+})
+
+/**
+ * Returns the latest accepted receipts, outbound delivery states and sanitized attempts.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const history = Effect.fn("Webhooks.history")(function*(call: Call, id: string) {
+  if (call.actor?.kind !== "owner") return yield* denied
+
+  const { tx } = call
+
+  const [endpoint] = yield* tx.select({ id: endpoints.id }).from(endpoints).where(
+    and(eq(endpoints.id, id), eq(endpoints.owner, call.actor.id))
+  )
+
+  if (!endpoint) return yield* missing
+
+  const incoming = yield* tx.select({ id: receipts.id, kind: receipts.kind, received: receipts.received }).from(
+    receipts
+  )
+    .where(eq(receipts.endpoint, id)).orderBy(desc(receipts.received), receipts.id).limit(100)
+
+  const outgoing = yield* tx.select({
+    id: deliveries.id,
+    event: deliveries.event,
+    state: deliveries.state,
+    generation: deliveries.generation,
+    due: deliveries.due,
+    created: deliveries.created
+  })
+    .from(deliveries).where(eq(deliveries.endpoint, id)).orderBy(desc(deliveries.created), deliveries.id).limit(100)
+
+  const recent = yield* tx.select({ attempt: attempts }).from(attempts).innerJoin(
+    deliveries,
+    eq(deliveries.id, attempts.delivery)
+  )
+    .where(eq(deliveries.endpoint, id)).orderBy(desc(attempts.started), attempts.delivery, desc(attempts.generation))
+    .limit(100)
+
+  return { incoming, outgoing, attempts: recent.map((row) => row.attempt) }
+})
+
+/**
+ * Recovers explicit failures only. An uncertain write requires evidence from the destination.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const replay = Effect.fn("Webhooks.replay")(function*(call: Call, id: string, action: typeof replayAction.Type) {
+  if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
+
+  const [row] = yield* call.tx.select({ state: deliveries.state, enabled: endpoints.enabled }).from(deliveries)
+    .innerJoin(endpoints, eq(endpoints.id, deliveries.endpoint)).where(
+      and(eq(deliveries.id, id), eq(endpoints.owner, call.actor.id))
+    ).for("update")
+
+  if (!row) return yield* missing
+
+  if (
+    (action === "retry" ? row.state !== "failed" : row.state !== "unknown") || (!row.enabled && action !== "confirmed")
+  ) return yield* conflict
+
+  const state = action === "confirmed" ? "accepted" : "pending"
+
+  yield* call.tx.update(deliveries).set({ state, due: call.now, failures: 0 }).where(eq(deliveries.id, id))
+
+  yield* audit(call, "webhook." + action, id)
+
+  return { id, state }
+})

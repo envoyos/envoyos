@@ -9,11 +9,17 @@ import { argon2, randomUUID, timingSafeEqual } from "node:crypto"
 import { shares, shareSessions, shareUploads } from "./Schema.ts"
 
 const id = Schema.String.check(Schema.isUUID())
+const decodeFile = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Struct({ id, name: Schema.String, bytes: Schema.Int, mediaType: Schema.String }))
+)
 const action = Schema.Literals(["preview", "download", "upload"])
 const passphrase = Schema.optional(Schema.String.check(Schema.isBetweenLength(8, 256)))
 const createInput = Schema.Struct({
   app: Schema.NonEmptyString,
   resourceId: id,
+  resourceType: Schema.optional(Schema.Literals(["text", "file", "collection", "drop"])),
+  maxBytes: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1099511627776 }))),
+  maxFiles: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000 }))),
   audience: Schema.Literals(["guest", "link", "public"]),
   guestId: Schema.optional(id),
   actions: Schema.NonEmptyArray(action).check(Schema.isMaxLength(3)),
@@ -37,7 +43,8 @@ type Share = typeof shares.$inferSelect
 type Resolve = (
   app: string,
   resourceId: string,
-  actions: ReadonlyArray<typeof action.Type>
+  actions: ReadonlyArray<typeof action.Type>,
+  resourceType: Share["resourceType"]
 ) => Effect.Effect<string | undefined, EffectDrizzleQueryError>
 
 const hashPassword = (message: string, nonce: string) =>
@@ -59,7 +66,12 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
   if ((audience === "guest") !== (guestId !== undefined)) return yield* denied
   if (guestId && !(yield* guestActive(call, guestId))) return yield* denied
 
-  const message = yield* resolve(app, resourceId, actions)
+  const resourceType = input.resourceType ?? "text"
+  if (resourceType === "drop" && (actions.length !== 1 || actions[0] !== "upload")) return yield* denied
+  if (resourceType !== "drop" && (input.maxFiles !== undefined || input.maxBytes !== undefined)) return yield* denied
+  if ((resourceType === "file" || resourceType === "collection") && actions.includes("upload")) return yield* denied
+
+  const message = yield* resolve(app, resourceId, actions, resourceType)
   if (message === undefined) return yield* denied
 
   const id = randomUUID()
@@ -70,6 +82,9 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
     id,
     app,
     resourceId,
+    resourceType,
+    maxBytes: input.maxBytes ?? 1073741824,
+    maxFiles: input.maxFiles ?? 10,
     audience,
     actions: [...actions],
     expiresAt,
@@ -109,7 +124,7 @@ const active = Effect.fnUntraced(function*(call: Call, id: string) {
 })
 
 const resource = Effect.fnUntraced(function*(row: Share, resolve: Resolve) {
-  const message = yield* resolve(row.app, row.resourceId, row.actions)
+  const message = yield* resolve(row.app, row.resourceId, row.actions, row.resourceType)
   if (message === undefined || digest(message) !== row.version) return yield* denied
   return message
 })
@@ -146,7 +161,7 @@ const redeem = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
     }
   }
 
-  yield* resource(row, resolve)
+  const fingerprint = yield* resource(row, resolve)
   const session = secret()
   yield* call.tx.update(shares).set({ uses: row.uses + 1, failures: 0 }).where(eq(shares.id, row.id))
   yield* call.tx.delete(shareSessions).where(lte(shareSessions.expiresAt, call.now))
@@ -156,17 +171,33 @@ const redeem = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
     expiresAt: Math.min(row.expiresAt, call.now + 15 * 60_000)
   })
   yield* audit(call, "share.redeem", row.id)
-  return { session, actions: row.actions }
+  return {
+    session,
+    actions: row.actions,
+    ...(row.resourceType === "file"
+      ? { file: yield* decodeFile(fingerprint).pipe(Effect.catch(() => denied)) }
+      : row.resourceType === "drop"
+      ? { drop: true, dropId: row.id }
+      : row.resourceType === "collection"
+      ? { collectionId: row.resourceId }
+      : {})
+  }
+})
+
+/** @stability unstable */
+export const sessionShare = Effect.fnUntraced(function*(call: Call, token: string) {
+  const [session] = yield* call.tx.select().from(shareSessions)
+    .where(and(eq(shareSessions.digest, digest(token)), gt(shareSessions.expiresAt, call.now)))
+  if (!session) return yield* denied
+
+  return yield* active(call, session.shareId)
 })
 
 const access = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: Resolve) {
   if (!Schema.is(accessInput)(input)) return yield* denied
 
-  const [session] = yield* call.tx.select().from(shareSessions)
-    .where(and(eq(shareSessions.digest, digest(input.session)), gt(shareSessions.expiresAt, call.now)))
-  if (!session) return yield* denied
-
-  const row = yield* active(call, session.shareId)
+  const row = yield* sessionShare(call, input.session)
+  if (row.resourceType !== "text") return yield* denied
   if (!row.actions.includes(input.action)) return yield* denied
   const content = yield* resource(row, resolve)
 

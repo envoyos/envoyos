@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 
+import { abortUpload, upload as sendFile, type UploadOptions } from "@envoyos/client/Uploads"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -13,6 +14,15 @@ history.replaceState(null, "", "/")
 
 const granted = Schema.decodeUnknownEffect(Schema.Struct({
   session: Schema.String,
+  file: Schema.optional(Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    mediaType: Schema.String,
+    bytes: Schema.Number
+  })),
+  drop: Schema.optional(Schema.Boolean),
+  collectionId: Schema.optional(Schema.String),
+  dropId: Schema.optional(Schema.String),
   actions: Schema.Array(Schema.Literals(["preview", "download", "upload"]))
 }))
 const opened = Schema.decodeUnknownEffect(Schema.Struct({ content: Schema.String }))
@@ -62,9 +72,116 @@ const main = Effect.gen(function*() {
   const open = Effect.gen(function*() {
     const input = { fragment, passphrase: passphrase.value || undefined }
     passphrase.value = ""
-    const { session, actions } = yield* post("redeem", input).pipe(Effect.flatMap(granted))
+    const { session, actions, file, drop, dropId, collectionId } = yield* post("redeem", input).pipe(
+      Effect.flatMap(granted)
+    )
     redeem.hidden = true
     message.textContent = ""
+    if (collectionId) {
+      const response = yield* client.get(new URL("/storage/collections/" + collectionId, location.origin)).pipe(
+        Effect.flatMap(HttpClientResponse.filterStatusOk)
+      )
+      const entries = yield* Schema.decodeUnknownEffect(
+        Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String }))
+      )(yield* response.json)
+      const list = document.createElement("ul")
+      for (const entry of entries) {
+        const item = document.createElement("li")
+        const link = document.createElement("a")
+        link.href = "/storage/objects/" + entry.id + "/content" + (actions.includes("download") ? "?download=1" : "")
+        link.textContent = entry.name
+        item.append(link)
+        list.append(item)
+      }
+      controls.append(list)
+      if (!entries.length) message.textContent = "This collection is empty."
+      return
+    }
+    if (file) {
+      document.querySelector<HTMLElement>("#file")!.hidden = false
+      document.querySelector<HTMLElement>("#name")!.textContent = file.name
+      const url = "/storage/objects/" + encodeURIComponent(file.id) + "/content"
+
+      if (actions.includes("download")) {
+        const save = document.querySelector<HTMLAnchorElement>("#save")!
+        save.href = url + "?download=1"
+        save.download = file.name
+        save.hidden = false
+      }
+
+      if (!actions.includes("preview")) return
+
+      const media = document.querySelector<HTMLElement>("#media")!
+      if (/^image\/(png|jpeg|gif|webp|avif)$/.test(file.mediaType)) {
+        const image = document.createElement("img")
+        image.alt = file.name
+        image.src = url
+        media.append(image)
+      } else if (/^(audio|video)\//.test(file.mediaType)) {
+        const player = document.createElement(file.mediaType.startsWith("audio/") ? "audio" : "video")
+        player.controls = true
+        player.src = url
+        media.append(player)
+      } else if (file.mediaType === "text/plain" && file.bytes <= 65536) {
+        preview.textContent = yield* client.get(new URL(url, location.origin)).pipe(
+          Effect.flatMap(HttpClientResponse.filterStatusOk),
+          Effect.flatMap((response) => response.text)
+        )
+      } else {
+        media.textContent = "Preview unavailable for this file."
+      }
+      return
+    }
+
+    if (drop && dropId && actions.includes("upload")) {
+      const form = document.querySelector<HTMLFormElement>("#drop")!
+      const source = document.querySelector<HTMLInputElement>("#source")!
+      const discard = document.querySelector<HTMLButtonElement>("#discard")!
+      const options: UploadOptions = {
+        base: location.origin + "/storage",
+        authorization: { share: session },
+        slot: dropId,
+        onProgress: ({ phase, transferred, verified }) => {
+          message.textContent = phase === "hashing"
+            ? "Checking file…"
+            : transferred + " bytes sent, " + verified + " verified."
+        }
+      }
+
+      form.hidden = false
+      discard.onclick = () =>
+        submit(
+          abortUpload(options).pipe(Effect.map(() => {
+            discard.hidden = true
+            source.value = ""
+            message.textContent = "Upload discarded."
+          }))
+        )
+
+      form.onsubmit = (event) => {
+        event.preventDefault()
+        const selected = source.files?.[0]
+        if (!selected) return
+
+        submit(
+          sendFile(selected, options).pipe(Effect.match({
+            onSuccess: () => {
+              discard.hidden = true
+              source.value = ""
+              message.textContent = "File sent."
+            },
+            onFailure: (error) => {
+              discard.hidden = false
+              message.textContent = error.reason === "mismatch"
+                ? "Select the original file to resume."
+                : "Upload failed. Check your link and file, then try again."
+            }
+          }))
+        )
+      }
+      return
+    }
+
     download.hidden = !actions.includes("download")
     upload.hidden = !actions.includes("upload")
 

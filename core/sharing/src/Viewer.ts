@@ -7,6 +7,7 @@ export const viewerStyle = `
   input, textarea { width: 100%; box-sizing: border-box; margin: .4rem 0 1rem; }
   button { cursor: pointer; }
   button:disabled { cursor: wait; }
+  img, audio, video { max-width: 100%; }
   pre { overflow-wrap: anywhere; white-space: pre-wrap; }
 `
 
@@ -28,6 +29,16 @@ export const viewerPage = `<!doctype html>
       <button>Open shared item</button>
     </form>
     <pre id="preview"></pre>
+    <div id="file" hidden>
+      <p id="name"></p>
+      <div id="media"></div>
+      <a id="save" hidden>Download file</a>
+    </div>
+    <form id="drop" hidden>
+      <label>File to send<input id="source" type="file" required></label>
+      <button>Send file</button>
+      <button type="button" id="discard" hidden>Discard unfinished upload</button>
+    </form>
     <button id="download" hidden>Download text</button>
     <form id="upload" hidden>
       <label>Text to send<textarea id="content" maxlength="4096" required></textarea></label>

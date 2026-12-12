@@ -42,6 +42,8 @@ export const ingress = (config: ServerConfig) =>
             ? "/system/applications/:id"
             : path.startsWith("/identity/")
             ? "/identity/:operation"
+            : /^(?:\/[a-z0-9-]+)?\/storage\//.test(path)
+            ? "/storage"
             : "unmatched"
 
           const reject = (status: number, _tag: string) => Response.jsonUnsafe({ _tag, requestId }, { status })
@@ -60,7 +62,7 @@ export const ingress = (config: ServerConfig) =>
                 headers: {
                   "access-control-allow-methods": "GET, POST",
                   "access-control-allow-headers":
-                    "Content-Type, Authorization, Idempotency-Key, X-EnvoyOS-CSRF, traceparent, b3"
+                    "Content-Type, Authorization, Idempotency-Key, X-EnvoyOS-CSRF, X-EnvoyOS-Share, Range, traceparent, b3"
                 }
               })
             }
@@ -98,7 +100,8 @@ export const ingress = (config: ServerConfig) =>
               ? {
                 "access-control-allow-credentials": "true",
                 "access-control-allow-origin": origin,
-                "access-control-expose-headers": "X-Request-Id"
+                "access-control-expose-headers":
+                  "X-Request-Id, Content-Disposition, Content-Range, Accept-Ranges, Retry-After"
               }
               : {})
           })

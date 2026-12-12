@@ -6,6 +6,7 @@ import type { ServerConfig } from "../config/ServerConfig.ts"
 import { fixtureRoutes } from "../modules/fixtures/http.ts"
 import { reads } from "../modules/fixtures/Reads.ts"
 import { commands } from "../modules/identity/Commands.ts"
+import { library, transfers } from "../modules/storage/http.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
 
 /**
@@ -15,9 +16,15 @@ import { ownerRoutes } from "../modules/system/http.ts"
  */
 export const apiRoutes = (config: ServerConfig) => {
   const { apps, revision } = config
-  const fixtures = fixtureRoutes(apps, revision)
+  const ids = apps.map((a) => a.id)
+  const modules = [
+    ...fixtureRoutes(apps, revision),
+    transfers(ids),
+    ...ids.map((id) => transfers(ids, id)),
+    ...ids.map(library)
+  ]
 
-  const api = HttpApi.make("envoyos").add(system, identity, ...fixtures.map(({ group }) => group)).annotateMerge(
+  const api = HttpApi.make("envoyos").add(system, identity, ...modules.map(({ group }) => group)).annotateMerge(
     OpenApi.annotations({
       title: "EnvoyOS API",
       version: "0.0.1",
@@ -28,7 +35,7 @@ export const apiRoutes = (config: ServerConfig) => {
 
   return Layer.mergeAll(
     HttpApiBuilder.layer(api, { openapiPath: "/openapi.json" }).pipe(
-      Layer.provide([ownerRoutes(config), commands(config), ...fixtures.map(({ layer }) => layer)]),
+      Layer.provide([ownerRoutes(config), commands(config), ...modules.map(({ layer }) => layer)]),
       Layer.provide(HttpApiMiddleware.layerProblemDetails())
     ),
     ...apps.map((a) => reads(a.id)),

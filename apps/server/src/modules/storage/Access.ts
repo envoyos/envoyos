@@ -1,0 +1,101 @@
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { denied, digest } from "@envoyos/identity/Contract"
+import { owner } from "@envoyos/identity/passkeys/Schema"
+import { appCookie, resolve } from "@envoyos/identity/Sessions"
+import { sessionShare } from "@envoyos/sharing/Shares"
+import type { Access } from "@envoyos/storage/Contract"
+import { fingerprint, lookup } from "@envoyos/storage/Objects"
+import { uploads } from "@envoyos/storage/uploads/Schema"
+import { and, count, eq, inArray, sum } from "drizzle-orm"
+import { Effect } from "effect"
+import type { HttpServerRequest } from "effect/http"
+
+import { appSession, context } from "../identity/BrowserSession.ts"
+
+export const grantCookie = "__Host-envoyos-resource"
+export const dropCookie = "__Host-envoyos-uploader"
+type Request = HttpServerRequest.HttpServerRequest
+
+/** @stability unstable */
+export const resourceVersion = Effect.fnUntraced(
+  function*(tx: Transaction, app: string, id: string, type: string, now: number) {
+    if (type === "drop" || type === "collection") return id
+    const [account] = yield* tx.select({ id: owner.id }).from(owner)
+    if (!account) return undefined
+    const row = yield* lookup(tx, { app, owner: account.id }, id, now)
+    return row ? fingerprint(row) : undefined
+  }
+)
+
+/** @stability unstable */
+export const authorize = Effect.fnUntraced(
+  function*(
+    request: Request,
+    apps: ReadonlyArray<string>,
+    app: string | undefined,
+    action: "upload" | "preview" | "download" | "manage" | "collection",
+    target?: string
+  ) {
+    const db = yield* Database
+    const resolveScope = Effect.fnUntraced(function*(tx: Transaction) {
+      const call = yield* context(tx, request, apps)
+      if (app) {
+        const { actor } = yield* appSession(call, request, app)
+        if (actor.kind !== "owner") return yield* denied
+        return { app, owner: actor.id, principal: actor.id, grant: undefined }
+      }
+
+      if (action === "manage" || request.method === "POST" && request.headers.origin !== call.origin) {
+        return yield* denied
+      }
+      const token = request.headers["x-envoyos-share"] ?? request.cookies[grantCookie]
+      if (!token) return yield* denied
+      const session = yield* resolve(call, request.cookies[appCookie("share")], "share", request.headers.host)
+      const grant = yield* sessionShare({ ...call, actor: session?.actor }, token)
+      const [account] = yield* tx.select({ id: owner.id }).from(owner)
+      if (!account) return yield* denied
+      const scope = { app: grant.app, owner: account.id }
+      if (action === "collection") {
+        if (grant.resourceType !== "collection" || grant.resourceId !== target) return yield* denied
+      } else if (!grant.actions.includes(action)) return yield* denied
+      else if (action === "upload") {
+        const uploader = request.cookies[dropCookie]
+        if (!uploader || grant.resourceType !== "drop" || !request.headers["x-envoyos-share"]) return yield* denied
+        return { ...scope, grant, principal: digest(grant.id + ":" + uploader) }
+      } else {
+        if (!target) return yield* denied
+        const file = yield* lookup(tx, scope, target, call.now)
+        if (!file) return yield* denied
+        if (
+          grant.resourceType === "collection"
+            ? file.collectionId !== grant.resourceId
+            : grant.resourceType !== "file" || target !== grant.resourceId ||
+              digest(fingerprint(file)) !== grant.version
+        ) return yield* denied
+      }
+      return { ...scope, grant, principal: grant.id }
+    })
+
+    const initial = yield* db.transaction(resolveScope)
+    const check: Access["check"] = Effect.fnUntraced(function*(tx, mode, bytes) {
+      const current = yield* resolveScope(tx)
+      if (current.principal !== initial.principal || current.owner !== initial.owner || current.app !== initial.app) {
+        return yield* denied
+      }
+      const grant = current.grant
+      if (grant?.resourceType === "drop" && mode === "reserve") {
+        const [totals] = yield* tx.select({ files: count(), bytes: sum(uploads.bytes) }).from(uploads).where(
+          and(eq(uploads.dropId, grant.id), inArray(uploads.state, ["pending", "completed"]))
+        )
+        if (totals.files >= grant.maxFiles || Number(totals.bytes) + bytes > grant.maxBytes) return yield* denied
+      }
+    })
+    return {
+      app: initial.app,
+      owner: initial.owner,
+      principal: initial.principal,
+      check,
+      ...(initial.grant?.resourceType === "drop" ? { dropId: initial.grant.id } : {})
+    } satisfies Access
+  }
+)

@@ -2,6 +2,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { Database } from "@envoyos/database/Database"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { idempotency } from "@envoyos/database/schema/Idempotency"
+import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Effect, Layer, Ref } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
@@ -51,7 +52,7 @@ export const platform = (config: ServerConfig) =>
     })
 
     return HttpRouter.serve(routes(config, readiness), { disableLogger: true, disableListenLog: true }).pipe(
-      Layer.provide(Items.layer),
+      Layer.provide([Items.layer, StorageProvider.layer]),
       Layer.provide(NodeHttpServer.layer(() => {
         const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 })
         server.setTimeout(30000)

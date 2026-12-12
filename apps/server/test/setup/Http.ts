@@ -1,5 +1,6 @@
 import { NodeHttpClient, NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { Database } from "@envoyos/database/Database"
+import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { createServer } from "node:http"
@@ -24,6 +25,7 @@ export const http = Effect.fnUntraced(
       .pipe(
         Layer.provide([
           Layer.succeed(Items, items),
+          StorageProvider.layer.pipe(Layer.provide(NodeServices.layer)),
           NodeServices.layer,
           Database.layer.pipe(
             Layer.provide([

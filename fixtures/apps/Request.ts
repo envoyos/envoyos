@@ -2,6 +2,7 @@ import { makeClient } from "@envoyos/client/Client"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import { mountUploads } from "./Uploads.ts"
 
 export const connect = Effect.fn("Fixture.connect")(
   function*(
@@ -21,6 +22,8 @@ export const connect = Effect.fn("Fixture.connect")(
     const endpoint = document.querySelector("code")!
     const heading = document.querySelector("h1")!
     const title = heading.textContent
+
+    if (location.search === "?uploads") yield* mountUploads(base, client.session())
 
     function reportError(reason: string) {
       status.textContent = reason

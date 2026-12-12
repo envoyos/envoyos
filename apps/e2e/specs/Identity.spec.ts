@@ -3,6 +3,7 @@ import { Config, Effect, Option, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { origins } from "../fixtures/Origins.ts"
+import { storageJourney } from "../fixtures/Storage.ts"
 
 const auth = origins.api.replace("api.", "auth.")
 const share = origins.api.replace("api.", "share.")
@@ -153,6 +154,8 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await visitor.getByText("Open shared item").click()
   await expect(visitor.locator("#preview")).toHaveText(data.message)
   await expect(visitor).toHaveURL(share + "/")
+
+  await storageJourney(page, api, auth, share)
 
   const replacement = await browser.newPage({ ignoreHTTPSErrors: true })
   await authenticator(replacement)

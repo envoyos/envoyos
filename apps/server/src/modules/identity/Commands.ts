@@ -1,7 +1,7 @@
 import { identity } from "@envoyos/api/Api"
 import { Database } from "@envoyos/database/Database"
 import { access, suspendAccess } from "@envoyos/identity/access/index"
-import { audit, Unauthorized } from "@envoyos/identity/Contract"
+import { audit, secret, Unauthorized } from "@envoyos/identity/Contract"
 import { passkeys } from "@envoyos/identity/passkeys/index"
 import { families, flows, vault } from "@envoyos/identity/Schema"
 import { appCookie, familyCookie, login, resolve } from "@envoyos/identity/Sessions"
@@ -13,6 +13,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { alphaItems, betaItems } from "../fixtures/Schema.ts"
+import { dropCookie, grantCookie, resourceVersion } from "../storage/Access.ts"
 import { administration } from "./Administration.ts"
 import { context, cookie } from "./BrowserSession.ts"
 
@@ -82,7 +83,8 @@ export const commands = (config: ServerConfig) =>
                 call,
                 op,
                 payload,
-                Effect.fnUntraced(function*(app, id) {
+                Effect.fnUntraced(function*(app, id, _actions, type) {
+                  if (type !== "text") return yield* resourceVersion(tx, app, id, type, call.now)
                   const table = app === "alpha" ? alphaItems : app === "beta" ? betaItems : undefined
                   if (!table || !apps.includes(app)) return undefined
                   const [row] = yield* tx.select({ message: table.message }).from(table).where(eq(table.id, id)).for(
@@ -91,7 +93,14 @@ export const commands = (config: ServerConfig) =>
                   return row?.message
                 })
               )
-              return "denied" in result ? reject : Response.jsonUnsafe(result)
+              if ("denied" in result) return reject
+              const response = Response.jsonUnsafe(result)
+              if (!("session" in result)) return response
+              if ("drop" in result) return response.pipe(cookie(dropCookie, request.cookies[dropCookie] ?? secret()))
+              if ("file" in result || "collectionId" in result) {
+                return response.pipe(cookie(grantCookie, result.session, "15 minutes"))
+              }
+              return response
             }
             return Response.jsonUnsafe(yield* access(call, op, payload))
           })).pipe(Effect.catch((error) => Effect.gen(function*() {

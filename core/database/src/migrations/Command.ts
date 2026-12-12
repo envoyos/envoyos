@@ -57,21 +57,25 @@ export const executeMigrations = Effect.fn("Database.executeMigrations")(
 )
 
 const operation = (mode: "migrate" | "status" | "check") =>
-  Command.make(mode, { local: Flag.Boolean("local") }, ({ local }) => Effect.gen(function*() {
-    if (!local) return yield* executeMigrations(mode)
+  Command.make(
+    mode,
+    { local: Flag.Boolean("local").pipe(Flag.withDefault(false)) },
+    ({ local }) => Effect.gen(function*() {
+      if (!local) return yield* executeMigrations(mode)
 
-    const provider = yield* ConfigProvider.fromDotEnv({ path: ".env.dev.local" })
-    const port = yield* Config.Port("ENVOYOS_PG_PORT").parse(provider)
-    const password = yield* Config.Redacted("ENVOYOS_MIGRATOR_PASSWORD").parse(provider)
+      const provider = yield* ConfigProvider.fromDotEnv({ path: ".env.dev.local" })
+      const port = yield* Config.Port("ENVOYOS_PG_PORT").parse(provider)
+      const password = yield* Config.Redacted("ENVOYOS_MIGRATOR_PASSWORD").parse(provider)
 
-    const url = new URL("postgresql://envoyos_migrator@127.0.0.1:" + port + "/envoyos")
-    url.password = Redacted.value(password)
+      const url = new URL("postgresql://envoyos_migrator@127.0.0.1:" + port + "/envoyos")
+      url.password = Redacted.value(password)
 
-    return yield* executeMigrations(mode).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
-      ENVOYOS_DATABASE_MIGRATION_URL: url.href,
-      ENVOYOS_FIXTURES: "true"
-    }))))
-  }))
+      return yield* executeMigrations(mode).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ENVOYOS_DATABASE_MIGRATION_URL: url.href,
+        ENVOYOS_FIXTURES: "true"
+      }))))
+    })
+  )
 
 /** @stability unstable */
 export const database = Command.make("database").pipe(

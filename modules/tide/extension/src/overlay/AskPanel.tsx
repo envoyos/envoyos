@@ -27,7 +27,10 @@ export function AskPanel({ postId, view, close, signal }: PanelProps) {
   const picker = useRef<HTMLButtonElement>(null)
   const article = articleOf(postId)
   const author = article && authorOf(article)
-  const excerpt = article?.querySelector("[data-testid='tweetText']")?.textContent
+  const excerpt = article &&
+    [...article.querySelectorAll("[data-testid='tweetText'], [dir='auto'][lang]")].find((node) =>
+      node.closest("article, [data-testid='tweet']") === article
+    )?.textContent
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -116,7 +119,9 @@ export function AskPanel({ postId, view, close, signal }: PanelProps) {
 function AccountIcon({ account }: { readonly account: OverlayAccount }) {
   const [failed, setFailed] = useState<string>()
   const image = document.querySelector<HTMLImageElement>(
-    `[data-testid="UserAvatar-Container-${CSS.escape(account.handle)}"] img`
+    `[data-testid="UserAvatar-Container-${CSS.escape(account.handle)}"] img, a[href="/${
+      CSS.escape(account.handle)
+    }" i] img[src^="https://pbs.twimg.com/profile_images/"]`
   )
   const src = image?.currentSrc || image?.src
 

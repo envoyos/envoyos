@@ -1,5 +1,6 @@
 import { afterEach, assert, beforeEach, describe, it, vi } from "@effect/vitest"
 import { mount } from "../../../src/overlay/Mount.tsx"
+import { articleOf, overlayPostId } from "../../../src/overlay/Selectors.ts"
 import { postIdOf } from "../../../src/shared/PostDom.ts"
 import { DEFAULT_SETTINGS } from "../../../src/shared/Settings.ts"
 import home from "../../fixtures/x/home.html?raw"
@@ -63,6 +64,49 @@ describe("tide in X", () => {
     article.remove()
     reply.remove()
     assert.strictEqual(document.body.childElementCount, before)
+  })
+
+  it("finds the focused post and replies from their bookmark rows without tweet test IDs", async () => {
+    history.replaceState(null, "", "/sam/status/42")
+    page.innerHTML = `
+      <main>
+        <div data-testid="cellInnerDiv">
+          <a href="/sam">Sam</a><time>Now</time>
+          <div data-testid="quoteTweet"><article><time>Quote</time></article></div>
+          <div role="group"><button aria-label="6 Bookmarks. Bookmark"></button></div>
+        </div>
+        <div data-testid="cellInnerDiv">
+          <div role="link"><a href="/jo/status/17"><time>Yesterday</time></a></div>
+          <div role="group"><button aria-label="Remove bookmark"></button></div>
+        </div>
+      </main>`
+    stop = mount(DEFAULT_SETTINGS.overlay)
+    await vi.waitFor(() => assert.lengthOf(page.querySelectorAll("span + button"), 2))
+    const focused = page.querySelector("[data-testid=cellInnerDiv]")!
+    const id = overlayPostId(focused)!
+    assert.equal(id, "42")
+    assert.equal(articleOf(id), focused)
+  })
+
+  it("mounts in X's bookmark cluster and ignores the quoted post's permalink", async () => {
+    history.replaceState(null, "", "/home")
+    page.innerHTML = `<article role="none"><article role="none">
+      <a aria-hidden="true" href="/jo/status/77"></a>
+      <article><a href="/jo/status/77">Yesterday</a></article>
+      <div role="group">
+        <a href="/sam/status/42/analytics">Views</a>
+        <div style="display:flex"><div><span style="display:contents" data-engagement-action="bookmark"><button>Save</button></span></div>
+          <span data-engagement-action="share"><button>Share</button></span>
+        </div>
+      </div>
+    </article></article>`
+    const bookmark = page.querySelector("[data-engagement-action=bookmark]")!
+    const post = bookmark.closest("article")!
+    assert.equal(postIdOf(post), "42")
+    assert.equal(postIdOf(page.querySelector("article")!), undefined)
+    stop = mount(DEFAULT_SETTINGS.overlay)
+    await vi.waitFor(() => assert.equal(bookmark.parentElement?.previousElementSibling?.tagName, "SPAN"))
+    assert.lengthOf(page.querySelectorAll("span[title='Ask tide']"), 1)
   })
 
   it("skips the messages drawer and removes Check on private navigation", () => {

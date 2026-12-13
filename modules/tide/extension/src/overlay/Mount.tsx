@@ -4,13 +4,13 @@ import { isPrivatePage, pageKindOf } from "@envoyos/tide-x/Pages"
 import { createElement, type ReactNode } from "react"
 import { ask } from "../shared/Messages.ts"
 import type { View } from "../shared/Overlay.ts"
-import { authorOf, postIdOf } from "../shared/PostDom.ts"
+import { authorOf } from "../shared/PostDom.ts"
 import type { OverlaySettings } from "../shared/Settings.ts"
 import { Actions } from "./Actions.tsx"
 import { AskPanel } from "./AskPanel.tsx"
 import { Check } from "./Check.tsx"
 import { hostAt } from "./Host.ts"
-import { allowed, editorFor, X } from "./Selectors.ts"
+import { allowed, editorFor, overlayPostId, X } from "./Selectors.ts"
 
 const profileHandle = (element: Element) => {
   const hover = element.closest(X.hover)
@@ -128,27 +128,50 @@ export const mount = (settings: OverlaySettings) => {
         intersection.observe(item)
       }
     }
-    if (settings.dots || settings.ask) observe(X.post)
+    if (settings.dots) observe(X.post)
     if (settings.badges) observe(`${X.profile}, ${X.hover}`)
-    for (const element of visible) {
+    // Virtualized rows can have zero-height wrappers. The button belongs to the live action row,
+    // while server lookups stay limited to posts that intersect the viewport.
+    const targets = new Set(visible)
+    if (settings.ask) {
+      for (const control of document.querySelectorAll(`${X.bookmark}, ${X.actions}`)) {
+        const post = control.closest(X.post)
+        if (post && !control.closest("[data-testid='quoteTweet']")) targets.add(post)
+      }
+    }
+    for (const element of targets) {
       if (!allowed(element)) continue
       if (element.matches(X.post)) {
-        const postId = postIdOf(element)
+        const postId = overlayPostId(element)
         const bookmark = [...element.querySelectorAll(X.bookmark)].find((button) =>
           button.closest(X.post) === element && !button.closest("[data-testid='quoteTweet']")
         )
-        const actions = bookmark?.closest("[role='group']") ?? element.querySelector(X.actions)
+        const actions = bookmark?.closest("[role='group']") ??
+          [...element.querySelectorAll(X.actions)].find((group) =>
+            group.closest(X.post) === element && !group.closest("[data-testid='quoteTweet']")
+          )
+        if (!bookmark && !actions) continue
         if (!postId) continue
-        if (settings.dots) postIds.add(postId)
+        if (settings.dots && visible.has(element)) postIds.add(postId)
         const author = authorOf(element)
-        if (settings.badges && author && /^[a-zA-Z0-9_]{1,15}$/.test(author)) handles.add(author.toLowerCase())
+        if (settings.badges && visible.has(element) && author && /^[a-zA-Z0-9_]{1,15}$/.test(author)) {
+          handles.add(author.toLowerCase())
+        }
         if (settings.ask || view) {
           // Keep the drop in the bookmark cluster even when X nests the button inside several wrappers.
           let anchor = bookmark?.closest("button, [role='button']") ?? bookmark ?? actions
-          if (bookmark) {
+          if (
+            bookmark?.matches("[data-engagement-action]") && bookmark.parentElement?.parentElement &&
+            bookmark.parentElement !== actions &&
+            getComputedStyle(bookmark.parentElement.parentElement).display === "flex"
+          ) {
+            anchor = bookmark.parentElement
+          } else if (bookmark) {
             while (
               anchor?.parentElement && anchor.parentElement !== actions &&
-              anchor.parentElement !== element && getComputedStyle(anchor.parentElement).flexDirection === "column"
+              anchor.parentElement !== element &&
+              (getComputedStyle(anchor.parentElement).flexDirection === "column" ||
+                getComputedStyle(anchor.parentElement).overflowX === "hidden")
             ) {
               anchor = anchor.parentElement
             }
@@ -156,6 +179,12 @@ export const mount = (settings: OverlaySettings) => {
           if (!anchor || !allowed(anchor)) continue
           active.add(anchor)
           render(anchor, createElement(Actions, { postId, view, settings, onOpen: open }), !!bookmark)
+          const host = hosts.get(anchor)?.host
+          if (host) {
+            host.title = settings.ask ? "Ask tide" : ""
+            host.style.position = "relative"
+            host.style.zIndex = "1"
+          }
         }
       } else {
         if (element.matches(X.hover) && element.querySelector(X.profile)) continue
@@ -244,7 +273,7 @@ export const mount = (settings: OverlaySettings) => {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["href", "data-testid"]
+    attributeFilter: ["href", "data-testid", "data-engagement-action", "aria-label", "role"]
   })
   window.addEventListener("resize", dock)
   let path = location.pathname

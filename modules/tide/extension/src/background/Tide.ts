@@ -5,6 +5,7 @@ import { ContractVersion, contractVersionHeader } from "@envoyos/tide-domain/Con
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as Layer from "effect/Layer"
@@ -36,7 +37,12 @@ export class Tide extends Context.Service<Tide, {
   static readonly layer = Layer.effect(
     Tide,
     Effect.gen(function*() {
-      const http = yield* HttpClient.HttpClient
+      // Chromium can send site cookies to hosts granted to an extension, even with same-origin credentials.
+      const http = HttpClient.transformResponse(
+        yield* HttpClient.HttpClient,
+        (response) => Effect.provideService(response, FetchHttpClient.RequestInit, { credentials: "omit" })
+      )
+
       return Tide.of({
         client: (connection) =>
           makeClient(connection.serverUrl, connection.token).pipe(Effect.provideService(HttpClient.HttpClient, http)),

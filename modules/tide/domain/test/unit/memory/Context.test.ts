@@ -9,7 +9,7 @@ describe("contextOf", () => {
 
     assert.strictEqual(
       document.text,
-      `# Context for @envoy1084
+      `# Context for @sample123
 
 Today is 2026-12-11.
 
@@ -17,7 +17,7 @@ Today is 2026-12-11.
 
 - I work at Namespace.
 
-## Brief for @envoy1084
+## Brief for @sample123
 
 - Focus: Grow to 10k with Effect content
 - Voice: Plain, technical, no hype
@@ -92,7 +92,7 @@ Wrote 3 replies and a post.`
     assert.isTrue(
       document.text.endsWith(
         `- Lesson 26: keep hooks short and concrete, ask one question. (seen 1, evidence 0)\n` +
-          `- … 13 more: tide_memory_list { scope: "account", account: "@envoy1084" }`
+          `- … 13 more: tide_memory_list { scope: "account", account: "@sample123" }`
       )
     )
   })

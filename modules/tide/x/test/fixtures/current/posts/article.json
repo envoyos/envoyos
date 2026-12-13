@@ -90,18 +90,18 @@
   "core": {
     "user_results": {
       "id": "VXNlclJlc3VsdHM6MTI1NzQzNTYyMTc3MTE0MTEyMA==",
-      "rest_id": "1257435621771141120",
+      "rest_id": "1000000000000000001",
       "result": {
         "__typename": "User",
         "avatar": {
-          "image_url": "https://pbs.twimg.com/profile_images/1993046174329454604/bK5VFuXs_normal.jpg"
+          "image_url": "https://pbs.twimg.com/profile_images/1000000000000000002/Sample01_normal.jpg"
         },
         "core": {
-          "name": "Vedant | envoy1084 💙",
-          "screen_name": "envoy1084"
+          "name": "Morgan Lee",
+          "screen_name": "sample123"
         },
         "follow_request_sent": false,
-        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw",
+        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx",
         "identity_profile_labels_highlighted_label": {},
         "is_followed_by": false,
         "is_following": false,
@@ -121,7 +121,7 @@
           "rest_id": "1557874929663483904"
         },
         "profile_bio": {
-          "description": "developer @namespace_eth | building @namera_ai @effectkit @bluechip_hq | 🛠️ Indie Maker",
+          "description": "Building open source tools",
           "entities": {
             "description": {
               "user_mentions": [
@@ -175,7 +175,7 @@
           "following": false,
           "muting": false
         },
-        "rest_id": "1257435621771141120",
+        "rest_id": "1000000000000000001",
         "super_follow_eligible": false,
         "super_followed_by": false,
         "super_following": false,

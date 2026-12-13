@@ -14,7 +14,7 @@ describe("isPrivatePage", () => {
       ["/i/money/send", true],
       ["/home", false],
       ["/accountant", false],
-      ["/envoy1084", false]
+      ["/sample123", false]
     ] as const
   )("%s: %s", (path, expected) => {
     assert.strictEqual(isPrivatePage(path), expected)
@@ -29,14 +29,14 @@ describe("pageKindOf", () => {
       ["/explore/tabs/news", "explore"],
       ["/search", "search"],
       ["/notifications/mentions", "notifications"],
-      ["/envoy1084/status/1", "post"],
+      ["/sample123/status/1", "post"],
       ["/i/bookmarks", "bookmarks"],
       ["/i/history/likes", "likes"],
       ["/i/account_analytics/content", "analytics"],
       ["/i/jf/creators/studio", "creatorStudio"],
       ["/compose/articles", "articles"],
-      ["/envoy1084", "profile"],
-      ["/envoy1084/with_replies", "profile"],
+      ["/sample123", "profile"],
+      ["/sample123/with_replies", "profile"],
       ["/messages/1-2", null],
       ["/settings/account", null],
       ["/i/keyboard_shortcuts", null],

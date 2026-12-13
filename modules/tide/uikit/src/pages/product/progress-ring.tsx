@@ -75,7 +75,7 @@ export default function ProgressRingPage() {
       <Note>
         Each ring fills to its target and stays full past it; the counts say how far over. Without a cadence the rings
         stay empty and say so (Home leaves such an account out). The account's picture sits in the middle, so several
-        accounts read apart. Screen readers hear the whole line: "@envoy_builds: 2 of 3 posts, 9 of 15 replies, 0 of 1
+        accounts read apart. Screen readers hear the whole line: "@morgan_demo: 2 of 3 posts, 9 of 15 replies, 0 of 1
         thread this week".
       </Note>
     </Section>

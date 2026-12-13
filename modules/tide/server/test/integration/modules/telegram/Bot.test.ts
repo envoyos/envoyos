@@ -122,7 +122,7 @@ layer(Layer.mergeAll(BotInteractionsLive, ChatHandlerLive).pipe(Layer.provideMer
 
         assert.strictEqual(
           reply._tag === "Respond" ? reply.markdown : null,
-          "**Home**\n\n**@envoy1084**: 1 suggestion open, 0 waiting, 0 reply windows open."
+          "**Home**\n\n**@sample123**: 1 suggestion open, 0 waiting, 0 reply windows open."
         )
       }))
   })
@@ -135,7 +135,7 @@ layer(Layer.mergeAll(BotInteractionsLive, ChatHandlerLive).pipe(Layer.provideMer
     const text = result._tag === "Respond" ? result.markdown : ""
     assert.include(text, "**Inbox**")
     assert.include(text, "**Tide**")
-    assert.include(text, "@envoy1084")
+    assert.include(text, "@sample123")
     assert.deepStrictEqual(
       yield* chat.interact(yield* chat.command(thread, "brief", { userId: "99" })),
       botSays(NOT_LINKED)
@@ -391,7 +391,7 @@ layer(Layer.mergeAll(BotInteractionsLive, ChatHandlerLive).pipe(Layer.provideMer
         )
         assert.strictEqual(
           edited!.text,
-          "**Time to post on @envoy1084** (00:01), a post.\n\n> Typed errors\n\n" +
+          "**Time to post on @sample123** (00:01), a post.\n\n> Typed errors\n\n" +
             "_Marked as posted. tide links it to your post when the extension sees it._"
         )
         assert.isTrue(
@@ -416,7 +416,7 @@ layer(Layer.mergeAll(BotInteractionsLive, ChatHandlerLive).pipe(Layer.provideMer
 
         assert.strictEqual(
           edited!.text,
-          "**Time to post on @envoy1084** (00:01), a post.\n\n> Typed errors\n\n_Moved to 01:00. I'll remind you then._"
+          "**Time to post on @sample123** (00:01), a post.\n\n> Typed errors\n\n_Moved to 01:00. I'll remind you then._"
         )
         assert.deepStrictEqual(all.map((moved) => [moved.status, moved.at.epochMilliseconds]), [
           ["sent", MINUTE],

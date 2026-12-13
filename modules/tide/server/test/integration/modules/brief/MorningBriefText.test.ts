@@ -18,7 +18,7 @@ const DUE = "90 minutes"
 const kolkata = Effect.gen(function*() {
   const { user } = yield* ownerFixture
   yield* (yield* UserSettings).update(user.id, { timeZone: "Asia/Kolkata" })
-  const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+  const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
   return { user, account }
 })
 
@@ -31,7 +31,7 @@ layer(TestFeatures)("MorningBriefText", (it) => {
         yield* (yield* RecordedModel).answer({
           job: "morningBrief",
           subject: `${user.id}:1970-01-01`,
-          value: { text: "@envoy1084 had a quiet night." }
+          value: { text: "@sample123 had a quiet night." }
         })
 
         yield* TestClock.adjust("89 minutes")
@@ -48,7 +48,7 @@ layer(TestFeatures)("MorningBriefText", (it) => {
         const text = yield* MorningBriefText
         const recorded = yield* RecordedModel
         const subject = `${user.id}:1970-01-01`
-        yield* recorded.answer({ job: "morningBrief", subject, value: { text: "@envoy1084 had a quiet night." } })
+        yield* recorded.answer({ job: "morningBrief", subject, value: { text: "@sample123 had a quiet night." } })
         yield* TestClock.adjust(DUE)
         yield* text.write(user.id)
         yield* recorded.answer({ job: "morningBrief", subject, value: { text: "Another brief." } })
@@ -58,7 +58,7 @@ layer(TestFeatures)("MorningBriefText", (it) => {
         const facts = yield* (yield* MorningBrief).facts(user.id, account.id)
         const asked = yield* recorded.jobPrompts("morningBrief", subject)
 
-        assert.deepStrictEqual([again, asked.length, facts.text], [false, 1, "@envoy1084 had a quiet night."])
+        assert.deepStrictEqual([again, asked.length, facts.text], [false, 1, "@sample123 had a quiet night."])
       }))
   })
 })

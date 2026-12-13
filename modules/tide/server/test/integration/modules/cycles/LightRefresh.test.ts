@@ -43,7 +43,7 @@ layer(TestFeatures)("LightRefresh", (it) => {
     it.effect("writes mention replies as a fallback cycle", () =>
       Effect.gen(function*() {
         const user = yield* withFallback
-        const account = yield* mentioned(user.id, "envoy1084", "11", "901")
+        const account = yield* mentioned(user.id, "sample123", "11", "901")
         yield* (yield* RecordedModel).answer({
           job: "lightRefresh",
           subject: account.id,
@@ -61,7 +61,7 @@ layer(TestFeatures)("LightRefresh", (it) => {
             "fallback",
             "server",
             "finished",
-            "A light refresh while the agent's cycle was missed.\n1 mention reply for @envoy1084."
+            "A light refresh while the agent's cycle was missed.\n1 mention reply for @sample123."
           ]
         )
         assert.deepStrictEqual(
@@ -83,7 +83,7 @@ layer(TestFeatures)("LightRefresh", (it) => {
     it.effect("stops at $0.50 a run", () =>
       Effect.gen(function*() {
         const user = yield* withFallback
-        const first = yield* mentioned(user.id, "envoy1084", "11", "902")
+        const first = yield* mentioned(user.id, "sample123", "11", "902")
         const second = yield* mentioned(user.id, "tide_dev", "12", "903")
         const recorded = yield* RecordedModel
         // 250,000 tokens in on Sonnet: $0.50 for whichever account goes first.
@@ -112,7 +112,7 @@ layer(TestFeatures)("LightRefresh", (it) => {
     it.effect("does nothing with the fallback off", () =>
       Effect.gen(function*() {
         const { user } = yield* ownerFixture
-        yield* mentioned(user.id, "envoy1084", "11", "904")
+        yield* mentioned(user.id, "sample123", "11", "904")
 
         const written = yield* (yield* LightRefresh).run(user.id)
         const cycles = yield* (yield* Cycles).list(user.id, 1)

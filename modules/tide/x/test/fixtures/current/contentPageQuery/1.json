@@ -31,15 +31,15 @@
             "__typename": "User",
             "affiliates_highlighted_label": {},
             "avatar": {
-              "image_url": "https://pbs.twimg.com/profile_images/1993046174329454604/bK5VFuXs_normal.jpg"
+              "image_url": "https://pbs.twimg.com/profile_images/1000000000000000002/Sample01_normal.jpg"
             },
             "core": {
-              "name": "Vedant | envoy1084 💙",
-              "screen_name": "envoy1084"
+              "name": "Morgan Lee",
+              "screen_name": "sample123"
             },
-            "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw",
+            "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx",
             "is_blue_verified": true,
-            "rest_id": "1257435621771141120",
+            "rest_id": "1000000000000000001",
             "tweets_results": [
               {
                 "id": "VHdlZXRSZXN1bHRzOjIxMzEwNzE5NjM3NDk4Njc3NTA=",
@@ -52,9 +52,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -142,9 +142,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -239,9 +239,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -340,9 +340,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -442,9 +442,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -544,9 +544,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -654,9 +654,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -767,9 +767,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -877,9 +877,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -969,9 +969,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -1091,9 +1091,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -1191,9 +1191,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -1293,9 +1293,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -1403,9 +1403,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -1513,9 +1513,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -1622,9 +1622,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -1721,9 +1721,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -1818,9 +1818,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -1918,9 +1918,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -2033,9 +2033,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -2136,9 +2136,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -2226,9 +2226,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -2344,9 +2344,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -2444,9 +2444,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -2535,9 +2535,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -2625,9 +2625,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -2727,9 +2727,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -2826,9 +2826,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -2913,8 +2913,8 @@
                   "rest_id": "2128335415396708519",
                   "url_entities": [
                     {
-                      "display_url": "git-wrapped.com/profiles/envoy…",
-                      "expanded_url": "https://git-wrapped.com/profiles/envoy1084",
+                      "display_url": "git-wrapped.com/profiles/sampl…",
+                      "expanded_url": "https://git-wrapped.com/profiles/sample123",
                       "indices": [
                         24,
                         47
@@ -2935,9 +2935,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -3036,9 +3036,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },
@@ -3137,9 +3137,9 @@
                       "result": {
                         "__typename": "User",
                         "core": {
-                          "screen_name": "envoy1084"
+                          "screen_name": "sample123"
                         },
-                        "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                        "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                       }
                     }
                   },

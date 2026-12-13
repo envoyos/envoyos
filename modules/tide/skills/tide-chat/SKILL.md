@@ -1,6 +1,6 @@
 ---
 name: tide-chat
-description: "Work with the owner on their X accounts in conversation: draft something they ask for, remember what they tell you, answer questions from tide's data. Use when the owner talks to you about tide outside a scheduled cycle. Requires an workspace MCP client with Tide write access and resources enabled."
+description: "Work with the owner on their X accounts in conversation: draft something they ask for, remember what they tell you, answer questions from tide's data. Use when the owner talks to you about tide outside a scheduled cycle. Requires a workspace MCP client with Tide write access and resources enabled."
 ---
 
 # Talking with the owner through tide

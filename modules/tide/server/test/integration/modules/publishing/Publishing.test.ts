@@ -15,14 +15,14 @@ import { ownerFixture } from "../../../fixtures/Users.ts"
 import { ingest, savePosts } from "../../../utils/TestCaptures.ts"
 import { TestFeatures } from "../../../utils/TestFeatures.ts"
 
-// The `CreateTweet` fixture: @envoy1084 replying "doing this now" to a post.
-const ME = { id: "1257435621771141120", handle: "envoy1084" }
+// The `CreateTweet` fixture: @sample123 replying "doing this now" to a post.
+const ME = { id: "1000000000000000001", handle: "sample123" }
 const REPLY = readOf([responseRecord("CreateTweet")]).posts[0]!.post
 const TARGET = "2130361566247735634" as XPostId
 const OWNER = { kind: "owner" } as const
 const SAVE = { dryRun: false }
 
-// One of @envoy1084's own posts, `hours` after the test clock's start.
+// One of @sample123's own posts, `hours` after the test clock's start.
 const ownPost = (id: string, text: string, hours: number) =>
   plainPost({
     id: id as XPostId,

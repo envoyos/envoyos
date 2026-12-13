@@ -39,12 +39,12 @@ layer(TestFeatures)("TelegramLinks", (it) => {
         const result = yield* links.redeem(new URL(code.url).searchParams.get("start")!, {
           chatId: thread.id,
           telegramUserId: "42",
-          name: "Vedant"
+          name: "Morgan"
         })
         const view = yield* links.view(user.id)
 
         assert.strictEqual(result, "linked")
-        assert.deepStrictEqual([view?.name, view?.linkedAt.epochMilliseconds], ["Vedant", now.epochMilliseconds])
+        assert.deepStrictEqual([view?.name, view?.linkedAt.epochMilliseconds], ["Morgan", now.epochMilliseconds])
       }))
 
     it.effect("a user with no link: the view is null", () =>

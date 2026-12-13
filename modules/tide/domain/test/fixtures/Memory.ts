@@ -34,10 +34,10 @@ export const ownerFact = (fields: Partial<MemoryEntry> = {}): MemoryEntry =>
     ...fields
   })
 
-/** The context's world for @envoy1084 on 11 December 2026, with every section filled. */
+/** The context's world for @sample123 on 11 December 2026, with every section filled. */
 export const fullWorld: ContextWorld = {
   day: "2026-12-11",
-  account: { id: ACCOUNT, handle: "envoy1084" },
+  account: { id: ACCOUNT, handle: "sample123" },
   you: [ownerFact()],
   brief: [
     { field: "focus", text: "Grow to 10k with Effect content" },

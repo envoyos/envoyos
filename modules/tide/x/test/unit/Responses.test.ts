@@ -105,7 +105,7 @@ describe("parseResponse", () => {
     assert.deepStrictEqual(
       [first?.post.authorId, first?.post.counts, first?.unknownCounts, first?.state],
       [
-        "1257435621771141120",
+        "1000000000000000001",
         { views: 148, likes: 7, replies: 0, reposts: 1, quotes: 0, bookmarks: 0 },
         ["quotes"],
         null

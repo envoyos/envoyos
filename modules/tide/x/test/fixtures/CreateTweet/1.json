@@ -30,19 +30,19 @@
                   },
                   "affiliates_highlighted_label": {},
                   "avatar": {
-                    "image_url": "https://pbs.twimg.com/profile_images/1993046174329454604/bK5VFuXs_normal.jpg"
+                    "image_url": "https://pbs.twimg.com/profile_images/1000000000000000002/Sample01_normal.jpg"
                   },
                   "banner": {
-                    "image_url": "https://pbs.twimg.com/profile_banners/1257435621771141120/1788018245"
+                    "image_url": "https://pbs.twimg.com/profile_banners/1000000000000000001/1788018245"
                   },
                   "core": {
                     "created_at": "Mon May 04 22:23:25 +0000 2020",
-                    "name": "Vedant | envoy1084 💙",
-                    "screen_name": "envoy1084"
+                    "name": "Morgan Lee",
+                    "screen_name": "sample123"
                   },
                   "follow_request_sent": false,
                   "has_graduated_access": true,
-                  "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw",
+                  "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx",
                   "is_blue_verified": true,
                   "location": {
                     "location": "India"
@@ -72,19 +72,19 @@
                     "rest_id": "1557874929663483904"
                   },
                   "profile_bio": {
-                    "description": "developer @namespace_eth | building @namera_ai @effectkit @bluechip_hq | 🛠️ Indie Maker",
+                    "description": "Building open source tools",
                     "entities": {
                       "description": {},
                       "url": {
                         "urls": [
                           {
-                            "display_url": "envoy1084.xyz",
-                            "expanded_url": "https://envoy1084.xyz",
+                            "display_url": "example.org",
+                            "expanded_url": "https://example.org",
                             "indices": [
                               0,
                               23
                             ],
-                            "url": "https://t.co/mvp1Y3izyW"
+                            "url": "https://t.co/Example123"
                           }
                         ]
                       }
@@ -109,7 +109,7 @@
                     "live_following": false,
                     "muting": false
                   },
-                  "rest_id": "1257435621771141120",
+                  "rest_id": "1000000000000000001",
                   "super_follow_eligible": false,
                   "super_followed_by": false,
                   "super_following": false,
@@ -127,7 +127,7 @@
                     }
                   },
                   "website": {
-                    "url": "https://t.co/mvp1Y3izyW"
+                    "url": "https://t.co/Example123"
                   }
                 }
               }
@@ -181,7 +181,7 @@
               "reply_count": 0,
               "retweet_count": 0,
               "retweeted": false,
-              "user_id_str": "1257435621771141120"
+              "user_id_str": "1000000000000000001"
             },
             "rest_id": "2130565057625067812",
             "unmention_data": {},

@@ -20,7 +20,7 @@ layer(TestFeatures)("MorningBrief", (it) => {
     it.effect("leaves out sections with nothing to say", () =>
       Effect.gen(function*() {
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
 
         const facts = yield* (yield* MorningBrief).facts(user.id, account.id, DAY)
 
@@ -34,7 +34,7 @@ layer(TestFeatures)("MorningBrief", (it) => {
       Effect.gen(function*() {
         const suggestions = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const post = (text: string) => ({ account: account.id, kind: "post", draft: { kind: "post", text } }) as const
         yield* suggestions.create(user.id, OWNER, post("Typed errors"), SAVE)
         const kept = yield* suggestions.create(user.id, OWNER, post("Layers in tests"), SAVE)
@@ -53,7 +53,7 @@ layer(TestFeatures)("MorningBrief", (it) => {
       Effect.gen(function*() {
         const cycles = yield* Cycles
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const started = yield* cycles.start(user.id, { deviceId: LAPTOP, client: "T3 Code 1.0" }, "manual")
         const finished = yield* cycles.finish(user.id, LAPTOP, started.cycle.id, "Two replies drafted.")
 

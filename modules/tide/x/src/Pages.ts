@@ -78,7 +78,7 @@ const RESERVED = new Set([
  * import { assert } from "@effect/vitest"
  * import { pageKindOf } from "@envoyos/tide-x/Pages"
  *
- * assert.strictEqual(pageKindOf("/envoy1084/media"), "profile")
+ * assert.strictEqual(pageKindOf("/sample123/media"), "profile")
  * assert.strictEqual(pageKindOf("/home"), "home")
  * assert.strictEqual(pageKindOf("/settings/account"), null)
  * ```

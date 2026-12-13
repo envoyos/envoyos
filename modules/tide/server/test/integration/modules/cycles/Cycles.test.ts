@@ -59,7 +59,7 @@ layer(TestFeatures)("Cycles", (it) => {
       Effect.gen(function*() {
         const cycles = yield* Cycles
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const started = yield* cycles.start(user.id, BY, "manual")
         const inCycle = { kind: "cycle", deviceId: LAPTOP, cycleId: started.cycle.id } as const
         const outside = { kind: "cycle", deviceId: LAPTOP } as const

@@ -12,7 +12,7 @@ import { authorWords } from "./memory-words.ts"
 export interface ProposalRowProps {
   /** An entry with status "proposed", or an active one an agent proposes to retire. */
   readonly entry: MemoryEntry
-  /** What the entry is about: "@envoy1084", "@cap", "Post", "You". */
+  /** What the entry is about: "@sample123", "@cap", "Post", "You". */
   readonly scopeLabel?: string
   readonly onAccept: () => unknown
   /** Accepts the entry with the owner's text. */

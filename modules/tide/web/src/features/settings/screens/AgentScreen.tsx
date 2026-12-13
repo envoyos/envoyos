@@ -20,7 +20,7 @@ import { CycleSchedule } from "../components/CycleSchedule.tsx"
 import { Loaded } from "../components/Loaded.tsx"
 
 const KEY = <KeyRoundIcon />
-const SKILLS = "npx skills add envoy1084/tide"
+const SKILLS = "npx skills add ./modules/tide"
 
 const SAMPLE_CONFIG = new McpConfig({
   url: "https://mcp.example.com/mcp",
@@ -55,7 +55,7 @@ const timesWords = (times: ReadonlyArray<string>): string => {
 
 /**
  * The agent: its recent cycles with what each did, when cycles run and what happens when one is missed, and how to
- * connect it from T3 Code (the MCP config, the skills, the two automations and an workspace MCP token).
+ * connect it from T3 Code (the MCP config, the skills, the two automations and a workspace MCP token).
  */
 export function AgentScreen() {
   const settings = useAtomValue(settingsAtom)
@@ -86,7 +86,7 @@ export function AgentScreen() {
         <AgentToken />
         <Loaded atom={mcpConfigAtom} sample={SAMPLE_CONFIG} what="the agent's config">{renderConfig}</Loaded>
         <div className="grid gap-2 py-3.5">
-          <span className="text-[14px] leading-5 font-medium text-fg">Install skills</span>
+          <span className="text-[14px] leading-5 font-medium text-fg">Install skills from the repository root</span>
           <CopyField value={SKILLS} label="the skills command" />
         </div>
         <SettingsRow

@@ -98,9 +98,9 @@ export type AccountRole = typeof AccountRole.Type
  * import { AccountInput } from "@envoyos/tide-domain/accounts/Account"
  *
  * const is = Schema.is(AccountInput)
- * const input = { handle: "envoy1084", colour: "#3b82f6", role: "main" }
+ * const input = { handle: "sample123", colour: "#3b82f6", role: "main" }
  * assert.isTrue(is(input))
- * assert.isFalse(is({ ...input, handle: "@envoy1084" }))
+ * assert.isFalse(is({ ...input, handle: "@sample123" }))
  * ```
  *
  * @stability unstable

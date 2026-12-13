@@ -16,7 +16,7 @@ import { fieldWords, kindWords, sourceWords } from "./memory-words.ts"
 /** The most an entry's text holds: what the server keeps. */
 const TEXT_LIMIT = 500
 
-/** The kind as a quiet label, with what the entry is about ("@envoy1084", "Post") beside it. */
+/** The kind as a quiet label, with what the entry is about ("@sample123", "Post") beside it. */
 export function EntryLabel({ entry, scopeLabel }: { readonly entry: MemoryEntry; readonly scopeLabel?: string }) {
   return (
     <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-[12px] leading-4 font-medium text-fg-subtle">

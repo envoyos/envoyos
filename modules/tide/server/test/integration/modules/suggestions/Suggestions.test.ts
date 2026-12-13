@@ -32,7 +32,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const now = yield* DateTime.now
         yield* savePosts(user.id, [
           plainPost({
@@ -73,7 +73,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const one = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const one = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const two = yield* (yield* Accounts).create(user.id, accountInput("namera_ai"))
         const open = yield* lifecycle.create(user.id, CYCLE, {
           account: two.id,
@@ -113,7 +113,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const one = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const one = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const two = yield* (yield* Accounts).create(user.id, accountInput("namera_ai"))
         yield* savePosts(user.id, [plainPost({ id: TARGET, createdAt: yield* DateTime.now })])
         const reply = (account: typeof one.id): SuggestionInput => ({
@@ -134,7 +134,7 @@ layer(TestFeatures)("Suggestions", (it) => {
     it.effect("a reply to a post never captured: NotFound post", () =>
       Effect.gen(function*() {
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
 
         const error = yield* (yield* Suggestions).create(user.id, CYCLE, {
           account: account.id,
@@ -149,7 +149,7 @@ layer(TestFeatures)("Suggestions", (it) => {
     it.effect("a reply to a post made 30 hours ago, with no expiresAt: InvalidRequest expiresAt", () =>
       Effect.gen(function*() {
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* savePosts(user.id, [
           plainPost({ id: TARGET, createdAt: DateTime.subtractDuration(yield* DateTime.now, Duration.hours(30)) })
         ])
@@ -168,7 +168,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const owner = yield* ownerFixture
         const other = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(owner.user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(owner.user.id, accountInput("sample123"))
 
         const error = yield* (yield* Suggestions).create(other.user.id, ME, {
           account: account.id,
@@ -185,7 +185,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const { suggestion } = yield* lifecycle.create(user.id, CYCLE, {
           account: account.id,
           kind: "post",
@@ -220,7 +220,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const { suggestion } = yield* lifecycle.create(user.id, CYCLE, {
           account: account.id,
           kind: "post",
@@ -237,7 +237,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const { suggestion } = yield* lifecycle.create(user.id, CYCLE, {
           account: account.id,
           kind: "post",
@@ -268,7 +268,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const { suggestion } = yield* lifecycle.create(user.id, CYCLE, {
           account: account.id,
           kind: "post",
@@ -287,7 +287,7 @@ layer(TestFeatures)("Suggestions", (it) => {
         const lifecycle = yield* Suggestions
         const db = yield* Database
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const { suggestion } = yield* lifecycle.create(user.id, ME, {
           account: account.id,
           kind: "post",
@@ -319,7 +319,7 @@ layer(TestFeatures)("Suggestions", (it) => {
         const lifecycle = yield* Suggestions
         const db = yield* Database
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const { suggestion } = yield* lifecycle.create(user.id, ME, {
           account: account.id,
           kind: "post",
@@ -344,7 +344,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         // The test clock starts at midnight UTC, inside the default quiet hours.
         yield* (yield* UserSettings).update(user.id, { quietHours: null })
         const at = DateTime.addDuration(yield* DateTime.now, Duration.days(1))
@@ -374,7 +374,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const post = { account: account.id, kind: "post", draft: { kind: "post", text: "A post" } } as const
         const soon = yield* lifecycle.create(user.id, CYCLE, post, SAVE)
         const late = yield* lifecycle.create(user.id, CYCLE, post, SAVE)
@@ -394,7 +394,7 @@ layer(TestFeatures)("Suggestions", (it) => {
         const lifecycle = yield* Suggestions
         const owner = yield* ownerFixture
         const other = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(owner.user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(owner.user.id, accountInput("sample123"))
         const { suggestion } = yield* lifecycle.create(owner.user.id, ME, {
           account: account.id,
           kind: "post",
@@ -418,7 +418,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const post = { account: account.id, kind: "post", draft: { kind: "post", text: "A post" } } as const
         const first = yield* lifecycle.create(user.id, ME, post, SAVE)
         yield* TestClock.adjust(Duration.seconds(1))
@@ -439,7 +439,7 @@ layer(TestFeatures)("Suggestions", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const post = { account: account.id, kind: "post", draft: { kind: "post", text: "A post" } } as const
         const first = yield* lifecycle.create(user.id, ME, post, SAVE)
         yield* TestClock.adjust(Duration.seconds(1))
@@ -462,7 +462,7 @@ layer(TestFeatures)("Suggestions", (it) => {
         yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("1969-01-01T00:00:00Z")))
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const post = {
           account: account.id,
           kind: "post",

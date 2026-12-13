@@ -21,7 +21,7 @@ const account = (id: string, handle: string, colour: string, verified: boolean) 
     archivedAt: null
   })
 
-const PERSONAL = account("1", "envoy_builds", "#2f6fed", true)
+const PERSONAL = account("1", "morgan_demo", "#2f6fed", true)
 const PRODUCT = account("2", "namera_app", "#7c3aed", true)
 const COMMUNITY = account("3", "bluechip_club", "#0b7a52", false)
 
@@ -32,7 +32,7 @@ export const AVATARS: Readonly<Record<string, string | null>> = {
 }
 
 const NAMES: Readonly<Record<string, string>> = {
-  [PERSONAL.id]: "Envoy",
+  [PERSONAL.id]: "Morgan",
   [PRODUCT.id]: "Namera"
 }
 

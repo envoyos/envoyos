@@ -15,7 +15,7 @@ const ACCOUNT = new Account({
   id: AccountId.make("account_01jf8zq3m27ab8c4d5e6f7g8h1"),
   userId: UserId.make("user_01jf8zq3m27ab8c4d5e6f7g8h1"),
   xUserId: null,
-  handle: "envoy1084",
+  handle: "sample123",
   colour: "#6461e8",
   role: "main",
   verifiedAt: null,
@@ -38,9 +38,9 @@ describe("changesOf", () => {
 
 describe("handleOf", () => {
   it.each([
-    ["with an @", "@envoy1084", "envoy1084"],
-    ["with spaces", "  envoy1084 ", "envoy1084"],
-    ["as it is", "envoy1084", "envoy1084"]
+    ["with an @", "@sample123", "sample123"],
+    ["with spaces", "  sample123 ", "sample123"],
+    ["as it is", "sample123", "sample123"]
   ])("%s", (_, typed, expected) => {
     assert.strictEqual(handleOf(typed), expected)
   })

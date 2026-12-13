@@ -18,7 +18,7 @@ layer(TestFeatures)("Planning", (it) => {
       Effect.gen(function*() {
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         // The test clock starts at midnight UTC, inside the default quiet hours.
         yield* (yield* UserSettings).update(user.id, { quietHours: null })
         const now = yield* DateTime.now

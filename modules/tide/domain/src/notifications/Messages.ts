@@ -178,7 +178,7 @@ export const reminderOutcome = (
  * import { windowPingMessage } from "@envoyos/tide-domain/notifications/Messages"
  *
  * const message = windowPingMessage({
- *   account: "envoy1084",
+ *   account: "sample123",
  *   author: "cap",
  *   text: "Shipping typed errors today.\nMore soon.",
  *   angle: "Ask what broke first",
@@ -186,7 +186,7 @@ export const reminderOutcome = (
  * })
  * assert.strictEqual(
  *   message,
- *   "**@cap posted, worth a reply from @envoy1084**\n\n> Shipping typed errors today.\n\nAngle: Ask what broke first\n\nCloses in 1 h 40 min."
+ *   "**@cap posted, worth a reply from @sample123**\n\n> Shipping typed errors today.\n\nAngle: Ask what broke first\n\nCloses in 1 h 40 min."
  * )
  * ```
  *

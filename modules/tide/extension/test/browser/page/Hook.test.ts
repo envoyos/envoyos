@@ -96,7 +96,7 @@ describe("installHook", () => {
   })
 
   it("a link copied by X's \"Copy link\": the post it links to", async () => {
-    await navigator.clipboard.writeText("https://x.com/envoy1084/status/2130205132935885028?s=20").catch(() =>
+    await navigator.clipboard.writeText("https://x.com/sample123/status/2130205132935885028?s=20").catch(() =>
       undefined
     )
 
@@ -104,7 +104,7 @@ describe("installHook", () => {
 
     assert.deepStrictEqual(
       [record.action, record.post, record.target],
-      ["clipboard", { id: "2130205132935885028" }, { href: "https://x.com/envoy1084/status/2130205132935885028?s=20" }]
+      ["clipboard", { id: "2130205132935885028" }, { href: "https://x.com/sample123/status/2130205132935885028?s=20" }]
     )
   })
 

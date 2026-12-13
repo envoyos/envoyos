@@ -136,8 +136,8 @@ describe("parseUser", () => {
 describe("parseUser, a slim copy", () => {
   it("a profile with only its handle and avatar (an analytics page's account): what it lacks is named unknown", () => {
     const parsed = parseUser({
-      rest_id: "1257435621771141120",
-      core: { screen_name: "envoy1084", name: "Vedant" },
+      rest_id: "1000000000000000001",
+      core: { screen_name: "sample123", name: "Morgan" },
       avatar: { image_url: "https://pbs.twimg.com/profile_images/1/a.jpg" }
     } as unknown as RawUser)
 

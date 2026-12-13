@@ -11,7 +11,7 @@ import { EntryData, EntryField, EntryLabel, EntryMeta } from "./entry-parts.tsx"
 
 export interface MemoryRowProps {
   readonly entry: MemoryEntry
-  /** What the entry is about: "@envoy1084", "@cap", "Post", "You". */
+  /** What the entry is about: "@sample123", "@cap", "Post", "You". */
   readonly scopeLabel?: string
   /** Saves the owner's new text. Without it, the entry can't be edited. */
   readonly onEdit?: (text: string, data?: MemoryData) => unknown

@@ -22,7 +22,7 @@ layer(TestFeatures)("PersonSummaries", (it) => {
   // @someone in the owner's close circle, their profile captured.
   const circled = Effect.gen(function*() {
     const { user } = yield* ownerFixture
-    yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+    yield* (yield* Accounts).create(user.id, accountInput("sample123"))
     yield* (yield* Memory).write(user.id, { kind: "owner" }, circleEntry(PERSON, "close"))
     yield* (yield* People).save(yield* Database, user.id, [{ user: fullPerson(), seenAt: yield* DateTime.now }])
     return user

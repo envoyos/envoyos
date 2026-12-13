@@ -8,7 +8,7 @@ import { ownerFixture } from "../../../fixtures/Users.ts"
 import { ingest } from "../../../utils/TestCaptures.ts"
 import { TestFeatures } from "../../../utils/TestFeatures.ts"
 
-const ME = { id: "1257435621771141120", handle: "envoy1084" }
+const ME = { id: "1000000000000000001", handle: "sample123" }
 const now = Date.now()
 const day = 86_400_000
 
@@ -30,8 +30,8 @@ layer(TestFeatures, { excludeTestServices: true })("AccountOverviews", (it) => {
         const [overview] = yield* (yield* AccountOverviews).list(user.id)
 
         assert.deepStrictEqual(overview?.profile, {
-          name: "Vedant | envoy1084 💙",
-          avatarUrl: "https://pbs.twimg.com/profile_images/1993046174329454604/bK5VFuXs_normal.jpg",
+          name: "Morgan Lee",
+          avatarUrl: "https://pbs.twimg.com/profile_images/1000000000000000002/Sample01_normal.jpg",
           verified: true
         })
       }))

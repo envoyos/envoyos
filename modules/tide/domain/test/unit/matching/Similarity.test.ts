@@ -10,7 +10,7 @@ describe("similarity", () => {
     ["one word each, the same", "ship", "Ship", 1],
     ["two empty texts", "", "  ", 1],
     ["an empty text and words", "", "ship it", 0],
-    ["a leading @mention: ignored", "@envoy1084 ship it today", "ship it today", 1]
+    ["a leading @mention: ignored", "@sample123 ship it today", "ship it today", 1]
   ])("%s", (_name, a, b, expected) => {
     assert.closeTo(similarity(a, b), expected, 1e-9)
   })

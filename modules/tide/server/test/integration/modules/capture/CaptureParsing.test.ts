@@ -109,13 +109,13 @@ layer(TestFeatures)("CaptureParsing", (it) => {
     it.effect("an X account added from a capture: the next colour after the user's own", () =>
       Effect.gen(function*() {
         const { user } = yield* ownerFixture
-        yield* (yield* Accounts).create(user.id, { ...accountInput("envoy1084"), colour: "#6461e8" })
+        yield* (yield* Accounts).create(user.id, { ...accountInput("sample123"), colour: "#6461e8" })
 
         yield* ingest(user.id, [responseRecord("HomeTimeline", { viewer: VIEWER })])
         const accounts = yield* (yield* Accounts).list(user.id)
 
         assert.deepStrictEqual(accounts.map((account) => [account.handle, account.colour]), [
-          ["envoy1084", "#6461e8"],
+          ["sample123", "#6461e8"],
           [VIEWER.handle, "#e5484d"]
         ])
       }))

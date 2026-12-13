@@ -16,7 +16,7 @@ layer(TestFeatures)("MemoryContext", (it) => {
     it.effect("an account's brief from its memory: the fields written, no others", () =>
       Effect.gen(function*() {
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* (yield* Memory).write(user.id, OWNER, {
           scope: "account",
           kind: "brief",
@@ -31,11 +31,11 @@ layer(TestFeatures)("MemoryContext", (it) => {
 
         assert.strictEqual(
           document.text,
-          `# Context for @envoy1084
+          `# Context for @sample123
 
 Today is 1970-01-01.
 
-## Brief for @envoy1084
+## Brief for @sample123
 
 - Voice: Calm, technical.
 - Pillars: Effect, TypeScript`

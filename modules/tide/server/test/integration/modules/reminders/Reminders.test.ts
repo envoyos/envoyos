@@ -27,7 +27,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const reminders = yield* Reminders
         const chat = yield* ChatTest.ChatTest
         const { thread, user } = yield* linkedUser
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -44,7 +44,7 @@ layer(TestFeatures)("Reminders", (it) => {
 
         assert.deepStrictEqual(delivery, { _tag: "Sent" })
         assert.deepStrictEqual(messages.map((message) => message.text), [
-          "**Time to post on @envoy1084** (00:01), a post.\n\n> Typed errors"
+          "**Time to post on @sample123** (00:01), a post.\n\n> Typed errors"
         ])
         assert.strictEqual(after!.status, "sent")
       }))
@@ -71,7 +71,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const reminders = yield* Reminders
         const chat = yield* ChatTest.ChatTest
         const { thread, user } = yield* linkedUser
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -97,7 +97,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const reminders = yield* Reminders
         const chat = yield* ChatTest.ChatTest
         const { thread, user } = yield* withLinkedChat()
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -120,7 +120,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const lifecycle = yield* Suggestions
         const reminders = yield* Reminders
         const { user } = yield* linkedUser
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -142,7 +142,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const reminders = yield* Reminders
         const chat = yield* ChatTest.ChatTest
         const { thread, user } = yield* linkedUser
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -166,7 +166,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const reminders = yield* Reminders
         const { user } = yield* ownerFixture
         yield* (yield* UserSettings).update(user.id, { quietHours: null })
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -190,7 +190,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const lifecycle = yield* Suggestions
         const reminders = yield* Reminders
         const { user } = yield* linkedUser
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -211,7 +211,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const lifecycle = yield* Suggestions
         const reminders = yield* Reminders
         const { user } = yield* withLinkedChat()
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -232,7 +232,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const lifecycle = yield* Suggestions
         const reminders = yield* Reminders
         const { user } = yield* linkedUser
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -254,7 +254,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const lifecycle = yield* Suggestions
         const reminders = yield* Reminders
         const { user } = yield* linkedUser
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -273,7 +273,7 @@ layer(TestFeatures)("Reminders", (it) => {
             rendered?.links.map((link) => [link._tag, "label" in link && link.label, "url" in link && link.url])
           ],
           [
-            "**Time to post on @envoy1084** (00:01), a post.\n\n> Typed errors",
+            "**Time to post on @sample123** (00:01), a post.\n\n> Typed errors",
             [["LinkButton", "Open in X", "https://x.com/intent/post?text=Typed%20errors"]]
           ]
         )
@@ -285,7 +285,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const reminders = yield* Reminders
         const owner = (yield* linkedUser).user
         const other = (yield* linkedUser).user
-        const account = yield* (yield* Accounts).create(owner.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(owner.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           owner.id,
           ME,
@@ -306,7 +306,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const lifecycle = yield* Suggestions
         const reminders = yield* Reminders
         const { user } = yield* linkedUser
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -332,7 +332,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const lifecycle = yield* Suggestions
         const reminders = yield* Reminders
         const { user } = yield* linkedUser
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -359,7 +359,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const reminders = yield* Reminders
         const owner = (yield* linkedUser).user
         const other = (yield* linkedUser).user
-        const account = yield* (yield* Accounts).create(owner.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(owner.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           owner.id,
           ME,
@@ -385,7 +385,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const lifecycle = yield* Suggestions
         const reminders = yield* Reminders
         const { user } = yield* linkedUser
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           ME,
@@ -417,7 +417,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const reminders = yield* Reminders
         const owner = (yield* linkedUser).user
         const other = (yield* linkedUser).user
-        const account = yield* (yield* Accounts).create(owner.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(owner.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           owner.id,
           ME,
@@ -442,7 +442,7 @@ layer(TestFeatures)("Reminders", (it) => {
         const reminders = yield* Reminders
         const owner = (yield* linkedUser).user
         const other = (yield* linkedUser).user
-        const account = yield* (yield* Accounts).create(owner.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(owner.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           owner.id,
           ME,

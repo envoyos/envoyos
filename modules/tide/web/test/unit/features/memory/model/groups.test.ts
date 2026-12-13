@@ -19,8 +19,8 @@ describe("groupByScope", () => {
 
   it("puts account entries under their account's handle", () => {
     const entry = memoryOf(1, { scope: "account", accountId: ACCOUNT })
-    assert.deepStrictEqual(groupByScope([entry], [{ id: ACCOUNT, handle: "envoy1084" }]), [
-      { key: ACCOUNT, label: "@envoy1084", entries: [entry] }
+    assert.deepStrictEqual(groupByScope([entry], [{ id: ACCOUNT, handle: "sample123" }]), [
+      { key: ACCOUNT, label: "@sample123", entries: [entry] }
     ])
   })
 })

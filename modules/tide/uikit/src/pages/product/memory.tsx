@@ -42,20 +42,20 @@ const SCOPES = {
   you: { label: "You", rows: [{ entry: YOU_FACT, scope: "You" }] },
   account: {
     label: "Account",
-    rows: [{ entry: LESSON, scope: "@envoy_builds" }, { entry: FROM_CHAT, scope: "@envoy_builds" }]
+    rows: [{ entry: LESSON, scope: "@morgan_demo" }, { entry: FROM_CHAT, scope: "@morgan_demo" }]
   },
   person: {
     label: "Person",
     rows: [{ entry: CIRCLE, scope: "@mira_builds" }, { entry: NEVER_REPLY, scope: "@loud_takes" }]
   },
   post: { label: "Post", rows: [{ entry: UNTRUSTED, scope: "Post" }] },
-  retired: { label: "Retired", rows: [{ entry: RETIRED, scope: "@envoy_builds" }] }
+  retired: { label: "Retired", rows: [{ entry: RETIRED, scope: "@morgan_demo" }] }
 } as const
 
 const FIELDS: ReadonlyArray<{ readonly entry: MemoryEntry; readonly scope: string }> = [
-  { entry: PILLARS, scope: "@envoy_builds" },
-  { entry: GOAL, scope: "@envoy_builds" },
-  { entry: CADENCE, scope: "@envoy_builds" },
+  { entry: PILLARS, scope: "@morgan_demo" },
+  { entry: GOAL, scope: "@morgan_demo" },
+  { entry: CADENCE, scope: "@morgan_demo" },
   { entry: CIRCLE, scope: "@mira_builds" },
   { entry: NEVER_REPLY, scope: "@loud_takes" },
   { entry: CAREFUL_REPLY, scope: "@sam_ships" }
@@ -123,7 +123,7 @@ function Proposals() {
       <div className="flex flex-col rounded-[14px] bg-bg px-5 shadow-card dark:bg-bg-2">
         <ProposalRow
           entry={PROPOSED}
-          scopeLabel="@envoy_builds"
+          scopeLabel="@morgan_demo"
           onAccept={accepted}
           onEdit={edited}
           onReject={rejected}
@@ -131,7 +131,7 @@ function Proposals() {
         />
         <ProposalRow
           entry={RETIRE_PROPOSED}
-          scopeLabel="@envoy_builds"
+          scopeLabel="@morgan_demo"
           onAccept={retired}
           onEdit={edited}
           onReject={rejected}

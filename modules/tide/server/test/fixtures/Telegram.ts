@@ -54,11 +54,11 @@ export const linkedUser = Effect.gen(function*() {
   return linked
 })
 
-/** The user's account `@envoy1084` with a post of `text` scheduled for `at`, and the reminder that makes. */
+/** The user's account `@sample123` with a post of `text` scheduled for `at`, and the reminder that makes. */
 export const scheduledPost = Effect.fnUntraced(function*(userId: UserId, text: string, at: DateTime.Utc) {
   const lifecycle = yield* Suggestions
   const origin = { kind: "owner" } as const
-  const account = yield* (yield* Accounts).create(userId, accountInput("envoy1084"))
+  const account = yield* (yield* Accounts).create(userId, accountInput("sample123"))
   const { suggestion } = yield* lifecycle.create(
     userId,
     origin,

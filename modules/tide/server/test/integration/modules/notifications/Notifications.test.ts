@@ -163,7 +163,7 @@ layer(TestFeatures)("Notifications", (it) => {
     it.effect("an alert about a muted account: Held muted", () =>
       Effect.gen(function*() {
         const { user } = yield* linkedUser
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* (yield* UserSettings).update(user.id, {
           notifications: { ...DEFAULT_NOTIFICATIONS, mutedAccounts: [account.id] }
         })

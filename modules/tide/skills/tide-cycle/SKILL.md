@@ -1,6 +1,6 @@
 ---
 name: tide-cycle
-description: "Run one tide cycle: learn from the owner's feedback, read what is new on X, and leave suggestions for each account. Use for the 12-hour automation, 'run a cycle', or /tide-cycle. Requires an workspace MCP client with Tide write access and resources enabled."
+description: "Run one tide cycle: learn from the owner's feedback, read what is new on X, and leave suggestions for each account. Use for the 12-hour automation, 'run a cycle', or /tide-cycle. Requires a workspace MCP client with Tide write access and resources enabled."
 ---
 
 # A tide cycle

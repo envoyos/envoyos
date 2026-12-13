@@ -108,7 +108,7 @@ describe("turnsOf", () => {
 })
 
 describe("toolWords", () => {
-  const handleOf = (account: string) => account === "account_01jf8zq3m27ab8c4d5e6f7g8h1" ? "@envoy1084" : `@${account}`
+  const handleOf = (account: string) => account === "account_01jf8zq3m27ab8c4d5e6f7g8h1" ? "@sample123" : `@${account}`
 
   it.each([
     [
@@ -119,7 +119,7 @@ describe("toolWords", () => {
     [
       "memory for an account by its id",
       { name: "tide_memory_list", params: { account: "account_01jf8zq3m27ab8c4d5e6f7g8h1" }, result: [] },
-      "Read your memory for @envoy1084"
+      "Read your memory for @sample123"
     ],
     ["a tool it has no words for", { name: "tide_media_confirm", params: {}, result: null }, "Used tide_media_confirm"]
   ])("summarises tool calls in words: %s", (_, call, expected) => {

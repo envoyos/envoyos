@@ -17,14 +17,14 @@ describe("todayOf", () => {
     ]
 
     const viewers = new Map([["42", {
-      handle: "envoy1084",
+      handle: "sample123",
       avatarUrl: "https://pbs.twimg.com/profile_images/1/a.jpg"
     }]])
 
     assert.deepStrictEqual(todayOf(minutes, viewers, window), [
       {
         viewerId: "42",
-        handle: "envoy1084",
+        handle: "sample123",
         avatarUrl: "https://pbs.twimg.com/profile_images/1/a.jpg",
         counts: counts({ records: 8, posts: 23, seen: 4 }),
         lastHour: hourWith({ 29: 2, 59: 1 })

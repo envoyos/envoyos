@@ -3,8 +3,8 @@ import { viewerIdOf } from "../../../src/background/Viewer.ts"
 
 describe("viewerIdOf", () => {
   it.each([
-    ["X's encoded value", "u%3D1257435621771141120", "1257435621771141120"],
-    ["decoded", "u=1257435621771141120", "1257435621771141120"],
+    ["X's encoded value", "u%3D1000000000000000001", "1000000000000000001"],
+    ["decoded", "u=1000000000000000001", "1000000000000000001"],
     ["quoted", "\"u=42\"", "42"],
     ["something else", "v%3D42", null],
     ["not numeric", "u%3Dabc", null],

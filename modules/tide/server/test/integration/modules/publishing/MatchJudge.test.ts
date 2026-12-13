@@ -18,7 +18,7 @@ import { RecordedModel } from "../../../utils/RecordedModel.ts"
 import { ingest, savePosts } from "../../../utils/TestCaptures.ts"
 import { TestFeatures } from "../../../utils/TestFeatures.ts"
 
-const ME = { id: "1257435621771141120", handle: "envoy1084" }
+const ME = { id: "1000000000000000001", handle: "sample123" }
 const OWNER = { kind: "owner" } as const
 // Half rewritten: matching on text alone is unsure.
 const DRAFT = "Typed errors made our retries boring and very calm"

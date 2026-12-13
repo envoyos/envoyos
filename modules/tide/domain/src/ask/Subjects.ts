@@ -20,7 +20,7 @@ const STATUS =
  * import * as Option from "effect/Option"
  * import { postIdOfLink } from "@envoyos/tide-domain/ask/Subjects"
  *
- * assert.deepStrictEqual(postIdOfLink("https://x.com/envoy1084/status/1867?s=20"), Option.some("1867"))
+ * assert.deepStrictEqual(postIdOfLink("https://x.com/sample123/status/1867?s=20"), Option.some("1867"))
  * ```
  *
  * @stability unstable

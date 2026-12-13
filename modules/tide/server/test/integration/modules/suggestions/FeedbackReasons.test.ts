@@ -17,7 +17,7 @@ const BY = { kind: "model", job: "feedbackReasons", model: "claude-haiku-5-5" } 
 layer(TestFeatures)("FeedbackReasons", (it) => {
   const owner = Effect.gen(function*() {
     const { user } = yield* ownerFixture
-    const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+    const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
     return { user, account }
   })
   // A post suggested to the account, skipped without a word, and the model's reading of it recorded.

@@ -27,7 +27,7 @@ layer(TestFeatures, { excludeTestServices: true, timeout: "30 seconds" })("Deliv
         const links = yield* TelegramLinks
         const { user } = yield* ownerFixture
         yield* (yield* UserSettings).update(user.id, { quietHours: null })
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const thread = yield* directThread
         const code = yield* links.makeCode(user.id)
         yield* links.redeem(new URL(code.url).searchParams.get("start")!, {

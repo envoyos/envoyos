@@ -26,13 +26,13 @@ describe("morningBriefMessage", () => {
   it("shows each account's facts when the model wrote no lines", () => {
     const message = morningBriefMessage({
       text: null,
-      accounts: ["**Today on @envoy1084**\n\n- 2 replies"],
+      accounts: ["**Today on @sample123**\n\n- 2 replies"],
       waiting: 1
     })
 
     assert.strictEqual(
       message,
-      "**Your morning brief**\n\n1 person is waiting for an answer.\n\n**Today on @envoy1084**\n\n- 2 replies"
+      "**Your morning brief**\n\n1 person is waiting for an answer.\n\n**Today on @sample123**\n\n- 2 replies"
     )
   })
 })
@@ -40,14 +40,14 @@ describe("morningBriefMessage", () => {
 describe("matchMessage", () => {
   it("quotes the post and what was kept", () => {
     const message = matchMessage({
-      account: "envoy_1084",
+      account: "demo_1234",
       posted: "Typed errors\nare great",
       kept: "Typed errors rock"
     })
 
     assert.strictEqual(
       message,
-      "**Is this the post?** @envoy\\_1084 posted:\n\n> Typed errors are great\n\nIt looks like what you kept:\n\n" +
+      "**Is this the post?** @demo\\_1234 posted:\n\n> Typed errors are great\n\nIt looks like what you kept:\n\n" +
         "> Typed errors rock"
     )
   })
@@ -80,13 +80,13 @@ describe("proposalsMessage", () => {
 describe("homeMessage", () => {
   it("lists each account's counts and progress", () => {
     const message = homeMessage([
-      { account: "envoy1084", open: 4, waiting: 2, windows: 1, progress: "1 of 2 posts and 3 of 10 replies today." },
+      { account: "sample123", open: 4, waiting: 2, windows: 1, progress: "1 of 2 posts and 3 of 10 replies today." },
       { account: "tide_app", open: 1, waiting: 0, windows: 0, progress: null }
     ])
 
     assert.strictEqual(
       message,
-      "**Home**\n\n**@envoy1084**: 4 suggestions open, 2 waiting, 1 reply window open.\n" +
+      "**Home**\n\n**@sample123**: 4 suggestions open, 2 waiting, 1 reply window open.\n" +
         "1 of 2 posts and 3 of 10 replies today.\n\n**@tide\\_app**: 1 suggestion open, 0 waiting, 0 reply windows open."
     )
   })
@@ -99,13 +99,13 @@ describe("homeMessage", () => {
 describe("waitingMessage", () => {
   it("numbers the people waiting and counts the rest", () => {
     const message = waitingMessage([
-      { person: "ana", account: "envoy1084", days: 2 },
-      { person: "cap", account: "envoy1084", days: 0 }
+      { person: "ana", account: "sample123", days: 2 },
+      { person: "cap", account: "sample123", days: 0 }
     ], 3)
 
     assert.strictEqual(
       message,
-      "**Waiting for an answer**\n\n1. @ana on @envoy1084, 2 days\n2. @cap on @envoy1084, today\n\nAnd 3 more in People."
+      "**Waiting for an answer**\n\n1. @ana on @sample123, 2 days\n2. @cap on @sample123, today\n\nAnd 3 more in People."
     )
   })
 

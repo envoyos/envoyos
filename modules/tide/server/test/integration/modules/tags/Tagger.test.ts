@@ -15,7 +15,7 @@ import { RecordedModel } from "../../../utils/RecordedModel.ts"
 import { savePosts } from "../../../utils/TestCaptures.ts"
 import { TestFeatures } from "../../../utils/TestFeatures.ts"
 
-const ME = "1257435621771141120" as XUserId
+const ME = "1000000000000000001" as XUserId
 const BY = { kind: "model", job: "tagger", model: "claude-haiku-5-5" } as const
 const TAGS = { hook: "a number", format: "take", topics: ["effect"], length: "short" } as const
 // 21 of the account's own posts, newest first (`701` is the newest): two requests, of 20 and of 1.
@@ -30,8 +30,8 @@ const OWN = Array.from({ length: 21 }, (_, n) =>
 layer(TestFeatures)("Tagger", (it) => {
   const owner = Effect.gen(function*() {
     const { user } = yield* ownerFixture
-    const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
-    yield* (yield* Accounts).identify(user.id, "envoy1084", ME)
+    const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
+    yield* (yield* Accounts).identify(user.id, "sample123", ME)
     return { user, account }
   })
   const tagsOf = Effect.fnUntraced(function*(userId: string) {

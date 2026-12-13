@@ -56,7 +56,7 @@ layer(TestFeatures)("Memory", (it) => {
         const memory = yield* Memory
         const owner = yield* ownerFixture
         const other = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(owner.user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(owner.user.id, accountInput("sample123"))
         const theirs = (yield* (yield* Suggestions).create(
           owner.user.id,
           { kind: "owner" },
@@ -82,7 +82,7 @@ layer(TestFeatures)("Memory", (it) => {
     Effect.gen(function*() {
       const memory = yield* Memory
       const { user } = yield* ownerFixture
-      const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+      const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
       const voice = { scope: "account", kind: "brief", field: "voice", account: account.id, source: "owner" } as const
 
       const first = yield* memory.write(user.id, OWNER, { ...voice, text: "Calm." })

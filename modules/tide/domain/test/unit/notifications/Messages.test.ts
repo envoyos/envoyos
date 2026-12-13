@@ -83,7 +83,7 @@ describe("openInX", () => {
 describe("reminderMessage", () => {
   it("a post: the account, the time and the draft quoted", () => {
     const message = reminderMessage({
-      handle: "envoy1084",
+      handle: "sample123",
       time: "14:30",
       kind: "post",
       text: "Typed errors",
@@ -92,12 +92,12 @@ describe("reminderMessage", () => {
       images: 0
     })
 
-    assert.strictEqual(message, "**Time to post on @envoy1084** (14:30), a post.\n\n> Typed errors")
+    assert.strictEqual(message, "**Time to post on @sample123** (14:30), a post.\n\n> Typed errors")
   })
 
   it("a reply: says it's time to reply and the text is an angle to write from", () => {
     const message = reminderMessage({
-      handle: "envoy1084",
+      handle: "sample123",
       time: "14:30",
       kind: "reply",
       text: "Ask about the layers",
@@ -108,13 +108,13 @@ describe("reminderMessage", () => {
 
     assert.strictEqual(
       message,
-      "**Time to reply on @envoy1084** (14:30).\n\nThe angle to write from, in your own words:\n> Ask about the layers"
+      "**Time to reply on @sample123** (14:30).\n\nThe angle to write from, in your own words:\n> Ask about the layers"
     )
   })
 
   it("a thread: each part after the first, numbered", () => {
     const message = reminderMessage({
-      handle: "envoy1084",
+      handle: "sample123",
       time: "tomorrow at 09:00",
       kind: "thread",
       text: "Why types matter",
@@ -125,14 +125,14 @@ describe("reminderMessage", () => {
 
     assert.strictEqual(
       message,
-      "**Time to post on @envoy1084** (tomorrow at 09:00), a thread.\n\n> Why types matter\n\n" +
+      "**Time to post on @sample123** (tomorrow at 09:00), a thread.\n\n> Why types matter\n\n" +
         "Part 2:\n> They catch bugs\n\nPart 3:\n> And document intent"
     )
   })
 
   it("a why: a line saying why now", () => {
     const message = reminderMessage({
-      handle: "envoy1084",
+      handle: "sample123",
       time: "14:30",
       kind: "post",
       text: "Typed errors",
@@ -143,7 +143,7 @@ describe("reminderMessage", () => {
 
     assert.strictEqual(
       message,
-      "**Time to post on @envoy1084** (14:30), a post.\n\n> Typed errors\n\nWhy now: Effect 4 shipped today"
+      "**Time to post on @sample123** (14:30), a post.\n\n> Typed errors\n\nWhy now: Effect 4 shipped today"
     )
   })
 
@@ -152,7 +152,7 @@ describe("reminderMessage", () => {
     [2, "The images are attached."]
   ])("%s images: %s", (images, line) => {
     const message = reminderMessage({
-      handle: "envoy1084",
+      handle: "sample123",
       time: "14:30",
       kind: "post",
       text: "Typed errors",
@@ -161,7 +161,7 @@ describe("reminderMessage", () => {
       images
     })
 
-    assert.strictEqual(message, `**Time to post on @envoy1084** (14:30), a post.\n\n> Typed errors\n\n${line}`)
+    assert.strictEqual(message, `**Time to post on @sample123** (14:30), a post.\n\n> Typed errors\n\n${line}`)
   })
 
   it("a handle with an underscore: escaped", () => {
@@ -181,7 +181,7 @@ describe("reminderMessage", () => {
 
 describe("briefMessage", () => {
   it("puts the last cycle's summary first", () => {
-    const message = briefMessage("envoy1084", {
+    const message = briefMessage("sample123", {
       lastCycle: {
         id: CycleId.make("cycle_01m9jt577neh7r00j7d1np9pfv"),
         finishedAt: DateTime.makeUnsafe("2026-12-11T07:00:00Z"),
@@ -194,12 +194,12 @@ describe("briefMessage", () => {
 
     assert.strictEqual(
       message,
-      "**Today on [@envoy1084](https://x.com/envoy1084)**\n\nA quiet day\n\n**Reply to**\n- Alice asked about layers\n- Bob's thread"
+      "**Today on [@sample123](https://x.com/sample123)**\n\nA quiet day\n\n**Reply to**\n- Alice asked about layers\n- Bob's thread"
     )
   })
 
   it("a section without items: left out", () => {
-    const message = briefMessage("envoy1084", {
+    const message = briefMessage("sample123", {
       lastCycle: null,
       sections: [
         { kind: "waiting", title: "Reply to", items: [] },
@@ -209,31 +209,31 @@ describe("briefMessage", () => {
 
     assert.strictEqual(
       message,
-      "**Today on [@envoy1084](https://x.com/envoy1084)**\n\n**Post**\n- Typed errors [View post](https://x.com/i/status/123)"
+      "**Today on [@sample123](https://x.com/sample123)**\n\n**Post**\n- Typed errors [View post](https://x.com/i/status/123)"
     )
   })
 
   it("a section of seven items: the first two", () => {
     const items = Array.from({ length: 7 }, (_, i) => ({ text: `Item ${i + 1}` }))
 
-    const message = briefMessage("envoy1084", { lastCycle: null, sections: [{ kind: "plan", title: "Post", items }] })
+    const message = briefMessage("sample123", { lastCycle: null, sections: [{ kind: "plan", title: "Post", items }] })
 
-    assert.strictEqual(message, "**Today on [@envoy1084](https://x.com/envoy1084)**\n\n**Post**\n- Item 1\n- Item 2")
+    assert.strictEqual(message, "**Today on [@sample123](https://x.com/sample123)**\n\n**Post**\n- Item 1\n- Item 2")
   })
 })
 
 describe("captureNudgeMessage", () => {
   it("an account not captured: says so", () => {
     assert.strictEqual(
-      captureNudgeMessage({ notCaptured: ["envoy1084"], staleAnalytics: [] }),
-      "tide hasn't seen @envoy1084 today. Open X with the extension on to catch up."
+      captureNudgeMessage({ notCaptured: ["sample123"], staleAnalytics: [] }),
+      "tide hasn't seen @sample123 today. Open X with the extension on to catch up."
     )
   })
 
   it("stale analytics: says so", () => {
     assert.strictEqual(
-      captureNudgeMessage({ notCaptured: [], staleAnalytics: ["envoy1084"] }),
-      "The analytics of @envoy1084 are a week old. Open X's analytics page to refresh them."
+      captureNudgeMessage({ notCaptured: [], staleAnalytics: ["sample123"] }),
+      "The analytics of @sample123 are a week old. Open X's analytics page to refresh them."
     )
   })
 

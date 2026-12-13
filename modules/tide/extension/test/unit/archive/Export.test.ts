@@ -14,7 +14,7 @@ describe("exportRecords", () => {
   it("records over several pages: one gzipped line per record, read back as preview:record reads them", async () => {
     const records = [
       opened("https://x.com/home", Date.UTC(2026, 11, 11, 9, 5, 12)),
-      { ...opened("https://x.com/a", Date.UTC(2026, 11, 11, 9, 6)), viewerHandle: "envoy1084" } as CaptureRecord,
+      { ...opened("https://x.com/a", Date.UTC(2026, 11, 11, 9, 6)), viewerHandle: "sample123" } as CaptureRecord,
       opened("https://x.com/\n\"quoted\"", Date.UTC(2026, 11, 11, 10, 12, 40))
     ]
 

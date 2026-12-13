@@ -49,7 +49,7 @@ export const POST_KEPT = variant("e", POST, { status: "kept" })
 export const POST_SCHEDULED = variant("f", POST, { status: "scheduled", scheduledAt: ago(-hours(20)) })
 export const POST_WITHDRAWN = variant("g", POST, { status: "withdrawn" })
 
-const own = person({ handle: "envoy_builds", name: "Envoy" })
+const own = person({ handle: "morgan_demo", name: "Morgan" })
 const OWN_CANDIDATES: ReadonlyArray<PostCard> = [
   card(
     own,

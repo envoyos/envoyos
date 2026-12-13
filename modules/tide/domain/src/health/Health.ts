@@ -97,8 +97,8 @@ const percent = (share: number) => `${Math.round(share * 100)}%`
  * import { assert } from "@effect/vitest"
  * import { flagLine } from "@envoyos/tide-domain/health/Health"
  *
- * const line = flagLine("envoy1084", { code: "reachDrop", value: 0.42, threshold: 0.6 })
- * assert.strictEqual(line, "Reach on @envoy1084 is 42% of its usual, under 60%.")
+ * const line = flagLine("sample123", { code: "reachDrop", value: 0.42, threshold: 0.6 })
+ * assert.strictEqual(line, "Reach on @sample123 is 42% of its usual, under 60%.")
  * ```
  *
  * @stability unstable

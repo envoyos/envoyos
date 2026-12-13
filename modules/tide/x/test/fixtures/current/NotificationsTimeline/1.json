@@ -21,7 +21,7 @@
           "id": "VXNlclJlc3VsdHM6MTI1NzQzNTYyMTc3MTE0MTEyMA==",
           "result": {
             "__typename": "User",
-            "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw",
+            "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx",
             "notification_timeline": {
               "id": "VGltZWxpbmU6DAC7CgABEXNPCSuXYAAIAAIAAAABAAA=",
               "timeline": {
@@ -294,15 +294,15 @@
                                           "result": {
                                             "__typename": "User",
                                             "core": {
-                                              "screen_name": "envoy1084"
+                                              "screen_name": "sample123"
                                             },
-                                            "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw",
+                                            "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx",
                                             "identity_profile_labels_highlighted_label": {},
                                             "relationship_perspectives": {
                                               "followed_by": false,
                                               "following": false
                                             },
-                                            "rest_id": "1257435621771141120",
+                                            "rest_id": "1000000000000000001",
                                             "super_follow_eligible": false,
                                             "super_followed_by": false,
                                             "super_following": false
@@ -368,10 +368,10 @@
                                       },
                                       "reply_to_user_results": {
                                         "id": "VXNlclJlc3VsdHM6MTI1NzQzNTYyMTc3MTE0MTEyMA==",
-                                        "rest_id": "1257435621771141120",
+                                        "rest_id": "1000000000000000001",
                                         "result": {
                                           "__typename": "User",
-                                          "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                                          "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                                         }
                                       },
                                       "rest_id": "2130980948976255209",
@@ -486,15 +486,15 @@
                                           "result": {
                                             "__typename": "User",
                                             "core": {
-                                              "screen_name": "envoy1084"
+                                              "screen_name": "sample123"
                                             },
-                                            "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw",
+                                            "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx",
                                             "identity_profile_labels_highlighted_label": {},
                                             "relationship_perspectives": {
                                               "followed_by": false,
                                               "following": false
                                             },
-                                            "rest_id": "1257435621771141120",
+                                            "rest_id": "1000000000000000001",
                                             "super_follow_eligible": false,
                                             "super_followed_by": false,
                                             "super_following": false
@@ -560,10 +560,10 @@
                                       },
                                       "reply_to_user_results": {
                                         "id": "VXNlclJlc3VsdHM6MTI1NzQzNTYyMTc3MTE0MTEyMA==",
-                                        "rest_id": "1257435621771141120",
+                                        "rest_id": "1000000000000000001",
                                         "result": {
                                           "__typename": "User",
-                                          "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw"
+                                          "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx"
                                         }
                                       },
                                       "rest_id": "2130980948976255209",
@@ -581,7 +581,7 @@
                             },
                             "timestamp_ms": "2026-12-10T12:05:54.705Z",
                             "url": {
-                              "url": "https://twitter.com/envoy1084/status/2130980948976255209",
+                              "url": "https://twitter.com/sample123/status/2130980948976255209",
                               "url_type": "ExternalUrl"
                             }
                           }
@@ -764,15 +764,15 @@
                                           "result": {
                                             "__typename": "User",
                                             "core": {
-                                              "screen_name": "envoy1084"
+                                              "screen_name": "sample123"
                                             },
-                                            "id": "VXNlcjoxMjU3NDM1NjIxNzcxMTQxMTIw",
+                                            "id": "VXNlcjoxMDAwMDAwMDAwMDAwMDAwMDAx",
                                             "identity_profile_labels_highlighted_label": {},
                                             "relationship_perspectives": {
                                               "followed_by": false,
                                               "following": false
                                             },
-                                            "rest_id": "1257435621771141120",
+                                            "rest_id": "1000000000000000001",
                                             "super_follow_eligible": false,
                                             "super_followed_by": false,
                                             "super_following": false
@@ -842,7 +842,7 @@
                             },
                             "timestamp_ms": "2026-12-10T21:38:27.921Z",
                             "url": {
-                              "url": "https://twitter.com/envoy1084/status/2131071963749867750",
+                              "url": "https://twitter.com/sample123/status/2131071963749867750",
                               "url_type": "ExternalUrl"
                             }
                           }

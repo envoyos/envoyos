@@ -103,7 +103,7 @@ layer(BotInteractionsLive.pipe(Layer.provideMerge(TestFeatures)))("Telegram remo
       const chat = yield* ChatTest.ChatTest
       const actions = yield* TelegramActions
       const { suggestion } = yield* scheduledPost(user.id, "A new post", DateTime.makeUnsafe(60000))
-      yield* (yield* Accounts).identify(user.id, "envoy1084", "2" as XUserId)
+      yield* (yield* Accounts).identify(user.id, "sample123", "2" as XUserId)
       const postId = "123" as XPostId
       yield* savePosts(user.id, [plainPost({ id: postId, createdAt: yield* DateTime.now })])
       yield* (yield* Posting).markUnsure(user.id, suggestion.id, [{ postId, similarity: 0.8 }])

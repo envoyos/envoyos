@@ -43,8 +43,8 @@ export interface Person {
 export const ACCOUNTS: ReadonlyArray<Account> = [
   {
     id: "personal",
-    handle: "envoy1084",
-    name: "Vedant",
+    handle: "sample123",
+    name: "Morgan",
     kind: "personal",
     color: "#2f6fed",
     followers: 4_812,

@@ -4,11 +4,11 @@ import * as Schema from "effect/Schema"
 
 describe("UserName", () => {
   it.each([
-    ["Vedant", true],
+    ["Morgan", true],
     ["x".repeat(50), true],
     ["x".repeat(51), false],
     ["", false],
-    [" Vedant", false]
+    [" Morgan", false]
   ])("%j is a user name: %s", (input, expected) => {
     assert.strictEqual(Schema.is(UserName)(input), expected)
   })

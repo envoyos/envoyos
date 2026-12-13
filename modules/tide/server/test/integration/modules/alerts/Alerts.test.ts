@@ -29,7 +29,7 @@ layer(TestFeatures)("Alerts", (it) => {
         yield* TestClock.setTime(0)
         const chat = yield* ChatTest.ChatTest
         const { thread, user } = yield* linkedUser
-        yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        yield* (yield* Accounts).create(user.id, accountInput("sample123"))
 
         const sent = yield* (yield* Alerts).brief(user.id)
 
@@ -41,7 +41,7 @@ layer(TestFeatures)("Alerts", (it) => {
         yield* TestClock.setTime(0)
         const chat = yield* ChatTest.ChatTest
         const { thread, user } = yield* linkedUser
-        yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* TestClock.adjust("8 hours")
 
         const sent = yield* (yield* Alerts).brief(user.id)
@@ -51,7 +51,7 @@ layer(TestFeatures)("Alerts", (it) => {
         assert.strictEqual(messages.length, 1)
         assert.strictEqual(
           messages[0]!.text,
-          "**Your morning brief**\n\n**Today on [@envoy1084](https://x.com/envoy1084)**"
+          "**Your morning brief**\n\n**Today on [@sample123](https://x.com/sample123)**"
         )
         assert.strictEqual((yield* chat.click(messages[0]!.id, "ba")).id, "ba")
       }))
@@ -91,7 +91,7 @@ layer(TestFeatures)("Alerts", (it) => {
         const alerts = yield* Alerts
         const chat = yield* ChatTest.ChatTest
         const { thread, user } = yield* linkedUser
-        yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* TestClock.adjust("8 hours")
 
         const sent = [yield* alerts.brief(user.id), yield* alerts.brief(user.id)]
@@ -104,7 +104,7 @@ layer(TestFeatures)("Alerts", (it) => {
         yield* TestClock.setTime(0)
         const alerts = yield* Alerts
         const { user } = yield* linkedUser
-        yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* TestClock.adjust("8 hours")
         yield* alerts.brief(user.id)
 
@@ -118,7 +118,7 @@ layer(TestFeatures)("Alerts", (it) => {
         yield* TestClock.setTime(0)
         const { user } = yield* ownerFixture
         yield* (yield* UserSettings).update(user.id, { quietHours: null })
-        yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* TestClock.adjust("8 hours")
 
         assert.strictEqual(yield* (yield* Alerts).brief(user.id), 0)
@@ -166,7 +166,7 @@ layer(TestFeatures)("Alerts", (it) => {
       Effect.gen(function*() {
         yield* TestClock.setTime(0)
         const { user } = yield* linkedUser
-        yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* TestClock.adjust("17 hours")
 
         assert.strictEqual(yield* (yield* Alerts).captureNudge(user.id), 0)
@@ -177,14 +177,14 @@ layer(TestFeatures)("Alerts", (it) => {
         yield* TestClock.setTime(0)
         const chat = yield* ChatTest.ChatTest
         const { thread, user } = yield* linkedUser
-        yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* TestClock.adjust("19 hours")
 
         const sent = yield* (yield* Alerts).captureNudge(user.id)
 
         assert.strictEqual(sent, 1)
         assert.deepStrictEqual((yield* chat.messages(thread)).map((message) => message.text), [
-          "tide hasn't seen @envoy1084 today. Open X with the extension on to catch up."
+          "tide hasn't seen @sample123 today. Open X with the extension on to catch up."
         ])
       }))
 
@@ -193,7 +193,7 @@ layer(TestFeatures)("Alerts", (it) => {
         yield* TestClock.setTime(0)
         const alerts = yield* Alerts
         const { user } = yield* linkedUser
-        yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* TestClock.adjust("19 hours")
 
         const sent = [yield* alerts.captureNudge(user.id), yield* alerts.captureNudge(user.id)]
@@ -215,7 +215,7 @@ layer(TestFeatures)("Alerts", (it) => {
         yield* TestClock.setTime(0)
         const { user } = yield* ownerFixture
         yield* (yield* UserSettings).update(user.id, { quietHours: null })
-        yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* TestClock.adjust("19 hours")
 
         assert.strictEqual(yield* (yield* Alerts).captureNudge(user.id), 0)

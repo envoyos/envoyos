@@ -2,16 +2,16 @@ import { assert, describe, it } from "@effect/vitest"
 import { AccountColour, AccountInput, Handle, nextColour } from "@envoyos/tide-domain/accounts/Account"
 import * as Schema from "effect/Schema"
 
-const envoy = { handle: "envoy1084", colour: "#3b82f6", role: "project" }
+const sample = { handle: "sample123", colour: "#3b82f6", role: "project" }
 
 describe("Handle", () => {
   it.each([
-    ["envoy1084", true],
+    ["sample123", true],
     ["namera_ai", true],
     ["a", true],
     ["fifteen_chars_x", true],
     ["sixteen_chars_xx", false],
-    ["@envoy1084", false],
+    ["@sample123", false],
     ["has space", false],
     ["", false]
   ])("%s is a handle: %s", (input, expected) => {
@@ -36,7 +36,7 @@ describe("AccountInput", () => {
   const isInput = Schema.is(AccountInput)
 
   it("a handle, a colour and a role", () => {
-    assert.isTrue(isInput(envoy))
+    assert.isTrue(isInput(sample))
   })
 
   it("no role: still an input, the server takes main", () => {
@@ -44,7 +44,7 @@ describe("AccountInput", () => {
   })
 
   it("refuses a role tide doesn't know", () => {
-    assert.isFalse(isInput({ ...envoy, role: "side" }))
+    assert.isFalse(isInput({ ...sample, role: "side" }))
   })
 })
 

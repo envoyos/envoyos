@@ -23,8 +23,8 @@ describe("Tally", () => {
   it.effect("the same search twice in a day: two records, one search", () =>
     Effect.gen(function*() {
       const tally = yield* Tally
-      yield* tally.add([search("tide")], "envoy1084", 0)
-      yield* tally.add([search("Tide "), search("growth")], "envoy1084", 0)
+      yield* tally.add([search("tide")], "sample123", 0)
+      yield* tally.add([search("Tide "), search("growth")], "sample123", 0)
 
       const [row] = yield* tally.since(capturedAt)
 
@@ -59,9 +59,9 @@ describe("Tally", () => {
   it.effect("a handle the page showed: kept for its account", () =>
     Effect.gen(function*() {
       const tally = yield* Tally
-      yield* tally.add([search("tide")], "envoy1084", 0)
+      yield* tally.add([search("tide")], "sample123", 0)
 
-      assert.deepStrictEqual([...(yield* tally.viewers)], [["42", { handle: "envoy1084", avatarUrl: null }]])
+      assert.deepStrictEqual([...(yield* tally.viewers)], [["42", { handle: "sample123", avatarUrl: null }]])
     }).pipe(Effect.provide(freshTally())))
 
   it.effect("the account's own profile in a response: its handle and avatar, kept when a later page shows none", () =>
@@ -77,7 +77,7 @@ describe("Tally", () => {
               result: {
                 __typename: "User",
                 rest_id: "42",
-                core: { screen_name: "envoy1084", name: "Envoy" },
+                core: { screen_name: "sample123", name: "Morgan" },
                 avatar: { image_url: "https://pbs.twimg.com/profile_images/1/a_normal.jpg" }
               }
             }
@@ -85,13 +85,13 @@ describe("Tally", () => {
         })
       } as CaptureRecord
       yield* tally.add([profile], null, 0)
-      yield* tally.add([search("tide")], "envoy1084", 0)
+      yield* tally.add([search("tide")], "sample123", 0)
 
       assert.deepStrictEqual(
         [...(yield* tally.viewers)],
         [[
           "42",
-          { handle: "envoy1084", avatarUrl: "https://pbs.twimg.com/profile_images/1/a_normal.jpg" }
+          { handle: "sample123", avatarUrl: "https://pbs.twimg.com/profile_images/1/a_normal.jpg" }
         ]]
       )
     }).pipe(Effect.provide(freshTally())))

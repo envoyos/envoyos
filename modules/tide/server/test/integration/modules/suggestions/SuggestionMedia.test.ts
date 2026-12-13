@@ -39,7 +39,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
         const owner = toUUID(fromString(user.id, "user"))
         const storage = yield* ObjectStorage
         const media = yield* SuggestionMedia
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* (yield* Suggestions).create(
           user.id,
           USER,
@@ -86,7 +86,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
         const media = yield* SuggestionMedia
         const storage = yield* ObjectStorage
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* (yield* Suggestions).create(
           user.id,
           CYCLE,
@@ -113,7 +113,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
         const media = yield* SuggestionMedia
         const storage = yield* ObjectStorage
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* (yield* Suggestions).create(
           user.id,
           CYCLE,
@@ -140,7 +140,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
         const media = yield* SuggestionMedia
         const storage = yield* ObjectStorage
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         yield* savePosts(user.id, [plainPost({ id: TARGET })])
         const made = (yield* (yield* Suggestions).create(
           user.id,
@@ -161,7 +161,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
         const media = yield* SuggestionMedia
         const storage = yield* ObjectStorage
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* (yield* Suggestions).create(
           user.id,
           USER,
@@ -181,7 +181,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
       Effect.gen(function*() {
         const media = yield* SuggestionMedia
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* (yield* Suggestions).create(
           user.id,
           USER,
@@ -198,7 +198,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
     it.effect("a PNG over 5 MB: InvalidRequest, outOfRange", () =>
       Effect.gen(function*() {
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* (yield* Suggestions).create(
           user.id,
           USER,
@@ -219,7 +219,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
       Effect.gen(function*() {
         const media = yield* SuggestionMedia
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* (yield* Suggestions).create(
           user.id,
           USER,
@@ -237,7 +237,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
       Effect.gen(function*() {
         const config = yield* AppConfig
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* (yield* Suggestions).create(
           user.id,
           USER,
@@ -258,7 +258,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
       Effect.gen(function*() {
         const owner = yield* ownerFixture
         const other = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(owner.user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(owner.user.id, accountInput("sample123"))
         const made = (yield* (yield* Suggestions).create(
           owner.user.id,
           USER,
@@ -281,7 +281,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
       Effect.gen(function*() {
         const media = yield* SuggestionMedia
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* (yield* Suggestions).create(
           user.id,
           USER,
@@ -303,7 +303,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
         const storage = yield* ObjectStorage
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           USER,
@@ -327,7 +327,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
         const storage = yield* ObjectStorage
         const lifecycle = yield* Suggestions
         const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
         const made = (yield* lifecycle.create(
           user.id,
           USER,

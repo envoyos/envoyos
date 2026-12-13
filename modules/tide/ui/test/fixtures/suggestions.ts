@@ -8,7 +8,7 @@ import * as DateTime from "effect/DateTime"
 
 export const ACCOUNT = {
   id: AccountId.make("account_01jf8zq3m27ab8c4d5e6f7g8h1"),
-  handle: "envoy_builds",
+  handle: "morgan_demo",
   colour: "#2f6fed",
   avatarUrl: null
 }

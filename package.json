@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "personal-os": "node apps/cli/src/Main.ts",
-    "build": "tsc -b && node scripts/identity/Build.ts && node scripts/web/Build.ts && pnpm --filter @envoyos/tide-extension build",
+    "build": "tsc -b && node scripts/distribution/Bundle.ts && node scripts/identity/Build.ts && node scripts/web/Build.ts && pnpm --filter @envoyos/tide-extension build",
     "typecheck": "effect-tsgo tsrs -b tsconfig.json && pnpm --filter \"@envoyos/tide-*\" --parallel run typecheck",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm circular && pnpm test",
     "circular": "node --conditions=workspace-source scripts/bin.ts circular",

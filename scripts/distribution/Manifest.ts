@@ -1,0 +1,107 @@
+/**
+ * Signed channel feeds shared by the publisher and the installation host.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Schema } from "effect"
+import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto"
+
+const version = Schema.String.check(
+  Schema.isPattern(/^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}(?:-beta\.(?:0|[1-9]\d{0,8}))?$/)
+)
+const image = Schema.String.check(
+  Schema.isPattern(
+    /^(?:ghcr\.io|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)\/(?:[a-z0-9][a-z0-9._-]*\/)*(?:web|server|recovery)@sha256:[a-f0-9]{64}$/
+  )
+)
+const application = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(/^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/)),
+  name: Schema.NonEmptyString
+})
+const migration = Schema.String.check(Schema.isPattern(/^\d{14}(?:\d{3})?_[a-zA-Z0-9_-]+:[a-f0-9]{64}$/))
+const url = Schema.String.check(Schema.makeFilter((value) => {
+  const parsed = URL.parse(value)
+
+  if (!parsed || parsed.username || parsed.password || parsed.hash) return false
+
+  return parsed.protocol === "https:" ||
+    (parsed.protocol === "http:" && ["127.0.0.1", "localhost"].includes(parsed.hostname))
+}))
+
+const manifest = Schema.Struct({
+  version,
+  revision: Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/)),
+  channel: Schema.Literals(["stable", "beta"]),
+  images: Schema.Struct({ server: image, web: image, recovery: image }),
+  installer: Schema.Struct({ url, sha256: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)) }),
+  migrations: Schema.Array(migration),
+  apps: Schema.Array(application)
+}).check(
+  Schema.makeFilter((value) => (value.channel === "beta") === value.version.includes("-beta.")),
+  Schema.makeFilter(({ images }) => Object.entries(images).every(([role, ref]) => ref.includes("/" + role + "@"))),
+  Schema.makeFilter(({ apps }) => new Set(apps.map((app) => app.id)).size === apps.length),
+  Schema.makeFilter(({ migrations }) =>
+    migrations.length > 0 &&
+    migrations.every((entry, i) => i === 0 || migrations[i - 1].split("_")[0] < entry.split("_")[0])
+  )
+)
+
+const envelope = Schema.Struct({ payload: Schema.NonEmptyString, signature: Schema.NonEmptyString })
+const readEnvelope = Schema.decodeSync(Schema.fromJsonString(envelope))
+const readPayload = Schema.decodeSync(Schema.fromJsonString(manifest))
+const readVersion = Schema.decodeSync(version)
+
+/**
+ * One release binds the installer, images and migration history to the same revision.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Release = typeof manifest.Type
+
+/**
+ * Compare numeric components. A final release follows its beta builds.
+ * @stability unstable
+ * @category ordering
+ * @since 0.0.1
+ */
+export function compareVersions(left: string, right: string): number {
+  const [a, b] = [left, right].map((value) => readVersion(value).split(/-beta\.|\./).map(Number))
+
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (a[3] ?? 1e9) - (b[3] ?? 1e9)
+}
+
+/**
+ * Sign the exact bytes offered to the verifier. Reject unsupported manifests before publication.
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.1
+ */
+export function encodeRelease(release: Release, privateKey: string): string {
+  const key = createPrivateKey(privateKey)
+  if (key.asymmetricKeyType !== "ed25519") throw new Error("Expected an Ed25519 signing key")
+
+  const bytes = Buffer.from(JSON.stringify(Schema.decodeSync(manifest)(release)))
+
+  return JSON.stringify({ payload: bytes.toString("base64"), signature: sign(null, bytes, key).toString("base64") })
+}
+
+/**
+ * Verify against the separately provisioned Ed25519 public key before parsing any release fields.
+ * @stability unstable
+ * @category decoding
+ * @since 0.0.1
+ */
+export function decodeRelease(raw: string, publicKey: string): Release {
+  const key = createPublicKey(publicKey)
+  const { payload, signature } = readEnvelope(raw)
+  const bytes = Buffer.from(payload, "base64")
+  const proof = Buffer.from(signature, "base64")
+
+  if (
+    key.asymmetricKeyType !== "ed25519" || proof.toString("base64") !== signature ||
+    bytes.toString("base64") !== payload || !verify(null, bytes, key, proof)
+  ) throw new Error("Invalid release signature")
+
+  return readPayload(bytes.toString("utf8"))
+}

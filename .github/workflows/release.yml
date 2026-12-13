@@ -1,0 +1,143 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-personal-os
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    needs: checks
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: amd64 }
+          - { runner: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    outputs:
+      amd64_server: ${{ steps.build.outputs.amd64_server }}
+      amd64_web: ${{ steps.build.outputs.amd64_web }}
+      amd64_recovery: ${{ steps.build.outputs.amd64_recovery }}
+      arm64_server: ${{ steps.build.outputs.arm64_server }}
+      arm64_web: ${{ steps.build.outputs.arm64_web }}
+      arm64_recovery: ${{ steps.build.outputs.arm64_recovery }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build native images by digest
+        id: build
+        env:
+          ARCH: ${{ matrix.arch }}
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use --driver docker-container
+          root="ghcr.io/${GITHUB_REPOSITORY,,}"
+          build() {
+            local role="$1" file="$2" context="$3" metadata="$RUNNER_TEMP/$1.json"
+            shift 3
+            docker buildx build --platform "linux/$ARCH" --metadata-file "$metadata" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --output "type=image,name=$root/$role,push-by-digest=true,name-canonical=true,push=true" \
+              -f "$file" "$@" "$context"
+            digest=$(jq -er '."containerimage.digest"' "$metadata")
+            echo "${ARCH}_$role=$digest" >> "$GITHUB_OUTPUT"
+          }
+          build server infrastructure/server.Dockerfile . --build-arg "REVISION=$GITHUB_SHA"
+          build recovery infrastructure/backup/Dockerfile infrastructure/backup --build-arg "IMAGE=$root/server@$digest"
+          build web infrastructure/portable/web.Dockerfile . --build-arg "REVISION=$GITHUB_SHA"
+
+  publish:
+    needs: images
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      packages: write
+    env:
+      RELEASE_DIR: research/scratchpad/distribution
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Package the standalone host CLI and deployment templates
+        run: |
+          set -euo pipefail
+          pnpm build
+          node scripts/dist/osctl.mjs --help
+          mkdir -p "$RELEASE_DIR/previous"
+          tar -czf "$RELEASE_DIR/personal-os.tar.gz" LICENSE scripts/dist/osctl.mjs infrastructure/portable infrastructure/postgres
+      - name: Check the release history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name' > "$RELEASE_DIR/tags"
+          if grep -Fxq "$GITHUB_REF_NAME" "$RELEASE_DIR/tags"; then
+            echo "This version has already been published" >&2
+            exit 1
+          fi
+          if grep -Fxq channels "$RELEASE_DIR/tags"; then
+            gh release download channels --pattern '*.json' --dir "$RELEASE_DIR/previous"
+          fi
+      - name: Assemble the multi-platform indexes
+        env:
+          TOKEN: ${{ github.token }}
+          DIGESTS: ${{ toJSON(needs.images.outputs) }}
+        run: |
+          set -euo pipefail
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for role in server web recovery; do
+            ref="ghcr.io/${GITHUB_REPOSITORY,,}/$role"
+            amd=$(jq -er --arg key "amd64_$role" '.[$key]' <<< "$DIGESTS")
+            arm=$(jq -er --arg key "arm64_$role" '.[$key]' <<< "$DIGESTS")
+            docker buildx imagetools create --tag "$ref:${GITHUB_REF_NAME#v}" \
+              --metadata-file "$RUNNER_TEMP/$role.json" "$ref@$amd" "$ref@$arm"
+            digest=$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/$role.json")
+            docker buildx imagetools inspect "$ref@$digest" --raw | \
+              jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | unique == ["amd64", "arm64"]'
+            echo "${role^^}_IMAGE=$ref@$digest" >> "$GITHUB_ENV"
+          done
+      - name: Sign the release with the protected publisher key
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: node --conditions=workspace-source scripts/distribution/Publish.ts
+      - name: Publish immutable artifacts before updating the channel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          channel=stable
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then
+            channel=beta
+            flags+=(--prerelease --latest=false)
+          fi
+          feed="$RELEASE_DIR/$channel.json"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${flags[@]}" \
+            "$RELEASE_DIR/personal-os.tar.gz" "$RELEASE_DIR/release.pub" "$feed"
+          if grep -Fxq channels "$RELEASE_DIR/tags"; then
+            gh release upload channels "$feed" --clobber
+          else
+            gh release create channels --target "$GITHUB_SHA" --title "Update channels" \
+              --notes "Verify each signed manifest against the trusted release key." --prerelease --latest=false "$feed"
+          fi

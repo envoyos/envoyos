@@ -6,6 +6,8 @@ Give your agent [SETUP.md](SETUP.md) to plan, deploy or update an installation o
 
 [Tide](modules/tide/README.md) runs on the shared server and ships as a static web app and a Chromium extension.
 
+For a VPS, use the [signed installer](docs/operations/osctl.md) once a publisher has [released images](docs/operations/publishing.md). The platform uses [Apache-2.0](LICENSE). Tide retains its own notices.
+
 ## Install
 
 Use Node.js 26.15.0 and pnpm 12.29.0. With mise, run `mise install` for Node. A recent pnpm reads the pinned package manager from `package.json`. Check `node -v` and `pnpm -v` in this directory.

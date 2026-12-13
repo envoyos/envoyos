@@ -1,0 +1,90 @@
+/**
+ * Cold backups of the complete PostgreSQL cluster. Restore never overwrites an existing volume.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Clock, Console, Effect, FileSystem, Path } from "effect"
+import { randomBytes } from "node:crypto"
+
+import { type Host, type Slot, type State, write } from "./Installation.ts"
+import { type Runtime, runtime } from "./Runtime.ts"
+
+/** @internal */
+export const freshVolume = (host: Host) => host.config.project + "-" + randomBytes(8).toString("hex")
+
+/** @internal */
+export const capacity = Effect.fnUntraced(function*(db: Runtime) {
+  const path = yield* Path.Path
+  // Allow room for the cold archive and a complete second cluster even on a shared disk.
+  yield* db.compose(
+    "run",
+    "--rm",
+    "--no-deps",
+    "-T",
+    "-v",
+    path.resolve("backups") + ":/snapshot:ro",
+    "--entrypoint",
+    "sh",
+    "postgres",
+    "-ec",
+    [
+      "data=/var/lib/postgresql",
+      "test -n \"$(find \"$data\" -name PG_VERSION -print -quit)\"",
+      "size=$(du -sk \"$data\" | cut -f1)",
+      "need=$((size * 2 + 262144))",
+      "for dir in /snapshot \"$data\"; do",
+      `  free=$(df -Pk "$dir" | tail -1 | awk '{print $4}')`,
+      "  if [ \"$free\" -lt \"$need\" ]; then echo \"Insufficient free space for the database copy and backup\" >&2; exit 1; fi",
+      "done"
+    ].join("\n")
+  )
+})
+
+const archive = Effect.fnUntraced(function*(db: Runtime, id: string, restore: boolean) {
+  if (!/^\d{13}-[a-f0-9]{8}$/.test(id)) return yield* Effect.fail("Invalid backup identifier.")
+  const path = yield* Path.Path
+  const mount = path.resolve("backups", id)
+  // The same pinned PostgreSQL image supplies tar, sha256sum and the correct numeric database owner.
+  yield* db.compose(
+    "run",
+    "--rm",
+    "--no-deps",
+    "-T",
+    "-v",
+    mount + ":/snapshot" + (restore ? ":ro" : ""),
+    "--entrypoint",
+    "sh",
+    "postgres",
+    "-ec",
+    "cd /snapshot; data=/var/lib/postgresql; " + (restore ?
+      "test -z \"$(ls -A \"$data\")\"; sha256sum -c checksum; tar -xpf cluster.tar -C \"$data\"" :
+      "test -n \"$(find \"$data\" -name PG_VERSION -print -quit)\"; test -z \"$(find \"$data\" -name postmaster.pid -print -quit)\"; tar -cpf cluster.tar -C \"$data\" .; sha256sum cluster.tar > checksum; sha256sum -c checksum; tar -tf cluster.tar >/dev/null")
+  )
+})
+
+/** @internal */
+export const snapshot = Effect.fnUntraced(function*(db: Runtime, state: State) {
+  const fs = yield* FileSystem.FileSystem
+  const id = String(yield* Clock.currentTimeMillis) + "-" + randomBytes(4).toString("hex")
+  yield* fs.makeDirectory("backups/" + id, { mode: 0o700 })
+  yield* archive(db, id, false)
+  yield* write("backups/" + id + "/state.json", state)
+  yield* Console.log("Verified local database backup", id)
+  return id
+})
+
+/** @internal */
+export const restored = Effect.fnUntraced(function*(host: Host, id: string, target: Slot) {
+  const current = { ...target, volume: freshVolume(host) }
+  const db = yield* runtime(host, current)
+  yield* archive(db, id, true)
+  yield* db.up("postgres")
+  return { current, db }
+})
+
+/** @internal */
+export const restorePoint = Effect.fnUntraced(function*(host: Host, id: string) {
+  if (!/^\d{13}-[a-f0-9]{8}$/.test(id)) return yield* Effect.fail("Invalid backup identifier.")
+  const point = yield* host.read("backups/" + id + "/state.json")
+  return point.current
+})

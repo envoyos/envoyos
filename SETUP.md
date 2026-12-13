@@ -14,7 +14,13 @@ Inspect the target and existing configuration with permission. Ask only what you
 
 Summarize the choices, expected costs, data leaving the host and any changes to existing services. Obtain approval for changes outside the owner's authorization. Use a private secret store or secure input. Never request keys, enrollment secrets or recovery codes in chat.
 
-## Build the installation
+## Choose the deployment
+
+For a new VPS with a published release, follow the [signed installer guide](docs/operations/osctl.md). Confirm the publisher key independently. Use the provider and enrollment sections below. Run `./osctl bootstrap` in place of the container command. Use the same guide for updates and recovery. Keep automatic updates off unless the owner approves downtime.
+
+For an unpublished build, another orchestrator or a custom deployment, use the source instructions below.
+
+## Build from source
 
 Keep a private deployment directory outside the checkout. Save the chosen revision, domain, enabled apps, provider names, secret references, persistent volume names, routes, backup policy and update commands there. Keep the checkout clean. If an installation exists, identify its credentials and volumes before proceeding. Use [recovery](docs/operations/recovery.md) for a restore.
 
@@ -40,7 +46,7 @@ Check `https://api.<domain>/health/ready` and open `https://<domain>/auth`. Have
 
 Verify sign-in in a private window, Home, Console, branding and each enabled app. Review **Settings → Infrastructure**. Exercise the selected providers with permitted sample data. Restart the services and verify persistence. Record the URLs, release, checks, failures, backup location and exact start, stop, update and recovery commands. Leave secret values out of the report.
 
-## Update an existing installation
+## Update a source installation
 
 Compare the installed revision with the owner's approved release. Read migration and configuration changes. List new apps and their permissions, hosts, costs and external services. Keep new apps disabled unless approved. Preserve the domain, keys, volumes and existing app choices.
 

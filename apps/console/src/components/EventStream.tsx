@@ -1,6 +1,7 @@
-import { AppMark, appName } from "@envoyos/ui/app-label"
+import { AppMark } from "@envoyos/ui/app-label"
 import { useScreen } from "../hooks/useScreen.ts"
 import { display, type Entry, keyOf, title } from "../lib/records.ts"
+import { AppLink } from "./RecordLinks.tsx"
 
 /**
  * Show a human activity timeline and a technical event stream from the same records.
@@ -63,8 +64,7 @@ export function EventStream({ rows }: { rows: ReadonlyArray<Entry> }) {
                     </a>
                   )}
                 <p className="truncate text-xs text-fg-muted">
-                  {[
-                    appName(String(row.app ?? "system")),
+                  <AppLink app={String(row.app ?? "system")} />{"  "}{[
                     row.resource,
                     row.resourceId,
                     row.revision != null ? "Revision " + String(row.revision) : null

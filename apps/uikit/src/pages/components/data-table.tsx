@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react"
 
 import { DataTable } from "@envoyos/ui/data-table"
+import { Identifier } from "@envoyos/ui/identifier"
 import { Kbd } from "@envoyos/ui/kbd"
 import { Label } from "@envoyos/ui/label"
 import { Switch } from "@envoyos/ui/switch"
@@ -166,6 +167,14 @@ const columns = helper.columns([
         </Preview>
       </Section>
 
+      <Section title="Copyable identifiers">
+        <Preview code={"<Identifier value=\"run-8241\" href=\"#invoices\" />"}>
+          <div className="flex flex-wrap gap-4">
+            <Identifier value="run-8241" href="#invoices" />
+            <Identifier value="notice-40" />
+          </div>
+        </Preview>
+      </Section>
       <Section title="Loading">
         <Preview
           height="xl"

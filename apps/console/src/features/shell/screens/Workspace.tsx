@@ -23,6 +23,7 @@ import { useHotkey } from "@tanstack/react-hotkeys"
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
 import { Predicate } from "effect"
 import { useEffect, useRef, useState } from "react"
+import { useMachineRows } from "../../platform/components/MachineIdentity.tsx"
 
 import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { Confirm } from "../../../components/Confirm.tsx"
@@ -78,7 +79,9 @@ export function Workspace(
   const { since, id, mode } = view
   const query = operator.list(listView(view))
   const { result, refresh } = useQuery(query)
-  const rows = result._tag === "Success" ? result.value : []
+  const records = result._tag === "Success" ? result.value : []
+  const machines = useMachineRows(page === "machines" ? records : [], operator.preview)
+  const rows = page === "machines" ? machines : records
   const selected = id && page !== "traces" ? rows.find((row) => keyOf(row) === id) : undefined
   const [rail, setRail] = usePreference(scenario ? "console.demo.rail" : "console.rail", "open")
   const collapsed = rail === "closed"

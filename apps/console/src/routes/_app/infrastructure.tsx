@@ -8,7 +8,7 @@ import { preloadView } from "../../lib/view.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/infrastructure")({
-  staticData: { page: "infrastructure", detailPage: true },
+  staticData: { page: "infrastructure" },
   loader: preloadView("infrastructure"),
   component: InfrastructureScreen
 })

@@ -9,6 +9,7 @@ import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowLeftIcon, X } from "@envoyos/ui/icons"
 import { useEffect, useRef } from "react"
+import { MachineIcon, MachineIdentity } from "../features/platform/components/MachineIdentity.tsx"
 import { RecordProperties } from "./RecordProperties.tsx"
 
 import { ProviderMark } from "@envoyos/ui/provider-mark"
@@ -71,28 +72,30 @@ export function Inspector(
           )}
       </header>
       {typeof row.provider === "string" && <ProviderMark provider={row.provider} />}
-      <div className="flex items-center justify-between gap-4 mt-3 mb-2">
-        <h2 className="min-w-0 text-lg font-[550] tracking-tight">
+      <div className="flex flex-wrap items-center justify-between gap-3 mt-3 mb-4">
+        <h2 className="flex items-center gap-2 min-w-0 text-lg font-[550] tracking-tight">
+          {view.page === "machines" && <MachineIcon row={row} size={20} />}
           {title(row) === row.app ? <AppLabel app={title(row)} /> : title(row)}
+          {view.page === "machines" && <MachineIdentity row={row} preview={operator.preview} />}
         </h2>
-        <Status row={row} />
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          <Status row={row} />
+          {buttons.map((action) => (
+            <Button
+              key={action}
+              variant="secondary"
+              disabled={view.page === "accounts" && result._tag !== "Success"}
+              onClick={() => act(action, row)}
+            >
+              {labels[action]}
+            </Button>
+          ))}
+        </div>
       </div>
       {row.failure != null && <p className="text-fg-muted my-2.5 leading-relaxed">{String(row.failure)}</p>}
       {typeof row.summary === "string" && (
         <p className="my-3 max-w-prose whitespace-pre-line leading-relaxed text-fg-muted">{row.summary}</p>
       )}
-      <div className="flex flex-wrap gap-2 mb-4 empty:hidden">
-        {buttons.map((action) => (
-          <Button
-            key={action}
-            variant="secondary"
-            disabled={view.page === "accounts" && result._tag !== "Success"}
-            onClick={() => act(action, row)}
-          >
-            {labels[action]}
-          </Button>
-        ))}
-      </div>
       <div className="mb-5 empty:hidden">{children}</div>
       <RecordProperties row={row} view={view} href={href} trace={trace} />
       {related.length > 0 && view.page !== "machines" && (

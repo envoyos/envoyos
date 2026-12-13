@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { AppLabel } from "@envoyos/ui/app-label"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Collection } from "../../../components/Collection.tsx"
+import { AppLink } from "../../../components/RecordLinks.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display, keyOf } from "../../../lib/records.ts"
 import { ModelSetup } from "../components/ModelSetup.tsx"
@@ -51,7 +51,7 @@ export function ModelsScreen() {
                 <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
                   {Array.isArray(row.apps) && row.apps.map((app) => (
                     <span key={app} className="flex items-center gap-1">
-                      <AppLabel app={String(app)} />
+                      <AppLink app={String(app)} />
                     </span>
                   ))}
                   {Array.isArray(row.modes) &&

@@ -6,7 +6,7 @@ import { Schema } from "effect"
 import type { Column } from "../lib/collection.ts"
 
 export const displaySettings = Schema.Struct({
-  layout: Schema.Literals(["Default", "List", "Table", "Board", "Timeline"]),
+  layout: Schema.Literals(["Default", "Table", "Board", "Timeline"]),
   order: Schema.String,
   descending: Schema.Boolean,
   group: Schema.String,
@@ -22,7 +22,7 @@ export const defaults: Settings = {
   order: "",
   descending: false,
   group: "",
-  hidden: ["id"]
+  hidden: ["id", "trace"]
 }
 export function DisplayOptions(
   { settings, columns, change }: { settings: Settings; columns: Array<Column>; change: (next: Settings) => void }
@@ -36,7 +36,7 @@ export function DisplayOptions(
     <DisplayMenu changed={layout !== "Default" || !!order} reset={() => change(defaults)}>
       <div className="space-y-5 px-4 pt-4 pb-3">
         <LayoutPicker
-          value={layout === "Default" || layout === "Table" ? "List" : layout}
+          value={layout}
           board={!!groups.length}
           timeline={!!dates.length}
           change={(name) =>
@@ -74,7 +74,7 @@ export function DisplayOptions(
                   change={(value) =>
                     change({
                       ...settings,
-                      layout: layout === "Default" ? "List" : layout,
+                      layout: layout === "Default" ? "Table" : layout,
                       rowGroup: "",
                       group: options.find((c) => c.label === value)?.field ?? ""
                     })}
@@ -126,7 +126,7 @@ export function DisplayOptions(
         </div>
       </div>
       <DisplayProperties>
-        <div className="mb-2 font-medium">{layout === "Default" ? "List" : layout} options</div>
+        <div className="mb-2 font-medium">{layout === "Default" ? "Display" : layout} options</div>
         {layout === "Board" && (
           <label className="flex justify-between items-center mb-4 text-fg-muted font-medium">
             Show empty columns<Switch
@@ -136,20 +136,11 @@ export function DisplayOptions(
             />
           </label>
         )}
-        {layout !== "Board" && layout !== "Timeline" && (
-          <label className="flex justify-between items-center mb-4 text-fg-muted font-medium">
-            Table<Switch
-              size="sm"
-              checked={layout === "Table"}
-              onCheckedChange={(checked) => change({ ...settings, layout: checked ? "Table" : "List" })}
-            />
-          </label>
-        )}
         <p className="mb-3 text-fg-muted font-medium">Display properties</p>
         <PropertyPicker
           options={columns.filter((c) => c.field !== group && (layout !== "Board" || c.field !== settings.rowGroup))}
           hidden={hidden}
-          change={(hidden) => change({ ...settings, layout: layout === "Default" ? "List" : layout, hidden })}
+          change={(hidden) => change({ ...settings, layout: layout === "Default" ? "Table" : layout, hidden })}
         />
       </DisplayProperties>
     </DisplayMenu>

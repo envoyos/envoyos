@@ -1,6 +1,6 @@
 import { useTablePreferences } from "@envoyos/react/TablePreferences"
-import { AppLabel } from "@envoyos/ui/app-label"
 import { DataTable, dataTableColumns } from "@envoyos/ui/data-table"
+import { AppLink, RecordId } from "../../../components/RecordLinks.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -34,12 +34,12 @@ export function InboxScreen() {
     column.accessor(keyOf, {
       id: "id",
       header: "ID",
-      cell: ({ getValue }) => <code className="select-all text-xs text-fg-muted">{getValue()}</code>
+      cell: ({ row }) => <RecordId row={row.original} />
     }),
     column.accessor((item) => String(item.app ?? "system"), {
       id: "app",
       header: "Application",
-      cell: ({ getValue }) => <AppLabel app={getValue()} />
+      cell: ({ getValue }) => <AppLink app={getValue()} />
     }),
     ...(rows.some((item) => item.category || item.kind) ?
       [column.accessor((item) => String(item.category ?? item.kind ?? "—"), {

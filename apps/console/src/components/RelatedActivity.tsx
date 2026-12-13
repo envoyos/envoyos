@@ -4,8 +4,9 @@
  * @since 0.0.1
  */
 import { useQuery } from "@envoyos/react/Requests"
-import { AppLabel } from "@envoyos/ui/app-label"
 import { CalendarIcon, MonitorIcon, PlayIcon, UploadIcon, ZapIcon } from "@envoyos/ui/icons"
+import { MachineIcon, useMachineRows } from "../features/platform/components/MachineIdentity.tsx"
+import { AppLink } from "./RecordLinks.tsx"
 
 import type { Page } from "../features/shell/model/pages.ts"
 import type { bind } from "../lib/atomRegistry.ts"
@@ -42,7 +43,9 @@ export function RelatedActivity(
   const [defaultLabel, Icon, time] = sections[page]
   const label = heading ?? defaultLabel
   const { result, refresh } = useQuery(operator.list({ ...view, page, id: "", before: "" }))
-  const rows = result._tag === "Success" ? result.value.filter(match) : []
+  const records = result._tag === "Success" ? result.value.filter(match) : []
+  const machines = useMachineRows(page === "machines" ? records : [], operator.preview)
+  const rows = page === "machines" ? machines : records
   const recent = rows.slice(0, 6)
   const history = rows.slice(0, 24).reverse()
 
@@ -85,14 +88,21 @@ export function RelatedActivity(
               </div>
             )}
             {recent.map((row) => (
-              <a
+              <div
                 key={keyOf(row)}
-                href={href(page, keyOf(row))}
-                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-hover"
+                className="relative flex items-center justify-between gap-3 px-4 py-3 hover:bg-hover"
               >
                 <div className="min-w-0">
                   <p className="truncate">
-                    {view.page === "workflows" && row.app ? <AppLabel app={String(row.app)} /> : title(row)}
+                    <a className="after:absolute after:inset-0" href={href(page, keyOf(row))}>
+                      {page === "machines" && <MachineIcon row={row} />}{" "}
+                      {view.page === "workflows" ? keyOf(row) : title(row)}
+                    </a>
+                    {view.page === "workflows" && typeof row.app === "string" && (
+                      <span className="ml-2">
+                        <AppLink app={row.app} />
+                      </span>
+                    )}
                   </p>
                   {row[time] != null && (
                     <p className="text-xs text-fg-muted">
@@ -102,7 +112,7 @@ export function RelatedActivity(
                   )}
                 </div>
                 <Status row={row} />
-              </a>
+              </div>
             ))}
           </>
         )}

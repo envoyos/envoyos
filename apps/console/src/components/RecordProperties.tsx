@@ -1,8 +1,7 @@
 import { AppLabel } from "@envoyos/ui/app-label"
-import { IconButton } from "@envoyos/ui/icon-button"
-import { CheckIcon, ClockIcon, CopyIcon, HashIcon, TagIcon } from "@envoyos/ui/icons"
+import { ClockIcon, HashIcon, TagIcon } from "@envoyos/ui/icons"
+import { Identifier } from "@envoyos/ui/identifier"
 import { Predicate } from "effect"
-import { useState } from "react"
 import { type Page, pages } from "../features/shell/model/pages.ts"
 import { display, type Entry, fields, state, title } from "../lib/records.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
@@ -19,27 +18,6 @@ export const destinations = new Map<string, Page>([
   ["schedule", "schedules"]
 ])
 
-function Identifier({ value }: { value: string }) {
-  const [feedback, setFeedback] = useState("")
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value)
-      setFeedback("Copied")
-    } catch {
-      setFeedback("Couldn’t copy. Select the ID to copy it manually.")
-    }
-  }
-  return (
-    <div className="flex items-center gap-1">
-      <code className="select-all text-xs">{value}</code>
-      <IconButton aria-label="Copy ID" className="size-6 shrink-0" onClick={copy} onBlur={() => setFeedback("")}>
-        {feedback === "Copied" ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-      </IconButton>
-      <span role="status" className={feedback === "Copied" ? "sr-only" : "text-xs text-fg-muted"}>{feedback}</span>
-    </div>
-  )
-}
-
 /**
  * @stability unstable
  * @since 0.0.1
@@ -51,7 +29,7 @@ export function RecordProperties(
     !["failure", "key", "readings"].includes(key) && !(key === "summary" && typeof value === "string") &&
     !(["title", "name", "label"].includes(key) && value === title(row)) &&
     !(["state", "status"].includes(key) && value === state(row)) &&
-    !(view.page === "machines" && ["advertised", "capacity", "online", "heartbeat"].includes(key))
+    !(view.page === "machines" && ["machineIcon", "advertised", "capacity", "online", "heartbeat"].includes(key))
   )
   if (trace && !row.trace) properties.push(["trace", trace])
   if (view.page === "runs" && row.logs == null) properties.push(["logs", "View logs"])
@@ -87,11 +65,11 @@ export function RecordProperties(
                 {label}
               </dt>
               <dd className="min-w-0 text-[13px]">
-                {destination ?
+                {kind === "trace" && trace ? <Identifier value={trace} href={href("traces", trace)} /> : destination ?
                   (
                     <a
                       className="focus-ring inline-flex max-w-full items-center gap-1.5 rounded-sm font-medium hover:text-accent"
-                      href={href(destination[0], kind === "logs" ? "" : kind === "trace" ? trace : id)}
+                      href={href(destination[0], kind === "logs" ? "" : id)}
                     >
                       {kind === "app" ? <AppLabel app={id} /> : <span>{id}</span>}
                     </a>

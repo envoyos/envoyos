@@ -40,11 +40,24 @@ const fields = [
   ["next", "Next run"],
   ["durationMs", "Duration"],
   ["progress", "Progress"],
+  ["measurement", "Value"],
+  ["concurrency", "Concurrency"],
+  ["heartbeat", "Heartbeat"],
+  ["collectedAt", "Last updated"],
+  ["nextAt", "Next run"],
+  ["trace", "Trace"],
   ["id", "ID"]
 ] as const
 
 /** @stability unstable */
 export function raw(row: Entry, field: string) {
+  if (field === "measurement" && row.freshness) {
+    if (row.freshness === "unavailable") return "—"
+    if (row.values) {
+      return Object.entries(row.values).map(([name, value]) => display(name, value) + " " + name).join(", ")
+    }
+    return row.value == null ? "" : display("value", row.value)
+  }
   if (field === "text") return [title(row), row.name, row.summary].join(" ").trim()
   if (field === "status") return state(row)
   if (field === "name") return title(row)
@@ -54,7 +67,6 @@ export function raw(row: Entry, field: string) {
 }
 
 export const activityFields = [
-  ["trace", "Trace"],
   ["resource", "Resource"],
   ["resourceId", "Resource ID"],
   ["revision", "Revision"],
@@ -76,7 +88,8 @@ export function columns(rows: ReadonlyArray<Entry>, activity = false) {
       date,
       options,
       groupable: !date &&
-        !["text", "id", "durationMs", "progress", "trace", "resourceId", "correlation", "causation"].includes(field) &&
+        !["text", "id", "durationMs", "progress", "measurement", "trace", "resourceId", "correlation", "causation"]
+          .includes(field) &&
         options.length <= 30
     }]
   })

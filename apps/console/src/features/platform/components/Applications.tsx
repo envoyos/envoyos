@@ -107,16 +107,18 @@ export function ApplicationScreen(props: Props) {
     <article className="mx-auto grid max-w-5xl gap-5 px-4 pt-7 pb-20 @min-[640px]:px-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <Identity app={app} />
-        <Status row={app} />
+        <div className="ml-auto flex items-center gap-4">
+          <Status row={app} />{" "}
+          <nav className="flex gap-4 text-xs font-medium text-fg-muted [&_a:hover]:text-fg">
+            {(["logs", "traces"] as const).map((page) => (
+              <a key={page} className="capitalize" href={props.href(page) + "&app=" + encodeURIComponent(keyOf(app))}>
+                {page}
+              </a>
+            ))}
+          </nav>
+        </div>
       </header>
       <Capabilities app={app} />
-      <nav className="flex gap-4 text-xs font-medium text-fg-muted [&_a:hover]:text-fg">
-        {(["logs", "traces"] as const).map((page) => (
-          <a key={page} className="capitalize" href={props.href(page) + "&app=" + encodeURIComponent(keyOf(app))}>
-            {page}
-          </a>
-        ))}
-      </nav>
       <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
         <div className="grid min-w-0 gap-4">
           <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="runs" />

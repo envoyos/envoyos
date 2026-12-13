@@ -40,7 +40,7 @@ function Collection() {
   const [selected, select] = useState<ReadonlyArray<string>>(["In progress", "Planned"])
   const [exclude, setExclude] = useState(false)
   const [hidden, hide] = useState<ReadonlyArray<string>>([])
-  const [layout, setLayout] = useState<ViewLayout>("List")
+  const [layout, setLayout] = useState<ViewLayout>("Table")
   const [order, sort] = useState("Default")
   const change = (next: ReadonlyArray<string>) => {
     select(next)
@@ -65,11 +65,11 @@ function Collection() {
           </DropdownMenuSub>
         </AddFilterMenu>
         <DisplayMenu
-          changed={layout !== "List" || !!hidden.length || order !== "Default"}
+          changed={layout !== "Table" || !!hidden.length || order !== "Default"}
           reset={() => {
             hide([])
             sort("Default")
-            setLayout("List")
+            setLayout("Table")
           }}
         >
           <div className="space-y-5 px-4 pt-4 pb-3">

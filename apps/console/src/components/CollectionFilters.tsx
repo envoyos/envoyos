@@ -166,7 +166,11 @@ function Picker({ props }: { props: Props }) {
             <DropdownMenuSubTrigger icon={<ViewIcon name="advanced" />}>Advanced filter</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               {[false, true].map((any) => (
-                <DropdownMenuItem key={String(any)} onSelect={() => props.change({ ...props.conditions, any })}>
+                <DropdownMenuItem
+                  className="ps-2!"
+                  key={String(any)}
+                  onSelect={() => props.change({ ...props.conditions, any })}
+                >
                   {any ? "Match any filter" : "Match all filters"}
                   {props.conditions.any === any && <CheckIcon className="ml-auto" />}
                 </DropdownMenuItem>

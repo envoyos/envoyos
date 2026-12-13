@@ -1,13 +1,16 @@
 import { AppLabel } from "@envoyos/ui/app-label"
 import { ClockIcon } from "@envoyos/ui/icons"
+import { Identifier } from "@envoyos/ui/identifier"
 import { Progress } from "@envoyos/ui/progress"
 import { Fragment } from "react"
 import { Notification } from "../features/activity/components/Notification.tsx"
+import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx"
 import { useScreen } from "../hooks/useScreen.ts"
 import { caption, type Column, raw } from "../lib/collection.ts"
 import { type Entry, keyOf, title } from "../lib/records.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import type { Settings } from "./DisplayOptions.tsx"
+import { AppLink, RecordId, SampleStatus } from "./RecordLinks.tsx"
 import { FilterValue } from "./ViewMenu.tsx"
 
 const day = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
@@ -26,19 +29,18 @@ function groupRecords(rows: ReadonlyArray<Entry>, keyOfRow: (row: Entry) => stri
 }
 
 function Property({ row, column }: { row: Entry; column: Column }) {
-  const { href } = useScreen()
+  const { href, view } = useScreen()
   const value = caption(row, column.field)
+  if (column.field === "measurement") return <span className="tabular-nums">{value}</span>
+  if (column.field === "id") return <RecordId row={row} />
+  if (column.field === "app" && typeof row.app === "string") return <AppLink app={row.app} />
   if (column.field === "trace" && typeof row.trace === "string" && row.trace) {
-    return (
-      <a
-        className="inline-block align-middle max-w-40 truncate font-mono text-xs hover:text-fg hover:underline"
-        title={row.trace}
-        href={href("traces", row.trace)}
-      >
-        {row.trace}
-      </a>
-    )
+    return <Identifier value={row.trace} href={href("traces", row.trace.split(":")[0])} />
   }
+  if (["resourceId", "correlation", "causation"].includes(column.field) && value !== "—") {
+    return <Identifier value={value} />
+  }
+  if (view.page === "infrastructure" && column.field === "status") return <SampleStatus row={row} />
   if (column.field === "progress" && typeof row.progress === "number") {
     return (
       <span className="inline-flex items-center gap-2">
@@ -83,13 +85,21 @@ export function RecordLayouts(
       : href(target, keyOf(row))
   function label(row: Entry) {
     if (view.page === "inbox") return <Notification item={row} />
+    if (view.page === "machines") {
+      return (
+        <span className="inline-flex gap-2 items-center">
+          <MachineIcon row={row} />
+          {title(row)}
+        </span>
+      )
+    }
+    if (view.page === "infrastructure") return <span>{title(row)}</span>
     if (view.page === "activity") {
       return <span data-record="" className="block max-w-80 truncate" title={String(row.name)}>{title(row)}</span>
     }
     return view.page === "applications" ? <AppLabel app={keyOf(row)} /> : title(row)
   }
-  const inline = view.page === "inbox" || view.page === "activity"
-  const Container = inline ? "div" : "a"
+  const inline = view.page === "inbox" || view.page === "activity" || view.page === "infrastructure"
   const groups = groupRecords(rows, (row) => {
     const value = raw(row, group)
     return timeline && typeof value === "number" ? day.format(value) : String(value)
@@ -107,7 +117,11 @@ export function RecordLayouts(
             <h3 className="flex h-12 items-center gap-2 px-1.5 text-[13px] font-medium tracking-normal">
               {timeline ? <ClockIcon size={14} className="text-icon" /> : null}
               {key
-                ? <FilterValue label={dimension.label} value={key} />
+                ? dimension.field === "app"
+                  ? <AppLink app={key} />
+                  : view.page === "infrastructure" && dimension.field === "status" && key === "current"
+                  ? "Resources"
+                  : <FilterValue label={dimension.label} value={key} />
                 : timeline
                 ? "No date"
                 : "No " + dimension.label.toLowerCase()}
@@ -166,18 +180,21 @@ export function RecordLayouts(
                   <Fragment key={groupName}>
                     {lane && (
                       <h4 className="flex gap-2 items-center px-1 pt-2 text-xs text-fg-muted">
-                        <FilterValue label={lane.label} value={groupName || "No " + lane.label.toLowerCase()} />
+                        {lane.field === "app" && groupName ? <AppLink app={groupName} /> : (
+                          <FilterValue
+                            label={lane.label}
+                            value={groupName || "No " + lane.label.toLowerCase()}
+                          />
+                        )}
                         {members.length}
                       </h4>
                     )}
                     {members.map((row, i) => (
-                      <Container
+                      <div
                         key={keyOf(row) + i}
-                        data-record={inline ? undefined : ""}
                         data-surface={board ? "card" : undefined}
-                        href={inline ? undefined : link(row)}
                         className={board
-                          ? "block min-w-0 min-h-[66px] rounded-md bg-panel px-3 py-2.5 tracking-normal text-fg hover:bg-selected"
+                          ? "relative block min-w-0 min-h-[66px] rounded-md bg-panel px-3 py-2.5 tracking-normal text-fg hover:bg-selected"
                           : "relative flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-3 hover:bg-hover"}
                       >
                         {timeline && (
@@ -189,7 +206,13 @@ export function RecordLayouts(
                           className="block min-w-0 flex-1 basis-40 truncate font-medium"
                           title={inline ? undefined : title(row)}
                         >
-                          {label(row)}
+                          {inline
+                            ? label(row)
+                            : (
+                              <a data-record="" href={link(row)} className="after:absolute after:inset-0">
+                                {label(row)}
+                              </a>
+                            )}
                         </div>
                         {board && view.page !== "inbox" && typeof row.summary === "string" && (
                           <p className="mt-1 line-clamp-2 text-xs text-fg-muted">{row.summary}</p>
@@ -202,7 +225,7 @@ export function RecordLayouts(
                             <Property key={c.field} column={c} row={row} />
                           ))}
                         </span>
-                      </Container>
+                      </div>
                     ))}
                   </Fragment>
                 ))}

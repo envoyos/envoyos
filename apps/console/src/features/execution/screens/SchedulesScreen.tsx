@@ -1,4 +1,4 @@
-import { AppLabel } from "@envoyos/ui/app-label"
+import { AppLink } from "../../../components/RecordLinks.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -26,15 +26,19 @@ export function SchedulesScreen() {
                     | { expression?: string; timezone?: string; everyMs?: number; kind?: string }
                     | undefined
                   return (
-                    <a
-                      data-record
-                      className="grid gap-2 border-t border-hairline px-2 py-4 hover:bg-hover @min-[690px]:grid-cols-[1fr_1fr_190px]"
-                      href={href("schedules", keyOf(row))}
+                    <div
+                      className="relative grid gap-2 border-t border-hairline px-2 py-4 hover:bg-hover @min-[690px]:grid-cols-[1fr_1fr_190px]"
                       key={keyOf(row)}
                     >
                       <div>
-                        <strong className="font-medium">{title(row)}</strong>
-                        <p className="text-xs text-fg-muted">{row.app != null && <AppLabel app={String(row.app)} />}</p>
+                        <a
+                          data-record=""
+                          href={href("schedules", keyOf(row))}
+                          className="font-medium after:absolute after:inset-0"
+                        >
+                          {title(row)}
+                        </a>
+                        <p className="text-xs text-fg-muted">{row.app != null && <AppLink app={String(row.app)} />}</p>
                       </div>
                       <div>
                         <code className="text-xs">
@@ -51,7 +55,7 @@ export function SchedulesScreen() {
                           </>
                         )}
                       </div>
-                    </a>
+                    </div>
                   )
                 })}
               </section>

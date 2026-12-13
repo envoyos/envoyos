@@ -40,7 +40,7 @@ export function parseRoute(current: string, page: Page) {
   const level = params.get("level")
   const view: View = {
     page,
-    id: page === "inbox" || page === "activity" ? "" : id,
+    id: page === "inbox" || page === "activity" || page === "infrastructure" ? "" : id,
     ...(page === "logs" && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
     before: params.get("before") ?? "",
     since,

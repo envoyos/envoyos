@@ -21,6 +21,7 @@ import { AiFilter } from "./AiFilter.tsx"
 import { FilterBar, FilterButton } from "./CollectionFilters.tsx"
 import { defaults, DisplayOptions, displaySettings } from "./DisplayOptions.tsx"
 import { RecordLayouts } from "./RecordLayouts.tsx"
+import { AppLink } from "./RecordLinks.tsx"
 import { Status } from "./Status.tsx"
 
 const decodeFilters = Schema.decodeOption(Schema.fromJsonString(ruleSet))
@@ -263,20 +264,22 @@ export function Collection(
                             ""
                         )
                     return (
-                      <a
-                        data-record=""
-                        className="flex items-center px-3 gap-2 @min-[720px]:px-[22px] @min-[720px]:gap-3 h-11 border-b border-hairline/65 tabular-nums hover:bg-hover aria-[current]:bg-selected [&>svg]:flex-none [&>svg]:text-icon-muted [&_small]:w-1/4 [&_small]:text-right [&_small]:truncate [&_small]:text-xs [&_small]:text-fg-muted @min-[720px]:[&_[data-tone]]:w-[105px] @max-[480px]:[&_[data-tone]+small]:hidden @max-[480px]:[&>svg:last-child]:hidden"
+                      <div
+                        className="relative flex items-center px-3 gap-2 @min-[720px]:px-[22px] @min-[720px]:gap-3 h-11 border-b border-hairline/65 tabular-nums hover:bg-hover aria-[current]:bg-selected [&>svg]:flex-none [&>svg]:text-icon-muted [&_small]:w-1/4 [&_small]:text-right [&_small]:truncate [&_small]:text-xs [&_small]:text-fg-muted @min-[720px]:[&_[data-tone]]:w-[105px] @max-[480px]:[&_[data-tone]+small]:hidden @max-[480px]:[&>svg:last-child]:hidden"
                         key={key + index}
                         aria-current={!spans && key === id ? "true" : undefined}
-                        href={page === "traces" && !trace ? undefined : href(target, trace ? String(row.trace) : key)}
                       >
                         <Icon size={16} />
-                        <span className="truncate flex-1 font-medium">
+                        <a
+                          data-record=""
+                          href={page === "traces" && !trace ? undefined : href(target, trace ? String(row.trace) : key)}
+                          className="truncate flex-1 font-medium after:absolute after:inset-0"
+                        >
                           {label === row.app ? <AppLabel app={label} /> : label}
-                        </span>
+                        </a>
                         <span className="w-[16%] truncate text-xs text-fg-muted @max-[720px]:hidden">
                           {typeof row.app === "string" && row.app !== label
-                            ? <AppLabel app={row.app} />
+                            ? <AppLink app={row.app} />
                             : String(row.app !== label ? row.section ?? "" : row.provider ?? "")}
                         </span>
                         {trace && typeof row.durationMs === "number" && (
@@ -290,7 +293,7 @@ export function Collection(
                         <Status row={row} />
                         <small>{detail}</small>
                         <ChevronRight size={13} />
-                      </a>
+                      </div>
                     )
                   })}
                 </>

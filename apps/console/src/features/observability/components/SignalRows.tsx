@@ -1,4 +1,4 @@
-import { AppLabel } from "@envoyos/ui/app-label"
+import { AppLink } from "../../../components/RecordLinks.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display, type Entry, keyOf, title } from "../../../lib/records.ts"
@@ -52,7 +52,7 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
                 {title(row)}
               </a>
               <span className="flex items-center gap-2 truncate text-fg-muted">
-                {row.app ? <AppLabel app={String(row.app)} /> : display("app", row.app)}
+                {row.app ? <AppLink app={String(row.app)} /> : display("app", row.app)}
               </span>
               {traces
                 ? (

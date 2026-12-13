@@ -216,7 +216,7 @@ function CheckboxMark({ elevated = false }: { elevated?: boolean }) {
       className={cn(
         "grid size-4 shrink-0 place-items-center rounded-[5px] transition-[background-color,box-shadow] duration-150 group-data-checked/item:bg-accent-solid group-data-checked/item:shadow-none",
         elevated
-          ? "size-3.5 rounded-[3px] pointer-coarse:shadow-[inset_0_0_0_1px_var(--color-icon-muted)] group-data-highlighted/item:shadow-[inset_0_0_0_1px_var(--color-accent-solid-hover)] group-data-checked/item:shadow-none!"
+          ? "size-3.5 rounded-[3px] shadow-[inset_0_0_0_1px_var(--color-icon)] group-data-highlighted/item:shadow-[inset_0_0_0_1px_var(--color-accent-solid-hover)] group-data-checked/item:shadow-none!"
           : "shadow-[inset_0_0_0_1.5px_var(--color-icon)]"
       )}
     >

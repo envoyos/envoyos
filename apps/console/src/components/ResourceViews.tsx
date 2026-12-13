@@ -6,6 +6,8 @@
 import { AppLabel } from "@envoyos/ui/app-label"
 import { ChevronRight } from "@envoyos/ui/icons"
 import { Progress } from "@envoyos/ui/progress"
+import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx"
+import { AppLink, SampleStatus } from "./RecordLinks.tsx"
 
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { type Page, pages } from "../features/shell/model/pages.ts"
@@ -79,12 +81,21 @@ export function ResourceViews({ page, rows, href, layout, caption: describe }: P
             )
           ]
           const headline = title(row)
+          const name = page === "infrastructure"
+            ? headline
+            : (
+              <a data-record="" className="after:absolute after:inset-0 after:rounded-lg" href={href(page, keyOf(row))}>
+                {headline === row.app
+                  ? <AppLabel app={headline} />
+                  : cards
+                  ? headline
+                  : headline.replace(/([a-z])([A-Z])/g, "$1 $2")}
+              </a>
+            )
           return (
-            <a
-              data-record=""
-              href={href(page, keyOf(row))}
+            <div
               key={keyOf(row) + index}
-              className={"group/record block min-w-0 wrap-anywhere " + (cards
+              className={"group/record relative block min-w-0 wrap-anywhere " + (cards
                 ? "rounded-lg bg-panel hover:border-icon-muted/50"
                 : timeline
                 ? "relative mb-2 rounded-lg hover:bg-hover"
@@ -108,27 +119,31 @@ export function ResourceViews({ page, rows, href, layout, caption: describe }: P
                           ? "grid size-9 shrink-0 place-items-center rounded-lg border border-hairline bg-field text-icon"
                           : "text-icon"}
                       >
-                        {provider ? <ProviderMark provider={provider} /> : <Icon size={cards ? 19 : 16} />}
+                        {page === "machines"
+                          ? <MachineIcon row={row} size={19} />
+                          : provider
+                          ? <ProviderMark provider={provider} />
+                          : <Icon size={cards ? 19 : 16} />}
                       </span>
                     )}
                   {cards && layout === "catalog"
                     ? <span className="flex-1" />
                     : (
                       <span className="min-w-0 flex-1 font-medium">
-                        {headline === row.app
-                          ? <AppLabel app={headline} />
-                          : headline.replace(/([a-z])([A-Z])/g, "$1 $2")}
+                        {name}
                       </span>
                     )}
-                  <Status row={row} />
-                  <ChevronRight
-                    size={13}
-                    className="shrink-0 text-icon-muted opacity-50 group-hover/record:opacity-100"
-                  />
+                  {page === "infrastructure" ? <SampleStatus row={row} /> : (
+                    <>
+                      <Status row={row} />
+                      <ChevronRight
+                        size={13}
+                        className="shrink-0 text-icon-muted opacity-50 group-hover/record:opacity-100"
+                      />
+                    </>
+                  )}
                 </div>
-                {cards && layout === "catalog" && (
-                  <h3 className="mt-4 text-sm font-[550] tracking-tight">{headline}</h3>
-                )}
+                {cards && layout === "catalog" && <h3 className="mt-4 text-sm font-[550] tracking-tight">{name}</h3>}
                 {layout === "metrics" && (
                   <div className="mt-3 text-xl leading-tight font-medium tracking-tight tabular-nums">
                     {row.freshness === "unavailable"
@@ -179,19 +194,25 @@ export function ResourceViews({ page, rows, href, layout, caption: describe }: P
                     {Array.from({ length: Math.min(10, row.concurrency) }, (_, i) => (
                       <i className="w-2 h-3 rounded-xs bg-accent/60" key={i} />
                     ))}
-                    {row.concurrency} concurrent
+                    {row.concurrency} concurrent{typeof row.app === "string" && (
+                      <span className="ml-auto">
+                        <AppLink app={row.app} />
+                      </span>
+                    )}
                   </div>
                 )}
                 <div className="flex flex-wrap justify-between gap-x-2 text-xs text-fg-muted empty:hidden [&>*]:mt-1.5">
                   {caption.map((value) =>
-                    value === row.app ? <AppLabel key={value} app={value} /> : <span key={value}>{value}</span>
+                    value === row.app
+                      ? typeof row.concurrency === "number" ? null : <AppLink key={value} app={value} />
+                      : <span key={value}>{value}</span>
                   )}
                   {typeof time === "number" && <time>{display("at", time)}</time>}
                   {typeof row.capacity === "number" && <span>{row.capacity} slots</span>}
                   {typeof row.preference === "string" && <span>{row.preference}</span>}
                 </div>
               </div>
-            </a>
+            </div>
           )
         })}
       </div>

@@ -2,6 +2,8 @@
 
 A paired machine runs registered work by making outbound HTTPS requests. Keep PostgreSQL, S3 master keys and cluster credentials on the server. The current workload is `image.checksum`. Each worker is scoped to one enabled application.
 
+In Console, open **Machines**, choose a machine and select **Edit machine** to change its display name and icon. These preferences apply to your account. The worker ID and dispatch settings stay the same.
+
 ## Enroll a worker
 
 Use a private directory for the credential file. On a machine with the workspace installed, set the deployment domain and an unused file path.

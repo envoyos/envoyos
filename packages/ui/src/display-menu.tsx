@@ -1,9 +1,10 @@
 import type { ReactNode } from "react"
 import { toggleFilter, toolButton } from "./filter-menu.tsx"
+import { TableIcon } from "./icons.tsx"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx"
 import { ViewIcon } from "./view-icon.tsx"
 const layouts = [
-  ["List", "list"],
+  ["Table", "table"],
   ["Board", "board"],
   ["Timeline", "timeline"]
 ] as const
@@ -11,7 +12,7 @@ const layouts = [
 export type ViewLayout = typeof layouts[number][0]
 export function LayoutPicker(
   { value, change, board = true, timeline = true }: {
-    value: ViewLayout
+    value: ViewLayout | "Default"
     change: (layout: ViewLayout) => void
     board?: boolean
     timeline?: boolean
@@ -19,17 +20,23 @@ export function LayoutPicker(
 ) {
   return (
     <div className="-mx-1.5 flex gap-1.5" role="group" data-slot="layout-picker" aria-label="Layout">
-      {layouts.filter(([name]) => name === "Board" ? board : name === "Timeline" ? timeline : true).map((
+      {layouts.map((
         [name, icon]
       ) => (
         <button
           key={name}
           type="button"
           aria-pressed={value === name}
-          className="surface-control focus-ring inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 leading-[normal] text-fg-muted font-medium"
+          disabled={name === "Board" ? !board : name === "Timeline" && !timeline}
+          title={name === "Board" && !board
+            ? "No grouping fields available"
+            : name === "Timeline" && !timeline
+            ? "No date fields available"
+            : undefined}
+          className="surface-control focus-ring disabled:opacity-45 inline-flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 leading-[normal] text-fg-muted font-medium"
           onClick={() => change(name)}
         >
-          <ViewIcon name={icon} size={14} />
+          {icon === "table" ? <TableIcon size={14} /> : <ViewIcon name={icon} size={14} />}
           {name}
         </button>
       ))}

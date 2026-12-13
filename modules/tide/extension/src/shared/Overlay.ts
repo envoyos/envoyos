@@ -55,3 +55,22 @@ export type Reply =
   | { readonly type: "angles"; readonly angles: ReadonlyArray<Angle> }
   | { readonly type: "problem"; readonly problem: string }
   | { readonly type: "done" }
+
+export interface Exchange {
+  readonly question: string
+  readonly text: string
+  readonly angles: ReadonlyArray<Angle>
+  readonly id: string
+}
+
+export interface ResumeRequest {
+  readonly type: "askHistory"
+  readonly account: AccountId
+  readonly postId: XPostId
+}
+
+export type ResumeAnswer = {
+  readonly conversationId: ConversationId | null
+  readonly turns: ReadonlyArray<Exchange>
+  readonly post: { readonly handle: string | null; readonly text: string } | null
+} | { readonly problem: string }

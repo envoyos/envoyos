@@ -18,6 +18,7 @@ import { Database } from "../../platform/db/Database.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { MemoryReads } from "../memory/MemoryReads.ts"
 import { people, peopleStats } from "../people/tables.ts"
+import { PostCards } from "../posts/PostCards.ts"
 import { suggestions } from "../suggestions/tables.ts"
 
 // A comma-separated query value as its items: trimmed, empty ones dropped, each once.
@@ -45,6 +46,7 @@ export class Overlay extends Context.Service<Overlay, {
     Effect.gen(function*() {
       const db = yield* Database
       const accounts = yield* Accounts
+      const cards = yield* PostCards
       const memory = yield* MemoryReads
 
       const read = Effect.fn("Overlay.read")(function*(userId: UserId, query: {
@@ -62,6 +64,7 @@ export class Overlay extends Context.Service<Overlay, {
         const owner = userId as `user_${string}`
 
         const mine = yield* accounts.list(userId)
+        const profiles = yield* cards.people(userId, mine.flatMap((a) => a.xUserId ? [a.xUserId] : []))
         const rows = postIds.length === 0 ? [] : yield* db.select({
           id: suggestions.id,
           accountId: suggestions.accountId,
@@ -141,9 +144,15 @@ export class Overlay extends Context.Service<Overlay, {
         })
 
         return new OverlayAnswer({
-          accounts: mine.map((account) =>
-            new OverlayAccount({ id: account.id, handle: account.handle, colour: account.colour })
-          ),
+          accounts: mine.map(({ id, handle, colour, xUserId }) => {
+            const avatarUrl = xUserId ? profiles.get(xUserId)?.avatarUrl : null
+            return new OverlayAccount({
+              id,
+              handle,
+              colour,
+              ...(avatarUrl?.startsWith("https://pbs.twimg.com/profile_images/") ? { avatarUrl } : {})
+            })
+          }),
           posts,
           people: peopleKnown
         })

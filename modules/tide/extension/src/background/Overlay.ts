@@ -13,10 +13,13 @@ import * as Stream from "effect/Stream"
 import type {
   CheckAnswer,
   CheckRequest,
+  Exchange,
   KeepAnswer,
   KeepRequest,
   OverlayRead,
   Reply,
+  ResumeAnswer,
+  ResumeRequest,
   Turn,
   View
 } from "../shared/Overlay.ts"
@@ -50,6 +53,7 @@ const problemOf = (error: { readonly _tag: string }) => {
 const off = "tide in X is off or disconnected."
 
 export class Overlay extends Context.Service<Overlay, {
+  readonly history: (input: ResumeRequest) => Effect.Effect<ResumeAnswer>
   readonly read: (query: OverlayRead) => Effect.Effect<View | null>
   readonly check: (input: CheckRequest) => Effect.Effect<CheckAnswer>
   readonly keep: (input: KeepRequest) => Effect.Effect<KeepAnswer>
@@ -145,6 +149,51 @@ export class Overlay extends Context.Service<Overlay, {
         )
       })
 
+      const history = Effect.fn("Overlay.history")(function*(input: ResumeRequest) {
+        const current = yield* enabled("ask")
+        if (!current) return { problem: off }
+        const client = yield* tide.client(current.connection)
+        return yield* Effect.gen(function*() {
+          const [detail, result] = yield* Effect.all([
+            client.library.get({ params: { id: input.postId } }).pipe(
+              Effect.catchTag("NotFound", () => Effect.succeed(null))
+            ),
+            client.ask.conversations({
+              query: { source: "extension", account: input.account, post: input.postId, pageSize: 1 }
+            })
+          ], { concurrency: 2 })
+          const post = detail
+            ? { handle: detail.card.author?.handle ?? null, text: detail.card.post.text.slice(0, 500) }
+            : null
+          const latest = result.items[0]
+          if (
+            !latest || latest.surface !== "extension" || latest.accountId !== input.account ||
+            latest.subject?._tag !== "Post" || latest.subject.postId !== input.postId
+          ) return { conversationId: null, turns: [], post }
+          const { messages } = yield* client.ask.thread({ params: { id: latest.id } })
+          if ((yield* enabled("ask"))?.id !== current.id) return { problem: off }
+          const turns: Array<Exchange> = []
+          for (const { id, role, parts } of messages) {
+            const text = parts.flatMap((part) =>
+              part.type === "text" ? [part.text] : part.type === "error" ? [part.message] : []
+            ).join("")
+            if (role === "user") {
+              turns.push({ id, question: text, text: "", angles: [] })
+              continue
+            }
+            const last = turns.at(-1)
+            if (last) {
+              turns[turns.length - 1] = {
+                ...last,
+                text: last.text + text,
+                angles: [...last.angles, ...parts.flatMap((part) => part.type === "angles" ? part.angles : [])]
+              }
+            }
+          }
+          return { conversationId: latest.id, turns, post }
+        }).pipe(Effect.catch((error) => Effect.succeed({ problem: problemOf(error) })))
+      })
+
       const keep = Effect.fn("Overlay.keep")(function*(input: KeepRequest) {
         const current = yield* enabled("ask")
         if (!current) return { problem: off }
@@ -197,7 +246,7 @@ export class Overlay extends Context.Service<Overlay, {
           send({ type: "done" })
         }).pipe(Effect.catch((error) => Effect.sync(() => send({ type: "problem", problem: problemOf(error) }))))
       })
-      return Overlay.of({ read, check, keep, turn })
+      return Overlay.of({ history, read, check, keep, turn })
     })
   )
 }

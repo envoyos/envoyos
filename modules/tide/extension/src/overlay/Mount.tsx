@@ -35,30 +35,43 @@ export const mount = (settings: OverlaySettings) => {
   let stopped = false
   let revision = 0
 
+  let panelPost: XPostId | undefined
+  const hide = () => {
+    if (!panel) return
+    panel.host.hidden = true
+    panel.host.style.display = "none"
+  }
   const close = () => {
+    panelPost = undefined
     controller?.abort()
     panel?.remove()
     panel = undefined
   }
   const dock = () => {
-    if (!panel) return
+    if (!panel || panel.host.hidden) return
     const right = document.querySelector(X.primary)?.getBoundingClientRect().right
     const room = right === undefined ? 0 : innerWidth - right - 24
-    const wide = innerWidth >= 1100 && room >= 320
+    const wide = innerWidth >= 1100 && room >= 410
     Object.assign(panel.host.style, {
       position: "fixed",
       zIndex: "2147483646",
-      height: "min(520px, calc(100dvh - 24px))",
+      height: "min(760px, calc(100dvh - 24px))",
       bottom: "12px",
       left: wide ? `${right! + 12}px` : "auto",
       right: wide ? "auto" : "12px",
-      width: wide ? `${Math.min(390, room)}px` : "min(390px, calc(100vw - 24px))",
+      width: wide ? `${Math.min(460, room)}px` : "min(460px, calc(100vw - 24px))",
       display: "block"
     })
   }
   const open = (postId: XPostId) => {
     if (stopped || isPrivatePage(location.pathname)) return
+    if (panel && panelPost === postId) {
+      panel.host.hidden = false
+      dock()
+      return
+    }
     close()
+    panelPost = postId
     controller = new AbortController()
     panel = hostAt(document.body)
     dock()
@@ -67,10 +80,11 @@ export const mount = (settings: OverlaySettings) => {
     const show = (result: View | null) => {
       if (signal.aborted || isPrivatePage(location.pathname)) return
       if (result) {
-        root.render(<AskPanel postId={postId} view={result} close={close} signal={signal} />)
+        root.render(<AskPanel postId={postId} view={result} close={hide} signal={signal} />)
         return
       }
 
+      panelPost = undefined
       root.render(
         <div className="rounded-xl border border-border bg-bg p-4 text-sm text-fg shadow-menu">
           <p role="alert">Couldn’t connect to tide. Check the extension connection.</p>

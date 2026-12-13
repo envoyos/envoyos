@@ -54,6 +54,8 @@ onSettingsChanged((settings) =>
 
 const answer = (message: Message, sender: chrome.runtime.MessageSender): Promise<unknown> => {
   switch (message.type) {
+    case "askHistory":
+      return runtime.runPromise(Effect.flatMap(Overlay, (overlay) => overlay.history(message)))
     case "overlayRead":
       return runtime.runPromise(Effect.flatMap(Overlay, (overlay) => overlay.read(message)))
     case "askCheck":

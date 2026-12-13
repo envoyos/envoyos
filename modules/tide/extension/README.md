@@ -39,6 +39,9 @@ the overlay and stops uploads.
   press the dot to ask about that post.
 - **Ask** adds a drop beside each post’s bookmark. When there is no bookmark, look at the end of the action row. If the extension reloads, save any draft before choosing **Reload X to reconnect tide**.
   If the connection fails, use **Try again**. After reloading the unpacked extension, refresh open X tabs.
+  The panel reads account photos, the post and the latest chat for that account and post from tide.
+  Reopen the drop to continue. **New chat** starts over. Find older chats in **Ask tide → From X**.
+  For replies, tide follows up to 12 captured ancestors. A missing parent can leave gaps.
   Choose the account, then ask a question. The background attempts
   an upload first. It sends the post ID, account and your question to tide. **Keep** saves an angle on Home.
   **Edit** lets you change the text before keeping or using it. **Use** also keeps the angle and tries to fill

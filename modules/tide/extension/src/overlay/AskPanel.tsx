@@ -8,10 +8,8 @@ import { isPrivatePage } from "@envoyos/tide-x/Pages"
 import { ArrowUpIcon, CheckIcon, ChevronDownIcon, XIcon } from "lucide-react"
 import { type ChangeEvent, type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ask } from "../shared/Messages.ts"
-import type { Reply, Turn, View } from "../shared/Overlay.ts"
-import { authorOf } from "../shared/PostDom.ts"
+import type { Exchange, Reply, Turn, View } from "../shared/Overlay.ts"
 import { fill } from "./Composer.ts"
-import { articleOf } from "./Selectors.ts"
 
 interface PanelProps {
   readonly postId: XPostId
@@ -24,16 +22,11 @@ export function AskPanel({ postId, view, close, signal }: PanelProps) {
   const [id, setId] = useState(view.viewer ?? view.accounts[0]?.id)
   const account = view.accounts.find((a) => a.id === id)
   const [choosing, setChoosing] = useState(false)
+  const panel = useRef<HTMLElement>(null)
   const picker = useRef<HTMLButtonElement>(null)
-  const article = articleOf(postId)
-  const author = article && authorOf(article)
-  const excerpt = article &&
-    [...article.querySelectorAll("[data-testid='tweetText'], [dir='auto'][lang]")].find((node) =>
-      node.closest("article, [data-testid='tweet']") === article
-    )?.textContent
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && panel.current?.getClientRects().length) {
         event.stopPropagation()
         if (choosing) {
           setChoosing(false)
@@ -46,6 +39,7 @@ export function AskPanel({ postId, view, close, signal }: PanelProps) {
   }, [close, choosing])
   return (
     <aside
+      ref={panel}
       aria-label="Ask tide"
       className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-bg text-fg shadow-2xl"
     >
@@ -103,12 +97,6 @@ export function AskPanel({ postId, view, close, signal }: PanelProps) {
           <XIcon />
         </Button>
       </header>
-      {(author || excerpt) && (
-        <div className="mx-4 mt-4 shrink-0 border-l-2 border-border pl-3 text-sm">
-          {author && <p className="font-medium">@{author}</p>}
-          {excerpt && <p className="line-clamp-2 text-fg-muted [overflow-wrap:anywhere]">{excerpt}</p>}
-        </div>
-      )}
       {account
         ? <Conversation key={account.id} postId={postId} account={account} signal={signal} />
         : <p className="p-4">Add an account in tide first.</p>}
@@ -118,13 +106,7 @@ export function AskPanel({ postId, view, close, signal }: PanelProps) {
 
 function AccountIcon({ account }: { readonly account: OverlayAccount }) {
   const [failed, setFailed] = useState<string>()
-  const image = document.querySelector<HTMLImageElement>(
-    `[data-testid="UserAvatar-Container-${CSS.escape(account.handle)}"] img, a[href="/${
-      CSS.escape(account.handle)
-    }" i] img[src^="https://pbs.twimg.com/profile_images/"]`
-  )
-  const src = image?.currentSrc || image?.src
-
+  const src = account.avatarUrl
   if (src && src !== failed && src.startsWith("https://pbs.twimg.com/profile_images/")) {
     return <img alt="" className="size-6 shrink-0 rounded-full" src={src} onError={() => setFailed(src)} />
   }
@@ -140,13 +122,6 @@ function AccountIcon({ account }: { readonly account: OverlayAccount }) {
   )
 }
 
-interface Exchange {
-  readonly question: string
-  readonly text: string
-  readonly angles: ReadonlyArray<Angle>
-  readonly id: string
-}
-
 function Conversation(
   { postId, account, signal }: {
     readonly postId: XPostId
@@ -154,6 +129,31 @@ function Conversation(
     readonly signal: AbortSignal
   }
 ) {
+  const [loading, setLoading] = useState(true)
+  const [retry, setRetry] = useState(0)
+  const [historyError, setHistoryError] = useState("")
+  const [post, setPost] = useState<{ readonly handle: string | null; readonly text: string } | null>(null)
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setHistoryError("")
+    void ask({ type: "askHistory", account: account.id, postId }).then((answer) => {
+      if (!active || signal.aborted) return
+      setLoading(false)
+      if ("problem" in answer) return setHistoryError(answer.problem)
+      setPost(answer.post)
+      setConversationId(answer.conversationId)
+      setTurns(answer.turns)
+    }).catch(() => {
+      if (active && !signal.aborted) {
+        setHistoryError("Couldn't load this conversation.")
+        setLoading(false)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [postId, account.id, signal, retry])
   const [turns, setTurns] = useState<ReadonlyArray<Exchange>>([])
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
@@ -220,8 +220,41 @@ function Conversation(
   const suggest = useCallback(() => send("Suggest two ways to answer this post."), [send])
   const shorter = useCallback(() => send("Shorter"), [send])
   const spicier = useCallback(() => send("Spicier"), [send])
+  if (loading) return <p role="status" className="p-4 text-sm text-fg-muted">Loading conversation…</p>
+  if (historyError) {
+    return (
+      <div role="alert" className="grid justify-items-start gap-3 p-4">
+        <p>{historyError}</p>
+        <Button size="sm" onClick={() => setRetry((n) => n + 1)}>Retry</Button>
+        <Button size="sm" variant="ghost" onClick={() => setHistoryError("")}>Start a new chat</Button>
+      </div>
+    )
+  }
   return (
     <>
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3 text-sm">
+        <div className="min-w-0 grow border-l-2 border-border pl-3">
+          {post?.handle && <p className="font-medium">@{post.handle}</p>}
+          <p className="line-clamp-2 text-fg-muted [overflow-wrap:anywhere]">
+            {post ? post.text || "Media post" : "This post isn't in tide yet."}
+          </p>
+        </div>
+        {turns.length > 0 && (
+          <Button
+            size="xs"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setTurns([])
+              setConversationId(null)
+              setProblem("")
+              setMessage("")
+            }}
+          >
+            New chat
+          </Button>
+        )}
+      </div>
       <div ref={list} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
         {!turns.length && (
           <div className="my-auto flex flex-col items-center gap-3 text-center">
@@ -230,7 +263,7 @@ function Conversation(
           </div>
         )}
         {turns.map((turn) => (
-          <div key={turn.id} className="flex flex-col gap-3 [overflow-wrap:anywhere]">
+          <div key={turn.id} className="flex shrink-0 flex-col gap-3 [overflow-wrap:anywhere]">
             <p className="ml-8 self-end rounded-2xl bg-bg-3 px-3 py-2">{turn.question}</p>
             <p className="whitespace-pre-wrap">{turn.text}</p>
             {conversationId &&
@@ -302,7 +335,7 @@ function Card(
   const [kept, setKept] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState("")
-  const ref = useMemo(() => ({ ...account, avatarUrl: null }), [account])
+  const ref = useMemo(() => ({ ...account, avatarUrl: account.avatarUrl ?? null }), [account])
   const shown = edited ?? angle
   const edit = useCallback(() => setEditing(true), [])
   const save = useCallback((event: FormEvent<HTMLFormElement>) => {

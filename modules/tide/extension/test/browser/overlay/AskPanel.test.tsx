@@ -11,8 +11,10 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 const id = "account_01m9d3xr80f8dr5gymwqvafe69" as AccountId
 const postId = "42" as XPostId
+const otherThread = "conversation_01m9d3xr80f8dr5gymwqvafe70" as ConversationId
+const other = "account_01m9d3xr80f8dr5gymwqvafe70" as AccountId
 const view: View = {
-  accounts: [{ id, handle: "sam", colour: "#112233" }],
+  accounts: [{ id, handle: "sam", colour: "#112233" }, { id: other, handle: "alex", colour: "#332211" }],
   viewer: id,
   posts: [{ postId, open: { accountId: id, angle: "A new angle" }, posted: null }],
   people: []
@@ -21,6 +23,18 @@ const view: View = {
 it("marks only a matching post and opens its Ask panel until Escape", async () => {
   const host = document.body.appendChild(document.createElement("div"))
   const root = createRoot(host)
+  const previous = globalThis.chrome
+  Object.assign(globalThis, {
+    chrome: {
+      runtime: {
+        sendMessage: async () => ({
+          conversationId: "prior",
+          turns: [{ id: "1", question: "Saved question", text: "Last answer", angles: [] }],
+          post: null
+        })
+      }
+    }
+  })
   const controller = new AbortController()
   const close = () => root.render(null)
   const onOpen = (selected: XPostId) =>
@@ -39,6 +53,7 @@ it("marks only a matching post and opens its Ask panel until Escape", async () =
     assert.deepStrictEqual([...dots].map((dot) => dot.ariaLabel), ["tide suggests answering for @sam: A new angle"])
     await act(async () => dots[0]!.click())
     assert.strictEqual(host.querySelector("aside")?.ariaLabel, "Ask tide")
+    assert.include(host.innerText, "Last answer")
     const picker = host.querySelector<HTMLButtonElement>("[aria-label='Ask as @sam']")!
     await act(async () => picker.click())
     assert.strictEqual(picker.ariaExpanded, "true")
@@ -51,6 +66,7 @@ it("marks only a matching post and opens its Ask panel until Escape", async () =
     })
     assert.isNull(host.querySelector("aside"))
   } finally {
+    Object.assign(globalThis, { chrome: previous })
     act(() => root.unmount())
     host.remove()
   }
@@ -68,6 +84,14 @@ it("shows a partial answer as it streams, then the angle returned by the extensi
   Object.assign(globalThis, {
     chrome: {
       runtime: {
+        sendMessage: async ({ account }: { account: AccountId }) =>
+          account === other ?
+            ({
+              conversationId: otherThread,
+              turns: [{ id: "2", question: "Earlier question", text: "Earlier reply", angles: [] }],
+              post: null
+            }) :
+            ({ conversationId: null, turns: [], post: { handle: "author", text: "From tide" } }),
         connect: () => ({
           onDisconnect: { addListener: () => undefined },
           onMessage: {
@@ -105,8 +129,15 @@ it("shows a partial answer as it streams, then the angle returned by the extensi
       deliver({ type: "angles", angles: [{ id: "angle:1", kind: "reply", text: "The second option.", why: "Short." }] })
       deliver({ type: "done" })
     })
+    assert.include(host.innerText, "From tide")
     assert.include(host.innerText, "Try this angle.")
     assert.include(host.querySelector("[data-slot=angle-card]")!.textContent, "The second option.")
+    await act(async () => host.querySelector<HTMLButtonElement>("[aria-label='Ask as @sam']")!.click())
+    await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("@alex"))!.click())
+    assert.notInclude(host.innerText, "Try this angle.")
+    assert.include(host.innerText, "Earlier reply")
+    await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === "Shorter")!.click())
+    assert.deepStrictEqual(turns.at(-1), { account: other, postId, conversationId: otherThread, message: "Shorter" })
   } finally {
     act(() => root.unmount())
     Object.assign(globalThis, { chrome: previous })

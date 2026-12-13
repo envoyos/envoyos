@@ -41,7 +41,8 @@ export class OverlayAccount
   extends Schema.Class<OverlayAccount>("@envoyos/tide-domain/overlay/Overlay/OverlayAccount")({
     id: AccountId,
     handle: Schema.String,
-    colour: AccountColour
+    colour: AccountColour,
+    avatarUrl: Schema.optionalKey(Schema.String)
   })
 {}
 

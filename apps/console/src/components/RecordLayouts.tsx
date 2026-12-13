@@ -105,7 +105,7 @@ export function RecordLayouts(
     return timeline && typeof value === "number" ? day.format(value) : String(value)
   }, board && settings.emptyColumns !== false ? dimension?.options : [])
   return (
-    <div className={board ? "flex items-stretch gap-0 overflow-x-auto px-2 pb-6" : "px-3 pb-4 @min-[720px]:px-[22px]"}>
+    <div className={board ? "flex items-stretch gap-2 overflow-x-auto px-2 pb-6" : "px-3 pb-4 @min-[720px]:px-[22px]"}>
       {(board && settings.reverseColumns ? [...groups].reverse() : [...groups]).map(([key, items]) => (
         <section
           key={key}

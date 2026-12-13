@@ -3,13 +3,15 @@ import { Effect, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
 
 const provider = Schema.Struct({ models: Schema.Record(Schema.String, Schema.Unknown) })
-const catalog = Schema.Struct({ anthropic: provider, openai: provider })
+const catalog = Schema.Struct({
+  anthropic: provider,
+  openai: provider,
+  google: Schema.optionalKey(provider),
+  openrouter: Schema.optionalKey(provider)
+})
 const model = Schema.Struct({
   id: Schema.String,
-  tool_call: Schema.Literal(true),
-  structured_output: Schema.Literal(true),
   modalities: Schema.Struct({ input: Schema.Array(Schema.String), output: Schema.Array(Schema.String) }),
-  limit: Schema.Struct({ context: Schema.Int, output: Schema.Int }),
   cost: Schema.Struct({ input: Schema.Finite, output: Schema.Finite, cache_read: Schema.optionalKey(Schema.Finite) })
 })
 
@@ -22,11 +24,11 @@ const model = Schema.Struct({
 export const pricesFrom = Effect.fnUntraced(function*(body: unknown) {
   const source = yield* Schema.decodeUnknownEffect(catalog)(body)
   const entries: Array<typeof catalogEntry.Type> = []
-  for (const provider of ["anthropic", "openai"] as const) {
-    for (const [id, item] of Object.entries(source[provider].models)) {
+  for (const provider of ["anthropic", "openai", "google", "openrouter"] as const) {
+    for (const [id, item] of Object.entries(source[provider]?.models ?? {})) {
       if (
-        !Schema.is(model)(item) || item.id !== id || !item.modalities.input.includes("image") ||
-        !item.modalities.output.includes("text") || item.limit.context < 96000 || item.limit.output < 8000
+        !Schema.is(model)(item) || item.id !== id || !item.modalities.input.includes("text") ||
+        !item.modalities.output.includes("text")
       ) continue
       const rate = {
         provider,

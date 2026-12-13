@@ -79,6 +79,7 @@ export const profile = Schema.Struct({
   connection: Schema.optionalKey(id),
   integration: Schema.optionalKey(id),
   apps: Schema.Array(name),
+  roles: Schema.optionalKey(Schema.Array(Schema.Struct({ app: name, role: name }))),
   aliases: Schema.Array(name),
   modes: Schema.Array(mode),
   enabled: Schema.Boolean,
@@ -108,6 +109,41 @@ export const secret = Schema.Struct({
 })
 
 /**
+ * Provider key metadata visible to the owner.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const connection = Schema.Struct({
+  id,
+  provider: providers,
+  name: Schema.NonEmptyString,
+  enabled: Schema.Boolean
+})
+
+/**
+ * A unique display name for a new provider key.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const newConnection = Schema.Struct({
+  ...secret.fields,
+  name: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(80))
+})
+
+/**
+ * Rotate a key or change its availability.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const changeConnection = Schema.Union([secret, Schema.Struct({ provider: providers, enabled: Schema.Boolean })])
+
+/**
  * A single vault write can bind both Tide roles without returning key material.
  * @stability unstable
  * @category schemas
@@ -116,6 +152,52 @@ export const secret = Schema.Struct({
 export const installation = Schema.Struct({
   secret,
   profiles: Schema.Array(profile).check(Schema.isMinLength(1), Schema.isMaxLength(2))
+})
+
+/**
+ * Named workloads that require more than the default text capability.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const workloads = [
+  { app: "tide", role: "drafting", modes: ["text", "structured", "vision"], streaming: true, tools: true },
+  { app: "tide", role: "classification", modes: ["text", "structured"], streaming: false, tools: false },
+  { app: "system", role: "console-filter", modes: ["structured"], streaming: false, tools: false }
+] as const
+
+/**
+ * Validate assignments against declared capabilities before the first generation.
+ *
+ * @stability unstable
+ * @category guards
+ * @since 0.0.1
+ */
+export function supports(config: typeof profile.Type, app: string, role: string) {
+  const required = workloads.find((item) => item.app === app && item.role === role)
+
+  if (!required) return true
+  if (!config.privacy.includes("internal")) return false
+  if (app === "tide" && !["anthropic", "openai", "google"].includes(config.provider)) return false
+  if (app === "system" && config.maxTokens < 600) return false
+
+  return (!required.streaming || config.streaming) && (!required.tools || config.tools) &&
+    required.modes.every((mode) => config.modes.includes(mode))
+}
+
+/**
+ * Compare the prior binding before moving an application role. Null revokes access.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const assignment = Schema.Struct({
+  app: name,
+  role: name,
+  previous: Schema.NullOr(name),
+  profile: Schema.NullOr(name)
 })
 
 /**
@@ -129,6 +211,9 @@ export const budget = Schema.Struct({
   period: Schema.Literals(["day", "week", "month"]),
   app: Schema.optionalKey(name),
   agent: Schema.optionalKey(name),
+  role: Schema.optionalKey(name),
+  model: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(191))),
+  notifyOnly: Schema.optionalKey(Schema.Boolean),
   provider: Schema.optionalKey(providers),
   limit: count,
   requests: Schema.optionalKey(count),
@@ -218,7 +303,7 @@ export const chunk = Schema.Union([
  * @since 0.0.1
  */
 export const catalogEntry = Schema.Struct({
-  provider: Schema.Literals(["anthropic", "openai"]),
+  provider: providers,
   model: profile.fields.model,
   input: count.check(Schema.isGreaterThan(0)),
   output: count.check(Schema.isGreaterThan(0)),

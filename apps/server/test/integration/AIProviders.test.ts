@@ -2,7 +2,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { validators } from "@envoyos/ai/generation/Structured"
 import type { Profile } from "@envoyos/ai/Models"
-import { dispatch, prepare } from "@envoyos/ai/providers/Transport"
+import { discover, dispatch, prepare } from "@envoyos/ai/providers/Transport"
 import type * as AI from "@envoyos/protocol/AI"
 import { ConfigProvider, Effect, Layer, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
@@ -15,11 +15,19 @@ const account = randomUUID().replaceAll("-", "")
 
 const receiver = HttpRouter.serve(
   HttpRouter.add(
-    "POST",
+    "*",
     "/*",
     Effect.fnUntraced(function*(request) {
       const reply = HttpServerResponse.jsonUnsafe
       const path = request.url
+
+      if (request.method === "GET") {
+        if (path === "/api.anthropic.com/v1/models" && request.headers["x-api-key"] === token) {
+          return reply({ data: [{ id: "second", extra: token }, { id: "first" }, { id: token }] })
+        }
+        if (path === "/openrouter.ai/api/v1/key") return HttpServerResponse.empty({ status: 403 })
+        return reply({ data: [] })
+      }
 
       if (path === "/api.anthropic.com/v1/messages" && request.headers["x-api-key"] === token) {
         return reply({ content: [{ type: "text", text: "ok" }], usage: { input_tokens: 5, output_tokens: 2 } })
@@ -122,6 +130,24 @@ const run = Effect.fnUntraced(function*(provider: Profile["provider"], options: 
 })
 
 layer(receiver)("Model adapters", (it) => {
+  it.effect("probes the authenticated model inventory without forwarding redirects or returning provider metadata", () =>
+    Effect.gen(function*() {
+      const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
+      const forward: typeof fetch = (url, init) => {
+        const original = new URL(String(url))
+        assert.strictEqual(init?.redirect, "manual")
+        return fetch(origin + "/" + original.hostname + original.pathname, init)
+      }
+      const names = yield* discover("anthropic", Redacted.make(token)).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, forward)
+      )
+      assert.deepStrictEqual(names, ["first", "second"])
+      const denied = yield* Effect.flip(
+        discover("openrouter", Redacted.make(token)).pipe(Effect.provideService(FetchHttpClient.Fetch, forward))
+      )
+      assert.strictEqual(denied.reason, "Unavailable")
+    }))
+
   it.effect("uses provider-specific paths and credentials, including private inference without an API key", () =>
     Effect.gen(function*() {
       for (

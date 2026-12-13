@@ -661,6 +661,15 @@ importers:
 
   core/ai:
     dependencies:
+      '@effect/ai-anthropic':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      '@effect/ai-openai':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      '@effect/ai-openai-compat':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
@@ -1223,12 +1232,6 @@ importers:
 
   modules/tide/server:
     dependencies:
-      '@effect/ai-anthropic':
-        specifier: 4.2.1
-        version: 4.2.1(effect@4.2.1)
-      '@effect/ai-openai':
-        specifier: 4.2.1
-        version: 4.2.1(effect@4.2.1)
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
@@ -2051,6 +2054,11 @@ packages:
 
   '@effect/ai-anthropic@4.2.1':
     resolution: {integrity: sha512-HWES05v3WnIRfg9I7a1+g+uUs5phBK3KFv7ND00IGUV9MJMjZ9107jxL2xCs1ml0B0SIxmYaFCD8mHdvJYvfAQ==}
+    peerDependencies:
+      effect: ^4.2.1
+
+  '@effect/ai-openai-compat@4.2.1':
+    resolution: {integrity: sha512-wcLlc+Z2eiZBJ+JlaihPgSnv0orTCNf//hzNaXjwyHG0S5gUuS3UHerXXxfVGomRQf1EHPTMZPMcuMc9ocpxKw==}
     peerDependencies:
       effect: ^4.2.1
 
@@ -5133,6 +5141,10 @@ snapshots:
       typescript: 6.0.3
 
   '@effect/ai-anthropic@4.2.1(effect@4.2.1)':
+    dependencies:
+      effect: 4.2.1
+
+  '@effect/ai-openai-compat@4.2.1(effect@4.2.1)':
     dependencies:
       effect: 4.2.1
 

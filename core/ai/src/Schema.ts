@@ -73,6 +73,7 @@ export const requests = ai.table("requests", {
   run: text(),
   workflow: text(),
   profile: text().notNull(),
+  role: text(),
   revision: integer().notNull(),
   provider: text().$type<typeof AI.providers.Type>().notNull(),
   model: text().notNull(),
@@ -95,3 +96,16 @@ export const requests = ai.table("requests", {
   uniqueIndex("invocation_attempt").on(table.owner, table.environment, table.app, table.key, table.attempt),
   index("usage_period").on(table.owner, table.environment, table.started)
 ])
+
+/**
+ * Optional owner labels for AI keys. The vault owns credentials and suspension.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const connections = ai.table("connections", {
+  ...scope(),
+  id: uuid().primaryKey(),
+  name: text().notNull()
+}, (table) => [uniqueIndex("connection_name").on(table.owner, table.environment, table.name)])

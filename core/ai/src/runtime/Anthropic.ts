@@ -1,60 +1,32 @@
+/**
+ * Meter Anthropic messages and streams.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
 import * as AnthropicClient from "@effect/ai-anthropic/AnthropicClient"
-import { finish, reserve } from "@envoyos/ai/budgets/Ledger"
-import { AIError, reject } from "@envoyos/ai/Errors"
-import { access, resolve } from "@envoyos/ai/Models"
-import { Database } from "@envoyos/database/Database"
+import type { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
-import { owner } from "@envoyos/identity/passkeys/Schema"
 import { Effect, Exit, Stream } from "effect"
-import { AiError } from "effect/ai"
 import type { HttpClient } from "effect/http"
+
+import { finish } from "../budgets/Ledger.ts"
+import { authorize, type Binding, unavailable } from "./Authorization.ts"
 
 type Payload = Parameters<AnthropicClient.Service["createMessageStream"]>[0]["payload"]
 
-const unavailable = (error: unknown) => AiError.make({
-  module: "Tide",
-  method: error instanceof AIError && error.reason === "Budget" ? "budget" : "dispatch",
-  reason: new AiError.InvalidRequestError({ description: "The model profile or budget is unavailable." })
-})
-
-const authorize = Effect.fnUntraced(function*(profileName: string, payload: Payload, streaming: boolean) {
-  const db = yield* Database
-  const [identity] = yield* db.select({ id: owner.id }).from(owner).limit(1)
-  if (!identity) return yield* reject("Denied")
-
-  const principal = { owner: identity.id, apps: ["tide"], fresh: false, trace: crypto.randomUUID() }
-  const input = {
-    profile: profileName,
-    key: crypto.randomUUID(),
-    // The ledger reserves the entire context. Encoded image bytes are not text tokens.
-    prompt: JSON.stringify(
-      payload.messages.map(({ content }) =>
-        typeof content === "string" ? content : content.filter((part) => part.type !== "image")
-      )
-    ),
-    maxTokens: payload.max_tokens
-  }
-
-  const [profile] = yield* resolve(principal, "tide", input, streaming)
-  const vision = payload.messages.some(({ content }) =>
-    Array.isArray(content) && content.some((part) => part.type === "image")
-  )
-  if (
-    profile.provider !== "anthropic" || profile.model !== payload.model || (payload.tools?.length && !profile.tools) ||
-    (vision && !profile.modes.includes("vision")) ||
-    (payload.output_config?.format && !profile.modes.includes("structured"))
-  ) {
-    return yield* reject("Denied")
-  }
-
-  const apiKey = yield* access(principal, profile)
-  if (!apiKey) return yield* reject("Denied")
-
+const prepare = Effect.fnUntraced(function*(binding: Binding, payload: Payload, streaming: boolean) {
+  const { apiKey, profile, row } = yield* authorize(binding, streaming, {
+    provider: "anthropic",
+    model: payload.model,
+    messages: payload.messages,
+    maxTokens: payload.max_tokens,
+    tools: !!payload.tools?.length,
+    structured: !!payload.output_config?.format
+  })
   const client = yield* AnthropicClient.make({ apiKey })
-  const row = yield* reserve(principal, "tide", input, profile, 0, {})
-
   return { client, profile, row }
-}, Effect.mapError(unavailable))
+})
 
 type Usage = {
   input_tokens?: number | null
@@ -81,7 +53,7 @@ const counts = (usage: Usage) => {
  * @category constructors
  * @since 0.0.1
  */
-export const meteredClient = Effect.fnUntraced(function*(profileName: string) {
+export const meteredClient = Effect.fnUntraced(function*(binding: Binding) {
   const context = yield* Effect.context<Database | Credentials | HttpClient.HttpClient>()
   const base = yield* AnthropicClient.make({})
 
@@ -89,7 +61,7 @@ export const meteredClient = Effect.fnUntraced(function*(profileName: string) {
     ...base,
     createMessage: (options) =>
       Effect.uninterruptibleMask((restore) => Effect.gen(function*() {
-        const { row, profile, client } = yield* authorize(profileName, options.payload, false)
+        const { row, profile, client } = yield* prepare(binding, options.payload, false)
         const result = yield* Effect.exit(restore(client.createMessage(options)))
         const usage = Exit.isSuccess(result) ? counts(result.value[0].usage) : undefined
 
@@ -98,7 +70,7 @@ export const meteredClient = Effect.fnUntraced(function*(profileName: string) {
       })).pipe(Effect.provide(context)),
     createMessageStream: (options) =>
       Effect.uninterruptibleMask((restore) => Effect.gen(function*() {
-        const { row, profile, client } = yield* authorize(profileName, options.payload, true)
+        const { row, profile, client } = yield* prepare(binding, options.payload, true)
         const result = yield* Effect.exit(restore(client.createMessageStream(options)))
 
         if (Exit.isFailure(result)) {

@@ -341,7 +341,8 @@ export class Ask extends Context.Service<Ask, {
               }
               const end = parts.find((part) => part.type === "finish")
               const refused = end?.type === "finish" && end.reason === "content-filter"
-              const overBudget = AiError.isAiError(failure) && failure.module === "Tide" && failure.method === "budget"
+              const overBudget = AiError.isAiError(failure) && failure.module === "Intelligence" &&
+                failure.method === "budget"
               const said = overBudget ? SAY.budget : failure !== undefined
                 ? SAY.failed
                 : refused

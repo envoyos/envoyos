@@ -25,7 +25,12 @@ export const costs = Effect.fn("AI.costs")(function*(actor: Principal, from?: nu
 
   if (from !== undefined && to !== undefined && from > to) return yield* reject("Invalid")
 
+  const day = sql`(${requests.started} / 86400000) * 86400000`
+
   return yield* db.select({
+    day: day.mapWith(Number),
+    role: requests.role,
+    cached: sql`coalesce(sum(${requests.cached}),0)`.mapWith(Number),
     app: requests.app,
     provider: requests.provider,
     model: requests.model,
@@ -43,7 +48,10 @@ export const costs = Effect.fn("AI.costs")(function*(actor: Principal, from?: nu
       to === undefined ? undefined : lte(requests.started, to)
     )
   )
-    .groupBy(requests.app, requests.provider, requests.model, requests.agent).orderBy(desc(requests.app))
+    .groupBy(requests.app, requests.provider, requests.model, requests.agent, requests.role, day).orderBy(
+      desc(day),
+      desc(requests.app)
+    )
 })
 
 /**

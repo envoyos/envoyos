@@ -62,7 +62,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
     row.app,
     {
       key: "agent." + row.id + "." + row.turn,
-      profile: state.profile ?? policy.profile,
+      profile: policy.profile,
       ...state.revision ? { revision: state.revision } : {},
       prompt,
       maxTokens: policy.maxTokens,
@@ -71,7 +71,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
       schema: response,
       privacy: policy.privacy
     },
-    { agent: row.agent, run: row.id }
+    { agent: row.agent, run: row.id, ...(state.profile ? { pinnedProfile: state.profile } : {}) }
   )
 
   const decisionValue = yield* Schema.decodeUnknownEffect(decision)(result.object).pipe(

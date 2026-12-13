@@ -38,6 +38,24 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
   HttpApiEndpoint.post("filters", "/system/ai/filters", { payload: filterRequest, success: filterResult, error }),
   HttpApiEndpoint.get("catalog", "/system/ai/catalog", { success: Schema.Array(AI.catalogEntry), error }),
   HttpApiEndpoint.get("providers", "/system/ai/providers", { success: Schema.Array(AI.providers), error }),
+  HttpApiEndpoint.get("connections", "/system/ai/connections", { success: Schema.Array(AI.connection), error }),
+  HttpApiEndpoint.post("addConnection", "/system/ai/connections/named", {
+    payload: AI.newConnection,
+    success: Schema.Struct(id),
+    error
+  }),
+  HttpApiEndpoint.post("updateConnection", "/system/ai/connections/:id", {
+    params: id,
+    payload: AI.changeConnection,
+    success: Schema.Struct(id),
+    error
+  }),
+  HttpApiEndpoint.post("testConnection", "/system/ai/connections/:id/test", {
+    params: id,
+    payload: Schema.Struct({ provider: AI.providers }),
+    success: Schema.Array(Schema.String),
+    error
+  }),
   HttpApiEndpoint.post("connect", "/system/ai/connections", {
     payload: AI.secret,
     success: Schema.Struct({ id: uuid }),
@@ -52,6 +70,8 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
   HttpApiEndpoint.get("models", "/system/ai/models", result),
   HttpApiEndpoint.post("configure", "/system/ai/profiles", { payload: AI.profile, success: AI.profile, error }),
   HttpApiEndpoint.get("budgets", "/system/ai/budgets", result),
+  HttpApiEndpoint.post("assignRole", "/system/ai/roles", { payload: AI.assignment, ...result }),
+  HttpApiEndpoint.post("removeBudget", "/system/ai/budgets/:id/remove", { params: id, ...result }),
   HttpApiEndpoint.post("budget", "/system/ai/budgets", { payload: AI.budget, ...result }),
   HttpApiEndpoint.post("settle", "/system/ai/settle", { payload: AI.settlement, ...result }),
   HttpApiEndpoint.get("usage", "/system/ai/usage", result),

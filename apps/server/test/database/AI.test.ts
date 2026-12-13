@@ -3,11 +3,15 @@ import { assert, layer } from "@effect/vitest"
 import * as Library from "@envoyos/agents/library/Context"
 import * as Memory from "@envoyos/agents/library/Memory"
 import * as Budgets from "@envoyos/ai/Budgets"
+import * as Connections from "@envoyos/ai/Connections"
 import * as Indexing from "@envoyos/ai/context/Indexing"
 import { retrieve } from "@envoyos/ai/context/Retrieval"
 import * as Compare from "@envoyos/ai/evaluations/Compare"
 import { generate, stream } from "@envoyos/ai/Gateway"
 import * as Models from "@envoyos/ai/Models"
+import { costs } from "@envoyos/ai/Reports"
+import { languageModel } from "@envoyos/ai/Runtime"
+import { openAiClient } from "@envoyos/ai/runtime/OpenAI"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
@@ -15,9 +19,9 @@ import { owner as identityOwner } from "@envoyos/identity/passkeys/Schema"
 import type * as AI from "@envoyos/protocol/AI"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
-import { meteredClient } from "@envoyos/tide-server/platform/models/Anthropic"
-import { openAiClient } from "@envoyos/tide-server/platform/models/OpenAI"
+import { Models as TideModels } from "@envoyos/tide-server/platform/models/Models"
 import { ConfigProvider, Effect, FileSystem, Layer, Redacted, Stream } from "effect"
+import { LanguageModel } from "effect/ai"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -159,31 +163,61 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
       yield* Effect.gen(function*() {
         const db = yield* Database
         yield* db.insert(identityOwner).values({ id: principal.owner })
-        const { id } = yield* Models.connect(principal, { provider: "anthropic", key: Redacted.make(token) })
-        const model = yield* meteredClient("tide-small")
-        const send = model.createMessage({
-          payload: { model: "test", max_tokens: 80, messages: [{ role: "user", content: "hi" }] }
-        })
-
-        assert.isTrue(yield* Effect.isFailure(send))
-        assert.strictEqual(calls, 0)
-
-        yield* Models.configure(principal, {
+        const input = { name: "Production", provider: "anthropic", key: Redacted.make(randomUUID()) } as const
+        const { id } = yield* Connections.add(principal, input)
+        assert.isTrue(yield* Effect.isFailure(Connections.add(principal, input)))
+        assert.deepStrictEqual(yield* Connections.list(principal), [{
+          id,
+          provider: "anthropic",
+          name: "Production",
+          enabled: true
+        }])
+        assert.isTrue(
+          yield* Effect.isFailure(
+            Connections.update({ ...principal, fresh: false }, id, { provider: "anthropic", enabled: false })
+          )
+        )
+        assert.isTrue(
+          yield* Effect.isFailure(Connections.update(principal, id, { provider: "google", enabled: false }))
+        )
+        yield* Connections.update(principal, id, { provider: "anthropic", key: Redacted.make(token) })
+        const selected = {
           ...profile,
           name: "tide-small",
           provider: "anthropic",
           apps: ["tide"],
-          modes: ["text"],
+          modes: ["text", "structured"],
           privacy: ["internal"],
           connection: id
+        } as const
+        const tide = yield* TideModels
+        const send = tide.small(LanguageModel.generateText({ prompt: "hi" }))
+
+        assert.isTrue(yield* Effect.isFailure(send))
+        assert.strictEqual(calls, 0)
+
+        yield* Models.configure(principal, selected)
+        yield* Models.configure(principal, {
+          ...selected,
+          name: "writer",
+          apps: [],
+          roles: [{ app: "tide", role: "drafting" }],
+          modes: ["text", "structured", "vision"]
         })
         yield* Budgets.configure(principal, { period: "day", limit: 4096 })
-        yield* send
+        yield* Connections.update(principal, id, { provider: "anthropic", enabled: false })
+        assert.isTrue(yield* Effect.isFailure(send))
+        assert.strictEqual(calls, 0)
+        yield* Connections.update(principal, id, { provider: "anthropic", enabled: true })
+        assert.strictEqual((yield* send).text, "Done")
         const [row] = yield* Budgets.usage(principal)
         assert.strictEqual(row.cost, 11)
         assert.isTrue(yield* Effect.isFailure(send))
         assert.strictEqual(calls, 1)
-      }).pipe(Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)]))
+      }).pipe(
+        Effect.provide(TideModels.layerNoDeps),
+        Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)])
+      )
     }))
 
   it.effect("installs paired profiles atomically without returning a key or overwriting stale revisions", () =>
@@ -233,13 +267,98 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
           profiles: [{ ...profile, name: "tide-small", provider: "openai", apps: ["tide"], privacy: ["internal"] }]
         })
         const [selected] = yield* Models.list(principal)
-        const service = yield* openAiClient(actor.owner, selected)
+        const service = yield* openAiClient({ principal, app: "tide", role: "classification", selected })
 
         yield* service.createResponse({ model: "test", input: "hello", max_output_tokens: 80 })
 
         const [usage] = yield* Budgets.usage(principal)
         assert.strictEqual(usage.cost, 11)
       }).pipe(Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)]))
+    }))
+
+  it.effect("meters a Gemini role and denies the pinned model after its grant is revoked", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services, token } = yield* receiver
+      let calls = 0
+      const client = HttpClient.make((request) => {
+        calls++
+        assert.isTrue(request.headers.authorization === "Bearer " + token)
+        assert.strictEqual(request.url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+        return Effect.succeed(HttpClientResponse.fromWeb(
+          request,
+          Response.json({
+            id: "chat_test",
+            model: "test",
+            created: 1,
+            choices: [{ index: 0, message: { role: "assistant", content: "Done" }, finish_reason: "stop" }],
+            usage: { prompt_tokens: 7, completion_tokens: 4, total_tokens: 11 }
+          })
+        ))
+      })
+
+      yield* Effect.gen(function*() {
+        const binding = { app: "alpha", role: "summarize" }
+        const { id } = yield* Models.connect(actor, { provider: "google", key: Redacted.make(token) })
+        yield* Models.configure(actor, {
+          connection: id,
+          ...profile,
+          name: "shared",
+          provider: "google",
+          apps: [],
+          roles: [binding],
+          modes: ["text"],
+          privacy: ["internal"]
+        })
+        const [selected] = yield* Models.list(actor)
+        const layer = yield* languageModel({ principal: actor, ...binding, selected }, { maxTokens: 80, effort: "low" })
+        assert.isDefined(layer)
+        const call = LanguageModel.generateText({ prompt: "Hello" }).pipe(Effect.provide(layer))
+        assert.strictEqual((yield* call).text, "Done")
+        const [usage] = yield* Budgets.usage(actor)
+        assert.strictEqual(usage.cost, 11)
+
+        yield* Models.configure(actor, { ...selected, roles: [] })
+        assert.isTrue(yield* Effect.isFailure(call))
+        assert.strictEqual(calls, 1)
+      }).pipe(Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)]))
+    }))
+
+  it.effect("moves a role between models and applies overlapping policies across revisions", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services, calls } = yield* receiver
+
+      yield* Effect.gen(function*() {
+        const grant = { app: "alpha", role: "summarize" }
+        for (const name of ["first", "second"]) {
+          yield* Models.configure(actor, { ...profile, name, model: name, apps: [], roles: [] })
+        }
+        const run = () => generate(actor, "alpha", { ...prompt(), profile: grant.role })
+        yield* Models.assign(actor, { ...grant, previous: null, profile: "first" })
+        assert.strictEqual((yield* run()).profile, "first")
+        assert.strictEqual(
+          (yield* Effect.flip(generate(actor, "alpha", { ...prompt(), profile: "first" }))).reason,
+          "Denied"
+        )
+        const policy = yield* Budgets.configure(actor, { ...grant, period: "day", limit: 10000000, requests: 1 })
+        yield* Models.assign(actor, { ...grant, previous: "first", profile: "second" })
+        const stale = yield* Effect.flip(Models.assign(actor, { ...grant, previous: "first", profile: null }))
+        assert.strictEqual(stale._tag === "AIError" && stale.reason, "Conflict")
+        assert.strictEqual((yield* Effect.flip(run())).reason, "Budget")
+        yield* Budgets.remove(actor, policy.id)
+        const cap = { period: "month", model: "second", limit: 1 } as const
+        yield* Budgets.configure(actor, cap)
+        assert.strictEqual((yield* Effect.flip(run())).reason, "Budget")
+        yield* Budgets.configure(actor, { ...cap, notifyOnly: true })
+        assert.strictEqual((yield* run()).profile, "second")
+        const totals = yield* costs(actor)
+        assert.strictEqual(totals.length, 2)
+        assert.isTrue(totals.every((item) => item.role === grant.role && item.day % 86400000 === 0 && item.cost === 8))
+        yield* Models.assign(actor, { ...grant, previous: "second", profile: null })
+        assert.strictEqual((yield* Effect.flip(run())).reason, "Denied")
+        assert.strictEqual(calls.length, 2)
+      }).pipe(Effect.provide([runtime, services]))
     }))
 
   it.effect("serializes app and owner ceilings, releases settled funds and rejects duplicate request keys", () =>

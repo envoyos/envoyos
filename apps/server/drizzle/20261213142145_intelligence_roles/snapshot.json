@@ -1,0 +1,211 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "29a415bb-2d64-4df4-bc63-09fe3990eac7",
+  "prevIds": [
+    "7b093a30-0b2e-4406-8ebf-d3d7a2bb44f3"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "ai",
+        "connections"
+      ],
+      "writes": [
+        "s|tbl|ai.connections",
+        "n|tbl|ai.connections",
+        "e|tbl|ai.connections",
+        "n|rel|ai.connections",
+        "n|type|ai.connections",
+        "n|rel|ai.connections_pkey"
+      ],
+      "reads": [
+        "n|sch|ai"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "ai",
+        "requests",
+        "role"
+      ],
+      "writes": [
+        "s|col|ai.requests.role",
+        "n|col|ai.requests.role",
+        "e|col|ai.requests.role"
+      ],
+      "reads": [
+        "n|tbl|ai.requests",
+        "n|sch|ai"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "ai",
+        "connections",
+        "connection_name"
+      ],
+      "writes": [
+        "s|idx|ai.connection_name",
+        "n|idx|ai.connection_name",
+        "e|idx|ai.connection_name",
+        "n|rel|ai.connection_name"
+      ],
+      "reads": [
+        "n|tbl|ai.connections",
+        "n|sch|ai",
+        "n|col|ai.connections.owner",
+        "n|col|ai.connections.environment",
+        "n|col|ai.connections.name"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "ai",
+        "name": "connections",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ai",
+        "table": "connections",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ai",
+        "table": "connections",
+        "name": "environment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ai",
+        "table": "connections",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ai",
+        "table": "connections",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ai",
+        "table": "requests",
+        "name": "role",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ai",
+        "table": "connections",
+        "name": "connection_name",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "owner",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "environment",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "ai",
+        "table": "connections",
+        "name": "connections_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

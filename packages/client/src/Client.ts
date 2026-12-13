@@ -130,6 +130,28 @@ export const intelligenceClient = (baseUrl: string | URL, csrf: string) =>
   })
 
 /**
+ * Call assigned roles through the current application's authenticated origin.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const applicationModels = (baseUrl: string | URL, csrf: string) =>
+  intelligenceClient(baseUrl, csrf).pipe(Effect.map(({ ai }) => {
+    type Request = Parameters<typeof ai.generate>[0]["payload"]
+    type Task = Omit<Request, "profile" | "prompt" | "key"> & { role: string; input: string; key?: string }
+    const payload = ({ role, input, key, ...options }: Task): Request => ({
+      ...options,
+      profile: role,
+      prompt: input,
+      key: key ?? crypto.randomUUID()
+    })
+    return {
+      generate: (task: Task) => ai.generate({ payload: payload(task) }),
+      stream: (task: Task) => ai.stream({ payload: payload(task) })
+    }
+  }))
+
+/**
  * Use the system session at the API origin to administer profiles, agents and MCP clients.
  *
  * @stability unstable

@@ -86,6 +86,7 @@ export const reserve = Effect.fn("AI.reserve")(
         workflow: source.workflow,
         run: source.run,
         profile: profile.name,
+        role: input.profile,
         revision: profile.revision,
         provider: profile.provider,
         model: profile.model,

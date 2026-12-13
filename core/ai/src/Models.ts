@@ -67,7 +67,22 @@ export const list = Effect.fn("AI.profiles")(function*(principal: Principal) {
     eq(profiles.current, true)
   )).orderBy(profiles.name)
 
-  return rows.map((row) => ({ ...row.config, revision: row.revision }))
+  return rows.map((row) => {
+    const config = row.config
+    const roles = [...config.roles ?? []]
+
+    // Translate the original paired installation until the owner changes these grants.
+    if (!config.roles) {
+      if (config.apps.includes("tide") && ["tide-small", "tide-draft"].includes(config.name)) {
+        roles.push({ app: "tide", role: config.name === "tide-draft" ? "drafting" : "classification" })
+      }
+      if (config.apps.includes("system") && config.aliases.includes("console-filter")) {
+        roles.push({ app: "system", role: "console-filter" })
+      }
+    }
+
+    return { ...config, roles, revision: row.revision }
+  })
 })
 
 /**
@@ -83,7 +98,10 @@ export const configure = Effect.fn("AI.configure")(function*(principal: Principa
   const config = yield* Schema.decodeUnknownEffect(AI.profile)(input).pipe(Effect.mapError(() => reject("Invalid")))
   const { provider, connection, integration, name, modes } = config
 
-  if (config.apps.some((app) => !principal.apps.includes(app))) return yield* reject("Denied")
+  if (
+    config.apps.some((app) => !principal.apps.includes(app)) ||
+    config.roles?.some((item) => !principal.apps.includes(item.app))
+  ) return yield* reject("Denied")
 
   if (config.maxTokens > config.context || connection && integration || integration && provider !== "anthropic") {
     return yield* reject("Invalid")
@@ -109,7 +127,7 @@ export const configure = Effect.fn("AI.configure")(function*(principal: Principa
   const { owner } = principal
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const lock = JSON.stringify([owner, environment, name])
+    const lock = JSON.stringify(["ai-profiles", owner, environment])
 
     yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock},0))`)
 
@@ -121,6 +139,17 @@ export const configure = Effect.fn("AI.configure")(function*(principal: Principa
     )).for("update")
 
     if (previous?.revision !== input.revision) return yield* reject("Conflict")
+    if (previous?.config.roles && !config.roles) return yield* reject("Conflict")
+
+    if (config.roles?.length) {
+      const others = (yield* list(principal)).filter((row) => row.name !== name)
+      for (const { app, role } of config.roles) {
+        if (!AI.supports(config, app, role)) return yield* reject("Invalid")
+        if (others.some((row) => row.roles.some((item) => item.app === app && item.role === role))) {
+          return yield* reject("Conflict")
+        }
+      }
+    }
 
     if (previous) yield* tx.update(profiles).set({ current: false }).where(eq(profiles.id, previous.id))
 
@@ -154,7 +183,7 @@ export const install = Effect.fn("AI.install")(function*(principal: Principal, i
   if (
     input.profiles.some((profile) =>
       profile.provider !== input.secret.provider ||
-      profile.connection || profile.integration || !profile.pricing || !profile.apps.length
+      profile.connection || profile.integration || !profile.pricing || (!profile.apps.length && !profile.roles?.length)
     )
   ) return yield* reject("Invalid")
 
@@ -171,6 +200,66 @@ export const install = Effect.fn("AI.install")(function*(principal: Principal, i
 })
 
 /**
+ * Look up one enabled workload. A disabled assignment cannot fall through to another provider.
+ *
+ * @stability unstable
+ * @category routing
+ * @since 0.0.1
+ */
+export function assigned(items: ReadonlyArray<Profile>, app: string, role: string) {
+  return items.find((profile) =>
+    profile.enabled && profile.roles?.some((item) => item.app === app && item.role === role)
+  )
+}
+
+/**
+ * Revoke the old grant and install the new one in a single transaction.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const assign = Effect.fn("AI.assign")(function*(principal: Principal, input: typeof AI.assignment.Type) {
+  const { app, role, previous, profile } = input
+
+  if (!principal.fresh || !principal.apps.includes(app)) return yield* reject("Denied")
+
+  const db = yield* Database
+  const environment = yield* deployment
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const lock = JSON.stringify(["ai-profiles", principal.owner, environment])
+
+    yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock},0))`)
+
+    const items = yield* list(principal)
+    const old = items.find((row) => row.roles.some((item) => item.app === app && item.role === role))
+    const next = items.find((row) => row.name === profile)
+
+    if ((old?.name ?? null) !== previous) return yield* reject("Conflict")
+    if (profile && (!next?.enabled || !AI.supports(next, app, role))) return yield* reject("Invalid")
+
+    if (old && old !== next) {
+      yield* configure(principal, {
+        ...old,
+        apps: old.apps.filter((value) => value !== app),
+        roles: old.roles.filter((item) => item.app !== app || item.role !== role)
+      })
+    }
+
+    if (next && old !== next) {
+      yield* configure(principal, {
+        ...next,
+        apps: next.apps.filter((value) => value !== app),
+        roles: [...next.roles, { app, role }]
+      })
+    }
+
+    return input
+  }))
+})
+
+/**
  * Returns deterministic fallback candidates without relaxing the original privacy policy.
  *
  * @stability unstable
@@ -178,7 +267,13 @@ export const install = Effect.fn("AI.install")(function*(principal: Principal, i
  * @since 0.0.1
  */
 export const resolve = Effect.fn("AI.resolve")(
-  function*(principal: Principal, app: string, input: typeof AI.request.Type, streaming = false) {
+  function*(
+    principal: Principal,
+    app: string,
+    input: typeof AI.request.Type,
+    streaming = false,
+    pinnedProfile?: string
+  ) {
     if (!principal.apps.includes(app)) return yield* reject("Denied")
 
     const privacy = input.privacy ?? (input.profile === "private" ? "private" : "internal")
@@ -196,14 +291,18 @@ export const resolve = Effect.fn("AI.resolve")(
       return yield* reject("Invalid")
     }
 
-    const candidates = (yield* list(principal)).filter((profile) =>
-      profile.enabled && profile.apps.includes(app) && profile.modes.includes(mode) &&
+    const items = yield* list(principal)
+    const bound = items.find((profile) => profile.roles.some((item) => item.app === app && item.role === input.profile))
+    const candidates = items.filter((profile) =>
+      profile.enabled && profile.modes.includes(mode) &&
       profile.privacy.includes(privacy) &&
       (!streaming || profile.streaming) && (!input.tools?.length || profile.tools) &&
       (!input.maxTokens || input.maxTokens <= profile.maxTokens) &&
-      (input.revision === undefined ?
-        profile.name === input.profile || profile.aliases.includes(input.profile) :
-        profile.revision === input.revision && profile.name === input.profile) &&
+      (!pinnedProfile || pinnedProfile === profile.name) &&
+      (input.revision === undefined || input.revision === profile.revision) &&
+      (bound ? profile === bound : profile.apps.includes(app) && !profile.roles.some((item) => item.app === app) &&
+        (profile.name === input.profile ||
+          (input.revision === undefined || pinnedProfile !== undefined) && profile.aliases.includes(input.profile))) &&
       (privacy !== "private" && privacy !== "restricted" || profile.provider === "ollama")
     )
 

@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type * as AI from "@envoyos/protocol/AI"
-import { Config, Effect, Redacted, Stream } from "effect"
+import * as AI from "@envoyos/protocol/AI"
+import { Config, Effect, Redacted, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { AIError, reject } from "../Errors.ts"
@@ -22,7 +22,7 @@ import * as openrouter from "./openrouter/Endpoint.ts"
 
 const adapters = { anthropic, cloudflare, compatible, google, ollama, openai, openrouter }
 
-const endpoint = Effect.fnUntraced(function*(profile: Profile) {
+const endpoint = Effect.fnUntraced(function*(profile: Pick<Profile, "provider">) {
   const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
   const fixture = yield* Config.String("ENVOYOS_AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))
 
@@ -67,6 +67,14 @@ export const prepare = Effect.fnUntraced(
   Effect.mapError((error) => error instanceof AIError ? error : reject("Unavailable"))
 )
 
+function bounded<E>(stream: Stream.Stream<Uint8Array, E>) {
+  let size = 0
+  return stream.pipe(Stream.tap((chunk) => {
+    size += chunk.byteLength
+    return size <= 16777216 ? Effect.void : Effect.fail(reject("Malformed"))
+  }))
+}
+
 /**
  * Consume one complete JSON response or one ordered stream of SSE records.
  *
@@ -91,13 +99,7 @@ export const dispatch = Effect.fnUntraced(
     }
 
     const output = collector(input, checks, Boolean(onText))
-    let size = 0
-
-    const bytes = response.stream.pipe(Stream.tap((chunk) => {
-      size += chunk.byteLength
-
-      return size <= 16777216 ? Effect.void : Effect.fail(reject("Malformed"))
-    }))
+    const bytes = bounded(response.stream)
 
     if (onText) {
       yield* bytes.pipe(
@@ -125,4 +127,58 @@ export const dispatch = Effect.fnUntraced(
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
   Effect.provide(FetchHttpClient.layer),
   Effect.mapError((error) => error instanceof AIError ? error : reject("Unknown"))
+)
+
+/**
+ * Read the model inventory from the same allowlisted origin used by generation.
+ * Some compatible servers expose no model listing.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const discover = Effect.fn("AI.discover")(
+  function*(provider: Profile["provider"], key: Redacted.Redacted<string>) {
+    const base = yield* endpoint({ provider })
+    const client = HttpClient.withScope(yield* HttpClient.HttpClient)
+    const get = Effect.fnUntraced(function*(url: string) {
+      const request = HttpClientRequest.get(url)
+      const result = yield* client.execute(
+        provider === "anthropic" ?
+          HttpClientRequest.setHeaders(request, {
+            "x-api-key": Redacted.value(key),
+            "anthropic-version": "2023-06-01"
+          }) :
+          HttpClientRequest.bearerToken(request, key)
+      )
+
+      if (result.status === 429) return yield* reject("Limited")
+      if (result.status < 200 || result.status >= 300) return yield* reject("Unavailable")
+
+      const chunks = yield* Stream.runCollect(bounded(result.stream))
+      return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(Buffer.concat(chunks).toString())
+    })
+
+    // OpenRouter's inventory is public. Verify the key separately.
+    if (provider === "openrouter") yield* get(base + "/key")
+
+    const body = yield* get(provider === "cloudflare" ? base.replace(/\/v1$/, "/models/search") : base + "/models")
+    const records = Schema.Array(Schema.Struct({ id: Schema.String }))
+    const entries = provider === "cloudflare" ?
+      (yield* Schema.decodeUnknownEffect(
+        Schema.Struct({ result: Schema.Array(Schema.Struct({ name: Schema.String })) })
+      )(body)).result.map((row) => row.name) :
+      (yield* Schema.decodeUnknownEffect(Schema.Struct({ data: records }))(body)).data.map((row) => row.id)
+
+    const valid = Schema.is(AI.profile.fields.model)
+    return [...new Set(entries.filter((name) => valid(name) && !name.includes(Redacted.value(key))))].slice(0, 1000)
+      .sort()
+  },
+  Effect.timeout("10 seconds"),
+  Effect.scoped,
+  Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+  Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+  Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+  Effect.provide(FetchHttpClient.layer),
+  Effect.mapError((error) => error instanceof AIError ? error : reject("Unavailable"))
 )

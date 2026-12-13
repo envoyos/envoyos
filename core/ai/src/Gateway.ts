@@ -30,7 +30,7 @@ const run = Effect.fn("AI.generate")(function*(
     Effect.mapError(() => reject("Invalid"))
   )
 
-  const candidates = yield* resolve(principal, app, input, Boolean(emit))
+  const candidates = yield* resolve(principal, app, input, Boolean(emit), source.pinnedProfile)
   const checks = yield* validators(input)
 
   let attempt = 0

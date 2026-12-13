@@ -7,6 +7,7 @@
 import * as Library from "@envoyos/agents/library/Context"
 import * as Memory from "@envoyos/agents/library/Memory"
 import * as Budgets from "@envoyos/ai/Budgets"
+import * as Connections from "@envoyos/ai/Connections"
 import { build } from "@envoyos/ai/context/Indexing"
 import { retrieve } from "@envoyos/ai/context/Retrieval"
 import { AIError } from "@envoyos/ai/Errors"
@@ -97,6 +98,10 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
         filters: ({ payload }) => owner((actor) => suggestFilters(actor, payload)),
         catalog: () => owner(() => read),
         providers: () => owner(() => Effect.succeed(providers.literals)),
+        connections: () => owner(Connections.list),
+        addConnection: ({ payload }) => owner((actor) => Connections.add(actor, payload)),
+        updateConnection: ({ params, payload }) => owner((actor) => Connections.update(actor, params.id, payload)),
+        testConnection: ({ params, payload }) => owner((actor) => Connections.test(actor, params.id, payload.provider)),
         connect: ({ payload }) => owner((actor) => Models.connect(actor, payload)),
         install: ({ payload }) =>
           owner((actor) => Models.install({ ...actor, apps: [...actor.apps, "system"] }, payload)),
@@ -115,7 +120,11 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
           owner((actor) => Models.configure({ ...actor, apps: [...actor.apps, "system"] }, payload)),
 
         budgets: () => owner((actor) => json(Budgets.list(actor))),
-        budget: ({ payload }) => owner((actor) => json(Budgets.configure(actor, payload))),
+        assignRole: ({ payload }) =>
+          owner((actor) => json(Models.assign({ ...actor, apps: [...actor.apps, "system"] }, payload))),
+        removeBudget: ({ params }) => owner((actor) => json(Budgets.remove(actor, params.id))),
+        budget: ({ payload }) =>
+          owner((actor) => json(Budgets.configure({ ...actor, apps: [...actor.apps, "system"] }, payload))),
         settle: ({ payload }) => owner((actor) => json(Budgets.reconcile(actor, payload))),
         usage: () => owner((actor) => json(Budgets.usage(actor))),
         costs: ({ query }) => owner((actor) => json(Reports.costs(actor, query.from, query.to))),

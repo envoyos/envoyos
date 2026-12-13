@@ -18,6 +18,11 @@ it.effect("keeps provider-specific microdollar rates and skips incomplete model 
         unpriced: { ...base, id: "unpriced" }
       }
     },
+    google: {
+      models: {
+        small: { id: "small", modalities: { input: ["text"], output: ["text"] }, cost: { input: 0.1, output: 1 } }
+      }
+    },
     openai: {
       models: {
         writer: { ...base, cost: { input: 0.75, output: 4.5, cache_read: 0.075 } },
@@ -26,6 +31,7 @@ it.effect("keeps provider-specific microdollar rates and skips incomplete model 
     }
   })
   assert.deepStrictEqual(prices, [
+    { provider: "google", model: "small", input: 100000, output: 1000000 },
     { provider: "anthropic", model: "writer", input: 2000000, output: 10000000, cached: 100000 },
     { provider: "openai", model: "writer", input: 750000, output: 4500000, cached: 75000 }
   ])

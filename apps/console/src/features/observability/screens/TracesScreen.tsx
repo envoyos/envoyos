@@ -7,6 +7,7 @@ import { useState } from "react"
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { SignalChart } from "../components/SignalChart.tsx"
+import { SignalRows } from "../components/SignalRows.tsx"
 import { Waterfall } from "../components/Waterfall.tsx"
 
 /**
@@ -25,7 +26,9 @@ export function TracesScreen() {
   return (
     <>
       <SignalChart rows={screen.rows} traces range={range} select={setRange} />
-      <Collection {...screen} range={range} clearRange={() => setRange(undefined)} />
+      <Collection {...screen} range={range} clearRange={() => setRange(undefined)}>
+        {(rows) => <SignalRows rows={rows} />}
+      </Collection>
     </>
   )
 }

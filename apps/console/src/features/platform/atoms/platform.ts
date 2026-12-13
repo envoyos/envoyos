@@ -31,7 +31,9 @@ const machinesListAtom = EnvoyosApiClient.query("machines", "list", {
 export const platformQueries = {
   "applications": (_view, get) => get.result(systemApplicationsAtom),
   "deployments": Effect.fnUntraced(function*(_view, get) {
-    return [{ name: "Current release", ...yield* get.result(systemStatusAtom) }]
+    const release = yield* get.result(systemStatusAtom)
+
+    return [{ name: "Current release", id: release.revision, ...release }]
   }),
   "machines": (_view, get) => get.result(machinesListAtom)
 } satisfies Record<string, Projection>

@@ -81,7 +81,15 @@ export function createWorld(scenario: string) {
       capabilities: ["web", "jobs", "search"]
     })),
     deployments: [
-      { name: "Production", version: "0.0.1", revision: "04dcfb6", status: "Active", updated: now - 3600000 },
+      {
+        name: "Production",
+        ready: true,
+        capabilities: ["storage", "workflows", "telemetry"],
+        version: "0.0.1",
+        revision: "04dcfb6",
+        status: "Active",
+        updated: now - 3600000
+      },
       { name: "Previous release", revision: "23b22b7", version: "0.0.1", status: "Archived" }
     ],
     machines: [
@@ -284,8 +292,10 @@ export function createWorld(scenario: string) {
   }
 
   const records = ({ page, id, mode, level, since, app }: View) => {
-    if (page === "logs" && level) {
-      return fixtures.logs.filter((row) => level === "info" || row.outcome === "error" || row.outcome === level)
+    if (page === "logs" && (level || app)) {
+      return fixtures.logs.filter((row) =>
+        (!app || row.app === app) && (!level || level === "info" || row.outcome === "error" || row.outcome === level)
+      )
     }
     const period = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[since] * minute
     if (page === "traces" && id !== trace) {

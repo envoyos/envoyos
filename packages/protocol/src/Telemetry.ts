@@ -96,7 +96,7 @@ export const records = Schema.Struct({
   from: time,
   to: time,
   rows: Schema.Array(Schema.Struct({
-    at: time,
+    at: Schema.Number.check(Schema.isGreaterThanOrEqualTo(0)),
     app: Schema.NullOr(application),
     operation: Schema.String,
     trace: Schema.NullOr(traceId),

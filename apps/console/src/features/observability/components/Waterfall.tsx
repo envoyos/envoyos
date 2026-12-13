@@ -33,6 +33,11 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
   const start = Math.min(...rows.map((row) => Number(row.at)))
   const total = Math.max(...rows.map((row) => Number(row.at) - start + elapsed(row)))
   const scale = Math.max(total, 1)
+  const request = rows.find((row) =>
+    !row.parent && /^(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD) /.test(title(row)) && typeof row.durationMs === "number"
+  )
+  const response = request ? Number(request.at) - start + elapsed(request) : total
+  const later = rows.filter((row) => Number(row.at) - start > response)
   const databaseStats = typeof current.database === "object" && current.database ? fields(current.database) : []
   const ticks = [0, 1, 2, 3, 4]
   const columns = "grid grid-cols-[minmax(115px,32%)_1fr_76px] gap-3 items-center px-4"
@@ -43,6 +48,8 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
         <span className="text-fg text-sm font-medium">
           {rows.some((row) => typeof row.durationMs === "number") ? display("durationMs", total) : "Duration unknown"}
         </span>
+        {request && <span>HTTP request {display("durationMs", elapsed(request))}</span>}
+        {!!later.length && <span>{later.length} started after response</span>}
         <span>{rows.length} spans</span>
         <span>{rows.filter((row) => /error|fail|^2$/i.test(state(row))).length} failed</span>
         <button
@@ -76,7 +83,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
               className={columns + " sticky top-0 z-10 h-9 border-y border-hairline bg-panel text-[11px] text-fg-muted"}
             >
               Operation<div className="flex justify-between">
-                {ticks.map((tick) => <span key={tick}>{Number((tick * total / 4).toFixed(2))}</span>)}
+                {ticks.map((tick) => <span key={tick}>{Number((tick * total / 4).toFixed(2))} ms</span>)}
               </div>
               <span className="text-right">Duration</span>
             </div>
@@ -102,9 +109,22 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                     {title(row)}
                   </span>
                   <span className="relative h-full bg-[linear-gradient(to_right,var(--color-hairline)_1px,transparent_1px)] bg-size-[25%_100%]">
+                    {!!later.length && (
+                      <i
+                        title="Request ended"
+                        className="absolute inset-y-0 border-l border-dashed border-icon"
+                        style={{ left: response / scale * 100 + "%" }}
+                      />
+                    )}
                     <span
                       className={"absolute top-1/2 h-2.5 min-w-px -translate-y-1/2 rounded-[3px] " +
-                        (failed ? "bg-danger" : row.database ? "bg-warning" : "bg-accent-solid")}
+                        (failed
+                          ? "bg-danger"
+                          : row === request
+                          ? "bg-accent-solid"
+                          : row.database
+                          ? "bg-teal-500/80"
+                          : "bg-accent-solid")}
                       style={{
                         left: (Number(row.at) - start) / scale * 100 + "%",
                         width: elapsed(row) / scale * 100 + "%"
@@ -121,6 +141,10 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
           <h3 className="mb-3 font-medium wrap-anywhere">
             {title(current)} <span className="ml-2 text-fg-muted">{state(current)}</span>
           </h3>
+          <p className="mb-4 text-xs text-fg-muted">
+            Start offset {display("durationMs", Number(current.at) - start)}
+            {later.includes(current) ? " (after response)" : ""}
+          </p>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-xs">
             {fields(current).filter(([key]) => !["operation", "outcome", "id", "database"].includes(key)).map((
               [key, value]

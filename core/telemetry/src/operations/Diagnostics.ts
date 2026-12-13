@@ -111,6 +111,7 @@ const local = Effect.fnUntraced(function*(selection: Selection, from: number, to
     return (result.traces ?? []).slice(0, 100).map((item) => record({
       at: Number(item.startTimeUnixNano) / 1e6,
       operation: item.rootTraceName,
+      outcome: selection.mode === "failures" ? "Failed" : undefined,
       app: selection.app ?? item.spanSet?.spans?.flatMap((span) => span.attributes ?? [])
         .find((attribute) => attribute.key === "app")?.value.stringValue,
       // Tempo search omits leading zeroes. OTLP and Loki retain the full 16 bytes.

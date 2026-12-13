@@ -3,8 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { CameraIcon, ChartLineIcon, ChartSplineIcon, ChevronRight, FolderIcon } from "@envoyos/ui/icons"
+import { CameraIcon, ChartLineIcon, ChevronRight, FolderIcon } from "@envoyos/ui/icons"
 
+import { ProviderMark } from "../../../components/ProviderMark.tsx"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { Status } from "../../../components/Status.tsx"
 import type { bind } from "../../../lib/atomRegistry.ts"
@@ -14,7 +15,7 @@ import type { Page } from "../../shell/model/pages.ts"
 type Link = (page: Page, id?: string) => string
 
 const marks = new Map([
-  ["tide", [ChartSplineIcon, "bg-sky-500/15 text-sky-600 dark:text-sky-300"] as const],
+  ["tide", [null, "bg-sky-500/15 text-sky-600 dark:text-sky-300"] as const],
   ["drive", [FolderIcon, "bg-amber-500/15 text-amber-700 dark:text-amber-300"] as const],
   ["photos", [CameraIcon, "bg-rose-500/15 text-rose-600 dark:text-rose-300"] as const],
   ["analytics", [ChartLineIcon, "bg-teal-500/15 text-teal-700 dark:text-teal-300"] as const]
@@ -28,7 +29,11 @@ function Identity({ app }: { app: Entry }) {
         aria-hidden="true"
         className={"grid size-10 shrink-0 place-items-center rounded-[11px] text-base font-semibold " + color}
       >
-        {Icon ? <Icon size={22} /> : title(app).slice(0, 2).toUpperCase()}
+        {keyOf(app) === "tide"
+          ? <ProviderMark provider="tide" />
+          : Icon
+          ? <Icon size={22} />
+          : title(app).slice(0, 2).toUpperCase()}
       </span>
       <div className="min-w-0">
         <h2 className="truncate font-semibold text-sm">{title(app)}</h2>
@@ -105,6 +110,13 @@ export function ApplicationScreen(props: Props) {
         <Status row={app} />
       </header>
       <Capabilities app={app} />
+      <nav className="flex gap-4 text-xs font-medium text-fg-muted [&_a:hover]:text-fg">
+        {(["logs", "traces"] as const).map((page) => (
+          <a key={page} className="capitalize" href={props.href(page) + "&app=" + encodeURIComponent(keyOf(app))}>
+            {page}
+          </a>
+        ))}
+      </nav>
       <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
         <div className="grid min-w-0 gap-4">
           <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="runs" />

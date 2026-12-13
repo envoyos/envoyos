@@ -44,7 +44,7 @@ export function parseRoute(current: string, page: Page) {
     ...(page === "logs" && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
     before: params.get("before") ?? "",
     since,
-    ...(page === "traces" && Schema.is(application)(app) ? { app } : {}),
+    ...((page === "traces" || page === "logs") && Schema.is(application)(app) ? { app } : {}),
     mode: mode === "failures" || mode === "slow" ? mode : "all"
   }
   return { url, params, page, name, Icon, view }

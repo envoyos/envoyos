@@ -14,11 +14,11 @@ import { type Entry, state } from "../lib/records.ts"
 export function Status({ row }: { row: Entry }) {
   const name = state(row)
   if (!name) return null
-  const tone = /error|failed|critical|expired|revoked|offline|high|unavailable/i.test(name)
+  const tone = /error|failed|critical|expired|revoked|offline|high|unusable|unavailable/i.test(name)
     ? "red"
     : /stale|pending|waiting|paused|warning|queued|drain/i.test(name)
     ? "yellow"
-    : /completed|connected|active|verified|resolved|current|approved|delivered/i.test(name)
+    : /completed|connected|^active$|^ready$|^success$|^ok$|verified|resolved|current|approved|delivered/i.test(name)
     ? "green"
     : "grey"
   return (

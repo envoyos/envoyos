@@ -30,7 +30,7 @@ export function SignalChart({ rows, traces, range, select }: {
   const clock = (time: number) => new Date(time).toLocaleTimeString()
   const active = hover === undefined ? buckets.find((bucket) => bucket.start === range?.[0]) : buckets[hover]
   const stats = [
-    [traces ? "Matching spans" : "Log entries", samples.length],
+    [traces ? "Traces" : "Log entries", samples.length],
     ["Errors", errors],
     ...(traces && durations.length
       ? [

@@ -58,6 +58,7 @@ import { Route as AppAgentsAgentIdRouteImport } from "./routes/_app/agents/$agen
 import { Route as AppApplicationsIndexRouteImport } from "./routes/_app/applications/index"
 import { Route as AppApplicationsAppIdRouteImport } from "./routes/_app/applications/$appId"
 import { Route as AppBindingsBindingIdRouteImport } from "./routes/_app/bindings/$bindingId"
+import { Route as AppDeploymentsDeploymentIdRouteImport } from "./routes/_app/deployments/$deploymentId"
 import { Route as AppDevicesDeviceIdRouteImport } from "./routes/_app/devices/$deviceId"
 import { Route as AppIncidentsIncidentIdRouteImport } from "./routes/_app/incidents/$incidentId"
 import { Route as AppMachinesMachineIdRouteImport } from "./routes/_app/machines/$machineId"
@@ -314,6 +315,12 @@ const AppBindingsBindingIdRoute = AppBindingsBindingIdRouteImport.update({
   path: "/$bindingId",
   getParentRoute: () => AppBindingsRoute,
 } as any)
+const AppDeploymentsDeploymentIdRoute =
+  AppDeploymentsDeploymentIdRouteImport.update({
+    id: "/$deploymentId",
+    path: "/$deploymentId",
+    getParentRoute: () => AppDeploymentsRoute,
+  } as any)
 const AppDevicesDeviceIdRoute = AppDevicesDeviceIdRouteImport.update({
   id: "/$deviceId",
   path: "/$deviceId",
@@ -385,7 +392,7 @@ export interface FileRoutesByFullPath {
   "/cache": typeof AppCacheRoute
   "/credentials": typeof AppCredentialsRoute
   "/database": typeof AppDatabaseRoute
-  "/deployments": typeof AppDeploymentsRoute
+  "/deployments": typeof AppDeploymentsRouteWithChildren
   "/devices": typeof AppDevicesRouteWithChildren
   "/errors": typeof AppErrorsRoute
   "/events": typeof AppEventsRoute
@@ -418,6 +425,7 @@ export interface FileRoutesByFullPath {
   "/agents/$agentId": typeof AppAgentsAgentIdRoute
   "/applications/$appId": typeof AppApplicationsAppIdRoute
   "/bindings/$bindingId": typeof AppBindingsBindingIdRoute
+  "/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
   "/devices/$deviceId": typeof AppDevicesDeviceIdRoute
   "/incidents/$incidentId": typeof AppIncidentsIncidentIdRoute
   "/machines/$machineId": typeof AppMachinesMachineIdRoute
@@ -445,7 +453,7 @@ export interface FileRoutesByTo {
   "/cache": typeof AppCacheRoute
   "/credentials": typeof AppCredentialsRoute
   "/database": typeof AppDatabaseRoute
-  "/deployments": typeof AppDeploymentsRoute
+  "/deployments": typeof AppDeploymentsRouteWithChildren
   "/devices": typeof AppDevicesRouteWithChildren
   "/errors": typeof AppErrorsRoute
   "/events": typeof AppEventsRoute
@@ -479,6 +487,7 @@ export interface FileRoutesByTo {
   "/agents/$agentId": typeof AppAgentsAgentIdRoute
   "/applications/$appId": typeof AppApplicationsAppIdRoute
   "/bindings/$bindingId": typeof AppBindingsBindingIdRoute
+  "/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
   "/devices/$deviceId": typeof AppDevicesDeviceIdRoute
   "/incidents/$incidentId": typeof AppIncidentsIncidentIdRoute
   "/machines/$machineId": typeof AppMachinesMachineIdRoute
@@ -508,7 +517,7 @@ export interface FileRoutesById {
   "/_app/cache": typeof AppCacheRoute
   "/_app/credentials": typeof AppCredentialsRoute
   "/_app/database": typeof AppDatabaseRoute
-  "/_app/deployments": typeof AppDeploymentsRoute
+  "/_app/deployments": typeof AppDeploymentsRouteWithChildren
   "/_app/devices": typeof AppDevicesRouteWithChildren
   "/_app/errors": typeof AppErrorsRoute
   "/_app/events": typeof AppEventsRoute
@@ -542,6 +551,7 @@ export interface FileRoutesById {
   "/_app/agents/$agentId": typeof AppAgentsAgentIdRoute
   "/_app/applications/$appId": typeof AppApplicationsAppIdRoute
   "/_app/bindings/$bindingId": typeof AppBindingsBindingIdRoute
+  "/_app/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
   "/_app/devices/$deviceId": typeof AppDevicesDeviceIdRoute
   "/_app/incidents/$incidentId": typeof AppIncidentsIncidentIdRoute
   "/_app/machines/$machineId": typeof AppMachinesMachineIdRoute
@@ -605,6 +615,7 @@ export interface FileRouteTypes {
     | "/agents/$agentId"
     | "/applications/$appId"
     | "/bindings/$bindingId"
+    | "/deployments/$deploymentId"
     | "/devices/$deviceId"
     | "/incidents/$incidentId"
     | "/machines/$machineId"
@@ -666,6 +677,7 @@ export interface FileRouteTypes {
     | "/agents/$agentId"
     | "/applications/$appId"
     | "/bindings/$bindingId"
+    | "/deployments/$deploymentId"
     | "/devices/$deviceId"
     | "/incidents/$incidentId"
     | "/machines/$machineId"
@@ -728,6 +740,7 @@ export interface FileRouteTypes {
     | "/_app/agents/$agentId"
     | "/_app/applications/$appId"
     | "/_app/bindings/$bindingId"
+    | "/_app/deployments/$deploymentId"
     | "/_app/devices/$deviceId"
     | "/_app/incidents/$incidentId"
     | "/_app/machines/$machineId"
@@ -1091,6 +1104,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppBindingsBindingIdRouteImport
       parentRoute: typeof AppBindingsRoute
     }
+    "/_app/deployments/$deploymentId": {
+      id: "/_app/deployments/$deploymentId"
+      path: "/$deploymentId"
+      fullPath: "/deployments/$deploymentId"
+      preLoaderRoute: typeof AppDeploymentsDeploymentIdRouteImport
+      parentRoute: typeof AppDeploymentsRoute
+    }
     "/_app/devices/$deviceId": {
       id: "/_app/devices/$deviceId"
       path: "/$deviceId"
@@ -1219,6 +1239,18 @@ const AppBindingsRouteWithChildren = AppBindingsRoute._addFileChildren(
   AppBindingsRouteChildren,
 )
 
+interface AppDeploymentsRouteChildren {
+  AppDeploymentsDeploymentIdRoute: typeof AppDeploymentsDeploymentIdRoute
+}
+
+const AppDeploymentsRouteChildren: AppDeploymentsRouteChildren = {
+  AppDeploymentsDeploymentIdRoute: AppDeploymentsDeploymentIdRoute,
+}
+
+const AppDeploymentsRouteWithChildren = AppDeploymentsRoute._addFileChildren(
+  AppDeploymentsRouteChildren,
+)
+
 interface AppDevicesRouteChildren {
   AppDevicesDeviceIdRoute: typeof AppDevicesDeviceIdRoute
 }
@@ -1317,7 +1349,7 @@ interface AppRouteChildren {
   AppCacheRoute: typeof AppCacheRoute
   AppCredentialsRoute: typeof AppCredentialsRoute
   AppDatabaseRoute: typeof AppDatabaseRoute
-  AppDeploymentsRoute: typeof AppDeploymentsRoute
+  AppDeploymentsRoute: typeof AppDeploymentsRouteWithChildren
   AppDevicesRoute: typeof AppDevicesRouteWithChildren
   AppErrorsRoute: typeof AppErrorsRoute
   AppEventsRoute: typeof AppEventsRoute
@@ -1368,7 +1400,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCacheRoute: AppCacheRoute,
   AppCredentialsRoute: AppCredentialsRoute,
   AppDatabaseRoute: AppDatabaseRoute,
-  AppDeploymentsRoute: AppDeploymentsRoute,
+  AppDeploymentsRoute: AppDeploymentsRouteWithChildren,
   AppDevicesRoute: AppDevicesRouteWithChildren,
   AppErrorsRoute: AppErrorsRoute,
   AppEventsRoute: AppEventsRoute,

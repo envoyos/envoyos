@@ -29,6 +29,7 @@ import { groups, inSettings, type Page, pages } from "../model/pages.ts"
 import { listView, parseRoute, windows } from "../../../lib/view.ts"
 
 const detailRoutes = new Set<Page>([
+  "deployments",
   "machines",
   "runs",
   "workflows",
@@ -83,7 +84,7 @@ export function Workspace(
     if (before) query.set("before", before)
 
     if (record && detailRoutes.has(target)) return "/" + target + "/" + encodeURIComponent(record) + "?" + query
-    if (target === "traces" && view.app) query.set("app", view.app)
+    if ((target === "traces" || target === "logs") && view.app) query.set("app", view.app)
     if (target === "traces" && record) {
       query.set("mode", mode)
       return "/traces/" + encodeURIComponent(record) + "?" + query
@@ -214,7 +215,9 @@ export function Workspace(
                 change={(value) => update("level", value === "All levels" ? "" : value)}
               />
             )}
-            {page === "traces" && !id && <TraceFilters view={view} operator={operator} update={update} />}
+            {(page === "traces" && !id || page === "logs") && (
+              <TraceFilters view={view} operator={operator} update={update} />
+            )}
             {["overview", "metrics", "logs", "errors", "database", "traces", "infrastructure"].includes(page) && (
               <ViewMenu label="Time range" value={since} options={windows} change={(value) => update("since", value)} />
             )}

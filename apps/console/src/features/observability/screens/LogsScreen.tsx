@@ -5,9 +5,9 @@
  */
 import { useState } from "react"
 import { Collection } from "../../../components/Collection.tsx"
-import Operations from "../../../components/Operations.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { SignalChart } from "../components/SignalChart.tsx"
+import { SignalRows } from "../components/SignalRows.tsx"
 
 /**
  * Keep the selected histogram range scoped to this log stream.
@@ -23,13 +23,9 @@ export function LogsScreen() {
   return (
     <>
       <SignalChart rows={screen.rows} traces={false} range={range} select={setRange} />
-      <Operations
-        name={screen.name}
-        rows={range
-          ? screen.rows.filter((row) => Number(row.at) >= range[0] && Number(row.at) < range[1])
-          : screen.rows}
-        link={(key) => screen.href(screen.view.page, key)}
-      />
+      <Collection {...screen} range={range} clearRange={() => setRange(undefined)}>
+        {(rows) => <SignalRows rows={rows} />}
+      </Collection>
     </>
   )
 }

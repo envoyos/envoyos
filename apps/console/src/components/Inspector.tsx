@@ -71,7 +71,7 @@ export function Inspector(
             : <X size={16} />}
         </button>
       </header>
-      {fullPage && typeof row.provider === "string" && <ProviderMark provider={row.provider} />}
+      {typeof row.provider === "string" && <ProviderMark provider={row.provider} />}
       <h2 className="text-lg font-[550] tracking-tight mt-3 mb-1.5">{title(row)}</h2>
       <Status row={row} />
       {row.failure != null && <p className="text-fg-muted my-2.5 leading-relaxed">{String(row.failure)}</p>}

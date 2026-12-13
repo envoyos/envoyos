@@ -49,7 +49,7 @@ export const record = (input: Record<string, unknown>): Row => {
     : String(safe.operation ?? "unknown")
 
   return {
-    at: Math.trunc(measurement(input.at) ?? 0),
+    at: measurement(input.at) ?? 0,
     app: Schema.is(Telemetry.application)(safe.app) ? safe.app : null,
     operation,
     trace: identifier(input.trace, 16),

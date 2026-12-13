@@ -31,9 +31,9 @@ export function ProviderMark({ provider }: { provider: string }) {
 
   const tone = ["vercel", "anthropic"].includes(id)
     ? "invert dark:invert-0"
-    : ["github", "openai"].includes(id)
+    : ["github", "openai", "tide"].includes(id)
     ? "dark:invert"
     : ""
 
-  return <img alt="" className={"size-5 object-contain " + tone} src={"/providers/" + id + ".svg"} />
+  return <img alt="" className={"size-5 object-contain " + tone} src={"/assets/providers/" + id + ".svg"} />
 }

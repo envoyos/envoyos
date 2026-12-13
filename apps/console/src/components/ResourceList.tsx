@@ -18,19 +18,29 @@ import { ResourceViews } from "./ResourceViews.tsx"
  * @since 0.0.1
  */
 export function ResourceList(
-  { layout, caption, children }: Pick<ComponentProps<typeof ResourceViews>, "layout" | "caption"> & {
-    children?: ReactNode
-  }
+  props:
+    & { children?: ReactNode }
+    & (Pick<ComponentProps<typeof ResourceViews>, "layout" | "caption"> | {
+      render: NonNullable<ComponentProps<typeof Collection>["children"]>
+    })
 ) {
   const screen = useScreen()
   return (
     <>
       <div className="h-full overflow-auto" inert={!!screen.selected}>
-        {screen.rows.length > 0 && children}
+        {screen.rows.length > 0 && props.children}
         <Collection {...screen}>
-          {(rows) => (
-            <ResourceViews caption={caption} page={screen.view.page} layout={layout} rows={rows} href={screen.href} />
-          )}
+          {"render" in props ?
+            props.render :
+            ((rows) => (
+              <ResourceViews
+                caption={props.caption}
+                page={screen.view.page}
+                layout={props.layout}
+                rows={rows}
+                href={screen.href}
+              />
+            ))}
         </Collection>
       </div>
       {screen.selected && (

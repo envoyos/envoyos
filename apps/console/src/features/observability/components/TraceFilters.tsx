@@ -35,12 +35,14 @@ export function TraceFilters({ operator, view, update }: {
         options={[allApps, ...[...apps].sort()]}
         change={(value) => update("app", value === allApps ? "" : value)}
       />
-      <ViewMenu
-        label="Trace type"
-        value={modes[view.mode]}
-        options={Object.values(modes)}
-        change={(value) => update("mode", Object.entries(modes).find(([, label]) => label === value)?.[0] ?? "all")}
-      />
+      {view.page === "traces" && (
+        <ViewMenu
+          label="Trace type"
+          value={modes[view.mode]}
+          options={Object.values(modes)}
+          change={(value) => update("mode", Object.entries(modes).find(([, label]) => label === value)?.[0] ?? "all")}
+        />
+      )}
     </>
   )
 }

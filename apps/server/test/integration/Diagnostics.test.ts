@@ -108,6 +108,7 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
       assert.notInclude(searches[1], "status")
 
       const hosted = ConfigProvider.fromUnknown({
+        ENVOYOS_TELEMETRY_PROVIDER: "axiom",
         ENVOYOS_AXIOM_DOMAIN: "us-east-1.aws.edge.axiom.co",
         ENVOYOS_AXIOM_READ_TOKEN: token,
         ENVOYOS_AXIOM_LOGS: "logs",

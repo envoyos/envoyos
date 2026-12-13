@@ -24,9 +24,7 @@ const accepted = Schema.is(Schema.Struct({ ingested: Schema.Literal(1), failed: 
  */
 export const transport = Effect.fnUntraced(function*(revision: string) {
   const mode = yield* Config.schema(Schema.Literals(["internal", "sentry", "axiom"]), "ENVOYOS_ERROR_PROVIDER")
-    .pipe(Config.withDefault("legacy" as const))
-
-  if (mode === "legacy" && Option.isNone(yield* Config.option(Config.Redacted("ENVOYOS_ERROR_DSN")))) return
+    .pipe(Config.withDefault("internal"))
 
   if (mode === "internal") {
     const history = yield* Effect.serviceOption(LocalHistory)

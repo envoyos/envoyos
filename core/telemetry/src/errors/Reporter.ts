@@ -27,13 +27,11 @@ import { transport } from "./Transport.ts"
 
 const reports = Metric.counter("envoyos_error_reports_total", { incremental: true })
 
-const record = (status: "reported" | "rejected" | "dropped" | "disabled" | "unmapped") =>
+const record = (status: "reported" | "rejected" | "dropped" | "unmapped") =>
   Metric.update(Metric.withAttributes(reports, { status }), 1)
 
 const make = Effect.fnUntraced(function*(revision: string) {
   const deliver = yield* transport(revision)
-
-  if (!deliver) return { capture: (_fault: Fault) => record("disabled") }
 
   const maps = yield* Config.String("ENVOYOS_ERROR_MAPS").pipe(Config.withDefault("dist/telemetry-maps"))
   const queue = yield* Queue.dropping<{ fault: Fault; now: number }, Cause.Done>(32)

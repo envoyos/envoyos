@@ -132,8 +132,7 @@ export const read = Effect.fn("Telemetry.summary")(function*(
   const dashboard = "envoyos-" + (dashboards[panel] ?? panel)
   const source = Object.hasOwn(panels, panel) ? panels[panel as keyof typeof panels] : undefined
   const mode = yield* provider
-  const prometheus = mode === "grafana" || mode === "legacy" &&
-      Option.isSome(yield* Config.option(Config.String("ENVOYOS_PROMETHEUS_URL")))
+  const prometheus = mode === "grafana"
   const hosted = mode === "axiom" && ["overview", "applications", "authentication"].includes(panel) &&
     Option.isSome(yield* Config.option(Config.Redacted("ENVOYOS_AXIOM_READ_TOKEN")))
   const scope = source ? "installation" : hosted ? "axiom" : prometheus ? "prometheus" : "process"

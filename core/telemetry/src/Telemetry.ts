@@ -85,9 +85,7 @@ export const telemetry = (config: { revision: string; role: string }) =>
   Layer.unwrap(Effect.gen(function*() {
     const mode = yield* provider
     const collector = Config.schema(enabledUrl, "ENVOYOS_TELEMETRY_ENDPOINT")
-    const endpoint = mode === "local" ? "" : mode === "legacy"
-      ? yield* collector.pipe(Config.withDefault(""))
-      : yield* collector
+    const endpoint = mode === "local" ? "" : yield* collector
     const history = endpoint ? undefined : createHistory()
     const sample = yield* Config.schema(
       Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),

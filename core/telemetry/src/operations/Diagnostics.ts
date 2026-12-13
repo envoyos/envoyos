@@ -175,16 +175,7 @@ export const read = Effect.fn("Telemetry.diagnostics")(function*(
   const { from, to } = yield* interval(period)
   const mode = yield* provider
   const service = selection.kind === "logs" ? "loki" : "tempo"
-  const token = mode === "axiom" || mode === "legacy"
-    ? yield* Config.option(Config.Redacted("ENVOYOS_AXIOM_READ_TOKEN"))
-    : Option.none()
-
-  if (mode === "axiom" && Option.isNone(token)) return yield* reject("Unavailable")
-
-  const useLocal = mode === "local" || mode === "legacy" && Option.isNone(token) &&
-      Option.isNone(yield* Config.option(Config.String(service === "loki" ? "ENVOYOS_LOKI_URL" : "ENVOYOS_TEMPO_URL")))
-
-  if (useLocal) {
+  if (mode === "local") {
     const history = yield* Effect.serviceOption(LocalHistory)
 
     if (Option.isNone(history)) return yield* reject("Unavailable")
@@ -197,6 +188,8 @@ export const read = Effect.fn("Telemetry.diagnostics")(function*(
     } satisfies typeof Telemetry.records.Type
   }
 
+  const token = mode === "axiom" ? yield* Config.option(Config.Redacted("ENVOYOS_AXIOM_READ_TOKEN")) : Option.none()
+  if (mode === "axiom" && Option.isNone(token)) return yield* reject("Unavailable")
   const rows = Option.isSome(token)
     ? yield* Axiom.read(selection, from, to, token.value)
     : yield* grafana(selection, from, to)

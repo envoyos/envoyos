@@ -4,11 +4,11 @@ The API records browser timing histograms and event counts for signed-in applica
 
 ## Configure reporting
 
-Use a private project that accepts [Sentry envelopes](https://develop.sentry.dev/sdk/foundations/envelopes/). Set `ENVOYOS_ERROR_DSN` on the server, scheduler and workers through Dokploy secrets or a protected environment file. Use the public-key DSN for that project. The endpoint requires HTTPS except on loopback. The browser never receives this value.
+Use a private project that accepts [Sentry envelopes](https://develop.sentry.dev/sdk/foundations/envelopes/). Set `ENVOYOS_ERROR_PROVIDER=sentry` and `ENVOYOS_ERROR_DSN` on the server, scheduler and workers through Dokploy secrets or a protected environment file. Use the public-key DSN for that project. The endpoint requires HTTPS except on loopback. The browser never receives this value.
 
 Set `ENVOYOS_REVISION` to the same immutable build identifier on each service and browser build. Set `ENVOYOS_ENVIRONMENT` to `development`, `staging` or `production`. Start Node with `--enable-source-maps` to use TypeScript coordinates in server stacks.
 
-Restrict the project to operators. Configure a 30-day retention period at the destination or choose a shorter period that the provider supports. Verify that setting before enabling live reports. Clear the DSN and restart the services to stop delivery.
+Restrict the project to operators. Configure a 30-day retention period at the destination or choose a shorter period that the provider supports. Verify that setting before enabling live reports. Set `ENVOYOS_ERROR_PROVIDER=internal` and restart the services to stop delivery.
 
 Each event includes a built-in error category, release, app, environment, platform, a trace reference when available and at most one source location. Reports exclude exception messages, request data, URLs and nested error causes. Only unhandled defects at instrumented boundaries generate server issues. Permission denials and cancelled requests do not.
 

@@ -49,6 +49,7 @@ it.effect("sends grouped defects and private mapped coordinates without credenti
       dsn.username = marker
 
       const provider = ConfigProvider.fromUnknown({
+        ENVOYOS_ERROR_PROVIDER: "sentry",
         ENVOYOS_ERROR_DSN: dsn.href,
         ENVOYOS_ERROR_MAPS: root
       })

@@ -102,7 +102,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         assert.strictEqual(local.values["alpha.errors"], 2)
 
         const failed = yield* read(apps, "applications").pipe(Effect.provide(ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ ENVOYOS_PROMETHEUS_URL: "invalid" })
+          ConfigProvider.fromUnknown({ ENVOYOS_TELEMETRY_PROVIDER: "grafana", ENVOYOS_PROMETHEUS_URL: "invalid" })
         )))
 
         assert.strictEqual(failed.scope, "prometheus")

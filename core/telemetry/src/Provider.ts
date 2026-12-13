@@ -1,5 +1,5 @@
 /**
- * One explicit selection overrides legacy per-signal environment detection.
+ * Deployment selection for telemetry reads and exports.
  *
  * @stability unstable
  * @since 0.0.1
@@ -7,7 +7,7 @@
 import { Config, Schema } from "effect"
 
 /**
- * Unset preserves deployments with separate read and write credentials.
+ * Local history is the default.
  *
  * @stability unstable
  * @category configuration
@@ -16,4 +16,4 @@ import { Config, Schema } from "effect"
 export const provider = Config.schema(
   Schema.Literals(["local", "grafana", "axiom"]),
   "ENVOYOS_TELEMETRY_PROVIDER"
-).pipe(Config.withDefault("legacy" as const))
+).pipe(Config.withDefault("local"))

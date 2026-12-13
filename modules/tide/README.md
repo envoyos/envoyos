@@ -1,28 +1,25 @@
 # Tide
 
-Tide helps the workspace owner track multiple X accounts, review posts and conversations, draft replies, plan posts and measure growth. The extension captures what X loads while you browse. You publish on X yourself.
+Tide helps an owner review activity across X accounts, prepare replies, and plan posts. The browser extension captures what X loads. You choose what to publish on X.
 
-## Run locally
+## Try Tide
 
-- Run `pnpm preview:tide` from the workspace root and open [the preview](http://localhost:4005/?preview). Sample data and changes stay in the tab. Use `?preview=off` to leave. This mode is excluded from production builds.
-- For real data, run `pnpm dev --valkey`, [enroll the owner](../../docs/identity.md) and open the printed Tide HTTPS host. Add the handles you track in Settings. The static router calls the API host directly under `/tide`.
-- Run `pnpm build`. Load `modules/tide/extension/dist` as an unpacked Chromium extension. Set `TIDE_EXTENSION_ORIGIN` to `chrome-extension://` plus its exact ID in `.env.dev.local` and recreate the server. Create a pairing code in Tide and enter it with the API origin in the extension. Revoke lost devices in Tide.
-- Use Console to issue a Tide MCP client with the minimum needed permissions. Save the token when shown. Use the existing workspace MCP endpoint.
+Run `pnpm preview:tide` at the repository root. Open the [sample workspace](http://localhost:4005/?preview) or the [empty account](http://localhost:4005/?preview=newPerson). Preview changes stay in the tab.
 
-## Operations
+## Enable Tide on an installation
 
-The server runs the API, workers and scheduler. Apply the shared Drizzle migrations. Keep the private storage location available and include its `products/tide/` prefix in backups alongside PostgreSQL. Captures and media use product objects outside the managed file catalogue and count toward the app storage limit. Signed uploads reserve space and use temporary keys. Confirmation checks the bytes and writes a separate copy so a reused URL cannot change the approved image. Allow the exact Tide web origin for signed GET, HEAD and PUT requests with Content-Type in the storage CORS policy.
+1. Configure DNS and HTTPS for the Tide host. The default is `tide.<domain>`. Set `TIDE_SUBDOMAIN` and `TIDE_NAME` in `env/tide.env` to change the hostname label and display name.
+2. On a [managed installation](../../docs/operations/osctl.md), run `./osctl apps enable tide`. For a new installation, set `OS_APPS=tide` before deploying.
+3. Sign in at `/auth`. Open Tide and add the X handles you track in **Settings**. [Pair the extension](extension/README.md) to collect activity.
+4. For AI features, connect a provider in Console. Assign model profiles to drafting or classification in **Model access**. Both roles require structured output. Drafting also uses vision, tools, and streaming. Set [spending limits](../../docs/intelligence/ai.md) in Console. You can keep AI off.
+5. For chat notifications, configure the [Telegram bot](../../docs/execution/notifications.md) and link it in Tide. For external tools, issue a [scoped MCP client](../../docs/intelligence/mcp.md) in Console.
 
-For Dokploy, stage the contents of `dist/products/tide` in `/srv/personal-os/products/tide` on the edge host. Publish hashed assets before replacing the index and retain older assets for open tabs. Route `tide.example.com` to the edge. The release fixture command only rehearses fixture sites. Keep API, static bundle and extension revisions together.
+## Keep data recoverable
 
-Use the optional server file `/run/personal-os/tide.env` in production. Keep secrets out of the browser build.
+Back up PostgreSQL and the `products/tide/` object prefix together. Allow signed GET, HEAD, and PUT requests with `Content-Type` from the exact Tide web origin. Set the app storage quota in Console. Pending uploads and stored media both count.
 
-- Set a stable random `TIDE_AUDIT_IP_SALT` for consistent audit hashes across restarts. Set `TIDE_TRUSTED_PROXY_HOPS` to the trusted proxy count. It defaults to one.
-- AI is optional. In Console, connect Anthropic, OpenAI or Google Gemini and assign a profile to either Tide role. Both require structured output. Drafting also needs tools, streaming and vision. [Set budgets](../../docs/ai.md) in Console. Tide reads the current assignments and charges and lets you disable individual jobs.
-- Set `TIDE_LIMIT_ACCOUNTS_PER_USER` to cap tracked accounts (default 10). Set Tide’s storage quota in Console. Pending uploads and stored media share that quota.
-- Telegram is optional. Configure both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` and link the bot from Tide. Development polls and production uses [authenticated webhooks](../../docs/notifications.md#telegram).
-- Set `TIDE_SCHEDULES_ENABLED=false` to pause periodic sweeps. To stop Tide, include `tide` in `DISABLED` across roles and remove its static host. Preserve the database and object prefix.
+Keep `TIDE_AUDIT_IP_SALT` stable and private. Match `TIDE_TRUSTED_PROXY_HOPS` to your proxy chain. It defaults to one. `TIDE_LIMIT_ACCOUNTS_PER_USER` defaults to ten. Set `TIDE_SCHEDULES_ENABLED=false` to pause periodic sweeps. On a managed installation run `./osctl config plan` and `./osctl config apply` after editing settings.
 
-## Verify
+## Work on Tide
 
-Run `pnpm check`, `pnpm test:database`, `pnpm test:tide`, `pnpm test:tide:browser` and `pnpm build`. The platform browser suite also exercises owner login, device pairing, capture processing and revocation against the disposable stack.
+The [web app](web/README.md) and [extension](extension/README.md) use the [domain contracts](domain/README.md). The [server](server/README.md) runs in the platform. The [X parser](x/README.md) reads captures. The [component library](ui/README.md) has a separate [catalog](uikit/README.md).

@@ -1,45 +1,23 @@
-# @envoyos/tide-ui
+# Tide components
 
-tide's component library. Behaviour and accessibility come from
-[ui-sdk](https://ui-sdk.dev) (`@ui-sdk/react`, `@ui-sdk/core`); styling is Tailwind v4 on the tokens in
-`src/styles/index.css`, taken from Family and ConnectKit. Motion uses `motion`, text changes use `torph`,
-skeletons use `skullet`, and presses tap back on phones through `web-haptics`.
+Tide imports these React components as source. UI SDK provides control behavior. [index.css](src/styles/index.css) supplies the theme. Import each component through its package entry, such as `@envoyos/tide-ui/button`.
 
-Private and source-only: apps import `.tsx` directly, there is no build.
+Follow [the web stylesheet](../web/src/styles.css) for the CSS import order and Tailwind source path. Mount `HapticsProvider` and one `Toaster` in the [root route](../web/src/routes/__root.tsx). Respect reduced motion when adding transitions.
 
-## Use it
+Run `pnpm preview:tide-uikit` at the repository root to inspect the [catalog](../uikit/README.md). Run `pnpm test:tide:browser` for Chromium checks of controls and extension interactions.
 
-```css
-/* the app's global stylesheet, in this order */
-@import "@ui-sdk/core/layer.css";
-@import "tailwindcss";
-@import "@envoyos/tide-ui/styles.css";
-
-@source "../../../packages/ui/src";
-```
+## Use a component
 
 ```tsx
 import { Button } from "@envoyos/tide-ui/button"
-import { HapticsProvider } from "@envoyos/tide-ui/haptics"
-import { ease, spring, transition } from "@envoyos/tide-ui/lib/motion"
+
+export function SaveDraft({ saving }: { saving: boolean }) {
+  return <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save draft"}</Button>
+}
 ```
 
-Each component is its own entry (`@envoyos/tide-ui/<name>`). Wrap the app in `HapticsProvider`, and mount
-`<Toaster />` from `@envoyos/tide-ui/toast` once.
+Place this control inside the form that owns the draft. Keep the request and error state with the form so the same button works in a page or a dialog.
 
-Every component and token is documented, with live demos, in [`apps/uikit`](../../apps/uikit).
+## Check an integration
 
-## Conventions
-
-- Wrap the ui-sdk part, keep its props, and take `className` as a string merged with `cn`.
-- Triggers accept `buttonVariants` props (`variant`, `size`, `shape`, `block`).
-- Enter and exit with `data-starting-style` / `data-ending-style` (`starting:` / `ending:` variants) so
-  ui-sdk keeps the element mounted until the exit finishes.
-- `react-perf` lint is on: hoist objects and arrays to module scope, memoise handlers.
-- Respect `prefers-reduced-motion`: snap morphs, slow loops.
-
-## Commands
-
-```sh
-pnpm --filter @envoyos/tide-ui test
-```
+If a control responds to clicks but looks unstyled, compare the consuming app's Tailwind source paths and CSS imports with Tide's. If a dialog loses keyboard focus, reproduce it in the catalog with the same trigger and close action. Fix shared behavior here and keep product decisions in the web app.

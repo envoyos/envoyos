@@ -1,0 +1,22 @@
+# API server
+
+The server hosts the platform API and runs enabled product modules. [main.ts](src/main.ts) loads the deployment configuration. [Runtime.ts](src/Runtime.ts) assembles services for the selected role.
+
+| Change                        | Start here                                                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Register a product            | [Installed modules](src/modules/Installed.ts) and the [application guide](../../docs/development/applications.md) |
+| Check host and request policy | [HTTP ingress](src/platform/http/Ingress.ts)                                                                      |
+| Change a public endpoint      | [API contracts](../../packages/api/README.md) and the matching [module](src/modules)                              |
+| Change a table                | [Database guide](../../docs/platform/database.md) and [migrations](drizzle)                                       |
+
+Run `pnpm dev` at the repository root for local HTTPS and dependencies. Choose a [test suite](test/README.md) that exercises the behavior you changed.
+
+## Follow a request
+
+1. Start the [development stack](../../docs/development/README.md). Use the API origin printed by the command and open `/docs` to inspect the running contract.
+2. Pick an enabled app and follow one endpoint from its schema to its module. Check the accepted host and session before debugging the database call.
+3. For a new write, verify both the success response and what a subsequent read returns. Use a database test for transaction behavior and a loopback test for HTTP policy.
+
+## Diagnose missing routes
+
+Check `OS_APPS` and the module registration first. A static site can load even when its corresponding API module is disabled. If work is accepted but never finishes, check which runtime roles are running and inspect the job in Console before retrying it.

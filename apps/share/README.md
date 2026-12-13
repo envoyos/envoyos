@@ -1,0 +1,17 @@
+# Share
+
+Share opens links on the recipient's host. It supports previews, downloads, and file drops under the permissions the owner granted.
+
+Run `pnpm preview:share` at the repository root. Open the [sample link](http://localhost:4003/?preview) to exercise the recipient view without a real share.
+
+[share.ts](src/features/share/share.ts) reads the link fragment and redeems it through the same origin. Keep the fragment out of telemetry and screenshots. The edge serves the static build in `dist/web`. The [sharing service](../../core/sharing/README.md) checks grants on the server.
+
+## Review a recipient journey
+
+1. Open the sample link in a new tab. Check the item name and available actions before opening a preview.
+2. Switch to [upload in progress](http://localhost:4003/?preview=uploading). Check the progress label at phone width. Use the preview menu to reset the scenario.
+3. On a disposable HTTPS installation, issue a real link and open it in a separate browser profile. Verify the allowed action, revoke the grant, and retry in a fresh session.
+
+## Diagnose a link
+
+When the site opens without its item, check whether the sender copied the complete URL including the fragment. When redemption returns HTML, inspect the [edge configuration](../../infrastructure/portable/Caddyfile) for a static fallback catching the API request. Share only the response status and request ID when reporting a failure.

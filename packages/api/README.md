@@ -1,0 +1,19 @@
+# HTTP API
+
+These contracts define the routes, payloads and errors that a browser and server agree on. The server implements each operation and the browser builds its client from the same definition.
+
+## Add an operation
+
+1. Find the group that owns the resource. Give the operation a unique name and declare its method, path, parameters and response schemas.
+2. Reuse the existing resource ID and failure schemas. Follow a neighboring operation with the same permission requirements when choosing middleware.
+3. Implement the operation in the matching [server module](../../apps/server/src/modules). Expose it through the typed client and update the calling app.
+
+## Where to make changes
+
+The server and [browser client](../client/README.md) share these Effect HTTP contracts. [Api.ts](src/Api.ts) defines the system endpoints and [Contract.ts](src/Contract.ts) defines common identifiers and errors.
+
+For an endpoint change, update the domain group and its server implementation together. Check the [OpenAPI and access tests](../../apps/server/test/integration/Api.test.ts) with `pnpm test:integration` at the repository root. Tide defines its [own endpoint groups](../../modules/tide/domain/README.md).
+
+## Check the result
+
+Start `pnpm dev` and open `/docs` on the API origin. Find the operation by path. Compare the documented payload and response with the browser request. Exercise both an authorized call and a call from a session without the required grant.

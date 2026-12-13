@@ -34,8 +34,26 @@ export const TelegramChatLive: Layer.Layer<Chat.Chat | ChatAdapter.Registry, nev
     Layer.orDie
   )
 
+// Model turns can exceed Telegram's acceptance deadline. Keep them alive under the
+// transport's scope so Telegram doesn't redeliver the same prompt while it streams.
+const messageDelivery = Layer.effect(
+  ChatHandler.ChatHandler,
+  Effect.gen(function*() {
+    const incoming = yield* ChatHandler.ChatHandler
+    const scope = yield* Effect.scope
+    return ChatHandler.ChatHandler.of({
+      handle: (event) =>
+        incoming.handle(event).pipe(
+          Effect.onError((cause) => Effect.logError("Could not answer a Telegram message", cause)),
+          Effect.forkIn(scope),
+          Effect.asVoid
+        )
+    })
+  })
+)
+
 const environment = Config.Literals(["development", "production"], "ENVOYOS_ENVIRONMENT").pipe(
-  Config.withDefault("development")
+  Config.withDefault("production")
 )
 const path = "/integrations/telegram/updates"
 
@@ -52,9 +70,10 @@ export const telegramWebhook = <D extends ChatInteraction.Definition>(
       yield* TelegramChat.setWebhook({ url: origin + path, secretToken })
       yield* TelegramChat.setCommands(commands)
     }))
-    return Layer.merge(TelegramChat.layerWebhook({ path, secretToken }), register).pipe(
-      Layer.provide(adapterOf(config.token))
-    )
+    return Layer.merge(TelegramChat.layerWebhook({ path, secretToken }).pipe(Layer.provide(messageDelivery)), register)
+      .pipe(
+        Layer.provide(adapterOf(config.token))
+      )
   })).pipe(Layer.provide(TelegramConfig.layer))
 
 /** @internal */
@@ -65,22 +84,10 @@ export const telegramPolling = <D extends ChatInteraction.Definition>(commands: 
     return Singleton.make(
       "envoyos.telegram.updates",
       Effect.gen(function*() {
+        // A bot with a production webhook rejects polling. Leave its command menu alone.
+        yield* Layer.build(TelegramChat.layerPolling().pipe(Layer.provide(messageDelivery)))
         yield* TelegramChat.setCommands(commands).pipe(
           Effect.catch((error) => Effect.logWarning("Telegram's command menu couldn't be set", error))
-        )
-        // Polling handles updates serially and retries a message after ten seconds. A model turn can take longer.
-        // Accept it once, then stream under the singleton's scope so other chats and buttons stay responsive.
-        const scope = yield* Effect.scope
-        const incoming = yield* ChatHandler.ChatHandler
-        yield* Layer.build(TelegramChat.layerPolling()).pipe(
-          Effect.provideService(ChatHandler.ChatHandler, {
-            handle: (event) =>
-              incoming.handle(event).pipe(
-                Effect.onError((cause) => Effect.logError("Could not answer a Telegram message", cause)),
-                Effect.forkIn(scope),
-                Effect.asVoid
-              )
-          })
         )
         yield* Effect.logInfo("Telegram: polling for updates")
         return yield* Effect.never

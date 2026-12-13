@@ -127,6 +127,20 @@ layer(Layer.mergeAll(BotInteractionsLive, ChatHandlerLive).pipe(Layer.provideMer
       }))
   })
 
+  it.effect("the shared brief shows the linked owner's inbox and Tide accounts", () => Effect.gen(function*() {
+    const chat = yield* ChatTest.ChatTest
+    const { thread, user } = yield* linkedUser
+    yield* scheduledPost(user.id, "New release", DateTime.makeUnsafe(MINUTE))
+    const result = yield* chat.interact(yield* chat.command(thread, "brief", { userId: LINKER }))
+    const text = result._tag === "Respond" ? result.markdown : ""
+    assert.include(text, "**Inbox**")
+    assert.include(text, "**Tide**")
+    assert.include(text, "@envoy1084")
+    assert.deepStrictEqual(
+      yield* chat.interact(yield* chat.command(thread, "brief", { userId: "99" })),
+      botSays(NOT_LINKED)
+    )
+  }))
   describe("/pause", () => {
     it.effect("2h: alerts and reminders paused until then, on the user's clock", () =>
       Effect.gen(function*() {

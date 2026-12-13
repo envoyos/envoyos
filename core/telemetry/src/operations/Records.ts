@@ -76,4 +76,4 @@ export const record = (input: Record<string, unknown>): Row => {
 export type Selection =
   | { kind: "logs"; app?: string | undefined; level?: typeof Telemetry.level.Type | undefined }
   | { kind: "trace"; id: string }
-  | { kind: "search"; mode: typeof Telemetry.search.Type }
+  | { kind: "search"; app?: string | undefined; mode: typeof Telemetry.search.Type }

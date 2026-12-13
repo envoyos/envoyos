@@ -25,7 +25,8 @@ export interface View {
   readonly id: string
   readonly before: string
   readonly level?: "error" | "warning" | "info"
-  readonly mode: "slow" | "failures"
+  readonly app?: string
+  readonly mode: "all" | "slow" | "failures"
 }
 
 /**

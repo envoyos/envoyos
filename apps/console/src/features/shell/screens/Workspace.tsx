@@ -22,6 +22,7 @@ import type { Change } from "../../../lib/actions.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
 import { type Entry, keyOf, title } from "../../../lib/records.ts"
 import { ScreenContext } from "../../../providers/ScreenContext.tsx"
+import { TraceFilters } from "../../observability/components/TraceFilters.tsx"
 import { Navigation } from "../components/Navigation.tsx"
 import { groups, inSettings, type Page, pages } from "../model/pages.ts"
 
@@ -82,6 +83,7 @@ export function Workspace(
     if (before) query.set("before", before)
 
     if (record && detailRoutes.has(target)) return "/" + target + "/" + encodeURIComponent(record) + "?" + query
+    if (target === "traces" && view.app) query.set("app", view.app)
     if (target === "traces" && record) {
       query.set("mode", mode)
       return "/traces/" + encodeURIComponent(record) + "?" + query
@@ -212,14 +214,7 @@ export function Workspace(
                 change={(value) => update("level", value === "All levels" ? "" : value)}
               />
             )}
-            {page === "traces" && !id && (
-              <ViewMenu
-                label="Trace type"
-                value={mode === "slow" ? "Slow" : "Failed"}
-                options={["Slow", "Failed"]}
-                change={(value) => update("mode", value === "Slow" ? "slow" : "failures")}
-              />
-            )}
+            {page === "traces" && !id && <TraceFilters view={view} operator={operator} update={update} />}
             {["overview", "metrics", "logs", "errors", "database", "traces", "infrastructure"].includes(page) && (
               <ViewMenu label="Time range" value={since} options={windows} change={(value) => update("since", value)} />
             )}
@@ -267,7 +262,7 @@ export function Workspace(
         <div className="relative flex min-h-0 flex-1">
           <section
             className="@container min-w-0 flex-1 overflow-auto"
-            key={page + view.before + since + (view.level ?? "") + mode +
+            key={page + view.before + since + (view.level ?? "") + mode + (view.app ?? "") +
               (page === "traces" || page === "applications" ? id : "")}
           >
             {result._tag === "Initial" ?

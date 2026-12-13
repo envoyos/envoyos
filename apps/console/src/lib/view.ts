@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Option } from "effect"
+import { application } from "@envoyos/protocol/Telemetry"
+import { Option, Schema } from "effect"
 
 import { type Page, pages } from "../features/shell/model/pages.ts"
 import type { ConsoleContext } from "../routes/__root.tsx"
@@ -34,7 +35,8 @@ export function parseRoute(current: string, page: Page) {
   const id = record
     ? Option.getOrElse(decodeRecord(record), () => record)
     : params.get("id") || ""
-  const mode = params.get("mode") === "failures" ? "failures" : "slow"
+  const mode = params.get("mode")
+  const app = params.get("app")
   const level = params.get("level")
   const view: View = {
     page,
@@ -42,7 +44,8 @@ export function parseRoute(current: string, page: Page) {
     ...(page === "logs" && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
     before: params.get("before") ?? "",
     since,
-    mode
+    ...(page === "traces" && Schema.is(application)(app) ? { app } : {}),
+    mode: mode === "failures" || mode === "slow" ? mode : "all"
   }
   return { url, params, page, name, Icon, view }
 }

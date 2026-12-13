@@ -261,7 +261,7 @@ export function createWorld(scenario: string) {
     settings: [{ name: "Default delivery", preference: "Immediate" }]
   }
 
-  const records = ({ page, id, mode, level, since }: View) => {
+  const records = ({ page, id, mode, level, since, app }: View) => {
     if (page === "logs" && level) {
       return fixtures.logs.filter((row) => level === "info" || row.outcome === "error" || row.outcome === level)
     }
@@ -273,7 +273,7 @@ export function createWorld(scenario: string) {
         app: apps[index % 8],
         operation: jobs[index % 8],
         outcome: index % 7 === 0 ? "failed" : "completed",
-        durationMs: 1030 + (index * 833) % 3200,
+        durationMs: 30 + (index * 833) % 3200,
         at: now - Math.floor((index + 1) * period / (scenario === "large" ? 101 : 41))
       }))
       if (id) {
@@ -290,7 +290,10 @@ export function createWorld(scenario: string) {
           outcome: i === 0 || i === 3 ? root.outcome : "completed"
         }))
       }
-      return mode === "failures" ? roots.filter((row) => row.outcome === "failed") : roots
+      return roots.filter((row) =>
+        (!app || row.app === app) &&
+        (mode === "all" || (mode === "failures" ? row.outcome === "failed" : Number(row.durationMs) >= 1000))
+      )
     }
 
     if (page === "overview") return [...samples, ...runs.slice(0, 8).map((item) => ({ ...item, section: "Runs" }))]

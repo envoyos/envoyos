@@ -40,7 +40,9 @@ const projection = (selection: Selection) => {
     "trace_id == \"" + selection.id + "\""
     : selection.mode === "slow"
     ? "duration >= 1s"
-    : "error == true"
+    : selection.mode === "failures"
+    ? "error == true"
+    : "name != \"OPTIONS unmatched\""
 
   const counters = ["count", "total_ms", "max_ms", "failed"].map((key) =>
     "['db.query." + key + "']=column_ifexists('attributes.db.query." + key + "',column_ifexists('db.query." + key +
@@ -51,6 +53,7 @@ const projection = (selection: Selection) => {
     "where " + filter,
     "project _time, app=column_ifexists(\"attributes.app\",column_ifexists(\"app\",\"\")), trace=trace_id, span=span_id, parent=parent_span_id, operation=name, durationMs=duration / 1ms, outcome=tostring(column_ifexists('status.code','unknown')), " +
     counters.join(", "),
+    ...(selection.kind === "search" && selection.app ? [`where app == "${selection.app}"`] : []),
     selection.kind === "trace" ? "order by _time asc" : "order by _time desc",
     selection.kind === "trace" ? "take 500" : "take 100"
   ]

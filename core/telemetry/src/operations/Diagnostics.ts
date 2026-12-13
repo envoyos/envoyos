@@ -25,6 +25,14 @@ const logs = Schema.Struct({
 const matches = Schema.Struct({
   traces: Schema.optionalKey(Schema.Array(Schema.Struct({
     traceID: Schema.String.check(Schema.isPattern(/^[0-9a-f]{1,32}$/)),
+    spanSet: Schema.optionalKey(Schema.Struct({
+      spans: Schema.optionalKey(Schema.Array(Schema.Struct({
+        attributes: Schema.optionalKey(Schema.Array(Schema.Struct({
+          key: Schema.String,
+          value: Schema.Struct({ stringValue: Schema.optionalKey(Schema.String) })
+        })))
+      })))
+    })),
     rootTraceName: Schema.optionalKey(Schema.String),
     startTimeUnixNano: Schema.String,
     durationMs: Schema.optionalKey(Schema.Number)
@@ -86,9 +94,14 @@ const local = Effect.fnUntraced(function*(selection: Selection, from: number, to
   if (selection.kind === "trace") return yield* trace(selection.id, from, to)
 
   if (selection.kind === "search") {
-    const filter = selection.mode === "slow" ? "duration >= 1s" : "status = error"
+    const filters = ["resource.service.name = \"envoyos-server\""]
+    if (selection.mode === "all") filters.push("name != \"OPTIONS unmatched\"")
+    if (selection.mode === "slow") filters.push("duration >= 1s")
+    if (selection.mode === "failures") filters.push("status = error")
+    if (selection.app) filters.push(`span.app = "${selection.app}"`)
+
     const response = yield* get("TEMPO", "/api/search", {
-      q: "{ resource.service.name = \"envoyos-server\" && " + filter + " }",
+      q: "{ " + filters.join(" && ") + " } | select(span.app)",
       start: String(Math.floor(from / 1000)),
       end: String(Math.ceil(to / 1000)),
       limit: "100"
@@ -98,6 +111,8 @@ const local = Effect.fnUntraced(function*(selection: Selection, from: number, to
     return (result.traces ?? []).slice(0, 100).map((item) => record({
       at: Number(item.startTimeUnixNano) / 1e6,
       operation: item.rootTraceName,
+      app: selection.app ?? item.spanSet?.spans?.flatMap((span) => span.attributes ?? [])
+        .find((attribute) => attribute.key === "app")?.value.stringValue,
       // Tempo search omits leading zeroes. OTLP and Loki retain the full 16 bytes.
       trace: item.traceID.padStart(32, "0"),
       durationMs: item.durationMs
@@ -138,7 +153,7 @@ export const read = Effect.fn("Telemetry.diagnostics")(function*(
   selection: Selection,
   period: typeof Telemetry.window.Type = "15m"
 ) {
-  if (selection.kind === "logs" && selection.app !== undefined && !Schema.is(Telemetry.application)(selection.app)) {
+  if (selection.kind !== "trace" && selection.app !== undefined && !Schema.is(Telemetry.application)(selection.app)) {
     return yield* reject("Invalid")
   }
 

@@ -14,6 +14,7 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
     const at = Date.UTC(2026, 11, 12)
     const token = randomUUID()
     const trace = "0" + "a".repeat(31)
+    const searches: Array<string> = []
     const queries: Array<string> = []
 
     const receiver = HttpRouter.serve(
@@ -21,9 +22,12 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
         HttpRouter.add(
           "GET",
           "/api/search",
-          Effect.succeed(HttpServerResponse.jsonUnsafe({
-            traces: [{ traceID: trace.slice(1), startTimeUnixNano: String(at) + "000000" }]
-          }))
+          (request) => {
+            searches.push(new URL(request.url, "http://localhost").searchParams.get("q") ?? "")
+            return Effect.succeed(HttpServerResponse.jsonUnsafe({
+              traces: [{ traceID: trace.slice(1), startTimeUnixNano: String(at) + "000000", durationMs: 9 }]
+            }))
+          }
         ),
         HttpRouter.add(
           "POST",
@@ -56,6 +60,19 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
 
       assert.strictEqual(hits.rows[0].trace, trace)
 
+      const search = (app: string) =>
+        read({ kind: "search", mode: "all", app }).pipe(Effect.provide(ConfigProvider.layer(local)))
+      assert.isTrue(yield* Effect.isFailure(search("tide\" || true")))
+      const recent = yield* search("tide")
+      assert.strictEqual(recent.rows[0].app, "tide")
+      assert.strictEqual(recent.rows[0].durationMs, 9)
+      assert.lengthOf(searches, 2)
+      assert.include(searches[0], "status = error")
+      assert.include(searches[1], "span.app = \"tide\"")
+      assert.include(searches[1], "name != \"OPTIONS unmatched\"")
+      assert.notInclude(searches[1], "duration")
+      assert.notInclude(searches[1], "status")
+
       const hosted = ConfigProvider.fromUnknown({
         ENVOYOS_AXIOM_DOMAIN: "us-east-1.aws.edge.axiom.co",
         ENVOYOS_AXIOM_READ_TOKEN: token,
@@ -86,6 +103,13 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
       assert.strictEqual(result.rows[0].database?.count, 3)
       assert.strictEqual(result.rows[0].database?.totalMs, 1.25)
       assert.notInclude(JSON.stringify(result), token)
+
+      yield* read({ kind: "search", mode: "all", app: "tide" }).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, forward),
+        Effect.provide(ConfigProvider.layer(hosted))
+      )
+      assert.include(queries[1], "where app ==")
+      assert.notInclude(queries[1], "error == true")
 
       const row = result.rows[0]
       const tree = traceTree({

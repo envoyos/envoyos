@@ -55,7 +55,7 @@ export const telemetry = HttpApiGroup.make("telemetry").add(
     error
   }),
   HttpApiEndpoint.get("traces", "/system/telemetry/traces", {
-    query: { ...query, mode: Telemetry.search },
+    query: { ...query, mode: Telemetry.search, app: Schema.optionalKey(Telemetry.application) },
     success: Telemetry.records,
     error
   }),

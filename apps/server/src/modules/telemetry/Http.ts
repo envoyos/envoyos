@@ -79,7 +79,8 @@ export const telemetryRoutes = (apps: ReadonlyArray<string>) => {
       telemetry: summary("telemetry"),
       logs: ({ query }) =>
         owner(() => Diagnostics.read({ kind: "logs", app: query.app, level: query.level }, query.since)),
-      traces: ({ query }) => owner(() => Diagnostics.read({ kind: "search", mode: query.mode }, query.since)),
+      traces: ({ query }) =>
+        owner(() => Diagnostics.read({ kind: "search", mode: query.mode, app: query.app }, query.since)),
       trace: ({ params, query }) =>
         owner(() => Diagnostics.read({ kind: "trace", id: params.id }, query.since ?? "24h")),
       alerts: () => owner(() => Registry.list(true)),

@@ -13,7 +13,7 @@ import { sampleAtom } from "../../../atoms/samples.ts"
 import { type Projection, rows } from "../../../atoms/context.ts"
 import type { View } from "../../../lib/records.ts"
 
-class TraceFilter extends Data.Class<Pick<View, "since" | "mode">> {}
+class TraceFilter extends Data.Class<Pick<View, "since" | "mode" | "app">> {}
 
 class TraceSelection extends Data.Class<Pick<View, "since" | "id">> {}
 
@@ -34,19 +34,19 @@ const traceAtom = Atom.family(({ id, since }: TraceSelection) =>
   })
 )
 
-const tracesAtom = Atom.family(({ since, mode }: TraceFilter) =>
+const tracesAtom = Atom.family((query: TraceFilter) =>
   EnvoyosApiClient.query("telemetry", "traces", {
-    query: { since, mode },
+    query,
     reactivityKeys: queryKeys.telemetry.list
   })
 )
 
-const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, page, mode, level }, get) {
+const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, page, mode, level, app }, get) {
   const response = page === "logs"
     ? yield* get.result(logsAtom(new LogFilter(level ? { since, level } : { since })))
     : id
     ? yield* get.result(traceAtom(new TraceSelection({ id, since })))
-    : yield* get.result(tracesAtom(new TraceFilter({ since, mode })))
+    : yield* get.result(tracesAtom(new TraceFilter(app ? { since, mode, app } : { since, mode })))
 
   return response.rows.map((item, index) => ({
     ...item,

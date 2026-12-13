@@ -187,7 +187,7 @@ export const silence = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 
  * @category schemas
  * @since 0.0.1
  */
-export const search = Schema.Literals(["slow", "failures"])
+export const search = Schema.Literals(["all", "slow", "failures"])
 
 /**
  * The smallest accepted log severity.

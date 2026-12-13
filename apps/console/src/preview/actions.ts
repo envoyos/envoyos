@@ -1,4 +1,5 @@
 import { Effect } from "effect"
+import { samePolicy } from "../features/intelligence/model/spend.ts"
 import type { Change } from "../lib/actions.ts"
 import type { Entry } from "../lib/records.ts"
 import type { createWorld } from "./world/console.ts"
@@ -11,15 +12,36 @@ import type { createWorld } from "./world/console.ts"
  */
 export function previewActions({ fixtures, runs }: ReturnType<typeof createWorld>) {
   return (action: Change["action"]) => ({ row, value }: Pick<Change, "row" | "value">) => Effect.sync(() => {
-    if (action === "installModels" && Array.isArray(row.profiles)) {
-      for (const profile of row.profiles) {
-        const existing = fixtures.models.find((entry) => entry.name === profile.name)
-        const updated = { ...profile, revision: (profile.revision ?? 0) + 1 }
-        if (existing) Object.assign(existing, updated)
-        else fixtures.models.push(updated)
-      }
-
+    if (action === "assignRole") {
+      fixtures.models = fixtures.models.map((item) => {
+        const prior = Array.isArray(item.roles) ? item.roles : []
+        const roles = prior.filter((role) => role.app !== row.app || role.role !== row.role)
+        if (item.name === row.profile) roles.push({ app: row.app, role: row.role })
+        else if (roles.length === prior.length) return item
+        return { ...item, roles, revision: Number(item.revision ?? 0) + 1 }
+      })
       return { saved: true }
+    }
+    if (action === "saveProfile") {
+      fixtures.models = [
+        { ...row, revision: Number(row.revision ?? 0) + 1 },
+        ...fixtures.models.filter((item) => item.name !== row.name)
+      ]
+      return { saved: true }
+    }
+    if (action === "addConnection") {
+      const id = crypto.randomUUID()
+      fixtures.providers.push({ id, name: row.name, provider: row.provider, enabled: true })
+      return { id }
+    }
+    if (action === "updateConnection") {
+      fixtures.providers = fixtures.providers.map((item) =>
+        item.id === row.id && typeof row.enabled === "boolean" ? { ...item, enabled: row.enabled } : item
+      )
+      return { id: row.id }
+    }
+    if (action === "testConnection") {
+      return fixtures.models.filter((item) => item.provider === row.provider).map((item) => item.model)
     }
     if (action === "inviteTelegram") return { preview: true }
     if (action === "issueMcp") {
@@ -38,7 +60,18 @@ export function previewActions({ fixtures, runs }: ReturnType<typeof createWorld
     const item = records.find((entry) => entry === row) ?? records.find((entry) => entry.id && entry.id === row.id)
 
     if (action === "readAll") fixtures.inbox.forEach((message) => Object.assign(message, { status: "Read" }))
-    if (action === "budget") fixtures.budgets = [{ name: "Monthly limit", period: "month", limit: Number(value) }]
+    if (action === "budget") {
+      const existing = fixtures.budgets.find((item) => samePolicy(item, row))
+      fixtures.budgets = [
+        { ...row, id: existing?.id ?? crypto.randomUUID() },
+        ...fixtures.budgets.filter((item) => item !== existing)
+      ]
+      return
+    }
+    if (action === "removeBudget") {
+      fixtures.budgets = fixtures.budgets.filter((item) => item.id !== row.id)
+      return
+    }
     if (action === "quiet" || action === "clear") {
       fixtures.settings = [{ name: "Quiet hours", preference: action === "quiet" ? value : "Off" }]
     }

@@ -22,6 +22,8 @@ export const collectionOnly = new Set<Page>([
   "inbox",
   "activity",
   "infrastructure",
+  "providers",
+  "ai-access",
   "models",
   "agents",
   "mcp",
@@ -49,13 +51,15 @@ export function parseRoute(current: string, page: Page) {
   const mode = params.get("mode")
   const apps = [...new Set(params.get("app")?.split(","))]
   const level = params.get("level")
+  const appFilter = page === "traces" || page === "logs" ||
+    ((page === "usage" || page === "budgets") && apps.length === 1)
   const view: View = {
     page,
     id: collectionOnly.has(page) ? "" : id,
     ...(page === "logs" && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
     before: params.get("before") ?? "",
     since,
-    ...((page === "traces" || page === "logs") && apps.length && apps.every(Schema.is(application))
+    ...(appFilter && apps.length && apps.every(Schema.is(application))
       ? { app: apps.join(",") }
       : {}),
     mode: mode === "failures" || mode === "slow" || mode === "slow,failures" ? mode : "all"

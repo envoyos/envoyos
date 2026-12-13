@@ -10,6 +10,10 @@ import { Atom } from "effect/reactivity"
 
 import { type Projection, rows } from "../../../atoms/context.ts"
 
+const connectionsAtom = EnvoyosApiClient.query("intelligence", "connections", {
+  reactivityKeys: queryKeys.intelligence.list
+})
+
 const intelligenceModelsAtom = EnvoyosApiClient.query("intelligence", "profiles", {
   reactivityKeys: queryKeys.intelligence.list
 })
@@ -56,6 +60,8 @@ const mcpHistoryAtom = EnvoyosApiClient.query("mcp", "history", {
  * @since 0.0.1
  */
 export const intelligenceQueries = {
+  "providers": (_view, get) => get.result(connectionsAtom),
+  "ai-access": (_view, get) => get.result(intelligenceModelsAtom).pipe(Effect.map(rows)),
   "models": (_view, get) => get.result(intelligenceModelsAtom).pipe(Effect.map(rows)),
   "budgets": (_view, get) =>
     get.result(intelligenceBudgetsAtom).pipe(

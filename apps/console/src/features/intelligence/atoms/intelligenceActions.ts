@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { installation } from "@envoyos/protocol/AI"
+import { assignment, budget, changeConnection, newConnection, profile, providers } from "@envoyos/protocol/AI"
 import { registration } from "@envoyos/protocol/Mcp"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
@@ -14,11 +14,17 @@ import type { Operation } from "../../../atoms/operation.ts"
 
 const agentsCancelAtom = EnvoyosApiClient.mutation("agents", "cancel")
 
-const installAtom = EnvoyosApiClient.mutation("intelligence", "install").pipe(Atom.setIdleTTL(0))
+const addConnectionAtom = EnvoyosApiClient.mutation("intelligence", "addConnection").pipe(Atom.setIdleTTL(0))
+const updateConnectionAtom = EnvoyosApiClient.mutation("intelligence", "updateConnection").pipe(Atom.setIdleTTL(0))
+const testConnectionAtom = EnvoyosApiClient.mutation("intelligence", "testConnection")
+const assignAtom = EnvoyosApiClient.mutation("intelligence", "assignRole")
+const configureAtom = EnvoyosApiClient.mutation("intelligence", "configure")
 
 const issueAtom = EnvoyosApiClient.mutation("mcp", "issue").pipe(Atom.setIdleTTL(0))
 const revokeAtom = EnvoyosApiClient.mutation("mcp", "revoke")
 const mcpCloseAtom = EnvoyosApiClient.mutation("mcp", "close")
+
+const removeBudgetAtom = EnvoyosApiClient.mutation("intelligence", "removeBudget")
 
 const intelligenceBudgetAtom = EnvoyosApiClient.mutation("intelligence", "budget")
 
@@ -34,10 +40,29 @@ export const intelligenceCommands = {
     params
   }),
 
-  installModels: Effect.fnUntraced(function*({ row }, get) {
-    const payload = yield* Schema.decodeUnknownEffect(installation)(row)
-
-    return yield* get.setResult(installAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
+  assignRole: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(assignment)(row)
+    return yield* get.setResult(assignAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
+  }),
+  saveProfile: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(profile)(row)
+    return yield* get.setResult(configureAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
+  }),
+  addConnection: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(newConnection)(row)
+    return yield* get.setResult(addConnectionAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
+  }),
+  updateConnection: Effect.fnUntraced(function*({ row, params }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(changeConnection)(row)
+    return yield* get.setResult(updateConnectionAtom, {
+      reactivityKeys: queryKeys.intelligence.invalidate,
+      payload,
+      params
+    })
+  }),
+  testConnection: Effect.fnUntraced(function*({ row, params }, get) {
+    const provider = yield* Schema.decodeUnknownEffect(providers)(row.provider)
+    return yield* get.setResult(testConnectionAtom, { payload: { provider }, params })
   }),
 
   issueMcp: Effect.fnUntraced(function*({ row }, get) {
@@ -52,8 +77,12 @@ export const intelligenceCommands = {
   close: ({ params }, get) =>
     get.setResult(mcpCloseAtom, { reactivityKeys: queryKeys.intelligence.invalidate, params }),
 
-  budget: ({ value }, get) => get.setResult(intelligenceBudgetAtom, {
-    reactivityKeys: queryKeys.intelligence.invalidate,
-    payload: { limit: Number(value), period: "month" }
-  })
+  budget: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(budget)(row)
+
+    return yield* get.setResult(intelligenceBudgetAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
+  }),
+
+  removeBudget: ({ params }, get) =>
+    get.setResult(removeBudgetAtom, { reactivityKeys: queryKeys.intelligence.invalidate, params })
 } satisfies Record<string, Operation>

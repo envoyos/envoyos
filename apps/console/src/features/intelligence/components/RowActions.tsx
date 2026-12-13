@@ -6,14 +6,21 @@ import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { actions, labels } from "../../../lib/actions.ts"
 import { type Entry, title } from "../../../lib/records.ts"
+import { BudgetDialog } from "./BudgetDialog.tsx"
+import { ModelSetup } from "./ModelSetup.tsx"
+import { ProviderSetup } from "./ProviderSetup.tsx"
 
 /** @stability unstable */
 export function RowActions({ row }: { row: Entry }) {
   const screen = useScreen()
   const [open, setOpen] = useState(false)
+  if (screen.view.page === "models") return <ModelSetup row={row} />
+  if (screen.view.page === "providers") return <ProviderSetup row={row} />
+
+  const budget = screen.view.page === "budgets"
   const agent = screen.view.page === "agents"
   const available = actions(screen.view.page, row)
-  if (!agent && !available.length) return null
+  if (!agent && !budget && !available.length) return null
   return (
     <>
       <DropdownMenu>
@@ -25,13 +32,20 @@ export function RowActions({ row }: { row: Entry }) {
           <EllipsisIcon size={16} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {budget && <DropdownMenuItem onSelect={() => setOpen(true)}>Edit budget</DropdownMenuItem>}
+          {budget && (
+            <DropdownMenuItem onSelect={() => screen.act("removeBudget", row)}>Remove budget</DropdownMenuItem>
+          )}
           {agent && <DropdownMenuItem onSelect={() => setOpen(true)}>Recent runs</DropdownMenuItem>}
           {available.map((action) => (
             <DropdownMenuItem key={action} onSelect={() => screen.act(action, row)}>{labels[action]}</DropdownMenuItem>
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      {open && (
+      {open && budget && (
+        <BudgetDialog initial={screen.rows.find((item) => item.id === row.id)} close={() => setOpen(false)} />
+      )}
+      {open && agent && (
         <Dialog open onOpenChange={setOpen}>
           <DialogContent className="grid gap-4 p-5">
             <DialogTitle>{title(row)}</DialogTitle>

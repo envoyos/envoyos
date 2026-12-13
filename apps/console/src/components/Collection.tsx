@@ -12,6 +12,7 @@ import { type ReactNode, useState } from "react"
 import { usePreference } from "@envoyos/react/Access"
 import { Equal, Option, Schema } from "effect"
 import RunVolume from "../features/execution/components/RunVolume.tsx"
+import { usd } from "../features/intelligence/model/spend.ts"
 import type { Page } from "../features/shell/model/pages.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 import { activityFields, columns, type Conditions, empty, matchesRules, orderRows, ruleSet } from "../lib/collection.ts"
@@ -21,7 +22,6 @@ import { FilterBar, FilterButton } from "./CollectionFilters.tsx"
 import { DisplayOptions, displaySettings, tableDefaults } from "./DisplayOptions.tsx"
 import { RecordLayouts } from "./RecordLayouts.tsx"
 
-const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 })
 const decodeFilters = Schema.decodeOption(Schema.fromJsonString(ruleSet))
 const decodeSettings = Schema.decodeOption(Schema.fromJsonString(displaySettings))
 
@@ -45,6 +45,8 @@ const artwork: Record<Page, IllustrationName> = {
   cache: "Cache",
   search: "Search",
   backups: "Backups",
+  providers: "Compute",
+  "ai-access": "Compute",
   models: "Compute",
   agents: "People",
   "agent-runs": "Processing",
@@ -104,7 +106,7 @@ export function Collection(
     rows.map((row) => {
       const item = { ...row }
       for (const key of ["limit", "cost", "outstanding"]) {
-        if (typeof item[key] === "number") item[key] = usd.format(item[key] / 1_000_000)
+        if (typeof item[key] === "number") item[key] = usd(item[key])
       }
       return item
     }) :

@@ -42,8 +42,9 @@ export const descriptions = {
   search: "Check indexing progress and inspect the search index used to find records across your workspace.",
   backups:
     "Find the latest verified recovery point, compare backup sizes and inspect verification status before a restore.",
-  models:
-    "Configure encrypted provider keys for tide, choose models for drafting and analysis and review token pricing for each profile.",
+  providers: "Manage encrypted API keys and check which models each connection offers.",
+  models: "Set capabilities and prices for reusable model profiles.",
+  "ai-access": "Choose which model each application can use for a task.",
   agents:
     "Inspect registered agents and their available capabilities before reviewing recent tasks and execution outcomes.",
   "agent-runs":

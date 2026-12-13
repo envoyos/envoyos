@@ -40,7 +40,9 @@ export const groups = [
     ["backups", "Backups", Icons.ArchiveIcon]
   ]],
   ["Intelligence", [
+    ["providers", "Providers", Icons.PlugIcon],
     ["models", "Models", Icons.Boxes],
+    ["ai-access", "Model access", Icons.LinkIcon],
     ["agents", "Agents", Icons.OrbitIcon],
     ["agent-runs", "Agent runs", Icons.HistoryIcon],
     ["mcp", "MCP", Icons.PlugIcon],

@@ -2,13 +2,27 @@
 
 The gateway sends requests only through profiles approved for the calling app and deployment. No profile ships enabled. Use a recent owner session and CSRF proof for configuration. Keep remote API keys in the [credential vault](identity.md).
 
-## Configure Tide
+## Give an application model access
 
-Sign in as owner and open **Models → Configure Tide**. Choose Anthropic or OpenAI, enter a provider API key, and confirm the model IDs and USD rates per million tokens. Use OpenAI Responses models that support tools, vision, streaming and structured output. Codex account logins are not API keys.
+1. Open **Intelligence → Providers**. Add a named connection and enter its API key. **Test connection** requests the provider’s model inventory without sending a prompt. You can also enter a model ID manually.
+2. In **Models**, choose the connection, model ID, capabilities, context size and rates in USD per million tokens. Verify suggested prices against your contract. Prices stay fixed until you save a new revision.
+3. In **Budgets**, choose an application and enter the limit in dollars. For example, give Tide $10 per month. Add a separate $1 daily limit or a $3 monthly limit on classification. All three limits apply to classification. Both roles share the $10 monthly allowance.
+4. In **Model access**, select the app and assign a profile to each role. Several roles or applications can use one profile. Select **Unassigned** and **Revoke** to withdraw a grant. Check usage and assignments in the application's **Intelligence** tab.
 
-The server reads the public [models.dev catalog](https://models.dev/api.json) and caches successful lookups for six hours. The owner-only `GET /system/ai/catalog` endpoint returns matching model IDs and base prices, including cached input when available. The catalog receives no credentials or prompts. Select **Override** for negotiated prices. Unlisted models and unavailable catalogs allow manual rates. Prices stay fixed until you save the profiles again. Review provider-specific tiers and surcharges separately.
+Tide calls `drafting` and `classification`. Both require internal text and structured output. Drafting also requires vision, streaming and tools. Tide supports Anthropic, OpenAI and Google Gemini and keeps its own enable switch and additional limits. Existing `tide-draft` and `tide-small` installations map to these roles automatically. Assign the system’s `console-filter` role independently.
 
-The Console sends the key once over HTTPS to `POST /system/ai/install`. The server requires recent authentication, stores the key in the credential vault, and updates both profile revisions atomically. A concurrent edit cancels the transaction. Preview uses simulated data and never accepts a key. The deployment AI switch, user preferences and budgets still apply.
+Other apps can use any agreed role name. The gateway derives the app from its authenticated route. For example, assign `summarize` to an application, then call it from an Effect program with the application API base URL.
+
+```ts
+import { applicationModels } from "@envoyos/client/Client"
+
+const models = yield * applicationModels(baseUrl, csrf)
+const answer = yield * models.generate({ role: "summarize", input: documentText })
+```
+
+The SDK sends the role in the existing `profile` field and generates a request key unless you supply one. Use `models.stream` for streaming. Agent policies use the same field. Each agent turn checks the grant and keeps the selected revision pinned. External MCP clients pay for their own inference. Only calls through this gateway count against its budgets.
+
+To assign via the owner API, post `{"app":"alpha","role":"summarize","previous":null,"profile":"desktop"}` to `/system/ai/roles`. Supply the current profile as `previous` to change it, and set `profile` to null to revoke. A stale assignment fails with a conflict.
 
 ## Connect a provider
 
@@ -51,7 +65,7 @@ Check the provider's supported capabilities and prices before enabling a profile
 }
 ```
 
-List current profiles with `GET /system/ai/profiles`. To edit one, include the current `revision` in the replacement. Previous revisions remain available for accounting. Set `enabled` to false to withdraw the profile. To rotate an AI key, register the replacement and update each profile. Revoke the previous key with its issuer.
+List current profiles with `GET /system/ai/profiles`. To edit one, include the current `revision` in the replacement. Previous revisions remain available for accounting. Set `enabled` to false to withdraw the profile. Rotate keys from the Providers menu. Linked profiles keep the same connection ID. Revoke the previous key with its issuer.
 
 An alias can match several profiles. Exact names take precedence, then lower numeric `priority` and then alphabetical order. A request with a revision requires the exact name and active revision. The `private` and `local` names and the `private` and `restricted` privacy levels require Ollama. Restricted requests require fresh owner verification. Set the privacy level explicitly when handling sensitive content. Otherwise it defaults to `internal` except for the `private` alias.
 
@@ -79,9 +93,9 @@ The stream returns server-sent events. Text can be partial. Trust a structured r
 
 ## Budget and review
 
-Use integer USD microdollars. One dollar equals 1,000,000 units. Input, output and cached rates apply per million tokens. The fixed charge applies per request and the tool charge per proposal. Set a conservative fixed fee for non-token charges. Price revisions and configured context windows must agree with the provider for accurate limits. The gateway cannot verify an external invoice.
+The Console accepts dollars. The API uses integer USD microdollars. One dollar equals 1,000,000 units. Input, output and cached rates apply per million tokens. The fixed charge applies per request and the tool charge per proposal. Set a conservative fixed fee for non-token charges. Price revisions and configured context windows must agree with the provider for accurate limits. The gateway cannot verify an external invoice.
 
-Post `{"period":"month","limit":1000000,"notifyAt":80}` to `/system/ai/budgets` to set a one-dollar monthly owner limit and an inbox threshold. Add `app`, `provider` or `agent` to narrow the policy. All matching policies apply. Optional fields include `tokens`, `requests`, `perRequest` and `paused`. The day, Monday-based week and month start at midnight UTC. Set `ENVOYOS_AI_PAUSED=true` across processes to stop new dispatches.
+Post `{"period":"month","limit":1000000,"notifyAt":80}` to `/system/ai/budgets` to set a one-dollar monthly owner limit and an inbox threshold. Add `app`, `role`, `provider`, `model` or `agent` to narrow the policy. All matching policies apply. Optional fields include `tokens`, `requests`, `perRequest` and `paused`. Set `notifyOnly` to alert without blocking overages. A paused policy always blocks. The day, Monday-based week and month start at midnight UTC. Set `ENVOYOS_AI_PAUSED=true` across processes to stop new dispatches.
 
 Each dispatch reserves the configured context window at conservative rates. Unpriced profiles cannot dispatch. Missing usage, interruptions and uncertain charges retain their reservations. Inspect `GET /system/ai/usage` for the latest 500 attempts. Compare provider records before posting `id` and verified `cost` to `/system/ai/settle`. The same charge can be confirmed repeatedly. Changing a settled charge fails. A stale running attempt can be reconciled after 11 minutes.
 

@@ -59,12 +59,17 @@ const fields = [
   ["requests", "Requests"],
   ["tokens", "Tokens"],
   ["limit", "Limit"],
+  ["used", "Used"],
+  ["remaining", "Remaining"],
+  ["alert", "Alert"],
+  ["perRequest", "Per request"],
   ["count", "Count"],
   ["revision", "Revision"],
   ["model", "Model"],
   ["context", "Context"],
   ["maxTokens", "Output"],
   ["apps", "Applications"],
+  ["roles", "App roles"],
   ["modes", "Modes"],
   ["schedule", "Schedule"],
   ["checked", "Checked"],
@@ -81,6 +86,11 @@ export function raw(row: Entry, field: string) {
       rule.expression ?? (rule.everyMs ? "Every " + display("everyMs", rule.everyMs) : rule.kind),
       rule.timezone ?? row.timezone
     ].filter(Boolean).join(" ")
+  }
+  if (field === "roles" && Array.isArray(row.roles)) {
+    return row.roles.filter(Schema.is(Schema.Struct({ app: Schema.String, role: Schema.String }))).map((
+      { app, role }
+    ) => app + " / " + role).join(", ")
   }
   if ((field === "apps" || field === "modes") && Array.isArray(row[field])) return row[field].join(", ")
   if (field === "measurement" && (row.freshness || typeof row.value === "number" || row.values)) {
@@ -117,7 +127,17 @@ export function columns(rows: ReadonlyArray<Entry>, activity = false, usage = fa
   const available = activity
     ? [...fields, ...activityFields]
     : usage
-    ? [...fields, ...([["cost", "Cost"], ["outstanding", "Reserved"], ["agent", "Agent"]] as const)]
+    ? [
+      ...fields,
+      ...([
+        ["cost", "Cost"],
+        ["outstanding", "Reserved"],
+        ["input", "Input"],
+        ["output", "Output"],
+        ["cached", "Cached"],
+        ["agent", "Agent"]
+      ] as const)
+    ]
     : fields
   return available.flatMap(([field, label]) => {
     const values = rows.map((row) => raw(row, field)).filter((v) => v !== "")

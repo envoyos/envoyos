@@ -15,6 +15,7 @@ import { Route as AppAccountsRouteImport } from "./routes/_app/accounts"
 import { Route as AppActivityRouteImport } from "./routes/_app/activity"
 import { Route as AppAgentRunsRouteImport } from "./routes/_app/agent-runs"
 import { Route as AppAgentsRouteImport } from "./routes/_app/agents"
+import { Route as AppAiAccessRouteImport } from "./routes/_app/ai-access"
 import { Route as AppAlertsRouteImport } from "./routes/_app/alerts"
 import { Route as AppApprovalsRouteImport } from "./routes/_app/approvals"
 import { Route as AppAuditRouteImport } from "./routes/_app/audit"
@@ -41,6 +42,7 @@ import { Route as AppMetricsRouteImport } from "./routes/_app/metrics"
 import { Route as AppModelsRouteImport } from "./routes/_app/models"
 import { Route as AppNotificationsRouteImport } from "./routes/_app/notifications"
 import { Route as AppOverviewRouteImport } from "./routes/_app/overview"
+import { Route as AppProvidersRouteImport } from "./routes/_app/providers"
 import { Route as AppQueuesRouteImport } from "./routes/_app/queues"
 import { Route as AppSchedulesRouteImport } from "./routes/_app/schedules"
 import { Route as AppSearchRouteImport } from "./routes/_app/search"
@@ -97,6 +99,11 @@ const AppAgentRunsRoute = AppAgentRunsRouteImport.update({
 const AppAgentsRoute = AppAgentsRouteImport.update({
   id: "/agents",
   path: "/agents",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAiAccessRoute = AppAiAccessRouteImport.update({
+  id: "/ai-access",
+  path: "/ai-access",
   getParentRoute: () => AppRoute,
 } as any)
 const AppAlertsRoute = AppAlertsRouteImport.update({
@@ -227,6 +234,11 @@ const AppNotificationsRoute = AppNotificationsRouteImport.update({
 const AppOverviewRoute = AppOverviewRouteImport.update({
   id: "/overview",
   path: "/overview",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProvidersRoute = AppProvidersRouteImport.update({
+  id: "/providers",
+  path: "/providers",
   getParentRoute: () => AppRoute,
 } as any)
 const AppQueuesRoute = AppQueuesRouteImport.update({
@@ -377,6 +389,7 @@ export interface FileRoutesByFullPath {
   "/activity": typeof AppActivityRoute
   "/agent-runs": typeof AppAgentRunsRouteWithChildren
   "/agents": typeof AppAgentsRoute
+  "/ai-access": typeof AppAiAccessRoute
   "/alerts": typeof AppAlertsRoute
   "/approvals": typeof AppApprovalsRoute
   "/audit": typeof AppAuditRoute
@@ -403,6 +416,7 @@ export interface FileRoutesByFullPath {
   "/models": typeof AppModelsRoute
   "/notifications": typeof AppNotificationsRoute
   "/overview": typeof AppOverviewRoute
+  "/providers": typeof AppProvidersRoute
   "/queues": typeof AppQueuesRoute
   "/schedules": typeof AppSchedulesRouteWithChildren
   "/search": typeof AppSearchRoute
@@ -437,6 +451,7 @@ export interface FileRoutesByTo {
   "/activity": typeof AppActivityRoute
   "/agent-runs": typeof AppAgentRunsRouteWithChildren
   "/agents": typeof AppAgentsRoute
+  "/ai-access": typeof AppAiAccessRoute
   "/alerts": typeof AppAlertsRoute
   "/approvals": typeof AppApprovalsRoute
   "/audit": typeof AppAuditRoute
@@ -463,6 +478,7 @@ export interface FileRoutesByTo {
   "/models": typeof AppModelsRoute
   "/notifications": typeof AppNotificationsRoute
   "/overview": typeof AppOverviewRoute
+  "/providers": typeof AppProvidersRoute
   "/queues": typeof AppQueuesRoute
   "/schedules": typeof AppSchedulesRouteWithChildren
   "/search": typeof AppSearchRoute
@@ -500,6 +516,7 @@ export interface FileRoutesById {
   "/_app/activity": typeof AppActivityRoute
   "/_app/agent-runs": typeof AppAgentRunsRouteWithChildren
   "/_app/agents": typeof AppAgentsRoute
+  "/_app/ai-access": typeof AppAiAccessRoute
   "/_app/alerts": typeof AppAlertsRoute
   "/_app/approvals": typeof AppApprovalsRoute
   "/_app/audit": typeof AppAuditRoute
@@ -526,6 +543,7 @@ export interface FileRoutesById {
   "/_app/models": typeof AppModelsRoute
   "/_app/notifications": typeof AppNotificationsRoute
   "/_app/overview": typeof AppOverviewRoute
+  "/_app/providers": typeof AppProvidersRoute
   "/_app/queues": typeof AppQueuesRoute
   "/_app/schedules": typeof AppSchedulesRouteWithChildren
   "/_app/search": typeof AppSearchRoute
@@ -564,6 +582,7 @@ export interface FileRouteTypes {
     | "/activity"
     | "/agent-runs"
     | "/agents"
+    | "/ai-access"
     | "/alerts"
     | "/approvals"
     | "/audit"
@@ -590,6 +609,7 @@ export interface FileRouteTypes {
     | "/models"
     | "/notifications"
     | "/overview"
+    | "/providers"
     | "/queues"
     | "/schedules"
     | "/search"
@@ -624,6 +644,7 @@ export interface FileRouteTypes {
     | "/activity"
     | "/agent-runs"
     | "/agents"
+    | "/ai-access"
     | "/alerts"
     | "/approvals"
     | "/audit"
@@ -650,6 +671,7 @@ export interface FileRouteTypes {
     | "/models"
     | "/notifications"
     | "/overview"
+    | "/providers"
     | "/queues"
     | "/schedules"
     | "/search"
@@ -686,6 +708,7 @@ export interface FileRouteTypes {
     | "/_app/activity"
     | "/_app/agent-runs"
     | "/_app/agents"
+    | "/_app/ai-access"
     | "/_app/alerts"
     | "/_app/approvals"
     | "/_app/audit"
@@ -712,6 +735,7 @@ export interface FileRouteTypes {
     | "/_app/models"
     | "/_app/notifications"
     | "/_app/overview"
+    | "/_app/providers"
     | "/_app/queues"
     | "/_app/schedules"
     | "/_app/search"
@@ -789,6 +813,13 @@ declare module "@tanstack/react-router" {
       path: "/agents"
       fullPath: "/agents"
       preLoaderRoute: typeof AppAgentsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/ai-access": {
+      id: "/_app/ai-access"
+      path: "/ai-access"
+      fullPath: "/ai-access"
+      preLoaderRoute: typeof AppAiAccessRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/alerts": {
@@ -971,6 +1002,13 @@ declare module "@tanstack/react-router" {
       path: "/overview"
       fullPath: "/overview"
       preLoaderRoute: typeof AppOverviewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/providers": {
+      id: "/_app/providers"
+      path: "/providers"
+      fullPath: "/providers"
+      preLoaderRoute: typeof AppProvidersRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/queues": {
@@ -1309,6 +1347,7 @@ interface AppRouteChildren {
   AppActivityRoute: typeof AppActivityRoute
   AppAgentRunsRoute: typeof AppAgentRunsRouteWithChildren
   AppAgentsRoute: typeof AppAgentsRoute
+  AppAiAccessRoute: typeof AppAiAccessRoute
   AppAlertsRoute: typeof AppAlertsRoute
   AppApprovalsRoute: typeof AppApprovalsRoute
   AppAuditRoute: typeof AppAuditRoute
@@ -1335,6 +1374,7 @@ interface AppRouteChildren {
   AppModelsRoute: typeof AppModelsRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppOverviewRoute: typeof AppOverviewRoute
+  AppProvidersRoute: typeof AppProvidersRoute
   AppQueuesRoute: typeof AppQueuesRoute
   AppSchedulesRoute: typeof AppSchedulesRouteWithChildren
   AppSearchRoute: typeof AppSearchRoute
@@ -1360,6 +1400,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppActivityRoute: AppActivityRoute,
   AppAgentRunsRoute: AppAgentRunsRouteWithChildren,
   AppAgentsRoute: AppAgentsRoute,
+  AppAiAccessRoute: AppAiAccessRoute,
   AppAlertsRoute: AppAlertsRoute,
   AppApprovalsRoute: AppApprovalsRoute,
   AppAuditRoute: AppAuditRoute,
@@ -1386,6 +1427,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppModelsRoute: AppModelsRoute,
   AppNotificationsRoute: AppNotificationsRoute,
   AppOverviewRoute: AppOverviewRoute,
+  AppProvidersRoute: AppProvidersRoute,
   AppQueuesRoute: AppQueuesRoute,
   AppSchedulesRoute: AppSchedulesRouteWithChildren,
   AppSearchRoute: AppSearchRoute,

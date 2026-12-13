@@ -233,9 +233,6 @@ export function Workspace(
                 <Button size="sm" onClick={() => act("quiet", { name: "Default rule" })}>Quiet hours</Button>
               </>
             )}
-            {page === "budgets" && (
-              <Button size="sm" onClick={() => act("budget", { name: "All applications" })}>Set limit</Button>
-            )}
             {page === "logs" && (
               <ViewMenu
                 label="Minimum severity"

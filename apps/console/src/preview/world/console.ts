@@ -171,6 +171,11 @@ export function createWorld(scenario: string) {
       started: now - (i + 1) * 86400000,
       bytes: 3198485555
     })),
+    providers: [
+      { id: "28386ffa-ca50-4bca-8fbb-b315603e9c45", name: "Production", provider: "anthropic", enabled: true },
+      { id: "cf8021cd-356e-45c4-851d-0286d7efbe6b", name: "Research", provider: "openai", enabled: true }
+    ],
+    "ai-access": [],
     models: [
       {
         name: "tide-draft",
@@ -178,11 +183,17 @@ export function createWorld(scenario: string) {
         provider: "anthropic",
         enabled: true,
         revision: 3,
-        apps: ["tide"],
+        roles: [{ app: "tide", role: "drafting" }],
+        apps: [],
+        connection: "28386ffa-ca50-4bca-8fbb-b315603e9c45",
+        streaming: true,
+        tools: true,
+        privacy: ["internal"],
+        aliases: [],
         maxTokens: 8000,
         context: 96000,
         modes: ["text", "vision", "structured"],
-        pricing: { input: 4000000, output: 10000000 }
+        pricing: { revision: 1, input: 4000000, output: 10000000 }
       },
       {
         name: "tide-small",
@@ -190,13 +201,34 @@ export function createWorld(scenario: string) {
         provider: "anthropic",
         enabled: true,
         revision: 2,
-        apps: ["tide"],
+        roles: [{ app: "tide", role: "classification" }, { app: "system", role: "console-filter" }],
+        apps: [],
+        connection: "28386ffa-ca50-4bca-8fbb-b315603e9c45",
+        streaming: true,
+        tools: true,
+        privacy: ["internal"],
+        aliases: [],
         maxTokens: 2000,
         context: 96000,
         modes: ["text", "vision", "structured"],
-        pricing: { input: 200000, output: 500000 }
+        pricing: { revision: 1, input: 200000, output: 500000 }
       },
-      { name: "research", model: "Research", provider: "openai", enabled: false, apps: ["analytics"], modes: ["text"] }
+      {
+        name: "research",
+        model: "gpt-5.4-mini",
+        connection: "cf8021cd-356e-45c4-851d-0286d7efbe6b",
+        revision: 1,
+        context: 96000,
+        maxTokens: 2000,
+        aliases: [],
+        privacy: ["internal"],
+        streaming: true,
+        pricing: { revision: 1, input: 750000, output: 4500000 },
+        provider: "openai",
+        enabled: false,
+        apps: ["analytics"],
+        modes: ["text"]
+      }
     ],
     agents: [
       { id: "research", name: "Research assistant", app: "tide", status: "Active" },
@@ -217,8 +249,45 @@ export function createWorld(scenario: string) {
       { id: "tide-chat", name: "tide-chat", app: "tide", section: "Skills", description: "tide://skills/tide-chat" },
       { name: "Local editor", id: "editor", section: "Sessions", status: "Connected" }
     ],
-    usage: apps.slice(0, 3).map((app, i) => ({ app, requests: 320 - i * 51, tokens: 93481 - i * 15000 })),
-    budgets: [{ name: "Monthly limit", limit: 25000000, period: "month" }],
+    usage: [
+      ...Array.from({ length: 90 }, (_, i) => ["tide", "tide", "drive", "photos"].map((app, j) => {
+        const requests = 8 + Math.round(6 * Math.cos(i / 2 + j)) + ((i * 13 + j * 5) % 7)
+        const input = requests * (298 + j * 50)
+        const output = requests * (109 + j * 2)
+        return {
+          day: (Math.floor(now / 86400000) - i) * 86400000,
+          app,
+          requests,
+          input,
+          output,
+          cached: requests * 68,
+          tokens: input + output,
+          role: j === 0 ? "drafting" : "classification",
+          agent: j === 0 ? "research" : j === 2 ? "curator" : null,
+          provider: "anthropic",
+          model: j === 0 ? "claude-sonnet-5-5" : "claude-haiku-5-5",
+          cost: j === 0 ? input * 4 + output * 10 : Math.round(input * 0.2 + output * 0.5),
+          outstanding: i === 0 && j === 0 ? 18000 : 0
+        }
+      })).flat(),
+      {
+        id: "request-1",
+        title: "tide",
+        app: "tide",
+        role: "drafting",
+        agent: "research",
+        model: "claude-sonnet-5-5",
+        provider: "anthropic",
+        started: now - 2 * minute,
+        status: "Completed",
+        tokens: 407,
+        input: 298,
+        output: 109,
+        cached: 68,
+        cost: 2282
+      }
+    ],
+    budgets: [{ id: "monthly-limit", name: "Monthly limit", limit: 25000000, period: "month" }],
     accounts: providers.map((provider, i) => ({
       provider,
       id: "account-" + i,
@@ -346,6 +415,7 @@ export function createWorld(scenario: string) {
     }
 
     if (page === "overview") return [...samples, ...runs.slice(0, 8).map((item) => ({ ...item, section: "Runs" }))]
+    if (page === "ai-access") return fixtures.models
     if (page === "queues") return runs.filter((run) => ["queued", "running"].includes(run.status))
     if (page === "alerts") return fixtures.incidents
     if (page === "activity") return fixtures.events

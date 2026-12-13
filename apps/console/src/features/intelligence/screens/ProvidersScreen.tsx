@@ -1,0 +1,28 @@
+/**
+ * Named AI connections.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Collection } from "../../../components/Collection.tsx"
+import { useScreen } from "../../../hooks/useScreen.ts"
+import { ProviderSetup } from "../components/ProviderSetup.tsx"
+
+/**
+ * Inspect the current revision without disclosing vault references.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function ProvidersScreen() {
+  const screen = useScreen()
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
+        <h2 className="font-semibold">Provider connections</h2>
+        <ProviderSetup />
+      </div>
+      <Collection {...screen} />
+    </>
+  )
+}

@@ -1,87 +1,92 @@
 import { Button } from "@envoyos/ui/button"
+import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { useState } from "react"
+
 import { Collection } from "../../../components/Collection.tsx"
-import { AppLink } from "../../../components/RecordLinks.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
+import { UsageChart } from "../components/UsageChart.tsx"
+import { dimensions } from "../model/spend.ts"
 
-function byApplication(rows: ReadonlyArray<Entry>) {
-  const totals = new Map<string, { tokens: number; requests: number }>()
+const groups = { app: "Application", role: "Role", provider: "Provider", model: "Model", agent: "Agent" }
+
+function breakdown(rows: ReadonlyArray<Entry>, group: string) {
+  const key = dimensions.find((key) => groups[key] === group) ?? "app"
+  const totals = new Map<string, Record<string, number>>()
   for (const row of rows) {
-    const app = String(row.app ?? "system")
-    const item = totals.get(app) ?? { tokens: 0, requests: 0 }
-    item.tokens += Number(row.tokens ?? 0)
-    item.requests += Number(row.requests ?? 0)
-    totals.set(app, item)
+    const name = String(row[key] ?? "Unassigned")
+    const item = totals.get(name) ?? {}
+    for (const field of ["tokens", "input", "output", "cached", "requests", "cost", "outstanding"]) {
+      item[field] = (item[field] ?? 0) + Number(row[field] ?? 0)
+    }
+    totals.set(name, item)
   }
-  return [...totals].map(([app, counts]) => ({ app, ...counts }))
+  return [...totals].sort(([, a], [, b]) => Number(b.cost) - Number(a.cost)).map(([title, counts]) => ({
+    title,
+    ...(key === "app" ? { app: title } : {}),
+    ...counts
+  }))
 }
 
-/** @stability unstable */
+/**
+ * Filter the chart and table together, with recent requests kept separate from daily totals.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
 export function UsageScreen() {
   const screen = useScreen()
-  const [metric, setMetric] = useState<"tokens" | "requests">("tokens")
+  const [group, setGroup] = useState("Application")
   const [recent, setRecent] = useState(false)
-  const summary = screen.rows.filter((row) => typeof row.requests === "number")
-  const requests = screen.rows.filter((row) => typeof row.requests !== "number")
-  const apps = byApplication(summary).sort((a, b) => b[metric] - a[metric])
-  const total = apps.reduce((sum, item) => sum + item[metric], 0)
-  const history = recent && requests.length > 0
+  const [filters, setFilters] = useState<Record<string, string>>(screen.view.app ? { app: screen.view.app } : {})
+  const rows = screen.rows.filter((row) => dimensions.every((key) => !filters[key] || row[key] === filters[key]))
   return (
-    <>
-      {apps.length > 0 && (
-        <section
-          aria-label="Usage by application"
-          className="m-3 @min-[720px]:mx-[22px] rounded-lg border border-hairline p-4"
-        >
-          <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-xs text-fg-muted">All-time {metric}</h2>
-              <strong className="text-2xl font-medium tracking-tight tabular-nums">{total.toLocaleString()}</strong>
-            </div>
-            <div className="flex gap-1">
-              {(["tokens", "requests"] as const).map((key) => (
-                <Button
-                  size="sm"
-                  key={key}
-                  variant={key === metric ? "secondary" : "ghost"}
-                  aria-pressed={key === metric}
-                  onClick={() => setMetric(key)}
-                >
-                  {key === "tokens" ? "Tokens" : "Requests"}
+    <div className="grid min-w-0 gap-3 pt-3">
+      <div className="mx-3 @min-[720px]:mx-[22px] flex flex-wrap gap-2 text-xs">
+        {dimensions.map((key) => {
+          const all = "All " + groups[key].toLowerCase() + "s"
+          const options = [...new Set(screen.rows.flatMap((row) => typeof row[key] === "string" ? [row[key]] : []))]
+          return (
+            <ViewMenu
+              key={key}
+              raised
+              label={groups[key]}
+              value={filters[key] || all}
+              options={[all, ...options]}
+              change={(v) => setFilters({ ...filters, [key]: v === all ? "" : v })}
+            />
+          )
+        })}
+      </div>
+      <div className="mx-3 @min-[720px]:mx-[22px] min-w-0">
+        <UsageChart rows={rows}>
+          {(summary, requests) => (
+            <>
+              <div className="mt-3 flex flex-wrap items-center gap-1 text-xs">
+                <Button size="sm" variant={recent ? "ghost" : "secondary"} onClick={() => setRecent(false)}>
+                  Totals
                 </Button>
-              ))}
-            </div>
-          </header>
-          <div className="grid gap-3 text-xs tabular-nums">
-            {apps.map((item) => {
-              const share = total ? item[metric] / total : 0
-              return (
-                <div
-                  key={item.app}
-                  className="grid grid-cols-[minmax(0,1fr)_auto_auto] @min-[520px]:grid-cols-[minmax(0,9rem)_1fr_7rem_4rem] gap-x-3 gap-y-1.5 items-center"
-                >
-                  <AppLink app={item.app} />
-                  <div className="h-2 rounded-full bg-hover overflow-hidden @max-[520px]:col-span-full @max-[520px]:row-start-2">
-                    <div className="h-full rounded-full bg-accent-solid" style={{ width: share * 100 + "%" }} />
+                <Button size="sm" variant={recent ? "secondary" : "ghost"} onClick={() => setRecent(true)}>
+                  Recent requests
+                </Button>
+                {!recent && (
+                  <div className="ml-auto flex items-center gap-2 text-fg-muted">
+                    Group by
+                    <ViewMenu raised label="Group by" value={group} options={Object.values(groups)} change={setGroup} />
                   </div>
-                  <span className="text-right">{item[metric].toLocaleString()}</span>
-                  <span className="text-right text-fg-muted">{(share * 100).toFixed(1)}%</span>
-                </div>
-              )
-            })}
-          </div>
-        </section>
-      )}
-      {requests.length > 0 && (
-        <div className="mx-3 @min-[720px]:mx-[22px] flex gap-1">
-          <Button size="sm" variant={history ? "ghost" : "secondary"} onClick={() => setRecent(false)}>Totals</Button>
-          <Button size="sm" variant={history ? "secondary" : "ghost"} onClick={() => setRecent(true)}>
-            Recent requests
-          </Button>
-        </div>
-      )}
-      <Collection key={String(history)} {...screen} rows={history ? requests : summary} />
-    </>
+                )}
+              </div>
+              <div className="-mx-3 @min-[720px]:-mx-[22px]">
+                <Collection
+                  key={recent ? "recent" : group}
+                  {...screen}
+                  rows={recent ? requests : breakdown(summary, group)}
+                />
+              </div>
+            </>
+          )}
+        </UsageChart>
+      </div>
+    </div>
   )
 }

@@ -102,7 +102,7 @@ Opening an unread Inbox notification marks only that notification as read. Selec
 
 Use Customize sidebar beside the theme switch to show, hide or pin pages. Drag a handle or focus it and press Up or Down to reorder sections and pages. Restore defaults resets order, visibility and expanded sections while keeping favorites. Your account remembers open sections, pins, order, visibility, theme and whether the sidebar is open across devices. Preview changes last only in the preview tab.
 
-Use **AI filter** to describe a filter. Review the proposed rules before replacing your current filters. The model receives your question and available field names. Calls use the system budget. Configure a model with the `console-filter` alias and access for `system`. Saving the Tide model setup grants this to its sorting model.
+Use **AI filter** to describe a filter. Review the proposed rules before replacing your current filters. The model receives your question and available field names. Calls use the system budget. In **Model access**, assign a structured output profile with at least 600 output tokens to the system’s `console-filter` role.
 
 ## Application preferences
 
@@ -118,6 +118,6 @@ Machine inspection returns the latest 30 attempts scoped to the owner, applicati
 
 Open a worker at `/machines/<id>` to compare approved and reported slots. Eligible slots show the dispatch ceiling before active work and shared limits. Select an attempt to open `/runs/<id>`, including runs outside recent history. The workflow link shows other recent runs and schedules. Schedule history lists the runs submitted by that schedule.
 
-Resources shows metric cards with trends and update times. Use the row menu in Agents to see recent runs and in MCP to close sessions or revoke clients. Usage compares all-time tokens and requests by application. Set the monthly limit in USD with up to six decimal places.
+Resources shows metric cards with trends and update times. Use the row menu in Agents to see recent runs and in MCP to close sessions or revoke clients. Usage shows daily activity grouped by application, agent, role, model or provider. Set daily, weekly and monthly [budgets](../ai.md) in USD with up to six decimal places.
 
 Agent runs, app storage, accounts, app access, devices, incidents and webhooks have direct links. Keep the full URL when sharing a link to a paginated list. Preview links include the scenario. Status counts reflect the loaded records matching the current search and application or provider filters.

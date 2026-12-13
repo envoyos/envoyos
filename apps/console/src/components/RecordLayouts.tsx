@@ -119,7 +119,7 @@ export function RecordLayouts(
     return row.app === title(row) ? <AppLabel app={title(row)} /> : title(row)
   }
   const inline = view.page === "applications" || collectionOnly.has(view.page)
-  const menu = view.page === "agents" || view.page === "mcp"
+  const menu = ["agents", "mcp", "budgets", "models", "providers"].includes(view.page)
   const groups = groupRecords(rows, (row) => {
     const value = raw(row, group)
     return timeline && typeof value === "number" ? day.format(value) : String(value)

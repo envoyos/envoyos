@@ -5,10 +5,13 @@
  */
 
 import { AppMark } from "@envoyos/ui/app-label"
+import { Button } from "@envoyos/ui/button"
+import { useState } from "react"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { Status } from "../../../components/Status.tsx"
 import type { bind } from "../../../lib/atomRegistry.ts"
 import { type Entry, keyOf, title, type View } from "../../../lib/records.ts"
+import { ApplicationIntelligence } from "../../intelligence/components/ApplicationIntelligence.tsx"
 import type { Page } from "../../shell/model/pages.ts"
 
 type Link = (page: Page, id?: string) => string
@@ -73,6 +76,7 @@ interface Props {
  */
 export function ApplicationScreen(props: Props) {
   const { app } = props
+  const [intelligence, setIntelligence] = useState(false)
   return (
     <article className="mx-auto grid max-w-5xl gap-5 px-4 pt-7 pb-20 @min-[640px]:px-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -88,17 +92,39 @@ export function ApplicationScreen(props: Props) {
           <Status row={app} />
         </div>
       </header>
-      <Capabilities app={app} />
-      <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
-        <div className="grid min-w-0 gap-4">
-          <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="runs" />
-          <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="machines" />
-        </div>
-        <div className="grid min-w-0 gap-4">
-          <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="schedules" />
-          <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="events" />
-        </div>
+      <div className="flex gap-1">
+        <Button
+          size="sm"
+          aria-pressed={!intelligence}
+          variant={intelligence ? "ghost" : "secondary"}
+          onClick={() => setIntelligence(false)}
+        >
+          Overview
+        </Button>
+        <Button
+          size="sm"
+          aria-pressed={intelligence}
+          variant={intelligence ? "secondary" : "ghost"}
+          onClick={() => setIntelligence(true)}
+        >
+          Intelligence
+        </Button>
       </div>
+      {intelligence ? <ApplicationIntelligence app={keyOf(app)} /> : (
+        <>
+          <Capabilities app={app} />
+          <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
+            <div className="grid min-w-0 gap-4">
+              <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="runs" />
+              <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="machines" />
+            </div>
+            <div className="grid min-w-0 gap-4">
+              <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="schedules" />
+              <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="events" />
+            </div>
+          </div>
+        </>
+      )}
     </article>
   )
 }

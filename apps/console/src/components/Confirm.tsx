@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { budget } from "@envoyos/protocol/AI"
 import { reason as replayReason } from "@envoyos/protocol/Events"
 import { authorize } from "@envoyos/protocol/Integrations"
 import { useMutation } from "@envoyos/react/Requests"
@@ -19,16 +18,6 @@ import { type Change, labels } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
 import { title } from "../lib/records.ts"
 
-function microdollars(amount: string) {
-  const [whole, part = ""] = amount.trim().split(".")
-  return Number(whole) * 1_000_000 + Number(part.padEnd(6, "0"))
-}
-const limit = Schema.String.check(
-  Schema.makeFilter((value) =>
-    /^(?:[0-9]+(?:\.[0-9]{1,6})?|\.[0-9]{1,6})$/.test(value.trim()) &&
-    Schema.is(budget.fields.limit)(microdollars(value))
-  )
-)
 const operations = Schema.String.check(
   Schema.makeFilter((value) =>
     Schema.is(authorize.fields.operations)(value.trim().split(/[,\s]+/)) || "Enter operation names."
@@ -62,7 +51,7 @@ export function Confirm(
   const [deliveries, setDeliveries] = useState<ReadonlyArray<string>>()
   const review = action === "replay" && !deliveries
   const { result, submit } = useMutation(operator.command(review ? "previewReplay" : action))
-  const validator = action === "budget" ? limit : action === "reconnect" ? operations : replayReason
+  const validator = action === "reconnect" ? operations : replayReason
 
   const form = useForm({
     defaultValues: { value: "", start: "22:00", end: "08:00" },
@@ -71,11 +60,12 @@ export function Confirm(
       const value = action === "quiet" ? [minutes(fields.start), minutes(fields.end)].join("-") : fields.value
 
       setStarted(true)
-      submit({ row, key: change.key, value: action === "budget" ? String(microdollars(value)) : value })
+      submit({ row, key: change.key, value })
     }
   })
 
   const danger = [
+    "removeBudget",
     "cancel",
     "remove",
     "unpublish",
@@ -123,6 +113,9 @@ export function Confirm(
           {action === "disconnect" && (
             <p>Apps using this account will lose access. Check the app list before continuing.</p>
           )}
+          {action === "removeBudget" && (
+            <p>Removing this {String(row.period)} limit allows spending up to any other applicable limits.</p>
+          )}
           {action === "reset" && <p>This deletes the guest’s demo records.</p>}
           {action === "reconnect" && (
             <p>Enter operation names separated by commas. Review the permissions in Google.</p>
@@ -132,22 +125,19 @@ export function Confirm(
               {deliveries.length ? "Retry deliveries for " + deliveries.join(", ") : "No deliveries need a retry."}
             </p>
           )}
-          {(action === "budget" || action === "replay" || action === "reconnect") && (
+          {(action === "replay" || action === "reconnect") && (
             <form.Field
               name="value"
               validators={{ onChange: Schema.toStandardSchemaV1(validator) }}
             >
               {(field) => (
                 <label>
-                  {action === "budget"
-                    ? "Monthly limit (USD)"
-                    : action === "reconnect"
+                  {action === "reconnect"
                     ? "Google operations"
                     : "Reason for retry"}
                   <Input
                     name={field.name}
                     readOnly={!!deliveries}
-                    inputMode={action === "budget" ? "decimal" : "text"}
                     value={field.state.value}
                     aria-invalid={!field.state.meta.isValid}
                     onBlur={field.handleBlur}
@@ -156,9 +146,7 @@ export function Confirm(
                   />
                   {!field.state.meta.isValid && (
                     <span role="alert">
-                      {action === "budget"
-                        ? "Enter $0 to $1,000,000 with up to six decimal places."
-                        : action === "reconnect"
+                      {action === "reconnect"
                         ? "Enter valid operation names."
                         : "Enter a reason of up to 256 characters."}
                     </span>

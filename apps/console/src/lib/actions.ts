@@ -37,7 +37,11 @@ export const labels = {
   resolve: "Resolve",
   silence: "Silence for 1 hour",
   close: "Close session",
-  installModels: "Save model profiles",
+  addConnection: "Add provider",
+  updateConnection: "Update provider",
+  testConnection: "Test provider",
+  saveProfile: "Save model profile",
+  assignRole: "Assign model",
   issueMcp: "Create MCP client",
   revokeClient: "Revoke client",
   stop: "Cancel agent run",
@@ -48,7 +52,8 @@ export const labels = {
   redeliver: "Retry delivery",
   quiet: "Set quiet hours",
   clear: "Restore defaults",
-  budget: "Set monthly limit",
+  budget: "Save budget",
+  removeBudget: "Remove budget",
   rebuild: "Rebuild index"
 }
 

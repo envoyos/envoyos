@@ -16,9 +16,9 @@ Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const { join } = yield* Path.Path
   const output = yield* Config.NonEmptyString("RELEASE_DIR")
-  const tag = yield* Config.NonEmptyString("GITHUB_REF_NAME")
-  const version = tag.slice(1)
-  const channel = version.includes("-beta.") ? "beta" : "stable"
+  const version = yield* Config.NonEmptyString("VERSION")
+  const tag = "v" + version
+  const channel = version.includes("-beta.") ? "beta" : version.includes("-rc.") ? "rc" : "stable"
   const revision = yield* Config.NonEmptyString("GITHUB_SHA")
   const repository = yield* Config.NonEmptyString("GITHUB_REPOSITORY")
   const key = yield* Config.Redacted("RELEASE_SIGNING_KEY")
@@ -52,14 +52,16 @@ Effect.gen(function*() {
 
   const signed = yield* Effect.try(() => encodeRelease(release, Redacted.value(key)))
 
-  for (const name of channel === "beta" ? ["stable", "beta"] : ["stable"]) {
+  for (const name of ["stable", "beta", "rc"]) {
+    const expected = yield* fs.readFileString(join(output, name))
+    if (!expected) continue
+
     const path = join(output, "previous", name + ".json")
-    if (!(yield* fs.exists(path))) continue
 
     const raw = yield* fs.readFileString(path)
     const previous = yield* Effect.try(() => decodeRelease(raw, publicKey))
 
-    if (previous.channel !== name || compareVersions(version, previous.version) <= 0) {
+    if (previous.channel !== name || previous.version !== expected || compareVersions(version, previous.version) <= 0) {
       return yield* Effect.fail("Release must advance " + name)
     }
 

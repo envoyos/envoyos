@@ -1,8 +1,23 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      base_version:
+        description: Base version without the v prefix or prerelease suffix
+        type: string
+        default: "0.0.1"
+        required: true
+      channel:
+        description: Release channel
+        type: choice
+        options: [beta, rc, stable]
+        required: true
+      dry_run:
+        description: Run CI, prepare notes and compile the CLI without publishing
+        type: boolean
+        default: true
+        required: true
 
 permissions:
   contents: read
@@ -17,6 +32,7 @@ jobs:
 
   images:
     needs: checks
+    if: github.ref == 'refs/heads/main' && !inputs.dry_run
     permissions:
       contents: read
       packages: write
@@ -37,6 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Build native images by digest
         id: build
@@ -45,7 +62,6 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use --driver docker-container
           root="ghcr.io/${GITHUB_REPOSITORY,,}"
@@ -65,41 +81,85 @@ jobs:
           build web infrastructure/portable/web.Dockerfile . --build-arg "REVISION=$GITHUB_SHA"
 
   publish:
-    needs: images
+    needs: [checks, images]
+    if: >-
+      !cancelled() && needs.checks.result == 'success' &&
+      (inputs.dry_run || needs.images.result == 'success')
     runs-on: ubuntu-24.04
-    environment: release
+    environment: ${{ inputs.dry_run && 'preview' || 'release' }}
     timeout-minutes: 25
     permissions:
       contents: write
       packages: write
     env:
       RELEASE_DIR: research/scratchpad/distribution
+      RELEASE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
+      BASE_VERSION: ${{ inputs.base_version }}
+      CHANNEL: ${{ inputs.channel }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - name: Package the standalone host CLI and deployment templates
+      - name: Require the reviewed main branch and public key
         run: |
           set -euo pipefail
-          pnpm build
-          node scripts/dist/osctl.mjs --help
-          mkdir -p "$RELEASE_DIR/previous"
-          tar -czf "$RELEASE_DIR/personal-os.tar.gz" LICENSE scripts/dist/osctl.mjs infrastructure/portable/{compose,valkey}.yaml infrastructure/postgres
-      - name: Check the release history
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          test -n "${RELEASE_PUBLIC_KEY:?Set the RELEASE_PUBLIC_KEY repository variable}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Check the base version and render changelog entries
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name' > "$RELEASE_DIR/tags"
-          if grep -Fxq "$GITHUB_REF_NAME" "$RELEASE_DIR/tags"; then
-            echo "This version has already been published" >&2
+          mkdir -p "$RELEASE_DIR/previous"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" |
+            jq '[.[][] | select(.draft == false) | {tag_name, body}]' > "$RELEASE_DIR/history.json"
+          node --conditions=workspace-source scripts/distribution/Prepare.ts
+          version=$(cat "$RELEASE_DIR/version")
+          if git show-ref --verify --quiet "refs/tags/v$version"; then
+            echo "Tag v$version already exists. Check the previous release run." >&2
             exit 1
           fi
-          if grep -Fxq channels "$RELEASE_DIR/tags"; then
-            gh release download channels --pattern '*.json' --dir "$RELEASE_DIR/previous"
-          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          {
+            echo "## $CHANNEL v$version"
+            echo
+            cat "$RELEASE_DIR/notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for name in stable beta rc; do
+            prior=$(cat "$RELEASE_DIR/$name")
+            if [[ -n "$prior" ]]; then
+              gh release download "v$prior" --pattern "$name.json" --dir "$RELEASE_DIR/previous"
+            fi
+          done
+      - name: Check the Homebrew tap before publishing stable
+        if: inputs.channel == 'stable' && !inputs.dry_run
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY_OWNER/homebrew-tap" | jq -e '.permissions.push == true'
+          gh api "repos/$GITHUB_REPOSITORY_OWNER/homebrew-tap/branches/main" --silent
+      - name: Install the pinned Bun compiler
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.4.tgz -o "$RUNNER_TEMP/bun.tgz"
+          [[ "$(openssl dgst -sha512 -binary "$RUNNER_TEMP/bun.tgz" | openssl base64 -A)" == "CHbbkmHVM28T1GFq+6GL4Ao4ujwwYwj1CxFFwEFzLanPfNsId9AhbIP0Q4reWuWBkGimUkoQygrK7Rgjtj3vog==" ]]
+          tar -xzf "$RUNNER_TEMP/bun.tgz" -C "$RUNNER_TEMP" package/bin/bun
+          echo "$RUNNER_TEMP/package/bin" >> "$GITHUB_PATH"
+      - name: Build all four native CLIs and the deployment kit
+        run: |
+          set -euo pipefail
+          bun --version
+          pnpm build
+          sh scripts/distribution/Binaries.sh "$VERSION" "$RELEASE_DIR"
+          tar -czf "$RELEASE_DIR/personal-os.tar.gz" LICENSE infrastructure/portable/{compose,valkey}.yaml infrastructure/postgres
+      - name: Verify a signed CLI install and reject tampered archives
+        run: sh scripts/test/Installer.sh
       - name: Assemble the multi-platform indexes
+        if: ${{ !inputs.dry_run }}
         env:
           TOKEN: ${{ github.token }}
           DIGESTS: ${{ toJSON(needs.images.outputs) }}
@@ -110,34 +170,52 @@ jobs:
             ref="ghcr.io/${GITHUB_REPOSITORY,,}/$role"
             amd=$(jq -er --arg key "amd64_$role" '.[$key]' <<< "$DIGESTS")
             arm=$(jq -er --arg key "arm64_$role" '.[$key]' <<< "$DIGESTS")
-            docker buildx imagetools create --tag "$ref:${GITHUB_REF_NAME#v}" \
+            docker buildx imagetools create --tag "$ref:$VERSION" \
               --metadata-file "$RUNNER_TEMP/$role.json" "$ref@$amd" "$ref@$arm"
             digest=$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/$role.json")
             docker buildx imagetools inspect "$ref@$digest" --raw | \
               jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | unique == ["amd64", "arm64"]'
             echo "${role^^}_IMAGE=$ref@$digest" >> "$GITHUB_ENV"
           done
-      - name: Sign the release with the protected publisher key
+      - name: Sign deployment and binary checksums
+        if: ${{ !inputs.dry_run }}
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
-        run: node --conditions=workspace-source scripts/distribution/Publish.ts
-      - name: Publish immutable artifacts before updating the channel
+        run: |
+          set -euo pipefail
+          node --conditions=workspace-source scripts/distribution/Publish.ts
+          node --conditions=workspace-source scripts/distribution/Artifacts.ts
+      - name: Publish the reviewed commit and update the channel
+        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          channel=stable
-          flags=()
-          if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then
-            channel=beta
-            flags+=(--prerelease --latest=false)
+          cd "$RELEASE_DIR"
+          flags=(--latest)
+          if [[ "$CHANNEL" != stable ]]; then
+            flags=(--prerelease --latest=false)
           fi
-          feed="$RELEASE_DIR/$channel.json"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${flags[@]}" \
-            "$RELEASE_DIR/personal-os.tar.gz" "$RELEASE_DIR/release.pub" "$feed"
-          if grep -Fxq channels "$RELEASE_DIR/tags"; then
-            gh release upload channels "$feed" --clobber
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Personal OS $VERSION" \
+            --notes-file notes.md "${flags[@]}" personal-os.tar.gz release.pub "$CHANNEL.json" \
+            personal-os-{linux,darwin}-{amd64,arm64}.tar.gz checksums.txt checksums.sig install.sh personal-os.rb CHANGELOG.md
+          if jq -e 'any(.[]; .tag_name == "channels")' history.json >/dev/null; then
+            gh release upload channels "$CHANNEL.json" --clobber
           else
             gh release create channels --target "$GITHUB_SHA" --title "Update channels" \
-              --notes "Verify each signed manifest against the trusted release key." --prerelease --latest=false "$feed"
+              --notes "Verify each signed manifest against the trusted release key." --prerelease --latest=false "$CHANNEL.json"
           fi
+      - name: Update the stable Homebrew formula
+        if: inputs.channel == 'stable' && !inputs.dry_run
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          tap="repos/$GITHUB_REPOSITORY_OWNER/homebrew-tap"
+          formula=Formula/personal-os.rb
+          sha=$(gh api "$tap/git/trees/main?recursive=1" |
+            jq -r --arg path "$formula" 'if .truncated then error("Incomplete tap tree") else .tree[] | select(.path == $path) | .sha end')
+          args=()
+          if [[ -n "$sha" ]]; then args=(-f "sha=$sha"); fi
+          gh api --method PUT "$tap/contents/$formula" -f branch=main "${args[@]}" \
+            -f "message=personal-os $VERSION" -f "content=$(base64 -w0 "$RELEASE_DIR/personal-os.rb")" --silent

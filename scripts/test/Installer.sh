@@ -1,0 +1,44 @@
+#!/bin/sh
+# Exercise the actual archives without a network or the release signing secret.
+set -eu
+umask 077
+output=$(mktemp -d "$RELEASE_DIR/smoke.XXXXXXXX")
+trap 'rm -rf "$output"' EXIT
+cp "$RELEASE_DIR"/personal-os*.tar.gz "$output"
+export RELEASE_DIR="$output"
+openssl genpkey -algorithm Ed25519 -out "$output/test.key"
+RELEASE_PUBLIC_KEY="$(openssl pkey -in "$output/test.key" -pubout)" \
+  RELEASE_SIGNING_KEY="$(cat "$output/test.key")" \
+  node --conditions=workspace-source scripts/distribution/Artifacts.ts
+
+export HOME="$PWD/$output"
+export PATH="$HOME:$PATH"
+cat >"$HOME/curl" <<'CURL'
+#!/bin/sh
+set -eu
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    https://*) url=$1 ;;
+    -o) shift; dest=$1 ;;
+  esac
+  shift
+done
+cp "$HOME/${url##*/}" "$dest"
+CURL
+chmod +x "$HOME/curl"
+sh "$output/install.sh"
+cli="$HOME/.local/bin/personal-os"
+test "$("$cli" --version)" = "personal-os v$VERSION"
+"$cli" context add demo https://example.org
+"$cli" context list --json | grep -q 'https://example.org'
+"$cli" apps --help | grep -q 'installed'
+"$cli" worker --help | grep -q 'pair'
+"$cli" logs --help | grep -q 'follow'
+
+for archive in "$output"/personal-os-*.tar.gz; do
+  printf x >> "$archive"
+done
+if sh "$output/install.sh"; then echo 'Accepted a modified archive' >&2; exit 1; fi
+printf x >> "$output/checksums.txt"
+if sh "$output/install.sh"; then echo 'Accepted a modified manifest' >&2; exit 1; fi
+test "$("$cli" --version)" = "personal-os v$VERSION"

@@ -1,9 +1,11 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { generateKeyPairSync } from "node:crypto"
 
 import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
+import { planRelease } from "../distribution/ReleasePlan.ts"
 import { composeEnvironment, readEnvironment, withApps } from "../host/Environment.ts"
 import { upgradeProblem } from "../host/Installation.ts"
 import { activate, stage } from "../release/Site.ts"
@@ -105,6 +107,29 @@ it("accepts an authenticated release and rejects image substitution or a differe
   )
 })
 
+it("advances the selected release from numbered betas through candidates to stable", () => {
+  const history = [
+    { tag_name: "v0.0.1-beta.9", body: "Preview" },
+    { tag_name: "channels", body: null },
+    { tag_name: "v0.0.1-beta.10", body: "Another preview" }
+  ]
+  const candidates = [...history, { tag_name: "v0.0.1-rc.1", body: "Candidate" }]
+  const released = [...candidates, { tag_name: "v0.0.1", body: "First release" }]
+
+  assert.strictEqual(planRelease(history, "beta", "0.0.1").version, "0.0.1-beta.11")
+  assert.strictEqual(planRelease(history, "rc", "0.0.1").version, "0.0.1-rc.1")
+  assert.strictEqual(planRelease(candidates, "rc", "0.0.1").version, "0.0.1-rc.2")
+  assert.strictEqual(planRelease(candidates, "stable", "0.0.1").version, "0.0.1")
+  assert.strictEqual(planRelease(released, "beta", "0.0.2").version, "0.0.2-beta.1")
+  assert.deepStrictEqual(planRelease(released, "stable", "0.0.2").stable, [{
+    version: "0.0.1",
+    notes: "First release"
+  }])
+  assert.throws(() => planRelease(candidates, "beta", "0.0.1"))
+  assert.throws(() => planRelease(released, "stable", "0.0.1"))
+  assert.throws(() => planRelease(released, "rc", "0.0.2-rc.1"))
+})
+
 it("orders update candidates numerically across beta and final versions", () => {
   const versions = ["0.9.3", "0.10.0-beta.2", "0.10.0-beta.11", "0.10.0", "1.0.0"]
 
@@ -137,4 +162,50 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     assert.include(Redacted.value(selected.server), "AXIOM_TOKEN=private")
     assert.include(Redacted.value(selected.server), "TIDE_AUDIT_IP_SALT=internal")
     assert.isTrue(yield* Effect.isFailure(readEnvironment(root, edited + "TIDE_NAME=Duplicate\n")))
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("initializes an empty host only after validating app selection and preserves a configured installation", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+
+    yield* fs.makeDirectory("research/scratchpad", { recursive: true })
+    const root = yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad", prefix: "init-" })
+    const cwd = path.join(root, "host")
+    yield* fs.makeDirectory(cwd)
+    const pem = generateKeyPairSync("ed25519").publicKey.export({ format: "pem", type: "spki" }).toString()
+    yield* fs.writeFileString(path.join(root, "publisher.pem"), pem)
+
+    const init = (apps: string) => spawner.exitCode(ChildProcess.make("node", [
+      "--conditions=workspace-source",
+      path.resolve("apps/cli/src/Main.ts"),
+      "init",
+      "--non-interactive",
+      "--channel",
+      "rc",
+      "--key",
+      "../publisher.pem",
+      "--feed",
+      "https://example.org/channels",
+      "--domain",
+      "home.example.org",
+      "--name",
+      "Studio #1",
+      "--apps",
+      apps
+    ], { cwd, stdin: "ignore" }))
+
+    assert.notStrictEqual(yield* init("tide,tide"), 0)
+    assert.deepStrictEqual(yield* fs.readDirectory(cwd), [])
+    assert.strictEqual(yield* init("tide"), 0)
+
+    const values = Redacted.value(yield* readEnvironment(cwd))
+    assert.strictEqual(values.OS_UPDATE_CHANNEL, "rc")
+    assert.strictEqual(values.OS_APPS, "tide")
+    assert.strictEqual(values.OS_NAME, "Studio #1")
+    assert.isNotEmpty(values.TIDE_AUDIT_IP_SALT)
+    assert.strictEqual(yield* fs.readFileString(path.join(cwd, "publisher.pem")), pem)
+    assert.notStrictEqual(yield* init("tide"), 0)
+    assert.deepStrictEqual(Redacted.value(yield* readEnvironment(cwd)), values)
   }).pipe(Effect.provide(NodeServices.layer)))

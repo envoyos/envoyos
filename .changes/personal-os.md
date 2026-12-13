@@ -1,0 +1,3 @@
+- Install the Personal OS CLI on Linux or macOS and manage your workspace from the terminal.
+- Deploy Home, Console and Share on your own domain. Enable Tide when you need it.
+- Verify signed updates and preview application and migration changes before applying them.

@@ -2,7 +2,7 @@ import { DisplayMenu, DisplayProperties, LayoutPicker, PropertyPicker } from "@e
 import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { ArrowDownUpIcon, ArrowUpIcon } from "@envoyos/ui/icons"
 import { Switch } from "@envoyos/ui/switch"
-import { Schema } from "effect"
+import { Equal, Schema } from "effect"
 import type { Column } from "../lib/collection.ts"
 
 export const displaySettings = Schema.Struct({
@@ -25,9 +25,15 @@ export const defaults: Settings = {
   hidden: ["id", "trace"]
 }
 export function DisplayOptions(
-  { settings, columns, change }: { settings: Settings; columns: Array<Column>; change: (next: Settings) => void }
+  { settings, columns, change, defaultTable }: {
+    defaultTable: boolean
+    settings: Settings
+    columns: Array<Column>
+    change: (next: Settings) => void
+  }
 ) {
   const { layout, order, descending, group, hidden } = settings
+  const selected = defaultTable && layout === "Default" ? "Table" : layout
   const groups = columns.filter((c) => c.groupable)
   const dates = columns.filter((c) => c.date)
   const ordering = [{ field: "name", label: "Name" }, ...columns]
@@ -36,13 +42,13 @@ export function DisplayOptions(
     <DisplayMenu changed={layout !== "Default" || !!order} reset={() => change(defaults)}>
       <div className="space-y-5 px-4 pt-4 pb-3">
         <LayoutPicker
-          value={layout}
+          value={selected}
           board={!!groups.length}
           timeline={!!dates.length}
           change={(name) =>
             change({
               ...settings,
-              layout: name,
+              layout: defaultTable && name === "Table" && Equal.equals(hidden, defaults.hidden) ? "Default" : name,
               rowGroup: "",
               group: name === "Timeline" ? dates[0]!.field : name === "Board" ? groups[0]!.field : ""
             })}
@@ -126,7 +132,7 @@ export function DisplayOptions(
         </div>
       </div>
       <DisplayProperties>
-        <div className="mb-2 font-medium">{layout === "Default" ? "Display" : layout} options</div>
+        <div className="mb-2 font-medium">{selected === "Default" ? "Display" : selected} options</div>
         {layout === "Board" && (
           <label className="flex justify-between items-center mb-4 text-fg-muted font-medium">
             Show empty columns<Switch

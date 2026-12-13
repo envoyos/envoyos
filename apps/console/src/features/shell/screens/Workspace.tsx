@@ -291,7 +291,7 @@ export function Workspace(
         {!scenario && <Watch origin={origin} refresh={refresh} />}
         <div className="relative flex min-h-0 flex-1">
           <section
-            className="@container min-w-0 flex-1 overflow-auto"
+            className="@container isolate min-w-0 flex-1 overflow-auto"
             key={page + view.before + since + (view.level ?? "") + mode + (view.app ?? "") +
               (page === "traces" || page === "applications" ? id : "")}
           >

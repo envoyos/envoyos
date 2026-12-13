@@ -79,7 +79,6 @@ export function Inspector(
           {view.page === "machines" && <MachineIdentity row={row} preview={operator.preview} />}
         </h2>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-          <Status row={row} />
           {buttons.map((action) => (
             <Button
               key={action}
@@ -90,6 +89,7 @@ export function Inspector(
               {labels[action]}
             </Button>
           ))}
+          <Status row={row} />
         </div>
       </div>
       {row.failure != null && <p className="text-fg-muted my-2.5 leading-relaxed">{String(row.failure)}</p>}

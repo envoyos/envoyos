@@ -193,6 +193,9 @@ test("Console keeps empty artwork bounded and filters inbox messages in place", 
   expect((await illustration.boundingBox())!.width).toBeLessThanOrEqual(100)
 
   await page.goto(consoleOrigin + "/inbox?preview")
+  await page.getByRole("button", { name: "Display options" }).click()
+  await expect(page.getByRole("button", { name: "Table", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await page.keyboard.press("Escape")
   await page.getByRole("button", { name: "Collapse sidebar" }).click()
   await page.reload()
   await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible()
@@ -282,6 +285,7 @@ test("sidebar preferences survive reload and workflow details preserve the grid"
   await cards.first().click()
   await expect(page).toHaveURL(/workflows\/Sync%20account\?/)
   await expect(page.getByRole("heading", { name: "Recent runs" })).toBeVisible()
+  await expect(page.locator("main [inert] a[href^=\"/applications/\"]").first()).toHaveCSS("visibility", "hidden")
   await page.keyboard.press("Escape")
   await expect(cards.first()).toBeFocused()
   expect(await cards.last().boundingBox()).toEqual(position)

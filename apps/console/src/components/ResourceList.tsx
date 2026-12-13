@@ -27,7 +27,7 @@ export function ResourceList(
   const screen = useScreen()
   return (
     <>
-      <div className="h-full overflow-auto" inert={!!screen.selected}>
+      <div className="h-full overflow-auto inert:invisible" inert={!!screen.selected}>
         {screen.rows.length > 0 && props.children}
         <Collection {...screen}>
           {"render" in props ?

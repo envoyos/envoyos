@@ -108,7 +108,6 @@ export function ApplicationScreen(props: Props) {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <Identity app={app} />
         <div className="ml-auto flex items-center gap-4">
-          <Status row={app} />{" "}
           <nav className="flex gap-4 text-xs font-medium text-fg-muted [&_a:hover]:text-fg">
             {(["logs", "traces"] as const).map((page) => (
               <a key={page} className="capitalize" href={props.href(page) + "&app=" + encodeURIComponent(keyOf(app))}>
@@ -116,6 +115,7 @@ export function ApplicationScreen(props: Props) {
               </a>
             ))}
           </nav>
+          <Status row={app} />
         </div>
       </header>
       <Capabilities app={app} />

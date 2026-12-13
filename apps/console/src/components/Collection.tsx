@@ -192,6 +192,7 @@ export function Collection(
             <FilterButton {...props} />
             {!spans && (
               <DisplayOptions
+                defaultTable={page === "inbox"}
                 settings={active}
                 columns={available}
                 change={(value) => setDisplayState(JSON.stringify(value))}

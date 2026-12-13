@@ -25,13 +25,12 @@ import { randomUUID } from "node:crypto"
 
 const nats = Effect.gen(function*() {
   const url = yield* Config.Redacted("ENVOYOS_NATS_URL")
+  // Keep the retry delay interruptible when the broker is down during shutdown.
   const fiber = yield* Effect.forkScoped(
     Effect.acquireRelease(
-      Effect.tryPromise(() =>
-        openNats({ servers: Redacted.value(url), maxReconnectAttempts: -1, waitOnFirstConnect: true })
-      ),
+      Effect.tryPromise(() => openNats({ servers: Redacted.value(url), maxReconnectAttempts: -1, timeout: 1500 })),
       (client) => Effect.promise(() => client.close())
-    )
+    ).pipe(Effect.retry(Schedule.spaced("1 second")))
   )
   const connection = Fiber.join(fiber)
   return {

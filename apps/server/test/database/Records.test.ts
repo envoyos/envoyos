@@ -1,3 +1,4 @@
+import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
@@ -50,6 +51,29 @@ layer(Postgres.layer, { timeout: "90 seconds" })("PostgreSQL", (it) => {
       assert.isTrue(first.applied.length === 0 || second.applied.length === 0)
       assert.isAtLeast(first.applied.length + second.applied.length, 2)
       yield* checkSchema(true).pipe(Effect.provide(runtime))
+
+      const [permissions] = yield* Effect.gen(function*() {
+        const sql = yield* PgClient.PgClient
+
+        return yield* sql`
+          SELECT
+            has_table_privilege('ai.connections', 'INSERT') AS register,
+            has_table_privilege('ai.connections', 'UPDATE') AS rename,
+            has_table_privilege('events.enabled_apps', 'UPDATE') AS rewrite,
+            has_column_privilege('storage.events', 'published_at', 'UPDATE') AS publish,
+            has_table_privilege('storage.events', 'UPDATE') AS overwrite,
+            has_table_privilege('storage.recovery_pins', 'DELETE') AS unpin
+        `
+      }).pipe(Effect.provide(runtime))
+
+      assert.deepStrictEqual(permissions, {
+        register: true,
+        rename: false,
+        rewrite: false,
+        publish: true,
+        overwrite: false,
+        unpin: false
+      })
     }))
 
   it.effect("replays a concurrent HTTP write after reconnect and rejects changed input", () => Effect.gen(function*() {

@@ -1,1 +1,0 @@
-ALTER TABLE "core"."shares" ADD COLUMN "index_public" boolean DEFAULT false NOT NULL;

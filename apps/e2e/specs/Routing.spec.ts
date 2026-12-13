@@ -29,6 +29,15 @@ for (
   })
 }
 
+test("Home serves one entry and protects the sign-in route", async ({ request }) => {
+  const home = origins.api.replace("api.", "")
+  const response = await request.get(home + "/auth")
+  expect(response.headers()["cache-control"]).toContain("no-store")
+  expect(response.headers()["referrer-policy"]).toBe("no-referrer")
+  expect(await response.text()).toBe(await (await request.get(home + "/")).text())
+  expect((await request.get(home + "/auth.html")).status()).toBe(404)
+})
+
 test("the static host has no API proxy or fallback for missing assets", async ({ request }) => {
   const home = origins.api.replace("api.", "")
   for (

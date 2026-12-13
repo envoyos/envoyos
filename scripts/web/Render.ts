@@ -15,26 +15,27 @@ Effect.gen(function*() {
   const routes = [yield* fs.readFileString("/etc/caddy/Caddyfile")]
   const sites = [
     "home",
-    "auth",
     "share",
     "console",
     ...registeredProducts.filter((p) => config.apps[p.id] && p.capabilities?.includes("web")).map((p) => p.id)
   ]
   for (const id of sites) {
     const app = config.apps[id]!
-    const dir = id === "auth"
-      ? "sites/home"
-      : ["home", "console", "share"].includes(id)
+    const dir = ["home", "console", "share"].includes(id)
       ? "sites/" + id
       : "products/" + id
-    const page = id === "auth" ? "/auth.html" : "/index.html"
-    const manifestPath = "/assets/" + (id === "auth" || id === "share" ? id : "app") + ".webmanifest"
+    const manifestPath = "/assets/" + (id === "share" ? id : "app") + ".webmanifest"
     const root = "/srv/" + dir
-    const html = yield* fs.readFileString(root + page)
+    const html = yield* fs.readFileString(root + "/index.html")
     const manifest = yield* fs.readFileString(root + manifestPath)
     yield* fs.makeDirectory("/tmp/" + dir + "/assets", { recursive: true })
-    yield* fs.writeFileString("/tmp/" + dir + page, documentFor(html, config, id))
+    yield* fs.writeFileString("/tmp/" + dir + "/index.html", documentFor(html, config, id))
     yield* fs.writeFileString("/tmp/" + dir + manifestPath, manifestFor(manifest, app))
+    if (id === "home") {
+      const auth = "/assets/auth.webmanifest"
+      const template = yield* fs.readFileString(root + auth)
+      yield* fs.writeFileString("/tmp/" + dir + auth, manifestFor(template, config.apps.auth!))
+    }
     if (dir.startsWith("products/")) {
       routes.push("http://" + new URL(app.origin).hostname + ":8080 {\n import site " + dir + "\n}")
     }

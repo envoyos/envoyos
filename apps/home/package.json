@@ -13,6 +13,7 @@
     "@envoyos/react": "workspace:*",
     "@envoyos/ui": "workspace:*",
     "@tanstack/react-hotkeys": "0.35.0",
+    "@tanstack/react-router": "1.171.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "effect": "catalog:",
@@ -21,6 +22,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
+    "@tanstack/router-plugin": "1.170.1",
     "@vitejs/plugin-react": "6.3.1",
     "tailwindcss": "4.3.5",
     "vite": "catalog:"

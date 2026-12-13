@@ -60,7 +60,8 @@
     },
     {
       "files": [
-        "apps/{auth,share,home,console,uikit}/src/*.tsx",
+        "apps/{share,home,console,uikit}/src/*.tsx",
+        "apps/home/src/routes/*.tsx",
         "modules/*/{web,uikit,extension}/src/**/*.tsx"
       ],
       "rules": {

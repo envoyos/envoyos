@@ -1,6 +1,9 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
+import { requests } from "@envoyos/telemetry/operations/Axiom"
 import { read } from "@envoyos/telemetry/operations/Diagnostics"
+import { snapshot } from "@envoyos/telemetry/operations/Process"
+import { observeHttp, telemetry } from "@envoyos/telemetry/Telemetry"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
@@ -50,7 +53,17 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
           Effect.fnUntraced(function*(request) {
             if (request.headers.authorization !== "Bearer " + token) return HttpServerResponse.empty({ status: 401 })
 
-            queries.push(yield* request.text)
+            const body = yield* request.text
+            queries.push(body)
+
+            if (body.includes("summarize")) {
+              return HttpServerResponse.jsonUnsafe({
+                tables: [{
+                  fields: ["_time", "requests", "errors", "p95", "app", "token"].map((name) => ({ name })),
+                  columns: [[new Date(at).toISOString()], [8], [2], [250], ["tide"], [token]]
+                }]
+              })
+            }
 
             return HttpServerResponse.jsonUnsafe({
               tables: [{
@@ -70,7 +83,11 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
 
     yield* Effect.gen(function*() {
       const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
-      const local = ConfigProvider.fromUnknown({ ENVOYOS_TEMPO_URL: origin })
+      const local = ConfigProvider.fromUnknown({
+        ENVOYOS_TELEMETRY_PROVIDER: "grafana",
+        ENVOYOS_AXIOM_READ_TOKEN: token,
+        ENVOYOS_TEMPO_URL: origin
+      })
       const hits = yield* read({ kind: "search", mode: "failures" }).pipe(Effect.provide(ConfigProvider.layer(local)))
 
       assert.strictEqual(hits.rows[0].trace, trace)
@@ -93,6 +110,7 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
       const hosted = ConfigProvider.fromUnknown({
         ENVOYOS_AXIOM_DOMAIN: "us-east-1.aws.edge.axiom.co",
         ENVOYOS_AXIOM_READ_TOKEN: token,
+        ENVOYOS_AXIOM_LOGS: "logs",
         ENVOYOS_AXIOM_TRACES: "traces"
       })
       const forward: typeof fetch = (input, init) => {
@@ -128,6 +146,13 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
       assert.include(queries[1], "where app ==")
       assert.notInclude(queries[1], "error == true")
 
+      const summary = yield* requests("overview", ["tide"], at - 60000, at).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, forward),
+        Effect.provide(ConfigProvider.layer(hosted))
+      )
+      assert.deepStrictEqual(summary.values, { requests: 8, server_errors: 2, p95_seconds: 0.25 })
+      assert.include(queries[2], "['logs']")
+
       const row = result.rows[0]
       const tree = traceTree({
         ...result,
@@ -141,3 +166,40 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
       assert.include(tree, "SQL ×3 total 1.25ms")
     }).pipe(Effect.provide(receiver))
   }))
+
+it.effect("serves correlated local logs and traces even with stale remote settings", () =>
+  Effect.gen(function*() {
+    yield* TestClock.setTime(Date.UTC(2026, 11, 12))
+
+    const marker = randomUUID()
+    yield* Effect.gen(function*() {
+      yield* Effect.annotateCurrentSpan({ app: "tide" })
+      yield* Effect.logWarning(marker).pipe(Effect.annotateLogs({ app: "tide", operation: "Accounts.list" }))
+    }).pipe(Effect.withSpan("Accounts.list"))
+
+    yield* observeHttp("tide", "/tide/ingest", 503, 50)
+
+    const overview = yield* snapshot("overview", ["tide"])
+
+    assert.strictEqual(overview.values.requests, 1)
+    assert.strictEqual(overview.values.server_errors, 1)
+    assert.closeTo(overview.values.p95_seconds, 0.04875, 0.00001)
+
+    const logs = yield* read({ kind: "logs", app: "tide", level: "warning" })
+    const traces = yield* read({ kind: "search", mode: "all", app: "tide" })
+    assert.strictEqual(logs.source, "local")
+    assert.lengthOf(logs.rows, 1)
+    assert.notInclude(JSON.stringify(logs), marker)
+    assert.strictEqual(logs.rows[0].trace, traces.rows[0].trace)
+    const detail = yield* read({ kind: "trace", id: logs.rows[0].trace ?? "" })
+    assert.strictEqual(detail.rows[0].operation, "Accounts.list")
+    assert.isEmpty((yield* read({ kind: "logs", level: "error" })).rows)
+    assert.isEmpty((yield* read({ kind: "search", mode: "failures" })).rows)
+  }).pipe(
+    Effect.provide(telemetry({ revision: "test", role: "server" })),
+    Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+      ENVOYOS_TELEMETRY_PROVIDER: "local",
+      ENVOYOS_TELEMETRY_ENDPOINT: "invalid",
+      ENVOYOS_AXIOM_READ_TOKEN: randomUUID()
+    })))
+  ))

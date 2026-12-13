@@ -18,6 +18,8 @@ import { performance } from "node:perf_hooks"
 export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.panel.Type, apps: ReadonlyArray<string>) {
   const rows = yield* Metric.snapshot
   const values: Record<string, number> = {}
+  const latency = new Map<number, number>()
+  let samples = 0
 
   const add = (key: string, value: number) => {
     values[key] = (values[key] ?? 0) + value
@@ -34,6 +36,11 @@ export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.pane
 
       if (panel === "overview" && row.id === "envoyos_http_duration_seconds") {
         add("total_seconds", row.state.sum)
+        samples += row.state.count
+
+        for (const [upper, count] of row.state.buckets) {
+          if (Number.isFinite(upper)) latency.set(upper, (latency.get(upper) ?? 0) + count)
+        }
       }
 
       continue
@@ -74,6 +81,25 @@ export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.pane
     if (panel === "telemetry" && row.id === "envoyos_telemetry_dropped_total") add("dropped", count)
     if (panel === "browser" && row.id === "envoyos_browser_events_total") add("events", count)
     if (panel === "errors" && row.id === "envoyos_error_reports_total") add("reports", count)
+  }
+
+  if (samples > 0) {
+    const target = 0.95 * samples
+    let previous = 0
+    let lower = 0
+
+    // Interpolate the same cumulative histogram used by the Prometheus panel.
+    for (const [upper, count] of latency) {
+      if (count >= target) {
+        values.p95_seconds = lower + (upper - lower) * (target - previous) / (count - previous)
+        break
+      }
+
+      lower = upper
+      previous = count
+    }
+
+    values.p95_seconds ??= lower
   }
 
   if (panel === "cache" && values.requests > 0) values.hit_percent = 100 * values.hits / values.requests

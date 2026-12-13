@@ -4,7 +4,15 @@ On a shared VPS with about 4 GB free, use [Dokploy](dokploy.md) with local struc
 
 ## Choose an export destination
 
-Leave `ENVOYOS_TELEMETRY_ENDPOINT` unset to keep collection local to the process. Choose one Compose overlay per installation. Both set the server's OTLP HTTP base address to `http://collector:4318`. They receive application logs once. Do not also forward the same container stdout to that destination.
+Set `ENVOYOS_TELEMETRY_PROVIDER` on the server. Choose one of these values.
+
+- `local` keeps the latest 2,048 sanitized log entries and 2,048 sampled spans in memory per process. Restarts clear them. Counters and latency cover the process lifetime. This mode ignores remote endpoints and tokens.
+- `grafana` reads `ENVOYOS_PROMETHEUS_URL`, `ENVOYOS_LOKI_URL` and `ENVOYOS_TEMPO_URL` from the private network.
+- `axiom` reads logs, traces and request summaries with `ENVOYOS_AXIOM_READ_TOKEN`. Give it read access to the logs and traces datasets only. The overview, application and authentication summaries aggregate HTTP logs over the selected window. Other instruments use process counters. Without a read token, the server can export to Axiom and show process counters. Hosted log and trace queries require the token.
+
+Installation panels still read the database. Console shows the source and freshness of each result. Leaving the selector unset preserves endpoint and token discovery for existing deployments.
+
+Both remote modes require `ENVOYOS_TELEMETRY_ENDPOINT`. Choose one matching Compose overlay per installation. Both set the server's OTLP HTTP base address to `http://collector:4318`. They receive application logs once. Do not also forward the same container stdout to that destination.
 
 ### Axiom
 
@@ -45,6 +53,16 @@ CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 Put the same password in `/run/envoyos/monitor_password` and grant read access to the exporter user. Use `ENVOYOS_MONITOR_PASSWORD_FILE` to change the path. Confirm `pg_up` is 1 and check collector success for statement statistics. WAL archive age appears after the first successful archive. Backup age comes from the recovery service.
 
 For production Valkey, include the cache overlay and append `-f infrastructure/compose.telemetry.cache.yaml`. Supply a private JSON object in `/run/envoyos/redis_exporter` mapping `redis://valkey:6379` to the password. Grant UID 59000 read access. Override the path with `ENVOYOS_REDIS_EXPORTER_FILE`. Confirm `redis_up` is 1.
+
+## Choose error reporting
+
+Set `ENVOYOS_ERROR_PROVIDER` independently of the collector. The server rate limits reports and omits exception messages and request bodies.
+
+- `internal` counts reports and records sanitized error classes in local history when local collection is active. It ignores any Sentry DSN.
+- `sentry` requires `ENVOYOS_ERROR_DSN`.
+- `axiom` requires `ENVOYOS_AXIOM_DOMAIN`, a separate events dataset in `ENVOYOS_AXIOM_ERRORS` and an ingest-only token in `ENVOYOS_AXIOM_ERROR_TOKEN`. The server checks the [ingest receipt](https://axiom.co/docs/restapi/endpoints/ingestToDataset) for rejected events.
+
+Without a selector, the server uses Sentry when a DSN is set and disables error delivery otherwise.
 
 ## Review service objectives
 

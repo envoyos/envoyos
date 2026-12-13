@@ -2,6 +2,8 @@ services:
   server:
     networks: [telemetry]
     environment:
+      ENVOYOS_TELEMETRY_PROVIDER: axiom
+      ENVOYOS_AXIOM_READ_TOKEN:
       ENVOYOS_TELEMETRY_ENDPOINT: http://collector:4318
       ENVOYOS_AXIOM_DOMAIN: ${ENVOYOS_AXIOM_DOMAIN:?provide the Axiom edge domain}
       ENVOYOS_AXIOM_LOGS: ${ENVOYOS_AXIOM_LOGS:?provide the logs dataset}

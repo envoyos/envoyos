@@ -169,6 +169,7 @@ export interface Waterfall {
   readonly sample: number
   readonly slowMs: number
   readonly emit: (span: object) => void
+  readonly retain?: (entry: Record<string, unknown>, failed: boolean) => void
   readonly observe?: (operation: string, elapsed: number, outcome: string) => void
 }
 
@@ -251,15 +252,27 @@ export const waterfall = (policy: Waterfall) => {
           ? /^\s*(select|update|delete|insert|with|call)\b/i.exec(String(span.attributes.get("db.query.text")))?.[1]
           : undefined
 
+        const operation = sql
+          ? "PostgreSQL " + (statement?.toUpperCase() ?? "query")
+          : name === "http.request" && safe.operation
+          ? safe.method + " " + safe.operation
+          : name
+        const parentSpanId = ancestor?.spanId ?? (parent?._tag === "ExternalSpan" ? parent.spanId : undefined)
+
+        policy.retain?.({
+          ...safe,
+          at: Number(options.startTime) / 1e6,
+          durationMs: elapsed,
+          operation,
+          trace: span.traceId,
+          span: span.spanId,
+          parent: parentSpanId
+        }, failed)
         policy.emit({
           traceId: span.traceId,
           spanId: span.spanId,
-          parentSpanId: ancestor?.spanId ?? (parent?._tag === "ExternalSpan" ? parent.spanId : undefined),
-          name: sql
-            ? "PostgreSQL " + (statement?.toUpperCase() ?? "query")
-            : name === "http.request" && safe.operation
-            ? safe.method + " " + safe.operation
-            : name,
+          parentSpanId,
+          name: operation,
           kind: sql ? 3 : kinds[span.kind],
           startTimeUnixNano: String(options.startTime),
           endTimeUnixNano: String(time),

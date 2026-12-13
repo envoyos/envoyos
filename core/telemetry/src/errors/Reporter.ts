@@ -4,7 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { deployment } from "@envoyos/integrations/Authority"
 import { errorType } from "@envoyos/protocol/BrowserTelemetry"
 import {
   Cause,
@@ -22,8 +21,9 @@ import {
   Stream
 } from "effect"
 
-import { destination, type Fault, send } from "./Envelope.ts"
+import type { Fault } from "./Envelope.ts"
 import { resolveFrame, serverFrame } from "./Location.ts"
+import { transport } from "./Transport.ts"
 
 const reports = Metric.counter("envoyos_error_reports_total", { incremental: true })
 
@@ -31,12 +31,10 @@ const record = (status: "reported" | "rejected" | "dropped" | "disabled" | "unma
   Metric.update(Metric.withAttributes(reports, { status }), 1)
 
 const make = Effect.fnUntraced(function*(revision: string) {
-  const dsn = yield* Config.option(Config.Redacted("ENVOYOS_ERROR_DSN"))
+  const deliver = yield* transport(revision)
 
-  if (Option.isNone(dsn)) return { capture: (_fault: Fault) => record("disabled") }
+  if (!deliver) return { capture: (_fault: Fault) => record("disabled") }
 
-  const target = yield* destination(dsn.value)
-  const environment = yield* deployment
   const maps = yield* Config.String("ENVOYOS_ERROR_MAPS").pipe(Config.withDefault("dist/telemetry-maps"))
   const queue = yield* Queue.dropping<{ fault: Fault; now: number }, Cause.Done>(32)
 
@@ -52,7 +50,7 @@ const make = Effect.fnUntraced(function*(revision: string) {
         if (!frame) yield* record("unmapped")
       }
 
-      const accepted = yield* send(target, revision, environment, { ...fault, frame }, now)
+      const accepted = yield* deliver({ ...fault, frame }, now)
 
       yield* record(accepted ? "reported" : "rejected")
     })),
@@ -92,7 +90,7 @@ const make = Effect.fnUntraced(function*(revision: string) {
 })
 
 /**
- * One process-wide queue. Only an explicit DSN enables outbound reporting.
+ * Use the same bounded queue and source mapping policy for every reporter.
  *
  * @stability unstable
  * @category services

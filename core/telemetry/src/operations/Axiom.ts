@@ -18,9 +18,23 @@ const table = Schema.Struct({
   }))
 })
 
-const dataset = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,128}$/))
+/**
+ * Restrict names to valid dataset identifiers before URL or APL interpolation.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const dataset = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,128}$/))
 
-const domain = Schema.Literals(["us-east-1.aws.edge.axiom.co", "eu-central-1.aws.edge.axiom.co"])
+/**
+ * Only Axiom edge deployments can receive the selected token.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const domain = Schema.Literals(["us-east-1.aws.edge.axiom.co", "eu-central-1.aws.edge.axiom.co"])
 
 const projection = (selection: Selection) => {
   if (selection.kind === "logs") {
@@ -30,7 +44,14 @@ const projection = (selection: Selection) => {
       "extend app=column_ifexists(\"attributes.app\", column_ifexists(\"app\", \"\"))",
       ...(selection.app ? ["where app == \"" + selection.app + "\""] : []),
       ...(selection.level ? ["where column_ifexists(\"severity_number\", 0) >= " + severity] : []),
-      "project _time, app, trace=trace_id, span=span_id, operation=column_ifexists(\"attributes.operation\", column_ifexists(\"operation\", \"\")), outcome=column_ifexists(\"severity_text\", \"\")",
+      [
+        "project _time, app",
+        "trace=column_ifexists(\"trace_id\", \"\")",
+        "span=column_ifexists(\"span_id\", \"\")",
+        "durationMs=column_ifexists(\"attributes.durationMs\", column_ifexists(\"durationMs\", -1))",
+        "operation=column_ifexists(\"attributes.operation\", column_ifexists(\"operation\", \"\"))",
+        "outcome=column_ifexists(\"severity_text\", \"\")"
+      ].join(", "),
       "order by _time desc",
       "take 100"
     ]
@@ -59,22 +80,16 @@ const projection = (selection: Selection) => {
   ]
 }
 
-/**
- * Return no arbitrary fields from tabular APL results.
- *
- * @stability unstable
- * @category queries
- * @since 0.0.1
- */
-export const read = Effect.fnUntraced(function*(
-  selection: Selection,
+const query = Effect.fnUntraced(function*(
+  kind: "logs" | "traces",
+  stages: ReadonlyArray<string>,
   from: number,
   to: number,
   token: Redacted.Redacted<string>
 ) {
   const host = yield* Config.schema(domain, "ENVOYOS_AXIOM_DOMAIN")
-  const name = yield* Config.schema(dataset, selection.kind === "logs" ? "ENVOYOS_AXIOM_LOGS" : "ENVOYOS_AXIOM_TRACES")
-  const apl = ["['" + name + "']", ...projection(selection)].join(" | ")
+  const name = yield* Config.schema(dataset, kind === "logs" ? "ENVOYOS_AXIOM_LOGS" : "ENVOYOS_AXIOM_TRACES")
+  const apl = ["['" + name + "']", ...stages].join(" | ")
   const request = HttpClientRequest.post("https://" + host + "/v1/query/_apl?format=tabular").pipe(
     HttpClientRequest.bearerToken(token),
     HttpClientRequest.bodyJsonUnsafe({
@@ -94,6 +109,72 @@ export const read = Effect.fnUntraced(function*(
     )
     const date = typeof row._time === "string" ? Option.getOrUndefined(DateTime.make(row._time)) : undefined
 
-    return record({ ...row, at: date ? DateTime.toEpochMillis(date) : 0 })
+    return { row, at: date ? DateTime.toEpochMillis(date) : 0 }
   })
+})
+
+/**
+ * Return no arbitrary fields from tabular APL results.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const read = Effect.fnUntraced(function*(
+  selection: Selection,
+  from: number,
+  to: number,
+  token: Redacted.Redacted<string>
+) {
+  const rows = yield* query(selection.kind === "logs" ? "logs" : "traces", projection(selection), from, to, token)
+
+  return rows.map(({ row, at }) => record({ ...row, at }))
+})
+
+/**
+ * Aggregate the unsampled HTTP log stream. Trace sampling must never change request totals.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const requests = Effect.fnUntraced(function*(
+  panel: string,
+  apps: ReadonlyArray<string>,
+  from: number,
+  to: number
+) {
+  const token = yield* Config.Redacted("ENVOYOS_AXIOM_READ_TOKEN")
+  const byApp = panel === "applications"
+  const stages = [
+    ...["app", "operation", "method", "status", "durationMs"].map((key) =>
+      `extend ${key}=column_ifexists("attributes.${key}",column_ifexists("${key}",${
+        ["status", "durationMs"].includes(key) ? "-1" : "\"\""
+      }))`
+    ),
+    "where method != \"\" and status >= 100 and durationMs >= 0",
+    ...(panel === "authentication" ? ["where operation startswith \"/identity/\""] : []),
+    "summarize requests=count(), errors=countif(status >= 500), p95=percentile(durationMs,95), latest=max(_time)" +
+    (byApp ? " by app" : ""),
+    "project _time=latest, requests, errors, p95" + (byApp ? ", app" : ""),
+    "take 500"
+  ]
+  const rows = yield* query("logs", stages, from, to, token)
+  const values: Record<string, number> = {}
+  let collectedAt = 0
+
+  for (const { row, at } of rows) {
+    if (at < from || at > to || typeof row.requests !== "number" || typeof row.errors !== "number") continue
+    if (byApp && (typeof row.app !== "string" || row.app !== "system" && !apps.includes(row.app))) continue
+
+    const prefix = byApp ? row.app + "." : ""
+    values[prefix + "requests"] = row.requests
+    values[prefix + (byApp ? "errors" : "server_errors")] = row.errors
+    if (panel === "overview" && typeof row.p95 === "number") values.p95_seconds = row.p95 / 1000
+    collectedAt = Math.max(at, collectedAt)
+  }
+
+  if (!collectedAt) return yield* reject("Unavailable")
+
+  return { values, collectedAt }
 })

@@ -57,7 +57,7 @@ export const panel = Schema.Literals([
  */
 export const summary = Schema.Struct({
   panel,
-  scope: Schema.Literals(["installation", "prometheus", "process"]),
+  scope: Schema.Literals(["installation", "prometheus", "process", "axiom"]),
   from: time,
   to: time,
   freshness: Schema.Literals(["current", "stale", "unavailable"]),
@@ -92,7 +92,7 @@ export const application = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-
  * @since 0.0.1
  */
 export const records = Schema.Struct({
-  source: Schema.Literals(["loki", "tempo", "axiom"]),
+  source: Schema.Literals(["loki", "tempo", "axiom", "local"]),
   from: time,
   to: time,
   rows: Schema.Array(Schema.Struct({

@@ -1,5 +1,5 @@
 /**
- * Bounded Loki, Tempo and Axiom diagnostics for an authenticated operator.
+ * Bounded local, Loki, Tempo and Axiom diagnostics for an authenticated operator.
  *
  * @stability unstable
  * @since 0.0.1
@@ -8,7 +8,9 @@ import { reject } from "@envoyos/integrations/Authority"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
 import { Config, Effect, Option, Schema } from "effect"
 
+import { provider } from "../Provider.ts"
 import * as Axiom from "./Axiom.ts"
+import { LocalHistory } from "./Local.ts"
 import { get, interval } from "./Query.ts"
 import { record, type Selection } from "./Records.ts"
 
@@ -92,7 +94,7 @@ const trace = Effect.fnUntraced(function*(id: string, from: number, to: number) 
   }).filter((row) => row.trace === id).sort((left, right) => left.at - right.at)
 })
 
-const local = Effect.fnUntraced(function*(selection: Selection, from: number, to: number) {
+const grafana = Effect.fnUntraced(function*(selection: Selection, from: number, to: number) {
   if (selection.kind === "trace") return yield* trace(selection.id, from, to)
 
   if (selection.kind === "search") {
@@ -171,14 +173,36 @@ export const read = Effect.fn("Telemetry.diagnostics")(function*(
   if (selection.kind === "trace" && !Schema.is(Telemetry.traceId)(selection.id)) return yield* reject("Invalid")
 
   const { from, to } = yield* interval(period)
-  const token = yield* Config.option(Config.Redacted("ENVOYOS_AXIOM_READ_TOKEN"))
-  const source = Option.isSome(token) ? "axiom" : selection.kind === "logs" ? "loki" : "tempo"
+  const mode = yield* provider
+  const service = selection.kind === "logs" ? "loki" : "tempo"
+  const token = mode === "axiom" || mode === "legacy"
+    ? yield* Config.option(Config.Redacted("ENVOYOS_AXIOM_READ_TOKEN"))
+    : Option.none()
+
+  if (mode === "axiom" && Option.isNone(token)) return yield* reject("Unavailable")
+
+  const useLocal = mode === "local" || mode === "legacy" && Option.isNone(token) &&
+      Option.isNone(yield* Config.option(Config.String(service === "loki" ? "ENVOYOS_LOKI_URL" : "ENVOYOS_TEMPO_URL")))
+
+  if (useLocal) {
+    const history = yield* Effect.serviceOption(LocalHistory)
+
+    if (Option.isNone(history)) return yield* reject("Unavailable")
+
+    return {
+      source: "local",
+      from,
+      to,
+      rows: history.value.read(selection, from, to)
+    } satisfies typeof Telemetry.records.Type
+  }
+
   const rows = Option.isSome(token)
     ? yield* Axiom.read(selection, from, to, token.value)
-    : yield* local(selection, from, to)
+    : yield* grafana(selection, from, to)
 
   return {
-    source,
+    source: Option.isSome(token) ? "axiom" : service,
     from,
     to,
     rows: rows.filter((row) => row.at >= from && row.at <= to)

@@ -8,6 +8,8 @@ import { reject } from "@envoyos/integrations/Authority"
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
 import { Config, Effect, Option, Schema } from "effect"
 
+import { provider } from "../Provider.ts"
+import * as Axiom from "./Axiom.ts"
 import { panels } from "./Gauges.ts"
 import { snapshot } from "./Process.ts"
 import { get, interval } from "./Query.ts"
@@ -129,14 +131,20 @@ export const read = Effect.fn("Telemetry.summary")(function*(
   const { from, to } = yield* interval(period)
   const dashboard = "envoyos-" + (dashboards[panel] ?? panel)
   const source = Object.hasOwn(panels, panel) ? panels[panel as keyof typeof panels] : undefined
-  const remote = yield* Config.option(Config.String("ENVOYOS_PROMETHEUS_URL"))
-  const scope = source ? "installation" : Option.isSome(remote) ? "prometheus" : "process"
+  const mode = yield* provider
+  const prometheus = mode === "grafana" || mode === "legacy" &&
+      Option.isSome(yield* Config.option(Config.String("ENVOYOS_PROMETHEUS_URL")))
+  const hosted = mode === "axiom" && ["overview", "applications", "authentication"].includes(panel) &&
+    Option.isSome(yield* Config.option(Config.Redacted("ENVOYOS_AXIOM_READ_TOKEN")))
+  const scope = source ? "installation" : hosted ? "axiom" : prometheus ? "prometheus" : "process"
   const query = Effect.gen(function*() {
     if (source) {
       const values = yield* source(apps, to, from)
 
       return { values, collectedAt: to, from }
     }
+
+    if (scope === "axiom") return { ...yield* Axiom.requests(panel, apps, from, to), from }
 
     if (scope === "process") {
       const local = yield* snapshot(panel, apps)

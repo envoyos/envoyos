@@ -13,6 +13,7 @@ services:
   server:
     networks: [telemetry]
     environment:
+      ENVOYOS_TELEMETRY_PROVIDER: grafana
       ENVOYOS_TELEMETRY_ENDPOINT: http://collector:4318
       ENVOYOS_PROMETHEUS_URL: http://prometheus:9090
       ENVOYOS_LOKI_URL: http://loki:3100

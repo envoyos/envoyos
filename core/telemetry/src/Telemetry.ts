@@ -9,6 +9,8 @@ import { FetchHttpClient } from "effect/http"
 
 import { attributes, failureCode, fields } from "./Attributes.ts"
 import { delivery } from "./export/Delivery.ts"
+import { createHistory, LocalHistory } from "./operations/Local.ts"
+import { provider } from "./Provider.ts"
 import { waterfall } from "./tracing/Waterfall.ts"
 
 const enabledUrl = Schema.String.check(Schema.isPattern(/^https?:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/))
@@ -81,7 +83,12 @@ export const observeHttp = (app: string, operation: string, status: number, ms: 
  */
 export const telemetry = (config: { revision: string; role: string }) =>
   Layer.unwrap(Effect.gen(function*() {
-    const endpoint = yield* Config.schema(enabledUrl, "ENVOYOS_TELEMETRY_ENDPOINT").pipe(Config.withDefault(""))
+    const mode = yield* provider
+    const collector = Config.schema(enabledUrl, "ENVOYOS_TELEMETRY_ENDPOINT")
+    const endpoint = mode === "local" ? "" : mode === "legacy"
+      ? yield* collector.pipe(Config.withDefault(""))
+      : yield* collector
+    const history = endpoint ? undefined : createHistory()
     const sample = yield* Config.schema(
       Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
       "ENVOYOS_TRACE_SAMPLE"
@@ -104,6 +111,7 @@ export const telemetry = (config: { revision: string; role: string }) =>
     const tracer = waterfall({
       sample,
       slowMs,
+      ...(history ? { retain: history.span } : {}),
       emit: (span) => destination?.span(span),
       observe(operation, elapsed, outcome) {
         Metric.withAttributes(operations, { operation, outcome }).updateUnsafe(1, context)
@@ -131,6 +139,14 @@ export const telemetry = (config: { revision: string; role: string }) =>
         spanId
       }
 
+      history?.log({
+        ...metadata,
+        operation: metadata.operation ?? text,
+        at: date.getTime(),
+        outcome: logLevel,
+        trace: traceId,
+        span: spanId
+      }, severity[logLevel])
       destination?.log({
         timeUnixNano: String(BigInt(date.getTime()) * BigInt(1000000)),
         severityText: logLevel,
@@ -144,5 +160,7 @@ export const telemetry = (config: { revision: string; role: string }) =>
       return JSON.stringify(entry)
     }).pipe(Logger.withConsoleLog)
 
-    return Layer.merge(Layer.succeed(Tracer.Tracer, tracer), Logger.layer([logger]))
+    const signals = Layer.merge(Layer.succeed(Tracer.Tracer, tracer), Logger.layer([logger]))
+
+    return history ? Layer.merge(signals, Layer.succeed(LocalHistory, history)) : signals
   })).pipe(Layer.provide(FetchHttpClient.layer))

@@ -2,7 +2,7 @@ import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { ErrorReporter, reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { Cause, ConfigProvider, Effect, FileSystem, Layer } from "effect"
-import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
+import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
@@ -84,4 +84,54 @@ it.effect("sends grouped defects and private mapped coordinates without credenti
     assert.deepStrictEqual(events[2].exception.values[0].stacktrace.frames, [
       { filename: "Source.ts", lineno: 1, colno: 1, in_app: true }
     ])
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("sends only sanitized fault fields to the Axiom error dataset and honors internal mode", () =>
+  Effect.gen(function*() {
+    const marker = randomUUID()
+    const events: Array<string> = []
+    const receiver = HttpRouter.serve(
+      HttpRouter.add(
+        "POST",
+        "/v1/ingest/errors",
+        Effect.fnUntraced(function*(request) {
+          if (request.headers.authorization !== "Bearer " + marker) return HttpServerResponse.empty({ status: 401 })
+
+          events.push(yield* request.text)
+
+          return HttpServerResponse.jsonUnsafe({ ingested: 1, failed: 0 })
+        })
+      ),
+      { disableLogger: true, disableListenLog: true }
+    ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
+
+    yield* Effect.gen(function*() {
+      const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
+      const receive: typeof fetch = (input, init) => {
+        assert.strictEqual(String(input), "https://eu-central-1.aws.edge.axiom.co/v1/ingest/errors")
+        assert.strictEqual(init?.redirect, "manual")
+
+        return fetch(origin + "/v1/ingest/errors", init)
+      }
+      const report = (mode: string) =>
+        reportCause(Cause.die(new TypeError(marker)), "alpha").pipe(
+          Effect.provide(ErrorReporter.layer("release")),
+          Effect.provideService(FetchHttpClient.Fetch, receive),
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+            ENVOYOS_ERROR_PROVIDER: mode,
+            ENVOYOS_ERROR_DSN: "invalid",
+            ENVOYOS_AXIOM_DOMAIN: "eu-central-1.aws.edge.axiom.co",
+            ENVOYOS_AXIOM_ERRORS: "errors",
+            ENVOYOS_AXIOM_ERROR_TOKEN: marker
+          })))
+        )
+
+      yield* report("internal")
+      assert.isEmpty(events)
+      yield* report("axiom")
+      assert.lengthOf(events, 1)
+      assert.notInclude(events[0], marker)
+      assert.strictEqual(JSON.parse(events[0])[0].type, "TypeError")
+      assert.isTrue(yield* Effect.isFailure(report("unknown")))
+    }).pipe(Effect.provide(receiver))
   }).pipe(Effect.provide(NodeServices.layer)))

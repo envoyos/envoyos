@@ -71,6 +71,7 @@ const artwork: Record<Page, IllustrationName> = {
   devices: "Access",
   credentials: "Secrets",
   audit: "Audit",
+  updates: "Deployments",
   services: "Compute",
   settings: "Setup"
 }

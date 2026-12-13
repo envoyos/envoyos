@@ -1,4 +1,5 @@
-import { Effect } from "effect"
+import { installation, releaseAction } from "@envoyos/protocol/Installation"
+import { Effect, Schema } from "effect"
 import { samePolicy } from "../features/intelligence/model/spend.ts"
 import type { Change } from "../lib/actions.ts"
 import type { Entry } from "../lib/records.ts"
@@ -12,6 +13,36 @@ import type { createWorld } from "./world/console.ts"
  */
 export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof createWorld>) {
   return (action: Change["action"]) => ({ row, value }: Pick<Change, "row" | "value">) => Effect.sync(() => {
+    if (action === "installationChange") {
+      const status = Schema.decodeUnknownSync(installation)(fixtures.updates[0])
+      const change = Schema.decodeUnknownSync(releaseAction)(row)
+
+      if (change.action === "apply") {
+        fixtures.updates = [{
+          ...status,
+          available: null,
+          version: change.version,
+          migrations: 0,
+          notes: "",
+          result: "Update installed.",
+          apps: [...status.apps, {
+            id: "notes",
+            name: "Notes",
+            description: "Write and share Markdown notes.",
+            enabled: false
+          }]
+        }]
+      } else if (change.action === "check") {
+        fixtures.updates = [{ ...status, checkedAt: Date.now(), result: "Checked for updates." }]
+      } else {
+        fixtures.updates = [{
+          ...status,
+          result: "App catalog updated.",
+          apps: status.apps.map((app) => app.id === change.app ? { ...app, enabled: !app.enabled } : app)
+        }]
+      }
+      return
+    }
     if (action === "setCapability") {
       const item = workloads.find((entry) => entry.app === row.app)
       if (item) {

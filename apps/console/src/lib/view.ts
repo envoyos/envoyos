@@ -34,6 +34,7 @@ export const collectionOnly = new Set<Page>([
   "notifications",
   "settings",
   "services",
+  "updates",
   "providers",
   "ai-access",
   "models",

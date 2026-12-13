@@ -183,7 +183,9 @@ export function Navigation(
             )}
             <footer className="mx-3 flex items-center justify-between border-t border-hairline px-1 pt-2">
               <ThemeSwitch className="w-28" />
-              <span className="text-[11px] text-fg-muted">0.0.1</span>
+              {!settings && (
+                <a href={href("updates")} onClick={close} className="text-xs text-fg-muted hover:text-ink">Updates</a>
+              )}
               <IconButton aria-label="Customize sidebar" onClick={() => setCustomizing(true)}>
                 <SlidersHorizontalIcon size={16} />
               </IconButton>

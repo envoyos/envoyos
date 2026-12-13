@@ -75,7 +75,8 @@ export const groups = [
   ["Settings", [
     ["notifications", "Notifications", Icons.BellIcon],
     ["settings", "Delivery rules", Icons.SettingsIcon],
-    ["services", "Infrastructure", Icons.HardDriveIcon]
+    ["services", "Infrastructure", Icons.HardDriveIcon],
+    ["updates", "Updates", Icons.DownloadIcon]
   ]]
 ] as const
 

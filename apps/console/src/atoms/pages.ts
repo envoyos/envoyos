@@ -12,6 +12,7 @@ import { homeQueries } from "../features/home/atoms/overview.ts"
 import { intelligenceQueries } from "../features/intelligence/atoms/intelligence.ts"
 import { telemetryQueries } from "../features/observability/atoms/telemetry.ts"
 import { platformQueries } from "../features/platform/atoms/platform.ts"
+import { updates } from "../features/settings/atoms/installation.ts"
 import { settingsQueries } from "../features/settings/atoms/settings.ts"
 import type { Page } from "../features/shell/model/pages.ts"
 import type { Projection } from "./context.ts"
@@ -29,6 +30,7 @@ export const queries: Record<Page, Projection> = {
   ...inventoryQueries,
   ...accessQueries,
   ...inboxQueries,
+  updates,
   ...settingsQueries,
   ...homeQueries,
   ...platformQueries,

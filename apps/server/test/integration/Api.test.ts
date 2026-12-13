@@ -1,8 +1,10 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
-import { Effect, Tracer } from "effect"
+import { ConfigProvider, Effect, FileSystem, Tracer } from "effect"
 import { HttpBody } from "effect/http"
 
+import { installationStatus, requestInstallationChange } from "../../src/modules/workspace/Installation.ts"
 import { domain } from "../fixtures/Applications.ts"
 import { http } from "../setup/Http.ts"
 
@@ -50,6 +52,13 @@ it.effect("denies owner discovery even if a caller presents an arbitrary credent
 
   assert.strictEqual(result.status, 401)
   assert.deepStrictEqual(yield* result.json, { _tag: "Unauthorized" })
+
+  assert.strictEqual((yield* client.get("/system/installation", { headers })).status, 401)
+  const command = yield* client.post("/system/installation", {
+    headers,
+    body: HttpBody.jsonUnsafe({ action: "check" })
+  })
+  assert.strictEqual(command.status, 401)
 }))
 
 it.effect("accepts bounded messages without reflecting invalid payloads in errors", () => Effect.gen(function*() {
@@ -81,3 +90,42 @@ it.effect("exports typed failures without nested secrets or request payloads", (
   assert.include(exported, "Denied")
   assert.notInclude(exported, secret)
 }))
+
+it.effect("queues one reviewed release and refuses stale or competing installation requests", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const directory = yield* fs.makeTempDirectoryScoped()
+    const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_CONTROL_DIR: directory }))
+    const request = (version: string) =>
+      requestInstallationChange({ action: "apply", version }).pipe(Effect.provide(environment))
+    const status = installationStatus.pipe(Effect.provide(environment))
+
+    assert.isNull(yield* status)
+
+    yield* fs.writeFileString(
+      directory + "/status.json",
+      JSON.stringify({
+        version: "0.1.0",
+        available: "0.2.0",
+        channel: "stable",
+        mode: "notify",
+        checkedAt: 1000,
+        apps: [],
+        result: null
+      })
+    )
+
+    assert.strictEqual((yield* Effect.flip(request("0.1.1")))._tag, "InstallationConflict")
+    assert.isFalse((yield* status)?.pending)
+
+    const simultaneous = yield* Effect.all([Effect.exit(request("0.2.0")), Effect.exit(request("0.2.0"))], {
+      concurrency: "unbounded"
+    })
+
+    assert.strictEqual(simultaneous.filter((exit) => exit._tag === "Success").length, 1)
+    assert.isTrue((yield* status)?.pending)
+    assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(directory + "/request.json")), {
+      action: "apply",
+      version: "0.2.0"
+    })
+  }).pipe(Effect.provide(NodeServices.layer)))

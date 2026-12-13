@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installation, releaseAction } from "@envoyos/protocol/Installation"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { conflict, invalid, unauthorized, unavailable } from "./Contract.ts"
@@ -113,6 +114,12 @@ const model = Schema.Literals(["fixture-v1", "fixture-v2"])
  * @since 0.0.1
  */
 export const maintenance = HttpApiGroup.make("workspaceMaintenance").add(
+  HttpApiEndpoint.get("installation", "/system/installation", { error, success: Schema.NullOr(installation) }),
+  HttpApiEndpoint.post("requestChange", "/system/installation", {
+    error,
+    payload: releaseAction,
+    success: installation
+  }),
   HttpApiEndpoint.get("infrastructure", "/system/infrastructure/providers", {
     error,
     success: Schema.Array(

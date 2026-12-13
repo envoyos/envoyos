@@ -51,6 +51,7 @@ import { Route as AppSessionsRouteImport } from "./routes/_app/sessions"
 import { Route as AppSettingsRouteImport } from "./routes/_app/settings"
 import { Route as AppSharesRouteImport } from "./routes/_app/shares"
 import { Route as AppStorageRouteImport } from "./routes/_app/storage"
+import { Route as AppUpdatesRouteImport } from "./routes/_app/updates"
 import { Route as AppUploadsRouteImport } from "./routes/_app/uploads"
 import { Route as AppUsageRouteImport } from "./routes/_app/usage"
 import { Route as AppWebhooksRouteImport } from "./routes/_app/webhooks"
@@ -282,6 +283,11 @@ const AppStorageRoute = AppStorageRouteImport.update({
   path: "/storage",
   getParentRoute: () => AppRoute,
 } as any)
+const AppUpdatesRoute = AppUpdatesRouteImport.update({
+  id: "/updates",
+  path: "/updates",
+  getParentRoute: () => AppRoute,
+} as any)
 const AppUploadsRoute = AppUploadsRouteImport.update({
   id: "/uploads",
   path: "/uploads",
@@ -431,6 +437,7 @@ export interface FileRoutesByFullPath {
   "/settings": typeof AppSettingsRoute
   "/shares": typeof AppSharesRoute
   "/storage": typeof AppStorageRouteWithChildren
+  "/updates": typeof AppUpdatesRoute
   "/uploads": typeof AppUploadsRoute
   "/usage": typeof AppUsageRoute
   "/webhooks": typeof AppWebhooksRouteWithChildren
@@ -494,6 +501,7 @@ export interface FileRoutesByTo {
   "/settings": typeof AppSettingsRoute
   "/shares": typeof AppSharesRoute
   "/storage": typeof AppStorageRouteWithChildren
+  "/updates": typeof AppUpdatesRoute
   "/uploads": typeof AppUploadsRoute
   "/usage": typeof AppUsageRoute
   "/webhooks": typeof AppWebhooksRouteWithChildren
@@ -560,6 +568,7 @@ export interface FileRoutesById {
   "/_app/settings": typeof AppSettingsRoute
   "/_app/shares": typeof AppSharesRoute
   "/_app/storage": typeof AppStorageRouteWithChildren
+  "/_app/updates": typeof AppUpdatesRoute
   "/_app/uploads": typeof AppUploadsRoute
   "/_app/usage": typeof AppUsageRoute
   "/_app/webhooks": typeof AppWebhooksRouteWithChildren
@@ -627,6 +636,7 @@ export interface FileRouteTypes {
     | "/settings"
     | "/shares"
     | "/storage"
+    | "/updates"
     | "/uploads"
     | "/usage"
     | "/webhooks"
@@ -690,6 +700,7 @@ export interface FileRouteTypes {
     | "/settings"
     | "/shares"
     | "/storage"
+    | "/updates"
     | "/uploads"
     | "/usage"
     | "/webhooks"
@@ -755,6 +766,7 @@ export interface FileRouteTypes {
     | "/_app/settings"
     | "/_app/shares"
     | "/_app/storage"
+    | "/_app/updates"
     | "/_app/uploads"
     | "/_app/usage"
     | "/_app/webhooks"
@@ -1077,6 +1089,13 @@ declare module "@tanstack/react-router" {
       path: "/storage"
       fullPath: "/storage"
       preLoaderRoute: typeof AppStorageRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/updates": {
+      id: "/_app/updates"
+      path: "/updates"
+      fullPath: "/updates"
+      preLoaderRoute: typeof AppUpdatesRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/uploads": {
@@ -1402,6 +1421,7 @@ interface AppRouteChildren {
   AppSettingsRoute: typeof AppSettingsRoute
   AppSharesRoute: typeof AppSharesRoute
   AppStorageRoute: typeof AppStorageRouteWithChildren
+  AppUpdatesRoute: typeof AppUpdatesRoute
   AppUploadsRoute: typeof AppUploadsRoute
   AppUsageRoute: typeof AppUsageRoute
   AppWebhooksRoute: typeof AppWebhooksRouteWithChildren
@@ -1456,6 +1476,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsRoute: AppSettingsRoute,
   AppSharesRoute: AppSharesRoute,
   AppStorageRoute: AppStorageRouteWithChildren,
+  AppUpdatesRoute: AppUpdatesRoute,
   AppUploadsRoute: AppUploadsRoute,
   AppUsageRoute: AppUsageRoute,
   AppWebhooksRoute: AppWebhooksRouteWithChildren,

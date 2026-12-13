@@ -20,13 +20,14 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { context, cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
 import { infrastructure } from "./Infrastructure.ts"
+import { InstallationConflict, installationStatus, requestInstallationChange } from "./Installation.ts"
 import { currentGrant, providers } from "./Providers.ts"
 import { publicFiles } from "./PublicFiles.ts"
 import { changeCapability, changeQuota, changeSchedule, QuotaConflict, workloads } from "./Workloads.ts"
 
 const failure = (error: unknown) => {
   const reject = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
-  if (error instanceof QuotaConflict) return reject(409, "Conflict")
+  if (error instanceof QuotaConflict || error instanceof InstallationConflict) return reject(409, "Conflict")
   if (error instanceof Unauthorized) return reject(401, "Unauthorized")
   if (error instanceof Settings.SettingsError && error.reason !== "Corrupt") {
     return error.reason === "Conflict" ? reject(409, "Conflict") : reject(400, "Invalid")
@@ -151,6 +152,8 @@ export const operations = (apps: ReadonlyArray<string>) => {
     HttpApi.make("workspace").add(maintenance),
     "workspaceMaintenance",
     (h) => h.handleAll({
+      installation: () => owner(installationStatus),
+      requestChange: ({ payload }) => owner(requestInstallationChange(payload)),
       infrastructure: () => owner(infrastructure),
       workloads: () => session(apps, "system", workloads).pipe(Effect.catch(failure)),
       capability: ({ payload }) =>

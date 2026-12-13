@@ -96,6 +96,7 @@ export const session = Effect.fnUntraced(
   ) {
     const db = yield* Database
     const request = yield* HttpServerRequest.HttpServerRequest
+    if (!request.cookies[appCookie(app)]) return yield* denied
     const device = request.cookies[deviceCookie] ?? ""
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const call = yield* context(tx, request, apps)

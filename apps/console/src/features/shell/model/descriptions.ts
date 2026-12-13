@@ -79,6 +79,7 @@ export const descriptions = {
   credentials:
     "Review credential metadata and manage access to encrypted secrets without displaying their stored values.",
   audit: "Review administrative actions, check when access changed and inspect security events recorded by workspace.",
+  updates: "Check for releases, review migrations and manage the apps available on this installation.",
   services: "Check configured providers and service availability.",
   settings:
     "Choose which sections appear in the sidebar and adjust the appearance and navigation of your private console."

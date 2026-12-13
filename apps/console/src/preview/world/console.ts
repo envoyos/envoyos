@@ -360,6 +360,22 @@ export function createWorld(scenario: string) {
     ],
     credentials: [{ service: "Google", purpose: "OAuth", version: "2" }],
     audit: [{ action: "device.approve", decision: "Allowed", at: now - 33 * minute, trace }],
+    updates: [{
+      version: "0.2.0",
+      available: "0.3.0",
+      checkedAt: now - 6 * minute,
+      channel: "stable",
+      mode: "notify",
+      migrations: 2,
+      notes: "Adds Notes to the app catalog and improves sync reliability in Tide.",
+      apps: [
+        { id: "tide", name: "Tide", description: "Plan posts and track account growth.", enabled: true },
+        { id: "drive", name: "Drive", description: "Store files and share private links.", enabled: true },
+        { id: "photos", name: "Photos", description: "Organize photos and albums.", enabled: false }
+      ],
+      pending: false,
+      result: null
+    }],
     services: [
       ["Observability", "axiom", "Connected", "Logs and traces readable"],
       ["Object storage", "r2", "Connected", "Bucket reachable"],

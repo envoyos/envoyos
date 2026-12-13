@@ -4,6 +4,7 @@ import { POST, postIdOf } from "../shared/PostDom.ts"
 
 export const X = {
   post: POST,
+  bookmark: "[data-testid='bookmark'], [data-testid='removeBookmark'], button[aria-label*='bookmark' i]",
   actions:
     "[role='group']:has([data-testid='reply'], [data-testid='retweet'], [data-testid='unretweet'], [data-testid='like'], [data-testid='unlike'])",
   reply: "button[data-testid='reply'], [role='button'][data-testid='reply']",

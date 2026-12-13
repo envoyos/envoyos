@@ -5,11 +5,13 @@ import { Button } from "@envoyos/tide-ui/button"
 import { AngleCard } from "@envoyos/tide-ui/tide/ask/angle-card"
 import { DropMark } from "@envoyos/tide-ui/tide/logo"
 import { isPrivatePage } from "@envoyos/tide-x/Pages"
-import { ArrowUpIcon, XIcon } from "lucide-react"
+import { ArrowUpIcon, CheckIcon, ChevronDownIcon, XIcon } from "lucide-react"
 import { type ChangeEvent, type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ask } from "../shared/Messages.ts"
 import type { Reply, Turn, View } from "../shared/Overlay.ts"
+import { authorOf } from "../shared/PostDom.ts"
 import { fill } from "./Composer.ts"
+import { articleOf } from "./Selectors.ts"
 
 interface PanelProps {
   readonly postId: XPostId
@@ -21,44 +23,115 @@ interface PanelProps {
 export function AskPanel({ postId, view, close, signal }: PanelProps) {
   const [id, setId] = useState(view.viewer ?? view.accounts[0]?.id)
   const account = view.accounts.find((a) => a.id === id)
-  const choose = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => setId(view.accounts.find((a) => a.id === event.target.value)?.id),
-    [view.accounts]
-  )
+  const [choosing, setChoosing] = useState(false)
+  const picker = useRef<HTMLButtonElement>(null)
+  const article = articleOf(postId)
+  const author = article && authorOf(article)
+  const excerpt = article?.querySelector("[data-testid='tweetText']")?.textContent
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation()
-        close()
+        if (choosing) {
+          setChoosing(false)
+          picker.current?.focus()
+        } else close()
       }
     }
     window.addEventListener("keydown", escape, true)
     return () => window.removeEventListener("keydown", escape, true)
-  }, [close])
+  }, [close, choosing])
   return (
     <aside
       aria-label="Ask tide"
-      className="flex h-full flex-col rounded-2xl border border-border bg-bg text-fg shadow-menu"
+      className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-bg text-fg shadow-2xl"
     >
       <header className="flex shrink-0 items-center gap-2 border-b border-border p-3">
         <DropMark size={20} />
         <h2 className="grow text-base font-semibold">Ask tide</h2>
-        <select
-          className="max-w-[44%] rounded-lg bg-field p-1.5 text-sm"
-          aria-label="Ask as"
-          value={id}
-          onChange={choose}
-        >
-          {view.accounts.map((a) => <option key={a.id} value={a.id}>As @{a.handle}</option>)}
-        </select>
+        {account && (
+          <div
+            className="relative max-w-[56%]"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setChoosing(false)
+            }}
+          >
+            <button
+              type="button"
+              ref={picker}
+              aria-label={`Ask as @${account.handle}`}
+              aria-expanded={choosing}
+              className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-field py-1 pr-2 pl-1 text-sm font-medium hover:bg-hover focus-ring"
+              onClick={() => setChoosing(!choosing)}
+            >
+              <AccountIcon account={account} />
+              <span className="truncate">@{account.handle}</span>
+              <ChevronDownIcon size={14} className="shrink-0 text-fg-muted" />
+            </button>
+            {choosing && (
+              <div
+                role="group"
+                aria-label="Choose account"
+                className="absolute top-full right-0 z-10 mt-2 max-h-56 w-52 overflow-auto rounded-xl border border-border bg-bg p-1 shadow-menu"
+              >
+                <p className="px-2 py-1.5 text-xs text-fg-muted">Ask as</p>
+                {view.accounts.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={option.id === id}
+                    className="flex w-full items-center gap-2 rounded-lg p-2 text-sm hover:bg-hover focus-ring"
+                    onClick={() => {
+                      setId(option.id)
+                      setChoosing(false)
+                      picker.current?.focus()
+                    }}
+                  >
+                    <AccountIcon account={option} />
+                    <span className="truncate">@{option.handle}</span>
+                    {option.id === id && <CheckIcon className="ml-auto" size={15} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <Button variant="ghost" size="icon-sm" onClick={close} aria-label="Close">
           <XIcon />
         </Button>
       </header>
+      {(author || excerpt) && (
+        <div className="mx-4 mt-4 shrink-0 border-l-2 border-border pl-3 text-sm">
+          {author && <p className="font-medium">@{author}</p>}
+          {excerpt && <p className="line-clamp-2 text-fg-muted [overflow-wrap:anywhere]">{excerpt}</p>}
+        </div>
+      )}
       {account
         ? <Conversation key={account.id} postId={postId} account={account} signal={signal} />
         : <p className="p-4">Add an account in tide first.</p>}
     </aside>
+  )
+}
+
+function AccountIcon({ account }: { readonly account: OverlayAccount }) {
+  const [failed, setFailed] = useState<string>()
+  const image = document.querySelector<HTMLImageElement>(
+    `[data-testid="UserAvatar-Container-${CSS.escape(account.handle)}"] img`
+  )
+  const src = image?.currentSrc || image?.src
+
+  if (src && src !== failed && src.startsWith("https://pbs.twimg.com/profile_images/")) {
+    return <img alt="" className="size-6 shrink-0 rounded-full" src={src} onError={() => setFailed(src)} />
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-6 shrink-0 place-items-center rounded-full bg-bg-3 text-xs font-semibold border-2"
+      style={{ borderColor: account.colour }}
+    >
+      {account.handle.slice(0, 1).toUpperCase()}
+    </span>
   )
 }
 
@@ -169,10 +242,24 @@ function Conversation(
           </div>
         ))}
         {busy && <output className="text-fg-muted">Answering…</output>}
-        {problem && <p role="alert" className="text-danger-fg">{problem}</p>}
+        {problem && (
+          <div role="alert" className="rounded-xl border border-border bg-field p-3">
+            <p className="text-danger-fg">{problem}</p>
+            <button
+              type="button"
+              className="mt-2 font-medium hover:underline focus-ring"
+              onClick={() => {
+                setMessage(turns.at(-1)?.question ?? "")
+                setProblem("")
+              }}
+            >
+              Edit question
+            </button>
+          </div>
+        )}
       </div>
       <form className="flex shrink-0 flex-col gap-2 border-t border-border p-3" onSubmit={submit}>
-        {turns.length > 0 && (
+        {!problem && !busy && turns.some((turn) => turn.text || turn.angles.length) && (
           <div className="flex gap-2">
             <Button type="button" size="xs" variant="secondary" onClick={shorter} disabled={busy}>Shorter</Button>
             <Button type="button" size="xs" variant="secondary" onClick={spicier} disabled={busy}>Spicier</Button>

@@ -37,29 +37,31 @@ describe("tide in X", () => {
     await vi.waitFor(() => assert.isNotNull(article.querySelector("[role='group'] > span")))
   })
 
-  it("places Ask before a clipped action row on a post and follows replacements", async () => {
+  it("places Ask next to each bookmark and follows replacements without a floating fallback", async () => {
     history.replaceState(null, "", "/sam/status/42")
-    const group = page.querySelector<HTMLElement>("[role=group]")!
-    group.style.overflow = "hidden"
-    stop = mount(DEFAULT_SETTINGS.overlay)
-    assert.equal(group.previousElementSibling?.tagName, "SPAN")
-    const replacement = group.cloneNode(true) as HTMLElement
-    group.replaceWith(replacement)
-    await vi.waitFor(() => {
-      assert.equal(replacement.previousElementSibling?.tagName, "SPAN")
-      assert.lengthOf(page.querySelectorAll("article > span"), 1)
-    })
-  })
+    const article = page.querySelector("article")!
+    const group = article.querySelector("[role=group]")!
+    group.insertAdjacentHTML("beforeend", "<div><button data-testid='bookmark'></button></div>")
+    const reply = article.cloneNode(true) as HTMLElement
+    reply.querySelector("a[href*='/status/']")!.setAttribute("href", "/sam/status/43")
+    article.after(reply)
+    article.querySelector("a[href*='/status/']")!.remove()
+    assert.equal(postIdOf(article), "42")
+    assert.equal(postIdOf(reply), "43")
+    const wrapper = group.querySelector<HTMLElement>("div")!
+    wrapper.style.display = "flex"
+    wrapper.style.flexDirection = "column"
 
-  it("offers Ask on post detail without a timestamp or action group", () => {
-    history.replaceState(null, "", "/sam/status/42")
-    page.querySelector("article")!.remove()
     const before = document.body.childElementCount
     stop = mount(DEFAULT_SETTINGS.overlay)
-    assert.strictEqual(document.body.childElementCount, before + 1)
-
-    history.replaceState(null, "", "/messages")
-    window.dispatchEvent(new PopStateEvent("popstate"))
+    await vi.waitFor(() => {
+      assert.equal(wrapper.previousElementSibling?.tagName, "SPAN")
+      assert.isNotNull(reply.querySelector("span + [data-testid=bookmark]"))
+    })
+    group.innerHTML = "<button data-testid='removeBookmark'></button>"
+    await vi.waitFor(() => assert.isNotNull(group.querySelector("span + [data-testid=removeBookmark]")))
+    article.remove()
+    reply.remove()
     assert.strictEqual(document.body.childElementCount, before)
   })
 

@@ -1,5 +1,4 @@
 import type { XPostId } from "@envoyos/tide-domain/Ids"
-import { DropMark } from "@envoyos/tide-ui/tide/logo"
 import { PersonBadges } from "@envoyos/tide-ui/tide/overlay/person-badges"
 import { isPrivatePage, pageKindOf } from "@envoyos/tide-x/Pages"
 import { createElement, type ReactNode } from "react"
@@ -49,7 +48,7 @@ export const mount = (settings: OverlaySettings) => {
     Object.assign(panel.host.style, {
       position: "fixed",
       zIndex: "2147483646",
-      top: "12px",
+      height: "min(520px, calc(100dvh - 24px))",
       bottom: "12px",
       left: wide ? `${right! + 12}px` : "auto",
       right: wide ? "auto" : "12px",
@@ -93,7 +92,11 @@ export const mount = (settings: OverlaySettings) => {
     const parent = before ? anchor.parentElement : anchor
     if (!parent) return
     let target = hosts.get(anchor)
-    if (target && (!target.host.isConnected || target.host.parentElement !== parent)) {
+    if (
+      target &&
+      (!target.host.isConnected || target.host.parentElement !== parent ||
+        (before && target.host.nextSibling !== anchor))
+    ) {
       target.remove()
       target = undefined
     }
@@ -109,47 +112,6 @@ export const mount = (settings: OverlaySettings) => {
     if (stopped) return
     if (isPrivatePage(location.pathname)) return clear()
     const active = new Set<Element>()
-    const currentId = location.pathname.match(/^\/(?:\w+|i\/web)\/status\/(\d+)\/?$/)?.[1] as XPostId | undefined
-
-    const primary = document.querySelector(X.primary)
-    const detail = settings.ask && currentId && primary ?
-      [...primary.querySelectorAll(X.post)].find((article) => allowed(article) && postIdOf(article) === currentId) :
-      undefined
-    const group = detail?.querySelector(X.actions)
-    if (settings.ask && currentId) {
-      const anchor = group ?? detail ?? document.body
-      active.add(anchor)
-      render(
-        anchor,
-        (
-          <button
-            type="button"
-            onClick={() => open(currentId)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg px-3 py-2 text-sm font-medium text-fg shadow-menu hover:bg-hover"
-          >
-            <DropMark size={18} /> Ask tide
-          </button>
-        ),
-        !!group
-      )
-      const style = hosts.get(anchor)?.host.style
-      if (style) {
-        if (detail) {
-          style.alignSelf = "flex-start"
-          style.marginBlock = "8px"
-        } else {
-          const center = primary?.getBoundingClientRect()
-          Object.assign(style, {
-            position: "fixed",
-            left: center && center.width ? (center.left + center.width / 2) + "px" : "50%",
-            transform: "translateX(-50%)",
-            bottom: "80px",
-            zIndex: "2147483645"
-          })
-        }
-      }
-    }
-
     const postIds = new Set<XPostId>()
     const handles = new Set<string>()
     for (const item of watched) {
@@ -172,14 +134,28 @@ export const mount = (settings: OverlaySettings) => {
       if (!allowed(element)) continue
       if (element.matches(X.post)) {
         const postId = postIdOf(element)
-        const actions = element.querySelector(X.actions) ?? element
-        if (!postId || !allowed(actions)) continue
+        const bookmark = [...element.querySelectorAll(X.bookmark)].find((button) =>
+          button.closest(X.post) === element && !button.closest("[data-testid='quoteTweet']")
+        )
+        const actions = bookmark?.closest("[role='group']") ?? element.querySelector(X.actions)
+        if (!postId) continue
         if (settings.dots) postIds.add(postId)
         const author = authorOf(element)
         if (settings.badges && author && /^[a-zA-Z0-9_]{1,15}$/.test(author)) handles.add(author.toLowerCase())
-        if (element !== detail && (settings.ask || view)) {
-          active.add(actions)
-          render(actions, createElement(Actions, { postId, view, settings, onOpen: open }))
+        if (settings.ask || view) {
+          // Keep the drop in the bookmark cluster even when X nests the button inside several wrappers.
+          let anchor = bookmark?.closest("button, [role='button']") ?? bookmark ?? actions
+          if (bookmark) {
+            while (
+              anchor?.parentElement && anchor.parentElement !== actions &&
+              anchor.parentElement !== element && getComputedStyle(anchor.parentElement).flexDirection === "column"
+            ) {
+              anchor = anchor.parentElement
+            }
+          }
+          if (!anchor || !allowed(anchor)) continue
+          active.add(anchor)
+          render(anchor, createElement(Actions, { postId, view, settings, onOpen: open }), !!bookmark)
         }
       } else {
         if (element.matches(X.hover) && element.querySelector(X.profile)) continue

@@ -4,17 +4,24 @@
 import type { XPostId } from "@envoyos/tide-domain/Ids"
 
 /** A post in a timeline, a thread or a profile. */
-export const POST = "article[data-testid='tweet']"
+export const POST = "[data-testid='tweet'], article[role='article']"
 
 /** A post may have a text timestamp or just a link to its analytics. Ignore embedded quotes. */
 export const postIdOf = (article: Element): XPostId | undefined => {
   for (const link of article.querySelectorAll<HTMLAnchorElement>("a[href*='/status/']")) {
-    if (link.closest(POST) !== article || link.parentElement?.closest("[data-testid='quoteTweet'], div[role='link']")) {
-      continue
-    }
+    const quote = link.parentElement?.closest("[data-testid='quoteTweet'], div[role='link']")
+    if (link.closest(POST) !== article || (quote && quote !== article && article.contains(quote))) continue
     if (link.origin !== location.origin) continue
     const match = link.pathname.match(/^\/(?:\w+|i\/web)\/status\/(\d+)(?:\/analytics)?$/)
     if (match) return match[1] as XPostId
+  }
+  // The focused post can render its timestamp without a permalink. Never assign its URL to a reply.
+  const detail = location.pathname.match(/^\/(\w+|i\/web)\/status\/(\d+)\/?$/)
+  if (
+    detail && article.closest("[data-testid='primaryColumn']")?.querySelector(POST) === article &&
+    (detail[1]?.toLowerCase() === authorOf(article)?.toLowerCase() || detail[1] === "i/web")
+  ) {
+    return detail[2] as XPostId
   }
   return undefined
 }

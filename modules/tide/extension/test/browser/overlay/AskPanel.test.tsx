@@ -39,6 +39,13 @@ it("marks only a matching post and opens its Ask panel until Escape", async () =
     assert.deepStrictEqual([...dots].map((dot) => dot.ariaLabel), ["tide suggests answering for @sam: A new angle"])
     await act(async () => dots[0]!.click())
     assert.strictEqual(host.querySelector("aside")?.ariaLabel, "Ask tide")
+    const picker = host.querySelector<HTMLButtonElement>("[aria-label='Ask as @sam']")!
+    await act(async () => picker.click())
+    assert.strictEqual(picker.ariaExpanded, "true")
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
+    })
+    assert.strictEqual(picker.ariaExpanded, "false")
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))
     })

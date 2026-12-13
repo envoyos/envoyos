@@ -13,7 +13,7 @@ import { ControlLive, schedules } from "@envoyos/tide-server/roles/Control"
 import { FeaturesLive } from "@envoyos/tide-server/roles/Features"
 import { schedulesEnabled } from "@envoyos/tide-server/roles/Schedules"
 import { IngestLive, NotifyLive } from "@envoyos/tide-server/roles/Workers"
-import { Layer } from "effect"
+import { Config, Layer, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { tideInvalidation } from "./Invalidation.ts"
 
@@ -36,6 +36,16 @@ export const tideServices = (config: ServerConfig) =>
     Layer.provideMerge(AppConfig.layer("https://tide." + config.domain + config.suffix))
   )
 
+const extensionPaths = new Set([
+  "/tide/devices/pair",
+  "/tide/devices/me",
+  "/tide/ingest",
+  "/tide/overlay",
+  "/tide/ask/conversations",
+  "/tide/ask/run",
+  "/tide/ask/check"
+])
+
 /**
  * Registers Tide on the host's HTTP listener, Postgres pool and execution shards.
  *
@@ -46,6 +56,18 @@ export const tideServices = (config: ServerConfig) =>
 export const application = {
   id: "tide",
   telegram: true,
+  http: {
+    extensionOrigin: Config.schema(
+      Schema.String.check(Schema.isPattern(/^chrome-extension:\/\/[a-p]{32}$/)),
+      "ENVOYOS_TIDE_EXTENSION_ORIGIN"
+    ).pipe(Config.withDefault("")),
+    allowsExtension: (path: string) =>
+      extensionPaths.has(path) || /^\/tide\/ask\/conversations\/[^/]+\/angles\/[^/]+\/keep$/.test(path),
+    bodyLimit: (path: string, method: string) =>
+      path === "/tide/ingest" && method === "POST" ? 8 * 1024 * 1024 : 256 * 1024,
+    methods: ["PUT", "PATCH", "DELETE"] as const,
+    headers: ["X-Contract-Version"]
+  },
   scheduler: { enabled: schedulesEnabled, schedules },
   mcp: { catalogue: tideCatalogue, registrations: tideRegistrations },
   runtime: (config: ServerConfig) => {

@@ -22,6 +22,13 @@ import { installed } from "./Installed.ts"
 export interface ApplicationModule {
   readonly id: string
   readonly telegram?: boolean
+  readonly http?: {
+    readonly extensionOrigin?: Config.Config<string>
+    readonly allowsExtension?: (path: string) => boolean
+    readonly bodyLimit?: (path: string, method: string) => number
+    readonly methods?: ReadonlyArray<"PUT" | "PATCH" | "DELETE">
+    readonly headers?: ReadonlyArray<string>
+  }
   readonly scheduler?: {
     readonly enabled: Config.Config<boolean>
     readonly schedules: ReadonlyArray<{ readonly name: string; readonly cron: Cron.Cron }>

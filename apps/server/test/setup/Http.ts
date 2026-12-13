@@ -20,19 +20,21 @@ export const http = Effect.fnUntraced(
     items: Items["Service"] = { create: () => Effect.die("Unexpected database write") },
     role: "all" | "recovery" = "all"
   ) {
-    const config = yield* serverConfig.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+    const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({
       ENVOYOS_DOMAIN: domain,
       ENVOYOS_ROLE: role,
       ENVOYOS_FIXTURES: "true",
       ENVOYOS_TIDE_EXTENSION_ORIGIN: "chrome-extension://" + "a".repeat(32),
       ENVOYOS_REVISION: "test-release",
       ENVOYOS_DISABLED: disabled
-    }))))
+    }))
+    const config = yield* serverConfig.pipe(Effect.provide(environment))
 
     const server = NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })
     const live = HttpRouter.serve(routes(config, Effect.succeed(true)), { disableListenLog: true, disableLogger: true })
       .pipe(
         Layer.provide([
+          environment,
           Layer.succeed(Items, items),
           Credentials.optionalLayer.pipe(Layer.provide(NodeServices.layer)),
           LiveUpdates.layer.pipe(Layer.provide(NodeServices.layer)),

@@ -197,10 +197,13 @@ it.effect("serves correlated local logs and traces even with stale remote settin
     assert.isEmpty((yield* read({ kind: "logs", level: "error" })).rows)
     assert.isEmpty((yield* read({ kind: "search", mode: "failures" })).rows)
   }).pipe(
-    Effect.provide(telemetry({ revision: "test", role: "server" })),
-    Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
-      ENVOYOS_TELEMETRY_PROVIDER: "local",
-      ENVOYOS_TELEMETRY_ENDPOINT: "invalid",
-      ENVOYOS_AXIOM_READ_TOKEN: randomUUID()
-    })))
+    Effect.provide(
+      telemetry({ revision: "test", role: "server" }).pipe(
+        Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
+          ENVOYOS_TELEMETRY_PROVIDER: "local",
+          ENVOYOS_TELEMETRY_ENDPOINT: "invalid",
+          ENVOYOS_AXIOM_READ_TOKEN: randomUUID()
+        })))
+      )
+    )
   ))

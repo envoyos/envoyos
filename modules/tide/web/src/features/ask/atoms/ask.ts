@@ -20,14 +20,18 @@ import { pageOfKey, pagesFamily } from "../../../lib/paging.ts"
 export const askReactivityKey = "ask"
 
 const conversationsPageAtom = Atom.family((key: string) => {
-  const { token } = pageOfKey(key)
+  const { query, token } = pageOfKey(key)
   return TideApiClient.query("ask", "conversations", {
-    query: token === "" ? { pageSize: 30 } : { pageSize: 30, pageToken: token },
+    query: {
+      pageSize: 30,
+      ...(query === "outsideX" || query === "extension" ? { source: query } : {}),
+      ...(token ? { pageToken: token } : {})
+    },
     reactivityKeys: [askReactivityKey, liveReactivityKey]
   })
 })
 
-/** Past conversations, newest first, page by page, for `usePaged` (the query is empty). */
+/** Past conversations, newest first, page by page, for `usePaged` by origin. */
 export const conversationsAtom = { page: conversationsPageAtom, pages: pagesFamily(conversationsPageAtom) }
 
 /** A conversation with every message, read once when it opens; a run then adds to it as it streams. */

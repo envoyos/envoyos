@@ -7,7 +7,7 @@ import {
   type Subject
 } from "@envoyos/tide-domain/ask/Conversation"
 import { type InvalidRequest, NotFound } from "@envoyos/tide-domain/Errors"
-import type { AccountId, ConversationId, MessageId, UserId } from "@envoyos/tide-domain/Ids"
+import type { AccountId, ConversationId, MessageId, UserId, XPostId } from "@envoyos/tide-domain/Ids"
 import type { TokenUsage } from "@envoyos/tide-domain/models/Prices"
 import { and, asc, desc, eq, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -21,6 +21,14 @@ import { Accounts } from "../accounts/Accounts.ts"
 import { suggestions } from "../suggestions/tables.ts"
 import { telegramLinks } from "../telegram/tables.ts"
 import { conversationMessages, conversations } from "./tables.ts"
+
+interface ConversationQuery {
+  readonly pageSize?: number | undefined
+  readonly pageToken?: string | undefined
+  readonly source?: "outsideX" | "extension"
+  readonly account?: AccountId
+  readonly post?: XPostId
+}
 
 type Row = typeof conversations.$inferSelect
 type MessageRow = typeof conversationMessages.$inferSelect
@@ -82,7 +90,7 @@ export class Conversations extends Context.Service<Conversations, {
   }) => Effect.Effect<Conversation, NotFound>
   readonly list: (
     userId: UserId,
-    query: { readonly pageSize?: number | undefined; readonly pageToken?: string | undefined }
+    query: ConversationQuery
   ) => Effect.Effect<Page<Conversation>, InvalidRequest>
   /** One of the user's conversations; another user's is `NotFound`. */
   readonly get: (userId: UserId, id: ConversationId) => Effect.Effect<Conversation, NotFound>
@@ -126,13 +134,22 @@ export class Conversations extends Context.Service<Conversations, {
 
       const list = Effect.fn("Conversations.list")(function*(
         userId: UserId,
-        query: { readonly pageSize?: number | undefined; readonly pageToken?: string | undefined }
+        query: ConversationQuery
       ) {
         const cursor = yield* cursorOf(query.pageToken)
         const size = query.pageSize ?? DEFAULT_PAGE_SIZE
         const key = sql<string>`${conversations.id}::text`
         const rows = yield* db.select().from(conversations).where(and(
           eq(conversations.userId, owner(userId)),
+          query.source === "outsideX" ?
+            sql`${conversations.surface} <> 'extension'` :
+            query.source === "extension"
+            ? eq(conversations.surface, "extension")
+            : undefined,
+          query.account ? eq(conversations.accountId, query.account as `account_${string}`) : undefined,
+          query.post
+            ? sql`${conversations.subject}->>'_tag' = 'Post' and ${conversations.subject}->>'postId' = ${query.post}`
+            : undefined,
           before(conversations.updatedAt, key, cursor)
         )).orderBy(desc(conversations.updatedAt), desc(key)).limit(size + 1).pipe(Effect.orDie)
         return pageOf(

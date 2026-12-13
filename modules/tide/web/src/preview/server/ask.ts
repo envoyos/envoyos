@@ -73,7 +73,16 @@ export const AskGroupLive = HttpApiBuilder.group(
 
     return handlers.handleAll({
       conversations: ({ query }) =>
-        Effect.sync(() => pageOf(preview.world.asks.map((record) => record.conversation), query)),
+        Effect.sync(() =>
+          pageOf(
+            preview.world.asks.map((record) => record.conversation).filter((item) =>
+              (!query.source || (item.surface === "extension") === (query.source === "extension")) &&
+              (!query.account || item.accountId === query.account) &&
+              (!query.post || item.subject?._tag === "Post" && item.subject.postId === query.post)
+            ),
+            query
+          )
+        ),
       start: ({ payload }) =>
         Effect.sync(() => {
           const record = newConversation(preview.world, {

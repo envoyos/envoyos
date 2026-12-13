@@ -10,7 +10,7 @@ import * as Schema from "effect/Schema"
 import { AskSurface, Conversation, ConversationThread, Subject } from "../ask/Conversation.ts"
 import { Authentication } from "../Auth.ts"
 import { Conflict, Forbidden, InvalidRequest, ModelsOff, NotFound, OverBudget } from "../Errors.ts"
-import { AccountId, ConversationId, MediaId } from "../Ids.ts"
+import { AccountId, ConversationId, MediaId, XPostId } from "../Ids.ts"
 import { Page, PageQuery } from "../Page.ts"
 import { Draft } from "../suggestions/Draft.ts"
 import { Suggestion } from "../suggestions/Suggestion.ts"
@@ -63,7 +63,12 @@ const conversation = { id: ConversationId }
  */
 export class AskApi extends HttpApiGroup.make("ask").add(
   HttpApiEndpoint.get("conversations", "/ask/conversations", {
-    query: PageQuery,
+    query: {
+      ...PageQuery,
+      source: Schema.optionalKey(Schema.Literals(["outsideX", "extension"])),
+      account: Schema.optionalKey(AccountId),
+      post: Schema.optionalKey(XPostId)
+    },
     success: Page(Conversation),
     error: [Forbidden, InvalidRequest]
   }),

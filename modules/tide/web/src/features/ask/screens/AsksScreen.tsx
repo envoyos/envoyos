@@ -12,6 +12,7 @@ import {
 } from "@envoyos/tide-ui/alert-dialog"
 import { Button } from "@envoyos/tide-ui/button"
 import { Empty } from "@envoyos/tide-ui/empty"
+import { SegmentedControl, SegmentedControlItem } from "@envoyos/tide-ui/segmented-control"
 import { Skeleton } from "@envoyos/tide-ui/skeleton"
 import { AccountAvatar, type AccountRef } from "@envoyos/tide-ui/tide/account-avatar"
 import { LoadProblem } from "@envoyos/tide-ui/tide/load-problem"
@@ -103,7 +104,9 @@ function Row(
           <span className="row-start-2 flex items-center gap-2 truncate text-[13px] leading-5 text-fg-muted">
             {account && <span className="truncate">@{account.handle}</span>}
             <span>{subjectWords(conversation.subject)}</span>
-            {conversation.surface !== "web" && <span className="capitalize">{conversation.surface}</span>}
+            {conversation.surface !== "web" && (
+              <span className="capitalize">{conversation.surface === "extension" ? "X" : conversation.surface}</span>
+            )}
           </span>
           <time
             dateTime={updated.toISOString()}
@@ -143,7 +146,8 @@ function Row(
 
 /** Past conversations with Ask tide, newest first, each with its title, what it was about and when; one opens the sheet. */
 export function AsksScreen() {
-  const list = usePaged(conversationsAtom.pages, conversationsAtom.page, "")
+  const [source, setSource] = useState("outsideX")
+  const list = usePaged(conversationsAtom.pages, conversationsAtom.page, source)
   const opening = useAtomSet(askSheetAtom)
   const now = new Date(useNow(60_000))
   const start = useCallback(() => opening({ _tag: "New" }), [opening])
@@ -179,6 +183,18 @@ export function AsksScreen() {
           <SquarePenIcon aria-hidden="true" />New ask
         </Button>
       </header>
+      <SegmentedControl
+        aria-label="Conversation source"
+        value={source}
+        onValueChange={(value) => {
+          if (value) setSource(value)
+        }}
+        className="self-start"
+      >
+        <SegmentedControlItem value="outsideX">Tide &amp; Telegram</SegmentedControlItem>
+        <SegmentedControlItem value="extension">From X</SegmentedControlItem>
+        <SegmentedControlItem value="all">All</SegmentedControlItem>
+      </SegmentedControl>
       <label className="flex h-11 items-center gap-2.5 rounded-full bg-field px-4 text-fg-muted focus-within:ring-1 focus-within:ring-accent">
         <SearchIcon aria-hidden="true" className="size-[18px] shrink-0" />
         <input

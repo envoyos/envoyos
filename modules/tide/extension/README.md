@@ -37,7 +37,9 @@ the overlay and stops uploads.
 
 - **Dots** mark posts with an open suggestion or a match. Hover for the account and angle. With Ask enabled,
   press the dot to ask about that post.
-- **Ask** opens a panel beside the timeline. Choose the account, then ask a question. The background attempts
+- **Ask** adds a drop at the end of each post’s action bar. It opens a panel beside the timeline.
+  If the connection fails, use **Try again**. After reloading the unpacked extension, refresh open X tabs.
+  Choose the account, then ask a question. The background attempts
   an upload first. It sends the post ID, account and your question to tide. **Keep** saves an angle on Home.
   **Edit** lets you change the text before keeping or using it. **Use** also keeps the angle and tries to fill
   X's new reply or quote composer. For other formats or if X refuses the insertion, paste the copied text.
@@ -64,7 +66,7 @@ a submit button. The lint rule blocks imports of capture readers into the overla
   status, declared size (`content-length`), X's query id, the names of its variables (never their values) and the
   page's path (never its query). Never its body, never an operation the list refuses, and nothing at all on a private
   page (messages, chat, settings, sign-in, verification, payments: `@envoyos/tide-x/Pages`). That is how an operation X renamed
-  shows up instead of vanishing.
+  shows up in **Settings → Extension**. The popup warns only when the parser cannot read an item.
 - Every record carries the extension's version and the record's version (`RECORD_VERSION`); a response carries X's
   query id and the request's path; a batch carries the browser's clock when sent, so tide can correct a clock that
   is off. The popup warns when today's responses held something it couldn't read, or pages tide reads made requests it

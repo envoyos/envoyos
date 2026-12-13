@@ -1,6 +1,6 @@
 # Prepare a private Linux host
 
-Use this guide for a manual deployment with systemd, a local Docker daemon and SSD storage. For a signed installation, use [osctl](osctl.md).
+Use this guide for a manual deployment with systemd, a local Docker daemon and SSD storage. For a signed installation, use [personal-os](installation.md).
 
 Rehearse on a disposable machine first. The host service starts PostgreSQL 19, prepares `workspace` and `engine` and verifies both logins. Use a dedicated cluster because provisioning restricts public access to default databases and schemas. Complete a [recovery drill](recovery.md#rehearse-on-another-machine) before loading production records.
 

@@ -7,10 +7,22 @@ Run a private workspace on your own domain. Home lists the apps you enable. Sign
 ## Install
 
 - **With an agent** — Give your agent [SKILLS.md](SKILLS.md) and this checkout. Keep passkeys, enrollment secrets and recovery codes private.
-- **On a VPS** — Follow the [installation guide](docs/operations/osctl.md) if a signed release is available. Verify the publisher key independently.
+- **On a VPS** — Follow the [installation guide](docs/operations/installation.md) if a signed release is available. Verify the publisher key independently.
 - **From source** — Follow the [source build](SKILLS.md#build-from-source) for an unpublished revision or a custom host.
 
-The release target is `0.0.1`. A source checkout alone does not establish that a signed release exists.
+The first planned release is `v0.0.1-beta.1`. Check [GitHub Releases](https://github.com/envoy1084/personal-os/releases) for published builds. See [publishing](docs/operations/publishing.md) for the release process.
+
+## Install the CLI
+
+Use the [verified installer](docs/operations/publishing.md#verify-the-first-download) for Linux or macOS. If you trust GitHub to deliver the installer, the first beta will also be available with
+
+```sh
+curl -fsSL https://github.com/envoy1084/personal-os/releases/download/v0.0.1-beta.1/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+personal-os --help
+```
+
+From the first stable release, use `brew install envoy1084/tap/personal-os` or replace `download/v0.0.1-beta.1` with `latest/download` in the URL. See [terminal access](apps/cli/README.md) to connect to an existing workspace.
 
 ## Preview the apps
 

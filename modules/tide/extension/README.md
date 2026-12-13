@@ -5,7 +5,7 @@ The extension captures activity while you browse X. It can display suggestions, 
 ## Load and pair
 
 1. Run `pnpm --filter @envoyos/tide-extension build` at the repository root. In Chromium's extension settings, enable **Developer mode**, choose **Load unpacked**, and select `modules/tide/extension/dist`.
-2. Copy the extension ID. Set `TIDE_EXTENSION_ORIGIN=chrome-extension://<id>` on the server. On a managed installation, use `env/tide.env` and apply the change with [osctl](../../../docs/operations/osctl.md).
+2. Copy the extension ID. Set `TIDE_EXTENSION_ORIGIN=chrome-extension://<id>` on the server. On a managed installation, use `env/tide.env` and apply the change with [personal-os](../../../docs/operations/installation.md).
 3. In Tide, open **Settings**, then **Devices**. Choose **Pair the extension**. Name the browser. The code works once and expires in ten minutes.
 4. Open the extension popup. Enter the API origin, such as `https://api.example.com`, and the code. Choose **Pair** and grant access to that host. The device receives `ingest`, `read`, and `ask` permissions. Read access covers the owner's other X accounts too.
 5. Browse X and select **Upload now**. Check the last capture in Tide's extension settings. Reload the extension and refresh your X tabs after each rebuild.

@@ -1,5 +1,7 @@
 # Worker
 
+Use `personal-os worker` with the installed CLI or `pnpm worker` in a source checkout.
+
 Run approved workloads on a paired machine. Set `OS_DOMAIN` to the Home hostname and `WORKER_FILE` to a private credential path. Use `HTTPS_PORT` for a nonstandard port.
 
 1. Run `pnpm worker pair --app <id> --label <name>` at the repository root with your app ID and machine name.

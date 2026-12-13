@@ -4,7 +4,7 @@ Use the environment for deployment choices. Manage [AI connections, profiles and
 
 | Installation   | Where to edit                                          | How to activate                                                                       |
 | -------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Signed release | `env/infrastructure.env` in the installation directory | Run `./osctl config plan`, then `./osctl config apply`                                |
+| Signed release | `env/infrastructure.env` in the installation directory | Run `personal-os config plan`, then `personal-os config apply`                        |
 | Manual Compose | Private `/run/personal-os/providers.env` on the host   | Recreate the affected services with the same project and overlays                     |
 | Development    | `.env.dev.local` at the checkout root                  | Check [forwarded variables](../../infrastructure/providers.yaml), then run `pnpm dev` |
 

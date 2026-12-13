@@ -1,14 +1,14 @@
+import { origins } from "@envoyos/react/Branding"
+
 const local = location.hostname === "localhost"
-const domain = location.host.replace(/^tide\./, "")
+const hosts = origins("app")
+const consoleOrigin = local ? "http://localhost:4004" : hosts.console
+const appQuery = local ? "?preview=workspace&app=tide" : "?app=tide"
 
-export const apiOrigin = local ? location.origin : "https://api." + domain
-export const accountUrl = local ? "http://localhost:4001/auth?preview" : "https://" + domain + "/auth"
-/**
- * Open the model editor on the same workspace installation.
- * @stability unstable
- * @category navigation
- * @since 0.0.1
- */
-export const modelsUrl = local ? "http://localhost:4004/models?preview" : "https://console." + domain + "/models"
-
+export { appName } from "../identity.ts"
+export const apiOrigin = local ? location.origin : hosts.api
+export const accountUrl = local ? "http://localhost:4001/auth?preview" : hosts.account
+export const setupUrl = consoleOrigin + "/ai-access" + appQuery
+export const budgetsUrl = consoleOrigin + "/budgets" + appQuery
+export const mcpUrl = consoleOrigin + "/mcp" + (local ? "?preview=workspace" : "")
 export const loginUrl = local ? "/?preview" : apiOrigin + "/tide/login"

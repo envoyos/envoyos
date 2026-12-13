@@ -1,6 +1,6 @@
 import { budget, providers, workloads } from "@envoyos/protocol/AI"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
-import { AppMark } from "@envoyos/ui/app-label"
+import { AppMark, appName } from "@envoyos/ui/app-label"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -37,7 +37,7 @@ function scopeValue(name: string, value: string) {
         </span>
       )}
       <span className={["provider", "app", "period"].includes(name) ? "truncate capitalize" : "truncate"}>
-        {name === "provider" && value ? providerName(value) : value || "All"}
+        {name === "provider" && value ? providerName(value) : name === "app" && value ? appName(value) : value || "All"}
       </span>
     </span>
   )

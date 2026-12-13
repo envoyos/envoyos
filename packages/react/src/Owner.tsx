@@ -6,6 +6,8 @@
 import { Effect, Fiber, Schema } from "effect"
 import { useEffect, useState } from "react"
 
+import { installation } from "./Branding.tsx"
+
 const Profile = Schema.Struct({
   name: Schema.NullOr(Schema.String),
   image: Schema.NullOr(Schema.String)
@@ -22,19 +24,21 @@ const load = Effect.gen(function*() {
   return yield* Schema.decodeUnknownEffect(Profile)(payload)
 })
 
-function identify({ name, image }: typeof Profile.Type) {
-  if (name) {
+function identify({ name, image }: typeof Profile.Type, app: string) {
+  const brand = installation?.apps[app]
+  if (name && !installation) {
     document.querySelector("meta[property=\"og:site_name\"]")?.setAttribute("content", name)
     document.querySelector("meta[property=\"og:image:alt\"]")?.setAttribute("content", name)
   }
 
-  if (!image) return
+  if (!image || brand?.icon) return
 
   for (const icon of document.querySelectorAll<HTMLLinkElement>("link[rel=\"icon\"],link[rel=\"apple-touch-icon\"]")) {
     icon.type = "image/png"
     icon.href = image
   }
 
+  if (brand?.seoImage) return
   for (
     const meta of document.querySelectorAll<HTMLMetaElement>("meta[property=\"og:image\"],meta[name=\"twitter:image\"]")
   ) {
@@ -48,7 +52,7 @@ function identify({ name, image }: typeof Profile.Type) {
  * @category hooks
  * @since 0.0.1
  */
-export function useOwner(preview: boolean) {
+export function useOwner(preview: boolean, app: "home" | "auth" | "console") {
   const [profile, setProfile] = useState<typeof Profile.Type>()
 
   useEffect(() => {
@@ -57,7 +61,7 @@ export function useOwner(preview: boolean) {
     const fiber = Effect.runFork(load.pipe(
       Effect.match({
         onSuccess: (owner) => {
-          identify(owner)
+          identify(owner, app)
           setProfile(owner)
         },
         onFailure: () => setProfile(undefined)
@@ -67,7 +71,7 @@ export function useOwner(preview: boolean) {
     return () => {
       Effect.runFork(Fiber.interrupt(fiber))
     }
-  }, [preview])
+  }, [preview, app])
 
   return preview ? undefined : profile
 }

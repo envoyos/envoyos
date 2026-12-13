@@ -1,4 +1,5 @@
 import { Preferences } from "@envoyos/react/Preferences"
+import { appName } from "./lib/identity.ts"
 import "./styles.css"
 import { session } from "@envoyos/react/Runtime"
 import { bindTheme, initializeTheme } from "@envoyos/tide-ui/theme"
@@ -54,5 +55,5 @@ const start = Effect.gen(function*() {
   mount(actor.id, csrf)
 })
 
-root.render(<main role="status" className="grid min-h-dvh place-content-center">Opening tide…</main>)
+root.render(<main role="status" className="grid min-h-dvh place-content-center">Opening {appName}…</main>)
 Effect.runFork(start.pipe(Effect.catch(() => Effect.sync(() => root.render(<Access />)))))

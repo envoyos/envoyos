@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from "react"
 
-import { BrandMark } from "./logo.tsx"
+import { identity, IdentityMark } from "./branding.tsx"
 import { ThemeSwitch } from "./theme.tsx"
 
 /**
@@ -17,7 +17,8 @@ import { ThemeSwitch } from "./theme.tsx"
  * @since 0.0.1
  */
 export function AccessPanel(
-  { title, children, embedded = false }: {
+  { title, children, embedded = false, app = "auth" }: {
+    readonly app?: string
     readonly title?: string
     readonly children: ReactNode
     readonly embedded?: boolean
@@ -28,7 +29,8 @@ export function AccessPanel(
     <Container className="access-shell" data-embedded={embedded || undefined}>
       <header>
         <span>
-          <BrandMark size={24} />workspace
+          <IdentityMark app={app} size={24} />
+          {identity?.name ?? "workspace"}
         </span>
         <ThemeSwitch className="w-28" />
       </header>
@@ -36,6 +38,14 @@ export function AccessPanel(
         {title && <h1>{title}</h1>}
         {children}
       </div>
+      {(identity?.privacy || identity?.terms || identity?.support || identity?.contact) && (
+        <footer className="flex flex-wrap justify-center gap-4 px-4 pb-4 text-xs text-fg-muted [&_a:hover]:underline">
+          {identity.support && <a href={identity.support} rel="noreferrer">Support</a>}
+          {identity.contact && <a href={"mailto:" + identity.contact}>Contact</a>}
+          {identity.privacy && <a href={identity.privacy} rel="noreferrer">Privacy</a>}
+          {identity.terms && <a href={identity.terms} rel="noreferrer">Terms</a>}
+        </footer>
+      )}
     </Container>
   )
 }

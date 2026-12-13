@@ -1,3 +1,4 @@
+import { appName } from "../../../lib/identity.ts"
 // A conversation as the sheet shows it: your messages, and Tide's turns (every model round between two of yours,
 // merged) as blocks in the order they arrived: text, the tools it used, angle cards and "Save this?". Built from the
 // stored thread, then from a run's AG-UI events, the same way, so a turn reads the same before and after a reload.
@@ -269,7 +270,7 @@ export const toolWords = (row: ToolRow, handleOf: (account: string) => string): 
         return [`Read the post${more}`, "Reading the post"]
       }
       case "tide_context_get":
-        return [`Read what tide knows${named}`, `Reading what tide knows${named}`]
+        return [`Read what ${appName} knows${named}`, `Reading what ${appName} knows${named}`]
       case "tide_memory_list":
         return person === null ?
           [`Read your memory${named}`, `Reading your memory${named}`] :

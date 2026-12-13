@@ -1575,6 +1575,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../protocol
       '@fontsource-variable/inter':
         specifier: 5.2.8
         version: 5.2.8

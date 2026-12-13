@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { identity } from "./branding.tsx"
 import { CameraIcon, ChartLineIcon, FolderIcon, LayoutGridIcon, ServerIcon } from "./icons.tsx"
 import { ProviderMark } from "./provider-mark.tsx"
 
@@ -18,10 +19,22 @@ export const appNames: ReadonlyArray<string> = [...appMarks.keys()]
 
 /** Display a slug as words without changing its routing key. */
 export function appName(app: string) {
-  return app.replace(/[-_]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
+  return identity?.apps[app]?.name ?? app.replace(/[-_]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
 }
 
 export function AppMark({ app, large = false }: { app: string; large?: boolean }) {
+  const src = identity?.apps[app]?.icon ?? identity?.apps[app]?.logo
+
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        className={large ? "size-10 rounded-[11px] object-contain" : "size-4 rounded-sm object-contain"}
+      />
+    )
+  }
+
   const [Icon, background, color] = appMarks.get(app) ?? [LayoutGridIcon, "bg-accent-solid/15", "text-icon"]
   return (
     <span

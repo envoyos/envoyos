@@ -8,6 +8,7 @@ import { TagsIcon } from "lucide-react"
 import { useCallback, useId, useMemo, useState } from "react"
 import { CardEmpty } from "../../../components/CardEmpty.tsx"
 import { DataCard } from "../../../components/DataCard.tsx"
+import { appName } from "../../../lib/identity.ts"
 import { DIMENSIONS, tagRowsOf } from "../model/byTag.ts"
 
 const ICON = <TagsIcon />
@@ -75,7 +76,7 @@ function Body(
       {byTag.overall.tagged === 0 ?
         (
           <p className="text-[13px] leading-[18px] text-fg-muted">
-            Formats, openings and topics appear after tide tags your posts overnight.
+            Formats, openings and topics appear after {appName} tags your posts overnight.
           </p>
         ) :
         null}

@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema"
 import { PencilIcon } from "lucide-react"
 import { type ChangeEvent, type FormEvent, useCallback, useMemo, useState } from "react"
 import { DataCard } from "../../../components/DataCard.tsx"
+import { appName } from "../../../lib/identity.ts"
 import { setPostTagsAtom } from "../atoms/whatWorks.ts"
 import { tagWords } from "../model/byTag.ts"
 
@@ -214,7 +215,7 @@ export function PostTagsCard({ postId, tags }: {
   return (
     <DataCard
       title="Tags"
-      line={current?.byOwner === true ? "Set by you; tide keeps them." : "What What works groups this post by."}
+      line={current?.byOwner === true ? `Set by you; ${appName} keeps them.` : "What What works groups this post by."}
       action={action}
     >
       {current === null ?

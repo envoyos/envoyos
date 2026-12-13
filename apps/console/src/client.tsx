@@ -5,7 +5,8 @@ import { Preferences } from "@envoyos/react/Preferences"
  * @since 0.0.1
  */
 import "./styles.css"
-import { BrandMark } from "@envoyos/ui/logo"
+import { installation, origins } from "@envoyos/react/Branding"
+import { IdentityMark } from "@envoyos/ui/branding"
 import { PreviewPanel, previewState } from "@envoyos/ui/preview"
 import { bindTheme, initializeTheme } from "@envoyos/ui/theme"
 import { RouterProvider } from "@tanstack/react-router"
@@ -29,19 +30,20 @@ const scenarios = {
   large: "Large list"
 }
 const scenario = previewState("console", scenarios, true)
-const origin = "https://api." + location.host.replace(/^console\./, "")
+const origin = origins("app").api
+const consoleName = installation?.apps.console?.name ?? "Console"
 const controls = scenario && <PreviewPanel app="Console" scenarios={scenarios} state={scenario} />
 
 function Denied() {
   return (
     <main className="grid min-h-dvh justify-items-center content-center gap-4 text-[13px] [&_h1]:text-[22px] [&_h1]:font-semibold [&_a]:rounded-full [&_a]:bg-fg [&_a]:text-bg [&_a]:px-6 [&_a]:py-2">
-      <BrandMark size={50} />
-      <h1>Console</h1>
+      <IdentityMark app="console" size={50} />
+      <h1>{installation?.apps.console?.title ?? consoleName}</h1>
       {scenario
         ? <p>Owner access required</p>
         : location.hostname === "localhost"
         ? <a href="?preview">Preview Console</a>
-        : <a href={origin + "/system/login?destination=console"}>Sign in to Console</a>}
+        : <a href={origin + "/system/login?destination=console"}>Sign in to {consoleName}</a>}
     </main>
   )
 }

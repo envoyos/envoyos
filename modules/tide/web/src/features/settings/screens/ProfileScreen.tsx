@@ -14,6 +14,7 @@ import { type ChangeEvent, useCallback } from "react"
 import { currentUserAtom } from "../../../atoms/session.ts"
 import { sessionReactivityKey } from "../../../lib/api/client.ts"
 import { accountUrl } from "../../../lib/api/origins.ts"
+import { appName } from "../../../lib/identity.ts"
 import { renameMeAtom } from "../atoms/settings.ts"
 
 import { Loaded } from "../components/Loaded.tsx"
@@ -46,7 +47,7 @@ function renderProfile(signedIn: SignedIn) {
 function Profile({ name }: { readonly name: string }) {
   return (
     <div className="grid gap-5">
-      <SettingsSection title="Tide profile">
+      <SettingsSection title={`${appName} profile`}>
         <ProfilePhoto name={name} />
         <NameRow name={name} />
         <SettingsRow icon={SIGN_OUT} title="workspace">

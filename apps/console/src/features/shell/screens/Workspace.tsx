@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { usePreference } from "@envoyos/react/Access"
+import { installation } from "@envoyos/react/Branding"
 import { useQuery } from "@envoyos/react/Requests"
 import { useLive } from "@envoyos/react/Runtime"
 import {
@@ -130,10 +131,14 @@ export function Workspace(
   const siblings = groups.find(([, items]) => items.some(([key]) => key === page))?.[1] ?? []
 
   useEffect(() => {
-    document.title = page === "traces" && id ? "Trace" : name
-    document.querySelector("meta[name=\"description\"]")?.setAttribute("content", descriptions[page])
+    const brand = installation?.apps.console
+    const description = page === "overview"
+      ? brand?.seoDescription ?? brand?.description ?? descriptions[page]
+      : descriptions[page]
+    document.title = page === "overview" ? brand?.seoTitle ?? name : page === "traces" && id ? "Trace" : name
+    document.querySelector("meta[name=\"description\"]")?.setAttribute("content", description)
     document.querySelector("meta[property=\"og:title\"]")?.setAttribute("content", document.title)
-    document.querySelector("meta[property=\"og:description\"]")?.setAttribute("content", descriptions[page])
+    document.querySelector("meta[property=\"og:description\"]")?.setAttribute("content", description)
   }, [page, name, id])
 
   const search = () => launcher.current?.showModal()

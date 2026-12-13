@@ -20,6 +20,7 @@ import { settingsAtom } from "../../../atoms/settings.ts"
 import { AccountPicker } from "../../../components/AccountPicker.tsx"
 import { DraftReplyDialog } from "../../../components/DraftReplyDialog.tsx"
 import { Page } from "../../../components/layout/Page.tsx"
+import { appName } from "../../../lib/identity.ts"
 import { PersonPost } from "../components/PersonPost.tsx"
 
 import { useAccountRefs } from "../../../hooks/useAccountRef.ts"
@@ -98,7 +99,7 @@ function PersonBody({
     [detail.relations, refs]
   )
   const ranges = useMemo((): ReadonlyArray<TimeRange> => [
-    { id: "All", description: "Since tide first saw them", points: followerPoints(detail.history, timeZone) }
+    { id: "All", description: `Since ${appName} first saw them`, points: followerPoints(detail.history, timeZone) }
   ], [detail.history, timeZone])
   // The account that replies first: one that follows them, or the first shown.
   const [picked, pick] = useState(search.account ?? detail.relations.find((relation) => relation.follows)?.accountId)
@@ -122,7 +123,7 @@ function PersonBody({
         onClick={reply}
         disabled={latest === undefined || scoped.length === 0}
         title={latest === undefined
-          ? "tide hasn't seen a post of theirs yet"
+          ? `${appName} hasn't seen a post of theirs yet`
           : "Draft a reply to their latest captured post"}
       >
         <MessageCircleIcon aria-hidden="true" />
@@ -168,7 +169,7 @@ function PersonBody({
                   !AsyncResult.isSuccess(posts) ?
                   <Skeleton loading label="Loading their posts">{SAMPLE_POSTS}</Skeleton> :
                   posts.value.items.length === 0 ?
-                  <p className="px-0.5 text-[14px] text-fg-muted">tide hasn't seen a post of theirs yet.</p> :
+                  <p className="px-0.5 text-[14px] text-fg-muted">{appName} hasn't seen a post of theirs yet.</p> :
                   (
                     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
                       {posts.value.items.map((card) => (
@@ -243,7 +244,7 @@ export function PersonScreen(
           (
             <Empty
               icon={GROUP}
-              title={`tide hasn't met @${handle}`}
+              title={`${appName} hasn't met @${handle}`}
               description="People show up once one of your accounts sees them on X."
               actions={back}
             />

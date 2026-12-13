@@ -2,6 +2,7 @@ import type { UnknownOperation } from "@envoyos/tide-domain/capture/CaptureHealt
 import type { OperationDrift } from "@envoyos/tide-domain/capture/Drift"
 import { Badge } from "@envoyos/tide-ui/badge"
 import * as DateTime from "effect/DateTime"
+import { appName } from "../../../lib/identity.ts"
 import { agoWords } from "../model/words.ts"
 
 const LIST = "mb-3.5 grid grid-cols-[minmax(0,1fr)] gap-3 border-s border-divider ps-4"
@@ -21,8 +22,8 @@ export function CaptureDrift({ drift, unknown, now }: {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-1 py-3.5 not-last:shadow-[inset_0_-1px_0_var(--color-hairline)]">
       {drift.length === 0 ? null : (
         <>
-          <h3 className="text-[14px] leading-7 font-medium text-fg">What tide couldn't read</h3>
-          <ul className={LIST} aria-label="Operations tide couldn't read">
+          <h3 className="text-[14px] leading-7 font-medium text-fg">What {appName} couldn't read</h3>
+          <ul className={LIST} aria-label={`Operations ${appName} couldn't read`}>
             {drift.map((operation) => (
               <li
                 key={operation.operation}
@@ -59,11 +60,11 @@ export function CaptureDrift({ drift, unknown, now }: {
       )}
       {unknown.length === 0 ? null : (
         <>
-          <h3 className="mt-2 text-[14px] leading-7 font-medium text-fg">Requests tide doesn't know</h3>
+          <h3 className="mt-2 text-[14px] leading-7 font-medium text-fg">Requests {appName} doesn't know</h3>
           <p className="text-[13px] leading-[19px] text-fg-muted">
-            Pages tide reads asked X for these. If one replaced an operation tide reads, it can be added.
+            Pages {appName} reads asked X for these. If one replaced an operation {appName} reads, it can be added.
           </p>
-          <ul className={LIST} aria-label="Requests tide doesn't know">
+          <ul className={LIST} aria-label={`Requests ${appName} doesn't know`}>
             {unknown.map((operation) => (
               <li
                 key={operation.operation}

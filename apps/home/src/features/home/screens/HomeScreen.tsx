@@ -4,8 +4,11 @@
  * @since 0.0.1
  */
 import { usePreference } from "@envoyos/react/Access"
+import { installation, origins } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
 import { useOwner } from "@envoyos/react/Owner"
+import { AppMark } from "@envoyos/ui/app-label"
+import { IdentityMark } from "@envoyos/ui/branding"
 import {
   ArrowUpRight,
   BookOpen,
@@ -24,14 +27,19 @@ import { lazy, Suspense, useState } from "react"
 
 const Personal = lazy(() => import("../components/Activity.tsx"))
 
-const Lockup = lazy(() => import("@envoyos/ui/logo").then(({ Lockup }) => ({ default: Lockup })))
+const hosts = origins("home")
 
 function Today() {
   const now = useNow(30000)
 
   return (
     <time dateTime={now.toISOString()}>
-      {now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+      {now.toLocaleDateString(installation?.locale, {
+        timeZone: installation?.timeZone,
+        weekday: "long",
+        month: "long",
+        day: "numeric"
+      })}
     </time>
   )
 }
@@ -45,47 +53,66 @@ function Today() {
 export function Home({ scenario }: { readonly scenario: string | null }) {
   const [open, setOpen] = useState(scenario === "launcher")
   const preview = scenario !== null
-  const owner = useOwner(preview)
+  const owner = useOwner(preview, "home")
   const local = location.hostname === "localhost"
-  const account = "/auth"
+  const home = installation?.apps.home
   const kit = local ? "http://localhost:4000/" : "https://ui." + location.host + "/"
-  const consoleUrl = local ? "http://localhost:4004/" : "https://console." + location.host + "/"
+  const developer = installation?.developerTools ?? (local || location.hostname.endsWith(".localhost"))
+  const consoleUrl = local ? "http://localhost:4004/" : hosts.console + "/"
   const suffix = preview ? "?preview" : ""
-  const [favorite, setFavorite] = usePreference(preview ? "home.demo.v1.favorite" : "home.v1.favorite", "Console")
+  const [favorite, setFavorite] = usePreference(
+    preview ? "home.demo.v1.favorite" : "home.v1.favorite",
+    installation?.defaultApp ?? "console"
+  )
+
+  const products = Object.values(installation?.apps ?? {}).filter(({ id }) =>
+    !["home", "auth", "console", "share"].includes(id)
+  )
   const apps = [
-    { name: "UI kit", icon: Boxes, href: kit },
-    { name: "Console", icon: MonitorIcon, href: consoleUrl + suffix },
-    { name: "Account", icon: UserRound, href: account + suffix }
+    ...developer ? [{ id: "ui", name: "UI kit", icon: Boxes, href: kit }] : [],
+    ...products.map(({ id, name, origin }) => ({ id, name, href: origin, icon: undefined })),
+    {
+      id: "console",
+      name: installation?.apps.console?.name ?? "Console",
+      icon: MonitorIcon,
+      href: consoleUrl + suffix
+    },
+    {
+      id: "auth",
+      name: installation?.apps.auth?.name ?? "Account",
+      icon: UserRound,
+      href: (local ? "/auth" : hosts.account) + suffix
+    }
   ]
+  const useAppMark = (id: string) => installation?.apps[id]?.icon || installation?.apps[id]?.logo
   const resources = [
-    { name: "Icons", icon: LayoutGridIcon, href: kit + "foundations/icons" },
-    { name: "Illustrations", icon: LayersIcon, href: kit + "foundations/illustrations" },
-    ...local ? [] : [{ name: "API reference", icon: BookOpen, href: "https://api." + location.host + "/docs" }]
+    ...developer ?
+      [
+        { name: "Icons", icon: LayoutGridIcon, href: kit + "foundations/icons" },
+        { name: "Illustrations", icon: LayersIcon, href: kit + "foundations/illustrations" }
+      ] :
+      [],
+    ...installation?.docs ? [{ name: "Documentation", icon: BookOpen, href: installation.docs }] : [],
+    ...installation?.support ? [{ name: "Support", icon: UserRound, href: installation.support }] : []
   ]
+
   useHotkey("Mod+K", () => setOpen(true))
 
   return (
     <main className="mx-auto min-h-dvh max-w-4xl px-5 pb-20 text-[13px] sm:px-12 [&_a]:focus-ring [&_button]:focus-ring">
       <header className="flex h-20 items-center justify-between">
-        {owner?.name || owner?.image ?
-          (
-            <span className="mr-4 flex min-w-0 items-center gap-2.5 text-base font-semibold">
-              {owner.image && <img alt="" src={owner.image} className="size-8 rounded-lg" />}
-              <span className="truncate">{owner.name ?? "Workspace"}</span>
-            </span>
-          ) :
-          (
-            <Suspense fallback={<span className="h-5 w-24" />}>
-              <Lockup size="sm" />
-            </Suspense>
-          )}
+        <span className="mr-4 flex min-w-0 items-center gap-2.5 text-base font-semibold">
+          <IdentityMark app="home" size={28} fallback={owner?.image} />
+          <span className="truncate">{installation?.customName ? installation.name : owner?.name ?? "Workspace"}</span>
+        </span>
         <ThemeSwitch className="w-28" />
       </header>
       <section className="mt-[8vh]">
         <div className="mb-7 flex items-end justify-between gap-2">
           <div className="text-fg-muted">
             <Today />
-            <h1 className="mt-1 text-3xl font-[560] tracking-tight text-ink">Home</h1>
+            <h1 className="mt-1 text-3xl font-[560] tracking-tight text-ink">{home?.title ?? home?.name ?? "Home"}</h1>
+            {home?.description && <p className="mt-2 max-w-prose text-sm">{home.description}</p>}
           </div>
           <button
             className="flex h-8 items-center gap-2 rounded-md border border-hairline bg-panel px-2.5 text-fg-muted hover:bg-hover"
@@ -98,22 +125,22 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
           </button>
         </div>
         <nav aria-label="Apps" className="grid gap-2 sm:grid-cols-3">
-          {apps.toSorted((a, b) => Number(b.name === favorite) - Number(a.name === favorite)).map((
-            { name, icon: Icon, href }
+          {apps.toSorted((a, b) => Number(b.id === favorite) - Number(a.id === favorite)).map((
+            { id, name, icon: Icon, href }
           ) => (
             <div
-              key={name}
+              key={id}
               className="flex items-center rounded-lg border border-hairline bg-linear-to-br from-panel to-bg pr-3 hover:border-icon-muted"
             >
-              <a className="flex flex-1 items-center gap-3 rounded-md p-4 font-medium sm:py-6" href={href}>
-                <Icon size={18} />
-                {name}
+              <a className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-4 font-medium sm:py-6" href={href}>
+                {Icon && !useAppMark(id) ? <Icon size={18} /> : <AppMark app={id} />}
+                <span className="truncate">{name}</span>
               </a>
               <button
                 aria-label={"Pin " + name}
-                aria-pressed={name === favorite}
+                aria-pressed={id === favorite}
                 className="rounded p-1 text-icon-muted hover:text-fg aria-pressed:text-accent"
-                onClick={() => setFavorite(name === favorite ? "" : name)}
+                onClick={() => setFavorite(id === favorite ? "" : id)}
               >
                 <StarIcon size={15} />
               </button>
@@ -126,21 +153,31 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             consoleUrl={consoleUrl}
             open={open}
             close={() => setOpen(false)}
-            entries={[...apps, ...resources]}
+            entries={[
+              ...apps.map(({ id, name, href, icon }) => ({
+                name,
+                href,
+                icon,
+                app: icon && !useAppMark(id) ? undefined : id
+              })),
+              ...resources
+            ]}
           />
         </Suspense>
-        <nav
-          aria-label="Resources"
-          className="mt-9 flex flex-wrap gap-5 border-t border-hairline pt-5 text-xs text-fg-muted"
-        >
-          {resources.map(({ name, icon: Icon, href }) => (
-            <a className="flex items-center gap-1.5 hover:text-ink" href={href} key={name}>
-              <Icon size={15} />
-              {name}
-              <ArrowUpRight size={12} />
-            </a>
-          ))}
-        </nav>
+        {resources.length > 0 && (
+          <nav
+            aria-label="Resources"
+            className="mt-9 flex flex-wrap gap-5 border-t border-hairline pt-5 text-xs text-fg-muted"
+          >
+            {resources.map(({ name, icon: Icon, href }) => (
+              <a className="flex items-center gap-1.5 hover:text-ink" href={href} key={name}>
+                <Icon size={15} />
+                {name}
+                <ArrowUpRight size={12} />
+              </a>
+            ))}
+          </nav>
+        )}
       </section>
     </main>
   )

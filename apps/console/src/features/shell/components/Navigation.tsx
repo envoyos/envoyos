@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { useOwner } from "@envoyos/react/Owner"
+import { identity, IdentityMark } from "@envoyos/ui/branding"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
   ArrowLeftIcon,
@@ -14,7 +15,6 @@ import {
   StarIcon,
   X
 } from "@envoyos/ui/icons"
-import { BrandMark } from "@envoyos/ui/logo"
 import { ThemeSwitch } from "@envoyos/ui/theme"
 import { useEffect, useRef, useState } from "react"
 import { useSidebar } from "../hooks/useSidebar.ts"
@@ -43,7 +43,8 @@ export function Navigation(
     preview: boolean
   }
 ) {
-  const owner = useOwner(preview)
+  const owner = useOwner(preview, "console")
+  const consoleName = identity?.apps.console?.name ?? "Console"
   const settings = settingsPages.has(page)
   const sidebar = useSidebar(preview)
   const previous = useRef<Page>("overview")
@@ -121,24 +122,25 @@ export function Navigation(
               {settings ?
                 (
                   <a
-                    aria-label="Back to Console"
+                    aria-label={"Back to " + consoleName}
                     href={href(previous.current)}
                     onClick={close}
                     className="text-fg-muted hover:text-ink"
                   >
-                    <ArrowLeftIcon size={16} />Console
+                    <ArrowLeftIcon size={16} />
+                    {consoleName}
                   </a>
                 ) :
                 (
                   <a href={href("overview")} className="min-w-0" onClick={close}>
-                    {owner?.image
-                      ? <img alt="" src={owner.image} className="size-[21px] shrink-0 rounded-md" />
-                      : <BrandMark size={21} />}
-                    <span className="truncate">{owner?.name ?? "Workspace"}</span>
+                    <IdentityMark app="console" size={21} fallback={owner?.image} />
+                    <span className="truncate">
+                      {identity?.customName ? identity.name : owner?.name ?? "Workspace"}
+                    </span>
                   </a>
                 )}
               <IconButton
-                aria-label="Search Console"
+                aria-label={"Search " + consoleName}
                 shortcut="mod+k"
                 onClick={search}
               >
@@ -163,7 +165,7 @@ export function Navigation(
               className="flex-1 min-h-0 overflow-auto px-3 pt-2 pb-6 [scrollbar-width:thin] [&_a]:flex [&_a]:items-center [&_a]:gap-2 [&_a]:h-7 max-md:[&_a]:h-10 [&_a]:my-px [&_a]:px-2 [&_a]:rounded-md [&_a]:text-fg-muted [&_a]:font-medium [&_a:hover]:bg-hover [&_a:hover]:text-fg [&_a[aria-current]]:bg-selected [&_a[aria-current]]:text-ink"
               ref={rail}
               data-surface="sidebar"
-              aria-label={settings ? "Settings" : "Console"}
+              aria-label={settings ? "Settings" : consoleName}
             >
               {settings && <h2 className="px-2 mb-3 text-sm font-semibold">Settings</h2>}
               <div className="space-y-4">

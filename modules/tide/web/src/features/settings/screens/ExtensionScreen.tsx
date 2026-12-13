@@ -18,6 +18,8 @@ import { accountsAtom } from "../../../atoms/accounts.ts"
 import { settingsAtom } from "../../../atoms/settings.ts"
 import { useAccountRef } from "../../../hooks/useAccountRef.ts"
 import { useNow } from "../../../hooks/useNow.ts"
+import { apiOrigin } from "../../../lib/api/origins.ts"
+import { appName } from "../../../lib/identity.ts"
 import { captureHealthAtom, rebuildsAtom } from "../atoms/settings.ts"
 import { CaptureDrift } from "../components/CaptureDrift.tsx"
 import { Loaded } from "../components/Loaded.tsx"
@@ -89,20 +91,20 @@ export function ExtensionScreen() {
       >
         <ol>
           <Step n={1} title="Build it">
-            <p>From the tide repository:</p>
+            <p>Run this from the repository root.</p>
             <CopyField value={BUILD} label="the build command" />
           </Step>
           <Step n={2} title="Load it unpacked">
             <p>
               Open <code className="font-mono text-fg">chrome://extensions</code>{" "}
               (or Helium's), turn on Developer mode, choose Load unpacked and pick{" "}
-              <code className="font-mono text-fg">apps/extension/dist</code>.
+              <code className="font-mono text-fg">modules/tide/extension/dist</code>.
             </p>
           </Step>
           <Step n={3} title="Pair it">
             <p>
-              <Link to="/settings/devices" className={LINK}>Pair the extension</Link>{" "}
-              under Devices, then enter tide's address and the code in its popup.
+              <Link to="/settings/devices" className={LINK}>Pair the extension</Link> under Devices, then enter{" "}
+              <code className="font-mono text-fg">{apiOrigin}</code> and the code in its popup.
             </p>
           </Step>
           <Step n={4} title="Browse X">
@@ -118,7 +120,7 @@ export function ExtensionScreen() {
       </SettingsSection>
       <SettingsSection
         title="Keeping captures"
-        description="Raw captures let Tide rebuild your history."
+        description={`Raw captures let ${appName} rebuild your history.`}
       >
         <Loaded atom={settingsAtom} sample={SAMPLE_SETTINGS} what="how long captures are kept">
           {renderRetention}
@@ -209,13 +211,13 @@ function HealthRows({ health }: { readonly health: CaptureHealth }) {
       {health.failed + health.unattributed + health.partial + health.quarantined === 0 ? null : (
         <SettingsRow
           icon={WARNING}
-          title="Batches tide couldn't fully use"
+          title={`Batches ${appName} couldn't fully use`}
           description={[
             health.failed === 0 ? null : `${health.failed} couldn't be read at all yet; they're kept to read again`,
             health.partial === 0 ? null : `${health.partial} were read in part`,
             health.quarantined === 0 ?
               null :
-              `${health.quarantined} held records tide can't read yet, kept as they came`,
+              `${health.quarantined} held records ${appName} can't read yet, kept as they came`,
             health.unattributed === 0 ?
               null :
               `${health.unattributed} came from an X account you haven't added; add it to keep them`

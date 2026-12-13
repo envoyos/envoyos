@@ -5,9 +5,10 @@ import { accountsAtom } from "../../atoms/accounts.ts"
 import { ConversationScreen } from "../../features/ask/screens/ConversationScreen.tsx"
 import { preload } from "../../lib/atomRegistry.ts"
 import { pageTitle } from "../../lib/documentHead.ts"
+import { appName } from "../../lib/identity.ts"
 
 export const Route = createFileRoute("/_app/asks_/$conversationId")({
-  head: () => ({ meta: [{ title: pageTitle("Ask tide") }] }),
+  head: () => ({ meta: [{ title: pageTitle(`Ask ${appName}`) }] }),
   loader: () => preload([accountsAtom]),
   component: ConversationRoute
 })

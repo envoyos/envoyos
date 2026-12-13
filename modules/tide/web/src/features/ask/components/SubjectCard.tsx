@@ -11,6 +11,7 @@ import { ImageIcon, LinkIcon, TextQuoteIcon, XIcon } from "lucide-react"
 import { type ReactNode, useMemo, useState } from "react"
 import { draftImagesAtom } from "../../../atoms/draftImages.ts"
 import { targetPostAtom } from "../../../atoms/posts.ts"
+import { appName } from "../../../lib/identity.ts"
 
 const FRAME = "flex min-h-[72px] items-center gap-3 rounded-2xl bg-field px-3.5 py-3"
 const LINK = <LinkIcon />
@@ -109,7 +110,7 @@ export function SubjectCard({ subject, uploading, onClear }: {
     case "Post":
       return (
         <CapturedPost onClear={onClear} id={subject.postId}>
-          <Line icon={TEXT} onClear={onClear}>A post tide hasn't captured</Line>
+          <Line icon={TEXT} onClear={onClear}>A post {appName} hasn't captured</Line>
         </CapturedPost>
       )
     case "Link": {

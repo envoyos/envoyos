@@ -1,4 +1,5 @@
 import { useQuery } from "@envoyos/react/Requests"
+import { appName } from "@envoyos/ui/app-label"
 import { Button } from "@envoyos/ui/button"
 import { PlusIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
@@ -42,7 +43,8 @@ export function BudgetsScreen() {
         <p className="text-xs text-fg-muted">
           {app && (
             <>
-              Showing {app} and shared budgets. <a href={screen.href("budgets")} className="underline">Show all</a>
+              Showing {appName(app)} and shared budgets.{" "}
+              <a href={screen.href("budgets")} className="underline">Show all</a>
               {" "}
             </>
           )}

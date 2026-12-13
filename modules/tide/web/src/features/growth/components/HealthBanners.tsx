@@ -15,6 +15,7 @@ import { scopedAccountsAtom } from "../../../atoms/accounts.ts"
 import { settingsAtom } from "../../../atoms/settings.ts"
 import { useAccountRef } from "../../../hooks/useAccountRef.ts"
 import { useNow } from "../../../hooks/useNow.ts"
+import { appName } from "../../../lib/identity.ts"
 import { healthTodayAtom } from "../atoms/health.ts"
 import { bannerOf } from "../model/health.ts"
 
@@ -44,7 +45,7 @@ function AccountBanner({ account, today, onHide }: {
         <SheetContent>
           <SheetHeader>
             <SheetTitle>@{account.handle} today</SheetTitle>
-            <SheetDescription>What tide noticed, and why it may be.</SheetDescription>
+            <SheetDescription>What {appName} noticed, and why it may be.</SheetDescription>
           </SheetHeader>
           <SheetBody className="flex flex-col gap-4">
             <ul className="flex list-disc flex-col gap-1.5 ps-5 text-[14px] leading-5 text-fg">
@@ -52,7 +53,7 @@ function AccountBanner({ account, today, onHide }: {
             </ul>
             <p className="text-[14px] leading-5 text-pretty text-fg">
               {today.explanation ??
-                "No explanation yet. tide's models write one within the day, when they are on and within budget."}
+                `No explanation yet. ${appName}'s models write one within the day, when they are on and within budget.`}
             </p>
             <Link
               to="/growth/health"

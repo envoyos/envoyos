@@ -18,6 +18,7 @@ import * as Exit from "effect/Exit"
 import * as Schema from "effect/Schema"
 import { type FormEvent, type ReactNode, useCallback, useState } from "react"
 import { apiOrigin } from "../../../lib/api/origins.ts"
+import { appName } from "../../../lib/identity.ts"
 import { pairingAtom } from "../atoms/settings.ts"
 import { extensionDeviceName } from "../model/pairing.ts"
 import { needsVerification, VerifyAccess } from "./DeviceAccess.tsx"
@@ -81,7 +82,7 @@ export function PairExtensionDialog({ open, onOpenChange }: {
               <DialogHeader>
                 <DialogTitle>Pair the extension</DialogTitle>
                 <DialogDescription>
-                  Get a one-time code, then enter it in the extension's popup to connect it to tide.
+                  Get a one-time code, then enter it in the extension's popup to connect it to {appName}.
                 </DialogDescription>
               </DialogHeader>
               <DialogBody className="flex flex-col gap-5">

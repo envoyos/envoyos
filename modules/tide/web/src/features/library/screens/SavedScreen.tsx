@@ -5,11 +5,12 @@ import { BookmarkIcon, BrainIcon } from "lucide-react"
 import { useState } from "react"
 import { ChoiceSelect } from "../../../components/ChoiceSelect.tsx"
 import { usePaged } from "../../../hooks/usePaged.ts"
+import { appName } from "../../../lib/identity.ts"
 import { savedPages } from "../atoms/library.ts"
 import { LibraryLayout } from "../components/LibraryLayout.tsx"
 import { PostResults, POSTS_LOADING } from "../components/PostResults.tsx"
 
-const SOURCES = [["all", "All saved"], ["bookmarks", "X bookmarks"], ["memory", "Tide memory"]] as const
+const SOURCES = [["all", "All saved"], ["bookmarks", "X bookmarks"], ["memory", `${appName} memory`]] as const
 const RIBBON = <BookmarkIcon />
 
 const cardOf = (saved: SavedPost) => saved.card

@@ -3,6 +3,7 @@ import { SettingsRow, SettingsSection } from "@envoyos/tide-ui/tide/settings/set
 import { formatBytes, UsageBar, type UsagePart } from "@envoyos/tide-ui/tide/settings/usage-bar"
 import { ImageIcon, ImagesIcon } from "lucide-react"
 import { useMemo } from "react"
+import { appName } from "../../../lib/identity.ts"
 import { storageAtom } from "../atoms/settings.ts"
 import { Loaded } from "../components/Loaded.tsx"
 
@@ -24,7 +25,7 @@ export function StorageScreen() {
   return (
     <SettingsSection
       title="Image storage"
-      description="Private images stored by Tide."
+      description={`Private images stored by ${appName}.`}
     >
       <Loaded atom={storageAtom} sample={SAMPLE} what="your storage">{renderUsage}</Loaded>
     </SettingsSection>

@@ -22,6 +22,7 @@ import { Page } from "../../../components/layout/Page.tsx"
 import { PostLink } from "../../../components/RouteLinks.tsx"
 import { useAccountRefs } from "../../../hooks/useAccountRef.ts"
 import { useAskAbout } from "../../../hooks/useAskAbout.ts"
+import { appName } from "../../../lib/identity.ts"
 import { SAMPLE_POST } from "../../../lib/samples.ts"
 import { postAtom, threadAtom } from "../atoms/library.ts"
 import { MoreLikeThis } from "../components/MoreLikeThis.tsx"
@@ -190,7 +191,7 @@ export function PostMissing() {
       <Empty
         icon={GLASS}
         title="This post isn't in your library"
-        description="tide hasn't seen it on any of your accounts yet."
+        description={`${appName} hasn't seen it on any of your accounts yet.`}
         actions={BACK}
       />
     </Page>

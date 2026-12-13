@@ -3,6 +3,7 @@ import { Button } from "@envoyos/tide-ui/button"
 import { duration, ease } from "@envoyos/tide-ui/lib/motion"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useCallback } from "react"
+import { appName } from "../../../lib/identity.ts"
 import { connectionAtom } from "../../../lib/live.ts"
 
 const HIDDEN = { opacity: 0, y: -6, scale: 0.96 } as const
@@ -40,7 +41,7 @@ export function ConnectionNote() {
                 <span className="absolute inset-0 animate-ping rounded-full bg-warning opacity-60 motion-reduce:animate-none" />
                 <span className="relative size-2 rounded-full bg-warning" />
               </span>
-              {connection === "outdated" ? "tide was updated" : "Reconnecting…"}
+              {connection === "outdated" ? `${appName} was updated` : "Reconnecting…"}
               {connection === "outdated" ?
                 <Button size="xs" shape="pill" onClick={reload}>Reload</Button> :
                 <span className="w-2" />}

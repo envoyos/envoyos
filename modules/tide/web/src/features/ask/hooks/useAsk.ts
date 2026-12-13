@@ -7,6 +7,7 @@ import * as Cause from "effect/Cause"
 import * as Option from "effect/Option"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { AskOpening } from "../../../atoms/askSheet.ts"
+import { appName } from "../../../lib/identity.ts"
 import { cancelRunAtom, runAtom, startAtom, threadAtom } from "../atoms/ask.ts"
 import { applyEvent, emptyTurn, interrupt, type TideTurn, type Turn, turnsOf } from "../model/thread.ts"
 
@@ -24,7 +25,7 @@ export interface AskState {
   readonly runId: string | null
 }
 
-const COULD_NOT_START = "Ask tide couldn't start just now. Try again in a moment."
+const COULD_NOT_START = `Ask ${appName} couldn't start just now. Try again in a moment.`
 const CONNECTION_LOST = "The connection dropped before the answer finished. Try again."
 const STILL_RUNNING = "The last answer is still on its way. Try again once it finishes."
 

@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { apiConnectionAtom } from "@envoyos/client/Atoms"
+import { origins } from "@envoyos/react/Branding"
 import { createRuntime } from "@envoyos/react/Runtime"
 
 /**
@@ -14,4 +15,4 @@ import { createRuntime } from "@envoyos/react/Runtime"
  */
 export const runtime = createRuntime({ app: "home", principal: "browser", grantRevision: "summary" })
 
-runtime.registry.set(apiConnectionAtom, { origin: "https://api." + location.host })
+runtime.registry.set(apiConnectionAtom, { origin: origins("home").api })

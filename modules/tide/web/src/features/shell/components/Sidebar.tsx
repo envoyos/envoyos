@@ -1,8 +1,9 @@
 import { cn } from "@envoyos/tide-ui/lib/cn"
-import { Lockup } from "@envoyos/tide-ui/tide/logo"
 import { Search01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Link, useRouterState } from "@tanstack/react-router"
+import { Lockup } from "../../../components/Brand.tsx"
+import { appName } from "../../../lib/identity.ts"
 import { isAt, SCREENS } from "../model/navigation.ts"
 import { PersonMenu } from "./PersonMenu.tsx"
 import { ScopePicker } from "./ScopePicker.tsx"
@@ -19,7 +20,7 @@ export function Sidebar({ waitingCount, onSearch, onNavigate }: {
       <Link
         to="/home"
         onClick={onNavigate}
-        aria-label="tide, home"
+        aria-label={`${appName}, home`}
         className="flex h-10 shrink-0 items-center rounded-full px-3 outline-none focus-ring max-md:hidden lg:self-start"
       >
         <Lockup wordmarkClassName="max-lg:hidden" />

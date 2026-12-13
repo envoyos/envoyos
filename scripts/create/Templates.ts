@@ -45,9 +45,41 @@ export function project(id: string, mode: "system" | "independent" | "headless")
   if (!web) return files
 
   files.set(
+    "web/public/assets/icon.svg",
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect fill="#111318" width="64" height="64" rx="14"/><text x="32" y="46" text-anchor="middle" fill="white" font-family="sans-serif" font-size="40">${
+      id.charAt(0).toUpperCase()
+    }</text></svg>
+`
+  )
+  files.set(
+    "web/public/assets/app.webmanifest",
+    JSON.stringify(
+      {
+        name: id,
+        short_name: id,
+        start_url: "/",
+        display: "standalone",
+        icons: [{ src: "/assets/icon.svg", sizes: "any", type: "image/svg+xml" }]
+      },
+      null,
+      2
+    ) + "\n"
+  )
+  files.set(
     "web/index.html",
     `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${id}</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${id}</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="">
+<meta name="theme-color" content="#101012">
+<meta property="og:title" content="${id}">
+<meta property="og:description" content="">
+<meta property="og:site_name" content="${id}">
+<meta property="og:image" content="/assets/icon.svg">
+<meta property="og:image:alt" content="${id}">
+<link rel="manifest" href="/assets/app.webmanifest">
+<link rel="icon" href="/assets/icon.svg">
+</head>
 <body><div id="root"></div><script type="module" src="/src/client.tsx"></script></body></html>
 `
   )
@@ -85,22 +117,23 @@ ${
   mode === "system"
     ? "import { AccessPanel } from \"@envoyos/ui/access-panel\"\n"
     : ""
-}import { session } from "@envoyos/react/Runtime"
+}import { installation, origins } from "@envoyos/react/Branding"
+import { session } from "@envoyos/react/Runtime"
 import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
 import "./styles.css"
 
 const root = createRoot(document.getElementById("root")!)
-const api = new URL("/${id}", location.origin)
-api.hostname = location.hostname.replace(/^[^.]+/, "api")
+const api = new URL("/${id}", origins("app").api)
+const name = installation?.apps["${id}"]?.name ?? "${id}"
 
 session(api.href).pipe(
   Effect.match({
     onFailure: () => root.render(<a href={api.href + "/login"}>Sign in</a>),
     onSuccess: () => root.render(${
       mode === "system"
-        ? `<AccessPanel title="${id}"><p>Signed in</p></AccessPanel>`
-        : `<main className="p-12"><h1>${id}</h1></main>`
+        ? `<AccessPanel app="${id}" title={name}><p>Signed in</p></AccessPanel>`
+        : `<main className="p-12"><h1>{name}</h1></main>`
     })
   }),
   Effect.runFork

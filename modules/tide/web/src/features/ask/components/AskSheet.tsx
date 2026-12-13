@@ -1,12 +1,13 @@
 import { useAtom, useAtomValue } from "@effect/atom-react/Hooks"
 import type { Account } from "@envoyos/tide-domain/accounts/Account"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@envoyos/tide-ui/sheet"
-import { DropMark } from "@envoyos/tide-ui/tide/logo"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useCallback, useState } from "react"
 import { useMediaQuery } from "usehooks-ts"
 import { accountsAtom, scopedAccountsAtom } from "../../../atoms/accounts.ts"
 import { type AskOpening, askSheetAtom } from "../../../atoms/askSheet.ts"
+import { AppMark } from "../../../components/Brand.tsx"
+import { appName } from "../../../lib/identity.ts"
 import { AskConversation } from "./AskConversation.tsx"
 
 const NO_ACCOUNTS: ReadonlyArray<Account> = []
@@ -36,7 +37,7 @@ export function AskSheet() {
       <SheetContent size="lg" className="flex flex-col bg-bg data-[side=bottom]:h-[calc(90dvh-8px)]">
         <SheetHeader className="ps-4 pb-5 sm:ps-5">
           <SheetTitle className="flex items-center gap-2 text-[18px] font-bold">
-            <DropMark className="text-accent" /> Ask tide
+            <AppMark className="text-accent" /> Ask {appName}
           </SheetTitle>
         </SheetHeader>
         {shown === null ?

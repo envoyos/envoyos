@@ -6,6 +6,7 @@ import { FetchHttpClient } from "effect/http"
 import { Atom } from "effect/reactivity"
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react"
 import { useSessionStorage } from "usehooks-ts"
+import { installation } from "./Branding.tsx"
 
 type Value = typeof Schema.Json.Type
 type Values = Readonly<Record<string, Value>>
@@ -57,7 +58,7 @@ type ThemeBinding = (value: string, change: (value: string) => void) => () => vo
 type Props = { surface: string; children: ReactNode; theme: ThemeBinding; preview: boolean }
 
 function Appearance({ theme }: { theme: ThemeBinding }) {
-  const [value, set] = usePreference("theme", "system")
+  const [value, set] = usePreference("theme", installation?.theme ?? "system")
   const [accent] = usePreference("accent", "blue")
   useEffect(() => theme(value, set), [value, set, theme])
   useEffect(() => {

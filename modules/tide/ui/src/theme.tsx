@@ -26,13 +26,15 @@ export function bindTheme(value: string, change: (value: string) => void) {
 
 function readPreference(): ThemePreference {
   if (binding) return binding.value
-  if (accountTheme) return "system"
+  const configured = document.documentElement.dataset.defaultTheme
+  const fallback = configured === "dark" || configured === "light" ? configured : "system"
+  if (accountTheme) return fallback
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
-    return stored === "light" || stored === "dark" ? stored : "system"
+    return stored === "light" || stored === "dark" || stored === "system" ? stored : fallback
   } catch {
-    // Storage can be blocked (private mode, sandboxed previews); the system theme still works.
-    return "system"
+    // Storage can be blocked in private windows and sandboxed previews.
+    return fallback
   }
 }
 

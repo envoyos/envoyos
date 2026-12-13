@@ -16,6 +16,7 @@ import { ArrowLeftIcon, ArrowUpRightIcon } from "lucide-react"
 import { type ClipboardEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { AskOpening } from "../../../atoms/askSheet.ts"
 import { AccountPicker } from "../../../components/AccountPicker.tsx"
+import { appName } from "../../../lib/identity.ts"
 import { uploadScreenshotAtom } from "../atoms/ask.ts"
 import { useAsk } from "../hooks/useAsk.ts"
 import { toolWords, type Turn } from "../model/thread.ts"
@@ -135,12 +136,12 @@ export function AskConversation({ opening, accounts, defaultAccount, page = fals
         <header className="flex h-16 shrink-0 items-center gap-3 border-b border-divider px-3 sm:px-4">
           <Link
             to="/asks"
-            aria-label="Back to Ask tide"
+            aria-label={`Back to Ask ${appName}`}
             className="grid size-9 shrink-0 place-items-center rounded-full outline-none focus-ring hover:bg-hover"
           >
             <ArrowLeftIcon className="size-5" />
           </Link>
-          <h1 className="truncate text-[17px] font-semibold" title={state.title}>{state.title || "Ask tide"}</h1>
+          <h1 className="truncate text-[17px] font-semibold" title={state.title}>{state.title || `Ask ${appName}`}</h1>
           {account && account.id === state.account && (
             <span className="ms-auto max-w-[35%] shrink-0 truncate text-sm text-fg-muted">@{account.handle}</span>
           )}

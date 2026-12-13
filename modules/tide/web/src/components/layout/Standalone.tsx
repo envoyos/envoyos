@@ -1,7 +1,7 @@
 import { duration, ease } from "@envoyos/tide-ui/lib/motion"
-import { DropMark, Lockup } from "@envoyos/tide-ui/tide/logo"
 import { motion, useReducedMotion } from "motion/react"
 import type { ReactNode } from "react"
+import { AppMark, Lockup } from "../Brand.tsx"
 
 const RISE = { opacity: 0, y: 8 } as const
 const REST = { opacity: 1, y: 0 } as const
@@ -42,7 +42,7 @@ export function Standalone({
               aria-hidden="true"
               className="grid size-12 place-items-center text-ink"
             >
-              <DropMark size={42} />
+              <AppMark size={42} />
             </span>
             <div className="flex flex-col gap-2">
               <h1 className="font-display text-[28px] leading-[34px] font-semibold tracking-[-0.03em] text-fg text-balance">

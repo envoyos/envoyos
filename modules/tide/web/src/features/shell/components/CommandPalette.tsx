@@ -35,6 +35,7 @@ import { askSheetAtom } from "../../../atoms/askSheet.ts"
 import { useAccountRef } from "../../../hooks/useAccountRef.ts"
 import { ALL_ACCOUNTS } from "../../../lib/accountScope.ts"
 import { accountUrl } from "../../../lib/api/origins.ts"
+import { appName } from "../../../lib/identity.ts"
 import { MORE, PALETTE_HOTKEY, type Screen, SCREENS, VIEWS } from "../model/navigation.ts"
 import { RunCycleDialog } from "./RunCycleDialog.tsx"
 import { SCREEN_ICONS } from "./screenIcons.tsx"
@@ -123,7 +124,7 @@ export function CommandPalette({
     <>
       <Dialog open={open} onOpenChange={onOpenChange} presentation="dialog">
         <DialogContent morph={false} showClose={false} className="mt-[12vh] mb-auto w-[min(560px,calc(100%-2rem))]">
-          <DialogTitle className="sr-only">Search tide</DialogTitle>
+          <DialogTitle className="sr-only">Search {appName}</DialogTitle>
           <Command onAction={run} autoHighlight>
             <CommandInput aria-label="Search views, accounts and settings" placeholder="Go to or do…" />
             <CommandEmpty>Nothing matches that.</CommandEmpty>

@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { identity } from "@envoyos/ui/branding"
 import { ArrowUpRight, CloudUpload, Download, FileText, Link2, Link2Off, Send } from "@envoyos/ui/icons"
 
 import { AccessPanel } from "@envoyos/ui/access-panel"
@@ -17,13 +18,16 @@ import { Textarea } from "@envoyos/ui/textarea"
  * @since 0.0.1
  */
 export function ShareScreen() {
+  const brand = identity?.apps.share
+
   return (
-    <AccessPanel>
+    <AccessPanel app="share">
       <fieldset id="controls" aria-label="Shared item">
-        <h1 id="shared-title">Shared item</h1>
+        <h1 id="shared-title">{brand?.title ?? "Shared item"}</h1>
         <form id="redeem">
           <Link2 />
-          <h1>Shared with you</h1>
+          <h1>{brand?.title ?? "Shared with you"}</h1>
+          {brand?.description && <p>{brand.description}</p>}
           <label>
             Passphrase <span>If required</span>
             <Input id="passphrase" placeholder="Enter passphrase" type="password" autoComplete="off" maxLength={256} />

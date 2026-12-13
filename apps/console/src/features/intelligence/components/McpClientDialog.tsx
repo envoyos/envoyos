@@ -257,7 +257,7 @@ export function McpClientDialog() {
                   </form.Field>
                 )}
                 {!apps.length && !operations.length && (
-                  <p>Enable Tide or grant an application access to a connection first.</p>
+                  <p>Enable an application with MCP tools or grant an application access to a connection first.</p>
                 )}
                 <form.Field name="discovery">
                   {(field) => (

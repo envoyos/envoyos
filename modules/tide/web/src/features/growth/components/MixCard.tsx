@@ -8,6 +8,7 @@ import { AppWindowIcon } from "lucide-react"
 import { useCallback } from "react"
 import { CardEmpty } from "../../../components/CardEmpty.tsx"
 import { DataCard } from "../../../components/DataCard.tsx"
+import { appName } from "../../../lib/identity.ts"
 import { mixLine, mixParts } from "../model/mix.ts"
 
 const ICON = <AppWindowIcon />
@@ -21,7 +22,7 @@ function Body({ mix }: { readonly mix: FeedMix }) {
       <CardEmpty
         icon={ICON}
         title="Your For You shows up as you scroll it"
-        description="Open X with the extension on and tide reads what it serves you."
+        description={`Open X with the extension on and ${appName} reads what it serves you.`}
       />
     )
   }

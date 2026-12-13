@@ -9,6 +9,7 @@ import { HeartPulseIcon } from "lucide-react"
 import { useMemo } from "react"
 import { CardEmpty } from "../../../components/CardEmpty.tsx"
 import { DataCard } from "../../../components/DataCard.tsx"
+import { appName } from "../../../lib/identity.ts"
 import { healthAtom } from "../atoms/health.ts"
 import { dayWords, followerPoints, reachPoints } from "../model/health.ts"
 
@@ -103,7 +104,7 @@ export function HealthTab({ account }: { readonly account: Account }) {
         <CardEmpty
           icon={ICON}
           title="Health shows after a day of captures"
-          description="tide checks each account once a day: its reach, posting, follows and replies."
+          description={`${appName} checks each account once a day: its reach, posting, follows and replies.`}
         />
       </div>
     )

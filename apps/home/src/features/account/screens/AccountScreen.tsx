@@ -5,6 +5,7 @@
  */
 import { useOwner } from "@envoyos/react/Owner"
 import { AccessPanel } from "@envoyos/ui/access-panel"
+import { identity, IdentityMark } from "@envoyos/ui/branding"
 import { Button } from "@envoyos/ui/button"
 import {
   ChevronRight,
@@ -18,7 +19,6 @@ import {
   Ticket
 } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
-import { BrandMark } from "@envoyos/ui/logo"
 import { useState } from "react"
 
 import { OwnerProfile } from "../components/OwnerProfile.tsx"
@@ -46,7 +46,9 @@ function MoreOptions() {
  * @since 0.0.1
  */
 export function AccountScreen({ preview = false }: { preview?: boolean }) {
-  const owner = useOwner(preview)
+  const owner = useOwner(preview, "auth")
+  const brand = identity?.apps.auth
+  const workspace = identity?.customName ? identity.name : owner?.name
 
   return (
     <AccessPanel>
@@ -69,16 +71,17 @@ export function AccountScreen({ preview = false }: { preview?: boolean }) {
       <div id="passkeys">
         <div id="welcome">
           <div className="account-emblem" aria-hidden="true">
-            {owner?.image ? <img alt="" src={owner.image} className="size-16 rounded-2xl" /> : <BrandMark size={64} />}
+            <IdentityMark app="auth" size={64} fallback={owner?.image} />
           </div>
-          <h1>{owner?.name ? "Sign in to " + owner.name : "Sign in"}</h1>
+          <h1>{brand?.title ?? (workspace ? "Sign in to " + workspace : "Sign in")}</h1>
+          {brand?.description && <p>{brand.description}</p>}
           <Button block shape="rounded" variant="primary" id="login" data-mode="login">
             <Fingerprint />Sign in with passkey
           </Button>
           <MoreOptions />
         </div>
         <div id="account" hidden>
-          <h1>Account</h1>
+          <h1>{brand?.name ?? "Account"}</h1>
           <p>Security and access</p>
         </div>
         <details name="access" id="setup-options">

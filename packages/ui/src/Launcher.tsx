@@ -5,6 +5,7 @@
  */
 import { useDebouncedValue } from "@tanstack/react-pacer"
 import { type RefObject, useState } from "react"
+import { AppMark } from "./app-label.tsx"
 import { ArrowUpRight, Search, type SystemIcon, X } from "./icons.tsx"
 
 import { Button } from "./button.tsx"
@@ -19,7 +20,7 @@ export function Launcher(
   { dialog, entries, onClose }: {
     onClose?: () => void
     dialog: RefObject<HTMLDialogElement | null>
-    entries: ReadonlyArray<{ name: string; href: string; icon?: SystemIcon }>
+    entries: ReadonlyArray<{ name: string; href: string; icon?: SystemIcon | undefined; app?: string | undefined }>
   }
 ) {
   const [query, setQuery] = useState("")
@@ -77,7 +78,7 @@ export function Launcher(
               key={entry.href}
               href={entry.href}
             >
-              {Icon && <Icon size={17} className="text-fg-muted" />}
+              {entry.app ? <AppMark app={entry.app} /> : Icon && <Icon size={17} className="text-fg-muted" />}
               {entry.name}
               <ArrowUpRight size={15} className="ml-auto text-fg-subtle" />
             </a>

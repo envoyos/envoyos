@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { usePreference } from "@envoyos/react/Access"
+import { origins } from "@envoyos/react/Branding"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { StarIcon } from "@envoyos/ui/icons"
 import { Launcher } from "@envoyos/ui/Launcher"
@@ -86,7 +87,10 @@ export default function Activity({ preview, consoleUrl, entries, open, close }: 
     }
   })
   const matches = links.flatMap((group) =>
-    group.items.map((item) => ({ name: group.name + " · " + item.title, href: item.href }))
+    group.items.filter((item) => !entries.some((entry) => entry.href === item.href)).map((item) => ({
+      name: group.name + " · " + item.title,
+      href: item.href
+    }))
   )
 
   function move(index: number, step: number) {
@@ -106,7 +110,7 @@ export default function Activity({ preview, consoleUrl, entries, open, close }: 
           <div className="mt-8 flex gap-4 text-fg-muted">
             <a
               className="text-fg hover:underline"
-              href={"https://api." + location.host + "/system/login?destination=home"}
+              href={origins("home").api + "/system/login?destination=home"}
             >
               Sign in to view activity
             </a>

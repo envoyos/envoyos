@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react/Hooks"
-
 import { McpConfig } from "@envoyos/tide-domain/api/McpApi"
 import { Cycle } from "@envoyos/tide-domain/cycles/Cycle"
 import { CycleId } from "@envoyos/tide-domain/Ids"
@@ -15,6 +14,8 @@ import { CalendarClockIcon, KeyRoundIcon, TimerIcon } from "lucide-react"
 import { useCallback } from "react"
 import { cyclesAtom } from "../../../atoms/cycles.ts"
 import { settingsAtom } from "../../../atoms/settings.ts"
+import { mcpUrl } from "../../../lib/api/origins.ts"
+import { appName } from "../../../lib/identity.ts"
 import { mcpConfigAtom } from "../atoms/settings.ts"
 import { CycleSchedule } from "../components/CycleSchedule.tsx"
 import { Loaded } from "../components/Loaded.tsx"
@@ -81,7 +82,7 @@ export function AgentScreen() {
       </SettingsSection>
       <SettingsSection
         title="Connect T3 Code"
-        description="Add Tide as an MCP server, then install the skills."
+        description={`Add ${appName} as an MCP server, then install the skills.`}
       >
         <AgentToken />
         <Loaded atom={mcpConfigAtom} sample={SAMPLE_CONFIG} what="the agent's config">{renderConfig}</Loaded>
@@ -114,12 +115,10 @@ function AgentToken() {
       icon={KEY}
       title="MCP access"
       stack
-      description="Create a Tide client in the console. Use a separate token for each agent."
+      description={`Create a ${appName} client in the console. Use a separate token for each agent.`}
     >
       <a
-        href={location.hostname === "localhost"
-          ? "http://localhost:4004/mcp?preview"
-          : "https://console." + location.host.replace(/^tide\./, "") + "/mcp"}
+        href={mcpUrl}
         className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
       >
         Open MCP settings

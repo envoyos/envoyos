@@ -6,6 +6,7 @@ import { type ReactNode, useCallback } from "react"
 import { currentUserAtom } from "../atoms/session.ts"
 import { loginUrl } from "../lib/api/origins.ts"
 import { leaveSession } from "../lib/atomRegistry.ts"
+import { appName } from "../lib/identity.ts"
 import { rememberRoute } from "../lib/returnRoute.ts"
 import { sessionView } from "../lib/sessionView.ts"
 import { Standalone } from "./layout/Standalone.tsx"
@@ -33,7 +34,7 @@ export function SignedIn({ children }: { readonly children: (signedIn: SignedInU
         <div className="grid min-h-dvh place-items-center" aria-busy="true">
           <Spinner
             size={20}
-            label="Loading tide"
+            label={`Loading ${appName}`}
             className="animate-[fade-in_200ms_400ms_both] motion-reduce:animate-none"
           />
         </div>
@@ -47,13 +48,13 @@ export function SignedIn({ children }: { readonly children: (signedIn: SignedInU
       )
     case "outdated":
       return (
-        <Standalone title="tide was updated" lead="Reload to get the new version.">
+        <Standalone title={`${appName} was updated`} lead="Reload to get the new version.">
           <Button size="lg" shape="pill" block onClick={reload}>Reload</Button>
         </Standalone>
       )
     case "unreachable":
       return (
-        <Standalone title="Can't reach tide" lead="Check your connection, then try again.">
+        <Standalone title={`Can't reach ${appName}`} lead="Check your connection, then try again.">
           <Button size="lg" shape="pill" variant="secondary" block onClick={retry}>Try again</Button>
         </Standalone>
       )

@@ -8,6 +8,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useCallback } from "react"
 import { memoryListAtom } from "../../../atoms/memory.ts"
 import { useMemoryMove } from "../../../hooks/useMemoryMove.ts"
+import { appName } from "../../../lib/identity.ts"
 
 const EVERY_STATUS = { status: "active,proposed,retired" } as const
 
@@ -57,7 +58,7 @@ export function LearnedSheet({ open, onOpenChange, learned }: {
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent size="lg">
         <SheetHeader>
-          <SheetTitle>What tide learned</SheetTitle>
+          <SheetTitle>What {appName} learned</SheetTitle>
           <SheetDescription>Your agent reads memory before every cycle. Change anything here.</SheetDescription>
         </SheetHeader>
         <SheetBody className="flex flex-col gap-6">

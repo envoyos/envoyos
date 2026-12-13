@@ -1,3 +1,4 @@
+import { appName } from "../../../lib/identity.ts"
 // The app's screens, as the sidebar, the phone's tab bar and the command palette list them.
 import type { HotkeySequence } from "@tanstack/react-hotkeys"
 
@@ -62,7 +63,12 @@ export const SCREENS: ReadonlyArray<Screen> = [
     keywords: ["followers", "circles", "profiles", "relationships"],
     hotkey: ["G", "P"]
   },
-  { to: "/asks", label: "Ask tide", section: "more", keywords: ["conversations", "history", "chat", "past asks"] },
+  {
+    to: "/asks",
+    label: `Ask ${appName}`,
+    section: "more",
+    keywords: ["conversations", "history", "chat", "past asks"]
+  },
   { to: "/library", label: "Library", section: "more", keywords: ["posts", "bookmarks", "saved"], hotkey: ["G", "L"] },
   { to: "/activity", label: "Activity", section: "more", keywords: ["sessions", "history", "seen"] },
   {

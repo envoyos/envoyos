@@ -5,6 +5,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type ChangeEvent, useCallback, useEffect } from "react"
 import { currentUserAtom } from "../../../atoms/session.ts"
 import { ProfileAvatar } from "../../../components/ProfileAvatar.tsx"
+import { appName } from "../../../lib/identity.ts"
 
 const colors = ["blue", "yellow", "pink", "purple", "orange", "green"] as const
 const themes = [["light", "Light"], ["dark", "Dark"], ["system", "Use system setting"]] as const
@@ -32,8 +33,9 @@ export function Appearance() {
         <div className="min-w-0">
           <p className="truncate font-bold">{name}</p>
           <p className="text-sm text-fg-muted">
-            Your theme and <span className="font-medium text-accent-700">accent color</span>{" "}
-            apply to all your Tide accounts across devices.
+            Your theme and <span className="font-medium text-accent-700">accent color</span> apply to all your {appName}
+            {" "}
+            accounts across devices.
           </p>
         </div>
       </div>

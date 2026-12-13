@@ -13,6 +13,7 @@ import * as Exit from "effect/Exit"
 import { ExternalLinkIcon, MessageCircleIcon, SendIcon, UnlinkIcon } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useInterval } from "usehooks-ts"
+import { appName } from "../../../lib/identity.ts"
 import {
   telegramLinkAtom,
   telegramLinkCodeAtom,
@@ -81,7 +82,7 @@ function NotLinked({ onWaiting }: { readonly onWaiting: () => void }) {
     tab?.close()
     setProblem(
       Cause.squash(exit.cause) instanceof Unavailable ?
-        "This tide has no Telegram bot set up yet." :
+        `This ${appName} has no Telegram bot set up yet.` :
         "The link wasn't made. Try again in a moment."
     )
   }, [makeCode, onWaiting])
@@ -133,7 +134,9 @@ function Linked({ link }: { readonly link: TelegramLink }) {
 
   const sendTest = useCallback(async () => {
     const exit = await test({})
-    if (Exit.isSuccess(exit)) return void toast.success({ title: "Sent", description: "Look in your chat with tide." })
+    if (Exit.isSuccess(exit)) {
+      return void toast.success({ title: "Sent", description: `Look in your chat with ${appName}.` })
+    }
     const error = Cause.squash(exit.cause)
     toast.error({
       title: "The test wasn't sent",

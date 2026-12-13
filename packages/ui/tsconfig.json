@@ -12,5 +12,5 @@
     ],
     "skipLibCheck": true
   },
-  "references": []
+  "references": [{ "path": "../protocol" }]
 }

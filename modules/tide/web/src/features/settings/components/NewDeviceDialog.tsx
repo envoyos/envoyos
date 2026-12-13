@@ -20,6 +20,7 @@ import * as Exit from "effect/Exit"
 import * as Schema from "effect/Schema"
 import { TriangleAlertIcon } from "lucide-react"
 import { type FormEvent, type ReactNode, useCallback, useMemo, useState } from "react"
+import { appName } from "../../../lib/identity.ts"
 import { createDeviceAtom, devicesReactivityKey, securityReactivityKey } from "../atoms/settings.ts"
 import { needsVerification, VerifyAccess } from "./DeviceAccess.tsx"
 import { typedName } from "./RenameDialog.tsx"
@@ -73,7 +74,7 @@ export function NewDeviceDialog({ open, onOpenChange }: {
       if (needsVerification(exit.cause)) return setProblem(<VerifyAccess />)
       setProblem(
         Cause.squash(exit.cause) instanceof Conflict ?
-          "You have the most devices tide allows. Revoke one you no longer use first." :
+          `You have the most devices ${appName} allows. Revoke one you no longer use first.` :
           "The device wasn't made. Try again in a moment."
       )
     }
@@ -100,7 +101,7 @@ export function NewDeviceDialog({ open, onOpenChange }: {
               <DialogHeader>
                 <DialogTitle>New device</DialogTitle>
                 <DialogDescription>
-                  A token for the Tide API. It expires after 30 days.
+                  A token for the {appName} API. It expires after 30 days.
                 </DialogDescription>
               </DialogHeader>
               <DialogBody className="flex flex-col gap-5">

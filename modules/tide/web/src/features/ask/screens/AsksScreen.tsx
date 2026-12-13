@@ -16,7 +16,6 @@ import { SegmentedControl, SegmentedControlItem } from "@envoyos/tide-ui/segment
 import { Skeleton } from "@envoyos/tide-ui/skeleton"
 import { AccountAvatar, type AccountRef } from "@envoyos/tide-ui/tide/account-avatar"
 import { LoadProblem } from "@envoyos/tide-ui/tide/load-problem"
-import { DropMark } from "@envoyos/tide-ui/tide/logo"
 import { toast } from "@envoyos/tide-ui/toast"
 import { Link } from "@tanstack/react-router"
 import { format, isSameDay, subDays } from "date-fns"
@@ -27,10 +26,12 @@ import { MessagesSquareIcon, SearchIcon, SquarePenIcon, Trash2Icon } from "lucid
 import { type ChangeEvent, useCallback, useMemo, useState } from "react"
 import { accountsAtom } from "../../../atoms/accounts.ts"
 import { askSheetAtom } from "../../../atoms/askSheet.ts"
+import { AppMark } from "../../../components/Brand.tsx"
 import { ListFooter } from "../../../components/ListFooter.tsx"
 import { useAccountRefs } from "../../../hooks/useAccountRef.ts"
 import { useNow } from "../../../hooks/useNow.ts"
 import { usePaged } from "../../../hooks/usePaged.ts"
+import { appName } from "../../../lib/identity.ts"
 import { askReactivityKey, conversationsAtom, deleteAtom } from "../atoms/ask.ts"
 
 const ICON = <MessagesSquareIcon />
@@ -94,7 +95,7 @@ function Row(
           <AccountAvatar account={account} size="md" /> :
           (
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-field">
-              <DropMark size={22} />
+              <AppMark size={22} />
             </span>
           )}
         <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
@@ -177,7 +178,7 @@ export function AsksScreen() {
     <div className="mx-auto flex w-full max-w-[800px] flex-col gap-5 px-4 pt-5 pb-28 sm:px-8 sm:pt-8">
       <header className="flex items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 text-[23px] font-bold tracking-tight">
-          <DropMark size={28} className="text-accent" />Ask tide
+          <AppMark size={28} className="text-accent" />Ask {appName}
         </h1>
         <Button shape="pill" onClick={start}>
           <SquarePenIcon aria-hidden="true" />New ask
@@ -191,7 +192,7 @@ export function AsksScreen() {
         }}
         className="self-start"
       >
-        <SegmentedControlItem value="outsideX">Tide &amp; Telegram</SegmentedControlItem>
+        <SegmentedControlItem value="outsideX">{appName} &amp; Telegram</SegmentedControlItem>
         <SegmentedControlItem value="extension">From X</SegmentedControlItem>
         <SegmentedControlItem value="all">All</SegmentedControlItem>
       </SegmentedControl>

@@ -9,6 +9,7 @@ import { allOf } from "../shared/Counts.ts"
 import { ask } from "../shared/Messages.ts"
 import { readSettings, writeSettings } from "../shared/Settings.ts"
 import { needsPairing, type Status } from "../shared/Status.ts"
+import { useInstallation } from "../shared/useInstallation.ts"
 import { useStatus } from "../shared/useStatus.ts"
 import { driftOf, sizeOf, stateOf, whenOf } from "../shared/Wording.ts"
 import { Accounts } from "./Accounts.tsx"
@@ -55,9 +56,10 @@ export function Popup() {
     [update]
   )
   const pause = useCallback((paused: boolean) => set({ paused }), [set])
+  const identity = useInstallation(read && !read.status.offline && read.status.identity ? serverUrl : null)
   const openTide = useCallback(() => {
-    if (serverUrl !== null) void chrome.tabs.create({ url: serverUrl })
-  }, [serverUrl])
+    if (identity) void chrome.tabs.create({ url: identity.origin })
+  }, [identity])
   const goOffline = useCallback((offline: boolean) => set({ offline }), [set])
   const repair = useCallback(() => setRepairing((now) => !now), [])
   const paired = useCallback(() => {
@@ -83,6 +85,7 @@ export function Popup() {
           <Lockup size="sm" />
           <Badge tone={state.tone} dot={state.tone === "live" ? "pulse" : true}>{state.label}</Badge>
         </div>
+        {identity && <p className="truncate text-xs text-fg-muted">{identity.name} · {identity.app}</p>}
         {state.detail !== null && <p className="text-[13px] text-fg-muted">{state.detail}</p>}
       </header>
 
@@ -155,11 +158,11 @@ export function Popup() {
           <Button variant="ghost" size="icon-sm" aria-label="Settings" onClick={openSettings}>
             <SettingsIcon />
           </Button>
-          {serverUrl !== null && connected && (
+          {identity && connected && (
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Open tide"
+              aria-label={"Open " + identity.app}
               onClick={openTide}
             >
               <ExternalLinkIcon />

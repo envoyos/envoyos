@@ -1,3 +1,4 @@
+import { appName } from "../../../lib/identity.ts"
 // How Settings words what it shows: when something last happened, what a device may do, quiet hours, cycles and the
 // alerts Telegram sends.
 import type { Scope } from "@envoyos/tide-domain/Auth"
@@ -15,7 +16,7 @@ const SCOPE_WORDS: Readonly<Record<Scope, string>> = {
   write: "writes",
   ingest: "uploads captures",
   admin: "manages",
-  ask: "asks tide"
+  ask: `asks ${appName}`
 }
 
 /** What a device token may do, as a short sentence: "Reads and writes", "Uploads captures". */
@@ -35,7 +36,7 @@ export const TRIGGERS: Readonly<Record<CycleTrigger, string>> = {
   automation: "Scheduled",
   manual: "Asked for",
   chat: "In a conversation",
-  fallback: "tide's fallback",
+  fallback: `${appName}'s fallback`,
   weekly: "Weekly review"
 }
 
@@ -54,7 +55,7 @@ export const ALERTS: ReadonlyArray<{ readonly kind: AlertKind; readonly label: s
   { kind: "milestone", label: "Post and follower milestones" },
   { kind: "captureNudge", label: "Inactive captures" },
   { kind: "agent", label: "Messages from your agent" },
-  { kind: "xChanged", label: "X data interruptions", detail: "When tide loses or regains access to X data." },
+  { kind: "xChanged", label: "X data interruptions", detail: `When ${appName} loses or regains access to X data.` },
   { kind: "missedCycle", label: "Missed cycles" },
   { kind: "spend", label: "Daily or monthly budget reached" },
   { kind: "healthFlag", label: "Account health", detail: "Sudden changes in reach, posting or follows." },

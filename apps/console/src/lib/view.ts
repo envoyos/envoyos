@@ -24,6 +24,7 @@ export const collectionOnly = new Set<Page>([
   "infrastructure",
   "database",
   "metrics",
+  "errors",
   "cache",
   "search",
   "guests",

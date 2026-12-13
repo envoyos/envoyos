@@ -29,6 +29,12 @@ export function preview(scenario: string) {
         : Effect.sync(() => {
           if (scenario === "empty") return []
           const items = [...records(view)]
+          if (view.page === "errors") {
+            return [
+              ...items,
+              ...records({ ...view, page: "traces", mode: "failures" }).map((row) => ({ ...row, section: "Failures" }))
+            ]
+          }
           if (view.page !== "metrics") return items
 
           const traces = records({ ...view, page: "traces" })

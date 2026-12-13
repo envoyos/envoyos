@@ -19,11 +19,11 @@ const clock = new Intl.DateTimeFormat(undefined, {
  */
 export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
   const { view, href } = useScreen()
-  const traces = view.page === "traces"
+  const traces = view.page === "traces" || view.page === "errors"
   const peak = Math.max(1, ...rows.map((row) => Number(row.durationMs ?? 0)))
   return (
     <div className="mx-3 @min-[720px]:mx-[22px] overflow-auto rounded-lg border border-hairline">
-      <table className="min-w-[774px] w-full text-left text-xs tabular-nums [&_th]:bg-panel [&_th]:font-medium [&_th]:text-fg-muted [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2.5">
+      <table className="@max-[820px]:block @max-[820px]:[&_thead]:sr-only @max-[820px]:[&_tbody]:block @max-[820px]:[&_tbody_tr]:grid @max-[820px]:[&_tbody_tr]:grid-cols-[minmax(0,1fr)_auto] @max-[820px]:[&_tbody_tr]:py-2 @max-[820px]:[&_td]:py-1! @max-[820px]:[&_td:nth-child(3)]:col-span-2 @max-[820px]:[&_td:last-child]:w-auto @max-[820px]:[&_td:last-child_a]:block @max-[820px]:[&_td:last-child_a]:max-w-32 w-full text-left text-xs tabular-nums [&_th]:bg-panel [&_th]:font-medium [&_th]:text-fg-muted [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2.5">
         <thead>
           <tr>
             <th>Local time</th>
@@ -61,7 +61,7 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
                   </a>
                 </td>
                 <td>
-                  <span className="flex items-center gap-2 truncate text-fg-muted">
+                  <span className="relative flex items-center gap-2 truncate text-fg-muted w-fit max-w-full">
                     {row.app ? <AppLink app={String(row.app)} /> : display("app", row.app)}
                   </span>
                 </td>

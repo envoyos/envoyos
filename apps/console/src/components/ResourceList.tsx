@@ -17,14 +17,18 @@ import { Inspector } from "./Inspector.tsx"
  * @since 0.0.1
  */
 export function ResourceList(
-  props: { children?: ReactNode; render?: ComponentProps<typeof Collection>["children"] }
+  props: {
+    rows?: ReturnType<typeof useScreen>["rows"]
+    children?: ReactNode
+    render?: ComponentProps<typeof Collection>["children"]
+  }
 ) {
   const screen = useScreen()
   return (
     <>
       <div className="h-full overflow-auto inert:invisible" inert={!!screen.selected}>
         {screen.rows.length > 0 && props.children}
-        <Collection {...screen}>{props.render}</Collection>
+        <Collection {...screen} rows={props.rows ?? screen.rows}>{props.render}</Collection>
       </div>
       {screen.selected && (
         <Inspector key={screen.view.id} fullPage {...screen} row={screen.selected}>

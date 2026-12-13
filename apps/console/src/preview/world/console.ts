@@ -293,7 +293,8 @@ export function createWorld(scenario: string) {
       provider,
       id: "account-" + i,
       label: i === 0 ? "Personal" : provider,
-      health: i === 0 ? "Expired" : "Connected",
+      health: i === 0 ? "consent" : "healthy",
+      state: i === 0 ? "reauthorize" : "active",
       checked: now - 20 * minute,
       scopes: ["read"]
     })),

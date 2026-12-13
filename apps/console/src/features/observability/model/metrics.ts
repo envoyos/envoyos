@@ -20,7 +20,7 @@ export type MetricChart = {
   series: Array<{ name: string; values: Array<number | null> }>
 }
 
-function counts(buckets: ReadonlyArray<ReadonlyArray<Entry>>, field: "outcome" | "app") {
+function counts(buckets: ReadonlyArray<ReadonlyArray<Entry>>, field: "outcome" | "app" | "operation") {
   const label = (row: Entry) => String(row[field] ?? "Unknown")
   const totals = new Map<string, number>()
   for (const row of buckets.flat()) totals.set(label(row), (totals.get(label(row)) ?? 0) + 1)
@@ -57,11 +57,17 @@ function charts(records: ReadonlyArray<Entry>, unit: "traces" | "logs"): Array<M
     count: samples.length,
     unit
   }
-  if (unit === "logs") return [{ ...base, name: "Logs by severity", series: counts(buckets, "outcome") }]
+  if (unit === "logs") {
+    return [
+      { ...base, name: "Logs by severity", series: counts(buckets, "outcome") },
+      { ...base, name: "Logs by application", series: counts(buckets, "app") }
+    ]
+  }
 
   const result: Array<MetricChart> = [
     { ...base, name: "Traces by outcome", series: counts(buckets, "outcome") },
-    { ...base, name: "Traces by application", series: counts(buckets, "app") }
+    { ...base, name: "Traces by application", series: counts(buckets, "app") },
+    { ...base, name: "Traces by operation", series: counts(buckets, "operation") }
   ]
   const durations = buckets.map((items) =>
     items.flatMap((row) => typeof row.durationMs === "number" ? [row.durationMs] : []).sort((a, b) => a - b)

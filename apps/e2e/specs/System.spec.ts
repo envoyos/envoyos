@@ -367,6 +367,21 @@ test("Console scopes the usage breakdown to the selected application", async ({ 
   await expect(page.getByRole("table")).toContainText("classification")
 })
 
+test("Console isolates incomplete provider checks and opens failed traces", async ({ page }) => {
+  const origin = origins.api.replace("api.", "console.")
+  await page.goto(origin + "/services?preview")
+  await expect(page.getByText("Bucket reachable")).toBeVisible()
+  await page.getByRole("button", { name: /Needs attention/ }).click()
+  await expect(page.getByText("Bucket reachable")).toBeHidden()
+  await expect(page.getByText("Missing ERROR_DSN")).toBeVisible()
+  await page.goto(origin + "/errors?preview")
+  await page.locator("[data-record]").first().click()
+  await page.getByRole("button", { name: "Logs", exact: true }).click()
+  await page.getByRole("link", { name: /All logs in trace/ }).click()
+  await expect(page).toHaveURL(/logs\?.*trace=[a-f0-9]+/)
+  await expect(page.locator("[data-record]").first()).toBeVisible()
+})
+
 test("a trace keeps span details available when zoomed", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/traces?preview")
   const chart = page.getByRole("region", { name: "Signal distribution" })

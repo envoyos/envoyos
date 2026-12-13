@@ -1,4 +1,5 @@
 import { ResourceList } from "../../../components/ResourceList.tsx"
+import { StatGrid } from "../../../components/StatGrid.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display, keyOf } from "../../../lib/records.ts"
 
@@ -13,8 +14,10 @@ export function BackupsScreen() {
     Number(b.started) - Number(a.started)
   )
   const verified = points.find((row) => row.state === "Verified")
+  const summary = rows.filter((row) => row.section === "Recovery")
   return (
-    <ResourceList>
+    <ResourceList rows={points}>
+      {summary.length > 0 && <StatGrid items={summary} />}
       <section data-surface="card" className="m-5 rounded-lg bg-panel p-5">
         <h3 className="text-xs text-fg-muted">Latest verified recovery point</h3>
         <p className="mt-1 text-lg font-medium">

@@ -1,10 +1,48 @@
-import { ResourceList } from "../../../components/ResourceList.tsx"
+import { useScreen } from "../../../hooks/useScreen.ts"
+import { display, keyOf, title } from "../../../lib/records.ts"
+import { MetricPlot } from "../components/MetricPlot.tsx"
+import { SignalRows } from "../components/SignalRows.tsx"
+import { metricCharts } from "../model/metrics.ts"
 
-/**
- * @stability unstable
- * @category components
- * @since 0.0.1
- */
+/** @stability unstable */
 export function ErrorsScreen() {
-  return <ResourceList />
+  const { rows, href, view } = useScreen()
+  const failures = rows.filter((row) => row.section === "Failures")
+  const summaries = rows.filter((row) => row.section !== "Failures" && row.name !== "Last sample")
+  const charts = metricCharts(failures, []).filter((chart) =>
+    chart.name === "Traces by operation" || chart.unit === "ms"
+  )
+  return (
+    <>
+      <section className="grid gap-3 p-3 @min-[720px]:p-[22px]">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,185px),1fr))]">
+          {summaries.map((row) => (
+            <article key={keyOf(row)} className="rounded-lg border border-hairline bg-panel/60 p-4">
+              <h2 className="text-xs text-fg-muted">{title(row).replaceAll("_", " ")}</h2>
+              <p className="mt-2 text-xl font-medium tabular-nums">
+                {row.freshness === "unavailable"
+                  ? "Unavailable"
+                  : display(String(row.name), row.value ?? row.count ?? row.values)}
+              </p>
+              {row.freshness === "stale" && <small className="text-warning">Stale sample</small>}
+              {typeof row.trace === "string" && (
+                <a className="inline-block mt-2 text-xs hover:underline" href={href("traces", row.trace)}>
+                  Open trace →
+                </a>
+              )}
+            </article>
+          ))}
+        </div>
+        <header className="flex items-center justify-between gap-2">
+          <h2 className="font-medium">Failed traces · {failures.length}</h2>
+          <span className="text-xs text-fg-muted">Sampled · Last {view.since}</span>
+        </header>
+        <div className="grid gap-3 @min-[780px]:grid-cols-2">
+          {charts.map((chart) => <MetricPlot key={chart.name} chart={chart} />)}
+        </div>
+        {!failures.length && <p className="text-fg-muted">No failed traces returned for this window.</p>}
+      </section>
+      {failures.length > 0 && <SignalRows rows={failures} />}
+    </>
+  )
 }

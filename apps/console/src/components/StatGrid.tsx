@@ -4,8 +4,9 @@ import { display, keyOf, title } from "../lib/records.ts"
 import { SampleStatus } from "./RecordLinks.tsx"
 
 /** @stability unstable */
-export function StatGrid() {
-  const { rows, name } = useScreen()
+export function StatGrid({ items: readings }: { items?: ReturnType<typeof useScreen>["rows"] }) {
+  const { rows: all, name } = useScreen()
+  const rows = readings ?? all
   const items = rows.filter((row) => row.name !== "Last sample")
   if (!items.length) {
     return <p role="status" className="p-5 text-fg-muted">No {name.toLowerCase()} readings available</p>

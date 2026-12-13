@@ -97,7 +97,19 @@ export const telemetryQueries = {
   "incidents": (_view, get) => get.result(incidentsAtom),
   "database": metricsProjection("database"),
   "infrastructure": metricsProjection("infrastructure"),
-  "errors": metricsProjection("errors"),
+  "errors": Effect.fnUntraced(function*(view, get) {
+    const [summary, failures] = yield* Effect.all([
+      metricsProjection("errors")(view, get).pipe(Effect.result),
+      get.result(tracesAtom(new TraceFilter({ since: view.since, mode: "failures" }))).pipe(Effect.result)
+    ], { concurrency: 2 })
+    if (summary._tag === "Failure" && failures._tag === "Failure") return yield* Effect.fail(summary.failure)
+    return [
+      ...summary._tag === "Success" ? summary.success : [{ name: "Error metrics", freshness: "unavailable" }],
+      ...failures._tag === "Success"
+        ? failures.success.rows.map((row) => ({ ...row, source: failures.success.source, section: "Failures" }))
+        : [{ name: "Failed traces", freshness: "unavailable" }]
+    ]
+  }),
   "metrics": Effect.fnUntraced(function*({ since }, get) {
     const [summary, traces, logs] = yield* Effect.all([
       get.result(sampleAtom("overview", since)).pipe(Effect.result),

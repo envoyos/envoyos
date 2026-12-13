@@ -175,6 +175,20 @@ export function Collection(
   const spans = page === "traces" && id
   const customTable = active.layout === "Table" && !active.group && Equal.equals(active.hidden, defaults.hidden)
   const filtered = range || term || conditions.rules.length > 0
+  const compact = rows.length <= 6 && !filtered && !saved && !displayState && [
+    "backups",
+    "accounts",
+    "bindings",
+    "integrations",
+    "webhooks",
+    "guests",
+    "shares",
+    "sessions",
+    "devices",
+    "credentials",
+    "notifications",
+    "alerts"
+  ].includes(page)
   const more = ["inbox", "events", "activity", "devices", "guests", "credentials", "shares", "sessions"].includes(page)
 
   return (
@@ -182,7 +196,8 @@ export function Collection(
       {rows.length > 0 && (page === "runs" || page === "queues") && (
         <RunVolume rows={rows} queue={page === "queues"} conditions={conditions} change={change} />
       )}
-      {rows.length > 0 && (
+      {compact && <div className="h-4" />}
+      {rows.length > 0 && !compact && (
         <div className="flex flex-wrap min-h-11 py-2 items-center px-3 gap-2 @min-[720px]:px-[22px] @min-[720px]:gap-3 text-xs text-fg-muted">
           {overview ?
             <h2 className="flex-1 text-sm font-[550] text-fg">Recent runs</h2> :

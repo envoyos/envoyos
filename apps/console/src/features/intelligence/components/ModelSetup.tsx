@@ -19,6 +19,7 @@ import { Switch } from "@envoyos/ui/switch"
 import { Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { useState } from "react"
+import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
 import { catalogAtom, localModelsAtom } from "../atoms/catalog.ts"
@@ -100,17 +101,19 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
   const context = same ? current.context : Math.min(entry?.context ?? 96000, 96000)
   const output = same ? current.maxTokens : Math.min(entry?.maxTokens ?? 8000, 8000, context)
 
+  function dismiss() {
+    command.registry.set(command.atom, Atom.Reset)
+    close()
+  }
+  useSavedChange(result._tag === "Success" && !result.waiting, "Profile saved", dismiss)
   return (
     <Dialog
       open
       onOpenChange={(next) => {
-        if (next || result.waiting) return
-        if (result._tag === "Success") operator.list(view).invalidate()
-        command.registry.set(command.atom, Atom.Reset)
-        close()
+        if (!next && !result.waiting) dismiss()
       }}
     >
-      <DialogContent className="sm:w-[560px]">
+      <DialogContent showClose={!result.waiting} className="sm:w-[560px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Boxes size={16} className="text-icon" />
@@ -122,202 +125,191 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
               : "Choose a connection and model, then grant access to applications separately."}
           </DialogDescription>
         </DialogHeader>
-        {result._tag === "Success" ?
-          (
-            <>
-              <DialogBody role="status">Profile saved.</DialogBody>
-              <DialogFooter>
-                <DialogClose>Done</DialogClose>
-              </DialogFooter>
-            </>
-          ) :
-          (
-            <form
-              className="flex min-h-0 flex-col"
-              onSubmit={(event) => {
-                event.preventDefault()
-                const form = new FormData(event.currentTarget)
-                if (!available && form.has("enabled")) {
-                  return setError("This model has no verified rate. Save it disabled or choose a catalog model.")
-                }
-                const config = {
-                  ...current,
-                  name: String(form.get("name")).trim(),
-                  provider,
-                  model: model.trim(),
-                  connection: !local && selected !== current?.integration ? selected : undefined,
-                  integration: selected === current?.integration ? selected : undefined,
-                  apps: current?.apps ?? [],
-                  aliases: current?.aliases ?? [],
-                  privacy: current?.privacy ?? ["internal"],
-                  enabled: form.has("enabled"),
-                  streaming: form.has("streaming"),
-                  tools: form.has("tools"),
-                  modes: form.getAll("modes"),
-                  context: Number(form.get("context")),
-                  maxTokens: Number(form.get("maxTokens")),
-                  timeoutMs: current?.timeoutMs ?? 120000,
-                  concurrency: Number(form.get("concurrency")),
-                  pricing: same && !entry ? current.pricing : undefined
-                }
-                const payload = Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined))
-                if (!Schema.is(profile)(payload) || !payload.modes.length || payload.maxTokens > payload.context) {
-                  return setError("Check the profile name, model ID, capabilities and token limits.")
-                }
-                if (payload.roles?.some((item) => !supports(payload, item.app, item.role))) {
-                  return setError(
-                    "This configuration doesn’t support all assigned roles. Reassign them before changing capabilities."
-                  )
-                }
-                setError("")
-                submit({ key: crypto.randomUUID(), value: "", row: payload })
-              }}
-            >
-              <DialogBody className="grid gap-4 text-[13px]">
-                <div className="grid gap-3 sm:grid-cols-[2fr_3fr]">
-                  <label className="grid min-w-0 gap-1.5">
-                    Profile name<Input
-                      name="name"
-                      required
-                      readOnly={!!current}
-                      defaultValue={current?.name ?? ""}
-                      placeholder="quick-replies"
-                      maxLength={128}
-                    />
-                  </label>
-                  <ProviderPicker
-                    label="Provider connection"
-                    value={selected}
-                    change={(id) => {
-                      if (id !== selected) {
-                        select(id)
-                        setModel("")
-                      }
-                    }}
-                    options={[
-                      ...choices,
-                      ...(current?.integration
-                        ? [{
-                          id: current.integration,
-                          name: "Anthropic integration",
-                          provider: "anthropic",
-                          enabled: true
-                        }]
-                        : []),
-                      { id: "ollama", provider: "ollama", name: "Ollama · Local", enabled: true }
-                    ]}
+        <form
+          className="flex min-h-0 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const form = new FormData(event.currentTarget)
+            if (!available && form.has("enabled")) {
+              return setError("This model has no verified rate. Save it disabled or choose a catalog model.")
+            }
+            const config = {
+              ...current,
+              name: String(form.get("name")).trim(),
+              provider,
+              model: model.trim(),
+              connection: !local && selected !== current?.integration ? selected : undefined,
+              integration: selected === current?.integration ? selected : undefined,
+              apps: current?.apps ?? [],
+              aliases: current?.aliases ?? [],
+              privacy: current?.privacy ?? ["internal"],
+              enabled: form.has("enabled"),
+              streaming: form.has("streaming"),
+              tools: form.has("tools"),
+              modes: form.getAll("modes"),
+              context: Number(form.get("context")),
+              maxTokens: Number(form.get("maxTokens")),
+              timeoutMs: current?.timeoutMs ?? 120000,
+              concurrency: Number(form.get("concurrency")),
+              pricing: same && !entry ? current.pricing : undefined
+            }
+            const payload = Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined))
+            if (!Schema.is(profile)(payload) || !payload.modes.length || payload.maxTokens > payload.context) {
+              return setError("Check the profile name, model ID, capabilities and token limits.")
+            }
+            if (payload.roles?.some((item) => !supports(payload, item.app, item.role))) {
+              return setError(
+                "This configuration doesn’t support all assigned roles. Reassign them before changing capabilities."
+              )
+            }
+            setError("")
+            submit({ key: crypto.randomUUID(), value: "", row: payload })
+          }}
+        >
+          <DialogBody className="grid gap-4 text-[13px]">
+            <div className="grid gap-3 sm:grid-cols-[2fr_3fr]">
+              <label className="grid min-w-0 gap-1.5">
+                Profile name<Input
+                  name="name"
+                  required
+                  readOnly={!!current}
+                  defaultValue={current?.name ?? ""}
+                  placeholder="quick-replies"
+                  maxLength={128}
+                />
+              </label>
+              <ProviderPicker
+                label="Provider connection"
+                value={selected}
+                change={(id) => {
+                  if (id !== selected) {
+                    select(id)
+                    setModel("")
+                  }
+                }}
+                options={[
+                  ...choices,
+                  ...(current?.integration
+                    ? [{
+                      id: current.integration,
+                      name: "Anthropic integration",
+                      provider: "anthropic",
+                      enabled: true
+                    }]
+                    : []),
+                  { id: "ollama", provider: "ollama", name: "Ollama · Local", enabled: true }
+                ]}
+              />
+            </div>
+            {connections._tag === "Failure" && <p role="alert">Couldn’t load connections.</p>}
+            {connections._tag === "Success" && !choices.length && (
+              <p className="text-xs text-fg-muted">Add a key in Providers to use a hosted model.</p>
+            )}
+            {custom
+              ? (
+                <label className="grid gap-1.5">
+                  Model ID<Input
+                    required
+                    value={chosen}
+                    onChange={(event) => setModel(event.currentTarget.value)}
+                    placeholder="Enter your endpoint’s model ID"
                   />
-                </div>
-                {connections._tag === "Failure" && <p role="alert">Couldn’t load connections.</p>}
-                {connections._tag === "Success" && !choices.length && (
-                  <p className="text-xs text-fg-muted">Add a key in Providers to use a hosted model.</p>
-                )}
-                {custom
-                  ? (
-                    <label className="grid gap-1.5">
-                      Model ID<Input
-                        required
-                        value={chosen}
-                        onChange={(event) => setModel(event.currentTarget.value)}
-                        placeholder="Enter your endpoint’s model ID"
-                      />
-                    </label>
-                  )
-                  : <ModelPicker value={model} options={options} change={setModel} placeholder={placeholder} />}
-                {provider && !custom && source._tag === "Failure" && (
-                  <p role="alert" className="text-xs text-danger">
-                    Couldn’t load the model inventory. Check the connection and try again.
-                  </p>
-                )}
-                {custom && chosen && !available && !source.waiting && (
-                  <p className="text-xs text-fg-muted">Unknown model. It can only be saved disabled.</p>
-                )}
-                <div key={custom ? selected : selected + model} className="grid grid-cols-3 gap-2">
-                  <label className="grid min-w-0 gap-1 text-xs text-fg-muted">
-                    Context<Input
-                      type="number"
-                      name="context"
-                      min={1}
-                      required
-                      defaultValue={String(context)}
-                    />
-                  </label>
-                  <label className="grid min-w-0 gap-1 text-xs text-fg-muted">
-                    Max output<Input
-                      type="number"
-                      name="maxTokens"
-                      min={1}
-                      required
-                      defaultValue={String(output)}
-                    />
-                  </label>
-                  <label className="grid min-w-0 gap-1 text-xs text-fg-muted">
-                    Concurrency<Input
-                      type="number"
-                      name="concurrency"
-                      min={1}
-                      required
-                      defaultValue={String(current?.concurrency ?? 2)}
-                    />
-                  </label>
-                </div>
-                <fieldset
-                  key={"modes:" + (custom ? selected : selected + model)}
-                  className="grid min-w-0 grid-cols-2 gap-1.5 sm:grid-cols-3"
-                >
-                  <legend className="mb-2">Capabilities</legend>
-                  {mode.literals.filter((item) =>
-                    provider === "openai" ||
-                    (!(item === "image" || item === "transcription") &&
-                      !(provider === "anthropic" && item === "embedding"))
-                  ).map((item) => (
-                    <label
-                      key={item}
-                      className="flex cursor-pointer items-center gap-2 rounded-md border border-hairline px-2 py-2 text-xs capitalize hover:bg-hover has-[[data-checked]]:border-accent-solid/35 has-[[data-checked]]:bg-accent-solid/10"
-                    >
-                      <Checkbox
-                        name="modes"
-                        value={item}
-                        defaultChecked={same
-                          ? current.modes.includes(item)
-                          : item === "text" || item === "structured" && !!entry?.structured ||
-                            item === "vision" && !!entry?.vision}
-                      />
-                      {item}
-                    </label>
-                  ))}
-                  {(["streaming", "tools"] as const).map((field) => (
-                    <label
-                      key={field}
-                      className="flex cursor-pointer items-center gap-2 rounded-md border border-hairline px-2 py-2 text-xs capitalize hover:bg-hover has-[[data-checked]]:border-accent-solid/35 has-[[data-checked]]:bg-accent-solid/10"
-                    >
-                      <Checkbox
-                        name={field}
-                        defaultChecked={same ? current[field] ?? false : field === "streaming" || !!entry?.tools}
-                      />
-                      {field}
-                    </label>
-                  ))}
-                </fieldset>
-                <label className="flex items-center justify-between gap-3 border-t border-hairline pt-3">
-                  <span>Enable profile</span>
-                  <Switch name="enabled" defaultChecked={current?.enabled ?? true} />
                 </label>
-                {error && <p role="alert">{error}</p>}
-                {result._tag === "Failure" && (
-                  <p role="alert">
-                    Couldn’t save. Check for conflicting profile names, revisions or an expired owner session.
-                  </p>
-                )}
-              </DialogBody>
-              <DialogFooter>
-                <DialogClose>Cancel</DialogClose>
-                <Button type="submit" disabled={result.waiting || !provider || !model.trim()}>
-                  {result.waiting ? "Saving…" : "Save profile"}
-                </Button>
-              </DialogFooter>
-            </form>
-          )}
+              )
+              : <ModelPicker value={model} options={options} change={setModel} placeholder={placeholder} />}
+            {provider && !custom && source._tag === "Failure" && (
+              <p role="alert" className="text-xs text-danger">
+                Couldn’t load the model inventory. Check the connection and try again.
+              </p>
+            )}
+            {custom && chosen && !available && !source.waiting && (
+              <p className="text-xs text-fg-muted">Unknown model. It can only be saved disabled.</p>
+            )}
+            <div key={custom ? selected : selected + model} className="grid grid-cols-3 gap-2">
+              <label className="grid min-w-0 gap-1 text-xs text-fg-muted">
+                Context<Input
+                  type="number"
+                  name="context"
+                  min={1}
+                  required
+                  defaultValue={String(context)}
+                />
+              </label>
+              <label className="grid min-w-0 gap-1 text-xs text-fg-muted">
+                Max output<Input
+                  type="number"
+                  name="maxTokens"
+                  min={1}
+                  required
+                  defaultValue={String(output)}
+                />
+              </label>
+              <label className="grid min-w-0 gap-1 text-xs text-fg-muted">
+                Concurrency<Input
+                  type="number"
+                  name="concurrency"
+                  min={1}
+                  required
+                  defaultValue={String(current?.concurrency ?? 2)}
+                />
+              </label>
+            </div>
+            <fieldset
+              key={"modes:" + (custom ? selected : selected + model)}
+              className="grid min-w-0 grid-cols-2 gap-1.5 sm:grid-cols-3"
+            >
+              <legend className="mb-2">Capabilities</legend>
+              {mode.literals.filter((item) =>
+                provider === "openai" ||
+                (!(item === "image" || item === "transcription") &&
+                  !(provider === "anthropic" && item === "embedding"))
+              ).map((item) => (
+                <label
+                  key={item}
+                  className="flex cursor-pointer items-center gap-2 rounded-md border border-hairline px-2 py-2 text-xs capitalize hover:bg-hover has-[[data-checked]]:border-accent-solid/35 has-[[data-checked]]:bg-accent-solid/10"
+                >
+                  <Checkbox
+                    name="modes"
+                    value={item}
+                    defaultChecked={same
+                      ? current.modes.includes(item)
+                      : item === "text" || item === "structured" && !!entry?.structured ||
+                        item === "vision" && !!entry?.vision}
+                  />
+                  {item}
+                </label>
+              ))}
+              {(["streaming", "tools"] as const).map((field) => (
+                <label
+                  key={field}
+                  className="flex cursor-pointer items-center gap-2 rounded-md border border-hairline px-2 py-2 text-xs capitalize hover:bg-hover has-[[data-checked]]:border-accent-solid/35 has-[[data-checked]]:bg-accent-solid/10"
+                >
+                  <Checkbox
+                    name={field}
+                    defaultChecked={same ? current[field] ?? false : field === "streaming" || !!entry?.tools}
+                  />
+                  {field}
+                </label>
+              ))}
+            </fieldset>
+            <label className="flex items-center justify-between gap-3 border-t border-hairline pt-3">
+              <span>Enable profile</span>
+              <Switch name="enabled" defaultChecked={current?.enabled ?? true} />
+            </label>
+            {error && <p role="alert">{error}</p>}
+            {result._tag === "Failure" && (
+              <p role="alert">
+                Couldn’t save. Check for conflicting profile names, revisions or an expired owner session.
+              </p>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <DialogClose>Cancel</DialogClose>
+            <Button type="submit" disabled={result.waiting || !provider || !model.trim()}>
+              {result.waiting ? "Saving…" : "Save profile"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   )

@@ -19,9 +19,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/se
 import { Switch } from "@envoyos/ui/switch"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { providerName } from "../model/providerName.ts"
 
+import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, keyOf } from "../../../lib/records.ts"
 import { dimensions, microdollars, money, samePolicy } from "../model/spend.ts"
@@ -106,11 +107,7 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
     }
   })
 
-  useEffect(() => {
-    if (!started || result.waiting || result._tag !== "Success") return
-    if (operator.preview) operator.list(view).invalidate()
-    close()
-  }, [started, result, close, operator, view])
+  useSavedChange(started && !result.waiting && result._tag === "Success", "Budget saved", close)
 
   return (
     <Dialog

@@ -332,7 +332,7 @@ export function Workspace(
                       {scenario === "stale" ? "Showing the last available snapshot." : "Some sources are unavailable."}
                     </div>
                   )}
-                  <ScreenContext value={{ operator, view, rows, selected, href, name, act, close }}>
+                  <ScreenContext value={{ operator, view, rows, selected, href, name, act, close, notify: setMessage }}>
                     <Outlet />
                   </ScreenContext>
                 </>

@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/se
 import { useRouterState } from "@tanstack/react-router"
 import { Schema } from "effect"
 import { useEffect, useState } from "react"
+import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { keyOf } from "../../../lib/records.ts"
 
@@ -41,7 +42,7 @@ function Choice(
         if (option !== null) change(option)
       }}
     >
-      <SelectTrigger aria-label={label} className="w-full">
+      <SelectTrigger aria-label={label} className="h-8 w-full">
         <span className="flex-1 truncate text-left">{identity(value)}</span>
       </SelectTrigger>
       <SelectContent>
@@ -52,44 +53,82 @@ function Choice(
 }
 
 function Assignment(
-  { app, role, profiles }: { app: string; role: string; profiles: ReadonlyArray<typeof profile.Type> }
+  { app, role, profiles, draft }: {
+    app: string
+    role: string
+    profiles: ReadonlyArray<typeof profile.Type>
+    draft?: { change: (name: string) => void; duplicate: boolean }
+  }
 ) {
-  const { operator, view } = useScreen()
-  const current = profiles.find((item) => item.roles?.some((grant) => grant.app === app && grant.role === role))
+  const { operator } = useScreen()
+  const current = draft
+    ? undefined
+    : profiles.find((item) => item.roles?.some((grant) => grant.app === app && grant.role === role))
   const [name, setName] = useState(current?.name ?? "")
   const { result, submit } = useMutation(operator.command("assignRole"))
   const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
   const required = workloads.find((item) => item.app === app && item.role === role)
   const options = profiles.filter((item) => item.enabled && supports(item, app, role)).map((item) => item.name)
   const row = { app, role, previous: current?.name ?? null, profile: name || null }
 
+  const valid = Schema.is(assignment)(row)
+  const unchanged = row.profile === row.previous
+  const action = draft || name ? "Save" : "Revoke"
+  const status = name ? "Assigned" : "No access"
+  useSavedChange(saving && !result.waiting && result._tag === "Success", name ? "Role assigned" : "Access revoked")
   useEffect(() => {
     if (!saving || result.waiting || result._tag === "Initial") return
+    setFailed(result._tag === "Failure")
     setSaving(false)
-    if (operator.preview && result._tag === "Success") operator.list(view).invalidate()
-  }, [result, saving, operator, view])
+  }, [result, saving])
 
   return (
-    <div className="grid items-center gap-3 border-b border-hairline p-4 last:border-0 @xl:grid-cols-[1fr_42%_5rem]">
-      <div className="min-w-0">
-        <h3 className="flex items-center gap-2 font-medium">
-          <LinkIcon size={14} className="shrink-0 text-icon" />
-          <span className="truncate">{role}</span>
-        </h3>
-        <p className="mt-1.5 flex flex-wrap gap-1 text-xs text-fg-muted">
-          {required
-            ? [...required.modes, required.tools && "tools", required.streaming && "streaming"].filter(Boolean).map(
-              (mode) => (
-                <span key={String(mode)} className="rounded bg-field px-1.5 py-0.5 text-[11px] capitalize">{mode}</span>
-              )
-            )
-            : "Custom role"}
-        </p>
-        {current && !current.enabled && <p>Assigned profile disabled</p>}
+    <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-start gap-3 border-b border-hairline p-4 last:border-0 @2xl:grid-cols-[minmax(0,1fr)_42%_5.5rem]">
+      <div className="col-span-full min-w-0 @2xl:col-span-1">
+        {draft ?
+          (
+            <>
+              <Input
+                id="custom-role"
+                className="h-8"
+                value={role}
+                disabled={result.waiting}
+                placeholder="Role name, e.g. summarize"
+                onChange={(event) => draft.change(event.target.value)}
+              />
+              {role && (!valid || draft.duplicate) && (
+                <p className="mt-1 text-xs text-danger" role="alert">
+                  {draft.duplicate ? "Role already assigned or declared." : "Use a short role name without spaces."}
+                </p>
+              )}
+            </>
+          ) :
+          (
+            <>
+              <h3 className="flex h-8 items-center gap-2 font-medium">
+                <LinkIcon size={14} className="shrink-0 text-icon" />
+                <span className="truncate">{role}</span>
+              </h3>
+              <p className="mt-1 flex flex-wrap gap-1 text-xs text-fg-muted">
+                {required
+                  ? [...required.modes, required.tools && "tools", required.streaming && "streaming"].filter(Boolean)
+                    .map(
+                      (mode) => (
+                        <span key={String(mode)} className="rounded bg-field px-1.5 py-0.5 text-[11px] capitalize">
+                          {mode}
+                        </span>
+                      )
+                    )
+                  : "Custom role"}
+              </p>
+              {current && !current.enabled && <p>Assigned profile disabled</p>}
+            </>
+          )}
       </div>
       <div className="min-w-0">
         <Choice
-          label={role + " profile"}
+          label={draft ? "New role profile" : role + " profile"}
           value={name}
           profiles={profiles}
           options={["", ...options]}
@@ -99,25 +138,18 @@ function Assignment(
           <p className="mt-1 truncate text-xs text-fg-muted">{profiles.find((item) => item.name === name)?.model}</p>
         )}
         {!options.length && <p className="mt-1 text-xs text-fg-muted">No compatible profiles enabled</p>}
-        {result._tag === "Failure" && !result.waiting && (
-          <p role="alert">Could not save. Refresh and check your access.</p>
-        )}
+        {failed && !result.waiting && <p role="alert">Could not save. Refresh and check your access.</p>}
       </div>
       <Button
-        variant={row.profile === row.previous ? "ghost" : "primary"}
-        disabled={result.waiting || row.profile === row.previous || !Schema.is(assignment)(row)}
+        className="h-8"
+        variant={!draft && unchanged ? "ghost" : "primary"}
+        disabled={result.waiting || unchanged || !valid || !!draft?.duplicate}
         onClick={() => {
           setSaving(true)
           submit({ row, key: crypto.randomUUID(), value: "" })
         }}
       >
-        {result.waiting
-          ? "Saving…"
-          : row.profile === row.previous
-          ? (name ? "Assigned" : "No access")
-          : name
-          ? "Save"
-          : "Revoke"}
+        {saving && result.waiting ? "Saving…" : !draft && unchanged ? status : action}
       </Button>
     </div>
   )
@@ -149,16 +181,16 @@ export function RoleAccessScreen() {
   ])
 
   return (
-    <section className="mx-auto grid max-w-4xl grid-cols-1 gap-5 px-4 py-6 @xl:px-8">
+    <section className="mx-auto grid max-w-5xl grid-cols-1 gap-4 px-4 py-6 @xl:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <AppMark app={app} large />
           <div>
-            <h2 className="font-semibold">Model access</h2>
+            <h2 className="text-[15px] font-semibold">Model access</h2>
             <p className="text-xs text-fg-muted">Assign a profile to each role the application calls.</p>
           </div>
         </div>
-        <div className="w-48">
+        <div className="w-full @xl:w-56">
           <Choice
             label="Application"
             options={apps}
@@ -191,25 +223,17 @@ function NewRole(
   { app, profiles, roles }: { app: string; profiles: ReadonlyArray<typeof profile.Type>; roles: ReadonlySet<string> }
 ) {
   const [custom, setCustom] = useState("")
-  const valid = Schema.is(assignment)({ app, role: custom, previous: null, profile: null })
-
   return (
-    <div className="grid gap-3 rounded-lg border border-hairline p-4">
-      <label htmlFor="custom-role" className="flex items-center gap-1.5 font-medium">
+    <div className="rounded-lg border border-hairline">
+      <label htmlFor="custom-role" className="flex items-center gap-1.5 px-4 pt-4 font-medium">
         <PlusIcon size={14} />Add a role
       </label>
-      <Input
-        id="custom-role"
-        value={custom}
-        placeholder="Role name, e.g. summarize"
-        onChange={(event) => setCustom(event.target.value)}
+      <Assignment
+        app={app}
+        role={custom}
+        profiles={profiles}
+        draft={{ change: setCustom, duplicate: roles.has(custom) }}
       />
-      {custom && (!valid || roles.has(custom)) && (
-        <p role="alert">{valid ? "Role already assigned or declared." : "Use a short role name without spaces."}</p>
-      )}
-      {valid && !roles.has(custom) && (
-        <Assignment key={app + ":" + custom} app={app} role={custom} profiles={profiles} />
-      )}
     </div>
   )
 }

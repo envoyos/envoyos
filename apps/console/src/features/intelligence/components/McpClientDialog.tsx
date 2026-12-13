@@ -20,6 +20,7 @@ import { Atom } from "effect/reactivity"
 import { useState } from "react"
 
 import { ViewMenu } from "@envoyos/ui/filter-menu"
+import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 
 const durations = { "1 hour": 3600, "1 day": 86400, "30 days": 2592000 }
@@ -57,6 +58,7 @@ export function McpClientDialog() {
   const { result, submit } = useMutation(command)
   const [open, setOpen] = useState(false)
   const issued = result._tag === "Success" && Schema.is(receipt)(result.value) ? result.value : undefined
+  useSavedChange(!!issued && !result.waiting)
   const form = useForm({
     defaultValues: {
       name: "",
@@ -103,7 +105,6 @@ export function McpClientDialog() {
       onOpenChange={(next) => {
         if (result.waiting) return
         if (!next) {
-          if (issued) operator.list(view).invalidate()
           command.registry.set(command.atom, Atom.Reset)
           form.reset()
         }

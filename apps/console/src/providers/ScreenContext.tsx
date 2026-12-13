@@ -15,6 +15,7 @@ import type { Entry, View } from "../lib/records.ts"
  * @since 0.0.1
  */
 export interface Screen {
+  notify: (message: string) => void
   act: (action: Change["action"], row: Entry) => void
   close: () => void
   operator: ReturnType<typeof bind>

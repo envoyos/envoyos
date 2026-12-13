@@ -17,6 +17,7 @@ import { Input } from "@envoyos/ui/input"
 import { Redacted } from "effect"
 import { Atom } from "effect/reactivity"
 import { type ReactNode, useState } from "react"
+import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, title } from "../../../lib/records.ts"
 import { ProviderPicker } from "./ModelPicker.tsx"
@@ -78,7 +79,7 @@ export function ProviderSetup({ row }: { row?: Entry }) {
 }
 
 function ProviderDialog({ action, row, close }: { action: Action; row: Entry; close: () => void }) {
-  const { operator, view } = useScreen()
+  const { operator } = useScreen()
   const command = operator.command(
     action === "add" ? "addConnection" : action === "test" ? "testConnection" : "updateConnection"
   )
@@ -87,17 +88,19 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
   const success = result._tag === "Success"
   const [selection, setSelection] = useState<string>("anthropic")
   const [invalid, setInvalid] = useState(false)
+  function dismiss() {
+    command.registry.set(command.atom, Atom.Reset)
+    close()
+  }
+  useSavedChange(success && action !== "test" && !result.waiting, "Connection saved", dismiss)
   return (
     <Dialog
       open
       onOpenChange={(next) => {
-        if (next || result.waiting) return
-        if (success && action !== "test") operator.list(view).invalidate()
-        command.registry.set(command.atom, Atom.Reset)
-        close()
+        if (!next && !result.waiting) dismiss()
       }}
     >
-      <DialogContent>
+      <DialogContent showClose={!result.waiting}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound size={16} className="text-icon" />
@@ -109,26 +112,20 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
               : title(row) + " · " + providerName(String(row.provider))}
           </DialogDescription>
         </DialogHeader>
-        {success ?
+        {success && action === "test" && Array.isArray(result.value) ?
           (
             <>
               <DialogBody>
-                {action === "test" && Array.isArray(result.value) ?
-                  (
-                    <>
-                      <p role="status">
-                        {operator.preview ? "Preview inventory" : "Connection verified"} · {result.value.length}{" "}
-                        models returned
-                      </p>
-                      <ul className="mt-3 max-h-60 overflow-auto overscroll-contain divide-y divide-hairline rounded-lg border border-hairline break-all font-mono text-xs text-fg-muted [&_li]:px-3 [&_li]:py-2">
-                        {result.value.map((model) => <li key={model}>{model}</li>)}
-                      </ul>
-                    </>
-                  ) :
-                  <p role="status">Connection saved.</p>}
+                <p role="status">
+                  {operator.preview ? "Preview inventory" : "Connection verified"} · {result.value.length}{" "}
+                  models returned
+                </p>
+                <ul className="mt-3 max-h-60 overflow-auto overscroll-contain divide-y divide-hairline rounded-lg border border-hairline break-all font-mono text-xs text-fg-muted [&_li]:px-3 [&_li]:py-2">
+                  {result.value.map((model) => <li key={model}>{model}</li>)}
+                </ul>
               </DialogBody>
               <DialogFooter>
-                <DialogClose>Done</DialogClose>
+                <DialogClose>Close</DialogClose>
               </DialogFooter>
             </>
           ) :

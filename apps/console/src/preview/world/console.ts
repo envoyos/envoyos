@@ -1,5 +1,6 @@
 import type { Page } from "../../features/shell/model/pages.ts"
 import type { Entry, View } from "../../lib/records.ts"
+import { traceSpans } from "./traceSpans.ts"
 
 /**
  * Build independent sample records for one preview tab.
@@ -330,21 +331,7 @@ export function createWorld(scenario: string) {
       outcome: run.status === "failed" ? "error" : i % 6 === 0 ? "warning" : "info",
       trace
     })),
-    traces: ["Sync account", "Resolve grant", "Read account", "Fetch messages", "Publish event"].map((
-      operation,
-      i
-    ) => ({
-      id: String(i),
-      operation,
-      app: "tide",
-      trace,
-      span: "span-" + i,
-      parent: i ? "span-0" : null,
-      durationMs: [1260, 14, 28, 1120, 42][i],
-      at: now - 180000 + [0, 1, 16, 48, 1180][i]!,
-      database: i === 2 ? { count: 3, totalMs: 19, maxMs: 12, failed: 0 } : null,
-      outcome: i === 3 ? "failed" : "completed"
-    })),
+    traces: traceSpans(trace, now - 180000),
     metrics: samples,
     errors: [{ name: "Authorization expired", app: "tide", count: 3, trace }],
     incidents: [{
@@ -390,7 +377,7 @@ export function createWorld(scenario: string) {
         app: apps[index % 8],
         operation: jobs[index % 8],
         outcome: index % 7 === 0 ? "failed" : "completed",
-        durationMs: 30 + (index * 833) % 3200,
+        durationMs: index === 0 ? 1260 : 30 + (index * 833) % 3200,
         at: now - Math.floor((index + 1) * period / (scenario === "large" ? 101 : 41))
       }))
       if (id) {
@@ -403,7 +390,7 @@ export function createWorld(scenario: string) {
           app: root.app,
           operation: i === 0 ? root.operation : row.operation,
           at: Number(root.at) + Math.round((Number(row.at) - now + 180000) * factor),
-          durationMs: Math.round(Number(row.durationMs) * factor),
+          durationMs: Number((Number(row.durationMs) * factor).toFixed(3)),
           outcome: i === 0 || i === 3 ? root.outcome : "completed"
         }))
       }

@@ -18,21 +18,28 @@ export function Breakdown({ label, groups }: { label: string; groups: ReadonlyAr
   const colors = ["bg-accent-solid", "bg-teal-500", "bg-icon-muted", "bg-amber-500"]
 
   return (
-    <section data-surface="card" className="mx-3 mt-4 mb-2 rounded-xl bg-panel p-4 @min-[720px]:mx-6">
+    <section data-surface="card" className="mx-3 mt-4 mb-2 rounded-xl bg-panel p-4 @min-[720px]:mx-[22px]">
       <h2 className="font-medium">{label}</h2>
-      <div className="my-3 flex h-2 overflow-hidden rounded-sm" aria-hidden="true">
+      <div className="my-4 flex h-2.5 overflow-hidden rounded-sm" aria-hidden="true">
         {groups.map(([name, count], index) => (
-          <span key={name} className={colors[index]} style={{ width: count * 100 / total + "%" }} />
+          <span
+            key={name}
+            title={name + " · " + (count / total * 100).toFixed(1) + "%"}
+            className={colors[index % colors.length]}
+            style={{ width: count * 100 / total + "%" }}
+          />
         ))}
       </div>
-      <dl className="flex flex-wrap gap-x-6 gap-y-2 text-xs">
+      <dl className="flex flex-wrap gap-x-8 gap-y-2 text-xs">
         {groups.map(([name, count], index) => (
           <div key={name} className="flex items-center gap-2">
             <dt className="flex items-center gap-1.5 text-fg-muted">
               <span className={"size-2 rounded-sm " + colors[index]} />
               {name}
             </dt>
-            <dd className="tabular-nums">{count.toLocaleString()}</dd>
+            <dd className="tabular-nums font-medium">
+              {count.toLocaleString()} <span className="ml-1 text-fg-muted">{(count / total * 100).toFixed(1)}%</span>
+            </dd>
           </div>
         ))}
       </dl>

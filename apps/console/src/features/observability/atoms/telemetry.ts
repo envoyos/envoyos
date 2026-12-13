@@ -11,7 +11,8 @@ import { Atom } from "effect/reactivity"
 import { sampleAtom } from "../../../atoms/samples.ts"
 
 import { type Projection, rows } from "../../../atoms/context.ts"
-import type { View } from "../../../lib/records.ts"
+import type { Entry, View } from "../../../lib/records.ts"
+import { metricCharts } from "../model/metrics.ts"
 
 type TraceMode = Exclude<View["mode"], "slow,failures">
 class TraceFilter extends Data.Class<Pick<View, "since" | "app"> & { mode: TraceMode }> {}
@@ -95,7 +96,33 @@ export const telemetryQueries = {
   "database": metricsProjection("database"),
   "infrastructure": metricsProjection("infrastructure"),
   "errors": metricsProjection("errors"),
-  "metrics": metricsProjection("overview")
+  "metrics": Effect.fnUntraced(function*({ since }, get) {
+    const [summary, traces, logs] = yield* Effect.all([
+      get.result(sampleAtom("overview", since)).pipe(Effect.result),
+      get.result(tracesAtom(new TraceFilter({ since, mode: "all" }))).pipe(Effect.result),
+      get.result(logsAtom(new LogFilter({ since }))).pipe(Effect.result)
+    ], { concurrency: 3 })
+
+    if (summary._tag === "Failure" && traces._tag === "Failure" && logs._tag === "Failure") {
+      return yield* Effect.fail(summary.failure)
+    }
+    const cards: Array<Entry> = []
+    if (summary._tag === "Success") {
+      const { values, ...sample } = summary.success
+      if (Object.keys(values).length) cards.push(...rows(values).map((item) => ({ ...item, ...sample })))
+      else cards.push({ name: "Overview", ...sample })
+    } else cards.push({ name: "Overview", freshness: "unavailable" })
+
+    const records = (name: string, response: typeof traces) => {
+      if (response._tag === "Success") {
+        return response.success.rows.map((row) => ({ ...row, source: response.success.source }))
+      }
+      cards.push({ name, freshness: "unavailable" })
+      return []
+    }
+    const charts = metricCharts(records("Traces", traces), records("Logs", logs))
+    return [...cards, ...charts]
+  })
 } satisfies Record<string, Projection>
 
 const incidentAtom = Atom.family((id: string) => EnvoyosApiClient.query("telemetry", "incident", {

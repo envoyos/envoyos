@@ -1,0 +1,93 @@
+/**
+ * Time series for the bounded records returned by the operator queries.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { Entry } from "../../../lib/records.ts"
+
+/**
+ * Each timestamp starts a bucket. A missing latency is distinct from zero milliseconds.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type MetricChart = {
+  name: string
+  unit: "ms" | "traces" | "logs"
+  source: string
+  count: number
+  times: Array<number>
+  series: Array<{ name: string; values: Array<number | null> }>
+}
+
+function counts(buckets: ReadonlyArray<ReadonlyArray<Entry>>, field: "outcome" | "app") {
+  const label = (row: Entry) => String(row[field] ?? "Unknown")
+  const totals = new Map<string, number>()
+  for (const row of buckets.flat()) totals.set(label(row), (totals.get(label(row)) ?? 0) + 1)
+
+  const names = [...totals.keys()].sort((a, b) => totals.get(b)! - totals.get(a)!)
+  const visible = names.length > 5 ? names.slice(0, 4) : names
+  const series = visible.map((name) => ({
+    name,
+    values: buckets.map((items) => items.filter((row) => label(row) === name).length)
+  }))
+  if (visible.length < names.length) {
+    series.push({
+      name: "Other",
+      values: buckets.map((items) => items.filter((row) => !visible.includes(label(row))).length)
+    })
+  }
+  return series
+}
+
+function charts(records: ReadonlyArray<Entry>, unit: "traces" | "logs"): Array<MetricChart> {
+  const samples = records.filter((row) => typeof row.at === "number" && row.at > 0)
+  if (!samples.length) return []
+
+  const times = samples.map((row) => Number(row.at))
+  const first = Math.min(...times)
+  const span = Math.max(...times) - first + 1
+  const width = Math.ceil(span / Math.min(24, Math.ceil(samples.length / 3)))
+  const buckets = Array.from({ length: Math.ceil(span / width) }, (): Array<Entry> => [])
+  for (const row of samples) buckets[Math.floor((Number(row.at) - first) / width)]!.push(row)
+
+  const base = {
+    source: String(samples[0]!.source ?? "preview"),
+    times: buckets.map((_, index) => first + index * width),
+    count: samples.length,
+    unit
+  }
+  if (unit === "logs") return [{ ...base, name: "Logs by severity", series: counts(buckets, "outcome") }]
+
+  const result: Array<MetricChart> = [
+    { ...base, name: "Traces by outcome", series: counts(buckets, "outcome") },
+    { ...base, name: "Traces by application", series: counts(buckets, "app") }
+  ]
+  const durations = buckets.map((items) =>
+    items.flatMap((row) => typeof row.durationMs === "number" ? [row.durationMs] : []).sort((a, b) => a - b)
+  )
+  const count = durations.reduce((total, values) => total + values.length, 0)
+  if (count) {
+    result.unshift({
+      ...base,
+      name: "Trace latency",
+      unit: "ms",
+      count,
+      series: [50, 95, 99].map((percentile) => ({
+        name: "P" + percentile,
+        values: durations.map((values) => values[Math.ceil(values.length * percentile / 100) - 1] ?? null)
+      }))
+    })
+  }
+  return result
+}
+
+/**
+ * Use each signal's observed range. A capped response cannot establish earlier traffic.
+ * @stability unstable
+ * @category presentation
+ * @since 0.0.1
+ */
+export function metricCharts(traces: ReadonlyArray<Entry>, logs: ReadonlyArray<Entry>) {
+  return [...charts(traces, "traces"), ...charts(logs, "logs")]
+}

@@ -5,6 +5,7 @@
  */
 import { Effect } from "effect"
 
+import { metricCharts } from "../features/observability/model/metrics.ts"
 import { bind } from "../lib/atomRegistry.ts"
 import { previewActions } from "./actions.ts"
 import { createWorld } from "./world/console.ts"
@@ -25,7 +26,16 @@ export function preview(scenario: string) {
         ? Effect.never
         : scenario === "error" || scenario === "offline"
         ? Effect.fail(scenario)
-        : Effect.sync(() => scenario === "empty" ? [] : [...records(view)]),
+        : Effect.sync(() => {
+          if (scenario === "empty") return []
+          const items = [...records(view)]
+          if (view.page !== "metrics") return items
+
+          const traces = records({ ...view, page: "traces" })
+          const period = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[view.since] * minute
+          const logs = records({ ...view, page: "logs" }).filter((row) => Number(row.at) >= now - period)
+          return [...items, ...metricCharts(traces, logs)]
+        }),
     detail: ({ page, id }) => Effect.sync(() => {
       if (page === "applications") return world.workloads.map((item) => ({ ...item }))
       if (page === "machines" && id === "worker-1") {

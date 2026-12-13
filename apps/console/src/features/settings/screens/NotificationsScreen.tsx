@@ -11,8 +11,10 @@ import {
 } from "@envoyos/ui/dialog"
 import { Schema } from "effect"
 import { Atom } from "effect/reactivity"
-import { ResourceList } from "../../../components/ResourceList.tsx"
+import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { keyOf, title } from "../../../lib/records.ts"
+import { RowActions } from "../../intelligence/components/RowActions.tsx"
 
 /**
  * @stability unstable
@@ -20,7 +22,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
  * @since 0.0.1
  */
 export function NotificationsScreen() {
-  const { operator } = useScreen()
+  const { operator, rows } = useScreen()
   const command = operator.command("inviteTelegram")
   const { result, submit } = useMutation(command)
   const invite =
@@ -29,7 +31,8 @@ export function NotificationsScreen() {
       : undefined
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex justify-end px-5 pt-3">
+      <div className="flex justify-between items-center gap-3 px-5 py-4">
+        <h2 className="font-medium">Delivery channels</h2>
         <Dialog
           onOpenChange={(open) => {
             if (!open) command.registry.set(command.atom, Atom.Reset)
@@ -74,7 +77,19 @@ export function NotificationsScreen() {
           </DialogContent>
         </Dialog>
       </div>
-      <ResourceList />
+      <div className="mx-5 rounded-lg border border-hairline divide-y divide-hairline">
+        {rows.map((row) => (
+          <article key={keyOf(row)} className="flex items-center gap-3 p-4">
+            <div className="min-w-0 flex-1">
+              <h3 className="truncate font-medium">{title(row)}</h3>
+              <p className="mt-1 capitalize text-xs text-fg-muted">{String(row.kind ?? "")}</p>
+            </div>
+            <Status row={row} />
+            <RowActions row={row} />
+          </article>
+        ))}
+        {!rows.length && <p className="p-4 text-fg-muted">No delivery channels connected.</p>}
+      </div>
     </div>
   )
 }

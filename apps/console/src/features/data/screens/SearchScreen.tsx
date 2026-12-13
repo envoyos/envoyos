@@ -1,5 +1,5 @@
 import { Breakdown } from "../../../components/Breakdown.tsx"
-import { ResourceList } from "../../../components/ResourceList.tsx"
+import { StatGrid } from "../../../components/StatGrid.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 
 /**
@@ -13,8 +13,9 @@ export function SearchScreen() {
   const { documents, covered } = counters
 
   return (
-    <ResourceList>
+    <>
       <Breakdown label="Embedding coverage" groups={[["Indexed", covered], ["Remaining", documents - covered]]} />
-    </ResourceList>
+      <StatGrid />
+    </>
   )
 }

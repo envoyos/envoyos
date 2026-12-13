@@ -45,7 +45,7 @@ export const http = Effect.fnUntraced(
             Layer.provide([
               NodeServices.layer,
               ConfigProvider.layer(
-                ConfigProvider.fromUnknown({ DATABASE_URL: "postgres://localhost:1/unused" })
+                ConfigProvider.fromUnknown({ DATABASE_URL: "postgres://unused@localhost:1/unused" })
               )
             ])
           )

@@ -4,7 +4,7 @@ umask 077
 
 primary() {
   docker compose -p "${COMPOSE_PROJECT:?select the Personal OS project}" \
-    -f "${BACKUP_COMPOSE:-infrastructure/compose.backup.dokploy.yaml}" "$@"
+    -f "${BACKUP_COMPOSE:-infrastructure/compose.backup.yaml}" "$@"
 }
 
 writer() {

@@ -33,7 +33,7 @@ services:
 
 secrets:
   valkey_password:
-    file: ./secrets/valkey_password
+    file: ${VALKEY_SECRET_FILE:-/run/personal-os/valkey_password}
 
 networks:
   cache:

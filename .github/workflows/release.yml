@@ -85,7 +85,7 @@ jobs:
           pnpm build
           node scripts/dist/osctl.mjs --help
           mkdir -p "$RELEASE_DIR/previous"
-          tar -czf "$RELEASE_DIR/personal-os.tar.gz" LICENSE scripts/dist/osctl.mjs infrastructure/portable infrastructure/postgres
+          tar -czf "$RELEASE_DIR/personal-os.tar.gz" LICENSE scripts/dist/osctl.mjs infrastructure/portable/{compose,valkey}.yaml infrastructure/postgres
       - name: Check the release history
         env:
           GH_TOKEN: ${{ github.token }}

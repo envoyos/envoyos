@@ -69,7 +69,7 @@ const configure = Effect.gen(function*() {
 
   const provider = yield* ConfigProvider.fromDotEnv({ path: config })
   const settings = yield* services.parse(provider).pipe(
-    Effect.mapError(() => `Invalid ports or credentials in ${config}. See docs/development.md.`)
+    Effect.mapError(() => `Invalid ports or credentials in ${config}. See docs/development/README.md.`)
   )
 
   const https = yield* Config.String("HTTPS_PORT").pipe(
@@ -93,7 +93,7 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
     project,
     "-f",
     "infrastructure/compose.dev.yaml",
-    ...(telemetry || action === "down" ? ["-f", "infrastructure/compose.telemetry.yaml"] : []),
+    ...(telemetry || action === "down" ? ["-f", "infrastructure/telemetry/stack.yaml"] : []),
     "--env-file",
     config,
     ...(action === "down" || valkey ? ["--profile", "valkey"] : []),

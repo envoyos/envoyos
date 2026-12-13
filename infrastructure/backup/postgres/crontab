@@ -1,5 +1,5 @@
 # Install in the Docker operator's crontab on a host set to UTC.
-COMPOSE_PROJECT=REPLACE_WITH_DOKPLOY_PROJECT
+COMPOSE_PROJECT=REPLACE_WITH_COMPOSE_PROJECT
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 00 1 * * 0 /usr/local/sbin/workspace-pg-schedule full

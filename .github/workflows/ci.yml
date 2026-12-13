@@ -34,24 +34,27 @@ jobs:
           sh -n infrastructure/postgres/provision.sh
           docker compose -f infrastructure/compose.yaml config --quiet
           docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --no-interpolate --quiet
-          docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml -f infrastructure/compose.storage.yaml config --no-interpolate --quiet
-          docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml -f infrastructure/compose.cache.yaml config --no-interpolate --quiet
+          docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml -f infrastructure/storage/remote.yaml config --no-interpolate --quiet
+          docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml -f infrastructure/portable/valkey.yaml config --no-interpolate --quiet
           docker compose -f infrastructure/compose.dev.yaml config --no-interpolate --quiet
-          docker compose -f infrastructure/compose.backup.dokploy.yaml config --quiet --no-interpolate
+          docker compose -f infrastructure/compose.backup.yaml config --quiet --no-interpolate
           docker compose -f infrastructure/backup/postgres/retention.yaml config --quiet --no-interpolate
           docker compose \
             -f infrastructure/backup/restore/compose.yaml \
             -f infrastructure/backup/restore/operator.yaml \
-            -f infrastructure/backup/restore/client.yaml config --quiet --no-interpolate
+            -f infrastructure/backup/restore/enrollment.yaml config --quiet --no-interpolate
           docker compose \
-            -f infrastructure/compose.dokploy.yaml config --quiet --no-interpolate
-          docker compose \
-            -f infrastructure/compose.dokploy.axiom.yaml config --quiet --no-interpolate
+            -f infrastructure/portable/compose.yaml \
+            -f infrastructure/portable/valkey.yaml config --quiet --no-interpolate
           docker compose \
             -f infrastructure/compose.yaml \
             -f infrastructure/compose.runtime.yaml \
-            -f infrastructure/compose.cache.yaml \
-            -f infrastructure/compose.telemetry.yaml \
+            -f infrastructure/telemetry/axiom.yaml config --quiet --no-interpolate
+          docker compose \
+            -f infrastructure/compose.yaml \
+            -f infrastructure/compose.runtime.yaml \
+            -f infrastructure/portable/valkey.yaml \
+            -f infrastructure/telemetry/stack.yaml \
             -f infrastructure/telemetry/cache.yaml \
             -f infrastructure/telemetry/exporters.yaml \
             -f infrastructure/telemetry/heartbeat.yaml \

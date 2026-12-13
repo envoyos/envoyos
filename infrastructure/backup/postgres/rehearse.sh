@@ -16,7 +16,7 @@ export DRILL_KEY
 
 primary() {
   docker compose --env-file /dev/null -p "$project-source" \
-    -f infrastructure/compose.yaml -f infrastructure/compose.backup.yaml -f "$drill/source.yaml" "$@"
+    -f infrastructure/compose.yaml -f infrastructure/backup/postgres.yaml -f "$drill/source.yaml" "$@"
 }
 
 recovered() {

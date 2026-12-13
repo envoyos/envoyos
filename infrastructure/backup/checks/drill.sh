@@ -17,8 +17,7 @@ healthy=false
 cluster() {
   docker compose --env-file /dev/null -p "$project" \
     -f infrastructure/backup/restore/compose.yaml \
-    -f infrastructure/backup/restore/operator.yaml \
-    -f infrastructure/backup/restore/client.yaml "$@"
+    -f infrastructure/backup/restore/operator.yaml "$@"
 }
 
 reader() {

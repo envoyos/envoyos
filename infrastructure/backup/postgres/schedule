@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-: "${COMPOSE_PROJECT:?set the Dokploy Compose project name}"
+: "${COMPOSE_PROJECT:?set the Compose project name}"
 
 case "${1:-}" in
   full|diff|check|verify) ;;

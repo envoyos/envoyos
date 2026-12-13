@@ -1,15 +1,10 @@
-services:
-  postgres:
-    image: ${POSTGRES_BACKUP_IMAGE:?provide the verified pgBackRest image digest}
-    networks: [archive_egress]
-    entrypoint: ["workspace-archive"]
-    secrets:
-      - source: pgbackrest_writer
-        target: /etc/pgbackrest/conf.d/repository.conf
+name: workspace
 
-networks:
-  archive_egress: {}
-
-secrets:
-  pgbackrest_writer:
-    file: ${PGBACKREST_WRITER_FILE:-/run/personal-os/pgbackrest-writer.conf}
+include:
+  - path:
+      - compose.yaml
+      - compose.runtime.yaml
+      - portable/valkey.yaml
+      - storage/remote.yaml
+      - backup/postgres.yaml
+      - backup/recovery.yaml

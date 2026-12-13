@@ -65,6 +65,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     DOMAIN: config.domain,
     EDGE_PORT: String(config.port),
     PG_VOLUME: target.volume,
+    VALKEY_SECRET_FILE: path.join(root, "secrets", "valkey_password"),
     PROVISION_DIR: path.join(infra, "postgres"),
     DISABLED: disabled.join(",")
   }

@@ -23,8 +23,8 @@ import * as openrouter from "./openrouter/Endpoint.ts"
 const adapters = { anthropic, cloudflare, compatible, google, ollama, openai, openrouter }
 
 const endpoint = Effect.fnUntraced(function*(profile: Pick<Profile, "provider">) {
-  const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
-  const fixture = yield* Config.String("ENVOYOS_AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))
+  const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
+  const fixture = yield* Config.String("AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))
 
   if (fixtures && fixture) {
     if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(fixture)) return yield* reject("Denied")

@@ -10,7 +10,7 @@ export function needsVerification(cause: Cause.Cause<unknown>) {
 export function VerifyAccess() {
   return (
     <a href={accountUrl} className="underline" target="_blank" rel="noreferrer">
-      Verify your identity in envoyos, then try again.
+      Verify your identity in workspace, then try again.
     </a>
   )
 }

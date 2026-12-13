@@ -4,7 +4,7 @@ import { defineConfig, parseSync, type Plugin } from "vite"
 
 // Navigation needs every title, but importing the demos also loads every product fixture.
 const pageMetadata: Plugin = {
-  name: "envoyos-page-metadata",
+  name: "workspace-page-metadata",
   enforce: "pre",
   transform(source, id) {
     if (!id.endsWith("?page-meta")) return
@@ -30,6 +30,6 @@ export default defineConfig(({ mode }) => ({
   server: { host: "localhost", port: 4000, strictPort: true },
   build: { outDir: "dist/web", emptyOutDir: true },
   base: mode === "artifact" ? "./" : "/",
-  resolve: { tsconfigPaths: true, conditions: ["envoyos-source", "browser", "module", "development|production"] },
+  resolve: { tsconfigPaths: true, conditions: ["workspace-source", "browser", "module", "development|production"] },
   plugins: [pageMetadata, tailwindcss(), viteReact()]
 }))

@@ -9,7 +9,7 @@ import { enrollment } from "../fixtures/Attestations.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const challenge = Schema.decodeUnknownEffect(Schema.Struct({ result: Schema.Struct({ challenge: Schema.String }) }))
-const origin = "https://auth.envoyos.localhost"
+const origin = "https://os.localhost"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
   it.effect("accepts one owner under concurrent enrollment and invalidates bootstrap", () => Effect.gen(function*() {

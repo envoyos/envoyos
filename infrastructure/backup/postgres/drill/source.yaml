@@ -4,15 +4,15 @@ services:
 
   storage:
     image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
-    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-bucket=envoyos", "-admin.ui=false", "-webdav=false"]
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-bucket=workspace", "-admin.ui=false", "-webdav=false"]
     networks: [archive_egress]
     environment:
-      AWS_ACCESS_KEY_ID: envoyos
-      AWS_SECRET_ACCESS_KEY: ${ENVOYOS_DRILL_KEY:?use rehearse.sh}
+      AWS_ACCESS_KEY_ID: workspace
+      AWS_SECRET_ACCESS_KEY: ${DRILL_KEY:?use rehearse.sh}
     healthcheck:
       test:
         - CMD-SHELL
-        - curl -fsS --aws-sigv4 aws:amz:us-east-1:s3 -u "$$AWS_ACCESS_KEY_ID:$$AWS_SECRET_ACCESS_KEY" http://127.0.0.1:8333/envoyos/ >/dev/null
+        - curl -fsS --aws-sigv4 aws:amz:us-east-1:s3 -u "$$AWS_ACCESS_KEY_ID:$$AWS_SECRET_ACCESS_KEY" http://127.0.0.1:8333/workspace/ >/dev/null
       interval: 2s
       timeout: 3s
       retries: 30
@@ -26,11 +26,11 @@ services:
 
 secrets:
   postgres_password:
-    file: ${ENVOYOS_DRILL_DIRECTORY:?use rehearse.sh}/password
+    file: ${DRILL_DIRECTORY:?use rehearse.sh}/password
   drill_ca:
-    file: ${ENVOYOS_DRILL_DIRECTORY:?use rehearse.sh}/cert
+    file: ${DRILL_DIRECTORY:?use rehearse.sh}/cert
   drill_key:
-    file: ${ENVOYOS_DRILL_DIRECTORY:?use rehearse.sh}/key
+    file: ${DRILL_DIRECTORY:?use rehearse.sh}/key
 
 networks:
   archive_egress:

@@ -15,15 +15,15 @@ import { waterfall } from "./tracing/Waterfall.ts"
 
 const enabledUrl = Schema.String.check(Schema.isPattern(/^https?:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/))
 
-const latency = Metric.histogram("envoyos_http_duration_seconds", {
+const latency = Metric.histogram("platform_http_duration_seconds", {
   boundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60]
 })
 
-const requests = Metric.counter("envoyos_http_requests_total", { incremental: true })
+const requests = Metric.counter("platform_http_requests_total", { incremental: true })
 
-const operations = Metric.counter("envoyos_operations_total", { incremental: true })
+const operations = Metric.counter("platform_operations_total", { incremental: true })
 
-const duration = Metric.histogram("envoyos_operation_duration_seconds", {
+const duration = Metric.histogram("platform_operation_duration_seconds", {
   boundaries: [0.001, 0.005, 0.025, 0.1, 0.5, 1, 5, 30, 60]
 })
 
@@ -84,20 +84,20 @@ export const observeHttp = (app: string, operation: string, status: number, ms: 
 export const telemetry = (config: { revision: string; role: string }) =>
   Layer.unwrap(Effect.gen(function*() {
     const mode = yield* provider
-    const collector = Config.schema(enabledUrl, "ENVOYOS_TELEMETRY_ENDPOINT")
+    const collector = Config.schema(enabledUrl, "TELEMETRY_ENDPOINT")
     const endpoint = mode === "local" ? "" : yield* collector
     const history = endpoint ? undefined : createHistory()
     const sample = yield* Config.schema(
       Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
-      "ENVOYOS_TRACE_SAMPLE"
+      "TRACE_SAMPLE"
     ).pipe(Config.withDefault(1))
     const slowMs = yield* Config.schema(
       Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 60000 })),
-      "ENVOYOS_SLOW_QUERY_MS"
+      "SLOW_QUERY_MS"
     ).pipe(Config.withDefault(100))
-    const environment = yield* Config.String("ENVOYOS_ENVIRONMENT").pipe(Config.withDefault("development"))
+    const environment = yield* Config.String("ENVIRONMENT").pipe(Config.withDefault("development"))
     const resource = {
-      "service.name": "envoyos-server",
+      "service.name": "workspace-server",
       "service.version": "0.0.1",
       "deployment.environment.name": environment,
       revision: config.revision,

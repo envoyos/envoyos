@@ -27,7 +27,7 @@ export const submissionRoutes = (apps: ReadonlyArray<string>, app: string) => {
   const id = "submission:" + app
   const group = submissions(id).prefix(`/${app}`)
   const authorized = access(apps, app)
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (h) => h.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (h) => h.handleAll({
     submit: ({ params, payload }) =>
       authorized((actor) =>
         Runs.submit({ ...payload, app, owner: actor.id, job: params.name, guest: actor.kind === "guest" })
@@ -47,7 +47,7 @@ export const runRoutes = (apps: ReadonlyArray<string>, app: string) => {
   const id = "runs:" + app
   const group = applicationRuns(id).prefix(`/${app}`)
   const authorized = access(apps, app)
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (h) => h.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (h) => h.handleAll({
     list: () => authorized((actor) => Runs.list(app, actor.id)),
     inspect: ({ params }) => authorized((actor) => Runs.get(params.id, app, actor.id))
   }))
@@ -63,7 +63,7 @@ export const runRoutes = (apps: ReadonlyArray<string>, app: string) => {
  */
 export const management = (apps: ReadonlyArray<string>) => {
   const authorized = owner(apps)
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(operations), "execution", (h) => h.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(operations), "execution", (h) => h.handleAll({
     jobs: () => authorized(() => Effect.succeed(jobs)),
     job: ({ params }) => authorized(() => found(jobs.find((job) => job.name === params.name))),
     runs: () => authorized(() => Runs.list()),

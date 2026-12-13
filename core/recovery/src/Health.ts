@@ -153,6 +153,6 @@ export const collect = Effect.gen(function*() {
   const values = yield* summary
 
   for (const [name, value] of Object.entries(values)) {
-    yield* Metric.update(Metric.gauge("envoyos_" + name), value)
+    yield* Metric.update(Metric.gauge("platform_" + name), value)
   }
 })

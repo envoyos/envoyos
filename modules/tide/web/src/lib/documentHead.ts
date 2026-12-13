@@ -1,5 +1,5 @@
 export const pageTitle = (page: string, count?: number): string =>
-  `${page}${count === undefined || count === 0 ? "" : ` (${count})`} | tide`
+  `${page}${count === undefined || count === 0 ? "" : ` (${count})`}`
 
 const sections: Record<string, string> = {
   home: "Review your X accounts, check recent activity and see which posts and replies need your attention in tide.",

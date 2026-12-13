@@ -26,6 +26,7 @@ import { dropCookie, grantCookie, resourceVersion } from "../storage/Access.ts"
 import { administration } from "./Administration.ts"
 import { context, cookie } from "./BrowserSession.ts"
 
+import { savePortrait } from "./PublicProfile.ts"
 import { terminal } from "./Terminal.ts"
 
 const admin = new Set([
@@ -52,7 +53,7 @@ const reject = HttpServerResponse.jsonUnsafe({ _tag: "Unauthorized" }, { status:
  */
 export const commands = (config: ServerConfig) =>
   HttpApiBuilder.group(
-    HttpApi.make("envoyos").add(identity),
+    HttpApi.make("workspace").add(identity),
     "identity",
     (handlers) =>
       handlers.handle(
@@ -74,7 +75,7 @@ export const commands = (config: ServerConfig) =>
             (!machine && request.headers.origin !== "https://" + host) ||
             share !== (op === "share-access" || op === "share-redeem")
           ) return reject
-          if (!share && host !== "auth." + config.domain + config.suffix) return reject
+          if (!share && host !== config.domain + config.suffix) return reject
           if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return reject
 
           const retry = yield* retryAfter(op).pipe(Effect.catch(() => Effect.succeed(-1)))
@@ -107,6 +108,10 @@ export const commands = (config: ServerConfig) =>
               const result = yield* passkeys(call, op, payload)
               const response = HttpServerResponse.jsonUnsafe(result.result)
               if (!("login" in result) || !result.login) return response
+              if ("bootstrap" in result && result.bootstrap && payload.avatar !== undefined) {
+                yield* savePortrait(call, result.login.id, payload.avatar)
+              }
+
               if ("recover" in result && result.recover) {
                 yield* tx.delete(flows)
                 yield* tx.delete(families)

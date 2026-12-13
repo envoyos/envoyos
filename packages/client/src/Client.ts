@@ -38,9 +38,9 @@ export const credentials = (client: HttpClient.HttpClient) =>
  * @since 0.0.1
  */
 export const systemClient = (baseUrl: string | URL) =>
-  HttpApiClient.make(HttpApi.make("envoyos").add(system), { baseUrl, transformClient: credentials })
+  HttpApiClient.make(HttpApi.make("workspace").add(system), { baseUrl, transformClient: credentials })
 
-const examples = HttpApi.make("envoyos").add(exampleGroup("fixture"))
+const examples = HttpApi.make("workspace").add(exampleGroup("fixture"))
 
 /**
  * Browser entry point. Use an absolute base URL ending in the application ID or its same-origin proxy prefix.
@@ -60,7 +60,7 @@ export const makeClient = (baseUrl: string | URL) =>
  * @since 0.0.1
  */
 export const workspaceClient = (baseUrl: string | URL, csrf?: string) =>
-  HttpApiClient.make(HttpApi.make("envoyos").add(workspaceGroup("workspace")), {
+  HttpApiClient.make(HttpApi.make("workspace").add(workspaceGroup("workspace")), {
     baseUrl,
     transformClient: csrf ? authenticated(csrf) : credentials
   }).pipe(Effect.map(({ workspace }) => workspace))
@@ -74,7 +74,7 @@ export const workspaceClient = (baseUrl: string | URL, csrf?: string) =>
 export const authenticated = (csrf: string) => (client: HttpClient.HttpClient) =>
   HttpClient.mapRequest(
     credentials(client),
-    (request) => HttpClientRequest.setHeader(request, "x-envoyos-csrf", csrf)
+    (request) => HttpClientRequest.setHeader(request, "x-csrf", csrf)
   )
 
 /**
@@ -85,7 +85,7 @@ export const authenticated = (csrf: string) => (client: HttpClient.HttpClient) =
  * @since 0.0.1
  */
 export const pushClient = (baseUrl: string | URL, csrf: string) =>
-  HttpApiClient.make(HttpApi.make("envoyos").add(pushGroup("push")), {
+  HttpApiClient.make(HttpApi.make("workspace").add(pushGroup("push")), {
     baseUrl,
     transformClient: authenticated(csrf)
   }).pipe(Effect.map(({ push }) => push))
@@ -98,7 +98,7 @@ export const pushClient = (baseUrl: string | URL, csrf: string) =>
  * @since 0.0.1
  */
 export const integrationClient = (baseUrl: string | URL, csrf: string) =>
-  HttpApiClient.make(HttpApi.make("envoyos").add(forApplication("app")), {
+  HttpApiClient.make(HttpApi.make("workspace").add(forApplication("app")), {
     baseUrl,
     transformClient: authenticated(csrf)
   }).pipe(Effect.map(({ app }) => app))
@@ -111,7 +111,7 @@ export const integrationClient = (baseUrl: string | URL, csrf: string) =>
  * @since 0.0.1
  */
 export const connectionClient = (baseUrl: string | URL, csrf: string) =>
-  HttpApiClient.make(HttpApi.make("envoyos").add(integrations), {
+  HttpApiClient.make(HttpApi.make("workspace").add(integrations), {
     baseUrl,
     transformClient: authenticated(csrf)
   }).pipe(Effect.map(({ integrations }) => integrations))
@@ -124,7 +124,7 @@ export const connectionClient = (baseUrl: string | URL, csrf: string) =>
  * @since 0.0.1
  */
 export const intelligenceClient = (baseUrl: string | URL, csrf: string) =>
-  HttpApiClient.make(HttpApi.make("envoyos").add(applicationAI("ai"), agentGroup("agents")), {
+  HttpApiClient.make(HttpApi.make("workspace").add(applicationAI("ai"), agentGroup("agents")), {
     baseUrl,
     transformClient: authenticated(csrf)
   })
@@ -159,7 +159,7 @@ export const applicationModels = (baseUrl: string | URL, csrf: string) =>
  * @since 0.0.1
  */
 export const intelligenceAdmin = (baseUrl: string | URL, csrf: string) =>
-  HttpApiClient.make(HttpApi.make("envoyos").add(intelligence, agents, mcp), {
+  HttpApiClient.make(HttpApi.make("workspace").add(intelligence, agents, mcp), {
     baseUrl,
     transformClient: authenticated(csrf)
   })
@@ -172,7 +172,7 @@ export const intelligenceAdmin = (baseUrl: string | URL, csrf: string) =>
  * @since 0.0.1
  */
 export const telemetryClient = (baseUrl: string | URL, csrf: string) =>
-  HttpApiClient.make(HttpApi.make("envoyos").add(telemetry), {
+  HttpApiClient.make(HttpApi.make("workspace").add(telemetry), {
     baseUrl,
     transformClient: authenticated(csrf)
   }).pipe(Effect.map(({ telemetry }) => telemetry))
@@ -185,7 +185,7 @@ export const telemetryClient = (baseUrl: string | URL, csrf: string) =>
  * @since 0.0.1
  */
 export const recoveryClient = (baseUrl: string | URL, csrf: string) =>
-  HttpApiClient.make(HttpApi.make("envoyos").add(recovery), {
+  HttpApiClient.make(HttpApi.make("workspace").add(recovery), {
     baseUrl,
     transformClient: authenticated(csrf)
   }).pipe(Effect.map(({ recovery }) => recovery))

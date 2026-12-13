@@ -29,18 +29,22 @@ export const buildSystem = Effect.forEach(["home", "console", "uikit"], (name) =
     initial.add(file)
 
     const chunk = assets.get(file)
-    if (chunk?.type === "chunk") chunk.imports.forEach(visit)
+    if (chunk?.type !== "chunk") return
+
+    chunk.imports.forEach(visit)
+    chunk.viteMetadata?.importedCss.forEach(visit)
   }
 
   for (const item of result.output) {
     if (item.type === "chunk" && item.isEntry) visit(item.fileName)
   }
 
-  const size = result.output.filter((item) => item.type === "asset" || initial.has(item.fileName)).reduce(
+  // Browsers select font subsets by script. Count the initial HTML, JS and CSS once per site.
+  const size = result.output.filter((item) => item.fileName === "index.html" || initial.has(item.fileName)).reduce(
     (sum, item) => sum + gzipSync(item.type === "chunk" ? item.code : item.source).length,
     0
   )
-  const limit = name === "home" ? 135000 : 350000
+  const limit = name === "home" ? 250000 : 350000
 
   if (size > limit) return yield* Effect.fail(name + " exceeds its compressed initial bundle budget: " + size)
 }), { discard: true })

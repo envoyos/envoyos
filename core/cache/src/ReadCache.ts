@@ -9,9 +9,9 @@ import { createHash } from "node:crypto"
 
 import { cacheConfig, connect } from "./Valkey.ts"
 
-const requests = Metric.counter("envoyos_cache_requests_total", { incremental: true })
+const requests = Metric.counter("platform_cache_requests_total", { incremental: true })
 
-const hitPercent = Metric.gauge("envoyos_cache_hit_percent")
+const hitPercent = Metric.gauge("platform_cache_hit_percent")
 
 const policies = {
   settings: { capacity: 512, ttl: 60000 },
@@ -55,7 +55,7 @@ const make = Effect.gen(function*() {
   const counts = { hits: 0, misses: 0, evictions: 0, waits: 0, errors: 0, remoteHits: 0, remoteErrors: 0, loads: 0 }
 
   const prefix = (operation: Operation, app: string) =>
-    "envoyos:" + environment + ":" + encodeURIComponent(app) + ":" + operation + ":v1:"
+    "workspace:" + environment + ":" + encodeURIComponent(app) + ":" + operation + ":v1:"
   const stats = Effect.gen(function*() {
     const size = (yield* Cache.size(caches.settings)) + (yield* Cache.size(caches.search))
     return { profile, ...counts, size }

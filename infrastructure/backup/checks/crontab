@@ -1,7 +1,7 @@
 # Install on the source host with an operator-owned environment file. UTC.
-*/5 * * * * cd /opt/envoyos && set -a && . /run/envoyos/backup.env && sh infrastructure/backup/checks/operator.sh observe
-30 3 * * * cd /opt/envoyos && set -a && . /run/envoyos/backup.env && flock -n /run/envoyos/objects.lock sh infrastructure/backup/checks/operator.sh create
+*/5 * * * * cd /opt/personal-os && set -a && . /run/personal-os/backup.env && sh infrastructure/backup/checks/operator.sh observe
+30 3 * * * cd /opt/personal-os && set -a && . /run/personal-os/backup.env && flock -n /run/personal-os/objects.lock sh infrastructure/backup/checks/operator.sh create
 
 # Install the following lines only on the independent verifier. Forward drill JSON to the evidence importer.
-15 6 * * 1-6 cd /opt/envoyos && set -a && . /run/envoyos/verifier.env && sh infrastructure/backup/checks/operator.sh verify
-15 6 * * 0 cd /opt/envoyos && set -a && . /run/envoyos/verifier.env && sh infrastructure/backup/checks/operator.sh rehearse
+15 6 * * 1-6 cd /opt/personal-os && set -a && . /run/personal-os/verifier.env && sh infrastructure/backup/checks/operator.sh verify
+15 6 * * 0 cd /opt/personal-os && set -a && . /run/personal-os/verifier.env && sh infrastructure/backup/checks/operator.sh rehearse

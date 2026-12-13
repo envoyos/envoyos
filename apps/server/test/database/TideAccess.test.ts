@@ -73,7 +73,7 @@ const setup = Effect.gen(function*() {
   })
   yield* db.insert(sessions).values({ digest: digest(token), family, app: "tide", host })
 
-  const headers = { cookie: appCookie("tide") + "=" + token, origin, "x-envoyos-csrf": proof(token, "tide") }
+  const headers = { cookie: appCookie("tide") + "=" + token, origin, "x-csrf": proof(token, "tide") }
   const request = (path: string, credentials: Record<string, string>, body?: object, method = body ? "POST" : "GET") =>
     handle.pipe(
       Effect.provideService(
@@ -108,7 +108,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Tide access", (it) => {
         const otherApp = { ...headers, origin: "https://console." + domain }
         assert.strictEqual((yield* request("auth/session", otherApp)).status, 401)
         assert.strictEqual((yield* request("auth/session", { ...headers, host: "tide." + domain })).status, 401)
-        assert.strictEqual((yield* pair({ ...headers, "x-envoyos-csrf": "" })).status, 401)
+        assert.strictEqual((yield* pair({ ...headers, "x-csrf": "" })).status, 401)
         assert.strictEqual((yield* pair(otherApp)).status, 401)
         assert.strictEqual(
           (yield* request("devices/pairings", headers, { ...extension, scopes: ["admin"] })).status,

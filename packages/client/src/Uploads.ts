@@ -108,8 +108,8 @@ const command = <A>(options: UploadOptions, schema: Schema.Codec<A>, path: strin
     ? HttpClientRequest.get(url)
     : HttpClientRequest.post(url).pipe(HttpClientRequest.bodyJsonUnsafe(body))
   const authorized = "csrf" in auth
-    ? HttpClientRequest.setHeader(message, "X-EnvoyOS-CSRF", auth.csrf)
-    : HttpClientRequest.setHeader(message, "X-EnvoyOS-Share", auth.share)
+    ? HttpClientRequest.setHeader(message, "X-CSRF", auth.csrf)
+    : HttpClientRequest.setHeader(message, "X-Share", auth.share)
 
   return request(authorized, "include").pipe(
     Effect.flatMap((response) => response.json),
@@ -146,7 +146,7 @@ const checksum = Effect.fnUntraced(function*(file: File) {
 
 const checkpoint = <A>(options: UploadOptions, access: (key: string) => A) =>
   Effect.try({
-    try: () => access("envoyos:upload:" + options.base + ":" + options.slot),
+    try: () => access("workspace:upload:" + options.base + ":" + options.slot),
     catch: () => new UploadError({ reason: "storage" })
   })
 

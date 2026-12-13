@@ -98,8 +98,8 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
 
     if (!current) return { outcome: "rejected", status: null } as const
 
-    const domain = yield* Config.String("ENVOYOS_DOMAIN").pipe(Config.withDefault("envoyos.localhost"))
-    const port = yield* Config.Port("ENVOYOS_HTTPS_PORT").pipe(Config.withDefault(443))
+    const domain = yield* Config.String("DOMAIN").pipe(Config.withDefault("os.localhost"))
+    const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
     const host = "https://api." + domain + (port === 443 ? "" : ":" + port)
     const actor = { kind: "owner", id: current.owner, fresh: false } as const
 
@@ -112,8 +112,8 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
         { kind: "telegram", chat: link.chatId.split("/")[0] },
         {
           text: total === 1
-            ? "You have a new envoyos notification."
-            : "You have " + total + " new envoyos notifications.",
+            ? "You have a new workspace notification."
+            : "You have " + total + " new workspace notifications.",
           link: host.replace("https://api.", "https://console.") + "/inbox"
         },
         batch
@@ -127,8 +127,8 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
       Effect.fnUntraced(function*(value) {
         const target = yield* decode(Redacted.value(value))
         const text = total === 1
-          ? "You have a new EnvoyOS notification."
-          : "You have " + total + " new EnvoyOS notifications."
+          ? "You have a new Personal OS notification."
+          : "You have " + total + " new Personal OS notifications."
 
         return yield* deliver(target, { text, link: host + "/system/notifications" }, batch)
       })

@@ -22,7 +22,7 @@ export function previewState(app: string, scenarios: Scenarios, routes = false) 
 
   const parameters = new URLSearchParams(search)
   const requested = parameters.get("preview")
-  const key = "envoyos:preview:" + app
+  const key = "workspace:preview:" + app
 
   const exit = hash || !routes && (pathname !== "/" || [...parameters.keys()].some((name) => name !== "preview")) ||
     requested === "off"

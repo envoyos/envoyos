@@ -49,7 +49,7 @@ function Profile({ name }: { readonly name: string }) {
       <SettingsSection title="Tide profile">
         <ProfilePhoto name={name} />
         <NameRow name={name} />
-        <SettingsRow icon={SIGN_OUT} title="envoyos">
+        <SettingsRow icon={SIGN_OUT} title="workspace">
           <Button variant="outline" size="sm" onClick={() => location.assign(accountUrl)}>Manage account</Button>
         </SettingsRow>
       </SettingsSection>

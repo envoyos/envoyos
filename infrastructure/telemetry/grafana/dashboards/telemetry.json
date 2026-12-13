@@ -1,9 +1,9 @@
 {
-  "uid": "envoyos-telemetry",
-  "title": "EnvoyOS · Collection health",
+  "uid": "workspace-telemetry",
+  "title": "Personal OS · Collection health",
   "schemaVersion": 39,
   "tags": [
-    "envoyos"
+    "workspace"
   ],
   "refresh": "30s",
   "time": {
@@ -13,9 +13,9 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "EnvoyOS",
+      "title": "Personal OS",
       "tags": [
-        "envoyos"
+        "workspace"
       ],
       "asDropdown": true,
       "keepTime": true,
@@ -68,7 +68,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (signal) (increase(envoyos_telemetry_dropped_total[5m]))"
+          "expr": "sum by (signal) (increase(platform_telemetry_dropped_total[5m]))"
         }
       ],
       "fieldConfig": {
@@ -152,7 +152,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - envoyos_heartbeat_timestamp_seconds"
+          "expr": "time() - platform_heartbeat_timestamp_seconds"
         }
       ],
       "fieldConfig": {

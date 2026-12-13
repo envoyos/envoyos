@@ -71,7 +71,7 @@ const refuse = (status: number, trace: string) =>
     {
       status,
       headers: {
-        ...status === 401 ? { "www-authenticate": "Bearer realm=\"EnvoyOS\"" } : {},
+        ...status === 401 ? { "www-authenticate": "Bearer realm=\"Personal OS\"" } : {},
         ...status === 429 ? { "retry-after": "60" } : {}
       }
     }
@@ -180,7 +180,7 @@ export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
               yield* db.update(sessions).set({ closed: true }).where(ownsSession(client.id, session, now))
             }
 
-            return HttpServerResponse.setHeader(result, "x-envoyos-trace", trace)
+            return HttpServerResponse.setHeader(result, "x-trace", trace)
           }).pipe(Effect.catch(() => Effect.succeed(refuse(503, trace))))
         )
 

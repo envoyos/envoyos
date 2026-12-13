@@ -1,9 +1,9 @@
 {
-  "uid": "envoyos-infrastructure",
-  "title": "EnvoyOS · Hosts and containers",
+  "uid": "workspace-infrastructure",
+  "title": "Personal OS · Hosts and containers",
   "schemaVersion": 39,
   "tags": [
-    "envoyos"
+    "workspace"
   ],
   "refresh": "30s",
   "time": {
@@ -13,9 +13,9 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "EnvoyOS",
+      "title": "Personal OS",
       "tags": [
-        "envoyos"
+        "workspace"
       ],
       "asDropdown": true,
       "keepTime": true,

@@ -1,32 +1,32 @@
-# Recover EnvoyOS after losing a host
+# Recover Personal OS after losing a host
 
 A signed joint checkpoint identifies a PostgreSQL restore time, a verified encrypted object inventory and an encrypted configuration bundle. It also records the database timeline, archived segment, LSN, image digest, migration, revision and key identifier. Keep the database and object archives independent of the VPS. A later database-only point can include files that never reached the backup.
 
 ## Prepare off-site recovery
 
-1. Follow [PostgreSQL protection](postgres-backup.md) for pgBackRest and the separate archive reader, writer and retention policies. Protect both EnvoyOS databases as one physical cluster. Do not attach another application's PostgreSQL volume.
-2. Follow [object protection](object-backup.md) for the independent object bucket. Put only live locations in `/run/envoyos/storage`. Materialize the dedicated writer configuration at `/run/envoyos/backup-storage`. Keep restore and retention credentials off the VPS.
+1. Follow [PostgreSQL protection](postgres-backup.md) for pgBackRest and the separate archive reader, writer and retention policies. Protect both Personal OS databases as one physical cluster. Do not attach another application's PostgreSQL volume.
+2. Follow [object protection](object-backup.md) for the independent object bucket. Put only live locations in `/run/personal-os/storage`. Materialize the dedicated writer configuration at `/run/personal-os/backup-storage`. Keep restore and retention credentials off the VPS.
 3. Protect `recovery/checkpoints/` in the archive bucket. The writer stores encrypted kits under `age/`, signed staging records under `pending/` and signed restore points under `json/`. Require conditional creation, immutable retention and independent recovery credentials. Allow the reader to list `json/` and read kits and points.
-4. On a trusted machine, generate an age identity with `age-keygen -o identity`. Store it offline and set `ENVOYOS_RECOVERY_RECIPIENT` to the public output of `age-keygen -y identity`. Give each rotation a distinct `ENVOYOS_RECOVERY_KEY_ID`. Keep old identities until all dependent points expire.
-5. Generate a separate Ed25519 signing key with `openssl genpkey -algorithm ed25519 -out recovery-signing`. Export its public key with `openssl pkey -in recovery-signing -pubout -out recovery-public`. Preserve a trusted public copy outside the archive. Mount both files under `/run/envoyos` for the writer. Restrict the directory and grant only the operator UID 1000 access. The server needs neither key.
-6. Set `ENVOYOS_RECOVERY_KIT` to a private directory containing copies of `postgres_password`, `runtime_password`, `engine_password`, `migrator_password`, `valkey_password` and `vault`. Include the matching encrypted SOPS files, runbooks, host topology, DNS records, tunnel and routing configuration, image references and migration instructions. Use flat regular files up to 1 MiB each. Exclude signing keys, offline identities and retention credentials. Keep keys to decrypt SOPS, registry access, DNS recovery codes, provider recovery codes and the archive cipher passphrase independently available.
+4. On a trusted machine, generate an age identity with `age-keygen -o identity`. Store it offline and set `RECOVERY_RECIPIENT` to the public output of `age-keygen -y identity`. Give each rotation a distinct `RECOVERY_KEY_ID`. Keep old identities until all dependent points expire.
+5. Generate a separate Ed25519 signing key with `openssl genpkey -algorithm ed25519 -out recovery-signing`. Export its public key with `openssl pkey -in recovery-signing -pubout -out recovery-public`. Preserve a trusted public copy outside the archive. Mount both files under `/run/personal-os` for the writer. Restrict the directory and grant only the operator UID 1000 access. The server needs neither key.
+6. Set `RECOVERY_KIT` to a private directory containing copies of `postgres_password`, `runtime_password`, `engine_password`, `migrator_password`, `valkey_password` and `vault`. Include the matching encrypted SOPS files, runbooks, host topology, DNS records, tunnel and routing configuration, image references and migration instructions. Use flat regular files up to 1 MiB each. Exclude signing keys, offline identities and retention credentials. Keep keys to decrypt SOPS, registry access, DNS recovery codes, provider recovery codes and the archive cipher passphrase independently available.
 7. Keep the Git revision and verified server, backup, recovery and proxy images outside the VPS. Preserve the target CPU architecture. Build the recovery image from the exact production image on the release builder.
 
 ```sh
-docker build --build-arg ENVOYOS_IMAGE="$ENVOYOS_IMAGE" \
-  -f infrastructure/backup/Dockerfile -t envoyos-recovery:local infrastructure/backup
+docker build --build-arg IMAGE="$IMAGE" \
+  -f infrastructure/backup/Dockerfile -t workspace-recovery:local infrastructure/backup
 ```
 
-Set `ENVOYOS_RECOVERY_IMAGE` to its verified registry digest. Keep the production release digest in `ENVOYOS_IMAGE` and bake its revision into the image. Use [the backup-enabled Dokploy project](../../infrastructure/compose.backup.dokploy.yaml) with the same project name and volume. It includes storage, Valkey and Axiom. Configure the [monitoring profile](monitoring.md) first. Use the base Compose overlays separately if you run another monitoring destination.
+Set `RECOVERY_IMAGE` to its verified registry digest. Keep the production release digest in `IMAGE` and bake its revision into the image. Use [the backup-enabled Dokploy project](../../infrastructure/compose.backup.dokploy.yaml) with the same project name and volume. It includes storage, Valkey and Axiom. Configure the [monitoring profile](monitoring.md) first. Use the base Compose overlays separately if you run another monitoring destination.
 
 ## Choose the object archive
 
-Use a `recovery` entry in the job’s storage file, or omit that entry and set `ENVOYOS_BACKUP_PROVIDER` on the recovery jobs. This selects storage for objects, manifests and configuration kits. Give pgBackRest separate credentials for the database archive.
+Use a `recovery` entry in the job’s storage file, or omit that entry and set `BACKUP_PROVIDER` on the recovery jobs. This selects storage for objects, manifests and configuration kits. Give pgBackRest separate credentials for the database archive.
 
-- For `r2` or `s3`, use the [storage settings](../storage.md) with the `ENVOYOS_BACKUP_` prefix. Use separate credentials and an independent bucket. Only capture and restore need live storage settings.
-- For `filesystem`, set `ENVOYOS_BACKUP_DIRECTORY` to an existing absolute directory on a private, encrypted POSIX mount. Give the writer permission to create files and hard links. Mount the directory read-only for verification and restore. Payloads use hashed filenames. Kits and signed records use the checkpoint ID. To keep evidence on a separate mount, set `ENVOYOS_RECOVERY_REPOSITORY` to its absolute path. Protect the mount with independent snapshots and retention. A local disk alone cannot survive host loss.
+- For `r2` or `s3`, use the [storage settings](../storage.md) with the `BACKUP_` prefix. Use separate credentials and an independent bucket. Only capture and restore need live storage settings.
+- For `filesystem`, set `BACKUP_DIRECTORY` to an existing absolute directory on a private, encrypted POSIX mount. Give the writer permission to create files and hard links. Mount the directory read-only for verification and restore. Payloads use hashed filenames. Kits and signed records use the checkpoint ID. To keep evidence on a separate mount, set `RECOVERY_REPOSITORY` to its absolute path. Protect the mount with independent snapshots and retention. A local disk alone cannot survive host loss.
 
-Compose and the drill accept optional raw environment files. Set `ENVOYOS_BACKUP_ENV_FILE` for the writer and `ENVOYOS_RESTORE_ENV_FILE` for the reader. They default to `/run/envoyos/backup.env` and `/run/envoyos/restore.env`. Use one unquoted assignment per line. Keep archive credentials out of the server environment. The stock profile uses remote storage. For local jobs, mount the archive in each job and set the directory to its container path.
+Compose and the drill accept optional raw environment files. Set `BACKUP_ENV_FILE` for the writer and `RESTORE_ENV_FILE` for the reader. They default to `/run/personal-os/backup.env` and `/run/personal-os/restore.env`. Use one unquoted assignment per line. Keep archive credentials out of the server environment. The stock profile uses remote storage. For local jobs, mount the archive in each job and set the directory to its container path.
 
 New checkpoints include every application object under the primary location’s `products/` prefix, including Tide captures and media. Allow listing and reading this prefix. The writer compares keys, sizes, modification times and ETags across the checkpoint. Pause product writes and retry if the listing changes. This check cannot detect a reference whose object was already missing before capture. Older checkpoints cover managed files only.
 
@@ -34,7 +34,7 @@ Keep `product-content/` for the lifetime of every referencing checkpoint. Recove
 
 ## Run and monitor backups
 
-From the source checkout, load the protected project environment and set `ENVOYOS_COMPOSE_PROJECT` to the exact Dokploy Compose name. Keep an absolute path in `ENVOYOS_BACKUP_COMPOSE` for a custom project. Initialize the stanza and complete a full backup before the first checkpoint.
+From the source checkout, load the protected project environment and set `COMPOSE_PROJECT` to the exact Dokploy Compose name. Keep an absolute path in `BACKUP_COMPOSE` for a custom project. Initialize the stanza and complete a full backup before the first checkpoint.
 
 ```sh
 sh infrastructure/backup/checks/operator.sh observe
@@ -51,7 +51,7 @@ Use `pnpm backup status`, `list`, `inspect <id>`, `storage` and `retention` with
 
 ## Rehearse on another machine
 
-Use a private disposable filesystem for `ENVOYOS_DRILL_DIRECTORY`. Set `ENVOYOS_RECOVERY_PUBLIC_FILE`, `ENVOYOS_RECOVERY_IDENTITY_FILE`, `ENVOYOS_RESTORE_STORAGE_FILE` and `ENVOYOS_PGBACKREST_READER_FILE` to absolute paths. Supply read-only archive credentials and verified image references. Restore storage must map original location IDs to **isolated replacement buckets**. Keep the primary inaccessible. Provide a restricted recovery identity to the verifier or run the drill with the operator present.
+Use a private disposable filesystem for `DRILL_DIRECTORY`. Set `RECOVERY_PUBLIC_FILE`, `RECOVERY_IDENTITY_FILE`, `RESTORE_STORAGE_FILE` and `PGBACKREST_READER_FILE` to absolute paths. Supply read-only archive credentials and verified image references. Restore storage must map original location IDs to **isolated replacement buckets**. Keep the primary inaccessible. Provide a restricted recovery identity to the verifier or run the drill with the operator present.
 
 ```sh
 sh infrastructure/backup/checks/operator.sh verify
@@ -64,24 +64,24 @@ Record the actual outage and any unresolved actions during a separate human rehe
 
 ## Restore for real
 
-1. Fence the old host and all runners. Disable public routes and outgoing delivery. Preserve the original volumes. Keep the owner terminal private and disable command tracing. Choose an empty recovery project. Use the same verified image versions as the selected point.
+1. Fence the old host and all runners. Disable public routes and outgoing delivery. Preserve the original volumes. Keep the owner terminal private and disable command tracing. Choose an empty recovery project. Set `DOMAIN` to the original hostname so enrolled passkeys still work. Use the same verified image versions as the selected point.
 2. Run the offline commands from a matching checkout with age, Node and dependencies available. A recovery image can also run the same commands without pnpm. Locate the point and matching keys using the independent repository. Check the signature and all bytes before cutover.
 
 ```sh
-export ENVOYOS_STORAGE_FILE="$ENVOYOS_RESTORE_STORAGE_FILE"
+export STORAGE_FILE="$RESTORE_STORAGE_FILE"
 pnpm recovery points
 pnpm recovery doctor
 pnpm recovery plan "$POINT"
 pnpm recovery inspect "$POINT"
 pnpm backup verify "$POINT"
-pnpm recovery unpack "$POINT" "$ENVOYOS_UNPACKED_KIT"
+pnpm recovery unpack "$POINT" "$UNPACKED_KIT"
 ```
 
-3. Use a new directory for the kit. Give the restored services access only to their individual files. Set `ENVOYOS_BACKUP_ID`, `ENVOYOS_RECOVERY_TIME` and `ENVOYOS_RECOVERY_TIMELINE` to the exact signed values. Preserve all six fractional digits. Confirm that the target is a fresh volume.
+3. Use a new directory for the kit. Give the restored services access only to their individual files. Set `BACKUP_ID`, `RECOVERY_TIME` and `RECOVERY_TIMELINE` to the exact signed values. Preserve all six fractional digits. Confirm that the target is a fresh volume.
 
 ```sh
 recovery_compose() {
-  docker compose -p envoyos-isolated \
+  docker compose -p workspace-isolated \
     -f infrastructure/backup/restore/compose.yaml \
     -f infrastructure/backup/restore/operator.yaml \
     -f infrastructure/backup/restore/client.yaml "$@"
@@ -92,7 +92,7 @@ recovery_compose run --rm --no-deps -T operator recovery report
 ```
 
 4. Keep the cluster isolated if preparation fails. A retry can resume after quarantine without reissuing old credentials. Follow [account and workflow review](quarantine.md). Use `recovery review <connection-id>` for one approved account. For a held workflow use `recovery reconcile <run-id> --key <submission-key> --outcome accepted --receipt-file <private-path>` inside the operator. Supply only the decision evidence file through a read-only mount. Use `absent` only with proof. Unknown results stay held.
-5. Open the temporary owner enrollment route. Route only the owner's private browser to `https://auth.envoyos.xyz` through a trusted local TLS proxy forwarding to loopback port 18080. Preserve the Host header. Do not change public DNS. The recovery server admits only the authentication shell, bootstrap, login and health endpoints.
+5. Open the temporary owner enrollment route. Route only the owner's private browser to `https://example.com/auth` through a trusted local TLS proxy forwarding to loopback port 18080. Preserve the Host header. Do not change public DNS. The recovery server admits only the authentication shell, bootstrap, login and health endpoints.
 
 ```sh
 recovery_compose up -d --no-deps enrollment enrollment_proxy
@@ -106,4 +106,4 @@ recovery_compose stop enrollment_proxy enrollment
 recovery_compose run --rm --no-deps -T operator recovery release "$POINT" --acknowledge-held "$HELD"
 ```
 
-7. After confirming the released point, remove the persistent replay boundary with `recovery_compose exec -u postgres postgres psql -d envoyos -c 'ALTER DATABASE envoyos RESET envoyos.restored_from'`. Stop the inspection cluster. Keep its recovered volume. Never attach it to two running clusters. Mount it as the EnvoyOS PostgreSQL volume of a new private project. Restore credentials, a new cache, the recovery storage locations and the verified release. Remove the inspection-only PostgreSQL settings. Initialize a separate archive prefix and start a new full backup. Verify normal startup, owner sign-in, file hashes and one reviewed workflow before reconnecting DNS, Traefik, tunnels and trusted machines. Keep the previous recovery chain until the new backup has passed a restore.
+7. After confirming the released point, remove the persistent replay boundary with `recovery_compose exec -u postgres postgres psql -d workspace -c 'ALTER DATABASE workspace RESET workspace.restored_from'`. Stop the inspection cluster. Keep its recovered volume. Never attach it to two running clusters. Mount it as the Personal OS PostgreSQL volume of a new private project. Restore credentials, a new cache, the recovery storage locations and the verified release. Remove the inspection-only PostgreSQL settings. Initialize a separate archive prefix and start a new full backup. Verify normal startup, owner sign-in, file hashes and one reviewed workflow before reconnecting DNS, Traefik, tunnels and trusted machines. Keep the previous recovery chain until the new backup has passed a restore.

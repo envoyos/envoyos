@@ -22,23 +22,23 @@ const host = Schema.String.check(
  * @since 0.0.1
  */
 export const runnerAddress = Effect.gen(function*() {
-  const name = yield* Config.schema(host, "ENVOYOS_RUNNER_HOST").pipe(Config.withDefault("127.0.0.1"))
+  const name = yield* Config.schema(host, "RUNNER_HOST").pipe(Config.withDefault("127.0.0.1"))
   const port = yield* Config.schema(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 })),
-    "ENVOYOS_RUNNER_PORT"
+    "RUNNER_PORT"
   ).pipe(Config.withDefault(34431))
 
   return RunnerAddress.make(name, port)
 })
 
 const connection = Effect.gen(function*() {
-  const path = yield* Config.option(Config.String("ENVOYOS_ENGINE_PASSWORD_FILE"))
-  if (Option.isNone(path)) return { url: yield* Config.Redacted("ENVOYOS_ENGINE_DATABASE_URL") }
+  const path = yield* Config.option(Config.String("ENGINE_PASSWORD_FILE"))
+  if (Option.isNone(path)) return { url: yield* Config.Redacted("ENGINE_DATABASE_URL") }
 
   const fs = yield* FileSystem.FileSystem
   const password = Redacted.make((yield* fs.readFileString(path.value)).trimEnd())
 
-  return { host: "postgres", username: "envoyos_engine", database: "envoyos_engine", password }
+  return { host: "postgres", username: "engine", database: "engine", password }
 })
 
 /**
@@ -56,13 +56,13 @@ const pool = Layer.unwrap(Effect.gen(function*() {
   const credentials = yield* connection
   const maxConnections = yield* Config.schema(
     Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 64 })),
-    "ENVOYOS_ENGINE_POOL_MAX"
+    "ENGINE_POOL_MAX"
   ).pipe(Config.withDefault(8))
 
   return PgClient.layer({
     ...credentials,
     maxConnections,
-    applicationName: "envoyos_engine",
+    applicationName: "engine",
     acquireTimeout: "5 seconds",
     connectTimeout: "5 seconds"
   })
@@ -74,7 +74,7 @@ const pool = Layer.unwrap(Effect.gen(function*() {
       SELECT current_database() AS database, current_user AS role, current_schema() AS schema
     `
     if (
-      target.database !== "envoyos_engine" || target.role !== "envoyos_engine" || target.schema !== "envoyos_engine"
+      target.database !== "engine" || target.role !== "engine" || target.schema !== "engine"
     ) {
       return yield* new UnexpectedEngineDatabase()
     }

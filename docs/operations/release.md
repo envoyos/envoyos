@@ -4,18 +4,18 @@ Use a clean checkout with Docker and pnpm. Pick a new immutable revision for eve
 
 ## Stage the candidate
 
-Run these commands at the repository root. Use the same value for `ENVOYOS_DISABLED` in the staging environment and on the backend. For example, `ENVOYOS_DISABLED=beta` omits Beta. Keep at least one frontend enabled for this rehearsal.
+Run these commands at the repository root. Use the same value for `DISABLED` in the staging environment and on the backend. For example, `DISABLED=beta` omits Beta. Keep at least one frontend enabled for this rehearsal.
 
 ```sh
-export ENVOYOS_REVISION=$(git rev-parse HEAD)
+export REVISION=$(git rev-parse HEAD)
 root="$PWD/research/scratchpad/rehearsal"
 pnpm build
 pnpm build:fixtures
-docker build --build-arg ENVOYOS_REVISION="$ENVOYOS_REVISION" -t "envoyos-server:$ENVOYOS_REVISION" -f infrastructure/server.Dockerfile .
-image=$(docker image inspect "envoyos-server:$ENVOYOS_REVISION" --format '{{.Id}}')
-node scripts/dist/bin.js release stage --root "$root" --revision "$ENVOYOS_REVISION" \
-  --domain envoyos.localhost --image "$image"
-cat "$root/releases/$ENVOYOS_REVISION/manifest.json"
+docker build --build-arg REVISION="$REVISION" -t "workspace-server:$REVISION" -f infrastructure/server.Dockerfile .
+image=$(docker image inspect "workspace-server:$REVISION" --format '{{.Id}}')
+node scripts/dist/bin.js release stage --root "$root" --revision "$REVISION" \
+  --domain os.localhost --image "$image"
+cat "$root/releases/$REVISION/manifest.json"
 ```
 
 The local image ID identifies a Docker image on this machine. Use the registry manifest digest for a distributed deployment. Keep a separate trusted copy of the release manifest. Its local checksum detects accidental changes. It cannot authenticate an untrusted writer.
@@ -24,12 +24,12 @@ Staging reads every declared chunk, including dynamic imports, before installing
 
 ## Activate and verify
 
-For the isolated rehearsal only, set `ENVOYOS_FIXTURES=true`. Apply both migration streams to a disposable database and give each backend its runtime URL as described in [database operations](../database.md). Start the candidate backend by its recorded digest with the same revision, `ENVOYOS_DOMAIN`, HTTPS port and disabled applications as the edge. Verify readiness and compare the image ID with the manifest. Check that the routing map matches Caddy and that the server remains compatible with already open clients. Keep the previous compatible backend available. The release command switches only the static site.
+For the isolated rehearsal only, set `FIXTURES=true`. Apply both migration streams to a disposable database and give each backend its runtime URL as described in [database operations](../database.md). Start the candidate backend by its recorded digest with the same revision, `DOMAIN`, HTTPS port and disabled applications as the edge. Verify readiness and compare the image ID with the manifest. Check that the routing map matches Caddy and that the server remains compatible with already open clients. Keep the previous compatible backend available. The release command switches only the static site.
 
 Mount the whole release directory in Caddy. Resolve each app under `current/<id>`. A mount of the resolved `current` directory alone would stay on the old revision.
 
 ```sh
-node scripts/dist/bin.js release activate --root "$root" --revision "$ENVOYOS_REVISION"
+node scripts/dist/bin.js release activate --root "$root" --revision "$REVISION"
 readlink "$root/current"
 ```
 
@@ -41,13 +41,13 @@ Select a known good revision and verify its backend image, schema compatibility 
 
 ## Private runtime
 
-Combine `infrastructure/compose.yaml` with `infrastructure/compose.runtime.yaml`. Set `ENVOYOS_IMAGE` to the verified image reference pinned by digest. Validate with `docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --quiet`. The runtime publishes no host ports. It mounts the runtime password and the credential vault key ring and excludes fixture routes and migrations. After [host provisioning](host.md), run the migration container from the same release before starting the API. Use the same Compose project and volume as the provisioned database.
+Combine `infrastructure/compose.yaml` with `infrastructure/compose.runtime.yaml`. Set `IMAGE` to the verified image reference pinned by digest. Validate with `docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --quiet`. The runtime publishes no host ports. It mounts the runtime password and the credential vault key ring and excludes fixture routes and migrations. After [host provisioning](host.md), run the migration container from the same release before starting the API. Use the same Compose project and volume as the provisioned database.
 
 ```sh
 docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml run --rm -T migrate
 docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml up -d --wait server edge
 ```
 
-Attach the tunnel connector to the edge network and preserve the incoming Host. The example in `infrastructure/cloudflared/config.example.yaml` allows `api.envoyos.xyz`, `auth.envoyos.xyz` and `share.envoyos.xyz`. Configure DNS and credentials separately.
+Attach the tunnel connector to the edge network and preserve the incoming Host. The example in `infrastructure/cloudflared/config.example.yaml` allows `example.com` and the `api`, `console`, `share` and `mcp` subdomains. Configure DNS and credentials separately.
 
 Before rolling back a database-backed release, check the previous server can read and write the current schema. Stop if compatibility is unknown. The startup check rejects a different migration history. Rehearse a rollback build with matching migration files and compatible readers.

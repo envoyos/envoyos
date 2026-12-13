@@ -1,6 +1,6 @@
 // Who sent a request, as the rate limits and idempotent replies key it: the session (a hash of its cookie, never the
 // token itself), the device (a hash of its bearer token) and the client's address. The address is the
-// `x-forwarded-for` entry the nearest trusted proxy wrote: `ENVOYOS_TIDE_TRUSTED_PROXY_HOPS` proxies append to the header (1 by
+// `x-forwarded-for` entry the nearest trusted proxy wrote: `TIDE_TRUSTED_PROXY_HOPS` proxies append to the header (1 by
 // default, Caddy, which writes the address it saw), so entries left of them are whatever the client claimed. 0 trusts
 // no header and takes the socket's address.
 import { type CurrentUser, sessionCookie } from "@envoyos/tide-domain/Auth"
@@ -75,7 +75,7 @@ export class Callers extends Context.Service<Callers, {
   static readonly layer = Layer.effect(
     Callers,
     Effect.gen(function*() {
-      const hops = yield* Config.Int("ENVOYOS_TIDE_TRUSTED_PROXY_HOPS").pipe(Config.withDefault(1))
+      const hops = yield* Config.Int("TIDE_TRUSTED_PROXY_HOPS").pipe(Config.withDefault(1))
       const credentials = yield* LiveCredentials
       const secrets = (request: HttpServerRequest.HttpServerRequest) => {
         const authorization = request.headers["authorization"]

@@ -1,12 +1,12 @@
 # Developer accounts
 
-Use an owner session with recent verification. Send `provider`, `label` and `key` to `POST /system/connections/token`. Use `github`, `cloudflare` or `vercel`. EnvoyOS selects the API host. Keep the key out of browser storage, command history and logs.
+Use an owner session with recent verification. Send `provider`, `label` and `key` to `POST /system/connections/token`. Use `github`, `cloudflare` or `vercel`. Personal OS selects the API host. Keep the key out of browser storage, command history and logs.
 
 Discover targets before assigning a binding. Choose the returned ID and grant only the operations the app needs. See [provider operations](providers.md) for discovery and approvals. Token permissions still apply. Disconnecting disables local use. Revoke the token with its issuer to stop other clients using it.
 
 ## GitHub
 
-Use a [fine-grained personal access token](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens) limited to the repositories you want. Discovery needs access to the authenticated user and their repository list. A `repository` binding uses its numeric ID. GitHub documents most routes by owner and repository name. EnvoyOS uses the corresponding `/repositories/{id}` routes to keep a renamed repository pinned. A route that rejects the numeric form fails without retrying by name.
+Use a [fine-grained personal access token](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens) limited to the repositories you want. Discovery needs access to the authenticated user and their repository list. A `repository` binding uses its numeric ID. GitHub documents most routes by owner and repository name. Personal OS uses the corresponding `/repositories/{id}` routes to keep a renamed repository pinned. A route that rejects the numeric form fails without retrying by name.
 
 The 31 operations cover metadata, commits, branches, tags, README files, releases, issues, comments, pull requests and Actions. Start with `github.runs.list` using `{"branch":"main","per_page":10}`. Merge requests require the reviewed head SHA. Rerunning a workflow can deploy code or consume paid minutes. Grant those operations separately.
 
@@ -21,7 +21,7 @@ The 22 operations have two target kinds.
 
 ## Vercel
 
-Use a [Vercel access token](https://vercel.com/docs/rest-api/reference/welcome) with permission to read your user, teams and projects. Discovery visits one team per page and returns a `vercelProject` ID that includes the team when available. Keep that ID intact. EnvoyOS supplies the team and project on requests.
+Use a [Vercel access token](https://vercel.com/docs/rest-api/reference/welcome) with permission to read your user, teams and projects. Discovery visits one team per page and returns a `vercelProject` ID that includes the team when available. Keep that ID intact. Personal OS supplies the team and project on requests.
 
 The 16 operations cover deployments, checks, rolling releases, domains, members and project availability. Start with `vercel.deployments.list` using `{"limit":10}`. Restrict promotion, rollback, pause and domain changes to apps that need production controls. Inspect deployment status after acceptance. A successful request can precede completion.
 

@@ -59,7 +59,7 @@ export const application = {
   http: {
     extensionOrigin: Config.schema(
       Schema.String.check(Schema.isPattern(/^chrome-extension:\/\/[a-p]{32}$/)),
-      "ENVOYOS_TIDE_EXTENSION_ORIGIN"
+      "TIDE_EXTENSION_ORIGIN"
     ).pipe(Config.withDefault("")),
     allowsExtension: (path: string) =>
       extensionPaths.has(path) || /^\/tide\/ask\/conversations\/[^/]+\/angles\/[^/]+\/keep$/.test(path),

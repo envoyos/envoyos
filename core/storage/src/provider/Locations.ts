@@ -32,7 +32,7 @@ const file = Schema.fromJsonString(Schema.NonEmptyArray(Schema.Struct({
 type Settings = typeof file.Type[number] & { readonly publicEndpoint?: string }
 
 const remote = Effect.fnUntraced(function*(id: "primary" | "recovery", provider: "r2" | "s3" | "minio") {
-  const prefix = id === "primary" ? "ENVOYOS_STORAGE_" : "ENVOYOS_BACKUP_"
+  const prefix = id === "primary" ? "STORAGE_" : "BACKUP_"
   const region = provider === "r2"
     ? "auto"
     : yield* Config.schema(fileRegion, prefix + "REGION").pipe(Config.withDefault("us-east-1"))
@@ -58,10 +58,10 @@ const remote = Effect.fnUntraced(function*(id: "primary" | "recovery", provider:
 
 const configuration = Effect.gen(function*() {
   const provider = yield* Config.option(
-    Config.schema(Schema.Literals(["local", "r2", "s3", "minio"]), "ENVOYOS_STORAGE_PROVIDER")
+    Config.schema(Schema.Literals(["local", "r2", "s3", "minio"]), "STORAGE_PROVIDER")
   )
 
-  const path = yield* Config.option(Config.String("ENVOYOS_STORAGE_FILE"))
+  const path = yield* Config.option(Config.String("STORAGE_FILE"))
 
   if (Option.isSome(path)) {
     if (Option.isSome(provider)) return yield* invalid
@@ -79,25 +79,25 @@ const configuration = Effect.gen(function*() {
 
   if (Option.isSome(provider) && provider.value !== "local") return [yield* remote("primary", provider.value)]
 
-  const secret = yield* Config.option(Config.Redacted("ENVOYOS_S3_SECRET"))
+  const secret = yield* Config.option(Config.Redacted("S3_SECRET"))
   if (Option.isNone(secret)) return Option.isSome(provider) ? yield* invalid : []
   if (Redacted.value(secret.value).length === 0) return yield* invalid
 
-  const port = yield* Config.option(Config.Port("ENVOYOS_S3_PORT"))
-  const https = yield* Config.option(Config.Port("ENVOYOS_HTTPS_PORT"))
+  const port = yield* Config.option(Config.Port("S3_PORT"))
+  const https = yield* Config.option(Config.Port("HTTPS_PORT"))
   const endpoint = Option.isSome(port) ? "http://127.0.0.1:" + port.value : "http://seaweedfs:8333"
-  const publicEndpoint = yield* Config.schema(httpsOrigin, "ENVOYOS_S3_PUBLIC_ORIGIN").pipe(
-    Config.withDefault(Option.isSome(https) ? "https://storage.envoyos.localhost:" + https.value : endpoint)
+  const publicEndpoint = yield* Config.schema(httpsOrigin, "S3_PUBLIC_ORIGIN").pipe(
+    Config.withDefault(Option.isSome(https) ? "https://storage.os.localhost:" + https.value : endpoint)
   )
 
   return ["primary", "archive"].map((id) => ({
     id,
     endpoint,
     publicEndpoint,
-    bucket: "envoyos",
+    bucket: "workspace",
     region: "us-east-1",
     forcePathStyle: true,
-    accessKeyId: Redacted.make("envoyos"),
+    accessKeyId: Redacted.make("workspace"),
     secretAccessKey: secret.value
   }))
 })
@@ -148,7 +148,7 @@ const open = Effect.fnUntraced(function*(settings: Settings) {
 export const locations = Effect.gen(function*() {
   const entries = yield* configuration
   const backup = yield* Config.option(
-    Config.schema(Schema.Literals(["r2", "s3", "filesystem"]), "ENVOYOS_BACKUP_PROVIDER")
+    Config.schema(Schema.Literals(["r2", "s3", "filesystem"]), "BACKUP_PROVIDER")
   )
   const settings: Array<Settings> = [...entries]
 

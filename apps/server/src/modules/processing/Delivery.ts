@@ -16,12 +16,12 @@ import { ProcessingError } from "./Transport.ts"
  * @since 0.0.1
  */
 export const cdnOrigin = Effect.gen(function*() {
-  const provider = yield* Config.Literals(["direct", "cloudflare", "self-hosted"], "ENVOYOS_CDN_PROVIDER").pipe(
+  const provider = yield* Config.Literals(["direct", "cloudflare", "self-hosted"], "CDN_PROVIDER").pipe(
     Config.withDefault("direct")
   )
   if (provider === "direct") return ""
 
-  const origin = yield* Config.NonEmptyString("ENVOYOS_CDN_ORIGIN")
+  const origin = yield* Config.NonEmptyString("CDN_ORIGIN")
 
   if (!origin.startsWith("https://") || URL.parse(origin)?.origin !== origin) {
     return yield* new ProcessingError({ reason: "Denied" })

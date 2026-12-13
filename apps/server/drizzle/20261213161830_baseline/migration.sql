@@ -850,6 +850,8 @@ CREATE TABLE "core"."owner" (
 	"singleton" boolean PRIMARY KEY DEFAULT true,
 	"id" uuid NOT NULL UNIQUE,
 	"bootstrap" text,
+	"display_name" text,
+	"avatar" text,
 	"expires_at" bigint,
 	CONSTRAINT "single_owner" CHECK ("singleton")
 );
@@ -1045,7 +1047,7 @@ CREATE TABLE "events"."outbox" (
 	"revision" bigint NOT NULL,
 	"occurred" bigint NOT NULL,
 	"trace" text NOT NULL,
-	"originating_span" text DEFAULT nullif(current_setting('envoyos.originating_span', true), ''),
+	"originating_span" text DEFAULT nullif(current_setting('workspace.originating_span', true), ''),
 	"correlation" uuid NOT NULL,
 	"causation" uuid,
 	"payload" jsonb NOT NULL
@@ -2113,63 +2115,63 @@ ALTER TABLE "storage"."objects" ADD CONSTRAINT "objects_source_id_objects_id_fke
 ALTER TABLE "storage"."objects" ADD CONSTRAINT "objects_previous_id_objects_id_fkey" FOREIGN KEY ("previous_id") REFERENCES "storage"."objects"("id");--> statement-breakpoint
 ALTER TABLE "storage"."upload_parts" ADD CONSTRAINT "upload_parts_upload_id_uploads_id_fkey" FOREIGN KEY ("upload_id") REFERENCES "storage"."uploads"("id") ON DELETE CASCADE;
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA core TO envoyos_runtime;
+GRANT USAGE ON SCHEMA core TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT ON core.idempotency TO envoyos_runtime;
+GRANT SELECT, INSERT ON core.idempotency TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT ON core.identity_audit TO envoyos_runtime;
+GRANT SELECT, INSERT ON core.identity_audit TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON core.demo_items, core.devices, core.guests, core.invitations, core.passkey_challenges, core.passkeys, core.owner, core.recovery_codes, core.session_families, core.authorization_codes, core.app_sessions, core.credentials, core.share_sessions, core.share_uploads, core.shares TO envoyos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON core.demo_items, core.devices, core.guests, core.invitations, core.passkey_challenges, core.passkeys, core.owner, core.recovery_codes, core.session_families, core.authorization_codes, core.app_sessions, core.credentials, core.share_sessions, core.share_uploads, core.shares TO runtime;
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA storage TO envoyos_runtime;
+GRANT USAGE ON SCHEMA storage TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON storage.moves, storage.blobs, storage.objects, storage.quotas, storage.upload_parts, storage.uploads TO envoyos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON storage.moves, storage.blobs, storage.objects, storage.quotas, storage.upload_parts, storage.uploads TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE (published_at) ON storage.events TO envoyos_runtime;
+GRANT SELECT, INSERT, UPDATE (published_at) ON storage.events TO runtime;
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA search TO envoyos_runtime;
+GRANT USAGE ON SCHEMA search TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON core.setting_revisions, core.setting_overrides, search.documents, search.embeddings, search.state, search.rebuilds TO envoyos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON core.setting_revisions, core.setting_overrides, search.documents, search.embeddings, search.state, search.rebuilds TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE ON core.security_limits TO envoyos_runtime;
+GRANT SELECT, INSERT, UPDATE ON core.security_limits TO runtime;
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA workflows TO envoyos_runtime;
+GRANT USAGE ON SCHEMA workflows TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA workflows TO envoyos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA workflows TO runtime;
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA events TO envoyos_runtime;
+GRANT USAGE ON SCHEMA events TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON "events"."attempts", "events"."audit", "events"."deliveries", "events"."outbox", "events"."receipts", "events"."revisions", "events"."subscribers" TO envoyos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "events"."attempts", "events"."audit", "events"."deliveries", "events"."outbox", "events"."receipts", "events"."revisions", "events"."subscribers" TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, DELETE ON events.enabled_apps TO envoyos_runtime;
+GRANT SELECT, INSERT, DELETE ON events.enabled_apps TO runtime;
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA integrations,webhooks,notifications TO envoyos_runtime;
+GRANT USAGE ON SCHEMA integrations,webhooks,notifications TO runtime;
 --> statement-breakpoint
-GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA integrations,webhooks,notifications TO envoyos_runtime;
+GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA integrations,webhooks,notifications TO runtime;
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA ai,knowledge,library,agents,mcp TO envoyos_runtime;
+GRANT USAGE ON SCHEMA ai,knowledge,library,agents,mcp TO runtime;
 --> statement-breakpoint
-GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA knowledge,library,agents,mcp TO envoyos_runtime;
+GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA knowledge,library,agents,mcp TO runtime;
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA telemetry TO envoyos_runtime;
+GRANT USAGE ON SCHEMA telemetry TO runtime;
 --> statement-breakpoint
-GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA telemetry TO envoyos_runtime;
+GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA telemetry TO runtime;
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA recovery TO envoyos_runtime;
+GRANT USAGE ON SCHEMA recovery TO runtime;
 --> statement-breakpoint
-GRANT SELECT ON ALL TABLES IN SCHEMA recovery TO envoyos_runtime;
+GRANT SELECT ON ALL TABLES IN SCHEMA recovery TO runtime;
 --> statement-breakpoint
-GRANT SELECT ON storage.recovery_pins TO envoyos_runtime;
+GRANT SELECT ON storage.recovery_pins TO runtime;
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA tide TO envoyos_runtime;
+GRANT USAGE ON SCHEMA tide TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA tide TO envoyos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA tide TO runtime;
 --> statement-breakpoint
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA tide TO envoyos_runtime;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA tide TO runtime;
 --> statement-breakpoint
-GRANT SELECT,INSERT ON "ai"."connections" TO envoyos_runtime;
+GRANT SELECT,INSERT ON "ai"."connections" TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON "ai"."limits", "ai"."profiles", "ai"."requests" TO envoyos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON "ai"."limits", "ai"."profiles", "ai"."requests" TO runtime;
 --> statement-breakpoint
 INSERT INTO events.subscribers (id,capacity,retries) VALUES ('live',16,3),('search',4,5),('search.rebuild',2,3);
 --> statement-breakpoint
@@ -2189,7 +2191,7 @@ BEGIN
     RETURNING revision INTO next_revision;
   INSERT INTO events.outbox (id,app,name,resource,resource_id,revision,version,occurred,trace,correlation,causation,payload)
     VALUES (event_id,p_app,p_name,p_resource,p_id,next_revision,p_version,instant,
-      coalesce(p_trace,nullif(current_setting('envoyos.trace',true),''),replace(event_id::text,'-','')),
+      coalesce(p_trace,nullif(current_setting('workspace.trace',true),''),replace(event_id::text,'-','')),
       coalesce(p_correlation,event_id),p_causation,jsonb_build_object('id',p_id));
   IF p_subscribers IS NULL THEN
     p_subscribers := CASE WHEN p_resource IN ('item','demo','file','public-file','report')
@@ -2409,7 +2411,7 @@ $$;
 CREATE TRIGGER integration_subscriptions AFTER INSERT ON events.outbox FOR EACH ROW EXECUTE FUNCTION events.integration_subscribers();
 
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON core.paused_schedules, core.workload_attempts, storage.native_objects TO envoyos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON core.paused_schedules, core.workload_attempts, storage.native_objects TO runtime;
 
 --> statement-breakpoint
-GRANT SELECT, INSERT, DELETE ON core.blocked_capabilities TO envoyos_runtime;
+GRANT SELECT, INSERT, DELETE ON core.blocked_capabilities TO runtime;

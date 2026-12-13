@@ -320,11 +320,11 @@ const McpHandlers = HttpApiBuilder.group(
   (handlers) =>
     handlers.handle("config", () =>
       Effect.sync(() => {
-        const url = "https://mcp.envoyos.xyz/mcp"
+        const url = "https://mcp.example.com/mcp"
         return new McpConfig({
           url,
           config: {
-            mcpServers: { envoyos: { type: "http", url, headers: { Authorization: "Bearer <envoyos MCP token>" } } }
+            mcpServers: { workspace: { type: "http", url, headers: { Authorization: "Bearer <workspace MCP token>" } } }
           },
           scopes: { agent: ["read", "write"], readOnly: ["read"] }
         })

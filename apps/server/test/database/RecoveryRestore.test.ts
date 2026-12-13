@@ -28,14 +28,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Restored installation", (it) =
   it.effect("invalidates stale access and never resends a message accepted beyond the recovery point", () =>
     Effect.gen(function*() {
       const { backup } = yield* Postgres
-      const provider = yield* providerReceiver("https://api.envoyos.localhost/integrations/google/callback")
+      const provider = yield* providerReceiver("https://api.os.localhost/integrations/google/callback")
       const account = provider.owner.owner
       const actor = { id: account, kind: "owner", fresh: true } as const
       const apps = ["alpha"]
       const now = yield* Clock.currentTimeMillis
       const call = (tx: Transaction) => ({ tx, actor, apps, origin: "local", now, traceId: randomUUID() })
       const destination = "https://relay.example.test/notify"
-      const approved = ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_WEBHOOK_DESTINATIONS: destination }))
+      const approved = ConfigProvider.layer(ConfigProvider.fromUnknown({ WEBHOOK_DESTINATIONS: destination }))
 
       yield* Effect.gen(function*() {
         const db = yield* Database
@@ -128,10 +128,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Restored installation", (it) =
         yield* admit(false)
         assert.isTrue(yield* Effect.isFailure(admit(true)))
 
-        yield* db.execute(sql`set envoyos.restored_from = 'prior-restore'`)
+        yield* db.execute(sql`set workspace.restored_from = 'prior-restore'`)
         assert.isTrue(yield* Effect.isFailure(admit(false)))
 
-        yield* db.execute(sql`set envoyos.isolated_restore = 'on'`)
+        yield* db.execute(sql`set workspace.isolated_restore = 'on'`)
         yield* db.insert(isolation).values({ id: "installation", phase: "sealed", point: randomUUID(), changed: now })
 
         assert.isTrue(yield* Effect.isFailure(admit(false)))

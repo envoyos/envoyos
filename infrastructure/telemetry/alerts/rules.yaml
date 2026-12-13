@@ -1,11 +1,11 @@
 apiVersion: 1
 groups:
   - orgId: 1
-    name: envoyos
-    folder: EnvoyOS
+    name: workspace
+    folder: Personal OS
     interval: 30s
     rules:
-      - uid: envoyos-heartbeat
+      - uid: workspace-heartbeat
         title: Missing heartbeat
         condition: B
         for: 1m
@@ -24,7 +24,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                (time() - max(envoyos_heartbeat_timestamp_seconds)) or vector(600)
+                (time() - max(platform_heartbeat_timestamp_seconds)) or vector(600)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -33,7 +33,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [90]}
-      - uid: envoyos-collection
+      - uid: workspace-collection
         title: Missing metrics
         condition: B
         for: 2m
@@ -52,7 +52,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                (time() - max(envoyos_gauges_timestamp_seconds)) or vector(600)
+                (time() - max(platform_gauges_timestamp_seconds)) or vector(600)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -61,7 +61,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [120]}
-      - uid: envoyos-delivery
+      - uid: workspace-delivery
         title: Telemetry loss
         condition: B
         for: 1m
@@ -80,7 +80,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                sum(increase(envoyos_telemetry_dropped_total[5m])) or vector(0)
+                sum(increase(platform_telemetry_dropped_total[5m])) or vector(0)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -89,7 +89,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [0]}
-      - uid: envoyos-errors
+      - uid: workspace-errors
         title: Server errors
         condition: B
         for: 5m
@@ -108,7 +108,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                (sum by (app) (rate(envoyos_http_requests_total{status="5xx"}[5m])) / sum by (app) (rate(envoyos_http_requests_total[5m]))) and on(app) (sum by (app) (increase(envoyos_http_requests_total[5m])) >= 20)
+                (sum by (app) (rate(platform_http_requests_total{status="5xx"}[5m])) / sum by (app) (rate(platform_http_requests_total[5m]))) and on(app) (sum by (app) (increase(platform_http_requests_total[5m])) >= 20)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -117,7 +117,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [0.05]}
-      - uid: envoyos-latency
+      - uid: workspace-latency
         title: Elevated latency
         condition: B
         for: 10m
@@ -136,7 +136,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                histogram_quantile(0.95, sum by (app,le) (rate(envoyos_http_duration_seconds_bucket[5m])))
+                histogram_quantile(0.95, sum by (app,le) (rate(platform_http_duration_seconds_bucket[5m])))
           - refId: B
             datasourceUid: __expr__
             model:
@@ -145,7 +145,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [1]}
-      - uid: envoyos-pool
+      - uid: workspace-pool
         title: Database saturation
         condition: B
         for: 5m
@@ -164,7 +164,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                max(envoyos_database_pool_utilization_percent)
+                max(platform_database_pool_utilization_percent)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -173,7 +173,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [85]}
-      - uid: envoyos-queue
+      - uid: workspace-queue
         title: Workflow delay
         condition: B
         for: 2m
@@ -192,7 +192,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                max(envoyos_workflows_oldest_seconds)
+                max(platform_workflows_oldest_seconds)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -201,7 +201,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [60]}
-      - uid: envoyos-events
+      - uid: workspace-events
         title: Subscriber backlog
         condition: B
         for: 2m
@@ -220,7 +220,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                max by (subscriber) (envoyos_subscriber_oldest_seconds)
+                max by (subscriber) (platform_subscriber_oldest_seconds)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -229,7 +229,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [60]}
-      - uid: envoyos-offline
+      - uid: workspace-offline
         title: Offline machine
         condition: B
         for: 1m
@@ -248,7 +248,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                max(envoyos_machines_stale)
+                max(platform_machines_stale)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -257,7 +257,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [0]}
-      - uid: envoyos-budget
+      - uid: workspace-budget
         title: AI budget pressure
         condition: B
         for: 1m
@@ -276,7 +276,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                max(envoyos_ai_budget_percent)
+                max(platform_ai_budget_percent)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -285,7 +285,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [79.999]}
-      - uid: envoyos-exhausted
+      - uid: workspace-exhausted
         title: AI budget exhausted
         condition: B
         for: 1m
@@ -304,7 +304,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                max(envoyos_ai_budget_percent)
+                max(platform_ai_budget_percent)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -313,7 +313,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [99.999]}
-      - uid: envoyos-credentials
+      - uid: workspace-credentials
         title: Credentials expire soon
         condition: B
         for: 5m
@@ -332,7 +332,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                max(envoyos_credentials_expiring) + max(envoyos_integrations_reauthorize)
+                max(platform_credentials_expiring) + max(platform_integrations_reauthorize)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -341,7 +341,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [0]}
-      - uid: envoyos-cpu
+      - uid: workspace-cpu
         title: Sustained CPU load
         condition: B
         for: 10m
@@ -369,7 +369,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [90]}
-      - uid: envoyos-memory
+      - uid: workspace-memory
         title: Memory pressure
         condition: B
         for: 5m
@@ -397,7 +397,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [90]}
-      - uid: envoyos-disk
+      - uid: workspace-disk
         title: Low disk space
         condition: B
         for: 5m
@@ -425,7 +425,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [80]}
-      - uid: envoyos-full
+      - uid: workspace-full
         title: Disk almost full
         condition: B
         for: 1m
@@ -453,7 +453,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [90]}
-      - uid: envoyos-backup
+      - uid: workspace-backup
         title: Backup overdue
         condition: B
         for: 5m
@@ -472,7 +472,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                max((envoyos_backup_age_seconds < bool 0) + (envoyos_backup_age_seconds > bool 93600))
+                max((platform_backup_age_seconds < bool 0) + (platform_backup_age_seconds > bool 93600))
           - refId: B
             datasourceUid: __expr__
             model:
@@ -481,7 +481,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [0]}
-      - uid: envoyos-backup-archive
+      - uid: workspace-backup-archive
         title: Database archive unhealthy
         condition: B
         for: 5m
@@ -500,7 +500,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                1 - min(envoyos_backup_archive_healthy)
+                1 - min(platform_backup_archive_healthy)
           - refId: B
             datasourceUid: __expr__
             model:
@@ -509,7 +509,7 @@ groups:
               expression: A
               conditions:
                 - evaluator: {type: gt, params: [0]}
-      - uid: envoyos-backup-drill
+      - uid: workspace-backup-drill
         title: Restore rehearsal overdue or failed
         condition: B
         for: 5m
@@ -528,7 +528,7 @@ groups:
               instant: true
               range: false
               expr: >-
-                1 - min(envoyos_backup_drill_healthy)
+                1 - min(platform_backup_drill_healthy)
           - refId: B
             datasourceUid: __expr__
             model:

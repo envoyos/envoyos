@@ -63,8 +63,8 @@ const receiver = HttpRouter.serve(
 
 const environment = HttpServer.addressFormattedWith((origin) =>
   Effect.succeed(ConfigProvider.layer(ConfigProvider.fromUnknown({
-    ENVOYOS_FIXTURES: "true",
-    ENVOYOS_PROVIDER_FIXTURE_ORIGIN: origin
+    FIXTURES: "true",
+    PROVIDER_FIXTURE_ORIGIN: origin
   })))
 )
 

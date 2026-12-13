@@ -45,16 +45,17 @@ const queryFor = (panel: Panel, period: typeof Telemetry.window.Type) => {
   switch (panel) {
     case "overview":
       return {
-        requests: counts("envoyos_http_requests_total"),
-        server_errors: counts("envoyos_http_requests_total{status=\"5xx\"}"),
-        p95_seconds: "histogram_quantile(0.95,sum by (le) (rate(envoyos_http_duration_seconds_bucket[" + period + "])))"
+        requests: counts("platform_http_requests_total"),
+        server_errors: counts("platform_http_requests_total{status=\"5xx\"}"),
+        p95_seconds: "histogram_quantile(0.95,sum by (le) (rate(platform_http_duration_seconds_bucket[" + period +
+          "])))"
       }
     case "health":
-      return { up: "min(up{job=~\"envoyos|collector|telemetry\"})" }
+      return { up: "min(up{job=~\"workspace|collector|telemetry\"})" }
     case "applications":
       return {
-        requests: "sum by (app) (increase(envoyos_http_requests_total[" + period + "]))",
-        errors: "sum by (app) (increase(envoyos_http_requests_total{status=\"5xx\"}[" + period + "]))"
+        requests: "sum by (app) (increase(platform_http_requests_total[" + period + "]))",
+        errors: "sum by (app) (increase(platform_http_requests_total{status=\"5xx\"}[" + period + "]))"
       }
     case "infrastructure":
       return {
@@ -63,17 +64,17 @@ const queryFor = (panel: Panel, period: typeof Telemetry.window.Type) => {
         cpu_percent: "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[" + period + "])))"
       }
     case "cache":
-      return { hit_percent: "avg(envoyos_cache_hit_percent)", requests: counts("envoyos_cache_requests_total") }
+      return { hit_percent: "avg(platform_cache_hit_percent)", requests: counts("platform_cache_requests_total") }
     case "errors":
-      return { reports: counts("envoyos_error_reports_total") }
+      return { reports: counts("platform_error_reports_total") }
     case "authentication":
-      return { requests: counts("envoyos_http_requests_total{operation=~\"/identity/.*\"}") }
+      return { requests: counts("platform_http_requests_total{operation=~\"/identity/.*\"}") }
     case "browser":
-      return { events: counts("envoyos_browser_events_total"), timings: counts("envoyos_browser_duration_ms_count") }
+      return { events: counts("platform_browser_events_total"), timings: counts("platform_browser_duration_ms_count") }
     case "telemetry":
       return {
-        dropped: counts("envoyos_telemetry_dropped_total"),
-        heartbeat: "max(envoyos_heartbeat_timestamp_seconds)"
+        dropped: counts("platform_telemetry_dropped_total"),
+        heartbeat: "max(platform_heartbeat_timestamp_seconds)"
       }
     default:
       return {}
@@ -83,7 +84,7 @@ const queryFor = (panel: Panel, period: typeof Telemetry.window.Type) => {
 const metrics = Effect.fnUntraced(
   function*(panel: Panel, period: typeof Telemetry.window.Type, apps: ReadonlyArray<string>) {
     const expressions = Object.entries(queryFor(panel, period))
-    const measurements = [...expressions, ["timestamp", "max(envoyos_heartbeat_timestamp_seconds)"]]
+    const measurements = [...expressions, ["timestamp", "max(platform_heartbeat_timestamp_seconds)"]]
     const query = measurements.map(([label, expression]) =>
       "label_replace((" + expression + "), \"measurement\", \"" + label + "\", \"__name__\", \".*\")"
     ).join(" or ")
@@ -129,12 +130,12 @@ export const read = Effect.fn("Telemetry.summary")(function*(
   period: typeof Telemetry.window.Type = "15m"
 ) {
   const { from, to } = yield* interval(period)
-  const dashboard = "envoyos-" + (dashboards[panel] ?? panel)
+  const dashboard = "workspace-" + (dashboards[panel] ?? panel)
   const source = Object.hasOwn(panels, panel) ? panels[panel as keyof typeof panels] : undefined
   const mode = yield* provider
   const prometheus = mode === "grafana"
   const hosted = mode === "axiom" && ["overview", "applications", "authentication"].includes(panel) &&
-    Option.isSome(yield* Config.option(Config.Redacted("ENVOYOS_AXIOM_READ_TOKEN")))
+    Option.isSome(yield* Config.option(Config.Redacted("AXIOM_READ_TOKEN")))
   const scope = source ? "installation" : hosted ? "axiom" : prometheus ? "prometheus" : "process"
   const query = Effect.gen(function*() {
     if (source) {

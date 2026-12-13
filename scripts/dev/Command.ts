@@ -24,21 +24,21 @@ const secret = Schema.Redacted(Schema.String.check(Schema.isPattern(/^[0-9a-f]{4
 const databaseRoles = ["RUNTIME", "MIGRATOR", "ENGINE"] as const
 
 const services = Config.all({
-  ENVOYOS_DEV_VAULT_KEY: Config.schema(
+  DEV_VAULT_KEY: Config.schema(
     Schema.Redacted(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
-    "ENVOYOS_DEV_VAULT_KEY"
+    "DEV_VAULT_KEY"
   ),
-  ENVOYOS_ALERT_TOKEN: Config.schema(secret, "ENVOYOS_ALERT_TOKEN"),
-  ENVOYOS_GRAFANA_PASSWORD: Config.schema(secret, "ENVOYOS_GRAFANA_PASSWORD"),
-  ENVOYOS_PG_PORT: Config.schema(port, "ENVOYOS_PG_PORT"),
-  ENVOYOS_S3_PORT: Config.schema(port, "ENVOYOS_S3_PORT"),
-  ENVOYOS_VALKEY_PORT: Config.schema(port, "ENVOYOS_VALKEY_PORT"),
-  ENVOYOS_RUNTIME_PASSWORD: Config.schema(secret, "ENVOYOS_RUNTIME_PASSWORD"),
-  ENVOYOS_MIGRATOR_PASSWORD: Config.schema(secret, "ENVOYOS_MIGRATOR_PASSWORD"),
-  ENVOYOS_ENGINE_PASSWORD: Config.schema(secret, "ENVOYOS_ENGINE_PASSWORD"),
-  ENVOYOS_PG_PASSWORD: Config.schema(secret, "ENVOYOS_PG_PASSWORD"),
-  ENVOYOS_S3_SECRET: Config.schema(secret, "ENVOYOS_S3_SECRET"),
-  ENVOYOS_VALKEY_PASSWORD: Config.schema(secret, "ENVOYOS_VALKEY_PASSWORD")
+  ALERT_TOKEN: Config.schema(secret, "ALERT_TOKEN"),
+  GRAFANA_PASSWORD: Config.schema(secret, "GRAFANA_PASSWORD"),
+  PG_PORT: Config.schema(port, "PG_PORT"),
+  S3_PORT: Config.schema(port, "S3_PORT"),
+  VALKEY_PORT: Config.schema(port, "VALKEY_PORT"),
+  RUNTIME_PASSWORD: Config.schema(secret, "RUNTIME_PASSWORD"),
+  MIGRATOR_PASSWORD: Config.schema(secret, "MIGRATOR_PASSWORD"),
+  ENGINE_PASSWORD: Config.schema(secret, "ENGINE_PASSWORD"),
+  PG_PASSWORD: Config.schema(secret, "PG_PASSWORD"),
+  S3_SECRET: Config.schema(secret, "S3_SECRET"),
+  VALKEY_PASSWORD: Config.schema(secret, "VALKEY_PASSWORD")
 })
 
 const configure = Effect.gen(function*() {
@@ -47,22 +47,22 @@ const configure = Effect.gen(function*() {
 
   const workspace = createHash("sha256").update(path.resolve(".")).digest("hex")
   // Each worktree owns its Compose resources, even if two checkouts share a directory name.
-  const project = "envoyos-" + workspace.slice(0, 12)
+  const project = "workspace-" + workspace.slice(0, 12)
 
   if (!(yield* fs.exists(config))) {
     const base = 20000 + (parseInt(workspace.slice(0, 4), 16) % 30000)
     const contents = [
-      `ENVOYOS_PG_PORT=${base}`,
-      `ENVOYOS_S3_PORT=${base + 1}`,
-      `ENVOYOS_VALKEY_PORT=${base + 2}`,
-      `ENVOYOS_PG_PASSWORD=${randomBytes(24).toString("hex")}`,
-      `ENVOYOS_S3_SECRET=${randomBytes(24).toString("hex")}`,
-      `ENVOYOS_VALKEY_PASSWORD=${randomBytes(24).toString("hex")}`,
-      ...databaseRoles.map((role) => `ENVOYOS_${role}_PASSWORD=${randomBytes(24).toString("hex")}`),
-      `ENVOYOS_ALERT_TOKEN=${randomBytes(24).toString("hex")}`,
-      `ENVOYOS_GRAFANA_PASSWORD=${randomBytes(24).toString("hex")}`,
-      `ENVOYOS_DEV_VAULT_KEY=${randomBytes(32).toString("hex")}`,
-      `ENVOYOS_TIDE_AUDIT_IP_SALT=${randomBytes(24).toString("hex")}`
+      `PG_PORT=${base}`,
+      `S3_PORT=${base + 1}`,
+      `VALKEY_PORT=${base + 2}`,
+      `PG_PASSWORD=${randomBytes(24).toString("hex")}`,
+      `S3_SECRET=${randomBytes(24).toString("hex")}`,
+      `VALKEY_PASSWORD=${randomBytes(24).toString("hex")}`,
+      ...databaseRoles.map((role) => `${role}_PASSWORD=${randomBytes(24).toString("hex")}`),
+      `ALERT_TOKEN=${randomBytes(24).toString("hex")}`,
+      `GRAFANA_PASSWORD=${randomBytes(24).toString("hex")}`,
+      `DEV_VAULT_KEY=${randomBytes(32).toString("hex")}`,
+      `TIDE_AUDIT_IP_SALT=${randomBytes(24).toString("hex")}`
     ]
     yield* fs.writeFileString(config, contents.join("\n") + "\n", { flag: "wx", mode: 0o600 })
   }
@@ -72,15 +72,15 @@ const configure = Effect.gen(function*() {
     Effect.mapError(() => `Invalid ports or credentials in ${config}. See docs/development.md.`)
   )
 
-  const https = yield* Config.String("ENVOYOS_HTTPS_PORT").pipe(
-    Config.withDefault(String(Number(settings.ENVOYOS_PG_PORT) + 3))
+  const https = yield* Config.String("HTTPS_PORT").pipe(
+    Config.withDefault(String(Number(settings.PG_PORT) + 3))
   )
-  if (!Schema.is(port)(https)) return yield* Effect.fail("Invalid ENVOYOS_HTTPS_PORT")
+  if (!Schema.is(port)(https)) return yield* Effect.fail("Invalid HTTPS_PORT")
 
-  const ports = [settings.ENVOYOS_PG_PORT, settings.ENVOYOS_S3_PORT, settings.ENVOYOS_VALKEY_PORT, https]
+  const ports = [settings.PG_PORT, settings.S3_PORT, settings.VALKEY_PORT, https]
   if (new Set(ports).size !== ports.length) return yield* Effect.fail("Development ports must be distinct.")
 
-  return { project, settings: { ...settings, ENVOYOS_HTTPS_PORT: https } }
+  return { project, settings: { ...settings, HTTPS_PORT: https } }
 })
 
 const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey: boolean, telemetry = false) {
@@ -105,7 +105,7 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
-    env: { ...settings, ...valkey && { ENVOYOS_CACHE_PROVIDER: "valkey" }, ENVOYOS_EDGE_REVISION: revision },
+    env: { ...settings, ...valkey && { CACHE_PROVIDER: "valkey" }, EDGE_REVISION: revision },
     extendEnv: true
   }))
 
@@ -116,19 +116,18 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
   yield* Console.log(
     action === "down"
       ? `${project} stopped. Volumes preserved.`
-      : `${project} ready on 127.0.0.1. PostgreSQL ${settings.ENVOYOS_PG_PORT}, S3 ${settings.ENVOYOS_S3_PORT}` +
-        (valkey ? `, Valkey ${settings.ENVOYOS_VALKEY_PORT}` : "") +
+      : `${project} ready on 127.0.0.1. PostgreSQL ${settings.PG_PORT}, S3 ${settings.S3_PORT}` +
+        (valkey ? `, Valkey ${settings.VALKEY_PORT}` : "") +
         (telemetry ? ", Grafana on the configured loopback port" : "") +
         "\n" +
         [
           ...hosts,
-          "auth.envoyos.localhost",
-          "share.envoyos.localhost",
-          "storage.envoyos.localhost",
-          "api.envoyos.localhost"
-        ].map((host) =>
-          "https://" + host + ":" + settings.ENVOYOS_HTTPS_PORT + (host.startsWith("api.") ? "/docs" : "")
-        ).join("\n")
+          "share.os.localhost",
+          "storage.os.localhost",
+          "api.os.localhost"
+        ].map((host) => "https://" + host + ":" + settings.HTTPS_PORT + (host.startsWith("api.") ? "/docs" : "")).join(
+          "\n"
+        )
   )
 })
 

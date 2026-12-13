@@ -22,8 +22,8 @@ const transform = (bytes: Uint8Array, step: "encrypt" | "decrypt") =>
   Effect.scoped(Effect.gen(function*() {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     const args = step === "encrypt"
-      ? ["--encrypt", "--recipient", yield* Config.String("ENVOYOS_RECOVERY_RECIPIENT")]
-      : ["--decrypt", "--identity", yield* Config.String("ENVOYOS_RECOVERY_IDENTITY_FILE")]
+      ? ["--encrypt", "--recipient", yield* Config.String("RECOVERY_RECIPIENT")]
+      : ["--decrypt", "--identity", yield* Config.String("RECOVERY_IDENTITY_FILE")]
 
     const child = yield* spawner.spawn(ChildProcess.make("age", args, {
       stdin: Stream.succeed(bytes),

@@ -23,7 +23,7 @@ import { createServer } from "node:http"
 import { Postgres } from "../setup/Postgres.ts"
 
 const secrets = Credentials.layer.pipe(Layer.provide([
-  ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_VAULT_FILE: "key" })),
+  ConfigProvider.layer(ConfigProvider.fromUnknown({ VAULT_FILE: "key" })),
   FileSystem.layerNoop({
     readFileString: () => Effect.succeed(JSON.stringify({
       current: "current",
@@ -32,7 +32,7 @@ const secrets = Credentials.layer.pipe(Layer.provide([
   })
 ]))
 
-const origin = "https://auth.envoyos.localhost"
+const origin = "https://os.localhost"
 
 const now = Date.UTC(2026, 0, 1, 23, 50)
 
@@ -108,12 +108,12 @@ const receiver = Effect.gen(function*() {
   }
 
   const settings = ConfigProvider.fromUnknown({
-    ENVOYOS_RESEND_API_KEY: token,
-    ENVOYOS_EMAIL_FROM: "owner@example.com",
-    ENVOYOS_TELEGRAM_BOT_TOKEN: "123:" + token,
-    ENVOYOS_VAPID_SUBJECT: "mailto:owner@example.com",
-    ENVOYOS_VAPID_PUBLIC_KEY: publicKey,
-    ENVOYOS_VAPID_PRIVATE_KEY: keys.getPrivateKey().toString("base64url")
+    RESEND_API_KEY: token,
+    EMAIL_FROM: "owner@example.com",
+    TELEGRAM_BOT_TOKEN: "123:" + token,
+    VAPID_SUBJECT: "mailto:owner@example.com",
+    VAPID_PUBLIC_KEY: publicKey,
+    VAPID_PRIVATE_KEY: keys.getPrivateKey().toString("base64url")
   })
 
   const services = Layer.mergeAll(
@@ -131,13 +131,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
   it.effect("routes email and verified phone destinations through separate transports", () => Effect.gen(function*() {
     const { forward, token, calls, mail } = yield* receiver
     const provider = ConfigProvider.fromUnknown({
-      ENVOYOS_EMAIL_PROVIDER: "postmark",
-      ENVOYOS_POSTMARK_TOKEN: token,
-      ENVOYOS_EMAIL_FROM: "owner@example.com",
-      ENVOYOS_SMS_PROVIDER: "twilio",
-      ENVOYOS_TWILIO_SID: "AC123",
-      ENVOYOS_TWILIO_TOKEN: token,
-      ENVOYOS_TWILIO_FROM: "+15555550101"
+      EMAIL_PROVIDER: "postmark",
+      POSTMARK_TOKEN: token,
+      EMAIL_FROM: "owner@example.com",
+      SMS_PROVIDER: "twilio",
+      TWILIO_SID: "AC123",
+      TWILIO_TOKEN: token,
+      TWILIO_FROM: "+15555550101"
     })
     const sent = yield* Effect.all([
       deliver({ kind: "email", address: "guest@example.com" }, { text: "notice" }, "1"),
@@ -161,9 +161,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
           Layer.succeed(Database, db),
           Layer.succeed(FetchHttpClient.Fetch, forward),
           ConfigProvider.layer(ConfigProvider.fromUnknown({
-            ENVOYOS_ENVIRONMENT: environment,
-            ENVOYOS_TELEGRAM_BOT_TOKEN: "123:" + secret,
-            ENVOYOS_TELEGRAM_WEBHOOK_SECRET: secret
+            ENVIRONMENT: environment,
+            TELEGRAM_BOT_TOKEN: "123:" + secret,
+            TELEGRAM_WEBHOOK_SECRET: secret
           }))
         ])
       )
@@ -269,7 +269,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         yield* Effect.all([tick, tick], { concurrency: 2 })
 
         assert.lengthOf(mail, 2)
-        assert.include(mail[1], "2 new EnvoyOS notifications")
+        assert.include(mail[1], "2 new Personal OS notifications")
         assert.notInclude(mail[1], "Private")
         assert.lengthOf(telegram, 1)
         assert.lengthOf(push, 1)
@@ -316,7 +316,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         assert.strictEqual(rejected.delivery, "rejected")
 
         const invitation = yield* db.transaction((tx) => invite(call(tx), request))
-        const link = mail[1].match(/#invite=([\w-]{43})/)?.[1] ?? ""
+        const link = mail[1].match(/\/auth#invite=([\w-]{43})/)?.[1] ?? ""
 
         assert.lengthOf(link, 43)
         assert.isFalse(yield* db.transaction((tx) => invitationValid(call(tx), digest(link))))

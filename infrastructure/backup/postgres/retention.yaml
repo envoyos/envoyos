@@ -1,8 +1,8 @@
 services:
   expire:
-    image: ${ENVOYOS_POSTGRES_BACKUP_IMAGE:?provide the verified pgBackRest image digest}
+    image: ${POSTGRES_BACKUP_IMAGE:?provide the verified pgBackRest image digest}
     user: postgres
-    entrypoint: ["pgbackrest", "--stanza=envoyos", "--log-level-console=info", "expire"]
+    entrypoint: ["pgbackrest", "--stanza=workspace", "--log-level-console=info", "expire"]
     command: ["--dry-run"]
     secrets:
       - source: pgbackrest_retention
@@ -12,4 +12,4 @@ services:
 
 secrets:
   pgbackrest_retention:
-    file: ${ENVOYOS_PGBACKREST_RETENTION_FILE:-/run/envoyos/pgbackrest-retention.conf}
+    file: ${PGBACKREST_RETENTION_FILE:-/run/personal-os/pgbackrest-retention.conf}

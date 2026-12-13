@@ -28,7 +28,7 @@ export function AccessPanel(
     <Container className="access-shell" data-embedded={embedded || undefined}>
       <header>
         <span>
-          <BrandMark size={24} />envoyos
+          <BrandMark size={24} />workspace
         </span>
         <ThemeSwitch className="w-28" />
       </header>

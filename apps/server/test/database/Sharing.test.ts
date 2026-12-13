@@ -22,7 +22,7 @@ const example = Effect.gen(function*() {
   const request = (actor: Actor | undefined, op: string, input: unknown, now = 0) =>
     db.transaction((tx) =>
       sharing(
-        { tx, actor, now, origin: "https://share.envoyos.localhost", traceId: randomUUID(), apps: ["alpha"] },
+        { tx, actor, now, origin: "https://share.os.localhost", traceId: randomUUID(), apps: ["alpha"] },
         "share-" + op,
         input,
         (_app, id) =>
@@ -124,7 +124,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
             tx,
             actor: owner,
             now: 99_999,
-            origin: "https://auth.envoyos.localhost",
+            origin: "https://os.localhost",
             apps: ["alpha"],
             traceId: randomUUID()
           })

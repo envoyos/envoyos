@@ -25,7 +25,7 @@ import { tideServices } from "../../src/modules/tide/Runtime.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
-const audience = "https://mcp.envoyos.localhost/mcp"
+const audience = "https://mcp.os.localhost/mcp"
 
 const operation = "posthog.analytics.summary"
 
@@ -90,7 +90,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
         assert.strictEqual(tools.filter((tool) => tool.name.startsWith("posthog.")).length, 1)
         assert.strictEqual((yield* client.listPrompts())[0]?.name, "summarize")
-        assert.strictEqual((yield* client.listResources())[0]?.uri, "envoyos://reports")
+        assert.strictEqual((yield* client.listResources())[0]?.uri, "workspace://reports")
         assert.lengthOf(yield* Clients.sessions(owner.owner), 1)
 
         const result = yield* client.callTool({
@@ -101,7 +101,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
         assert.deepEqual(result.data, { results: ["11"] })
 
-        const uri = "envoyos://reports/" + report.id
+        const uri = "workspace://reports/" + report.id
         const content = yield* client.readResource({ uri })
 
         assert.include(JSON.stringify(content.contents), "11")
@@ -187,7 +187,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
         assert.isEmpty(yield* client.listResources())
         assert.isEmpty(yield* client.listPrompts())
-        assert.isFalse(tools.some((item) => item.name === "envoyos.resources"))
+        assert.isFalse(tools.some((item) => item.name === "workspace.resources"))
 
         const request = { tool, arguments: { binding: first.id, key: randomUUID(), input: { name: "Proposed" } } }
         const { receipt } = yield* client.callTool({

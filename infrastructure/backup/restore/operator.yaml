@@ -2,7 +2,7 @@ services:
   postgres:
     network_mode: !reset null
     networks: [recovery]
-    command: ["-c", "listen_addresses=*", "-c", "archive_mode=off", "-c", "envoyos.isolated_restore=on"]
+    command: ["-c", "listen_addresses=*", "-c", "archive_mode=off", "-c", "workspace.isolated_restore=on"]
 
 networks:
   recovery:

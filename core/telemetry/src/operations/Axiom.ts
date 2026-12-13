@@ -88,8 +88,8 @@ const query = Effect.fnUntraced(function*(
   to: number,
   token: Redacted.Redacted<string>
 ) {
-  const host = yield* Config.schema(domain, "ENVOYOS_AXIOM_DOMAIN")
-  const name = yield* Config.schema(dataset, kind === "logs" ? "ENVOYOS_AXIOM_LOGS" : "ENVOYOS_AXIOM_TRACES")
+  const host = yield* Config.schema(domain, "AXIOM_DOMAIN")
+  const name = yield* Config.schema(dataset, kind === "logs" ? "AXIOM_LOGS" : "AXIOM_TRACES")
   const apl = ["['" + name + "']", ...stages].join(" | ")
   const request = HttpClientRequest.post("https://" + host + "/v1/query/_apl?format=tabular").pipe(
     HttpClientRequest.bearerToken(token),
@@ -145,7 +145,7 @@ export const requests = Effect.fnUntraced(function*(
   from: number,
   to: number
 ) {
-  const token = yield* Config.Redacted("ENVOYOS_AXIOM_READ_TOKEN")
+  const token = yield* Config.Redacted("AXIOM_READ_TOKEN")
   const byApp = panel === "applications"
   const stages = [
     ...["app", "operation", "method", "status", "durationMs"].map((key) =>

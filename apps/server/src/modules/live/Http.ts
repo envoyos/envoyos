@@ -51,7 +51,7 @@ const audience = (apps: ReadonlyArray<string>, app: string, resource?: string, i
 export const live = (apps: ReadonlyArray<string>, app: string) => {
   const id = "live:" + app
   const group = liveGroup(id).prefix(`/${app}`)
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (handlers) =>
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (handlers) =>
     handlers.handleAll({
       subscribe: Effect.fnUntraced(function*({ query }) {
         const context = yield* Effect.context<Database | HttpServerRequest.HttpServerRequest>()

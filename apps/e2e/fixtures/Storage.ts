@@ -113,7 +113,7 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   expect((await visitor.request.get(share + content)).status()).toBe(401)
 
   const { csrf } = await (await page.request.get(api + "/session")).json()
-  const headers = { origin: origins.alpha, "x-envoyos-csrf": csrf }
+  const headers = { origin: origins.alpha, "x-csrf": csrf }
   const move = async (collectionId: string | null) => {
     expect(
       (await page.request.post(api + "/storage/objects/" + id + "/collection", { headers, data: { collectionId } }))

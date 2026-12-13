@@ -31,10 +31,10 @@ const places = Schema.Array(Schema.Struct({
 }))
 
 const lookup = Effect.fnUntraced(function*(address: string) {
-  const provider = yield* Config.Literals(["nominatim", "google", "mapbox"], "ENVOYOS_GEOCODING_PROVIDER")
+  const provider = yield* Config.Literals(["nominatim", "google", "mapbox"], "GEOCODING_PROVIDER")
 
   if (provider === "google") {
-    const key = yield* Config.Redacted("ENVOYOS_GOOGLE_MAPS_KEY")
+    const key = yield* Config.Redacted("GOOGLE_MAPS_KEY")
     const body = yield* request(
       HttpClientRequest.get("https://maps.googleapis.com/maps/api/geocode/json").pipe(
         HttpClientRequest.setUrlParams({ address, key: Redacted.value(key) })
@@ -54,7 +54,7 @@ const lookup = Effect.fnUntraced(function*(address: string) {
   }
 
   if (provider === "mapbox") {
-    const token = yield* Config.Redacted("ENVOYOS_MAPBOX_TOKEN")
+    const token = yield* Config.Redacted("MAPBOX_TOKEN")
     const body = yield* request(
       HttpClientRequest.get("https://api.mapbox.com/search/geocode/v6/forward").pipe(
         HttpClientRequest.setUrlParams({ q: address, access_token: Redacted.value(token), limit: "5" })
@@ -69,8 +69,8 @@ const lookup = Effect.fnUntraced(function*(address: string) {
     }))
   }
 
-  const base = yield* Config.NonEmptyString("ENVOYOS_NOMINATIM_URL")
-  const agent = yield* Config.NonEmptyString("ENVOYOS_NOMINATIM_USER_AGENT")
+  const base = yield* Config.NonEmptyString("NOMINATIM_URL")
+  const agent = yield* Config.NonEmptyString("NOMINATIM_USER_AGENT")
   const body = yield* request(
     HttpClientRequest.get(base + "/search").pipe(
       HttpClientRequest.setHeader("User-Agent", agent),

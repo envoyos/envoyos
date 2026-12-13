@@ -87,9 +87,6 @@
       "path": "packages/react"
     },
     {
-      "path": "apps/auth"
-    },
-    {
       "path": "apps/share"
     },
     {

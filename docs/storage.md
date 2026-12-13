@@ -10,17 +10,17 @@ SeaweedFS keeps the local bucket in a Docker volume. The local locations `primar
 
 ## Choose a provider
 
-Set `ENVOYOS_STORAGE_PROVIDER` for a single live location named `primary`. The existing mounted `ENVOYOS_STORAGE_FILE` supports multiple locations. Choose one configuration method. Keep the same location IDs and prefixes through a restore.
+Set `STORAGE_PROVIDER` for a single live location named `primary`. The existing mounted `STORAGE_FILE` supports multiple locations. Choose one configuration method. Keep the same location IDs and prefixes through a restore.
 
-- `local` uses the development SeaweedFS service and requires `ENVOYOS_S3_SECRET`. Omitting the selector preserves automatic local setup when that secret exists.
-- `s3`, `r2` and `minio` require `ENVOYOS_STORAGE_BUCKET`, `ENVOYOS_STORAGE_ACCESS_KEY_ID` and `ENVOYOS_STORAGE_SECRET_ACCESS_KEY`. Inject the credentials from the deployment secret store.
-- Set `ENVOYOS_STORAGE_ENDPOINT` to the browser-accessible HTTPS origin without a path or trailing slash. S3 defaults to its regional AWS endpoint. MinIO and R2 require an explicit endpoint. Set `ENVOYOS_STORAGE_REGION` for S3 or MinIO if it differs from `us-east-1`. R2 uses `auto`.
+- `local` uses the development SeaweedFS service and requires `S3_SECRET`. Omitting the selector preserves automatic local setup when that secret exists.
+- `s3`, `r2` and `minio` require `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY`. Inject the credentials from the deployment secret store.
+- Set `STORAGE_ENDPOINT` to the browser-accessible HTTPS origin without a path or trailing slash. S3 defaults to its regional AWS endpoint. MinIO and R2 require an explicit endpoint. Set `STORAGE_REGION` for S3 or MinIO if it differs from `us-east-1`. R2 uses `auto`.
 
 The first live location also holds application objects such as Tide media under `products/tide/`. Configure the [independent object archive](operations/recovery.md) only for recovery jobs.
 
 ## Use the API
 
-Start with Scalar at `/docs` on the API host. Use `/<app>/storage` on that host or `/api/storage` on an app with the proxy enabled. Send credentials and the app session's `X-EnvoyOS-CSRF` proof on browser writes. Only the owner can manage objects. A guest demo session grants no library access.
+Start with Scalar at `/docs` on the API host. Use `/<app>/storage` on that host or `/api/storage` on an app with the proxy enabled. Send credentials and the app session's `X-CSRF` proof on browser writes. Only the owner can manage objects. A guest demo session grants no library access.
 
 1. POST `/uploads` with a unique retry `key`, `name`, `mediaType`, `bytes` and lowercase hex `sha256`. Keep the same key and metadata for a retry. The response includes an attempt ID and the future object ID.
 2. POST `/uploads/:id/sign` with a one-based `number`. PUT that exact slice to the returned URL without cookies. Use 5 MiB parts except the last. A single part uses one ordinary PUT. The limit is 10,000 parts.
@@ -30,11 +30,11 @@ Start with Scalar at `/docs` on the API host. Use `/<app>/storage` on that host 
 6. GET `/objects/:id/content` for a stream. A single byte range returns 206. Use `?download=1` for an attachment. Only selected raster, audio, video and plain text types render inline. POST `/objects/:id/download` for an owner-only direct URL. Anyone holding that URL can use it for up to five minutes. Never log signed URLs.
 7. POST `/objects/:id/delete` with `{}` to hide an object. Physical deletion waits for the final live reference and the cleanup grace period. GET `/usage` for stored and reserved logical bytes, physical and reclaimable blob bytes, quota and locations. These figures exclude staging and retained migration copies.
 
-`ENVOYOS_STORAGE_QUOTA_BYTES` defaults to 10 GiB when the app and owner quota row is created. Changing it leaves existing quotas intact. `ENVOYOS_STORAGE_UPLOAD_TTL_MS` and `ENVOYOS_STORAGE_TEMPORARY_TTL_MS` default to 86400000 each. Set `temporary: true` to expire an object after publication. Expired objects become unreadable before physical cleanup.
+`STORAGE_QUOTA_BYTES` defaults to 10 GiB when the app and owner quota row is created. Changing it leaves existing quotas intact. `STORAGE_UPLOAD_TTL_MS` and `STORAGE_TEMPORARY_TTL_MS` default to 86400000 each. Set `temporary: true` to expire an object after publication. Expired objects become unreadable before physical cleanup.
 
 ## Share a resource
 
-Use [share-create](identity.md) on the auth host. Choose a guest, an unlisted link or an explicitly confirmed public grant. Public files require separate [search listing consent](workspace.md#find-records). The bucket stays private. Redeem on the share host. The viewer uses a 15-minute session. Revocation blocks the next request, including a new range. It cannot recall a download or interrupt a response already in progress.
+Use [share-create](identity.md) at `/auth` on Home. Choose a guest, an unlisted link or an explicitly confirmed public grant. Public files require separate [search listing consent](workspace.md#find-records). The bucket stays private. Redeem on the share host. The viewer uses a 15-minute session. Revocation blocks the next request, including a new range. It cannot recall a download or interrupt a response already in progress.
 
 - For `resourceType: "file"`, use the object ID and grant preview, download or both. A link stays pinned to that version. A preview delivers bytes that a recipient can save.
 - For `collection`, choose a UUID and assign it through `collectionId` during upload or POST `/objects/:id/collection`. Set it to null to remove the file. A collection grant follows current membership, including later additions.
@@ -63,10 +63,10 @@ Rerun the migration command after interruption. It resumes a recorded move and v
 
 ## Configure R2
 
-Use a dedicated private bucket with bucket-scoped credentials. Keep backup credentials separate. Set `ENVOYOS_STORAGE_FILE` to a mounted file containing a JSON array. Each entry needs a stable `id`, `endpoint` (the HTTPS R2 S3 origin without a trailing slash), `bucket`, `region` set to `auto`, `forcePathStyle` set to true, `accessKeyId` and `secretAccessKey`. The first location receives new uploads. Never repoint an existing ID to a different bucket.
+Use a dedicated private bucket with bucket-scoped credentials. Keep backup credentials separate. Set `STORAGE_FILE` to a mounted file containing a JSON array. Each entry needs a stable `id`, `endpoint` (the HTTPS R2 S3 origin without a trailing slash), `bucket`, `region` set to `auto`, `forcePathStyle` set to true, `accessKeyId` and `secretAccessKey`. The first location receives new uploads. Never repoint an existing ID to a different bucket.
 
 Use the [CORS example](../infrastructure/storage/r2-dashboard.cors.example.json) with the exact deployed app and share origins. Follow Cloudflare's [CORS](https://developers.cloudflare.com/r2/buckets/cors/) and [presigned URL](https://developers.cloudflare.com/r2/api/s3/presigned-urls/) documentation. Keep the S3 endpoint separate from trusted application origins.
 
-For the [Linux host](operations/host.md), encrypt the file as binary input to SOPS with the host and recovery recipients. Install it as `/etc/envoyos/storage.sops.json`. Host startup decrypts it into `/run/envoyos/storage`. Add `infrastructure/compose.storage.yaml` after the base and runtime Compose files to mount it and give the server outbound network access. No provider is enabled on a standalone server without a configuration file or local S3 secret.
+For the [Linux host](operations/host.md), encrypt the file as binary input to SOPS with the host and recovery recipients. Install it as `/etc/personal-os/storage.sops.json`. Host startup decrypts it into `/run/personal-os/storage`. Add `infrastructure/compose.storage.yaml` after the base and runtime Compose files to mount it and give the server outbound network access. No provider is enabled on a standalone server without a configuration file or local S3 secret.
 
 Before launch, use an authorized disposable R2 bucket to repeat the local upload, resume, digest, range, denial, expiry, migration and cleanup checks. Offline signing and SeaweedFS tests do not establish live R2 compatibility.

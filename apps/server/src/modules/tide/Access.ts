@@ -48,7 +48,7 @@ export const tideAccess = (config: ServerConfig) =>
               if (request.headers.origin !== undefined && request.headers.origin !== origin) return yield* denied
 
               const write = request.method !== "GET" && request.method !== "HEAD"
-              if (write && (!request.headers.origin || request.headers["x-envoyos-csrf"] !== csrf)) return yield* denied
+              if (write && (!request.headers.origin || request.headers["x-csrf"] !== csrf)) return yield* denied
 
               return actor
             })).pipe(

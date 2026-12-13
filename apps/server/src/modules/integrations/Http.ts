@@ -73,7 +73,7 @@ export const integrationRoutes = (config: ServerConfig) => {
   const callback = "https://api." + config.domain + config.suffix + "/integrations/google/callback"
 
   const layer = HttpApiBuilder.group(
-    HttpApi.make("envoyos").add(integrations),
+    HttpApi.make("workspace").add(integrations),
     "integrations",
     (handlers) => handlers.handleAll({
       providers: () => owner(() => Effect.succeed(Catalogue.providers)),
@@ -152,7 +152,7 @@ export const applicationIntegrations = (apps: ReadonlyArray<string>, app: string
     return new Set(selected.operations)
   })
 
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (handlers) => handlers.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (handlers) => handlers.handleAll({
     bindings: () => authorized((actor) => Bindings.list(actor, app)),
     operations: ({ params, query }) =>
       authorized((actor) => allowed(actor, params.id).pipe(Effect.map((names) => Catalogue.search(query.q, names)))),

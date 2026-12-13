@@ -2,7 +2,7 @@
   "name": "@envoyos/tide-web",
   "version": "0.0.1",
   "private": true,
-  "description": "Static Tide web application for envoyos",
+  "description": "Static Tide web application for workspace",
   "type": "module",
   "scripts": {
     "dev": "vite dev --port 4005",

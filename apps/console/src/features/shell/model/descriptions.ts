@@ -8,23 +8,22 @@ import type { Page } from "./pages.ts"
  */
 export const descriptions = {
   overview:
-    "Check workspace health, review recent activity and follow requests across the apps and services running on your envoyos server.",
+    "Check workspace health, review recent activity and follow requests across the apps and services running on your server.",
   inbox:
-    "Read notifications from your applications, review unresolved alerts and mark messages as read in your private envoyos inbox.",
+    "Read notifications from your applications, review unresolved alerts and mark messages as read in your private workspace inbox.",
   activity:
     "Follow workspace changes by date and application. Open individual events to inspect their source, resource and related request trace.",
   applications:
     "Browse installed applications, check registered capabilities and open the logs, traces and workflows associated with each app.",
   deployments:
-    "Inspect the running envoyos release, confirm its revision and readiness and review which capabilities the server reports.",
+    "Inspect the running workspace release, confirm its revision and readiness and review which capabilities the server reports.",
   machines:
     "Review worker heartbeats, compare reported and approved capacity and investigate the recent jobs assigned to each machine.",
   infrastructure:
     "Check server resources and inspect the latest infrastructure samples to identify capacity limits in your workspace.",
   workflows:
     "Browse registered workflows, inspect concurrency limits and retry policies and review recent runs for each application.",
-  runs:
-    "Review workflow attempts and execution times, investigate failures and retry eligible work from the envoyos console.",
+  runs: "Review workflow attempts and execution times, investigate failures and retry eligible work from the console.",
   schedules:
     "Check upcoming jobs in local time, inspect recurrence rules and review paused schedules across your applications.",
   queues:
@@ -33,12 +32,11 @@ export const descriptions = {
     "Compare event frequency, inspect resource revisions and follow correlated traces from your application event stream.",
   approvals:
     "Review pending operations and inspect the request behind each approval before allowing or rejecting the action.",
-  database:
-    "Check PostgreSQL health and inspect database activity and maintenance information for your envoyos workspace.",
+  database: "Check PostgreSQL health and inspect database activity and maintenance information for your workspace.",
   storage:
     "Browse stored objects, review file sizes and inspect storage ownership and metadata across your applications.",
   uploads: "Track file transfers, inspect incomplete uploads and identify items that need attention in your workspace.",
-  cache: "Review cache activity and maintenance statistics for the services running on your envoyos server.",
+  cache: "Review cache activity and maintenance statistics for the services running on your server.",
   search: "Check indexing progress and inspect the search index used to find records across your workspace.",
   backups:
     "Find the latest verified recovery point, compare backup sizes and inspect verification status before a restore.",
@@ -56,7 +54,7 @@ export const descriptions = {
   accounts: "Manage connected provider accounts, check connection status and inspect which applications have access.",
   bindings: "Review which applications can use each connected account and manage the permissions granted to them.",
   integrations:
-    "Explore available provider operations and review the actions that connected apps can request through envoyos.",
+    "Explore available provider operations and review the actions that connected apps can request through workspace.",
   executions: "Inspect requests to connected services, review outcomes and follow the history of provider operations.",
   webhooks:
     "Inspect webhook subscriptions and delivery status to troubleshoot events exchanged with external services.",
@@ -80,7 +78,7 @@ export const descriptions = {
     "Review paired devices and manage the connections that allow extensions and clients to access your applications.",
   credentials:
     "Review credential metadata and manage access to encrypted secrets without displaying their stored values.",
-  audit: "Review administrative actions, check when access changed and inspect security events recorded by envoyos.",
+  audit: "Review administrative actions, check when access changed and inspect security events recorded by workspace.",
   services: "Check configured providers and service availability.",
   settings:
     "Choose which sections appear in the sidebar and adjust the appearance and navigation of your private console."

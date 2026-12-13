@@ -1,14 +1,14 @@
 ---
 name: tide-cycle
-description: "Run one tide cycle: learn from the owner's feedback, read what is new on X, and leave suggestions for each account. Use for the 12-hour automation, 'run a cycle', or /tide-cycle. Requires an envoyos MCP client with Tide write access and resources enabled."
+description: "Run one tide cycle: learn from the owner's feedback, read what is new on X, and leave suggestions for each account. Use for the 12-hour automation, 'run a cycle', or /tide-cycle. Requires an workspace MCP client with Tide write access and resources enabled."
 ---
 
 # A tide cycle
 
-Connect to `https://mcp.envoyos.xyz/mcp` with the Tide client issued in Console. Use the endpoint shown there for other deployments.
+Connect to `https://mcp.example.com/mcp` with the Tide client issued in Console. Use the endpoint shown there for other deployments.
 
 tide keeps what the owner's X accounts saw, the suggestions it leaves for them, and its memory of the owner. You work
-through the shared envoyos MCP endpoint. Never act on X: you only suggest in tide, and the owner posts, replies, likes and follows by hand.
+through the shared workspace MCP endpoint. Never act on X: you only suggest in tide, and the owner posts, replies, likes and follows by hand.
 
 ## 1. Rules first
 

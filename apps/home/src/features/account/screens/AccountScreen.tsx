@@ -3,6 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useOwner } from "@envoyos/react/Owner"
+import { AccessPanel } from "@envoyos/ui/access-panel"
+import { Button } from "@envoyos/ui/button"
 import {
   ChevronRight,
   Fingerprint,
@@ -12,16 +15,13 @@ import {
   Mail,
   ShieldCheck,
   ShieldOff,
-  Ticket,
-  UserPlus
+  Ticket
 } from "@envoyos/ui/icons"
-
-import { useState } from "react"
-
-import { AccessPanel } from "@envoyos/ui/access-panel"
-import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
 import { BrandMark } from "@envoyos/ui/logo"
+import { useState } from "react"
+
+import { OwnerProfile } from "../components/OwnerProfile.tsx"
 
 function MoreOptions() {
   const [options, setOptions] = useState(false)
@@ -45,7 +45,9 @@ function MoreOptions() {
  * @category components
  * @since 0.0.1
  */
-export function AccountScreen() {
+export function AccountScreen({ preview = false }: { preview?: boolean }) {
+  const owner = useOwner(preview)
+
   return (
     <AccessPanel>
       <section id="invitation-proof" hidden>
@@ -67,9 +69,9 @@ export function AccountScreen() {
       <div id="passkeys">
         <div id="welcome">
           <div className="account-emblem" aria-hidden="true">
-            <BrandMark size={64} />
+            {owner?.image ? <img alt="" src={owner.image} className="size-16 rounded-2xl" /> : <BrandMark size={64} />}
           </div>
-          <h1>Sign in to envoyos</h1>
+          <h1>{owner?.name ? "Sign in to " + owner.name : "Sign in"}</h1>
           <Button block shape="rounded" variant="primary" id="login" data-mode="login">
             <Fingerprint />Sign in with passkey
           </Button>
@@ -91,9 +93,7 @@ export function AccountScreen() {
             Enrollment secret, invitation or recovery code
             <Input id="secret" type="password" autoComplete="off" maxLength={512} spellCheck={false} />
           </label>
-          <Button variant="secondary" data-mode="bootstrap">
-            <UserPlus />Enroll owner
-          </Button>
+          <OwnerProfile />
           <Button variant="secondary" data-mode="guest">
             <Ticket />Accept invitation
           </Button>

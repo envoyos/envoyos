@@ -1,9 +1,9 @@
 {
-  "uid": "envoyos-storage",
-  "title": "EnvoyOS · Storage and recovery",
+  "uid": "workspace-storage",
+  "title": "Personal OS · Storage and recovery",
   "schemaVersion": 39,
   "tags": [
-    "envoyos"
+    "workspace"
   ],
   "refresh": "30s",
   "time": {
@@ -13,9 +13,9 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "EnvoyOS",
+      "title": "Personal OS",
       "tags": [
-        "envoyos"
+        "workspace"
       ],
       "asDropdown": true,
       "keepTime": true,
@@ -40,7 +40,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_storage_bytes"
+          "expr": "platform_storage_bytes"
         }
       ],
       "fieldConfig": {
@@ -96,7 +96,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_age_seconds >= 0"
+          "expr": "platform_backup_age_seconds >= 0"
         }
       ],
       "fieldConfig": {
@@ -152,7 +152,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_storage_app_bytes"
+          "expr": "platform_storage_app_bytes"
         }
       ],
       "fieldConfig": {
@@ -180,7 +180,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_archive_age_seconds >= 0"
+          "expr": "platform_backup_archive_age_seconds >= 0"
         }
       ],
       "fieldConfig": {
@@ -208,7 +208,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_pending_segments >= 0"
+          "expr": "platform_backup_pending_segments >= 0"
         }
       ],
       "fieldConfig": {
@@ -236,7 +236,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_objects >= 0"
+          "expr": "platform_backup_objects >= 0"
         }
       ],
       "fieldConfig": {
@@ -264,7 +264,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_bytes >= 0"
+          "expr": "platform_backup_bytes >= 0"
         }
       ],
       "fieldConfig": {
@@ -292,7 +292,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_oldest_seconds >= 0"
+          "expr": "platform_backup_oldest_seconds >= 0"
         }
       ],
       "fieldConfig": {
@@ -320,7 +320,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_disk_free_bytes >= 0"
+          "expr": "platform_backup_disk_free_bytes >= 0"
         }
       ],
       "fieldConfig": {
@@ -348,7 +348,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_drill_age_seconds >= 0"
+          "expr": "platform_backup_drill_age_seconds >= 0"
         }
       ],
       "fieldConfig": {
@@ -376,7 +376,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_drill_duration_ms >= 0"
+          "expr": "platform_backup_drill_duration_ms >= 0"
         }
       ],
       "fieldConfig": {
@@ -404,7 +404,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_database_loss_ms >= 0"
+          "expr": "platform_backup_database_loss_ms >= 0"
         }
       ],
       "fieldConfig": {
@@ -432,7 +432,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_object_loss_ms >= 0"
+          "expr": "platform_backup_object_loss_ms >= 0"
         }
       ],
       "fieldConfig": {
@@ -460,7 +460,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_archive_healthy >= 0"
+          "expr": "platform_backup_archive_healthy >= 0"
         }
       ],
       "fieldConfig": {
@@ -488,7 +488,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_backup_drill_healthy >= 0"
+          "expr": "platform_backup_drill_healthy >= 0"
         }
       ],
       "fieldConfig": {

@@ -1,4 +1,4 @@
-# Respond to an EnvoyOS incident
+# Respond to an Personal OS incident
 
 Start with `pnpm telemetry doctor`. Record the affected service, app, revision, first failure and last healthy sample. Confirm that the dashboard time range includes both. A missing series can mean a stopped collector. Compare the external probe with internal health before restarting anything.
 

@@ -32,7 +32,8 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --filte
 
 FROM dependencies AS build
 COPY packages/ui/package.json packages/ui/
-COPY apps/auth/package.json apps/auth/
+COPY packages/react/package.json packages/react/
+COPY apps/home/package.json apps/home/
 COPY apps/share/package.json apps/share/
 COPY scripts/package.json scripts/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --ignore-scripts
@@ -63,7 +64,8 @@ COPY modules/tide/server modules/tide/server
 COPY modules/tide/skills modules/tide/skills
 COPY apps/server apps/server
 COPY packages/ui packages/ui
-COPY apps/auth apps/auth
+COPY packages/react packages/react
+COPY apps/home apps/home
 COPY apps/share apps/share
 COPY scripts/identity/Build.ts scripts/identity/Vite.ts scripts/identity/
 RUN pnpm exec tsc -b apps/server && node scripts/identity/Build.ts
@@ -97,7 +99,7 @@ COPY --from=build /workspace/packages/api/dist packages/api/dist
 COPY --from=build /workspace/packages/protocol/dist packages/protocol/dist
 COPY --from=build /workspace/apps/server/drizzle apps/server/drizzle
 COPY --from=build /workspace/apps/server/drizzle-fixtures apps/server/drizzle-fixtures
-ARG ENVOYOS_REVISION=development
-ENV ENVOYOS_REVISION=${ENVOYOS_REVISION} ENVOYOS_BIND=0.0.0.0 NODE_ENV=production
+ARG REVISION=development
+ENV REVISION=${REVISION} BIND=0.0.0.0 NODE_ENV=production
 USER node
 CMD ["node", "apps/server/dist/main.js"]

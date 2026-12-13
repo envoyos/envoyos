@@ -10,8 +10,8 @@ import { Database } from "@envoyos/database/Database"
 import * as History from "@envoyos/events/History"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import { context } from "@envoyos/integrations/Authority"
-import { type LocalCall, LocalTools } from "@envoyos/integrations/providers/envoyos/Provider"
 import { ProviderError } from "@envoyos/integrations/providers/Operations"
+import { type LocalCall, LocalTools } from "@envoyos/integrations/providers/workspace/Provider"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { search } from "@envoyos/search/Documents"
 import { readUncached } from "@envoyos/settings/Settings"
@@ -28,17 +28,17 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
   if (!actor.apps.includes(app)) return yield* denied
 
   switch (operation) {
-    case "envoyos.applications.current":
+    case "workspace.applications.current":
       return { app }
 
-    case "envoyos.storage.list": {
+    case "workspace.storage.list": {
       const now = yield* Clock.currentTimeMillis
       const rows = yield* db.transaction((tx) => Objects.catalog(tx, { app, owner }, now))
 
       return { items: rows.slice(0, 50) }
     }
 
-    case "envoyos.storage.move": {
+    case "workspace.storage.move": {
       const objectId = String(input.id)
       const collectionId = input.collectionId === null ? null : String(input.collectionId)
 
@@ -47,7 +47,7 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
       return { id: objectId, collectionId }
     }
 
-    case "envoyos.notifications.create": {
+    case "workspace.notifications.create": {
       yield* db.transaction((tx) => Inbox.send(tx, owner, {
         app,
         dedupe: id,
@@ -60,7 +60,7 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
       return { accepted: true }
     }
 
-    case "envoyos.events.list": {
+    case "workspace.events.list": {
       const rows = yield* History.list({ app })
 
       return {
@@ -68,20 +68,20 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
       }
     }
 
-    case "envoyos.workflows.list": {
+    case "workspace.workflows.list": {
       const rows = yield* Runs.list(app, owner)
 
       return { items: rows.map(({ id, job, status }) => ({ id, job, status })) }
     }
 
-    case "envoyos.workflows.report": {
+    case "workspace.workflows.report": {
       const run = yield* Runs.submit({ app, owner, key: id, job: "report.generate", input })
 
       return { id: run.id, status: run.status }
     }
 
-    case "envoyos.settings.search":
-    case "envoyos.search.find": {
+    case "workspace.settings.search":
+    case "workspace.search.find": {
       const enabled = yield* db.transaction((tx) => Effect.gen(function*() {
         const call = yield* context(tx, actor)
 
@@ -89,7 +89,7 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
         return (yield* readUncached(call, app, "agent", "search.enabled")).value === true
       }))
 
-      if (operation === "envoyos.settings.search") return { enabled }
+      if (operation === "workspace.settings.search") return { enabled }
       if (!enabled) return yield* denied
 
       const sources = providers([app]).filter((source) => source.kind !== "demo" && source.kind !== "public-file")

@@ -6,7 +6,7 @@ The owner inbox works without provider credentials. Workflow failures, execution
 
 ## Read and acknowledge
 
-Use the owner session on the API host. Send the session's `x-envoyos-csrf` header on writes.
+Use the owner session on the API host. Send the session's `x-csrf` header on writes.
 
 - `GET /system/notifications` returns up to 50 groups. Filter by `app`, `category` or `unread=true`. Pass the last item ID as `before`.
 - `GET /system/notifications/:id` returns the action and the latest 100 history rows. The destination checks its own permissions.
@@ -16,13 +16,13 @@ Use the owner session on the API host. Send the session's `x-envoyos-csrf` heade
 
 ## Pair destinations
 
-Set `ENVOYOS_VAULT_FILE` as described in [Identity](identity.md). Configure only the providers in use on the API and worker hosts. Keep private keys and tokens in the deployment secret store.
+Set `VAULT_FILE` as described in [Identity](identity.md). Configure only the providers in use on the API and worker hosts. Keep private keys and tokens in the deployment secret store.
 
-| Channel                                                           | Configuration                                                                                                                   |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| [Resend](https://resend.com/docs/api-reference/emails/send-email) | `ENVOYOS_RESEND_API_KEY` and a verified sender in `ENVOYOS_EMAIL_FROM`                                                          |
-| [Telegram](https://core.telegram.org/bots/api#sendmessage)        | `ENVOYOS_TELEGRAM_BOT_TOKEN`. Set the bot username and follow the pairing steps below.                                          |
-| [Web Push](https://github.com/web-push-libs/web-push)             | A stable VAPID pair in `ENVOYOS_VAPID_PUBLIC_KEY` and `ENVOYOS_VAPID_PRIVATE_KEY`, and a contact URI in `ENVOYOS_VAPID_SUBJECT` |
+| Channel                                                           | Configuration                                                                                           |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [Resend](https://resend.com/docs/api-reference/emails/send-email) | `RESEND_API_KEY` and a verified sender in `EMAIL_FROM`                                                  |
+| [Telegram](https://core.telegram.org/bots/api#sendmessage)        | `TELEGRAM_BOT_TOKEN`. Set the bot username and follow the pairing steps below.                          |
+| [Web Push](https://github.com/web-push-libs/web-push)             | A stable VAPID pair in `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and a contact URI in `VAPID_SUBJECT` |
 
 With a fresh owner session, post this email address to `/system/notifications/channels`.
 
@@ -34,7 +34,7 @@ Post `{"code":"12345678"}` with the received eight digits to `/system/notificati
 
 ### Telegram
 
-Set `ENVOYOS_TELEGRAM_BOT_TOKEN` and `ENVOYOS_TELEGRAM_BOT_USERNAME` in `.env.dev.local` for development or [Dokploy Environment](operations/dokploy.md) in production. Set `ENVOYOS_ENVIRONMENT=development` to poll on the scheduler. Production is the default. A single bot can move from development to production. For simultaneous use, give development a separate bot. Development leaves existing webhooks alone. Production requires `ENVOYOS_TELEGRAM_WEBHOOK_SECRET` (32 to 256 URL-safe letters, digits, underscores or hyphens). The API registers `https://api.<domain>/integrations/telegram/updates` and checks Telegram's secret header before reading each update.
+Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` in `.env.dev.local` for development or [Dokploy Environment](operations/dokploy.md) in production. Set `ENVIRONMENT=development` to poll on the scheduler. Production is the default. A single bot can move from development to production. For simultaneous use, give development a separate bot. Development leaves existing webhooks alone. Production requires `TELEGRAM_WEBHOOK_SECRET` (32 to 256 URL-safe letters, digits, underscores or hyphens). The API registers `https://api.<domain>/integrations/telegram/updates` and checks Telegram's secret header before reading each update.
 
 In Console, open Notifications and choose Connect Telegram. Open the private link and press Start within 15 minutes. Tide Settings connects the same bot. Pairing again replaces the previous chat. Disabling the channel or sending /unlink disconnects all apps.
 
@@ -70,10 +70,10 @@ The dispatcher checks preferences again at delivery. A 429 retries after a minut
 
 ## Email invitations
 
-From the auth host, use a fresh owner session to post to `/identity/email-invite`.
+From Home, use a fresh owner session to post to `/identity/email-invite`.
 
 ```json
 { "label": "Preview", "email": "guest@example.com", "app": "alpha", "role": "reader", "days": 7, "redeemHours": 24 }
 ```
 
-The owner receives a delivery status and invitation ID. The link opens the auth page. Requesting a code sends it to the original mailbox. The recipient enters the code to begin passkey enrollment. The enrollment token is single use and expires within ten minutes. The owner must confirm the claimant before access starts. Revoking the invitation also invalidates its outstanding link and code.
+The owner receives a delivery status and invitation ID. The link opens `/auth` on Home. Requesting a code sends it to the original mailbox. The recipient enters the code to begin passkey enrollment. The enrollment token is single use and expires within ten minutes. The owner must confirm the claimant before access starts. Revoking the invitation also invalidates its outstanding link and code.

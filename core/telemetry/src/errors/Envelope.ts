@@ -51,7 +51,7 @@ export const destination = (value: Redacted.Redacted<string>) => Effect.try({
 
     return { key, url: url.href }
   },
-  catch: () => "Invalid ENVOYOS_ERROR_DSN"
+  catch: () => "Invalid ERROR_DSN"
 })
 
 /**

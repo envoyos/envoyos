@@ -2,10 +2,10 @@
 set -eu
 umask 077
 
-export PGDATABASE=envoyos PGUSER=postgres PGHOST=/var/run/postgresql PGCONNECT_TIMEOUT=5
+export PGDATABASE=workspace PGUSER=postgres PGHOST=/var/run/postgresql PGCONNECT_TIMEOUT=5
 
 repository() {
-  pgbackrest --stanza=envoyos "$@"
+  pgbackrest --stanza=workspace "$@"
 }
 
 query() {
@@ -61,7 +61,7 @@ SQL
 
   cut -c1-16 "$directory/expected" | uniq > "$directory/prefixes"
   while read -r prefix; do
-    repository repo-ls "archive/envoyos/19-$identifier/$prefix" >> "$directory/listing"
+    repository repo-ls "archive/workspace/19-$identifier/$prefix" >> "$directory/listing"
   done < "$directory/prefixes"
 
   sed -nE 's/^([0-9A-F]{24})-[a-f0-9]{40}(\.(gz|zst|bz2|lz4))?$/\1/p' "$directory/listing" | sort -u > "$directory/available"
@@ -87,7 +87,7 @@ SQL
   # PITR needs a commit after the target, even on an idle instance.
   query <<'SQL'
 BEGIN;
-CREATE TEMP TABLE envoyos_pitr_fence (id integer) ON COMMIT DROP;
+CREATE TEMP TABLE pitr_fence (id integer) ON COMMIT DROP;
 COMMIT;
 SQL
   lsn=$(query -c 'SELECT pg_current_wal_flush_lsn()')
@@ -100,7 +100,7 @@ SQL
   directory=$(mktemp -d)
   trap 'rm -f "$directory"/*; rmdir "$directory"' EXIT
   timeout 120 sh -se -- "$wal" "$directory/segment" <<'SH'
-until pgbackrest --stanza=envoyos archive-get "$1" "$2" >&2; do sleep 2; done
+until pgbackrest --stanza=workspace archive-get "$1" "$2" >&2; do sleep 2; done
 SH
   test -s "$directory/segment"
 

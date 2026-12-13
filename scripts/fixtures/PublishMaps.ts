@@ -13,9 +13,9 @@ Effect.gen(function*() {
   const { join, resolve } = yield* Path.Path
   const revision = yield* Config.schema(
     browserRevision,
-    "ENVOYOS_REVISION"
+    "REVISION"
   )
-  const destination = yield* Config.NonEmptyString("ENVOYOS_ERROR_MAPS")
+  const destination = yield* Config.NonEmptyString("ERROR_MAPS")
   const root = join("dist", "telemetry-maps", revision)
 
   if (resolve(destination, revision) === resolve(root)) return yield* Effect.fail("Choose a separate private store")

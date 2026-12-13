@@ -12,7 +12,7 @@ services:
         password="$$(cat /run/secrets/valkey_password)"
         case "$$password" in ""|*[!a-zA-Z0-9_-]*) exit 1 ;; esac
         printf 'requirepass %s\n' "$$password" |
-          valkey-server - --maxmemory "$${ENVOYOS_VALKEY_MAXMEMORY:-64mb}" --maxmemory-policy allkeys-lru --save "" --appendonly no
+          valkey-server - --maxmemory "$${VALKEY_MAXMEMORY:-64mb}" --maxmemory-policy allkeys-lru --save "" --appendonly no
     healthcheck:
       test: ["CMD-SHELL", 'VALKEYCLI_AUTH="$$(cat /run/secrets/valkey_password)" valkey-cli ping | grep -qx PONG']
       interval: 5s
@@ -21,16 +21,16 @@ services:
 
   server:
     environment:
-      ENVOYOS_CACHE_PROVIDER: valkey
-      ENVOYOS_CACHE_ENV: production
-      ENVOYOS_VALKEY_HOST: valkey
-      ENVOYOS_VALKEY_PASSWORD_FILE: /run/secrets/valkey_password
+      CACHE_PROVIDER: valkey
+      CACHE_ENV: production
+      VALKEY_HOST: valkey
+      VALKEY_PASSWORD_FILE: /run/secrets/valkey_password
     networks: [cache]
     secrets: [valkey_password]
 
 secrets:
   valkey_password:
-    file: /run/envoyos/valkey_password
+    file: /run/personal-os/valkey_password
 
 networks:
   cache:

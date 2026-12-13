@@ -27,7 +27,7 @@ const tick = (apps: ReadonlyArray<string>) =>
     Effect.provide(worker(apps).pipe(Layer.provideMerge(WorkflowEngine.layerMemory)))
   )
 
-const callback = "https://api.envoyos.localhost/integrations/google/callback"
+const callback = "https://api.os.localhost/integrations/google/callback"
 
 const calendar = "google.calendar.events.create"
 
@@ -73,7 +73,7 @@ const model = Effect.gen(function*() {
   if (!address || typeof address === "string") return yield* Effect.die("Model receiver unavailable")
 
   const settings = ConfigProvider.layerAdd(ConfigProvider.fromUnknown({
-    ENVOYOS_AI_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port
+    AI_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port
   }))
 
   return { prompts, settings }

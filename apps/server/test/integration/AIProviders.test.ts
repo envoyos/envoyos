@@ -116,8 +116,8 @@ const run = Effect.fnUntraced(function*(provider: Profile["provider"], options: 
     revision: 1
   }
   const settings = ConfigProvider.fromUnknown({
-    ENVOYOS_AI_CLOUDFLARE_ACCOUNT: account,
-    ENVOYOS_AI_COMPATIBLE_BASE: "https://private.example.org/custom"
+    AI_CLOUDFLARE_ACCOUNT: account,
+    AI_COMPATIBLE_BASE: "https://private.example.org/custom"
   })
 
   const input = { profile: profile.name, prompt: "hello", key: randomUUID(), ...options }

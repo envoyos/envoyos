@@ -14,9 +14,9 @@ import { attempts, deliveries, endpoints } from "./Schema.ts"
 import { sign } from "./Signature.ts"
 import { destination, type Dispatch, type Response, send } from "./Transport.ts"
 
-const latency = Metric.gauge("envoyos_webhook_last_ms")
+const latency = Metric.gauge("platform_webhook_last_ms")
 
-const attemptsSent = Metric.counter("envoyos_webhook_attempts")
+const attemptsSent = Metric.counter("platform_webhook_attempts")
 
 /**
  * Fan out only scoped references to approved destinations in the subscriber receipt transaction.

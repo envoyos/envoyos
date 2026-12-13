@@ -1,6 +1,6 @@
 # Webhooks
 
-EnvoyOS accepts signed relays and sends selected event references. A connected Google or PostHog account alone does not start a subscription. A trusted relay must verify the original provider notification and sign the EnvoyOS request. For example, [Google Calendar push notifications](https://developers.google.com/workspace/calendar/api/guides/push) need an adapter before they can reach this endpoint.
+Personal OS accepts signed relays and sends selected event references. A connected Google or PostHog account alone does not start a subscription. A trusted relay must verify the original provider notification and sign the Personal OS request. For example, [Google Calendar push notifications](https://developers.google.com/workspace/calendar/api/guides/push) need an adapter before they can reach this endpoint.
 
 ## Register an endpoint
 
@@ -15,7 +15,7 @@ Use a fresh owner session and the usual CSRF proof for writes. Send the followin
 
 Set `direction` to the value in the first column. Save the returned endpoint ID and key version. Use `GET /system/webhooks` to inspect subscriptions and rejection counts. A disconnected account or changed connection revision invalidates intake. Register a new endpoint for the current account revision.
 
-Before registering an outgoing endpoint, set `ENVOYOS_WEBHOOK_DESTINATIONS` on the API and delivery processes. Use comma-separated exact HTTPS URLs with public IPv4 DNS records. Omit credentials, query strings and fragments. An empty list disables outbound sends. Each attempt checks the approved URL again, resolves and validates the addresses, and verifies TLS for the original hostname. Redirects are never followed.
+Before registering an outgoing endpoint, set `WEBHOOK_DESTINATIONS` on the API and delivery processes. Use comma-separated exact HTTPS URLs with public IPv4 DNS records. Omit credentials, query strings and fragments. An empty list disables outbound sends. Each attempt checks the approved URL again, resolves and validates the addresses, and verifies TLS for the original hostname. Redirects are never followed.
 
 ## Sign and receive
 
@@ -27,7 +27,7 @@ Use the [Standard Webhooks](https://github.com/standard-webhooks/standard-webhoo
 - Set `webhook-timestamp` to Unix seconds within five minutes of the server clock.
 - Sign the ID, a period, the timestamp, a period and the exact request bytes with HMAC-SHA256. Use the decoded key bytes. Set `webhook-signature` to `v1,` followed by the standard base64 digest.
 
-A successful response returns `{"accepted":true}`. When retrying, sign the same bytes and ID with a fresh timestamp. Identical deliveries for the same provider and connection produce one receipt and one `webhook.received` event. Reusing an ID with different bytes fails. EnvoyOS stores hashes and receipt metadata. Fetch current provider state through the connection when needed.
+A successful response returns `{"accepted":true}`. When retrying, sign the same bytes and ID with a fresh timestamp. Identical deliveries for the same provider and connection produce one receipt and one `webhook.received` event. Reusing an ID with different bytes fails. Personal OS stores hashes and receipt metadata. Fetch current provider state through the connection when needed.
 
 ## Deliver and recover
 

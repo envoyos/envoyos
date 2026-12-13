@@ -24,7 +24,7 @@ import {
 import { randomUUID } from "node:crypto"
 
 const nats = Effect.gen(function*() {
-  const url = yield* Config.Redacted("ENVOYOS_NATS_URL")
+  const url = yield* Config.Redacted("NATS_URL")
   // Keep the retry delay interruptible when the broker is down during shutdown.
   const fiber = yield* Effect.forkScoped(
     Effect.acquireRelease(
@@ -56,8 +56,8 @@ const nats = Effect.gen(function*() {
   }
 })
 
-const failure = Metric.counter("envoyos_live_transport_errors")
-const healthy = Metric.gauge("envoyos_live_transport_available")
+const failure = Metric.counter("platform_live_transport_errors")
+const healthy = Metric.gauge("platform_live_transport_available")
 const packet = Schema.fromJsonString(
   Schema.Struct({ source: Schema.String.check(Schema.isUUID()), hint: Schema.optionalKey(LiveHint) })
 )
@@ -75,12 +75,12 @@ const encode = Schema.encodeSync(packet)
 export const transport = Effect.fnUntraced(
   function*(deliver: (hint: typeof LiveHint.Type | "refresh") => Effect.Effect<void>) {
     const { profile, environment } = yield* cacheConfig
-    const mode = yield* Config.Literals(["in-process", "valkey", "nats"], "ENVOYOS_REALTIME_PROVIDER").pipe(
+    const mode = yield* Config.Literals(["in-process", "valkey", "nats"], "REALTIME_PROVIDER").pipe(
       Config.withDefault(profile === "local" ? "in-process" : "valkey")
     )
     if (mode === "in-process") return
 
-    const channel = "envoyos:" + environment + ":live:v1"
+    const channel = "workspace:" + environment + ":live:v1"
     const source = randomUUID()
     const remote: {
       publish: (channel: string, message: string) => Effect.Effect<unknown, unknown>

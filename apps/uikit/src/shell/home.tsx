@@ -62,7 +62,7 @@ export function Home() {
         <span className="mb-5 grid size-6 place-items-center rounded-md bg-accent-solid text-white">
           <BrandMark size={18} />
         </span>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">envoyos UI</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">workspace UI</h1>
         <p className="mt-1 text-[13px] text-fg-subtle">Version 0.0.1</p>
       </header>
       <section className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-dashed border-border px-3 py-8 text-center">

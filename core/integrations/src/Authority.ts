@@ -88,4 +88,4 @@ export const context = Effect.fnUntraced(function*(tx: Transaction, principal: P
  * @category configuration
  * @since 0.0.1
  */
-export const deployment = Config.schema(environment, "ENVOYOS_ENVIRONMENT").pipe(Config.withDefault("production"))
+export const deployment = Config.schema(environment, "ENVIRONMENT").pipe(Config.withDefault("production"))

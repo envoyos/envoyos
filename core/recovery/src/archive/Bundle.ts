@@ -35,7 +35,7 @@ const invalid = new RecoveryError({ reason: "Incomplete" })
  */
 export const capture = Effect.fn("Recovery.bundle")(function*(id: string) {
   const fs = yield* FileSystem.FileSystem
-  const source = yield* Config.String("ENVOYOS_RECOVERY_KIT")
+  const source = yield* Config.String("RECOVERY_KIT")
   const names = yield* fs.readDirectory(source)
 
   if (required.some((name) => !names.includes(name))) return yield* invalid

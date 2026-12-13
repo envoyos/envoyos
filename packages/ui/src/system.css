@@ -4,4 +4,4 @@
 @import "./access.css";
 
 @source "./";
-@source "../../../apps/{auth,home,share}/src/**/*.tsx";
+@source "../../../apps/{home,share}/src/**/*.tsx";

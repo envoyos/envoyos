@@ -1,13 +1,13 @@
 services:
   server:
     environment:
-      ENVOYOS_STORAGE_FILE: /run/secrets/storage
+      STORAGE_FILE: /run/secrets/storage
     secrets: [storage]
     networks: [storage_egress]
 
 secrets:
   storage:
-    file: /run/envoyos/storage
+    file: /run/personal-os/storage
 
 networks:
   storage_egress: {}

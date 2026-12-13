@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { fixtureApplications } from "@envoyos/protocol/Application"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { observeHttp } from "@envoyos/telemetry/Telemetry"
 import { Cause, Clock, Effect, Option, Semaphore } from "effect"
@@ -38,6 +39,10 @@ export const ingress = (config: ServerConfig) =>
       )
       const permits = yield* Semaphore.make(64)
       const admit = yield* admissionLayer
+      // Local demo traffic has its own budget so it cannot exhaust the owner’s write quota.
+      const demos = config.fixtures && config.domain.endsWith(".localhost")
+        ? new Set(fixtureApplications(config.domain).map(({ id }) => id))
+        : undefined
 
       const known = new Set([
         "/docs",
@@ -56,10 +61,10 @@ export const ingress = (config: ServerConfig) =>
 
           if (config.role === "recovery") {
             const allowedPath = request.method === "GET"
-              ? path === "/" || path === "/browser.js" || identityAssets.has(path ?? "")
+              ? path === "/auth" || path === "/auth/" || path === "/auth/browser.js" || identityAssets.has(path ?? "")
               : request.method === "POST" && (path === "/identity/begin" || path === "/identity/finish")
 
-            if (!allowedPath || request.headers.host !== "auth." + config.domain + config.suffix) {
+            if (!allowedPath || request.headers.host !== config.domain + config.suffix) {
               return HttpServerResponse.empty({ status: 404 })
             }
           }
@@ -106,7 +111,7 @@ export const ingress = (config: ServerConfig) =>
               return reject(403, "Forbidden")
             }
 
-            const retry = yield* admit(method, path, start)
+            const retry = yield* admit(method, path, start, demos?.has(app))
             if (retry) return HttpServerResponse.setHeader(reject(429, "RateLimited"), "retry-after", String(retry))
 
             if (method === "OPTIONS") {
@@ -115,7 +120,7 @@ export const ingress = (config: ServerConfig) =>
                 headers: {
                   "access-control-allow-methods": ["GET", "POST", ...methods].join(", "),
                   "access-control-allow-headers":
-                    "Content-Type, Authorization, Idempotency-Key, X-EnvoyOS-CSRF, X-EnvoyOS-Share, Range, traceparent, b3" +
+                    "Content-Type, Authorization, Idempotency-Key, X-CSRF, X-Share, Range, traceparent, b3" +
                     (policy?.headers?.length ? ", " + policy.headers.join(", ") : "")
                 }
               })
@@ -166,8 +171,10 @@ export const ingress = (config: ServerConfig) =>
 
           return HttpServerResponse.setHeaders(response, {
             "x-request-id": requestId,
-            "x-envoyos-trace-id": traceId,
-            "cache-control": "no-store",
+            "x-trace-id": traceId,
+            "cache-control": path === "/public/owner.png" && response.status === 200
+              ? "public, max-age=300"
+              : "no-store",
             "referrer-policy": "no-referrer",
             "x-content-type-options": "nosniff",
             vary: "Origin",
@@ -176,7 +183,7 @@ export const ingress = (config: ServerConfig) =>
                 ...(extension ? {} : { "access-control-allow-credentials": "true" }),
                 "access-control-allow-origin": origin,
                 "access-control-expose-headers":
-                  "X-Request-Id, X-EnvoyOS-Trace-Id, Content-Disposition, Content-Range, Accept-Ranges, Retry-After"
+                  "X-Request-Id, X-Trace-Id, Content-Disposition, Content-Range, Accept-Ranges, Retry-After"
               }
               : {})
           })

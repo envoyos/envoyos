@@ -1,9 +1,9 @@
 {
-  "uid": "envoyos-browser",
-  "title": "EnvoyOS · Browser and errors",
+  "uid": "workspace-browser",
+  "title": "Personal OS · Browser and errors",
   "schemaVersion": 39,
   "tags": [
-    "envoyos"
+    "workspace"
   ],
   "refresh": "30s",
   "time": {
@@ -13,9 +13,9 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "EnvoyOS",
+      "title": "Personal OS",
       "tags": [
-        "envoyos"
+        "workspace"
       ],
       "asDropdown": true,
       "keepTime": true,
@@ -40,7 +40,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (app,operation,le) (rate(envoyos_browser_duration_ms_bucket{app=~\"$app\"}[5m])))"
+          "expr": "histogram_quantile(0.95, sum by (app,operation,le) (rate(platform_browser_duration_ms_bucket{app=~\"$app\"}[5m])))"
         }
       ],
       "fieldConfig": {
@@ -68,7 +68,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (app,le) (rate(envoyos_browser_cls_bucket{app=~\"$app\"}[5m])))"
+          "expr": "histogram_quantile(0.95, sum by (app,le) (rate(platform_browser_cls_bucket{app=~\"$app\"}[5m])))"
         }
       ],
       "fieldConfig": {
@@ -96,7 +96,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (operation,app) (increase(envoyos_browser_events_total{app=~\"$app\"}[5m]))"
+          "expr": "sum by (operation,app) (increase(platform_browser_events_total{app=~\"$app\"}[5m]))"
         }
       ],
       "fieldConfig": {
@@ -124,7 +124,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (status) (increase(envoyos_error_reports_total[5m]))"
+          "expr": "sum by (status) (increase(platform_error_reports_total[5m]))"
         }
       ],
       "fieldConfig": {
@@ -145,7 +145,7 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "query": "label_values(envoyos_http_requests_total,app)",
+        "query": "label_values(platform_http_requests_total,app)",
         "includeAll": true,
         "allValue": ".*",
         "refresh": 1,

@@ -1,5 +1,5 @@
 /**
- * Public HTTP contracts shared by the EnvoyOS server and browser clients.
+ * Public HTTP contracts shared by the Personal OS server and browser clients.
  *
  * @stability unstable
  * @since 0.0.1
@@ -102,7 +102,7 @@ export const exampleGroup = <const Id extends string>(id: Id) =>
     }).annotate(OpenApi.Summary, "Read the signed-in guest's isolated demo"),
     HttpApiEndpoint.post("createItem", "/items", {
       headers: Schema.Struct({
-        "x-envoyos-csrf": Schema.optionalKey(Schema.String),
+        "x-csrf": Schema.optionalKey(Schema.String),
         "idempotency-key": Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9._:-]{1,128}$/))
       }),
       payload: Schema.Struct({
@@ -170,5 +170,5 @@ export const identity = HttpApiGroup.make("identity").add(
   }).annotate(OpenApi.Summary, "Manage passkeys, sessions, devices, invitations and shares")
 ).annotate(
   OpenApi.Description,
-  "Use the auth origin for administration and the share origin for redemption and access. Send JSON from the same origin. Pair and poll also accept non-browser clients."
+  "Use the Home origin for administration and the share origin for redemption and access. Send JSON from the same origin. Pair and poll also accept non-browser clients."
 )

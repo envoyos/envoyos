@@ -23,7 +23,7 @@ const call = (tx: Transaction, actor: Actor) => ({
   apps: ["alpha", "beta"],
   now: 0,
   traceId: randomUUID(),
-  origin: "https://api.envoyos.localhost"
+  origin: "https://api.os.localhost"
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {

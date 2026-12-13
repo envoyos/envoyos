@@ -39,7 +39,7 @@ export const machines = (apps: ReadonlyArray<string>) => {
     }))
   }, Effect.catch(failure))
 
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), "machines", (h) => h.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), "machines", (h) => h.handleAll({
     list: () => owner((call) => Machines.list(call)),
     inspect: ({ params }) => owner((call) => Machines.inspect(call, params.id)),
     configure: ({ params, payload }) =>

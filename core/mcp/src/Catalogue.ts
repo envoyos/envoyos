@@ -86,7 +86,7 @@ export const reports = Effect.gen(function*() {
   ).map((row) => ({
     ...row,
     app: entries.find((e) => e.binding === row.binding)!.app,
-    uri: "envoyos://reports/" + row.id
+    uri: "workspace://reports/" + row.id
   }))
 })
 
@@ -166,22 +166,22 @@ export const action = Schema.Struct({
  * @since 0.0.1
  */
 export const helpers = {
-  "envoyos.search": Schema.Struct({
+  "workspace.search": Schema.Struct({
     query: Schema.optionalKey(name),
     offset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))
   }),
-  "envoyos.describe": Schema.Struct(selected),
-  "envoyos.execute": Schema.Struct({ ...selected, ...action.fields }),
-  "envoyos.resources": Schema.Record(Schema.String, Schema.Never),
-  "envoyos.approvals": Schema.Record(Schema.String, Schema.Never)
+  "workspace.describe": Schema.Struct(selected),
+  "workspace.execute": Schema.Struct({ ...selected, ...action.fields }),
+  "workspace.resources": Schema.Record(Schema.String, Schema.Never),
+  "workspace.approvals": Schema.Record(Schema.String, Schema.Never)
 }
 
 const descriptions = {
-  "envoyos.search": "Search permitted operations in pages of 20.",
-  "envoyos.describe": "Read input and output schemas for an operation and binding.",
-  "envoyos.execute": "Run a permitted operation. Resubmit the exact request after owner approval.",
-  "envoyos.resources": "List available report snapshots.",
-  "envoyos.approvals": "Check the latest approval receipts. Only the owner can approve changes."
+  "workspace.search": "Search permitted operations in pages of 20.",
+  "workspace.describe": "Read input and output schemas for an operation and binding.",
+  "workspace.execute": "Run a permitted operation. Resubmit the exact request after owner approval.",
+  "workspace.resources": "List available report snapshots.",
+  "workspace.approvals": "Check the latest approval receipts. Only the owner can approve changes."
 }
 
 const tool = (name: string, description: string, schema: Schema.Constraint, readOnlyHint: boolean) =>
@@ -206,11 +206,11 @@ export const discover = Effect.gen(function*() {
 
   const names = new Map(entries.map((entry) => [entry.operation, entry]))
   const tools = Object.entries(helpers).filter(([name]) =>
-    name !== "envoyos.resources" ||
+    name !== "workspace.resources" ||
     entries.some((entry) => client.scopes.some((s) => s.app === entry.app && s.resources))
   )
     .map(([name, schema]) =>
-      tool(name, descriptions[name as keyof typeof descriptions], schema, name !== "envoyos.execute")
+      tool(name, descriptions[name as keyof typeof descriptions], schema, name !== "workspace.execute")
     )
 
   if (client.discovery === "dynamic") return tools

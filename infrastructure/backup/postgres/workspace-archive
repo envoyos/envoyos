@@ -10,4 +10,4 @@ test -s /etc/pgbackrest/conf.d/repository.conf
 exec docker-entrypoint.sh "$@" \
   -c archive_mode=on \
   -c archive_timeout=300s \
-  -c 'archive_command=pgbackrest --stanza=envoyos archive-push "%p"'
+  -c 'archive_command=pgbackrest --stanza=workspace archive-push "%p"'

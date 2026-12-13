@@ -15,7 +15,7 @@ import { build } from "vite"
  */
 export const buildProducts = Effect.fnUntraced(function*(selected?: string) {
   const path = yield* Path.Path
-  const apps = registeredApplications("envoyos.localhost").filter((app) =>
+  const apps = registeredApplications("os.localhost").filter((app) =>
     app.capabilities?.includes("web") && (!selected || app.id === selected)
   )
 

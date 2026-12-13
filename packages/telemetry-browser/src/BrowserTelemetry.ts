@@ -41,7 +41,7 @@ export const install = Effect.fnUntraced(function*(
   const send = Effect.fnUntraced(
     function*(proof: string, events: Array<typeof observation.Type>) {
       const request = HttpClientRequest.post(base.href + "/telemetry/browser").pipe(
-        HttpClientRequest.setHeader("x-envoyos-csrf", proof),
+        HttpClientRequest.setHeader("x-csrf", proof),
         HttpClientRequest.bodyJsonUnsafe({ revision, events })
       )
 
@@ -131,7 +131,7 @@ export const install = Effect.fnUntraced(function*(
 
       if (exit.value.status < 400) return
 
-      const trace = exit.value.headers["x-envoyos-trace-id"]
+      const trace = exit.value.headers["x-trace-id"]
 
       emit({
         _tag: "api_failure",

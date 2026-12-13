@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
-const callback = "https://api.envoyos.localhost/integrations/google/callback"
+const callback = "https://api.os.localhost/integrations/google/callback"
 
 const list = "google.calendar.events.list"
 

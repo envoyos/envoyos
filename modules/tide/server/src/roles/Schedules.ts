@@ -3,10 +3,10 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
 /** @internal */
-export const schedulesEnabled = Config.Boolean("ENVOYOS_TIDE_SCHEDULES_ENABLED").pipe(Config.withDefault(true))
+export const schedulesEnabled = Config.Boolean("TIDE_SCHEDULES_ENABLED").pipe(Config.withDefault(true))
 
 /**
- * `layer`, unless `ENVOYOS_TIDE_SCHEDULES_ENABLED` is `false`.
+ * `layer`, unless `TIDE_SCHEDULES_ENABLED` is `false`.
  *
  * @stability unstable
  * @category operations

@@ -18,7 +18,7 @@ import { blobs, objects, type Upload, uploads } from "./Schema.ts"
 
 const temporaryTtl = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 * 86_400_000 })),
-  "ENVOYOS_STORAGE_TEMPORARY_TTL_MS"
+  "STORAGE_TEMPORARY_TTL_MS"
 ).pipe(Config.withDefault(86_400_000))
 
 /**

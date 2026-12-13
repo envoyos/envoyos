@@ -15,7 +15,7 @@ export const connect = Effect.fn("Fixture.connect")(
     loadDetails: Effect.Effect<{ readonly revision: string }, unknown>
   ) {
     const initial = yield* makeClient(base)
-    const telemetry = yield* install(base, import.meta.env.ENVOYOS_REVISION, initial.session())
+    const telemetry = yield* install(base, import.meta.env.REVISION, initial.session())
     const client = yield* makeClient(base).pipe(Effect.provideService(HttpClient.HttpClient, telemetry.client))
 
     const run = yield* FiberSet.makeRuntime<never, void, never>()

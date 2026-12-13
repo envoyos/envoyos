@@ -1,6 +1,6 @@
 # Settings, cache and search
 
-Use the API host with the application session. For example, Alpha calls `/alpha/search` directly. An app with a configured reverse proxy can call `/api/search` on its own host. Send the trusted browser origin and `X-EnvoyOS-CSRF` proof on authenticated POST requests. Use a system owner session for `/system` operations.
+Use the API host with the application session. For example, Alpha calls `/alpha/search` directly. An app with a configured reverse proxy can call `/api/search` on its own host. Send the trusted browser origin and `X-CSRF` proof on authenticated POST requests. Use a system owner session for `/system` operations.
 
 ## Change a setting
 
@@ -29,9 +29,9 @@ All scopes for the same owner and key share a revision. On HTTP 409, read again 
 
 Inspect `GET /system/cache` on each process. Compare loads, hits, waits, evictions and errors. Remote hits count reads served by Valkey after a local miss. A remote error or an invalid entry falls back to the source. Each remote operation has a 150 ms deadline.
 
-For a standalone server, set `ENVOYOS_CACHE_PROVIDER` to `memory`, `redis` or `valkey`. Give each installation a distinct `ENVOYOS_CACHE_ENV`. For Valkey, set `ENVOYOS_VALKEY_HOST`, `ENVOYOS_VALKEY_PORT` and either `ENVOYOS_VALKEY_PASSWORD_FILE` or `ENVOYOS_VALKEY_PASSWORD`. The file takes precedence.
+For a standalone server, set `CACHE_PROVIDER` to `memory`, `redis` or `valkey`. Give each installation a distinct `CACHE_ENV`. For Valkey, set `VALKEY_HOST`, `VALKEY_PORT` and either `VALKEY_PASSWORD_FILE` or `VALKEY_PASSWORD`. The file takes precedence.
 
-On the host, encrypt a random password using the existing SOPS binary workflow as `/etc/envoyos/valkey.sops.json`. Use only letters, digits, underscores and hyphens. The host start script writes `/run/envoyos/valkey_password`. Include [the cache overlay](../infrastructure/compose.cache.yaml) after the base and runtime files. Valkey uses an internal network, a 64 MiB eviction threshold and a 128 MiB container limit. Both [Dokploy profiles](operations/dokploy.md) already include this overlay and double those two limits. Its contents are disposable.
+On the host, encrypt a random password using the existing SOPS binary workflow as `/etc/personal-os/valkey.sops.json`. Use only letters, digits, underscores and hyphens. The host start script writes `/run/personal-os/valkey_password`. Include [the cache overlay](../infrastructure/compose.cache.yaml) after the base and runtime files. Valkey uses an internal network, a 64 MiB eviction threshold and a 128 MiB container limit. Both [Dokploy profiles](operations/dokploy.md) already include this overlay and double those two limits. Its contents are disposable.
 
 PostgreSQL counts sensitive attempts across processes. Login, pairing, polling, invitations, redemption and publication each have an installation-wide budget of 30 attempts per 60-second window. Local limits also apply. Respect `Retry-After` on HTTP 429. A database failure blocks these operations even if Valkey is healthy.
 

@@ -12,7 +12,7 @@ import { nativeObjects, objects, quotas, uploads } from "./Schema.ts"
 
 const defaultQuota = Config.schema(
   Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  "ENVOYOS_STORAGE_QUOTA_BYTES"
+  "STORAGE_QUOTA_BYTES"
 ).pipe(Config.withDefault(10 * 1024 ** 3))
 
 /**

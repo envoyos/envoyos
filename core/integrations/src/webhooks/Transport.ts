@@ -38,7 +38,7 @@ for (
  * @since 0.0.1
  */
 export const destination = Effect.fnUntraced(function*(input: string) {
-  const configured = yield* Config.String("ENVOYOS_WEBHOOK_DESTINATIONS").pipe(Config.withDefault(""))
+  const configured = yield* Config.String("WEBHOOK_DESTINATIONS").pipe(Config.withDefault(""))
   const url = URL.parse(input)
 
   if (

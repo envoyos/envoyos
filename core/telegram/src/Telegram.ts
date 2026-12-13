@@ -52,7 +52,7 @@ const messageDelivery = Layer.effect(
   })
 )
 
-const environment = Config.Literals(["development", "production"], "ENVOYOS_ENVIRONMENT").pipe(
+const environment = Config.Literals(["development", "production"], "ENVIRONMENT").pipe(
   Config.withDefault("production")
 )
 const path = "/integrations/telegram/updates"
@@ -65,7 +65,7 @@ export const telegramWebhook = <D extends ChatInteraction.Definition>(
   Layer.unwrap(Effect.gen(function*() {
     const config = yield* TelegramConfig
     if (!config.token || (yield* environment) !== "production") return Layer.empty
-    const secretToken = yield* Config.Redacted("ENVOYOS_TELEGRAM_WEBHOOK_SECRET")
+    const secretToken = yield* Config.Redacted("TELEGRAM_WEBHOOK_SECRET")
     const register = Layer.effectDiscard(Effect.gen(function*() {
       yield* TelegramChat.setWebhook({ url: origin + path, secretToken })
       yield* TelegramChat.setCommands(commands)
@@ -82,7 +82,7 @@ export const telegramPolling = <D extends ChatInteraction.Definition>(commands: 
     const config = yield* TelegramConfig
     if (config.token === undefined || (yield* environment) !== "development") return Layer.empty
     return Singleton.make(
-      "envoyos.telegram.updates",
+      "workspace.telegram.updates",
       Effect.gen(function*() {
         // A bot with a production webhook rejects polling. Leave its command menu alone.
         yield* Layer.build(TelegramChat.layerPolling().pipe(Layer.provide(messageDelivery)))

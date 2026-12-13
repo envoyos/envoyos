@@ -39,7 +39,7 @@ const print = <A, E, R>(work: Effect.Effect<A, E, R>) =>
 const offline = <A, E, R>(work: Effect.Effect<A, E, R>) =>
   print(
     Effect.gen(function*() {
-      const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
+      const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
       const history = yield* runMigrations("status", fixtures)
 
       if (history.pending.length) return yield* new RecoveryError({ reason: "Release" })
@@ -128,7 +128,7 @@ const recovery = Command.make("recovery").pipe(Command.withSubcommands([
   Command.make("doctor", {}, () => archived(Effect.gen(function*() {
     const names = yield* Repository.list
     const fs = yield* FileSystem.FileSystem
-    const key = yield* Config.String("ENVOYOS_RECOVERY_PUBLIC_FILE")
+    const key = yield* Config.String("RECOVERY_PUBLIC_FILE")
 
     yield* fs.access(key)
     yield* Effect.forEach(names, Repository.read, { discard: true })
@@ -165,7 +165,7 @@ const recovery = Command.make("recovery").pipe(Command.withSubcommands([
   )
 ]))
 
-Command.make("envoyos").pipe(
+Command.make("workspace").pipe(
   Command.withSubcommands([backup, recovery]),
   Command.run({ version: "0.0.1" }),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),

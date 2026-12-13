@@ -55,29 +55,31 @@ const verification = (origin: string, challenge: string) => ({
  * @category constructors
  * @since 0.0.1
  */
-export const optionsFor = Effect.fnUntraced(function*(call: Call, subject: string | null, guest: boolean) {
-  const rpID = new URL(call.origin).hostname
-  if (!subject) {
-    return yield* Effect.tryPromise(() => generateAuthenticationOptions({ rpID, userVerification: "required" })).pipe(
-      Effect.catch(() => denied)
-    )
+export const optionsFor = Effect.fnUntraced(
+  function*(call: Call, subject: string | null, guest: boolean, name: string) {
+    const rpID = new URL(call.origin).hostname
+    if (!subject) {
+      return yield* Effect.tryPromise(() => generateAuthenticationOptions({ rpID, userVerification: "required" })).pipe(
+        Effect.catch(() => denied)
+      )
+    }
+
+    const excludeCredentials = yield* call.tx.select({ id: credentials.id }).from(credentials)
+      .where(eq(credentials.subject, subject))
+
+    return yield* Effect.tryPromise(() =>
+      generateRegistrationOptions({
+        rpID,
+        rpName: rpID,
+        userName: guest ? "Guest " + subject.slice(0, 8) : name,
+        userID: new TextEncoder().encode(subject),
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        attestationType: "none",
+        excludeCredentials
+      })
+    ).pipe(Effect.catch(() => denied))
   }
-
-  const excludeCredentials = yield* call.tx.select({ id: credentials.id }).from(credentials)
-    .where(eq(credentials.subject, subject))
-
-  return yield* Effect.tryPromise(() =>
-    generateRegistrationOptions({
-      rpID,
-      rpName: "envoyos",
-      userName: guest ? "Guest " + subject.slice(0, 8) : "Owner",
-      userID: new TextEncoder().encode(subject),
-      authenticatorSelection: { residentKey: "required", userVerification: "required" },
-      attestationType: "none",
-      excludeCredentials
-    })
-  ).pipe(Effect.catch(() => denied))
-})
+)
 
 /**
  * Verifies a registration response against the issued challenge and expected origin.

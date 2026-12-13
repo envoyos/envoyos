@@ -55,7 +55,7 @@ const authorized =
  */
 export const agentRoutes = (apps: ReadonlyArray<string>) => {
   const owner = authorized(apps, "system")
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(agents), "agents", (handlers) => handlers.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(agents), "agents", (handlers) => handlers.handleAll({
     list: () => owner((actor) => Runs.list(actor)),
     configure: ({ payload }) => owner((actor) => Definitions.save(actor, payload)),
     revoke: ({ params, payload }) => owner((actor) => Definitions.revoke(actor, params.id, payload.revision)),
@@ -79,7 +79,7 @@ export const applicationAgents = (apps: ReadonlyArray<string>, app: string) => {
   const owner = authorized(apps, app)
   const id = "agents:" + app
   const group = forApplication(id).prefix(`/${app}`)
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (handlers) => handlers.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (handlers) => handlers.handleAll({
     list: () => owner((actor) => Runs.list(actor, app)),
     run: ({ params, payload }) => owner((actor) => Runs.submit(actor, app, params.id, payload)),
     history: () => owner((actor) => Runs.history(actor, app)),

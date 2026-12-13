@@ -61,7 +61,7 @@ const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row:
   })
 })
 
-const attempt = Workflow.make("envoyos.agent.step.v1", {
+const attempt = Workflow.make("workspace.agent.step.v1", {
   payload: { run: Schema.String.check(Schema.isUUID()), generation: Schema.Int.check(Schema.isGreaterThan(0)) },
   error: Schema.Literal("AgentStepFailed"),
   idempotencyKey: ({ run, generation }) => run + ":" + generation
@@ -145,7 +145,7 @@ export const tick = Effect.fn("Agents.tick")(function*(apps: ReadonlyArray<strin
  */
 export const agents = (role: "all" | "scheduler" | "worker", apps: ReadonlyArray<string>) => {
   const scheduler = Singleton.make(
-    "envoyos.agents",
+    "workspace.agents",
     tick(apps, true).pipe(
       Effect.catchCause(() => Effect.logError("Agent scheduler pass failed")),
       Effect.andThen(Effect.sleep("1 second")),

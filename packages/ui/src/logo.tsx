@@ -1,5 +1,5 @@
 /**
- * The envoyos mascot and wordmark.
+ * The workspace mascot and wordmark.
  * @stability unstable
  * @since 0.0.1
  */
@@ -214,7 +214,7 @@ export function Lockup({
           wordmarkClassName
         )}
       >
-        envoyos
+        workspace
       </span>
     </span>
   )

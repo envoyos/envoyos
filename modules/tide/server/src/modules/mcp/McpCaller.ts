@@ -10,7 +10,7 @@ import { Cycles } from "../cycles/Cycles.ts"
 import { Users } from "../users/Users.ts"
 
 /**
- * A product identity derived from the authenticated envoyos client.
+ * A product identity derived from the authenticated workspace client.
  *
  * @stability unstable
  * @category services

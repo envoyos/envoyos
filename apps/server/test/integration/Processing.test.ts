@@ -25,9 +25,9 @@ it.effect("requires positive scanner clearance and never follows a redirect with
   }).pipe(Effect.provide([
     NodeServices.layer,
     ConfigProvider.layer(ConfigProvider.fromUnknown({
-      ENVOYOS_SCAN_PROVIDER: "managed",
-      ENVOYOS_PROCESSING_URL: "https://worker.example",
-      ENVOYOS_PROCESSING_TOKEN: randomUUID()
+      SCAN_PROVIDER: "managed",
+      PROCESSING_URL: "https://worker.example",
+      PROCESSING_TOKEN: randomUUID()
     }))
   ])))
 
@@ -53,7 +53,7 @@ it.effect("keeps signed object URLs off public CDN hosts", () =>
   }).pipe(
     Effect.provide(
       ConfigProvider.layer(
-        ConfigProvider.fromUnknown({ ENVOYOS_CDN_PROVIDER: "cloudflare", ENVOYOS_CDN_ORIGIN: "https://cdn.example" })
+        ConfigProvider.fromUnknown({ CDN_PROVIDER: "cloudflare", CDN_ORIGIN: "https://cdn.example" })
       )
     )
   ))

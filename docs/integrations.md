@@ -1,6 +1,6 @@
 # Connected accounts
 
-Use a [workspace connection](intelligence.md#delegate-tools) to grant an app, agent or MCP client access to selected EnvoyOS operations.
+Use a [workspace connection](intelligence.md#delegate-tools) to grant an app, agent or MCP client access to selected Personal OS operations.
 
 A **connection** holds one encrypted credential and the identity verified by its provider. A **binding** gives an app a named slot for one account, target and environment. Each **grant** permits one operation on that binding. Labels can repeat. Save the binding ID and revision with queued work.
 
@@ -8,9 +8,9 @@ This follows [Executor's account model](https://executor.sh/docs/concepts/provid
 
 ## Configure a host
 
-Use the [vault](identity.md) on every API and scheduler process. [Dokploy](operations/dokploy.md) reads the project environment and writes the vault key ring to a private memory filesystem. Development Compose reads `.env.dev.local`. Keep these files private. Set `ENVOYOS_ENVIRONMENT` consistently on every process and in the operator shell. It defaults to `production`. Local Compose uses `development`.
+Use the [vault](identity.md) on every API and scheduler process. [Dokploy](operations/dokploy.md) reads the project environment and writes the vault key ring to a private memory filesystem. Development Compose reads `.env.dev.local`. Keep these files private. Set `ENVIRONMENT` consistently on every process and in the operator shell. It defaults to `production`. Local Compose uses `development`.
 
-Open `/docs` on the central API host. Use a system owner session, a recent passkey verification for changes, and the session's `x-envoyos-csrf` proof on POST requests. Use `connectionClient` from `@envoyos/client/Client` with the API origin for typed access.
+Open `/docs` on the central API host. Use a system owner session, a recent passkey verification for changes, and the session's `x-csrf` proof on POST requests. Use `connectionClient` from `@envoyos/client/Client` with the API origin for typed access.
 
 1. Search `GET /system/integrations/operations?q=calendar`. Inspect `GET /system/integrations/operations/google.calendar.events.list` for input and output schemas.
 2. Connect the account. Use the provider instructions below. Verify the returned identity in `GET /system/connections`.
@@ -31,14 +31,14 @@ Open `/docs` on the central API host. Use a system owner session, a recent passk
 
 ### Provider setup
 
-- [Google and PostHog](providers.md). Set `ENVOYOS_GOOGLE_CLIENT_ID` and `ENVOYOS_GOOGLE_CLIENT_SECRET`. Register the exact API URL ending in `/integrations/google/callback`. POST `label` and `operations` to `/system/connections/google` and navigate to the returned URL in the same browser. The callback expires in five minutes. For PostHog, POST `label`, `key` and `origin` to `/system/connections/posthog`. Set `ENVOYOS_POSTHOG_ORIGINS` only for additional trusted HTTPS origins, separated by commas.
+- [Google and PostHog](providers.md). Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the exact API URL ending in `/integrations/google/callback`. POST `label` and `operations` to `/system/connections/google` and navigate to the returned URL in the same browser. The callback expires in five minutes. For PostHog, POST `label`, `key` and `origin` to `/system/connections/posthog`. Set `POSTHOG_ORIGINS` only for additional trusted HTTPS origins, separated by commas.
 - [GitHub, Cloudflare and Vercel](developer-providers.md) and [Resend and Anthropic](communication-providers.md). POST `provider`, `label` and `key` to `/system/connections/token`. The server chooses the provider host. Use dedicated, restricted tokens where supported.
 
 Use `reconnect` with the connection ID for the same remote identity. Reconnection invalidates prior bindings. A different identity needs a separate connection. Ordinary Google token refresh preserves bindings. Check health with `POST /system/connections/:id/test`. Disconnect at `POST /system/connections/:id/disconnect`. Local access stops first. Check the remote revocation status and revoke API keys at their issuer.
 
 ## Call an operation
 
-Use `integrationClient` with the app's absolute API prefix and CSRF proof. A static app can use `https://api.envoyos.xyz/<app>`. A proxied app can use its own origin plus `/api`.
+Use `integrationClient` with the app's absolute API prefix and CSRF proof. A static app can use `https://api.example.com/<app>`. A proxied app can use its own origin plus `/api`.
 
 Read `GET /<app>/integrations` and select a binding by slot. POST the following fields to `/<app>/integrations/execute`. Use a new key per logical action and per page. Reuse it only for an identical retry. Use `POST /system/integrations/:app/execute` to test as the owner under the same grants.
 

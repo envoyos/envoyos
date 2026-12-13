@@ -1,5 +1,5 @@
 /**
- * A browser uses the envoyos Tide session. Extensions use scoped platform device grants.
+ * A browser uses the workspace Tide session. Extensions use scoped platform device grants.
  * A request carrying both credentials is refused.
  *
  * @since 0.0.1
@@ -18,7 +18,7 @@ import type { DeviceId, UserId } from "./Ids.ts"
  * @category security
  * @since 0.0.1
  */
-export const sessionCookie = HttpApiSecurity.apiKey({ key: "__Host-envoyos-tide", in: "cookie" })
+export const sessionCookie = HttpApiSecurity.apiKey({ key: "__Host-tide", in: "cookie" })
 
 /**
  * A device token, sent as `Authorization: Bearer <token>`. The server keeps only its hash.
@@ -68,7 +68,7 @@ export const SESSION_SCOPES: ReadonlyArray<Scope> = ["read", "write", "admin", "
 export const EXTENSION_SCOPES: ReadonlyArray<Scope> = ["ingest", "read", "ask"]
 
 /**
- * How a caller is signed in: a browser's envoyos session, or a device token.
+ * How a caller is signed in: a browser's workspace session, or a device token.
  *
  * @stability unstable
  * @category models

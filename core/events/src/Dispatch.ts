@@ -11,12 +11,12 @@ import { Clock, Effect, Metric, Random } from "effect"
 import { type Envelope, supports } from "./Events.ts"
 import { attempts, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
 
-const recent = Metric.gauge("envoyos_events_published_last_minute")
-const backlog = Metric.gauge("envoyos_events_backlog")
-const oldest = Metric.gauge("envoyos_events_oldest_ms")
-const failed = Metric.counter("envoyos_events_failures")
-const duration = Metric.gauge("envoyos_events_last_delivery_ms")
-const delivered = Metric.counter("envoyos_events_delivered")
+const recent = Metric.gauge("platform_events_published_last_minute")
+const backlog = Metric.gauge("platform_events_backlog")
+const oldest = Metric.gauge("platform_events_oldest_ms")
+const failed = Metric.counter("platform_events_failures")
+const duration = Metric.gauge("platform_events_last_delivery_ms")
+const delivered = Metric.counter("platform_events_delivered")
 const key = (event: string, subscriber: string) =>
   and(eq(deliveries.event, event), eq(deliveries.subscriber, subscriber))
 

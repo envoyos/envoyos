@@ -1,6 +1,6 @@
-# Prepare a private EnvoyOS host
+# Prepare a private Personal OS host
 
-Use a dedicated Linux machine with systemd, a local Docker daemon and SSD storage. Rehearse this on a disposable host first. The host service starts PostgreSQL 19, prepares `envoyos` and `envoyos_engine` and verifies their logins. Use a dedicated cluster. Provisioning restricts public access to the default databases and schemas. Keep production records off this host until the backup and recovery rehearsal passes.
+Use a dedicated Linux machine with systemd, a local Docker daemon and SSD storage. Rehearse this on a disposable host first. The host service starts PostgreSQL 19, prepares `workspace` and `engine` and verifies their logins. Use a dedicated cluster. Provisioning restricts public access to the default databases and schemas. Keep production records off this host until the backup and recovery rehearsal passes.
 
 ## Establish access
 
@@ -23,24 +23,24 @@ df -h /var/lib/docker
 
 On an offline recovery device, create an age key with `age-keygen -o recovery.age`. Back up the key separately. Transfer only the public recipient to the VPS.
 
-In a root Bash session, set `ENVOYOS_RECOVERY_RECIPIENT` to that public recipient. The host and recovery device can each decrypt the resulting files. On an existing installation, keep the original host key and credentials. The loop adds missing secrets only.
+In a root Bash session, set `RECOVERY_RECIPIENT` to that public recipient. The host and recovery device can each decrypt the resulting files. On an existing installation, keep the original host key and credentials. The loop adds missing secrets only.
 
 ```bash
 set -euo pipefail
 umask 077
-install -d -m 700 /etc/envoyos
-cd /etc/envoyos
+install -d -m 700 /etc/personal-os
+cd /etc/personal-os
 if [ ! -e host.age ]; then age-keygen -o host.age; fi
 host_recipient=$(age-keygen -y host.age)
 for secret in postgres runtime migrator engine; do
   if [ -e "$secret.sops.json" ]; then continue; fi
-  openssl rand -hex 32 | sops encrypt --age "$host_recipient,${ENVOYOS_RECOVERY_RECIPIENT:?}" \
+  openssl rand -hex 32 | sops encrypt --age "$host_recipient,${RECOVERY_RECIPIENT:?}" \
     --input-type binary --output-type json /dev/stdin > "$secret.sops.json.new"
   mv "$secret.sops.json.new" "$secret.sops.json"
 done
 if [ ! -e vault.sops.json ]; then
   printf '{"current":"k1","keys":{"k1":"%s"}}' "$(openssl rand -hex 32)" |
-    sops encrypt --age "$host_recipient,${ENVOYOS_RECOVERY_RECIPIENT:?}" \
+    sops encrypt --age "$host_recipient,${RECOVERY_RECIPIENT:?}" \
       --input-type binary --output-type json /dev/stdin > vault.sops.json.new
   mv vault.sops.json.new vault.sops.json
 fi
@@ -54,7 +54,7 @@ for secret in postgres runtime migrator engine vault; do
 done
 ```
 
-The unit decrypts the secrets into `/run/envoyos`. Keep this directory at mode `0700`. Individual files allow reads from non-root containers through Compose secret mounts. Remove the old `user-namespaces.conf` drop-in if it only changed ownership of the PostgreSQL secret. The separate ownership change is no longer needed.
+The unit decrypts the secrets into `/run/personal-os`. Keep this directory at mode `0700`. Individual files allow reads from non-root containers through Compose secret mounts. Remove the old `user-namespaces.conf` drop-in if it only changed ownership of the PostgreSQL secret. The separate ownership change is no longer needed.
 
 PostgreSQL uses the bootstrap password only for an empty volume. The provisioner initializes new logins and checks existing passwords on each run. If a login fails, restore the matching encrypted secret before retrying. Changing a file alone does not rotate a database password.
 
@@ -64,21 +64,21 @@ Run from the checkout root. Use a reviewed revision and a clean root environment
 
 ```sh
 sudo infrastructure/host/provision.sh
-sudo systemctl status envoyos.service
-sudo docker compose -f /etc/envoyos/compose.yaml ps
-sudo docker compose -f /etc/envoyos/compose.yaml exec -T postgres psql -U postgres -d envoyos -c 'SELECT version()'
+sudo systemctl status personal-os.service
+sudo docker compose -f /etc/personal-os/compose.yaml ps
+sudo docker compose -f /etc/personal-os/compose.yaml exec -T postgres psql -U postgres -d workspace -c 'SELECT version()'
 ```
 
-Expect one healthy database with no published ports. The one-shot provisioner joins the private database network, installs `vector` and `pg_trgm` in `envoyos` and verifies logins as `envoyos_migrator`, `envoyos_runtime` and `envoyos_engine`. Check `journalctl -u envoyos.service` for all three results before [running migrations](../database.md). Confirm the database volume mounts at `/var/lib/postgresql`. Inspect the pinned upstream image with `docker image history --no-trunc` before accepting it. This phase requires no custom database build.
+Expect one healthy database with no published ports. The one-shot provisioner joins the private database network, installs `vector` and `pg_trgm` in `workspace` and verifies logins as `migrator`, `runtime` and `engine`. Check `journalctl -u personal-os.service` for all three results before [running migrations](../database.md). Confirm the database volume mounts at `/var/lib/postgresql`. Inspect the pinned upstream image with `docker image history --no-trunc` before accepting it. This phase requires no custom database build.
 
-Run provisioning again. Confirm the same volume and records. On a disposable installation, write a sentinel row, reboot the machine, reconnect through private administration and read the same row. Test independent console access and verify that the service restarted. Inspect `journalctl -u envoyos.service` if startup failed.
+Run provisioning again. Confirm the same volume and records. On a disposable installation, write a sentinel row, reboot the machine, reconnect through private administration and read the same row. Test independent console access and verify that the service restarted. Inspect `journalctl -u personal-os.service` if startup failed.
 
 Use `docker stats --no-stream` during a representative workload. The initial database limits are 1.5 CPUs, 2 GiB memory and 256 processes. Retain bounded local logs. Revisit these limits with actual ingestion, telemetry, backup and restore loads before production.
 
 ## Update or recover
 
 1. Record the running revision, image digest and verified recovery point. Review the new Compose diff and check PostgreSQL major-version compatibility.
-2. Update the pinned image tag and digest together in the reviewed release. Run provisioning and repeat the health and read checks. If the systemd unit changed, use a maintenance window to restart `envoyos.service`.
+2. Update the pinned image tag and digest together in the reviewed release. Run provisioning and repeat the health and read checks. If the systemd unit changed, use a maintenance window to restart `personal-os.service`.
 3. If the candidate fails, use the independent console to inspect service logs. For a compatible volume, run provisioning from the previous revision to restore its image digest. Preserve the named volume. Never downgrade a database across major versions in place.
 4. If the host key is lost, use the offline key to re-encrypt the configuration for a replacement host before starting the service. Restore the last verified backup into an isolated environment if the volume is incompatible.
 
@@ -87,8 +87,8 @@ Use `docker stats --no-stream` during a representative workload. The initial dat
 Run from a clean checkout. The verification image builds the CLI without Git metadata or local research. It does not start a server.
 
 ```sh
-git archive HEAD | docker build -t envoyos-verify:0.0.1 -f infrastructure/host/Verify.Dockerfile -
-docker run --rm envoyos-verify:0.0.1
+git archive HEAD | docker build -t workspace-verify:0.0.1 -f infrastructure/host/Verify.Dockerfile -
+docker run --rm workspace-verify:0.0.1
 ```
 
-Expect `envoyos v0.0.1`. Update the pinned Node image digest with the workspace runtime.
+Expect `workspace v0.0.1`. Update the pinned Node image digest with the workspace runtime.

@@ -210,7 +210,7 @@ const events = Command.make("events").pipe(Command.withSubcommands([
     "prune",
     { days: Flag.Int("days").pipe(Flag.optional), apply: Flag.Boolean("apply").pipe(Flag.withDefault(false)) },
     ({ days, apply }) => asOwner(() => Effect.gen(function*() {
-      const retention = yield* Config.Int("ENVOYOS_EVENT_RETENTION_DAYS").pipe(Config.withDefault(30))
+      const retention = yield* Config.Int("EVENT_RETENTION_DAYS").pipe(Config.withDefault(30))
 
       return yield* Replay.prune(Option.getOrElse(days, () => retention), apply)
     }))

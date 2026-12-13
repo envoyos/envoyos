@@ -1,6 +1,6 @@
 # Schedule a job
 
-Use the API host with an owner session for `system`. Include the trusted origin and `X-EnvoyOS-CSRF` header on POST requests. The scheduler runs in the `all` and `scheduler` roles. At first startup it installs a daily `system` job for `search.repair` at 03:00 UTC. You can edit, pause or delete that schedule. Restarts preserve those changes.
+Use the API host with an owner session for `system`. Include the trusted origin and `X-CSRF` header on POST requests. The scheduler runs in the `all` and `scheduler` roles. At first startup it installs a daily `system` job for `search.repair` at 03:00 UTC. You can edit, pause or delete that schedule. Restarts preserve those changes.
 
 ## Preview and create
 

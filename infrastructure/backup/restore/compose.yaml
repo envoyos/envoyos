@@ -1,12 +1,12 @@
 services:
   restore:
-    image: &image ${ENVOYOS_POSTGRES_BACKUP_IMAGE:?provide the verified pgBackRest image digest}
-    entrypoint: ["envoyos-restore"]
+    image: &image ${POSTGRES_BACKUP_IMAGE:?provide the verified pgBackRest image digest}
+    entrypoint: ["workspace-restore"]
     networks: [restore_egress]
     environment:
-      ENVOYOS_BACKUP_ID: ${ENVOYOS_BACKUP_ID:?select a verified backup}
-      ENVOYOS_RECOVERY_TIME: ${ENVOYOS_RECOVERY_TIME:?select a UTC timestamp}
-      ENVOYOS_RECOVERY_TIMELINE: ${ENVOYOS_RECOVERY_TIMELINE:?select the source timeline}
+      BACKUP_ID: ${BACKUP_ID:?select a verified backup}
+      RECOVERY_TIME: ${RECOVERY_TIME:?select a UTC timestamp}
+      RECOVERY_TIMELINE: ${RECOVERY_TIMELINE:?select the source timeline}
     volumes: [recovered:/var/lib/postgresql]
     secrets:
       - source: pgbackrest_reader
@@ -21,14 +21,14 @@ services:
       restore:
         condition: service_completed_successfully
     entrypoint: ["postgres"]
-    command: ["-c", "listen_addresses=", "-c", "archive_mode=off", "-c", "envoyos.isolated_restore=on"]
+    command: ["-c", "listen_addresses=", "-c", "archive_mode=off", "-c", "workspace.isolated_restore=on"]
     network_mode: none
     volumes: [recovered:/var/lib/postgresql, socket:/var/run/postgresql]
     mem_limit: 1g
     cpus: 1
     stop_grace_period: 60s
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "envoyos"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "workspace"]
       interval: 3s
       timeout: 2s
       retries: 10
@@ -42,4 +42,4 @@ networks:
 
 secrets:
   pgbackrest_reader:
-    file: ${ENVOYOS_PGBACKREST_READER_FILE:-/run/envoyos/pgbackrest-reader.conf}
+    file: ${PGBACKREST_READER_FILE:-/run/personal-os/pgbackrest-reader.conf}

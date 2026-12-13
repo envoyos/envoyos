@@ -25,7 +25,7 @@ export interface OverlaySettings {
 
 /** The extension's settings. */
 export interface Settings {
-  /** The envoyos API origin used for pairing and capture. */
+  /** The workspace API origin used for pairing and capture. */
   readonly serverUrl: string
   /** The device token pairing gave (`ingest`, `read` and `ask`); none until paired. */
   readonly token: string | null
@@ -43,7 +43,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  serverUrl: "https://api.envoyos.xyz",
+  serverUrl: "",
   token: null,
   paused: false,
   captureInterface: true,

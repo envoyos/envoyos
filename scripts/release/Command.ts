@@ -20,10 +20,10 @@ const prepare = Command.make(
     ...target,
     image: Flag.String("image").pipe(Flag.withDescription("Backend image digest including sha256:")),
     domain: Flag.String("domain").pipe(
-      Flag.withFallbackConfig(Config.String("ENVOYOS_DOMAIN").pipe(Config.withDefault("envoyos.localhost")))
+      Flag.withFallbackConfig(Config.String("DOMAIN").pipe(Config.withDefault("os.localhost")))
     ),
     disabled: Flag.String("disabled").pipe(
-      Flag.withFallbackConfig(Config.String("ENVOYOS_DISABLED").pipe(Config.withDefault("")))
+      Flag.withFallbackConfig(Config.String("DISABLED").pipe(Config.withDefault("")))
     )
   },
   ({ root, revision, image, domain, disabled }) =>

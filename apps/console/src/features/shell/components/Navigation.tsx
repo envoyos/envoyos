@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useOwner } from "@envoyos/react/Owner"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
   ArrowLeftIcon,
@@ -42,6 +43,7 @@ export function Navigation(
     preview: boolean
   }
 ) {
+  const owner = useOwner(preview)
   const settings = settingsPages.has(page)
   const sidebar = useSidebar(preview)
   const previous = useRef<Page>("overview")
@@ -128,8 +130,11 @@ export function Navigation(
                   </a>
                 ) :
                 (
-                  <a href={href("overview")} onClick={close}>
-                    <BrandMark size={21} />envoyos
+                  <a href={href("overview")} className="min-w-0" onClick={close}>
+                    {owner?.image
+                      ? <img alt="" src={owner.image} className="size-[21px] shrink-0 rounded-md" />
+                      : <BrandMark size={21} />}
+                    <span className="truncate">{owner?.name ?? "Workspace"}</span>
                   </a>
                 )}
               <IconButton

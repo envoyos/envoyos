@@ -32,7 +32,7 @@ export const scan = Effect.fn("Processing.scan")(
   function*(bytes: Uint8Array) {
     yield* check(bytes)
 
-    const provider = yield* Config.Literals(["clamav", "managed"], "ENVOYOS_SCAN_PROVIDER").pipe(
+    const provider = yield* Config.Literals(["clamav", "managed"], "SCAN_PROVIDER").pipe(
       Config.withDefault("clamav")
     )
 
@@ -54,7 +54,7 @@ export const scan = Effect.fn("Processing.scan")(
 
 const render = Effect.fnUntraced(function*(operation: "thumbnail" | "pdf", bytes: Uint8Array) {
   if (operation === "pdf") {
-    const provider = yield* Config.Literals(["local", "external"], "ENVOYOS_PDF_PROVIDER").pipe(
+    const provider = yield* Config.Literals(["local", "external"], "PDF_PROVIDER").pipe(
       Config.withDefault("local")
     )
 
@@ -63,7 +63,7 @@ const render = Effect.fnUntraced(function*(operation: "thumbnail" | "pdf", bytes
     return yield* local("pdftoppm", ["-singlefile", "-scale-to", "1600", "-png", "-"], bytes)
   }
 
-  const provider = yield* Config.Literals(["sharp", "ffmpeg", "remote", "cloudflare"], "ENVOYOS_MEDIA_PROVIDER").pipe(
+  const provider = yield* Config.Literals(["sharp", "ffmpeg", "remote", "cloudflare"], "MEDIA_PROVIDER").pipe(
     Config.withDefault("sharp")
   )
 
@@ -129,7 +129,7 @@ const annotation = Schema.fromJsonString(Schema.Struct({
  */
 export const recognize = Effect.fn("Processing.recognize")(
   function*(bytes: Uint8Array, access?: { actor: Principal; app: string; profile: string; key: string }) {
-    const provider = yield* Config.Literals(["tesseract", "google", "intelligence"], "ENVOYOS_OCR_PROVIDER").pipe(
+    const provider = yield* Config.Literals(["tesseract", "google", "intelligence"], "OCR_PROVIDER").pipe(
       Config.withDefault("tesseract")
     )
 
@@ -157,7 +157,7 @@ export const recognize = Effect.fn("Processing.recognize")(
       return result.text
     }
 
-    const token = yield* Config.Redacted("ENVOYOS_GOOGLE_VISION_KEY")
+    const token = yield* Config.Redacted("GOOGLE_VISION_KEY")
     const response = yield* request(
       HttpClientRequest.post("https://vision.googleapis.com/v1/images:annotate").pipe(
         HttpClientRequest.setHeader("X-Goog-Api-Key", Redacted.value(token)),

@@ -21,7 +21,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
  * @category constants
  * @since 0.0.1
  */
-export const deviceCookie = "__Host-envoyos-preferences"
+export const deviceCookie = "__Host-preferences"
 
 type Request = HttpServerRequest.HttpServerRequest
 
@@ -53,8 +53,8 @@ export const context = Effect.fnUntraced(function*(tx: Transaction, request: Req
   const { traceId, spanId } = yield* Effect.orDie(Effect.currentSpan)
 
   if (request.method !== "GET") {
-    yield* tx.execute(sql`select set_config('envoyos.trace',${traceId},true),
-      set_config('envoyos.originating_span',${traceId + ":" + spanId},true)`)
+    yield* tx.execute(sql`select set_config('workspace.trace',${traceId},true),
+      set_config('workspace.originating_span',${traceId + ":" + spanId},true)`)
   }
 
   return { tx, now, traceId, actor: undefined, apps, origin: "https://" + request.headers.host } satisfies Call
@@ -75,7 +75,7 @@ export const appSession = Effect.fnUntraced(function*(call: Call, request: Reque
   const actor = session.actor
   if (actor.kind === "guest" && app !== "share" && !(yield* demoAllowed(call, actor.id, app))) return yield* denied
   const csrf = proof(token, app)
-  if (request.method === "POST" && (!request.headers.origin || request.headers["x-envoyos-csrf"] !== csrf)) {
+  if (request.method === "POST" && (!request.headers.origin || request.headers["x-csrf"] !== csrf)) {
     return yield* denied
   }
   return { actor, csrf }
@@ -119,7 +119,7 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
   const host = request.headers.host
   const base = "https://" + host
   const domain = config.domain + config.suffix
-  const auth = "https://auth." + domain
+  const home = "https://" + domain
   const url = new URL(request.url, base)
   if (url.origin !== base) return yield* denied
   const query = url.searchParams
@@ -128,10 +128,10 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const call = yield* context(tx, request, apps)
-    if (url.pathname === "/authorize" && base === auth) {
+    if (url.pathname === "/auth/authorize" && base === home) {
       if (!/^[a-zA-Z0-9_-]{43}$/.test(state)) return yield* denied
       const session = yield* resolve(call, request.cookies[familyCookie])
-      if (!session) return HttpServerResponse.redirect(auth + "/?continue=" + state)
+      if (!session) return HttpServerResponse.redirect(home + "/auth?continue=" + state)
       return HttpServerResponse.redirect(yield* issueCode(call, state, session.id))
     }
     const share = host === "share." + domain
@@ -153,7 +153,7 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
         return yield* denied
       }
       const flow = yield* beginFlow(call, app, callback)
-      return HttpServerResponse.redirect(auth + "/authorize?state=" + flow.state).pipe(
+      return HttpServerResponse.redirect(home + "/auth/authorize?state=" + flow.state).pipe(
         cookie(key, destination ? destination + "." + flow.nonce : flow.nonce, "5 minutes")
       )
     }

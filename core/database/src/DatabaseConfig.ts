@@ -15,13 +15,13 @@ const timeout = (name: string, seconds: number) =>
   Config.schema(boundedDuration, name).pipe(Config.withDefault(Duration.seconds(seconds)))
 
 const connection = Effect.gen(function*() {
-  const file = yield* Config.option(Config.String("ENVOYOS_RUNTIME_PASSWORD_FILE"))
-  if (Option.isNone(file)) return { url: yield* Config.Redacted("ENVOYOS_DATABASE_URL") }
+  const file = yield* Config.option(Config.String("RUNTIME_PASSWORD_FILE"))
+  if (Option.isNone(file)) return { url: yield* Config.Redacted("DATABASE_URL") }
 
   const fs = yield* FileSystem.FileSystem
   const password = Redacted.make((yield* fs.readFileString(file.value)).trimEnd())
 
-  return { host: "postgres", port: 5432, database: "envoyos", username: "envoyos_runtime", password }
+  return { host: "postgres", port: 5432, database: "workspace", username: "runtime", password }
 })
 
 /**
@@ -35,12 +35,12 @@ export const databaseConfig = Effect.gen(function*() {
   const credentials = yield* connection
   const maxConnections = yield* Config.schema(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 })),
-    "ENVOYOS_DATABASE_POOL_MAX"
+    "DATABASE_POOL_MAX"
   ).pipe(Config.withDefault(10))
 
-  const acquireTimeout = yield* timeout("ENVOYOS_DATABASE_ACQUIRE_TIMEOUT", 5)
-  const statementTimeout = yield* timeout("ENVOYOS_DATABASE_STATEMENT_TIMEOUT", 15)
-  const idleTimeout = yield* timeout("ENVOYOS_DATABASE_IDLE_TIMEOUT", 60)
+  const acquireTimeout = yield* timeout("DATABASE_ACQUIRE_TIMEOUT", 5)
+  const statementTimeout = yield* timeout("DATABASE_STATEMENT_TIMEOUT", 15)
+  const idleTimeout = yield* timeout("DATABASE_IDLE_TIMEOUT", 60)
 
   return {
     ...credentials,
@@ -48,7 +48,7 @@ export const databaseConfig = Effect.gen(function*() {
     acquireTimeout,
     idleTimeout,
     connectTimeout: acquireTimeout,
-    applicationName: "envoyos_runtime",
+    applicationName: "runtime",
     startupParameters: { statement_timeout: String(Duration.toMillis(statementTimeout)) }
   }
 })

@@ -1,0 +1,74 @@
+/**
+ * Publish only the fields the owner chooses during initial enrollment.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Database } from "@envoyos/database/Database"
+import { type Call, denied } from "@envoyos/identity/Contract"
+import { owner } from "@envoyos/identity/passkeys/Schema"
+import { eq, isNotNull, isNull } from "drizzle-orm"
+import { Effect, Layer, Schema } from "effect"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import sharp from "sharp"
+
+import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { publicAsset } from "../processing/Delivery.ts"
+
+const portrait = Schema.String.check(Schema.isMaxLength(48000), Schema.isPattern(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/))
+
+/**
+ * Decode only after the bootstrap passkey was verified, inside the enrollment transaction.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const savePortrait = Effect.fnUntraced(function*(call: Call, subject: string, image: unknown) {
+  const encoded = yield* Schema.decodeUnknownEffect(portrait)(image).pipe(Effect.catch(() => denied))
+
+  const png = yield* Effect.tryPromise(() =>
+    sharp(Buffer.from(encoded, "base64"), { limitInputPixels: 256 * 256, failOn: "warning" })
+      .resize(256, 256).png().toBuffer()
+  ).pipe(Effect.catch(() => denied))
+
+  yield* call.tx.update(owner).set({ avatar: png.toString("base64") }).where(eq(owner.id, subject))
+})
+
+/**
+ * Serve the installation's public name and square image without access to session or credential fields.
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export function publicProfile(config: ServerConfig) {
+  const root = config.domain + config.suffix
+  const read = Effect.gen(function*() {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const host = request.headers.host
+
+    if (host !== root && host !== "console." + root) return HttpServerResponse.empty({ status: 404 })
+
+    const db = yield* Database
+
+    if (request.url.split("?")[0] === "/public/owner.png") {
+      const [row] = yield* db.select({ avatar: owner.avatar }).from(owner).where(isNull(owner.bootstrap))
+
+      return row?.avatar
+        ? HttpServerResponse.uint8Array(Buffer.from(row.avatar, "base64"), { contentType: "image/png" })
+        : HttpServerResponse.redirect("/assets/icon-512.png")
+    }
+
+    const [row] = yield* db.select({
+      displayName: owner.displayName,
+      photo: isNotNull(owner.avatar)
+    }).from(owner).where(isNull(owner.bootstrap))
+
+    const image = row?.photo ? yield* publicAsset("https://" + root + "/public/owner.png") : null
+
+    return HttpServerResponse.jsonUnsafe({ name: row?.displayName ?? null, image })
+  }).pipe(Effect.orDie)
+
+  return Layer.mergeAll(
+    HttpRouter.add("GET", "/public/owner.png", read),
+    HttpRouter.add("GET", "/public/owner.json", read)
+  )
+}

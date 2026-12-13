@@ -33,7 +33,7 @@ const owner = Effect.gen(function*() {
  * @since 0.0.1
  */
 export const ownerRoutes = (config: ServerConfig) =>
-  HttpApiBuilder.group(HttpApi.make("envoyos").add(system), "system", (handlers) => handlers.handleAll({
+  HttpApiBuilder.group(HttpApi.make("workspace").add(system), "system", (handlers) => handlers.handleAll({
     status: () =>
       Effect.as(owner, {
         version: "0.0.1",

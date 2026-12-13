@@ -192,7 +192,7 @@ export function KitSidebar() {
       <SidebarHeader className="group/header relative h-14 flex-row items-center gap-1 py-0">
         <Link
           to="/"
-          aria-label="envoyos UI home"
+          aria-label="workspace UI home"
           className="flex h-9 min-w-0 items-center rounded-sm ps-[9px] pe-2 transition-opacity duration-150 focus-ring group-data-[collapsible=icon]/sidebar:group-focus-within/header:opacity-0 group-data-[collapsible=icon]/sidebar:group-hover/header:opacity-0"
         >
           <Logo wordmarkClassName="transition-opacity duration-150 group-data-[collapsible=icon]/sidebar:opacity-0" />

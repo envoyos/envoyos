@@ -1,5 +1,5 @@
 /**
- * The envoyos owner's Tide profile. Platform sign-in and passkeys are independent of this profile.
+ * The workspace owner's Tide profile. Platform sign-in and passkeys are independent of this profile.
  *
  * @since 0.0.1
  */

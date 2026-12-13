@@ -25,7 +25,7 @@ import type { Fault } from "./Envelope.ts"
 import { resolveFrame, serverFrame } from "./Location.ts"
 import { transport } from "./Transport.ts"
 
-const reports = Metric.counter("envoyos_error_reports_total", { incremental: true })
+const reports = Metric.counter("platform_error_reports_total", { incremental: true })
 
 const record = (status: "reported" | "rejected" | "dropped" | "unmapped") =>
   Metric.update(Metric.withAttributes(reports, { status }), 1)
@@ -33,7 +33,7 @@ const record = (status: "reported" | "rejected" | "dropped" | "unmapped") =>
 const make = Effect.fnUntraced(function*(revision: string) {
   const deliver = yield* transport(revision)
 
-  const maps = yield* Config.String("ENVOYOS_ERROR_MAPS").pipe(Config.withDefault("dist/telemetry-maps"))
+  const maps = yield* Config.String("ERROR_MAPS").pipe(Config.withDefault("dist/telemetry-maps"))
   const queue = yield* Queue.dropping<{ fault: Fault; now: number }, Cause.Done>(32)
 
   const worker = yield* Stream.fromQueue(queue).pipe(

@@ -35,7 +35,7 @@ const readSession = (id: string) => Effect.fnUntraced(function*() {
 export function productSession(id: string) {
   const group = sessionGroup(id).prefix(`/${id}`)
   const layer = HttpApiBuilder.group(
-    HttpApi.make("envoyos").add(group),
+    HttpApi.make("workspace").add(group),
     id,
     (handlers) => handlers.handle("session", readSession(id))
   )
@@ -53,7 +53,7 @@ export function productSession(id: string) {
 export const fixtureRoutes = (apps: ReadonlyArray<Application>, revision: string) => apps.map(({ id, name }) => {
   const group = exampleGroup(id).prefix(`/${id}`)
 
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (handlers) => handlers.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (handlers) => handlers.handleAll({
     session: readSession(id),
     readItem: () => fixtureRead(id),
     demo: () => fixtureRead(id),

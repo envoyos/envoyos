@@ -16,12 +16,12 @@ export async function tideJourney(page: Page) {
       response.request().method() === "GET"
     )
     await screen.goto(origin + "/home?from=journey")
-    await screen.getByRole("link", { name: "Sign in with envoyos" }).click()
+    await screen.getByRole("link", { name: "Sign in with your account" }).click()
     await expect(screen).toHaveURL(origin + "/home?from=journey")
     expect((await loaded).status()).toBe(200)
 
     const session = await screen.request.get(api + "/session", { headers: { origin } })
-    const headers = { origin, "x-envoyos-csrf": (await session.json()).csrf, "x-contract-version": "1" }
+    const headers = { origin, "x-csrf": (await session.json()).csrf, "x-contract-version": "1" }
 
     for (const handle of ["viewer_one", "viewer_two"]) {
       const created = await screen.request.post(api + "/accounts", { headers, data: { handle, colour: "#198ceb" } })

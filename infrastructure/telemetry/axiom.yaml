@@ -2,13 +2,13 @@ services:
   server:
     networks: [telemetry]
     environment:
-      ENVOYOS_TELEMETRY_PROVIDER: axiom
-      ENVOYOS_AXIOM_READ_TOKEN:
-      ENVOYOS_TELEMETRY_ENDPOINT: http://collector:4318
-      ENVOYOS_AXIOM_DOMAIN: ${ENVOYOS_AXIOM_DOMAIN:?provide the Axiom edge domain}
-      ENVOYOS_AXIOM_LOGS: ${ENVOYOS_AXIOM_LOGS:?provide the logs dataset}
-      ENVOYOS_AXIOM_TRACES: ${ENVOYOS_AXIOM_TRACES:?provide the traces dataset}
-      ENVOYOS_AXIOM_METRICS: ${ENVOYOS_AXIOM_METRICS:?provide the metrics dataset}
+      TELEMETRY_PROVIDER: axiom
+      AXIOM_READ_TOKEN:
+      TELEMETRY_ENDPOINT: http://collector:4318
+      AXIOM_DOMAIN: ${AXIOM_DOMAIN:?provide the Axiom edge domain}
+      AXIOM_LOGS: ${AXIOM_LOGS:?provide the logs dataset}
+      AXIOM_TRACES: ${AXIOM_TRACES:?provide the traces dataset}
+      AXIOM_METRICS: ${AXIOM_METRICS:?provide the metrics dataset}
 
   collector:
     image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
@@ -23,10 +23,10 @@ services:
     environment:
       GOMEMLIMIT: 100MiB
       GOMAXPROCS: "1"
-      AXIOM_DOMAIN: ${ENVOYOS_AXIOM_DOMAIN:?provide the Axiom edge domain}
-      AXIOM_LOGS: ${ENVOYOS_AXIOM_LOGS:?provide the logs dataset}
-      AXIOM_TRACES: ${ENVOYOS_AXIOM_TRACES:?provide the traces dataset}
-      AXIOM_METRICS: ${ENVOYOS_AXIOM_METRICS:?provide the metrics dataset}
+      AXIOM_DOMAIN: ${AXIOM_DOMAIN:?provide the Axiom edge domain}
+      AXIOM_LOGS: ${AXIOM_LOGS:?provide the logs dataset}
+      AXIOM_TRACES: ${AXIOM_TRACES:?provide the traces dataset}
+      AXIOM_METRICS: ${AXIOM_METRICS:?provide the metrics dataset}
     volumes:
       - ./telemetry/collector:/config:ro
     secrets: [axiom_token]
@@ -37,7 +37,7 @@ services:
 
 secrets:
   axiom_token:
-    file: ${ENVOYOS_AXIOM_TOKEN_FILE:-/run/envoyos/axiom_token}
+    file: ${AXIOM_TOKEN_FILE:-/run/personal-os/axiom_token}
 
 networks:
   telemetry:

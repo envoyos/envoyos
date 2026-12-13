@@ -6,13 +6,13 @@ if [ -t 0 ]; then
   exit 1
 fi
 
-export PGHOST=postgres PGDATABASE=envoyos PGCONNECT_TIMEOUT=5
+export PGHOST=postgres PGDATABASE=workspace PGCONNECT_TIMEOUT=5
 PGPASSWORD=${PGPASSWORD:-$(cat /run/secrets/postgres_password)}
 export PGPASSWORD
 
-runtime=${ENVOYOS_RUNTIME_PASSWORD:-$(cat /run/secrets/runtime_password)}
-migrator=${ENVOYOS_MIGRATOR_PASSWORD:-$(cat /run/secrets/migrator_password)}
-engine=${ENVOYOS_ENGINE_PASSWORD:-$(cat /run/secrets/engine_password)}
+runtime=${RUNTIME_PASSWORD:-$(cat /run/secrets/runtime_password)}
+migrator=${MIGRATOR_PASSWORD:-$(cat /run/secrets/migrator_password)}
+engine=${ENGINE_PASSWORD:-$(cat /run/secrets/engine_password)}
 
 if [ -z "$PGPASSWORD" ] || [ -z "$runtime" ] || [ -z "$migrator" ] || [ -z "$engine" ] ||
    [ "$runtime" = "$migrator" ] || [ "$runtime" = "$engine" ] || [ "$migrator" = "$engine" ] ||
@@ -37,6 +37,6 @@ verify_login() {
   PGPASSWORD="$password" psql -Xw -U "$role" -d "$database" -c 'SELECT current_user, current_database()'
 }
 
-verify_login envoyos_runtime envoyos "$runtime"
-verify_login envoyos_migrator envoyos "$migrator"
-verify_login envoyos_engine envoyos_engine "$engine"
+verify_login runtime workspace "$runtime"
+verify_login migrator workspace "$migrator"
+verify_login engine engine "$engine"

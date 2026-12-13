@@ -16,7 +16,8 @@ import { identityAssets } from "./IdentityAssets.ts"
  * @since 0.0.1
  */
 export function origins(config: ServerConfig) {
-  const api = "api." + config.domain + config.suffix
+  const home = config.domain + config.suffix
+  const api = "api." + home
   const endpoints = new Map(config.apps.map((app) => [app.id, { host: app.host + config.suffix, proxy: app.proxy }]))
 
   return (host: string | undefined, path: string, origin: string | undefined, extensionAllowed = false) => {
@@ -28,14 +29,18 @@ export function origins(config: ServerConfig) {
       return host === "mcp." + config.domain + config.suffix && origin === undefined
     }
 
-    if (host === "auth." + config.domain + config.suffix || host === "share." + config.domain + config.suffix) {
+    if (path === "/public/owner.png" || path === "/public/owner.json") {
+      return (host === home || host === "console." + home) && (origin === undefined || origin === "https://" + host)
+    }
+
+    if (host === home || host === "share." + home) {
       if (origin !== undefined && origin !== "https://" + host) return false
-      if (path === "/" || path === "/browser.js" || identityAssets.has(path ?? "") || path.startsWith("/identity/")) {
-        return true
-      }
-      return host.startsWith("auth.")
-        ? path === "/authorize"
-        : path === "/search" || path.startsWith("/storage/") || path === "/login" || path === "/callback"
+      if (identityAssets.has(path) || path.startsWith("/identity/")) return true
+
+      return host === home
+        ? path === "/auth" || path === "/auth/" || path === "/auth/browser.js" || path === "/auth/authorize"
+        : path === "/" || path === "/browser.js" || path === "/search" || path.startsWith("/storage/") ||
+          path === "/login" || path === "/callback"
     }
 
     if (path === "/search" || path.startsWith("/storage/") || path.startsWith("/identity/")) return false

@@ -87,7 +87,7 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
   const group = intelligence
 
   const layer = HttpApiBuilder.group(
-    HttpApi.make("envoyos").add(group),
+    HttpApi.make("workspace").add(group),
     "intelligence",
     (handlers) => Effect.gen(function*() {
       const read = yield* Effect.cachedWithTTL(
@@ -201,7 +201,7 @@ export const applicationIntelligence = (apps: ReadonlyArray<string>, app: string
     return result
   })
 
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (handlers) => handlers.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (handlers) => handlers.handleAll({
     generate: ({ payload }) => owner((actor) => generate(actor, app, payload)),
     structured: ({ payload }) => owner((actor) => generate(actor, app, { ...payload, mode: "structured" })),
     embed: ({ payload }) => owner((actor) => generate(actor, app, { ...payload, mode: "embedding" })),

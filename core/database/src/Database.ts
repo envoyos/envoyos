@@ -35,7 +35,7 @@ export class Database extends Context.Service<Database, PgDrizzle.EffectPgDataba
       Layer.unwrap(
         Effect.map(
           migratorConnection,
-          (config) => PgClient.layer({ ...config, maxConnections: 2, applicationName: "envoyos_recovery" })
+          (config) => PgClient.layer({ ...config, maxConnections: 2, applicationName: "recovery" })
         )
       )
     )

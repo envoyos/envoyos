@@ -21,7 +21,7 @@ import { owner } from "../system/Access.ts"
  */
 export const eventRoutes = (apps: ReadonlyArray<string>) => {
   const authorized = owner(apps)
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(events), "events", (h) => h.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(events), "events", (h) => h.handleAll({
     list: ({ query }) => authorized(() => History.list(query)),
     inspect: ({ params }) => authorized(() => History.inspect(params.id)),
     deliveries: ({ params }) => authorized(() => History.deliveryHistory(params.id)),

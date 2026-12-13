@@ -16,19 +16,19 @@ import { Clock, Effect, Metric, Redacted } from "effect"
 import { context, fresh, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
 import { credential } from "./Connections.ts"
-import { LocalTools } from "./providers/envoyos/Provider.ts"
 import { execute, registered, validate } from "./providers/Operations.ts"
+import { LocalTools } from "./providers/workspace/Provider.ts"
 import { connections, executions } from "./Schema.ts"
 
 type Receipt = typeof executions.$inferSelect
 
 type Invocation = typeof invocation.Type
 
-const elapsed = Metric.gauge("envoyos_integrations_last_duration_ms")
+const elapsed = Metric.gauge("platform_integrations_last_duration_ms")
 
-const attempts = Metric.counter("envoyos_integrations_requests")
+const attempts = Metric.counter("platform_integrations_requests")
 
-const failures = Metric.counter("envoyos_integrations_failures")
+const failures = Metric.counter("platform_integrations_failures")
 
 const actions = (owner: string, app: string, key: string) =>
   and(eq(executions.owner, owner), eq(executions.app, app), eq(executions.key, key))
@@ -149,7 +149,7 @@ const send = Effect.fnUntraced(function*(principal: Principal, row: Receipt, req
 
   yield* Metric.update(attempts, 1)
 
-  if (operation.provider === "envoyos") {
+  if (operation.provider === "workspace") {
     const local = yield* LocalTools
     const input = yield* validate(operation, request.input)
 

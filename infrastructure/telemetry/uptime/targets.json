@@ -1,3 +1,3 @@
 [
-  { "targets": ["https://api.envoyos.xyz/health/ready"] }
+  { "targets": ["https://api.example.com/health/ready"] }
 ]

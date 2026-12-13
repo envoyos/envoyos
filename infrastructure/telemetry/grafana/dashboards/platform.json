@@ -1,9 +1,9 @@
 {
-  "uid": "envoyos-platform",
-  "title": "EnvoyOS · Platform overview",
+  "uid": "workspace-platform",
+  "title": "Personal OS · Platform overview",
   "schemaVersion": 39,
   "tags": [
-    "envoyos"
+    "workspace"
   ],
   "refresh": "30s",
   "time": {
@@ -13,9 +13,9 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "EnvoyOS",
+      "title": "Personal OS",
       "tags": [
-        "envoyos"
+        "workspace"
       ],
       "asDropdown": true,
       "keepTime": true,
@@ -40,7 +40,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (app, revision, status) (rate(envoyos_http_requests_total{app=~\"$app\"}[5m]))"
+          "expr": "sum by (app, revision, status) (rate(platform_http_requests_total{app=~\"$app\"}[5m]))"
         }
       ],
       "fieldConfig": {
@@ -68,7 +68,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (app) (rate(envoyos_http_requests_total{status=\"5xx\",app=~\"$app\"}[5m])) / sum by (app) (rate(envoyos_http_requests_total{app=~\"$app\"}[5m]))"
+          "expr": "sum by (app) (rate(platform_http_requests_total{status=\"5xx\",app=~\"$app\"}[5m])) / sum by (app) (rate(platform_http_requests_total{app=~\"$app\"}[5m]))"
         }
       ],
       "fieldConfig": {
@@ -96,7 +96,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, app, revision, operation) (rate(envoyos_http_duration_seconds_bucket{app=~\"$app\"}[5m])))"
+          "expr": "histogram_quantile(0.95, sum by (le, app, revision, operation) (rate(platform_http_duration_seconds_bucket{app=~\"$app\"}[5m])))"
         }
       ],
       "fieldConfig": {
@@ -124,7 +124,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - envoyos_heartbeat_timestamp_seconds"
+          "expr": "time() - platform_heartbeat_timestamp_seconds"
         }
       ],
       "fieldConfig": {
@@ -152,7 +152,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_workflows_oldest_seconds"
+          "expr": "platform_workflows_oldest_seconds"
         }
       ],
       "fieldConfig": {
@@ -180,7 +180,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (signal) (increase(envoyos_telemetry_dropped_total[5m]))"
+          "expr": "sum by (signal) (increase(platform_telemetry_dropped_total[5m]))"
         }
       ],
       "fieldConfig": {
@@ -201,7 +201,7 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "query": "label_values(envoyos_http_requests_total,app)",
+        "query": "label_values(platform_http_requests_total,app)",
         "includeAll": true,
         "allValue": ".*",
         "refresh": 1,

@@ -1,16 +1,16 @@
 {
-  "name": "envoyos Sign in",
+  "name": "Sign in",
   "short_name": "Sign in",
-  "description": "Sign in to your private envoyos workspace with a passkey, recover owner access or approve a device pairing request from a trusted browser.",
-  "id": "/",
-  "scope": "/",
-  "start_url": "/",
+  "description": "Sign in to your private workspace with a passkey, recover owner access or approve a device pairing request from a trusted browser.",
+  "id": "/auth",
+  "scope": "/auth",
+  "start_url": "/auth",
   "display": "standalone",
   "background_color": "#101012",
   "theme_color": "#101012",
   "icons": [
     {
-      "src": "/assets/envoyos.svg",
+      "src": "/assets/mark.svg",
       "type": "image/svg+xml",
       "sizes": "any"
     },

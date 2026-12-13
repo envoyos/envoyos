@@ -49,7 +49,7 @@ export const outbox = events.table(
     occurred: numberColumn("occurred").notNull(),
     trace: text().notNull(),
     originatingSpan: text("originating_span").default(
-      sql`nullif(current_setting('envoyos.originating_span', true), '')`
+      sql`nullif(current_setting('workspace.originating_span', true), '')`
     ),
     correlation: uuid().notNull(),
     causation: uuid(),

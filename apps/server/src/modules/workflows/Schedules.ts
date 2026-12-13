@@ -25,7 +25,7 @@ export const schedules = (apps: ReadonlyArray<string>) => {
   const authorized = owner(apps)
   const allowed = (app: string) => app === "system" || apps.includes(app)
 
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), "schedules", (h) => h.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), "schedules", (h) => h.handleAll({
     list: () => authorized(list),
     history: ({ params }) => authorized((id) => history(id, params.id)),
     preview: ({ payload }) =>

@@ -4,7 +4,7 @@ global:
   evaluation_interval: 30s
 
 scrape_configs:
-  - job_name: envoyos
+  - job_name: workspace
     static_configs:
       - targets: ["collector:8889"]
   - job_name: collector
@@ -15,4 +15,4 @@ scrape_configs:
       - targets: ["loki:3100", "tempo:3200", "grafana:3000", "localhost:9090"]
   - job_name: host
     file_sd_configs:
-      - files: ["/etc/prometheus/envoyos-*.json"]
+      - files: ["/etc/prometheus/workspace-*.json"]

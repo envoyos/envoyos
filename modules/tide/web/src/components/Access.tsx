@@ -6,7 +6,7 @@ export function Access() {
     <main className="grid min-h-dvh place-content-center gap-5 text-center">
       <h1 className="text-2xl font-bold">tide</h1>
       <a className="rounded-full bg-fg px-5 py-2 text-bg" href={loginUrl} onClick={rememberRoute}>
-        {location.hostname === "localhost" ? "Preview tide" : "Sign in with envoyos"}
+        {location.hostname === "localhost" ? "Preview tide" : "Sign in with your account"}
       </a>
     </main>
   )

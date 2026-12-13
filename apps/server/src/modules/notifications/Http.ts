@@ -41,7 +41,7 @@ export const notifications = (apps: ReadonlyArray<string>) => {
   const write = transact(apps, "system")
 
   const layer = HttpApiBuilder.group(
-    HttpApi.make("envoyos").add(inbox),
+    HttpApi.make("workspace").add(inbox),
     "notifications",
     (handlers) => handlers.handleAll({
       list: ({ query }) => authorized((id) => Inbox.list(id, query)),
@@ -88,9 +88,8 @@ export const pushRegistration = (apps: ReadonlyArray<string>, app: string) => {
   const group = pushGroup(name).prefix(`/${app}`)
   const write = transact(apps, app)
 
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), name, (handlers) => handlers.handleAll({
-    key: () =>
-      write(() => Effect.map(Config.NonEmptyString("ENVOYOS_VAPID_PUBLIC_KEY"), (publicKey) => ({ publicKey }))),
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), name, (handlers) => handlers.handleAll({
+    key: () => write(() => Effect.map(Config.NonEmptyString("VAPID_PUBLIC_KEY"), (publicKey) => ({ publicKey }))),
     subscribe: ({ payload }) => write(Effect.fnUntraced(function*(call) {
       const request = yield* HttpServerRequest.HttpServerRequest
       const origin = request.headers.origin

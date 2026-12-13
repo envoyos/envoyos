@@ -13,6 +13,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { identityAssets } from "../../platform/http/IdentityAssets.ts"
 import { cdnOrigin } from "../processing/Delivery.ts"
 import { navigation } from "./BrowserSession.ts"
+import { publicProfile } from "./PublicProfile.ts"
 
 /**
  * Mounts account and share pages on their designated hosts.
@@ -30,7 +31,7 @@ export const identityRoutes = (config: ServerConfig) => {
 
   const page = Effect.gen(function*() {
     const request = yield* HttpServerRequest.HttpServerRequest
-    const auth = request.headers.host === "auth." + config.domain + config.suffix
+    const auth = request.headers.host === config.domain + config.suffix
     if (!auth && request.headers.host !== "share." + config.domain + config.suffix) {
       return HttpServerResponse.empty({ status: 404 })
     }
@@ -44,7 +45,7 @@ export const identityRoutes = (config: ServerConfig) => {
       return HttpServerResponse.uint8Array(bytes, { contentType })
     }
 
-    if (path === "/browser.js") {
+    if (path === "/browser.js" || path === "/auth/browser.js") {
       const js = yield* fs.readFileString(bundle + ".js")
       return HttpServerResponse.text(js, { contentType: "text/javascript" })
     }
@@ -67,17 +68,20 @@ export const identityRoutes = (config: ServerConfig) => {
           "content-security-policy":
             "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self' " + sources +
             "; manifest-src 'self'; media-src 'self'; img-src 'self'" + (cdn ? " " + cdn : "") +
-            "; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+            "; font-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
         }
       }
     )
   }).pipe(Effect.orDie)
 
   return Layer.mergeAll(
+    publicProfile(config),
+    HttpRouter.add("GET", "/auth", page),
+    HttpRouter.add("GET", "/auth/browser.js", page),
     HttpRouter.add("GET", "/", page),
     ...Array.from(identityAssets.keys(), (path) => HttpRouter.add("GET", path as `/${string}`, page)),
     HttpRouter.add("GET", "/browser.js", page),
-    ...["/login", "/callback", "/authorize", "/:app/login", "/:app/callback", "/system/session"].map((path) =>
+    ...["/login", "/callback", "/auth/authorize", "/:app/login", "/:app/callback", "/system/session"].map((path) =>
       HttpRouter.add("GET", path as `/${string}`, navigate)
     )
   )

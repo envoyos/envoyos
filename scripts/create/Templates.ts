@@ -59,7 +59,7 @@ import { defineConfig } from "vite"
 
 export default defineConfig({
   envDir: false,
-  resolve: { tsconfigPaths: true, conditions: ["envoyos-source", "browser", "module", "development|production"] },
+  resolve: { tsconfigPaths: true, conditions: ["workspace-source", "browser", "module", "development|production"] },
   plugins: [tailwindcss(), viteReact()],
   server: { host: "localhost" },
   build: { outDir: "dist/web", emptyOutDir: true }

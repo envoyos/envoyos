@@ -16,9 +16,9 @@ import { createHash } from "node:crypto"
 import { preview, recognize, scan } from "./Files.ts"
 import { collect, ProcessingError } from "./Transport.ts"
 
-const previews = Config.Boolean("ENVOYOS_UPLOAD_PREVIEWS").pipe(Config.withDefault(false))
-const ocr = Config.Boolean("ENVOYOS_UPLOAD_OCR").pipe(Config.withDefault(false))
-const profile = Config.NonEmptyString("ENVOYOS_UPLOAD_OCR_PROFILE").pipe(Config.withDefault("ocr"))
+const previews = Config.Boolean("UPLOAD_PREVIEWS").pipe(Config.withDefault(false))
+const ocr = Config.Boolean("UPLOAD_OCR").pipe(Config.withDefault(false))
+const profile = Config.NonEmptyString("UPLOAD_OCR_PROFILE").pipe(Config.withDefault("ocr"))
 
 /**
  * Convert cleared owner files only. A processor outage leaves the candidate
@@ -34,7 +34,7 @@ export const prepareUpload = Effect.fn("Processing.upload")(
     const image = /^image\/(png|jpeg|gif|webp|avif|tiff)$/i.test(row.mediaType)
     const pdf = row.mediaType.toLowerCase() === "application/pdf"
     const video = /^video\/(mp4|webm|ogg|quicktime)$/i.test(row.mediaType) &&
-      (yield* Config.String("ENVOYOS_MEDIA_PROVIDER").pipe(Config.withDefault("sharp"))) === "ffmpeg"
+      (yield* Config.String("MEDIA_PROVIDER").pipe(Config.withDefault("sharp"))) === "ffmpeg"
     const render = ownerFile && (image || pdf || video) && (yield* previews)
     const read = ownerFile && (image || pdf) && (yield* ocr)
     const outputs: Array<Derivative> = []

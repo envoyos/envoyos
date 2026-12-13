@@ -40,7 +40,7 @@ export const abandon = Effect.fnUntraced(function*(id: string) {
 export const migration = Effect.gen(function*() {
   const db = yield* Database
   const { rows: [row] } = yield* db.execute<{ name: string }>(sql.raw(
-    "select name from envoyos_metadata.migrations order by id desc limit 1"
+    "select name from metadata.migrations order by id desc limit 1"
   ))
 
   if (!row?.name) return yield* new RecoveryError({ reason: "Incomplete" })
@@ -59,10 +59,10 @@ export const stage = Effect.fn("Recovery.stage")(function*() {
   const db = yield* Database
   const id = randomUUID()
   const started = yield* Clock.currentTimeMillis
-  const environment = yield* Config.NonEmptyString("ENVOYOS_ENVIRONMENT")
-  const revision = yield* Config.NonEmptyString("ENVOYOS_REVISION")
-  const image = yield* Config.schema(staged.fields.image, "ENVOYOS_IMAGE")
-  const keyId = yield* Config.NonEmptyString("ENVOYOS_RECOVERY_KEY_ID")
+  const environment = yield* Config.NonEmptyString("ENVIRONMENT")
+  const revision = yield* Config.NonEmptyString("REVISION")
+  const image = yield* Config.schema(staged.fields.image, "IMAGE")
+  const keyId = yield* Config.NonEmptyString("RECOVERY_KEY_ID")
   const schema = yield* migration
 
   yield* db.insert(points).values({ id, started, state: "Pending" })

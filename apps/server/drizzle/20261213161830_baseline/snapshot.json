@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "79c74e8f-4ac2-4912-ba6d-176c7d9e8317",
+  "id": "a0809038-6049-4931-af31-ef7c81b044f3",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -17985,6 +17985,32 @@
     {
       "schema": "core",
       "table": "owner",
+      "name": "display_name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "owner",
+      "name": "avatar",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "owner",
       "name": "expires_at",
       "type": "bigint",
       "typeSchema": null,
@@ -19654,7 +19680,7 @@
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
-      "default": "nullif(current_setting('envoyos.originating_span', true), '')",
+      "default": "nullif(current_setting('workspace.originating_span', true), '')",
       "generated": null,
       "identity": null,
       "entityType": "columns"

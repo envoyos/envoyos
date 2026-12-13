@@ -1,5 +1,5 @@
 /**
- * Start the account host in preview or live mode.
+ * Start the Home sign-in page in preview or live mode.
  * @stability unstable
  * @since 0.0.1
  */
@@ -10,11 +10,12 @@ import { initializeTheme } from "@envoyos/ui/theme"
 import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
 
-import { Preview, scenarios } from "./preview/Preview.tsx"
+import { Preview, scenarios } from "./preview/AccountPreview.tsx"
 
 initializeTheme()
 
-const state = previewState("auth", scenarios)
+const previewOnly = [...new URLSearchParams(location.search).keys()].every((key) => key === "preview")
+const state = previewState("auth", scenarios, previewOnly)
 
 if (state) {
   createRoot(document.getElementById("root")!).render(<Preview scenario={state} />)

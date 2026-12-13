@@ -1,6 +1,6 @@
-# Operate envoyos
+# Operate workspace
 
-Open `https://console.envoyos.localhost` on the development stack. Sign in as the owner. Use Cmd+K or Ctrl+K to find a page or a record in the current list. Pin pages with the star. Select a run to inspect its attempts and trace. Review deliveries before replaying an event.
+Open `https://console.os.localhost` on the development stack. Sign in as the owner. Use Cmd+K or Ctrl+K to find a page or a record in the current list. Pin pages with the star. Select a run to inspect its attempts and trace. Review deliveries before replaying an event.
 
 Open Settings at the bottom of the sidebar for Data, Connections, Access and Settings. Select Console to go back. Drag the sidebar edge left to hide it or drag from the left edge to reopen it. The header button also toggles the sidebar.
 
@@ -8,7 +8,7 @@ Collections open in Table unless you saved a different layout. In Display option
 
 For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.
 
-Console and Home each use their own `vite.config.ts` for development and production. Run `pnpm --filter @envoyos/console build` or `pnpm --filter @envoyos/home build` for one app. The workspace build also checks compressed bundle sizes. Each Console page has a file under `apps/console/src/routes/_app`. Nested routes live beside their parent page. The shared layout owns navigation and the signed-in session. Add the destination to `features/shell/model/pages.ts` for navigation and command search. Vite regenerates `routeTree.gen.ts` during development and builds. Commit the generated file so a clean checkout can type-check before Vite runs.
+Console and Home each use their own `vite.config.ts` for development and production. Run `pnpm --filter @envoyos/console build` or `pnpm --filter @envoyos/home build` for one app. The workspace build checks gzipped entry HTML, JavaScript and linked styles. Home has a 250 kB budget. Console and the UI kit each have 350 kB. Each Console page has a file under `apps/console/src/routes/_app`. Nested routes live beside their parent page. The shared layout owns navigation and the signed-in session. Add the destination to `features/shell/model/pages.ts` for navigation and command search. Vite regenerates `routeTree.gen.ts` during development and builds. Commit the generated file so a clean checkout can type-check before Vite runs.
 
 Home reads a personal summary from `/system/home`. Use Customize to reorder or hide sections. Preferences stay in the current browser. Returning to Home refreshes the summary.
 
@@ -32,7 +32,7 @@ Check `scope`, `from`, `to`, `collectedAt` and `freshness` before displaying a v
 
 - `installation` reports current database state. AI spending uses the selected interval. The budget percentage covers the most consumed active spending window, including outstanding reservations. Database utilization measures client connections against the PostgreSQL connection limit. Storage sums the bytes of active object versions.
 - `prometheus` reads the configured time series. The server gives the query a two-second deadline. A failed connection leaves the panel unavailable.
-- `process` applies when `ENVOYOS_PROMETHEUS_URL` is absent. The API then reports cumulative counters for its own process from startup, including in the compact Axiom deployment. They reset on restart. A separate CLI process cannot see the API process's local counters.
+- `process` applies when `PROMETHEUS_URL` is absent. The API then reports cumulative counters for its own process from startup, including in the compact Axiom deployment. They reset on restart. A separate CLI process cannot see the API process's local counters.
 
 ## Follow a failed operation
 
@@ -42,13 +42,13 @@ Check `scope`, `from`, `to`, `collectedAt` and `freshness` before displaying a v
 
 Search returns up to 100 results. A trace lookup covers up to 24 hours and 500 spans. Each backend response has a 2 MiB limit and a three-second request deadline.
 
-The private Compose profile sets `ENVOYOS_LOKI_URL`, `ENVOYOS_TEMPO_URL` and `ENVOYOS_PROMETHEUS_URL` on the server. Keep those origins on the private network.
+The private Compose profile sets `LOKI_URL`, `TEMPO_URL` and `PROMETHEUS_URL` on the server. Keep those origins on the private network.
 
-For hosted log and trace reads, give the server a separate read-only `ENVOYOS_AXIOM_READ_TOKEN`. Grant query access only to `ENVOYOS_AXIOM_LOGS` and `ENVOYOS_AXIOM_TRACES`. Use the dataset's [Axiom edge domain](https://axiom.co/docs/restapi/introduction) in `ENVOYOS_AXIOM_DOMAIN`. The adapter accepts `us-east-1.aws.edge.axiom.co` and `eu-central-1.aws.edge.axiom.co`. It uses the [tabular query API](https://axiom.co/docs/restapi/query) and [OTLP trace fields](https://axiom.co/docs/query-data/traces). Each read consumes query allowance. The collector's ingest token stays outside the server.
+For hosted log and trace reads, give the server a separate read-only `AXIOM_READ_TOKEN`. Grant query access only to `AXIOM_LOGS` and `AXIOM_TRACES`. Use the dataset's [Axiom edge domain](https://axiom.co/docs/restapi/introduction) in `AXIOM_DOMAIN`. The adapter accepts `us-east-1.aws.edge.axiom.co` and `eu-central-1.aws.edge.axiom.co`. It uses the [tabular query API](https://axiom.co/docs/restapi/query) and [OTLP trace fields](https://axiom.co/docs/query-data/traces). Each read consumes query allowance. The collector's ingest token stays outside the server.
 
 ## Handle an incident
 
-Grafana posts to `http://server:8080/system/telemetry/webhook` with the shared bearer value `ENVOYOS_ALERT_TOKEN`. Use at least 32 random characters. Keep this route internal. One fingerprint and firing time identify an occurrence. Retries cannot reopen it after resolution.
+Grafana posts to `http://server:8080/system/telemetry/webhook` with the shared bearer value `ALERT_TOKEN`. Use at least 32 random characters. Keep this route internal. One fingerprint and firing time identify an occurrence. Retries cannot reopen it after resolution.
 
 Read the latest 100 incidents with `GET /system/telemetry/incidents` or outstanding alerts with `GET /system/telemetry/alerts`. Use `GET /system/incidents/:id` for details and the latest 100 notes.
 

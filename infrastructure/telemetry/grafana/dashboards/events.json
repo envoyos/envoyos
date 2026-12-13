@@ -1,9 +1,9 @@
 {
-  "uid": "envoyos-events",
-  "title": "EnvoyOS · Events and notifications",
+  "uid": "workspace-events",
+  "title": "Personal OS · Events and notifications",
   "schemaVersion": 39,
   "tags": [
-    "envoyos"
+    "workspace"
   ],
   "refresh": "30s",
   "time": {
@@ -13,9 +13,9 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "EnvoyOS",
+      "title": "Personal OS",
       "tags": [
-        "envoyos"
+        "workspace"
       ],
       "asDropdown": true,
       "keepTime": true,
@@ -40,7 +40,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_events_pending"
+          "expr": "platform_events_pending"
         }
       ],
       "fieldConfig": {
@@ -68,7 +68,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_events_oldest_seconds"
+          "expr": "platform_events_oldest_seconds"
         }
       ],
       "fieldConfig": {
@@ -96,7 +96,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "increase(envoyos_events_failures_total[5m])"
+          "expr": "increase(platform_events_failures_total[5m])"
         }
       ],
       "fieldConfig": {
@@ -124,7 +124,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_subscriber_pending"
+          "expr": "platform_subscriber_pending"
         }
       ],
       "fieldConfig": {
@@ -152,7 +152,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_subscriber_oldest_seconds"
+          "expr": "platform_subscriber_oldest_seconds"
         }
       ],
       "fieldConfig": {
@@ -180,7 +180,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_notifications_pending"
+          "expr": "platform_notifications_pending"
         }
       ],
       "fieldConfig": {

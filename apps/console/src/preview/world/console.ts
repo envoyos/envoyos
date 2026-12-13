@@ -78,7 +78,7 @@ export function createWorld(scenario: string) {
       id: name.toLowerCase(),
       version: "0.0.1",
       status: "Active",
-      host: name.toLowerCase() + ".envoyos.xyz",
+      host: name.toLowerCase() + ".example.com",
       capabilities: ["web", "jobs", "search"]
     })),
     deployments: [

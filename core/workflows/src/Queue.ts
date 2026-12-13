@@ -14,7 +14,7 @@ import { definition } from "./Jobs.ts"
 import { approvals, type Run, runs } from "./Schema.ts"
 import { terminal, transition } from "./Transitions.ts"
 
-const queued = Metric.gauge("envoyos_workflow_ready_sample")
+const queued = Metric.gauge("platform_workflow_ready_sample")
 const claimed: Array<Run["status"]> = ["running", "dispatching", "cancelling"]
 
 /**
@@ -28,7 +28,7 @@ export const reserve = Effect.fn("Queue.reserve")(function*(apps: ReadonlyArray<
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('envoyos.dispatch',0))`)
+    yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace.dispatch',0))`)
     const pending = yield* tx.select().from(runs).where(
       and(ne(runs.job, "image.checksum"), inArray(runs.status, claimed))
     )

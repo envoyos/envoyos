@@ -8,8 +8,8 @@ import { Clock, Config, Console, Effect, FileSystem, Schema } from "effect"
 
 import { post, WorkerError } from "./Transport.ts"
 
-const domain = Config.schema(Schema.String.check(Schema.isPattern(/^[a-z0-9.-]+$/)), "ENVOYOS_DOMAIN")
-const path = Config.NonEmptyString("ENVOYOS_WORKER_FILE")
+const domain = Config.schema(Schema.String.check(Schema.isPattern(/^[a-z0-9.-]+$/)), "DOMAIN")
+const path = Config.NonEmptyString("WORKER_FILE")
 const credential = Schema.fromJsonString(Schema.Struct({
   server: Schema.String,
   token: Schema.RedactedFromValue(Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)), {
@@ -17,9 +17,9 @@ const credential = Schema.fromJsonString(Schema.Struct({
   })
 }))
 const hosts = Effect.gen(function*() {
-  const port = yield* Config.Port("ENVOYOS_HTTPS_PORT").pipe(Config.withDefault(443))
+  const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
   const suffix = (yield* domain) + (port === 443 ? "" : ":" + port)
-  return { auth: "https://auth." + suffix + "/identity/", server: "https://api." + suffix + "/worker/" }
+  return { auth: "https://" + suffix + "/identity/", server: "https://api." + suffix + "/worker/" }
 })
 
 const Pair = Schema.Struct({ code: Schema.String, poll: Schema.String, pairUntil: Schema.Int })

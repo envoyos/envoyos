@@ -23,7 +23,7 @@ const accepted = Schema.is(Schema.Struct({ ingested: Schema.Literal(1), failed: 
  * @since 0.0.1
  */
 export const transport = Effect.fnUntraced(function*(revision: string) {
-  const mode = yield* Config.schema(Schema.Literals(["internal", "sentry", "axiom"]), "ENVOYOS_ERROR_PROVIDER")
+  const mode = yield* Config.schema(Schema.Literals(["internal", "sentry", "axiom"]), "ERROR_PROVIDER")
     .pipe(Config.withDefault("internal"))
 
   if (mode === "internal") {
@@ -48,9 +48,9 @@ export const transport = Effect.fnUntraced(function*(revision: string) {
   const environment = yield* deployment
 
   if (mode === "axiom") {
-    const host = yield* Config.schema(domain, "ENVOYOS_AXIOM_DOMAIN")
-    const name = yield* Config.schema(dataset, "ENVOYOS_AXIOM_ERRORS")
-    const token = yield* Config.Redacted("ENVOYOS_AXIOM_ERROR_TOKEN")
+    const host = yield* Config.schema(domain, "AXIOM_DOMAIN")
+    const name = yield* Config.schema(dataset, "AXIOM_ERRORS")
+    const token = yield* Config.Redacted("AXIOM_ERROR_TOKEN")
     const request = HttpClientRequest.post("https://" + host + "/v1/ingest/" + name).pipe(
       HttpClientRequest.bearerToken(token)
     )
@@ -73,7 +73,7 @@ export const transport = Effect.fnUntraced(function*(revision: string) {
       )
   }
 
-  const target = yield* destination(yield* Config.Redacted("ENVOYOS_ERROR_DSN"))
+  const target = yield* destination(yield* Config.Redacted("ERROR_DSN"))
 
   return (fault: Fault, now: number) => send(target, revision, environment, fault, now)
 })

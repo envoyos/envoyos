@@ -11,7 +11,7 @@ import { Clock, Effect, Metric, Schema } from "effect"
 import { EventError, supports } from "./Events.ts"
 import { audit, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
 
-const replayed = Metric.counter("envoyos_events_replayed")
+const replayed = Metric.counter("platform_events_replayed")
 const invalid = new EventError({ reason: "Invalid" })
 const missing = new EventError({ reason: "Missing" })
 

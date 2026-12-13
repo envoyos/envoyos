@@ -39,7 +39,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Machines", (it) => {
             apps: ["alpha", "beta"],
             actor,
             traceId: randomUUID(),
-            origin: "https://api.envoyos.localhost"
+            origin: "https://api.os.localhost"
           })
         )
       })

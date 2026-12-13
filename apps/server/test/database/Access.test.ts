@@ -17,7 +17,7 @@ const call = (tx: Transaction, actor: Actor | undefined, now: number) => ({
   actor,
   now,
   traceId: randomUUID(),
-  origin: "https://auth.envoyos.localhost",
+  origin: "https://os.localhost",
   apps: ["alpha", "beta"]
 })
 

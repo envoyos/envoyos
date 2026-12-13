@@ -29,7 +29,7 @@ type Mode = "migrate" | "check" | "status"
 
 const application = {
   migrationsFolder: "apps/server/drizzle",
-  migrationsSchema: "envoyos_metadata",
+  migrationsSchema: "metadata",
   migrationsTable: "migrations"
 }
 
@@ -82,7 +82,7 @@ const reconcile = Effect.fnUntraced(function*(mode: Mode, fixtures: boolean, run
   if (mode === "migrate") {
     // Take a new snapshot after waiting for an earlier runner to commit.
     yield* sql`SET TRANSACTION ISOLATION LEVEL READ COMMITTED`
-    yield* sql`SELECT pg_advisory_xact_lock(hashtextextended('envoyos.migrations', 0))`
+    yield* sql`SELECT pg_advisory_xact_lock(hashtextextended('workspace.migrations', 0))`
   } else {
     yield* sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY`
   }
@@ -90,7 +90,7 @@ const reconcile = Effect.fnUntraced(function*(mode: Mode, fixtures: boolean, run
   const [target] = yield* sql<{ database: string; role: string }>`
     SELECT current_database() AS database, current_user AS role
   `
-  if (target.database !== "envoyos" || target.role !== (runtime ? "envoyos_runtime" : "envoyos_migrator")) {
+  if (target.database !== "workspace" || target.role !== (runtime ? "runtime" : "migrator")) {
     return yield* new MigrationError({ message: "Unexpected database or role" })
   }
 
@@ -122,8 +122,8 @@ const reconcile = Effect.fnUntraced(function*(mode: Mode, fixtures: boolean, run
       })
     )
 
-    yield* sql`GRANT USAGE ON SCHEMA ${sql(config.migrationsSchema)} TO envoyos_runtime`
-    yield* sql`GRANT SELECT ON ${sql(config.migrationsSchema)}.${sql(config.migrationsTable)} TO envoyos_runtime`
+    yield* sql`GRANT USAGE ON SCHEMA ${sql(config.migrationsSchema)} TO runtime`
+    yield* sql`GRANT SELECT ON ${sql(config.migrationsSchema)}.${sql(config.migrationsTable)} TO runtime`
     applied.push(...changes.pending)
   }
 

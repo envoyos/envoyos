@@ -1,8 +1,8 @@
 services:
   postgres:
-    image: ${ENVOYOS_POSTGRES_BACKUP_IMAGE:?provide the verified pgBackRest image digest}
+    image: ${POSTGRES_BACKUP_IMAGE:?provide the verified pgBackRest image digest}
     networks: [archive_egress]
-    entrypoint: ["envoyos-archive"]
+    entrypoint: ["workspace-archive"]
     secrets:
       - source: pgbackrest_writer
         target: /etc/pgbackrest/conf.d/repository.conf
@@ -12,4 +12,4 @@ networks:
 
 secrets:
   pgbackrest_writer:
-    file: ${ENVOYOS_PGBACKREST_WRITER_FILE:-/run/envoyos/pgbackrest-writer.conf}
+    file: ${PGBACKREST_WRITER_FILE:-/run/personal-os/pgbackrest-writer.conf}

@@ -51,21 +51,23 @@ export function admission() {
  * @since 0.0.1
  */
 export const admissionLayer = Effect.gen(function*() {
-  const mode = yield* Config.Literals(["memory", "valkey", "postgres"], "ENVOYOS_RATE_LIMIT_PROVIDER").pipe(
+  const mode = yield* Config.Literals(["memory", "valkey", "postgres"], "RATE_LIMIT_PROVIDER").pipe(
     Config.withDefault("memory")
   )
   const remote = mode === "valkey" ? yield* connect : undefined
   const { environment } = yield* cacheConfig
   const local = admission()
-  return Effect.fnUntraced(function*(method: string, path: string, now: number) {
+  const demo = admission()
+  return Effect.fnUntraced(function*(method: string, path: string, now: number, fixture = false) {
+    if (mode === "memory") return (fixture ? demo : local)(method, path, now)
     const name = bucket(method, path)
-    if (mode === "postgres") return yield* charge("http:" + name, limits[name])
-    if (!remote) return local(method, path, now)
+    const key = (fixture ? "http:demo:" : "http:") + name
+    if (!remote) return yield* charge(key, limits[name])
     const result = yield* remote.send(
       "EVAL",
       "local n=redis.call('incr',KEYS[1]); if n==1 then redis.call('pexpire',KEYS[1],60000) end; if n>tonumber(ARGV[1]) then return redis.call('pttl',KEYS[1]) end; return 0",
       "1",
-      "envoyos:" + environment + ":http:" + name,
+      "workspace:" + environment + ":" + key,
       String(limits[name])
     )
     return Math.ceil(Number(result) / 1000)

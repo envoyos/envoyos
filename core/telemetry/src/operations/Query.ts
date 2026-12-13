@@ -73,7 +73,7 @@ export const get = Effect.fnUntraced(function*(
   path: string,
   query: Readonly<Record<string, string>>
 ) {
-  const address = yield* Config.String("ENVOYOS_" + source + "_URL")
+  const address = yield* Config.String(source + "_URL")
   const url = URL.parse(address)
 
   if (!url || url.origin !== address || !["http:", "https:"].includes(url.protocol)) return yield* reject("Invalid")

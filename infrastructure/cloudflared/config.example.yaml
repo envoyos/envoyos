@@ -1,11 +1,13 @@
 # The tunnel and Caddy share a private network. Keep the original Host.
 ingress:
-  - hostname: api.envoyos.xyz
+  - hostname: api.example.com
     service: http://edge:8080
-  - hostname: auth.envoyos.xyz
+  - hostname: example.com
     service: http://edge:8080
-  - hostname: share.envoyos.xyz
+  - hostname: console.example.com
     service: http://edge:8080
-  - hostname: mcp.envoyos.xyz
+  - hostname: share.example.com
+    service: http://edge:8080
+  - hostname: mcp.example.com
     service: http://edge:8080
   - service: http_status:404

@@ -13,10 +13,10 @@ import { identifier, RecoveryError, verified } from "../RecoveryPoint.ts"
 
 const invalid = new RecoveryError({ reason: "Archive" })
 const directory = Effect.gen(function*() {
-  const root = yield* Config.option(Config.NonEmptyString("ENVOYOS_RECOVERY_REPOSITORY"))
+  const root = yield* Config.option(Config.NonEmptyString("RECOVERY_REPOSITORY"))
   if (Option.isSome(root)) return isAbsolute(root.value) ? root.value : yield* invalid
-  const provider = yield* Config.option(Config.String("ENVOYOS_BACKUP_PROVIDER"))
-  if (Option.getOrUndefined(provider) === "filesystem") return yield* Config.NonEmptyString("ENVOYOS_BACKUP_DIRECTORY")
+  const provider = yield* Config.option(Config.String("BACKUP_PROVIDER"))
+  if (Option.getOrUndefined(provider) === "filesystem") return yield* Config.NonEmptyString("BACKUP_DIRECTORY")
 })
 
 const bucket = Effect.gen(function*() {
@@ -77,7 +77,7 @@ const signature = new RecoveryError({ reason: "Signature" })
  */
 export const seal = Effect.fnUntraced(function*(record: unknown) {
   const fs = yield* FileSystem.FileSystem
-  const key = yield* fs.readFileString(yield* Config.String("ENVOYOS_RECOVERY_SIGNING_FILE"))
+  const key = yield* fs.readFileString(yield* Config.String("RECOVERY_SIGNING_FILE"))
   const body = JSON.stringify(record)
 
   return yield* Effect.try({
@@ -103,7 +103,7 @@ const envelope = Schema.fromJsonString(Schema.Struct({ body: Schema.String, sign
  */
 export const authenticate = Effect.fnUntraced(function*(text: string) {
   const fs = yield* FileSystem.FileSystem
-  const key = yield* fs.readFileString(yield* Config.String("ENVOYOS_RECOVERY_PUBLIC_FILE"))
+  const key = yield* fs.readFileString(yield* Config.String("RECOVERY_PUBLIC_FILE"))
   const signed = yield* Schema.decodeUnknownEffect(envelope)(text).pipe(Effect.mapError(() => signature))
 
   const valid = yield* Effect.try({

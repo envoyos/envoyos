@@ -8,18 +8,26 @@ import { NodeFileSystem, NodeRuntime } from "@effect/platform-node"
 import { Effect, FileSystem } from "effect"
 import { build } from "vite"
 
+import { identityBundle } from "./Vite.ts"
+
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
 
   for (const name of ["auth", "share"]) {
+    const account = name === "auth"
+    const root = account ? "apps/home" : "apps/share"
+
     yield* Effect.tryPromise(() => build({
-      root: "apps/" + name,
-      configFile: "apps/" + name + "/vite.config.ts"
+      root,
+      configFile: root + "/vite.config.ts",
+      mode: "identity",
+      ...(account ? { build: identityBundle("auth") } : {})
     }))
-    const html = yield* fs.readFileString("apps/" + name + "/index.html")
+
+    const html = yield* fs.readFileString(root + (account ? "/auth.html" : "/index.html"))
     yield* fs.writeFileString(
       "apps/server/dist/browser/" + name + ".html",
-      html.replace("/src/client.tsx", "/browser.js")
+      account ? html.replace("/src/auth.tsx", "/auth/browser.js") : html.replace("/src/client.tsx", "/browser.js")
     )
   }
 }).pipe(Effect.provide(NodeFileSystem.layer), NodeRuntime.runMain)

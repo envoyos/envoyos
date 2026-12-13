@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "bin": {
-    "envoyos": "dist/Main.js"
+    "personal-os": "dist/Main.js"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",

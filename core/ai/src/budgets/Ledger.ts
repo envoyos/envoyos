@@ -33,7 +33,7 @@ export const reserve = Effect.fn("AI.reserve")(
     attempt: number,
     source: Attribution
   ) {
-    const paused = yield* Config.Boolean("ENVOYOS_AI_PAUSED").pipe(Config.withDefault(false))
+    const paused = yield* Config.Boolean("AI_PAUSED").pipe(Config.withDefault(false))
 
     if (paused) return yield* reject("Denied")
 

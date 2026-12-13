@@ -99,9 +99,9 @@ export const worker = Effect.fnUntraced(
   function*(operation: "thumbnail" | "pdf" | "scan" | "cloudflare", bytes: Uint8Array) {
     const cloudflare = operation === "cloudflare"
     const url = cloudflare
-      ? yield* Config.NonEmptyString("ENVOYOS_CLOUDFLARE_IMAGES_URL")
-      : (yield* Config.NonEmptyString("ENVOYOS_PROCESSING_URL")) + "/" + operation
-    const token = yield* Config.Redacted(cloudflare ? "ENVOYOS_CLOUDFLARE_IMAGES_TOKEN" : "ENVOYOS_PROCESSING_TOKEN")
+      ? yield* Config.NonEmptyString("CLOUDFLARE_IMAGES_URL")
+      : (yield* Config.NonEmptyString("PROCESSING_URL")) + "/" + operation
+    const token = yield* Config.Redacted(cloudflare ? "CLOUDFLARE_IMAGES_TOKEN" : "PROCESSING_TOKEN")
 
     return yield* request(
       HttpClientRequest.post(url).pipe(

@@ -1,5 +1,5 @@
 /**
- * Encode cumulative EnvoyOS instruments. Runtime libraries may register unrelated or sensitive metrics.
+ * Encode cumulative Personal OS instruments. Runtime libraries may register unrelated or sensitive metrics.
  *
  * @stability unstable
  * @since 0.0.1
@@ -21,7 +21,7 @@ export const snapshot = Effect.fnUntraced(function*(startTimeUnixNano: string) {
   const metrics = new Map<string, { name: string; points: Array<object>; type: string; cumulative: boolean }>()
 
   for (const row of rows) {
-    if (!/^envoyos_[a-z0-9_]{1,96}$/.test(row.id)) continue
+    if (!/^platform_[a-z0-9_]{1,96}$/.test(row.id)) continue
     if (row.type !== "Counter" && row.type !== "Gauge" && row.type !== "Histogram") continue
 
     const labels = fields(Object.entries(row.attributes ?? {}))

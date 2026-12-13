@@ -1,9 +1,9 @@
 {
-  "uid": "envoyos-integrations",
-  "title": "EnvoyOS · Connected accounts",
+  "uid": "workspace-integrations",
+  "title": "Personal OS · Connected accounts",
   "schemaVersion": 39,
   "tags": [
-    "envoyos"
+    "workspace"
   ],
   "refresh": "30s",
   "time": {
@@ -13,9 +13,9 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "EnvoyOS",
+      "title": "Personal OS",
       "tags": [
-        "envoyos"
+        "workspace"
       ],
       "asDropdown": true,
       "keepTime": true,
@@ -40,7 +40,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_credentials_expiring"
+          "expr": "platform_credentials_expiring"
         }
       ],
       "fieldConfig": {
@@ -68,7 +68,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_integrations_reauthorize"
+          "expr": "platform_integrations_reauthorize"
         }
       ],
       "fieldConfig": {
@@ -96,7 +96,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "increase(envoyos_webhook_attempts_total[5m])"
+          "expr": "increase(platform_webhook_attempts_total[5m])"
         }
       ],
       "fieldConfig": {
@@ -124,7 +124,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_integrations_last_duration_ms"
+          "expr": "platform_integrations_last_duration_ms"
         }
       ],
       "fieldConfig": {
@@ -152,7 +152,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "increase(envoyos_integrations_requests_total[5m])"
+          "expr": "increase(platform_integrations_requests_total[5m])"
         }
       ],
       "fieldConfig": {
@@ -180,7 +180,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "increase(envoyos_integrations_failures_total[5m])"
+          "expr": "increase(platform_integrations_failures_total[5m])"
         }
       ],
       "fieldConfig": {

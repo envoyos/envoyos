@@ -8,7 +8,7 @@
   "exports": {
     "./package.json": "./package.json",
     "./*": {
-      "envoyos-source": "./src/*.ts",
+      "workspace-source": "./src/*.ts",
       "types": "./dist/*.d.ts",
       "default": "./dist/*.js"
     }

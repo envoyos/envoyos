@@ -33,7 +33,7 @@
   }
 }
 
-api.envoyos.localhost, auth.envoyos.localhost, share.envoyos.localhost {
+api.os.localhost, share.os.localhost {
   tls internal
   @buffered {
     not path /*/live /tide/events /tide/ask/run
@@ -42,12 +42,12 @@ api.envoyos.localhost, auth.envoyos.localhost, share.envoyos.localhost {
   reverse_proxy server:8080
 }
 
-mcp.envoyos.localhost {
+mcp.os.localhost {
   tls internal
   reverse_proxy /mcp server:8080
 }
 
-storage.envoyos.localhost {
+storage.os.localhost {
   tls internal
   header {
     X-Content-Type-Options nosniff
@@ -57,18 +57,18 @@ storage.envoyos.localhost {
   }
   @foreign {
     header Origin *
-    not header_regexp Origin ^https://(alpha|beta|tide|share)\.envoyos\.localhost:{$ENVOYOS_HTTPS_PORT}$
+    not header_regexp Origin ^https://(alpha|beta|tide|share)\.os\.localhost:{$HTTPS_PORT}$
   }
   @origin header Origin *
   @preflight {
     method OPTIONS
-    path /envoyos/*
+    path /workspace/*
     header Origin *
     header_regexp Access-Control-Request-Method ^(PUT|GET|HEAD)$
   }
   @signed {
     method GET PUT HEAD
-    path /envoyos/*
+    path /workspace/*
     query X-Amz-Signature=*
   }
   route {
@@ -91,4 +91,4 @@ storage.envoyos.localhost {
   }
 }
 
-import /etc/envoyos/sites.caddy
+import /etc/personal-os/sites.caddy

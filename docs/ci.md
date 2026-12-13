@@ -6,7 +6,7 @@ Only pushes to main can save the pnpm store. Every run can restore it. The key c
 
 ## Measure the baseline
 
-Run `node --conditions=envoyos-source scripts/bin.ts ci-timings` with GitHub CLI authenticated against this repository. Set `GH_REPO=owner/name` to override the remote. The CI performance workflow runs this command each Monday at 04:27 UTC. You can also dispatch it manually.
+Run `node --conditions=workspace-source scripts/bin.ts ci-timings` with GitHub CLI authenticated against this repository. Set `GH_REPO=owner/name` to override the remote. The CI performance workflow runs this command each Monday at 04:27 UTC. You can also dispatch it manually.
 
 The command reads up to 150 successful main pushes. Inspect the revision range, runner labels, store cache state and elapsed seconds. The wall time covers workflow start through completion. Job wait starts at job creation. Setup includes checkout and dependency installation. Work excludes post-job cleanup. The last job to finish identifies where to investigate first.
 

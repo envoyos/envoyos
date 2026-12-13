@@ -91,7 +91,7 @@ it.effect("a sidebar change preserves a concurrent appearance update after a rev
         value: { version: 1, values: { theme: revision ? "dark" : "light" } }
       }
       if (request.method === "GET") return HttpServerResponse.jsonUnsafe(record)
-      proofs.push(request.headers["x-envoyos-csrf"])
+      proofs.push(request.headers["x-csrf"])
       const payload = yield* request.json.pipe(Effect.orDie)
       bodies.push(payload)
       if (!revision++) return HttpServerResponse.jsonUnsafe({ _tag: "Conflict" }, { status: 409 })

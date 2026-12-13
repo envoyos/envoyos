@@ -14,6 +14,6 @@ CREATE TABLE "beta"."items" (
 	"embedding" vector(3)
 );
 --> statement-breakpoint
-GRANT USAGE ON SCHEMA alpha, beta TO envoyos_runtime;
+GRANT USAGE ON SCHEMA alpha, beta TO runtime;
 --> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON alpha.items, beta.items TO envoyos_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON alpha.items, beta.items TO runtime;

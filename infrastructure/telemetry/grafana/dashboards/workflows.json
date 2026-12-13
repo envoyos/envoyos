@@ -1,9 +1,9 @@
 {
-  "uid": "envoyos-workflows",
-  "title": "EnvoyOS · Workflows and cluster",
+  "uid": "workspace-workflows",
+  "title": "Personal OS · Workflows and cluster",
   "schemaVersion": 39,
   "tags": [
-    "envoyos"
+    "workspace"
   ],
   "refresh": "30s",
   "time": {
@@ -13,9 +13,9 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "EnvoyOS",
+      "title": "Personal OS",
       "tags": [
-        "envoyos"
+        "workspace"
       ],
       "asDropdown": true,
       "keepTime": true,
@@ -40,7 +40,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_workflows_queued"
+          "expr": "platform_workflows_queued"
         }
       ],
       "fieldConfig": {
@@ -68,7 +68,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_workflows_oldest_seconds"
+          "expr": "platform_workflows_oldest_seconds"
         }
       ],
       "fieldConfig": {
@@ -96,7 +96,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_machines_stale"
+          "expr": "platform_machines_stale"
         }
       ],
       "fieldConfig": {
@@ -124,7 +124,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - envoyos_heartbeat_timestamp_seconds"
+          "expr": "time() - platform_heartbeat_timestamp_seconds"
         }
       ],
       "fieldConfig": {
@@ -152,7 +152,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "increase(envoyos_workflow_retries_total[5m])"
+          "expr": "increase(platform_workflow_retries_total[5m])"
         }
       ],
       "fieldConfig": {
@@ -180,7 +180,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_workflow_last_attempt_ms"
+          "expr": "platform_workflow_last_attempt_ms"
         }
       ],
       "fieldConfig": {

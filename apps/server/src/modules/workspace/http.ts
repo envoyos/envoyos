@@ -106,7 +106,7 @@ export const workspace = (apps: ReadonlyArray<string>, app: string) => {
     Effect.catch(failure)
   )
 
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (h) => h.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (h) => h.handleAll({
     read: ({ params }) => setting((call, device) => Settings.read(call, app, device, params.key)),
     write: ({ params, payload }) =>
       setting((call, device) => Settings.write(call, app, device, params.key, payload), true),
@@ -148,7 +148,7 @@ export const operations = (apps: ReadonlyArray<string>) => {
   const owner = <A, E, R>(work: Effect.Effect<A, E, R>) =>
     session(apps, "system", () => Effect.void).pipe(Effect.andThen(work), Effect.catch(failure))
   const layer = HttpApiBuilder.group(
-    HttpApi.make("envoyos").add(maintenance),
+    HttpApi.make("workspace").add(maintenance),
     "workspaceMaintenance",
     (h) => h.handleAll({
       infrastructure: () => owner(infrastructure),
@@ -177,7 +177,7 @@ export const operations = (apps: ReadonlyArray<string>) => {
  */
 export const directory = (apps: ReadonlyArray<string>) => {
   const layer = HttpApiBuilder.group(
-    HttpApi.make("envoyos").add(publicSearch),
+    HttpApi.make("workspace").add(publicSearch),
     "publicSearch",
     (h) =>
       h.handle(

@@ -73,8 +73,8 @@ const fixture = HttpServer.addressFormattedWith((origin) => Effect.succeed({
   origin,
   token: Redacted.make("analytics-only"),
   environment: ConfigProvider.layer(ConfigProvider.fromUnknown({
-    ENVOYOS_FIXTURES: "true",
-    ENVOYOS_PROVIDER_FIXTURE_ORIGIN: origin
+    FIXTURES: "true",
+    PROVIDER_FIXTURE_ORIGIN: origin
   }))
 }))
 

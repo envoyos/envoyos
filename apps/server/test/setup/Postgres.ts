@@ -12,18 +12,18 @@ import { Items } from "../../src/modules/fixtures/Items.ts"
 const password = () => randomBytes(24).toString("hex")
 
 const start = Effect.fnUntraced(function*(storage: boolean) {
-  const project = "envoyos-test-" + randomUUID()
+  const project = "workspace-test-" + randomUUID()
   const env = {
-    ENVOYOS_PG_PORT: "0",
-    ENVOYOS_HTTPS_PORT: "0",
-    ENVOYOS_S3_PORT: "0",
-    ENVOYOS_VALKEY_PORT: "0",
-    ENVOYOS_PG_PASSWORD: password(),
-    ENVOYOS_RUNTIME_PASSWORD: password(),
-    ENVOYOS_MIGRATOR_PASSWORD: password(),
-    ENVOYOS_ENGINE_PASSWORD: password(),
-    ENVOYOS_S3_SECRET: password(),
-    ENVOYOS_VALKEY_PASSWORD: password()
+    PG_PORT: "0",
+    HTTPS_PORT: "0",
+    S3_PORT: "0",
+    VALKEY_PORT: "0",
+    PG_PASSWORD: password(),
+    RUNTIME_PASSWORD: password(),
+    MIGRATOR_PASSWORD: password(),
+    ENGINE_PASSWORD: password(),
+    S3_SECRET: password(),
+    VALKEY_PASSWORD: password()
   }
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
 
@@ -51,7 +51,7 @@ const start = Effect.fnUntraced(function*(storage: boolean) {
   if (!/^127\.0\.0\.1:\d+$/.test(address)) return yield* Effect.fail("Expected loopback database")
 
   const migrator = PgClient.layer({
-    url: Redacted.make("postgresql://envoyos_migrator:" + env.ENVOYOS_MIGRATOR_PASSWORD + "@" + address + "/envoyos"),
+    url: Redacted.make("postgresql://migrator:" + env.MIGRATOR_PASSWORD + "@" + address + "/workspace"),
     maxConnections: 2
   })
   const migrate = runMigrations("migrate", true)
@@ -61,8 +61,8 @@ const start = Effect.fnUntraced(function*(storage: boolean) {
   if (endpoint && !/^127\.0\.0\.1:\d+$/.test(endpoint)) return yield* Effect.fail("Expected loopback storage")
 
   const connection = {
-    ...(endpoint ? { ENVOYOS_S3_PORT: endpoint.split(":")[1], ENVOYOS_S3_SECRET: env.ENVOYOS_S3_SECRET } : {}),
-    ENVOYOS_DATABASE_URL: "postgresql://envoyos_runtime:" + env.ENVOYOS_RUNTIME_PASSWORD + "@" + address + "/envoyos"
+    ...(endpoint ? { S3_PORT: endpoint.split(":")[1], S3_SECRET: env.S3_SECRET } : {}),
+    DATABASE_URL: "postgresql://runtime:" + env.RUNTIME_PASSWORD + "@" + address + "/workspace"
   }
   const settings = ConfigProvider.fromUnknown(connection)
   const runtime = Layer.merge(Items.layer, StorageProvider.layer).pipe(
@@ -73,9 +73,9 @@ const start = Effect.fnUntraced(function*(storage: boolean) {
   const backup = Database.layer.pipe(
     Layer.provide([
       ConfigProvider.layer(ConfigProvider.fromUnknown({
-        ENVOYOS_DATABASE_POOL_MAX: "1",
-        ENVOYOS_DATABASE_URL: "postgresql://envoyos_migrator:" + env.ENVOYOS_MIGRATOR_PASSWORD + "@" + address +
-          "/envoyos"
+        DATABASE_POOL_MAX: "1",
+        DATABASE_URL: "postgresql://migrator:" + env.MIGRATOR_PASSWORD + "@" + address +
+          "/workspace"
       })),
       NodeServices.layer
     ])

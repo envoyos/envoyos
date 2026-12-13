@@ -65,7 +65,7 @@ const options = [
 ] as const
 
 const configured = Effect.fnUntraced(function*(key: string) {
-  const value = yield* Config.option(Config.Redacted("ENVOYOS_" + key))
+  const value = yield* Config.option(Config.Redacted(key))
   return Option.isSome(value) && Redacted.value(value.value).length > 0
 })
 
@@ -73,9 +73,9 @@ const ping = Effect.scoped(Effect.flatMap(connect, (client) => client.send("PING
 
 /** @internal */
 export const infrastructure = Effect.gen(function*() {
-  const cache = yield* Config.String("ENVOYOS_CACHE_PROVIDER").pipe(Config.withDefault("memory"))
+  const cache = yield* Config.String("CACHE_PROVIDER").pipe(Config.withDefault("memory"))
   const mounted = yield* configured("STORAGE_FILE")
-  const backup = yield* Config.Boolean("ENVOYOS_BACKUP_ENABLED").pipe(Config.withDefault(false))
+  const backup = yield* Config.Boolean("BACKUP_ENABLED").pipe(Config.withDefault(false))
   return yield* Effect.forEach(options, ([name, key, providers]) => Effect.gen(function*() {
     const fallback = key === "REALTIME" && cache !== "memory"
       ? "valkey"
@@ -84,9 +84,9 @@ export const infrastructure = Effect.gen(function*() {
       : Object.keys(providers)[0]
     const provider = key === "BACKUP"
       ? (backup ? "isolated" : "off")
-      : yield* Config.String("ENVOYOS_" + key + "_PROVIDER").pipe(Config.withDefault(fallback))
+      : yield* Config.String(key + "_PROVIDER").pipe(Config.withDefault(fallback))
     if (!Object.hasOwn(providers, provider)) {
-      return { name, provider: "Unknown", status: "Invalid", detail: "Check ENVOYOS_" + key + "_PROVIDER" }
+      return { name, provider: "Unknown", status: "Invalid", detail: "Check " + key + "_PROVIDER" }
     }
     const row = { name, provider }
     if (provider === "off") return { ...row, status: "Off", detail: "Not enabled" }

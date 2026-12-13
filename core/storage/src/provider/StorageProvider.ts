@@ -38,7 +38,7 @@ type Range = { readonly start: number; readonly end: number }
 
 const make = Effect.gen(function*() {
   const { clients: entries, filesystem } = yield* locations
-  const scan = Option.isSome(yield* Config.option(Config.NonEmptyString("ENVOYOS_SCAN_PROVIDER")))
+  const scan = Option.isSome(yield* Config.option(Config.NonEmptyString("SCAN_PROVIDER")))
     ? Option.getOrElse(
       yield* Effect.serviceOption(UploadScanner),
       () => () => Effect.fail(new ProviderError({ reason: "Unavailable" }))

@@ -1,7 +1,7 @@
 {
-  "name": "envoyos UI kit",
+  "name": "UI kit",
   "short_name": "UI kit",
-  "description": "Explore the envoyos design system, compare light and dark themes and test accessible controls, icons, typography and motion in interactive examples.",
+  "description": "Explore the workspace design system, compare light and dark themes and test accessible controls, icons, typography and motion in interactive examples.",
   "id": "/",
   "scope": "/",
   "start_url": "/",
@@ -10,7 +10,7 @@
   "theme_color": "#101012",
   "icons": [
     {
-      "src": "/assets/envoyos.svg",
+      "src": "/assets/mark.svg",
       "type": "image/svg+xml",
       "sizes": "any"
     },

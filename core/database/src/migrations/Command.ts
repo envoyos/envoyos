@@ -25,13 +25,13 @@ import { MigrationError, runMigrations } from "./Runner.ts"
  * @since 0.0.1
  */
 export const migratorConnection = Effect.gen(function*() {
-  const file = yield* Config.option(Config.String("ENVOYOS_MIGRATOR_PASSWORD_FILE"))
-  if (Option.isNone(file)) return { url: yield* Config.Redacted("ENVOYOS_DATABASE_MIGRATION_URL") }
+  const file = yield* Config.option(Config.String("MIGRATOR_PASSWORD_FILE"))
+  if (Option.isNone(file)) return { url: yield* Config.Redacted("DATABASE_MIGRATION_URL") }
 
   const fs = yield* FileSystem.FileSystem
   const password = Redacted.make((yield* fs.readFileString(file.value)).trimEnd())
 
-  return { host: "postgres", port: 5432, database: "envoyos", username: "envoyos_migrator", password }
+  return { host: "postgres", port: 5432, database: "workspace", username: "migrator", password }
 })
 
 /**
@@ -43,12 +43,12 @@ export const migratorConnection = Effect.gen(function*() {
  */
 export const executeMigrations = Effect.fn("Database.executeMigrations")(
   function*(mode: "migrate" | "check" | "status") {
-    const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
+    const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
     const client = PgClient.layer({
       ...yield* migratorConnection,
       maxConnections: 1,
       acquireTimeout: "10 seconds",
-      applicationName: "envoyos_migrator",
+      applicationName: "migrator",
       startupParameters: { lock_timeout: "30s", statement_timeout: "5min" }
     })
 
@@ -75,15 +75,15 @@ const operation = (mode: "migrate" | "status" | "check") =>
       if (!local) return yield* executeMigrations(mode)
 
       const provider = yield* ConfigProvider.fromDotEnv({ path: ".env.dev.local" })
-      const port = yield* Config.Port("ENVOYOS_PG_PORT").parse(provider)
-      const password = yield* Config.Redacted("ENVOYOS_MIGRATOR_PASSWORD").parse(provider)
+      const port = yield* Config.Port("PG_PORT").parse(provider)
+      const password = yield* Config.Redacted("MIGRATOR_PASSWORD").parse(provider)
 
-      const url = new URL("postgresql://envoyos_migrator@127.0.0.1:" + port + "/envoyos")
+      const url = new URL("postgresql://migrator@127.0.0.1:" + port + "/workspace")
       url.password = Redacted.value(password)
 
       return yield* executeMigrations(mode).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
-        ENVOYOS_DATABASE_MIGRATION_URL: url.href,
-        ENVOYOS_FIXTURES: "true"
+        DATABASE_MIGRATION_URL: url.href,
+        FIXTURES: "true"
       }))))
     })
   )
@@ -96,6 +96,6 @@ const operation = (mode: "migrate" | "status" | "check") =>
  * @since 0.0.1
  */
 export const database = Command.make("database").pipe(
-  Command.withDescription("Manage EnvoyOS PostgreSQL migrations"),
+  Command.withDescription("Manage Personal OS PostgreSQL migrations"),
   Command.withSubcommands([operation("migrate"), operation("status"), operation("check")])
 )

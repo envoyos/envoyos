@@ -38,7 +38,7 @@ export const recoveryRoutes = (apps: ReadonlyArray<string>) => {
     )
 
   const layer = HttpApiBuilder.group(
-    HttpApi.make("envoyos").add(recovery),
+    HttpApi.make("workspace").add(recovery),
     "recovery",
     (handlers) =>
       handlers.handleAll({

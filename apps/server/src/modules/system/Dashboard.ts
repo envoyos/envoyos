@@ -33,7 +33,7 @@ export function dashboardRoutes(config: ServerConfig) {
   const apps = config.apps.map((app) => app.id)
 
   const layer = HttpApiBuilder.group(
-    HttpApi.make("envoyos").add(dashboard),
+    HttpApi.make("workspace").add(dashboard),
     "dashboard",
     (handlers) => handlers.handleAll({
       home: () =>

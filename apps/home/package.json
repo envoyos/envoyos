@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@envoyos/client": "workspace:*",
+    "@envoyos/protocol": "workspace:*",
     "@envoyos/react": "workspace:*",
     "@envoyos/ui": "workspace:*",
     "@tanstack/react-hotkeys": "0.35.0",

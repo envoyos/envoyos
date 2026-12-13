@@ -56,7 +56,7 @@ export const transfers = (apps: ReadonlyArray<string>, app?: string) => {
   const id = "storage:" + (app ?? "share")
   const group = storageGroup(id).prefix(app ? `/${app}/storage` : "/storage")
   const upload = <A, E, R>(work: (access: Access) => Effect.Effect<A, E, R>) => run(apps, app, "upload", work)
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (h) => h.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (h) => h.handleAll({
     start: ({ payload }) => upload((a) => Uploads.start(a, payload)),
     status: ({ params }) => upload((a) => Uploads.status(a, params.id)),
     sign: ({ params, payload }) => upload((a) => Uploads.sign(a, params.id, payload.number)),
@@ -104,7 +104,7 @@ export const library = (app: string) => {
       return yield* catalog(tx, a, now, !file ? undefined : versions ? { rootId: file.rootId } : { sourceId: file.id })
     }))
   }))
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (h) => h.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (h) => h.handleAll({
     objects: () => list(),
     versions: ({ params }) => list(params.id, true),
     derivatives: ({ params }) => list(params.id),

@@ -1,9 +1,9 @@
 {
-  "uid": "envoyos-postgres",
-  "title": "EnvoyOS · PostgreSQL and cache",
+  "uid": "workspace-postgres",
+  "title": "Personal OS · PostgreSQL and cache",
   "schemaVersion": 39,
   "tags": [
-    "envoyos"
+    "workspace"
   ],
   "refresh": "30s",
   "time": {
@@ -13,9 +13,9 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "EnvoyOS",
+      "title": "Personal OS",
       "tags": [
-        "envoyos"
+        "workspace"
       ],
       "asDropdown": true,
       "keepTime": true,
@@ -40,7 +40,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_database_pool_utilization_percent"
+          "expr": "platform_database_pool_utilization_percent"
         }
       ],
       "fieldConfig": {
@@ -180,7 +180,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_cache_hit_percent"
+          "expr": "platform_cache_hit_percent"
         }
       ],
       "fieldConfig": {
@@ -208,7 +208,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_database_waiting_locks"
+          "expr": "platform_database_waiting_locks"
         }
       ],
       "fieldConfig": {
@@ -320,7 +320,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_pool_checkout_ms"
+          "expr": "platform_pool_checkout_ms"
         }
       ],
       "fieldConfig": {
@@ -348,7 +348,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "envoyos_pool_pending"
+          "expr": "platform_pool_pending"
         }
       ],
       "fieldConfig": {

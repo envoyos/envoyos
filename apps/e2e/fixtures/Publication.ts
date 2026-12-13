@@ -26,11 +26,16 @@ export async function publicationJourney(page: Page, visitor: Page, auth: string
   const system = origins.api + "/system"
   const { csrf } = await (await page.request.get(system + "/session")).json()
   const rebuild = async () => {
-    const response = await page.request.post(system + "/search/rebuild", {
-      headers: { origin: origins.api, "x-envoyos-csrf": csrf },
-      data: { model: "fixture-v1", steps: 20 }
-    })
-    expect(await response.json()).toMatchObject({ phase: "complete" })
+    // Publishing may advance the index during a rebuild. A conflict leaves its cursor resumable.
+    await expect.poll(async () => {
+      const response = await page.request.post(system + "/search/rebuild", {
+        headers: { origin: origins.api, "x-csrf": csrf },
+        data: { model: "fixture-v1", steps: 20 }
+      })
+      if (response.status() === 409) return "busy"
+      expect(response.status()).toBe(200)
+      return (await response.json()).phase
+    }).toBe("complete")
   }
   const query = async () => {
     const result = await visitor.request.post(share + "/search", {

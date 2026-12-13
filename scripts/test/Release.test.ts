@@ -32,7 +32,7 @@ it.effect("preserves old lazy assets and leaves the active release unchanged on 
       yield* stage(root, {
         revision,
         image: "sha256:" + "b".repeat(64),
-        domain: "envoyos.localhost",
+        domain: "os.localhost",
         disabled: ["beta"]
       }, root)
       yield* activate(root, revision)

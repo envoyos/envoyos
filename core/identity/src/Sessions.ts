@@ -18,7 +18,7 @@ import { families, flows, sessions } from "./Schema.ts"
  * @category constants
  * @since 0.0.1
  */
-export const familyCookie = "__Host-envoyos"
+export const familyCookie = "__Host-workspace"
 
 /**
  * Returns the host-only cookie name for one application.
@@ -27,7 +27,7 @@ export const familyCookie = "__Host-envoyos"
  * @category getters
  * @since 0.0.1
  */
-export const appCookie = (app: string) => "__Host-envoyos-" + app
+export const appCookie = (app: string) => "__Host-" + app
 
 /**
  * Derives the CSRF proof for a specific session token and app.

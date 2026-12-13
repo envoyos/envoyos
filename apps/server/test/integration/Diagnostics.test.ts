@@ -84,9 +84,9 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
     yield* Effect.gen(function*() {
       const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
       const local = ConfigProvider.fromUnknown({
-        ENVOYOS_TELEMETRY_PROVIDER: "grafana",
-        ENVOYOS_AXIOM_READ_TOKEN: token,
-        ENVOYOS_TEMPO_URL: origin
+        TELEMETRY_PROVIDER: "grafana",
+        AXIOM_READ_TOKEN: token,
+        TEMPO_URL: origin
       })
       const hits = yield* read({ kind: "search", mode: "failures" }).pipe(Effect.provide(ConfigProvider.layer(local)))
 
@@ -108,11 +108,11 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
       assert.notInclude(searches[1], "status")
 
       const hosted = ConfigProvider.fromUnknown({
-        ENVOYOS_TELEMETRY_PROVIDER: "axiom",
-        ENVOYOS_AXIOM_DOMAIN: "us-east-1.aws.edge.axiom.co",
-        ENVOYOS_AXIOM_READ_TOKEN: token,
-        ENVOYOS_AXIOM_LOGS: "logs",
-        ENVOYOS_AXIOM_TRACES: "traces"
+        TELEMETRY_PROVIDER: "axiom",
+        AXIOM_DOMAIN: "us-east-1.aws.edge.axiom.co",
+        AXIOM_READ_TOKEN: token,
+        AXIOM_LOGS: "logs",
+        AXIOM_TRACES: "traces"
       })
       const forward: typeof fetch = (input, init) => {
         const target = new URL(String(input))
@@ -202,9 +202,9 @@ it.effect("serves correlated local logs and traces even with stale remote settin
     Effect.provide(
       telemetry({ revision: "test", role: "server" }).pipe(
         Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
-          ENVOYOS_TELEMETRY_PROVIDER: "local",
-          ENVOYOS_TELEMETRY_ENDPOINT: "invalid",
-          ENVOYOS_AXIOM_READ_TOKEN: randomUUID()
+          TELEMETRY_PROVIDER: "local",
+          TELEMETRY_ENDPOINT: "invalid",
+          AXIOM_READ_TOKEN: randomUUID()
         })))
       )
     )

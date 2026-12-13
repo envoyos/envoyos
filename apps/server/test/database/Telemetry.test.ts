@@ -70,7 +70,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         assert.strictEqual(notes[0].body, "Checking worker")
         assert.isTrue(yield* Effect.isFailure(Registry.change(actor, id, { kind: "silence", minutes: 1 })))
       }).pipe(
-        Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_ALERT_TOKEN: token }))])
+        Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({ ALERT_TOKEN: token }))])
       )
     }))
 
@@ -92,7 +92,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
 
         assert.strictEqual(first.freshness, "current")
         assert.strictEqual(first.values["search.pending"], 1)
-        const requests = Metric.counter("envoyos_http_requests_total", { incremental: true })
+        const requests = Metric.counter("platform_http_requests_total", { incremental: true })
 
         yield* Metric.update(Metric.withAttributes(requests, { app: "alpha", status: "5xx" }), 2)
 
@@ -102,7 +102,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         assert.strictEqual(local.values["alpha.errors"], 2)
 
         const failed = yield* read(apps, "applications").pipe(Effect.provide(ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ ENVOYOS_TELEMETRY_PROVIDER: "grafana", ENVOYOS_PROMETHEUS_URL: "invalid" })
+          ConfigProvider.fromUnknown({ TELEMETRY_PROVIDER: "grafana", PROMETHEUS_URL: "invalid" })
         )))
 
         assert.strictEqual(failed.scope, "prometheus")
@@ -118,7 +118,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         yield* collect(apps)
 
         assert.strictEqual((yield* read(apps, "events")).values["search.pending"], 0)
-        assert.strictEqual((yield* Metric.value(Metric.gauge("envoyos_events_pending"))).value, 0)
+        assert.strictEqual((yield* Metric.value(Metric.gauge("platform_events_pending"))).value, 0)
       }).pipe(Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({}))]))
     }))
 })

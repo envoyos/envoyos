@@ -17,14 +17,14 @@ services:
         while :; do
           if curl --fail --silent --max-time 4 --output /dev/null http://server:8080/health/ready; then
             curl --config /run/secrets/heartbeat_url --proto '=https' --max-time 5 --silent --fail --output /dev/null ||
-              echo "EnvoyOS heartbeat delivery failed" >&2
+              echo "Personal OS heartbeat delivery failed" >&2
           fi
           sleep 60
         done
 
 secrets:
   heartbeat_url:
-    file: ${ENVOYOS_HEARTBEAT_FILE:-/run/envoyos/heartbeat.curl}
+    file: ${HEARTBEAT_FILE:-/run/personal-os/heartbeat.curl}
 
 networks:
   heartbeat:

@@ -21,8 +21,8 @@ const conflict = new RecoveryError({ reason: "Conflict" })
 const status = Effect.gen(function*() {
   const db = yield* Database
   const { rows: [host] } = yield* db.execute<{ isolated: boolean; boundary: string | null }>(sql`
-    select coalesce(current_setting('envoyos.isolated_restore', true) = 'on', false) as isolated,
-      nullif(current_setting('envoyos.restored_from', true), '') as boundary
+    select coalesce(current_setting('workspace.isolated_restore', true) = 'on', false) as isolated,
+      nullif(current_setting('workspace.restored_from', true), '') as boundary
   `)
   const [entry] = yield* db.select().from(isolation).where(eq(isolation.id, "installation"))
 
@@ -62,9 +62,9 @@ export const prepare = Effect.fn("Recovery.prepare")(function*(id: string) {
 
   if (boundary !== [backupId, timeline, targetTime].join("/")) return yield* conflict
 
-  const revision = yield* Config.String("ENVOYOS_REVISION")
-  const image = yield* Config.String("ENVOYOS_IMAGE")
-  const environment = yield* Config.String("ENVOYOS_ENVIRONMENT")
+  const revision = yield* Config.String("REVISION")
+  const image = yield* Config.String("IMAGE")
+  const environment = yield* Config.String("ENVIRONMENT")
 
   if (
     point.environment !== environment || point.revision !== revision || point.image !== image ||

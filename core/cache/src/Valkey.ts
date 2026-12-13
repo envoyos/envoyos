@@ -25,20 +25,20 @@ export class EmptyPassword extends Schema.TaggedError<EmptyPassword>()("EmptyVal
  * @since 0.0.1
  */
 export const cacheConfig = Effect.gen(function*() {
-  const provider = yield* Config.Literals(["memory", "valkey", "redis"], "ENVOYOS_CACHE_PROVIDER").pipe(
+  const provider = yield* Config.Literals(["memory", "valkey", "redis"], "CACHE_PROVIDER").pipe(
     Config.withDefault("memory")
   )
   const profile = provider === "memory" ? "local" as const : provider
   const environment = yield* Config.schema(
     Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,64}$/)),
-    "ENVOYOS_CACHE_ENV"
+    "CACHE_ENV"
   ).pipe(Config.withDefault("development"))
   return { profile, environment }
 })
 
 const password = Effect.gen(function*() {
-  const path = yield* Config.option(Config.String("ENVOYOS_VALKEY_PASSWORD_FILE"))
-  if (Option.isNone(path)) return yield* Config.Redacted("ENVOYOS_VALKEY_PASSWORD")
+  const path = yield* Config.option(Config.String("VALKEY_PASSWORD_FILE"))
+  if (Option.isNone(path)) return yield* Config.Redacted("VALKEY_PASSWORD")
 
   const fs = yield* FileSystem.FileSystem
   return Redacted.make((yield* fs.readFileString(path.value)).trimEnd())
@@ -53,8 +53,8 @@ const password = Effect.gen(function*() {
  * @since 0.0.1
  */
 export const connect = Effect.gen(function*() {
-  const host = yield* Config.String("ENVOYOS_VALKEY_HOST").pipe(Config.withDefault("127.0.0.1"))
-  const port = yield* Config.Port("ENVOYOS_VALKEY_PORT").pipe(Config.withDefault(6379))
+  const host = yield* Config.String("VALKEY_HOST").pipe(Config.withDefault("127.0.0.1"))
+  const port = yield* Config.Port("VALKEY_PORT").pipe(Config.withDefault(6379))
   const secret = yield* password
   if (Redacted.value(secret).length === 0) return yield* new EmptyPassword()
 

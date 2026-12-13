@@ -6,7 +6,7 @@ export function Mark({ size = 22 }: { readonly size?: number }) {
   return <BrandMark size={size} className="text-ink" />
 }
 
-/** The mark and "envoyos UI". `wordmarkClassName` lets the sidebar fade the words in its icon rail. */
+/** The mark and "workspace UI". `wordmarkClassName` lets the sidebar fade the words in its icon rail. */
 export function Logo({ wordmarkClassName }: { readonly wordmarkClassName?: string }) {
   return (
     <span className="flex items-center gap-2 text-ink">
@@ -17,7 +17,7 @@ export function Logo({ wordmarkClassName }: { readonly wordmarkClassName?: strin
           wordmarkClassName
         )}
       >
-        envoyos <span className="text-fg-subtle">UI</span>
+        workspace <span className="text-fg-subtle">UI</span>
       </span>
     </span>
   )

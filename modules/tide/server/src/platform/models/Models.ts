@@ -196,7 +196,7 @@ export class Models
   static readonly layerOff = Layer.succeed(Models, Models.off)
 
   static readonly layerFromEnv = Layer.unwrap(Effect.gen(function*() {
-    const enabled = yield* Config.Boolean("ENVOYOS_TIDE_AI_ENABLED").pipe(Config.withDefault(false))
+    const enabled = yield* Config.Boolean("TIDE_AI_ENABLED").pipe(Config.withDefault(false))
     return enabled ? Models.layer : Models.layerOff
   }))
 }

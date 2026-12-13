@@ -293,14 +293,14 @@ export const resolve = Effect.fn("AI.resolve")(
 
     const items = yield* list(principal)
     const engine = mode === "embedding"
-      ? yield* Config.Literals(["gateway", "ollama", "fixtures"], "ENVOYOS_EMBEDDINGS_PROVIDER").pipe(
+      ? yield* Config.Literals(["gateway", "ollama", "fixtures"], "EMBEDDINGS_PROVIDER").pipe(
         Config.withDefault("gateway")
       )
       : "gateway"
     if (
       engine === "fixtures" &&
-      (!(yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))) ||
-        !(yield* Config.String("ENVOYOS_AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))))
+      (!(yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))) ||
+        !(yield* Config.String("AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))))
     ) return yield* reject("Denied")
     const bound = items.find((profile) => profile.roles.some((item) => item.app === app && item.role === input.profile))
     const candidates = items.filter((profile) =>
@@ -344,8 +344,8 @@ export const access = Effect.fnUntraced(function*(principal: Principal, profile:
   const id = profile.connection
 
   if (!id) {
-    const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
-    const fixture = yield* Config.String("ENVOYOS_AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))
+    const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
+    const fixture = yield* Config.String("AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))
 
     if (profile.provider === "ollama" || fixtures && fixture) return undefined
 

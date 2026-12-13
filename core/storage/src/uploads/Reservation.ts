@@ -19,7 +19,7 @@ import { type Upload, uploads } from "./Schema.ts"
 
 const ttl = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 * 86_400_000 })),
-  "ENVOYOS_STORAGE_UPLOAD_TTL_MS"
+  "STORAGE_UPLOAD_TTL_MS"
 ).pipe(Config.withDefault(86_400_000))
 
 const partSize = 5 * 1024 ** 2

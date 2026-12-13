@@ -48,7 +48,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
           apps: [app],
           now: 0,
           traceId: randomUUID(),
-          origin: "https://api.envoyos.localhost"
+          origin: "https://api.os.localhost"
         }
         const toggle = (blocked: boolean, fresh = true) => db.transaction((tx) =>
           changeCapability(
@@ -84,7 +84,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
           apps: [app],
           now: 0,
           traceId: randomUUID(),
-          origin: "https://api.envoyos.localhost"
+          origin: "https://api.os.localhost"
         }
         const pause = (paused: boolean, fresh = true) => db.transaction((tx) =>
           changeSchedule(

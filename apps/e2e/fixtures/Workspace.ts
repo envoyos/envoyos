@@ -11,7 +11,7 @@ const system = origins.api + "/system"
 export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   const request = page.request
   const timezone = api + "/settings/timezone"
-  const headers = { origin: origins.alpha, "x-envoyos-csrf": csrf }
+  const headers = { origin: origins.alpha, "x-csrf": csrf }
   const initial = await (await request.get(timezone)).json()
   expect(initial).toMatchObject({ source: "default", value: "UTC", revision: 0 })
 
@@ -24,7 +24,7 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
       const result = await fetch(url, {
         method: "POST",
         credentials: "include",
-        headers: { "content-type": "application/json", "x-envoyos-csrf": headers["x-envoyos-csrf"] },
+        headers: { "content-type": "application/json", "x-csrf": headers["x-csrf"] },
         body: JSON.stringify({ scope: "application", value, revision })
       })
       return result.status
@@ -47,7 +47,7 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   await first.close()
 
   const other = await page.context().browser()!.newContext({ ignoreHTTPSErrors: true })
-  await other.addCookies((await page.context().cookies()).filter((c) => c.name !== "__Host-envoyos-preferences"))
+  await other.addCookies((await page.context().cookies()).filter((c) => c.name !== "__Host-preferences"))
   expect(await (await other.request.get(timezone)).json()).toMatchObject({ source: "application", value: winner.value })
   await other.close()
   const reset = await request.post(timezone + "/reset", {
@@ -57,7 +57,7 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   expect(await reset.json()).toMatchObject({ source: "application", value: winner.value })
 
   const session = await (await request.get(system + "/session")).json()
-  const admin = { origin: origins.api, "x-envoyos-csrf": session.csrf }
+  const admin = { origin: origins.api, "x-csrf": session.csrf }
 
   const applications = system + "/telemetry/applications"
   const incidents = system + "/telemetry/incidents"
@@ -87,7 +87,7 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   await guest.goto(origins.alpha + "/?demo")
   await expect(guest.locator("#live")).toHaveText("Sample note")
   const guestSession = await (await guest.request.get(api + "/session")).json()
-  const restricted = { origin: origins.alpha, "x-envoyos-csrf": guestSession.csrf }
+  const restricted = { origin: origins.alpha, "x-csrf": guestSession.csrf }
   expect(
     (await guest.request.post(api + "/demo", { headers: restricted, data: { message: "private automobile" } })).status()
   ).toBe(200)
@@ -108,7 +108,7 @@ export async function workspaceJourney(page: Page, guest: Page, csrf: string) {
   const preview = await request.post(replay, { headers: admin, data: { ...decision, preview: true } })
   expect(await preview.json()).toEqual(["search.rebuild"])
   const denied = await guest.request.post(replay, {
-    headers: { origin: origins.api, "x-envoyos-csrf": guestSession.csrf },
+    headers: { origin: origins.api, "x-csrf": guestSession.csrf },
     data: { ...decision, preview: false }
   })
   expect(denied.status()).toBe(401)

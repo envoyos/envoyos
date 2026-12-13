@@ -1,0 +1,73 @@
+/**
+ * Display the public identity without requesting a session.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Effect, Fiber, Schema } from "effect"
+import { useEffect, useState } from "react"
+
+const Profile = Schema.Struct({
+  name: Schema.NullOr(Schema.String),
+  image: Schema.NullOr(Schema.String)
+})
+
+const load = Effect.gen(function*() {
+  const response = yield* Effect.tryPromise((signal) =>
+    fetch("/public/owner.json", { credentials: "omit", signal, redirect: "error" })
+  )
+
+  if (!response.ok) return yield* Effect.fail("Profile unavailable")
+
+  const payload: unknown = yield* Effect.tryPromise(() => response.json())
+  return yield* Schema.decodeUnknownEffect(Profile)(payload)
+})
+
+function identify({ name, image }: typeof Profile.Type) {
+  if (name) {
+    document.querySelector("meta[property=\"og:site_name\"]")?.setAttribute("content", name)
+    document.querySelector("meta[property=\"og:image:alt\"]")?.setAttribute("content", name)
+  }
+
+  if (!image) return
+
+  for (const icon of document.querySelectorAll<HTMLLinkElement>("link[rel=\"icon\"],link[rel=\"apple-touch-icon\"]")) {
+    icon.type = "image/png"
+    icon.href = image
+  }
+
+  for (
+    const meta of document.querySelectorAll<HTMLMetaElement>("meta[property=\"og:image\"],meta[name=\"twitter:image\"]")
+  ) {
+    meta.content = image
+  }
+}
+
+/**
+ * Keep the bundled identity during previews and while the installation is unreachable.
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
+export function useOwner(preview: boolean) {
+  const [profile, setProfile] = useState<typeof Profile.Type>()
+
+  useEffect(() => {
+    if (preview) return
+
+    const fiber = Effect.runFork(load.pipe(
+      Effect.match({
+        onSuccess: (owner) => {
+          identify(owner)
+          setProfile(owner)
+        },
+        onFailure: () => setProfile(undefined)
+      })
+    ))
+
+    return () => {
+      Effect.runFork(Fiber.interrupt(fiber))
+    }
+  }, [preview])
+
+  return preview ? undefined : profile
+}

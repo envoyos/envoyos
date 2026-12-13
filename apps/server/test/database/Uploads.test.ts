@@ -54,9 +54,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           ConfigProvider.layer(
             ConfigProvider.fromUnknown({
               ...connection,
-              ENVOYOS_EMAIL_PROVIDER: "postmark",
-              ENVOYOS_EMAIL_FROM: marker,
-              ENVOYOS_SMS_PROVIDER: marker
+              EMAIL_PROVIDER: "postmark",
+              EMAIL_FROM: marker,
+              SMS_PROVIDER: marker
             })
           )
         ])
@@ -73,13 +73,13 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       const { connection } = yield* Postgres
       const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
         ...connection,
-        ENVOYOS_SCAN_PROVIDER: "managed",
-        ENVOYOS_PROCESSING_URL: "https://worker.example",
-        ENVOYOS_PROCESSING_TOKEN: randomUUID(),
-        ENVOYOS_UPLOAD_PREVIEWS: "true",
-        ENVOYOS_UPLOAD_OCR: "true",
-        ENVOYOS_OCR_PROVIDER: "google",
-        ENVOYOS_GOOGLE_VISION_KEY: randomUUID()
+        SCAN_PROVIDER: "managed",
+        PROCESSING_URL: "https://worker.example",
+        PROCESSING_TOKEN: randomUUID(),
+        UPLOAD_PREVIEWS: "true",
+        UPLOAD_OCR: "true",
+        OCR_PROVIDER: "google",
+        GOOGLE_VISION_KEY: randomUUID()
       }))
       const services = Layer.mergeAll(Credentials.optionalLayer, Database.layer, applicationStorage).pipe(
         Layer.provideMerge([NodeServices.layer, settings])
@@ -261,7 +261,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           apps: [app, "tide"],
           now: 0,
           traceId: randomUUID(),
-          origin: "https://api.envoyos.localhost"
+          origin: "https://api.os.localhost"
         }
         const inspect = db.transaction((tx) => workloads({ ...operator, tx }))
         const [current, tide] = yield* inspect
@@ -269,7 +269,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         assert.include(tide.capabilities, "mcp")
         assert.isTrue(tide.schedules.some((row) => row.name === "tide.capture.resume" && row.nextRun === 120000))
         const [, paused] = yield* inspect.pipe(Effect.provide(ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ ENVOYOS_TIDE_SCHEDULES_ENABLED: "false" })
+          ConfigProvider.fromUnknown({ TIDE_SCHEDULES_ENABLED: "false" })
         )))
         assert.isTrue(paused.schedules.every((row) => !row.enabled && row.nextRun === null))
         const resize = (limit: number, previous: number, fresh = true) =>

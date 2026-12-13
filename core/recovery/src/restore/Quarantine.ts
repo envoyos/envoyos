@@ -39,7 +39,7 @@ const conflict = new QuarantineError({ reason: "Conflict" })
 
 const isolated = Effect.fnUntraced(function*(tx: Transaction) {
   const { rows: [host] } = yield* tx.execute<{ enabled: boolean }>(sql`
-    select current_setting('envoyos.isolated_restore', true) = 'on' as enabled
+    select current_setting('workspace.isolated_restore', true) = 'on' as enabled
   `)
 
   if (!host?.enabled) return yield* new QuarantineError({ reason: "NotIsolated" })

@@ -21,18 +21,19 @@ const credential = <A>(read: () => A) => Effect.try({ try: read, catch: () => "O
  * @since 0.0.1
  */
 export const remote = Effect.gen(function*() {
-  const domain = yield* Config.String("ENVOYOS_DOMAIN").pipe(Config.withDefault("envoyos.xyz"))
-  const port = yield* Config.Port("ENVOYOS_HTTPS_PORT").pipe(Config.withDefault(443))
+  const domain = yield* Config.String("DOMAIN")
+  const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
 
-  if (!/^[a-z0-9.-]+$/.test(domain)) return yield* Effect.fail("Invalid ENVOYOS_DOMAIN.")
+  if (!/^[a-z0-9.-]+$/.test(domain)) return yield* Effect.fail("Invalid DOMAIN.")
 
   const host = domain + (port === 443 ? "" : ":" + port)
-  const auth = "https://auth." + host
-  const entry = () => new Entry("EnvoyOS", auth)
+  const origin = "https://" + host
+  const auth = origin + "/auth"
+  const entry = () => new Entry("Personal OS", auth)
 
   const request = Effect.fnUntraced(function*(operation: string, body: unknown, token?: Redacted.Redacted<string>) {
     const response = yield* Effect.tryPromise({
-      try: (signal) => fetch(auth + "/identity/" + operation, {
+      try: (signal) => fetch(origin + "/identity/" + operation, {
         method: "POST",
         signal,
         redirect: "error",
@@ -58,7 +59,7 @@ export const remote = Effect.gen(function*() {
     const challenge = yield* request("pair", {
       app: "system",
       kind: "terminal",
-      label: "envoyos CLI",
+      label: "workspace CLI",
       actions: ["inspect"]
     }).pipe(Effect.flatMap(pair))
 
@@ -81,7 +82,7 @@ export const remote = Effect.gen(function*() {
 
   const read = Effect.fnUntraced(function*(command: string) {
     const secret = yield* credential(() => entry().getPassword())
-    if (!secret) return yield* Effect.fail("Run envoyos login first.")
+    if (!secret) return yield* Effect.fail("Run personal-os login first.")
 
     const result = yield* request("terminal", { command }, Redacted.make(secret))
 
@@ -91,7 +92,7 @@ export const remote = Effect.gen(function*() {
   })
 
   const doctor = Effect.gen(function*() {
-    for (const url of [auth + "/", "https://api." + host + "/health/ready"]) {
+    for (const url of [auth, "https://api." + host + "/health/ready"]) {
       const response = yield* Effect.tryPromise((signal) => fetch(url, { signal, redirect: "error" })).pipe(
         Effect.timeout("5 seconds"),
         Effect.mapError(() => "Unavailable: " + url)

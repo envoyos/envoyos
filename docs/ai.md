@@ -41,15 +41,15 @@ Use the central API host. Send `provider` and `key` to `POST /system/ai/connecti
 
 Set optional operator configuration in `.env.dev.local` for development or [Dokploy Environment](operations/dokploy.md) for production. Protect these files. Apply the same settings on API and worker hosts.
 
-| Provider     | Routing                                                                                                                                                                               |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `openai`     | [Chat Completions](https://developers.openai.com/api/reference/resources/chat), embeddings, image generation and audio transcription                                                  |
-| `anthropic`  | [Messages](https://docs.anthropic.com/en/api/messages)                                                                                                                                |
-| `google`     | [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai)                                                                                                           |
-| `openrouter` | [OpenRouter](https://openrouter.ai/docs/api/reference/overview)                                                                                                                       |
-| `cloudflare` | [Workers AI](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/) with `ENVOYOS_AI_CLOUDFLARE_ACCOUNT` set to the account's 32-character hexadecimal ID |
-| `ollama`     | [Private inference](https://docs.ollama.com/openai) at `ENVOYOS_AI_OLLAMA_ORIGIN`. The default is `http://127.0.0.1:11434` inside the server's network namespace                      |
-| `compatible` | Operator-selected remote HTTPS base URL in `ENVOYOS_AI_COMPATIBLE_BASE`, including its API prefix                                                                                     |
+| Provider     | Routing                                                                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `openai`     | [Chat Completions](https://developers.openai.com/api/reference/resources/chat), embeddings, image generation and audio transcription                                          |
+| `anthropic`  | [Messages](https://docs.anthropic.com/en/api/messages)                                                                                                                        |
+| `google`     | [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai)                                                                                                   |
+| `openrouter` | [OpenRouter](https://openrouter.ai/docs/api/reference/overview)                                                                                                               |
+| `cloudflare` | [Workers AI](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/) with `AI_CLOUDFLARE_ACCOUNT` set to the account's 32-character hexadecimal ID |
+| `ollama`     | [Private inference](https://docs.ollama.com/openai) at `AI_OLLAMA_ORIGIN`. The default is `http://127.0.0.1:11434` inside the server's network namespace                      |
+| `compatible` | Operator-selected remote HTTPS base URL in `AI_COMPATIBLE_BASE`, including its API prefix                                                                                     |
 
 Ollama accepts loopback and literal private IPv4 addresses. Use a trusted private network or encrypted tunnel and a server configured for local inference only. All adapters reject redirects. Private processing assumes the configured machine itself never forwards prompts.
 
@@ -106,10 +106,10 @@ The stream returns server-sent events. Text can be partial. Trust a structured r
 
 The Console accepts dollars. The API uses integer USD microdollars. One dollar equals 1,000,000 units. Input, output and cached rates apply per million tokens. The fixed charge applies per request and the tool charge per proposal. Set a conservative fixed fee for non-token charges. Price revisions and configured context windows must agree with the provider for accurate limits. The gateway cannot verify an external invoice.
 
-Post `{"period":"month","limit":1000000,"notifyAt":80}` to `/system/ai/budgets` to set a one-dollar monthly owner limit and an inbox threshold. Add `app`, `role`, `provider`, `model` or `agent` to narrow the policy. All matching policies apply. Optional fields include `tokens`, `requests`, `perRequest` and `paused`. Set `notifyOnly` to alert without blocking overages. A paused policy always blocks. The day, Monday-based week and month start at midnight UTC. Set `ENVOYOS_AI_PAUSED=true` across processes to stop new dispatches.
+Post `{"period":"month","limit":1000000,"notifyAt":80}` to `/system/ai/budgets` to set a one-dollar monthly owner limit and an inbox threshold. Add `app`, `role`, `provider`, `model` or `agent` to narrow the policy. All matching policies apply. Optional fields include `tokens`, `requests`, `perRequest` and `paused`. Set `notifyOnly` to alert without blocking overages. A paused policy always blocks. The day, Monday-based week and month start at midnight UTC. Set `AI_PAUSED=true` across processes to stop new dispatches.
 
 Each dispatch reserves the configured context window at conservative rates. Unpriced profiles cannot dispatch. Missing usage, interruptions and uncertain charges retain their reservations. Inspect `GET /system/ai/usage` for the latest 500 attempts. Compare provider records before posting `id` and verified `cost` to `/system/ai/settle`. The same charge can be confirmed repeatedly. Changing a settled charge fails. A stale running attempt can be reconciled after 11 minutes.
 
 ## Verify without spending
 
-Run `pnpm test:database AI.test.ts` and `pnpm exec vitest run apps/server/test/integration/AIProviders.test.ts`. The tests use disposable credentials and loopback receivers. With fixtures enabled, `ENVOYOS_AI_FIXTURE_ORIGIN=http://127.0.0.1:PORT` redirects all providers to a controlled receiver under `/v1`. Use an isolated test vault. Never enable this override with real account keys.
+Run `pnpm test:database AI.test.ts` and `pnpm exec vitest run apps/server/test/integration/AIProviders.test.ts`. The tests use disposable credentials and loopback receivers. With fixtures enabled, `AI_FIXTURE_ORIGIN=http://127.0.0.1:PORT` redirects all providers to a controlled receiver under `/v1`. Use an isolated test vault. Never enable this override with real account keys.

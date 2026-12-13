@@ -155,9 +155,9 @@ export const connectGoogle = Effect.fn("Accounts.google")(
  * @since 0.0.1
  */
 export const workspace = (principal: Principal) => save(principal, {
-  provider: "envoyos",
-  origin: adapters.envoyos.origin,
-  label: "EnvoyOS",
+  provider: "workspace",
+  origin: adapters.workspace.origin,
+  label: "Personal OS",
   token: { access: randomUUID() },
   expires: null,
   scopes: []

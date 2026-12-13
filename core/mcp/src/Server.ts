@@ -31,7 +31,7 @@ const execute = Effect.fnUntraced(
     const { helpers } = Catalogue
 
     switch (name) {
-      case "envoyos.search": {
+      case "workspace.search": {
         const { query, offset = 0 } = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
         const matches = entries.filter((item) =>
           (item.operation + " " + item.description).toLowerCase().includes(query?.toLowerCase() ?? "")
@@ -41,17 +41,17 @@ const execute = Effect.fnUntraced(
         return { items, next: offset + 20 < matches.length ? offset + 20 : null }
       }
 
-      case "envoyos.approvals":
+      case "workspace.approvals":
         yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
 
         return { receipts: yield* Catalogue.approvals }
 
-      case "envoyos.resources":
+      case "workspace.resources":
         yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
 
         return { reports: yield* Catalogue.reports }
 
-      case "envoyos.describe": {
+      case "workspace.describe": {
         const selected = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
         const entry = entries.find((item) => item.binding === selected.binding && item.operation === selected.operation)
 
@@ -61,10 +61,10 @@ const execute = Effect.fnUntraced(
       }
     }
 
-    if (name !== "envoyos.execute" && "operation" in payload) return yield* denied
+    if (name !== "workspace.execute" && "operation" in payload) return yield* denied
 
-    const request = yield* Schema.decodeUnknownEffect(helpers["envoyos.execute"], validate)(
-      name === "envoyos.execute" ? payload : { ...payload, operation: name }
+    const request = yield* Schema.decodeUnknownEffect(helpers["workspace.execute"], validate)(
+      name === "workspace.execute" ? payload : { ...payload, operation: name }
     )
     const entry = entries.find((item) => item.operation === request.operation && item.binding === request.binding)
 
@@ -106,7 +106,7 @@ const invoke = Effect.fn("Mcp.invoke")(
   function*(name: string, payload: Readonly<Record<string, unknown>>, registry: McpServer.McpServer["Service"]) {
     const client = yield* Current
     const db = yield* Database
-    const operation = name === "envoyos.execute" ? payload.operation : name
+    const operation = name === "workspace.execute" ? payload.operation : name
     const entries = yield* Catalogue.available
     const grant = entries.find((entry) => entry.binding === payload.binding && entry.operation === operation)
 
@@ -178,7 +178,7 @@ export const server = <E = never>(
       })
     })),
     McpServer.resource({
-      uri: "envoyos://reports",
+      uri: "workspace://reports",
       name: "Reports",
       mimeType: "application/json",
       content: Catalogue.reports.pipe(
@@ -187,7 +187,7 @@ export const server = <E = never>(
         Effect.mapError(() => invalid)
       )
     }).pipe(Layer.provide(resourceAccess.layer)),
-    McpServer.resource`envoyos://reports/${reportId}`({
+    McpServer.resource`workspace://reports/${reportId}`({
       name: "Report snapshot",
       mimeType: "application/json",
       content: (_, id) => Catalogue.read(id).pipe(Effect.provide(services), Effect.mapError(() => invalid))
@@ -211,7 +211,7 @@ export const server = <E = never>(
   )
 
   return McpServer.layerHttp({
-    name: "EnvoyOS",
+    name: "Personal OS",
     version: "0.0.1",
     path: "/mcp",
     allowSessionTermination: true,

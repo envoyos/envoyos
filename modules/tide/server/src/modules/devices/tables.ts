@@ -4,7 +4,7 @@ import { tideSchema } from "../../platform/db/TideSchema.ts"
 import { userId } from "../users/tables.ts"
 
 /**
- * Tide metadata for the corresponding envoyos device grant. Only the platform stores the token digest.
+ * Tide metadata for the corresponding workspace device grant. Only the platform stores the token digest.
  *
  * @stability unstable
  * @category operations

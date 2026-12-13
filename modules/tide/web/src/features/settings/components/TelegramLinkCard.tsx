@@ -169,7 +169,7 @@ function Linked({ link }: { readonly link: TelegramLink }) {
         onOpenChange={setUnlinking}
         icon={UNLINK}
         title="Unlink Telegram?"
-        description="This disconnects Telegram for envoyos and all apps. Scheduled drafts stay in place."
+        description="This disconnects Telegram for workspace and all apps. Scheduled drafts stay in place."
         action="Unlink"
         cancel="Keep it"
         onConfirm={confirmUnlink}

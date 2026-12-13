@@ -19,6 +19,8 @@ export const owner = core.table("owner", {
   singleton: boolean().primaryKey().default(true),
   id: uuid().notNull().unique(),
   bootstrap: text(),
+  displayName: text("display_name"),
+  avatar: text(),
   expiresAt: bigint("expires_at", { mode: "number" })
 }, (t) => [
   check("single_owner", sql`${t.singleton}`)

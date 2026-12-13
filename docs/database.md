@@ -1,4 +1,4 @@
-# EnvoyOS database
+# Personal OS database
 
 ## Run locally
 
@@ -16,11 +16,11 @@ Run `pnpm dev`. Compose verifies database roles and runs a one-shot migrator bef
 | `pnpm test:database`                       | Test transactions in a disposable Docker project.           |
 | `pnpm db:rehearse`                         | Rehearse a backfill and compare clean and upgraded schemas. |
 
-Without `--local`, provide `ENVOYOS_DATABASE_MIGRATION_URL` through the environment. Use the migrator login. Fixture migrations require `ENVOYOS_FIXTURES=true`. Run from the repository root so Drizzle can find the migration directories.
+Without `--local`, provide `DATABASE_MIGRATION_URL` through the environment. Use the migrator login. Fixture migrations require `FIXTURES=true`. Run from the repository root so Drizzle can find the migration directories.
 
 ## Ownership
 
-One PostgreSQL 19 instance hosts two logical databases. Privileged provisioning installs vector and pg_trgm in `envoyos`. The `envoyos_migrator` role owns application schemas. The API uses `envoyos_runtime` with explicit object grants. The engine has its own login and database, both named `envoyos_engine`. The [workflow engine](engine.md) manages its own tables and connection pool.
+One PostgreSQL 19 instance hosts two logical databases. Privileged provisioning installs vector and pg_trgm in `workspace`. The `migrator` role owns application schemas. The API uses `runtime` with explicit object grants. The engine has its own login and database, both named `engine`. The [workflow engine](engine.md) manages its own tables and connection pool.
 
 Register module schema files explicitly in [drizzle.config.ts](../drizzle.config.ts). Use a stable schema identifier independent of the display name and hostname. Review generated SQL and add schema usage, table grants and any sequence privileges to the migration. Disabling a module preserves its rows. A shared runtime role trusts first-party code and cannot isolate malicious extensions.
 
@@ -28,7 +28,7 @@ The server constructs one `@envoyos/database` Layer. Use `yield* Database`, Driz
 
 ## Migration checks
 
-Drizzle Kit generates SQL. The native Effect PostgreSQL migrator executes it and maintains `envoyos_metadata.migrations`. Local examples have a separate `fixture_migrations` journal. Drizzle records the name, source hash, generation timestamp and application time. EnvoyOS verifies the target database and role, checks the applied history and takes a transaction-scoped advisory lock before running the migrator.
+Drizzle Kit generates SQL. The native Effect PostgreSQL migrator executes it and maintains `metadata.migrations`. Local examples have a separate `fixture_migrations` journal. Drizzle records the name, source hash, generation timestamp and application time. Personal OS verifies the target database and role, checks the applied history and takes a transaction-scoped advisory lock before running the migrator.
 
 If a transactional migration fails, PostgreSQL rolls back the pending batch and journal writes. Check status and correct the unapplied change before retrying. For divergent history, restore the original files from the matching release and inspect the target. Never edit a journal to force a match.
 
@@ -36,14 +36,14 @@ Run nontransactional operations separately. For a concurrent index, inspect its 
 
 ## Server settings
 
-Supply `ENVOYOS_DATABASE_URL` with the runtime login. Private Compose mounts separate credentials for migration and runtime. The web process checks the exact migration history before listening. An older binary with a shorter history will refuse startup even after an additive change. Prepare a rollback build with the current migration files and verify its readers first.
+Supply `DATABASE_URL` with the runtime login. Private Compose mounts separate credentials for migration and runtime. The web process checks the exact migration history before listening. An older binary with a shorter history will refuse startup even after an additive change. Prepare a rollback build with the current migration files and verify its readers first.
 
-| Variable                             | Default                            |
-| ------------------------------------ | ---------------------------------- |
-| `ENVOYOS_DATABASE_POOL_MAX`          | 10 connections, allowed range 1–64 |
-| `ENVOYOS_DATABASE_ACQUIRE_TIMEOUT`   | `5 seconds`                        |
-| `ENVOYOS_DATABASE_STATEMENT_TIMEOUT` | `15 seconds`                       |
-| `ENVOYOS_DATABASE_IDLE_TIMEOUT`      | `60 seconds`                       |
+| Variable                     | Default                            |
+| ---------------------------- | ---------------------------------- |
+| `DATABASE_POOL_MAX`          | 10 connections, allowed range 1–64 |
+| `DATABASE_ACQUIRE_TIMEOUT`   | `5 seconds`                        |
+| `DATABASE_STATEMENT_TIMEOUT` | `15 seconds`                       |
+| `DATABASE_IDLE_TIMEOUT`      | `60 seconds`                       |
 
 Use Effect durations such as `250 millis` or `5 seconds`. Budget the pool limit per process, including overlapping releases. Reserve one connection for migrations, headroom for maintenance and recovery, and a separate engine budget before enabling workers. Inspect `pg_stat_activity` and acquisition delays before raising limits.
 
@@ -70,7 +70,7 @@ The database enforces uniqueness across principal, application, operation and ke
 Run this command at the repository root with Docker and Compose available.
 
 ```sh
-node --conditions=envoyos-source scripts/bin.ts rehearse-upgrade
+node --conditions=workspace-source scripts/bin.ts rehearse-upgrade
 ```
 
 The command starts a disposable PostgreSQL container with no external network or host mounts. It uses the image in `infrastructure/compose.yaml`. The [example migration](../scripts/database/upgrade/ItemMigration.ts) stays outside the application migration history.

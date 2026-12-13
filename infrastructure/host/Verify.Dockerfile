@@ -3,7 +3,6 @@ WORKDIR /workspace
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY packages/ui/package.json packages/ui/
 COPY packages/react/package.json packages/react/
-COPY apps/auth/package.json apps/auth/
 COPY apps/share/package.json apps/share/
 COPY apps/console/package.json apps/console/
 COPY apps/home/package.json apps/home/

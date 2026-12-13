@@ -1,13 +1,13 @@
 # Connect an MCP client
 
 Use a native [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) client with
-`https://mcp.envoyos.xyz/mcp`. For development use `https://mcp.envoyos.localhost/mcp` with your configured HTTPS
+`https://mcp.example.com/mcp`. For development use `https://mcp.os.localhost/mcp` with your configured HTTPS
 port. Each token works on one endpoint. Create a client in Console under MCP. Select tools from the apps it needs.
 
 ## Issue a token
 
 Sign in as the owner and verify your identity again. On the API host, send `POST /system/mcp/clients` with the owner
-session, browser origin and system `x-envoyos-csrf` proof. Replace the example app, binding ID, revision and target with
+session, browser origin and system `x-csrf` proof. Replace the example app, binding ID, revision and target with
 values from an active binding.
 
 ```json
@@ -33,22 +33,22 @@ Choose up to 250 binding grants. Each must belong to a selected app. A scope wit
 Read `GET /system/mcp/catalogue` for installed tools, prompts, skills and resources. Clients with Tide resource access can read `tide://skills/tide-chat`, `tide://skills/tide-cycle` and `tide://skills/tide-weekly`. Save the returned Markdown as `SKILL.md` in the corresponding skill directory if your client supports local skills.
 
 Choose a lifetime of 60–31,536,000 seconds. Store the returned `token` in the client's secret store
-immediately. EnvoyOS saves only its digest. Send `Authorization: Bearer <token>` on every MCP request. The MCP host
+immediately. Personal OS saves only its digest. Send `Authorization: Bearer <token>` on every MCP request. The MCP host
 rejects cookies and Origin headers. To rotate a token or change grants, issue a new client and revoke the old one.
 
 ## Discover and call tools
 
-Run `envoyos.search` with an optional query and offset to browse 20 operations per page. Use `envoyos.describe` with
+Run `workspace.search` with an optional query and offset to browse 20 operations per page. Use `workspace.describe` with
 `binding` and `operation` for the input and output schemas. Call the named tool with `binding`, a unique `key`,
-`input` and an optional `cursor`. Alternatively, call `envoyos.execute` with the same arguments plus `operation`.
-EnvoyOS checks the current revision and target. Reuse a key only when retrying the same request with the same client.
+`input` and an optional `cursor`. Alternatively, call `workspace.execute` with the same arguments plus `operation`.
+Personal OS checks the current revision and target. Reuse a key only when retrying the same request with the same client.
 
-When a write needs approval, check `envoyos.approvals`. The owner reviews `GET /system/executions/:id/review` and
+When a write needs approval, check `workspace.approvals`. The owner reviews `GET /system/executions/:id/review` and
 posts the review digest and an `action` of `approve` or `reject` to `/system/executions/:id/decision`. Retry the
 original request after approval. Revocation blocks retries. Cancellation cannot undo a change already sent to a provider.
 
-Clients with resource access can list authorized snapshots through `envoyos.resources` or `envoyos://reports` and
-read `envoyos://reports/{id}`. Clients with prompt access can request `summarize` for the current grants.
+Clients with resource access can list authorized snapshots through `workspace.resources` or `workspace://reports` and
+read `workspace://reports/{id}`. Clients with prompt access can request `summarize` for the current grants.
 
 ## Inspect and revoke
 

@@ -1,6 +1,6 @@
 # Resend and Anthropic
 
-Use a separate API key for each connection. ENVOYOS verifies access by listing domains or models. It identifies these connections by a SHA-256 fingerprint of the key. To rotate a key, connect its replacement, review and rebind the affected slots, then disconnect the old key and revoke it at the provider.
+Use a separate API key for each connection. The platform verifies access by listing domains or models. It identifies these connections by a SHA-256 fingerprint of the key. To rotate a key, connect its replacement, review and rebind the affected slots, then disconnect the old key and revoke it at the provider.
 
 ## Resend
 

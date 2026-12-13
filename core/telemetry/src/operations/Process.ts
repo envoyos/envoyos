@@ -29,12 +29,12 @@ export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.pane
     const labels = row.attributes ?? {}
 
     if (row.type === "Histogram") {
-      if (panel === "browser" && row.id === "envoyos_browser_duration_ms") {
+      if (panel === "browser" && row.id === "platform_browser_duration_ms") {
         add("timings", row.state.count)
         add("total_ms", row.state.sum)
       }
 
-      if (panel === "overview" && row.id === "envoyos_http_duration_seconds") {
+      if (panel === "overview" && row.id === "platform_http_duration_seconds") {
         add("total_seconds", row.state.sum)
         samples += row.state.count
 
@@ -47,7 +47,7 @@ export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.pane
     }
 
     if (row.type === "Gauge") {
-      if (panel === "telemetry" && row.id === "envoyos_heartbeat_timestamp_seconds") {
+      if (panel === "telemetry" && row.id === "platform_heartbeat_timestamp_seconds") {
         values.heartbeat = Math.max(values.heartbeat ?? 0, Number(row.state.value))
       }
 
@@ -58,7 +58,7 @@ export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.pane
 
     const count = Number(row.state.count)
 
-    if (row.id === "envoyos_http_requests_total") {
+    if (row.id === "platform_http_requests_total") {
       const app = String(labels.app)
       const failed = labels.status === "5xx"
 
@@ -73,14 +73,14 @@ export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.pane
       }
     }
 
-    if (panel === "cache" && row.id === "envoyos_cache_requests_total") {
+    if (panel === "cache" && row.id === "platform_cache_requests_total") {
       add("requests", count)
       add("hits", labels.result === "miss" ? 0 : count)
     }
 
-    if (panel === "telemetry" && row.id === "envoyos_telemetry_dropped_total") add("dropped", count)
-    if (panel === "browser" && row.id === "envoyos_browser_events_total") add("events", count)
-    if (panel === "errors" && row.id === "envoyos_error_reports_total") add("reports", count)
+    if (panel === "telemetry" && row.id === "platform_telemetry_dropped_total") add("dropped", count)
+    if (panel === "browser" && row.id === "platform_browser_events_total") add("events", count)
+    if (panel === "errors" && row.id === "platform_error_reports_total") add("reports", count)
   }
 
   if (samples > 0) {

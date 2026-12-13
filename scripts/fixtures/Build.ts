@@ -20,7 +20,7 @@ export const buildFixtures = Effect.gen(function*() {
   const { dirname, join } = yield* Path.Path
   const revision = yield* Config.schema(
     browserRevision,
-    "ENVOYOS_REVISION"
+    "REVISION"
   ).pipe(Config.withDefault("development"))
 
   for (const id of ["alpha", "beta"]) {
@@ -53,8 +53,8 @@ const compile = (root: string, revision: string) =>
     root,
     configFile: false,
     envDir: false,
-    resolve: { conditions: ["envoyos-source", "browser", "module", "development|production"] },
-    define: { "import.meta.env.ENVOYOS_REVISION": JSON.stringify(revision) },
+    resolve: { conditions: ["workspace-source", "browser", "module", "development|production"] },
+    define: { "import.meta.env.REVISION": JSON.stringify(revision) },
     build: {
       manifest: true,
       write: false,

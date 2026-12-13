@@ -132,12 +132,12 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
 
   const origin = "http://127.0.0.1:" + address.port
   const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
-    ENVOYOS_FIXTURES: "true",
-    ENVOYOS_DEV_VAULT_KEY: randomBytes(32).toString("hex"),
-    ENVOYOS_GOOGLE_CLIENT_ID: randomUUID(),
-    ENVOYOS_GOOGLE_CLIENT_SECRET: randomUUID(),
-    ENVOYOS_PROVIDER_FIXTURE_ORIGIN: origin,
-    ENVOYOS_ENVIRONMENT: "development"
+    FIXTURES: "true",
+    DEV_VAULT_KEY: randomBytes(32).toString("hex"),
+    GOOGLE_CLIENT_ID: randomUUID(),
+    GOOGLE_CLIENT_SECRET: randomUUID(),
+    PROVIDER_FIXTURE_ORIGIN: origin,
+    ENVIRONMENT: "development"
   }))
   const services = Credentials.optionalLayer.pipe(Layer.provideMerge(settings), Layer.provide(FileSystem.layerNoop({})))
 

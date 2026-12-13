@@ -1,5 +1,5 @@
 /**
- * Preview and download the envoyos mascot.
+ * Preview and download the workspace mascot.
  * @stability unstable
  * @since 0.0.1
  */
@@ -13,7 +13,7 @@ export const meta: PageMeta = {
   title: "Logo",
   group: "Logo",
   order: 1,
-  lead: "The envoyos mascot on light and dark surfaces."
+  lead: "The workspace mascot on light and dark surfaces."
 }
 
 export default function LogoPage() {
@@ -22,7 +22,7 @@ export default function LogoPage() {
   return (
     <div className="grid gap-6">
       <div className="grid place-items-center rounded-xl border border-hairline bg-panel py-10">
-        <BrandMark ref={artwork} size={160} label="envoyos mascot" />
+        <BrandMark ref={artwork} size={160} label="workspace mascot" />
       </div>
       <div className="grid overflow-hidden rounded-xl border border-hairline sm:grid-cols-2">
         {["bg-[#f7f8f8] text-[#101113]", "bg-[#101113] text-[#f7f8f8]"].map((theme) => (
@@ -37,7 +37,7 @@ export default function LogoPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Lockup size="sm" />
         <a
-          download="envoyos.svg"
+          download="mark.svg"
           href="#"
           onClick={(event) => {
             const logo = artwork.current?.cloneNode(true)

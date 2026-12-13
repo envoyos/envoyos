@@ -2,9 +2,9 @@ const local = location.hostname === "localhost"
 const domain = location.host.replace(/^tide\./, "")
 
 export const apiOrigin = local ? location.origin : "https://api." + domain
-export const accountUrl = local ? "http://localhost:4002/" : "https://auth." + domain + "/"
+export const accountUrl = local ? "http://localhost:4001/auth?preview" : "https://" + domain + "/auth"
 /**
- * Open the model editor on the same envoyos installation.
+ * Open the model editor on the same workspace installation.
  * @stability unstable
  * @category navigation
  * @since 0.0.1

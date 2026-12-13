@@ -56,7 +56,7 @@ export const telemetryRoutes = (apps: ReadonlyArray<string>) => {
       owner(() => Summaries.read(apps, panel, query.since))
 
   const layer = HttpApiBuilder.group(
-    HttpApi.make("envoyos").add(telemetry),
+    HttpApi.make("workspace").add(telemetry),
     "telemetry",
     (handlers) => handlers.handleAll({
       overview: summary("overview"),

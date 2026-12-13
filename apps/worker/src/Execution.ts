@@ -46,7 +46,7 @@ const checksum = Effect.fnUntraced(function*(work: Work, send: Send) {
 
 const capacity = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 })),
-  "ENVOYOS_WORKER_CAPACITY"
+  "WORKER_CAPACITY"
 ).pipe(Config.withDefault(1))
 
 /**

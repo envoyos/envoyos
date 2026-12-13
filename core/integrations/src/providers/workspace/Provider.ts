@@ -18,7 +18,7 @@ import { type Credential, empty, type Operation, operation, ProviderError } from
  * @category constants
  * @since 0.0.1
  */
-export const origin = "envoyos:workspace"
+export const origin = "workspace:workspace"
 
 /**
  * The application is selected by the binding authority.
@@ -46,7 +46,7 @@ export const validTarget = (target: string) => target === "self"
  * @since 0.0.1
  */
 export const identify = (credential: Credential) =>
-  Effect.succeed({ subject: digest(Redacted.value(credential.token)), label: "EnvoyOS" })
+  Effect.succeed({ subject: digest(Redacted.value(credential.token)), label: "Personal OS" })
 
 /**
  * Only the authenticated owner's app-scoped workspace is available.
@@ -95,9 +95,9 @@ const definitions = [
  */
 export const operations: ReadonlyArray<Operation> = definitions.map(([name, description, input, risk]) =>
   operation<Schema.JsonObject>({
-    provider: "envoyos",
+    provider: "workspace",
     host: origin,
-    name: "envoyos." + name,
+    name: "workspace." + name,
     description,
     input,
     risk,

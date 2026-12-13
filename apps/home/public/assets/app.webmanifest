@@ -1,7 +1,7 @@
 {
-  "name": "envoyos Home",
+  "name": "Home",
   "short_name": "Home",
-  "description": "Open your personal workspace, launch installed apps, find recent activity and return to the tools you use most from your envoyos home page.",
+  "description": "Open your personal workspace, launch installed apps, find recent activity and return to the tools you use most from your workspace home page.",
   "id": "/",
   "scope": "/",
   "start_url": "/",
@@ -10,7 +10,7 @@
   "theme_color": "#101012",
   "icons": [
     {
-      "src": "/assets/envoyos.svg",
+      "src": "/assets/mark.svg",
       "type": "image/svg+xml",
       "sizes": "any"
     },

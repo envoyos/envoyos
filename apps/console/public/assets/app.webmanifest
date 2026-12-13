@@ -1,7 +1,7 @@
 {
-  "name": "envoyos Console",
+  "name": "Console",
   "short_name": "Console",
-  "description": "Monitor applications, inspect request traces and logs, manage access and review workflow runs, backups and AI usage in your private envoyos console.",
+  "description": "Monitor applications, inspect request traces and logs, manage access and review workflow runs, backups and AI usage in your private console.",
   "id": "/",
   "scope": "/",
   "start_url": "/",
@@ -10,7 +10,7 @@
   "theme_color": "#101012",
   "icons": [
     {
-      "src": "/assets/envoyos.svg",
+      "src": "/assets/mark.svg",
       "type": "image/svg+xml",
       "sizes": "any"
     },

@@ -109,7 +109,7 @@ export const register = Effect.fn("Notifications.register")(
     const verification = push
       ? "verified"
       : (yield* deliver(target, {
-        text: "Verify this EnvoyOS destination with code " + challenge + ". Expires in 10 minutes."
+        text: "Verify this Personal OS destination with code " + challenge + ". Expires in 10 minutes."
       }, credential)).outcome
 
     return { id, verification }

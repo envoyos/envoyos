@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto"
 const endpoint = "https://test.r2.cloudflarestorage.com"
 const location = {
   id: "r2",
-  bucket: "envoyos-test",
+  bucket: "workspace-test",
   endpoint,
   forcePathStyle: true,
   region: "auto",
@@ -15,7 +15,7 @@ const location = {
 }
 
 const configured = (settings: ReadonlyArray<typeof location>) => StorageProvider.layer.pipe(Layer.provide([
-  ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_STORAGE_FILE: "test" })),
+  ConfigProvider.layer(ConfigProvider.fromUnknown({ STORAGE_FILE: "test" })),
   FileSystem.layerNoop({ readFileString: () => Effect.succeed(JSON.stringify(settings)) })
 ]))
 
@@ -26,8 +26,8 @@ it.effect("signs R2 requests for the configured bucket and isolates locations by
     const second = new URL(yield* storage.signWrite("archive", "alpha/staging/example", 7))
 
     assert.strictEqual(url.origin, endpoint)
-    assert.strictEqual(url.pathname, "/envoyos-test/r2/alpha/staging/example")
-    assert.strictEqual(second.pathname, "/envoyos-test/archive/alpha/staging/example")
+    assert.strictEqual(url.pathname, "/workspace-test/r2/alpha/staging/example")
+    assert.strictEqual(second.pathname, "/workspace-test/archive/alpha/staging/example")
     assert.strictEqual(url.searchParams.get("X-Amz-Expires"), "300")
     assert.strictEqual((yield* Effect.flip(storage.signWrite("archive", "../r2/example", 7))).reason, "Invalid")
   }).pipe(Effect.provide(configured([location, { ...location, id: "archive" }]))))
@@ -47,26 +47,29 @@ it.effect("selects S3 virtual hosts and MinIO or R2 path signing separately from
   Effect.gen(function*() {
     for (const provider of ["s3", "minio", "r2"]) {
       const settings = ConfigProvider.fromUnknown({
-        ENVOYOS_STORAGE_PROVIDER: provider,
-        ENVOYOS_STORAGE_BUCKET: location.bucket,
-        ENVOYOS_STORAGE_ACCESS_KEY_ID: location.accessKeyId,
-        ENVOYOS_STORAGE_SECRET_ACCESS_KEY: location.secretAccessKey,
-        ...(provider === "s3" ? {} : { ENVOYOS_STORAGE_ENDPOINT: endpoint }),
-        ENVOYOS_BACKUP_PROVIDER: "r2",
-        ENVOYOS_BACKUP_ENDPOINT: endpoint,
-        ENVOYOS_BACKUP_BUCKET: "independent-archive",
-        ENVOYOS_BACKUP_ACCESS_KEY_ID: randomUUID(),
-        ENVOYOS_BACKUP_SECRET_ACCESS_KEY: randomUUID()
+        STORAGE_PROVIDER: provider,
+        STORAGE_BUCKET: location.bucket,
+        STORAGE_ACCESS_KEY_ID: location.accessKeyId,
+        STORAGE_SECRET_ACCESS_KEY: location.secretAccessKey,
+        ...(provider === "s3" ? {} : { STORAGE_ENDPOINT: endpoint }),
+        BACKUP_PROVIDER: "r2",
+        BACKUP_ENDPOINT: endpoint,
+        BACKUP_BUCKET: "independent-archive",
+        BACKUP_ACCESS_KEY_ID: randomUUID(),
+        BACKUP_SECRET_ACCESS_KEY: randomUUID()
       })
 
       yield* Effect.gen(function*() {
         const storage = yield* StorageProvider
         const url = new URL(yield* storage.product("tide").download("media.png", 60))
 
-        assert.strictEqual(url.origin, provider === "s3" ? "https://envoyos-test.s3.us-east-1.amazonaws.com" : endpoint)
+        assert.strictEqual(
+          url.origin,
+          provider === "s3" ? "https://workspace-test.s3.us-east-1.amazonaws.com" : endpoint
+        )
         assert.strictEqual(
           url.pathname,
-          (provider === "s3" ? "" : "/envoyos-test") + "/primary/products/tide/media.png"
+          (provider === "s3" ? "" : "/workspace-test") + "/primary/products/tide/media.png"
         )
         assert.isTrue(storage.isolatedBucket("recovery"))
       }).pipe(

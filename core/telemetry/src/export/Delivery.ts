@@ -10,7 +10,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { attributes } from "../Attributes.ts"
 import { snapshot } from "./Metrics.ts"
 
-const lost = Metric.counter("envoyos_telemetry_dropped_total", { incremental: true })
+const lost = Metric.counter("platform_telemetry_dropped_total", { incremental: true })
 
 const scope = { name: "@envoyos/telemetry", version: "0.0.1" }
 
@@ -67,7 +67,7 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
   const spans = channel("traces")
   const metrics = Effect.gen(function*() {
     yield* Metric.update(
-      Metric.withAttributes(Metric.gauge("envoyos_heartbeat_timestamp_seconds"), { role: resourceFields.role }),
+      Metric.withAttributes(Metric.gauge("platform_heartbeat_timestamp_seconds"), { role: resourceFields.role }),
       (yield* Clock.currentTimeMillis) / 1000
     )
 

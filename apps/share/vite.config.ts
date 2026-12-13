@@ -7,7 +7,7 @@ import { identityBundle } from "../../scripts/identity/Vite.ts"
 export default defineConfig(({ command }) => ({
   define: command === "build" ? { "process.env.NODE_ENV": JSON.stringify("production") } : {},
   envDir: false,
-  resolve: { tsconfigPaths: true, conditions: ["envoyos-source", "browser", "module", "development|production"] },
+  resolve: { tsconfigPaths: true, conditions: ["workspace-source", "browser", "module", "development|production"] },
   plugins: [tailwindcss(), viteReact()],
   server: { host: "localhost", port: 4003, strictPort: true },
   build: identityBundle("share")

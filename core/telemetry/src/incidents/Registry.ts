@@ -31,7 +31,7 @@ export const receive = Effect.fn("Incidents.receive")(function*(
   authorization: string | undefined,
   payload: typeof Telemetry.notification.Type
 ) {
-  const secret = yield* Config.option(Config.Redacted("ENVOYOS_ALERT_TOKEN"))
+  const secret = yield* Config.option(Config.Redacted("ALERT_TOKEN"))
 
   if (!authorization || Option.isNone(secret)) return yield* denied
 

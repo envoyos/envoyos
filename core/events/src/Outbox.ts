@@ -44,7 +44,7 @@ export const publish = Effect.fn("Events.publish")(
     const direct = contract.subscribers.filter((id) => id !== "webhooks" && id !== "inbox")
 
     const { rows: [row] } = yield* tx.execute<{ id: string }>(sql`
-      with submission as materialized (select set_config('envoyos.originating_span',${origin}, true))
+      with submission as materialized (select set_config('workspace.originating_span',${origin}, true))
       select events.publish(
         ${change.app}, ${change.name}, ${contract.resource}, ${change.id},
         ${change.revision ?? null}::bigint, ${trace}, ${change.parent?.correlation ?? null}::uuid,

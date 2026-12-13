@@ -1,10 +1,10 @@
 # Run and inspect jobs
 
-Start with `pnpm dev`. The default `ENVOYOS_ROLE=all` runs the API, scheduler and workers together. PostgreSQL stores accepted requests before dispatch. See [engine operations](engine.md) to split roles or replace a runner.
+Start with `pnpm dev`. The default `ROLE=all` runs the API, scheduler and workers together. PostgreSQL stores accepted requests before dispatch. See [engine operations](engine.md) to split roles or replace a runner.
 
 ## Submit work
 
-Use the API origin with the application's session. Send its trusted browser origin and `X-EnvoyOS-CSRF` header on writes. The example paths below go directly to the API. Use Scalar at `/docs` for request and response schemas.
+Use the API origin with the application's session. Send its trusted browser origin and `X-CSRF` header on writes. The example paths below go directly to the API. Use Scalar at `/docs` for request and response schemas.
 
 | Job               | Who can submit             | Input                                                                                                                |
 | ----------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------- |

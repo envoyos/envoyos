@@ -1,5 +1,5 @@
 /**
- * Runs browser passkey ceremonies and owner access controls on the authentication host.
+ * Runs browser passkey ceremonies and owner access controls on the Home origin.
  *
  * @stability unstable
  * @since 0.0.1
@@ -58,7 +58,7 @@ function showAccount(signedIn: boolean) {
 
 function resume() {
   clear()
-  if (state) location.replace("/authorize?state=" + encodeURIComponent(state))
+  if (state) location.replace("/auth/authorize?state=" + encodeURIComponent(state))
 }
 
 const access = Effect.fnUntraced(function*(mode: string) {
@@ -157,6 +157,11 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("#passkeys but
   button.addEventListener("click", () => {
     const mode = button.dataset.mode
     if (!mode || (mode === "codes" && !confirm("Invalidate all existing recovery codes?"))) return
+
+    if (mode === "bootstrap" && document.querySelector<HTMLInputElement>("#owner-photo")!.disabled) {
+      status.textContent = "Wait for your photo to finish processing."
+      return
+    }
 
     run(access(mode))
   })

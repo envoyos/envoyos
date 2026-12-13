@@ -8,4 +8,4 @@ RUN apt-get update \
 ENV PGBACKREST_REPO1_CIPHER_TYPE=aes-256-cbc
 
 COPY pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
-COPY --chmod=0755 envoyos-archive envoyos-backup envoyos-restore /usr/local/bin/
+COPY --chmod=0755 workspace-archive workspace-backup workspace-restore /usr/local/bin/

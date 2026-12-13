@@ -57,8 +57,8 @@ Memory is opt-in. Use `POST /system/memories` to save an entry. Mark suggestions
 
 Create a workspace connection with `POST /system/connections/workspace`. Discover targets with kind `workspace` and create an [app binding](integrations.md) for target `self`. Select only the required operations.
 
-- Reads include `envoyos.applications.current`, `envoyos.storage.list`, `envoyos.search.find`, `envoyos.settings.search`, `envoyos.events.list` and `envoyos.workflows.list`.
-- Writes include `envoyos.storage.move`, `envoyos.workflows.report` and `envoyos.notifications.create`.
+- Reads include `workspace.applications.current`, `workspace.storage.list`, `workspace.search.find`, `workspace.settings.search`, `workspace.events.list` and `workspace.workflows.list`.
+- Writes include `workspace.storage.move`, `workspace.workflows.report` and `workspace.notifications.create`.
 
 Delegate specific binding revisions to [agents](agents.md) or [MCP clients](mcp.md). Skills can require a capability. They cannot grant it.
 

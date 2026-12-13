@@ -24,7 +24,7 @@ const follow = args.includes("--follow")
 const words = args.filter((word) => word !== "--json" && word !== "--follow")
 const [command, verb, id] = words
 const usage =
-  "envoyos create | dev | login | logout | doctor | apps list | apps inspect <id> | jobs list | machines | logs [--follow] | backup status | clients, invites, shares, bindings list or revoke <id> [--json]"
+  "personal-os create | dev | login | logout | doctor | apps list | apps inspect <id> | jobs list | machines | logs [--follow] | backup status | clients, invites, shares, bindings list or revoke <id> [--json]"
 
 const print = (result: unknown) => Console.log(JSON.stringify(result, null, json ? undefined : 2))
 
@@ -38,7 +38,7 @@ const program = Effect.gen(function*() {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     const script = fileURLToPath(new URL("../../../scripts/create/Main.ts", import.meta.url))
     const exit = yield* spawner.exitCode(
-      ChildProcess.make(process.execPath, ["--conditions=envoyos-source", script, ...args], {
+      ChildProcess.make(process.execPath, ["--conditions=workspace-source", script, ...args], {
         stdout: "inherit",
         stderr: "inherit"
       })

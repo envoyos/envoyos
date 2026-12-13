@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+
+: "${BACKUP_ID:?supply the base backup label}"
+: "${RECOVERY_TIME:?supply the UTC recovery time}"
+: "${RECOVERY_TIMELINE:?supply the source timeline}"
+
+if [ "$(id -u)" -eq 0 ]; then
+  if [ -e "$PGDATA" ]; then
+    echo 'Restore needs a new volume. Refusing to overwrite PGDATA.' >&2
+    exit 1
+  fi
+
+  install -d -m 0700 -o postgres -g postgres "$PGDATA"
+  exec gosu postgres "$0"
+fi
+
+printf '%s\n' "$RECOVERY_TIME" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{1,6}Z$'
+printf '%s\n' "$RECOVERY_TIMELINE" | grep -Eq '^[1-9][0-9]*$'
+target=$(date -u -d "$RECOVERY_TIME" '+%Y-%m-%d %H:%M:%S.%6N+00')
+
+pgbackrest --stanza=workspace --set="$BACKUP_ID" --type=time \
+  --target="$target" --target-timeline="$RECOVERY_TIMELINE" \
+  --target-action=promote --archive-mode=off restore
+
+# Finish WAL replay here. The inspection container has no repository access.
+pg_ctl -D "$PGDATA" -w -t 3600 \
+  -o "-c listen_addresses='' -c hot_standby=off -c archive_mode=off -c workspace.isolated_restore=on" start
+
+trap 'pg_ctl -D "$PGDATA" -m fast -w stop' EXIT
+
+# pg_ctl can return during recovery before this instance accepts SQL.
+timeout 3600 sh -se <<'SH'
+until pg_isready -q -d workspace; do
+  pg_ctl status >/dev/null
+  sleep 1
+done
+SH
+
+for database in workspace engine; do
+  psql -XwAt -v ON_ERROR_STOP=1 -d "$database" \
+    -c "SELECT NOT pg_is_in_recovery() AND current_setting('archive_mode') = 'off'" | grep -qx t
+done
+
+# Persist the actual replay boundary even if this volume is later started by the normal Compose project.
+psql -Xwq -v ON_ERROR_STOP=1 -d workspace \
+  -v boundary="$BACKUP_ID/$RECOVERY_TIMELINE/$RECOVERY_TIME" <<'SQL'
+ALTER DATABASE workspace SET workspace.restored_from = :'boundary';
+SQL

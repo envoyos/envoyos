@@ -21,7 +21,7 @@ const failure = (error: PlatformError.PlatformError) =>
  * @since 0.0.1
  */
 export const filesystemArchive = Effect.gen(function*() {
-  const root = yield* Config.NonEmptyString("ENVOYOS_BACKUP_DIRECTORY")
+  const root = yield* Config.NonEmptyString("BACKUP_DIRECTORY")
   const fs = yield* FileSystem.FileSystem
 
   if (!isAbsolute(root) || (yield* fs.stat(root).pipe(Effect.mapError(failure))).type !== "Directory") {

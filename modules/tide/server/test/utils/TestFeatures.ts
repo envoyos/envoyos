@@ -25,7 +25,7 @@ export const testFeatures = <R, E>(models: Layer.Layer<Models | R, E>) =>
       Layer.mergeAll(
         TestDatabase,
         TestObjectStorage,
-        AppConfig.layer("https://tide.envoyos.localhost"),
+        AppConfig.layer("https://tide.os.localhost"),
         Layer.mock(TideAccess, {}),
         WorkflowEngine.layerMemory,
         TestHttp,
@@ -36,8 +36,8 @@ export const testFeatures = <R, E>(models: Layer.Layer<Models | R, E>) =>
     Layer.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
-          ENVOYOS_TELEGRAM_BOT_USERNAME: "tide_test_bot",
-          ENVOYOS_TELEGRAM_BOT_TOKEN: "1000:test-token"
+          TELEGRAM_BOT_USERNAME: "tide_test_bot",
+          TELEGRAM_BOT_TOKEN: "1000:test-token"
         })
       )
     )

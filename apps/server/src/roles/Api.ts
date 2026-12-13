@@ -74,9 +74,9 @@ export const apiRoutes = (config: ServerConfig) => {
     ...ids.map(library)
   ]
 
-  const api = HttpApi.make("envoyos").add(system, identity, ...modules.map(({ group }) => group)).annotateMerge(
+  const api = HttpApi.make("workspace").add(system, identity, ...modules.map(({ group }) => group)).annotateMerge(
     OpenApi.annotations({
-      title: "envoyos API",
+      title: "workspace API",
       version: "0.0.1",
       description:
         "Use the application prefix on the central API host. Local fixture items persist in the development database."

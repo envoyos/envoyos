@@ -1,6 +1,6 @@
 # Provider operations
 
-ENVOYOS keeps credentials on the server. An app calls a named operation on a binding. The binding selects an account and a resource. The operation fixes the HTTP method, provider host and route.
+The platform keeps credentials on the server. An app calls a named operation on a binding. The binding selects an account and a resource. The operation fixes the HTTP method, provider host and route.
 
 ## Find an operation
 
@@ -22,11 +22,11 @@ The catalogue covers 90 operations across Gmail, Drive, Calendar, Tasks, Contact
 | `file`                                    | Choose a file visible in Drive.                                                                                                   |
 | `document`, `spreadsheet`, `presentation` | Drive lists files by MIME type. Discovery needs permission to list Drive metadata in addition to the relevant editor permissions. |
 
-For a spreadsheet, grant a values operation when the app only edits cells. Values use `RAW` by default. Choose `USER_ENTERED` only when Google should interpret formulas and dates. The three editors also accept native `batchUpdate` requests for a single bound file. These batches can delete content, so ENVOYOS classifies them as destructive. Review every request in a batch.
+For a spreadsheet, grant a values operation when the app only edits cells. Values use `RAW` by default. Choose `USER_ENTERED` only when Google should interpret formulas and dates. The three editors also accept native `batchUpdate` requests for a single bound file. These batches can delete content, so The platform classifies them as destructive. Review every request in a batch.
 
 ## PostHog
 
-Connect a personal API key to `https://us.posthog.com` or `https://eu.posthog.com`. For self-hosted instances, set `ENVOYOS_POSTHOG_ORIGINS` on the server to a comma-separated list of trusted HTTPS origins without paths or trailing slashes. These hosts receive bearer credentials.
+Connect a personal API key to `https://us.posthog.com` or `https://eu.posthog.com`. For self-hosted instances, set `POSTHOG_ORIGINS` on the server to a comma-separated list of trusted HTTPS origins without paths or trailing slashes. These hosts receive bearer credentials.
 
 Allow `user:read` for identity, `project:read` for discovery and the scopes for the operations you intend to grant. PostHog enforces key permissions. Choose a numeric project ID from the account's organizations.
 
@@ -36,6 +36,6 @@ The 67 operations include dashboards, insights, feature flags, annotations, coho
 
 Each call accepts a JSON response up to 4 MiB and times out after 12 seconds. Redirects are disabled. Pagination extracts a Google page token or PostHog offset and builds a fresh request against the pinned host. Binary transfers and arbitrary HTTP routes are outside the catalogue.
 
-Use fake credentials for local tests. Set both `ENVOYOS_FIXTURES=true` and `ENVOYOS_PROVIDER_FIXTURE_ORIGIN=http://127.0.0.1:PORT` with an explicit port. This redirects Google provider traffic to the receiver. PostHog fixture accounts must use that exact origin.
+Use fake credentials for local tests. Set both `FIXTURES=true` and `PROVIDER_FIXTURE_ORIGIN=http://127.0.0.1:PORT` with an explicit port. This redirects Google provider traffic to the receiver. PostHog fixture accounts must use that exact origin.
 
 To add an operation, check the [Google API Discovery documents](https://developers.google.com/discovery/v1/using) or [PostHog OpenAPI schema](https://us.posthog.com/api/schema/?format=json). Define the target, permissions, risk, schemas and request in the provider module. Exercise the route against a local receiver with `pnpm exec vitest run apps/server/test/integration/Providers.test.ts`.

@@ -34,7 +34,7 @@ export const webhookRoutes = (apps: ReadonlyArray<string>) => {
     }))
 
   const layer = HttpApiBuilder.group(
-    HttpApi.make("envoyos").add(webhooks),
+    HttpApi.make("workspace").add(webhooks),
     "webhooks",
     (handlers) =>
       handlers.handleRaw(

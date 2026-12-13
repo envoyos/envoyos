@@ -1,5 +1,5 @@
 [Unit]
-Description=EnvoyOS private infrastructure
+Description=Personal OS private infrastructure
 Requires=docker.service
 After=docker.service
 PartOf=docker.service
@@ -7,13 +7,13 @@ PartOf=docker.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-WorkingDirectory=/etc/envoyos
-RuntimeDirectory=envoyos
+WorkingDirectory=/etc/personal-os
+RuntimeDirectory=personal-os
 RuntimeDirectoryMode=0700
 UMask=0077
-Environment=SOPS_AGE_KEY_FILE=/etc/envoyos/host.age
-ExecStart=/bin/sh /etc/envoyos/start.sh
-ExecReload=/bin/sh /etc/envoyos/start.sh
+Environment=SOPS_AGE_KEY_FILE=/etc/personal-os/host.age
+ExecStart=/bin/sh /etc/personal-os/start.sh
+ExecReload=/bin/sh /etc/personal-os/start.sh
 ExecStop=/usr/bin/docker compose down
 TimeoutStartSec=180
 TimeoutStopSec=120

@@ -7,7 +7,7 @@ import { SegmentedControl, SegmentedControlItem } from "./segmented-control.tsx"
 
 export type ThemePreference = "light" | "dark" | "system"
 
-const STORAGE_KEY = "envoyos-theme"
+const STORAGE_KEY = "workspace-theme"
 const DARK_QUERY = "(prefers-color-scheme: dark)"
 
 /**
@@ -15,7 +15,7 @@ const DARK_QUERY = "(prefers-color-scheme: dark)"
  * flashing light. It mirrors `applyTheme`.
  */
 export const THEME_BOOT_SCRIPT =
-  `(()=>{try{document.documentElement.dataset.accent=localStorage.getItem("envoyos-accent")||"blue";var p=localStorage.getItem("${STORAGE_KEY}")||"system";var d=p==="dark"||(p==="system"&&matchMedia("${DARK_QUERY}").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light"}catch(e){}})()`
+  `(()=>{try{document.documentElement.dataset.accent=localStorage.getItem("workspace-accent")||"blue";var p=localStorage.getItem("${STORAGE_KEY}")||"system";var d=p==="dark"||(p==="system"&&matchMedia("${DARK_QUERY}").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light"}catch(e){}})()`
 
 const listeners = new Set<() => void>()
 

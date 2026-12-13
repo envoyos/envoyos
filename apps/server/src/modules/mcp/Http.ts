@@ -52,7 +52,7 @@ export const mcpRoutes = (config: ServerConfig) => {
         Effect.catch((error) => failure(error instanceof IntegrationError ? new Unauthorized() : error))
       )
 
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(mcp), "mcp", (handlers) => handlers.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(mcp), "mcp", (handlers) => handlers.handleAll({
     catalogue: () => owner(() => Effect.succeed(native.flatMap((entry) => entry.mcp?.catalogue ?? []))),
     clients: () => owner((actor) => Clients.list(actor.owner)),
     issue: ({ payload }) =>

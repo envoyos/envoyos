@@ -45,7 +45,7 @@ export const invite = Effect.fn("Notifications.invite")(function*(call: Call, in
   const link = secret()
   const delivery = yield* deliver(
     { kind: "email", address: email },
-    { text: "Verify your email to request guest access to EnvoyOS.", link: call.origin + "/#invite=" + link },
+    { text: "Verify your email to request guest access to Personal OS.", link: call.origin + "/auth#invite=" + link },
     grant.id
   )
 
@@ -100,7 +100,9 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
       (address) =>
         deliver(
           { kind: "email", address: Redacted.value(address) },
-          { text: "Your EnvoyOS invitation code is " + proof + ". It expires in 10 minutes. Do not share this code." },
+          {
+            text: "Your Personal OS invitation code is " + proof + ". It expires in 10 minutes. Do not share this code."
+          },
           randomUUID()
         )
     )

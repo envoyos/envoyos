@@ -12,7 +12,7 @@ import { Workflow, type WorkflowEngine } from "effect/workflow"
 import { cluster, runnerAddress } from "./engine/Cluster.ts"
 
 // Only opaque references enter the engine database. The worker resolves current access on every attempt.
-const attempt = Workflow.make("envoyos.attempt.v1", {
+const attempt = Workflow.make("workspace.attempt.v1", {
   payload: { run: Schema.String.check(Schema.isUUID()), generation: Schema.Int.check(Schema.isGreaterThan(0)) },
   error: Schema.Literal("ExecutionFailed"),
   idempotencyKey: ({ run, generation }) => run + ":" + generation
@@ -41,7 +41,7 @@ export interface Operations {
 
 const scheduler = (tick: Operations["tick"]) =>
   Singleton.make(
-    "envoyos.scheduler",
+    "workspace.scheduler",
     tick.pipe(
       Effect.withSpan("Workflows.tick"),
       Effect.catchCause(() => Effect.logError("Scheduler pass failed. Retrying on the next pass.")),

@@ -12,5 +12,5 @@ coverage/
 *.pem
 *.key
 *.age
-.envoyos/
+.personal-os/
 .tanstack/

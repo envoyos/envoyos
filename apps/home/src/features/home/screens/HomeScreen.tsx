@@ -5,6 +5,7 @@
  */
 import { usePreference } from "@envoyos/react/Access"
 import { useNow } from "@envoyos/react/Browser"
+import { useOwner } from "@envoyos/react/Owner"
 import {
   ArrowUpRight,
   BookOpen,
@@ -44,8 +45,9 @@ function Today() {
 export function Home({ scenario }: { readonly scenario: string | null }) {
   const [open, setOpen] = useState(scenario === "launcher")
   const preview = scenario !== null
+  const owner = useOwner(preview)
   const local = location.hostname === "localhost"
-  const account = local ? "http://localhost:4002/" : "https://auth." + location.host + "/"
+  const account = "/auth"
   const kit = local ? "http://localhost:4000/" : "https://ui." + location.host + "/"
   const consoleUrl = local ? "http://localhost:4004/" : "https://console." + location.host + "/"
   const suffix = preview ? "?preview" : ""
@@ -65,9 +67,18 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   return (
     <main className="mx-auto min-h-dvh max-w-4xl px-5 pb-20 text-[13px] sm:px-12 [&_a]:focus-ring [&_button]:focus-ring">
       <header className="flex h-20 items-center justify-between">
-        <Suspense fallback={<span className="h-5 w-24" />}>
-          <Lockup size="sm" />
-        </Suspense>
+        {owner?.name || owner?.image ?
+          (
+            <span className="mr-4 flex min-w-0 items-center gap-2.5 text-base font-semibold">
+              {owner.image && <img alt="" src={owner.image} className="size-8 rounded-lg" />}
+              <span className="truncate">{owner.name ?? "Workspace"}</span>
+            </span>
+          ) :
+          (
+            <Suspense fallback={<span className="h-5 w-24" />}>
+              <Lockup size="sm" />
+            </Suspense>
+          )}
         <ThemeSwitch className="w-28" />
       </header>
       <section className="mt-[8vh]">

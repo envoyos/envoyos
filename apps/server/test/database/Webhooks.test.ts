@@ -24,7 +24,7 @@ const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
 const target = "https://relay.example.test/notify"
 
 const secrets = Credentials.layer.pipe(Layer.provide([
-  ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_VAULT_FILE: "key" })),
+  ConfigProvider.layer(ConfigProvider.fromUnknown({ VAULT_FILE: "key" })),
   FileSystem.layerNoop({
     readFileString: () => Effect.succeed(JSON.stringify({
       current: "current",
@@ -53,7 +53,7 @@ const sign = (secret: string, id: string, time: string, body: string | Buffer) =
 const { group, layer: routes } = webhookRoutes(["alpha"])
 
 const server = HttpRouter.serve(
-  HttpApiBuilder.layer(HttpApi.make("envoyos").add(group)).pipe(Layer.provide(routes)),
+  HttpApiBuilder.layer(HttpApi.make("workspace").add(group)).pipe(Layer.provide(routes)),
   { disableListenLog: true, disableLogger: true }
 ).pipe(Layer.provideMerge(NodeHttpServer.layerTest))
 
@@ -230,7 +230,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         assert.lengthOf(seen, 2)
       }).pipe(
         Effect.provide([runtime, secrets]),
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_WEBHOOK_DESTINATIONS: target })))
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ WEBHOOK_DESTINATIONS: target })))
       )
     }))
 })

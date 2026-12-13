@@ -36,7 +36,7 @@ test("the static host has no API proxy or fallback for missing assets", async ({
 
 test("Scalar renders the central contract", async ({ page }) => {
   await page.goto(origins.api + "/docs")
-  await expect(page.getByRole("heading", { name: "envoyos API" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "workspace API" })).toBeVisible()
 
   await page.getByRole("link", { name: "alpha", exact: true }).click()
   await expect(page.locator("body")).toContainText("/alpha/example")

@@ -23,8 +23,8 @@ const KEY = <KeyRoundIcon />
 const SKILLS = "npx skills add envoy1084/tide"
 
 const SAMPLE_CONFIG = new McpConfig({
-  url: "https://mcp.envoyos.xyz/mcp",
-  config: { mcpServers: { envoyos: { type: "http", url: "https://mcp.envoyos.xyz/mcp" } } },
+  url: "https://mcp.example.com/mcp",
+  config: { mcpServers: { workspace: { type: "http", url: "https://mcp.example.com/mcp" } } },
   scopes: { agent: ["read", "write"], readOnly: ["read"] }
 })
 
@@ -55,7 +55,7 @@ const timesWords = (times: ReadonlyArray<string>): string => {
 
 /**
  * The agent: its recent cycles with what each did, when cycles run and what happens when one is missed, and how to
- * connect it from T3 Code (the MCP config, the skills, the two automations and an envoyos MCP token).
+ * connect it from T3 Code (the MCP config, the skills, the two automations and an workspace MCP token).
  */
 export function AgentScreen() {
   const settings = useAtomValue(settingsAtom)

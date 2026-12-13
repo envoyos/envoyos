@@ -29,7 +29,7 @@ export function Shell() {
   return (
     <MotionConfig reducedMotion="user">
       <HapticsProvider>
-        <SidebarProvider contained className="h-dvh" storageKey="envoyos-uikit-sidebar">
+        <SidebarProvider contained className="h-dvh" storageKey="workspace-uikit-sidebar">
           <KitSidebar />
           <SidebarInset className="min-h-0 overflow-y-auto overscroll-contain md:my-2 md:me-2 md:rounded-xl md:shadow-card">
             <header className="sticky top-0 z-30 flex h-11 shrink-0 items-center gap-2 border-b border-divider bg-bg/95 px-3 text-[13px] font-medium backdrop-blur-xl sm:px-5">

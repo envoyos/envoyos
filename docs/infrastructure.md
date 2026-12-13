@@ -1,6 +1,6 @@
 # Infrastructure providers
 
-Set these variables on the server. Dev and Dokploy inherit the names in [providers.yaml](../infrastructure/providers.yaml). Host deployments can use a private `/run/envoyos/providers.env`. Restart after changes. Prefix each setting below with `ENVOYOS_` unless it starts with `AWS_`.
+Set these variables on the server. Dev and Dokploy inherit the names in [providers.yaml](../infrastructure/providers.yaml). Host deployments can use a private `/run/personal-os/providers.env`. Restart after changes. Use the setting names exactly as shown.
 
 | Setting             | Choices and configuration                                                                                                                                                                                                                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

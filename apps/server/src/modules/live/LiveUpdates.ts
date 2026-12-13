@@ -11,8 +11,8 @@ import { transport } from "./LiveTransport.ts"
 
 type Hint = typeof LiveHint.Type
 type Invalidation = Hint | "refresh"
-const active = Metric.gauge("envoyos_live_connections")
-const dropped = Metric.counter("envoyos_live_dropped")
+const active = Metric.gauge("platform_live_connections")
+const dropped = Metric.counter("platform_live_dropped")
 
 const make = Effect.gen(function*() {
   const clients = new Set<(hint: Invalidation) => Effect.Effect<void>>()

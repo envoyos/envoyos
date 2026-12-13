@@ -9,15 +9,15 @@ In Console, open **Machines**, choose a machine and select **Edit machine** to c
 Use a private directory for the credential file. On a machine with the workspace installed, set the deployment domain and an unused file path.
 
 ```sh
-export ENVOYOS_DOMAIN=envoyos.xyz
-export ENVOYOS_WORKER_FILE="$HOME/.envoyos-worker.json"
-export ENVOYOS_WORKER_CAPACITY=2
+export DOMAIN=example.com
+export WORKER_FILE="$HOME/.workspace-worker.json"
+export WORKER_CAPACITY=2
 pnpm worker pair --app alpha --label mac
 ```
 
-`alpha` is a development fixture. Substitute an enabled app in your deployment. For local HTTPS, set `ENVOYOS_DOMAIN=envoyos.localhost`, set `ENVOYOS_HTTPS_PORT` to the development HTTPS port and point `NODE_EXTRA_CA_CERTS` at the development `.envoyos/root.crt`.
+`alpha` is a development fixture. Substitute an enabled app in your deployment. For local HTTPS, set `DOMAIN=os.localhost`, set `HTTPS_PORT` to the development HTTPS port and point `NODE_EXTRA_CA_CERTS` at the development `.personal-os/root.crt`.
 
-1. Follow [device pairing](identity.md#pair-a-client) on the auth host. Inspect the code, app, label, kind `worker` and action `execute`. Approve only your own request within ten minutes.
+1. Follow [device pairing](identity.md#pair-a-client) at `/auth` on Home. Inspect the code, app, label, kind `worker` and action `execute`. Approve only your own request within ten minutes.
 2. Wait for the worker to save its credential. The CLI creates the file with mode 0600 and refuses to overwrite a file. Keep it private. The credential expires after 30 days. To replace it, revoke the old device and pair again with a new path.
 3. On the server, run `pnpm machines list`. With the trusted operator environment, run `pnpm machines configure <id> --capacity 2` to grant checksum work. Pairing alone grants no workload.
 4. On the paired machine, run `pnpm worker status` to check the credential and approved capacity. Run `pnpm worker start` to receive work.

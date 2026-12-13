@@ -43,8 +43,8 @@ export function NotificationsScreen() {
             <DialogHeader>
               <DialogTitle>Connect Telegram</DialogTitle>
               <DialogDescription>
-                One private chat receives alerts from envoyos and your apps. Connecting a new chat replaces the current
-                one.
+                One private chat receives alerts from workspace and your apps. Connecting a new chat replaces the
+                current one.
               </DialogDescription>
             </DialogHeader>
             <DialogBody>

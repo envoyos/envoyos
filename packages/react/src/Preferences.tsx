@@ -67,7 +67,7 @@ function Appearance({ theme }: { theme: ThemeBinding }) {
 }
 
 function Preview({ children, surface, theme }: Props) {
-  const [values, update] = useSessionStorage<Values>("envoyos.preview." + surface, {})
+  const [values, update] = useSessionStorage<Values>("workspace.preview." + surface, {})
   const set = useMemo(() => (key: string, value: Value) => update((old) => ({ ...old, [key]: value })), [update])
   return (
     <Context value={{ values, set }}>

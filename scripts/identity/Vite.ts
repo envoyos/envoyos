@@ -17,7 +17,7 @@ export function identityBundle(name: "auth" | "share"): BuildOptions {
     emptyOutDir: false,
     rolldownOptions: { output: { codeSplitting: false } },
     lib: {
-      entry: "src/client.tsx",
+      entry: name === "auth" ? "src/auth.tsx" : "src/client.tsx",
       cssFileName: name,
       formats: ["es"],
       fileName: () => name + ".js"

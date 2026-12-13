@@ -60,7 +60,7 @@ pnpm events drain search --reason "Replace worker"
 pnpm events resume search --capacity 4 --reason "Provider healthy"
 ```
 
-Run `pnpm events prune` to preview at most 100 completed events. The default window is 30 days. Set `ENVOYOS_EVENT_RETENTION_DAYS` or pass `--days`. Add `--apply` to delete the selected history and receipts. Keep the window at least as long as any provider deduplication period. Unresolved deliveries, revision counters and the audit log survive pruning.
+Run `pnpm events prune` to preview at most 100 completed events. The default window is 30 days. Set `EVENT_RETENTION_DAYS` or pass `--days`. Add `--apply` to delete the selected history and receipts. Keep the window at least as long as any provider deduplication period. Unresolved deliveries, revision counters and the audit log survive pruning.
 
 ## Connect a static app
 
@@ -72,7 +72,7 @@ import { Stream } from "effect"
 
 const changes = subscribe({
   app: "alpha",
-  baseUrl: "https://api.envoyos.xyz/alpha",
+  baseUrl: "https://api.example.com/alpha",
   resource: "settings",
   id: "timezone"
 })
@@ -90,4 +90,4 @@ Register the name, version and target consumers in [the event registry](../core/
 
 Register the subscriber's admission policy in a migration and its implementation in [the server dispatcher](../apps/server/src/modules/events/Dispatch.ts). Use the supplied idempotency key for remote writes. Return an unknown outcome if the provider may have accepted a write. Keep older decoders while retained envelopes use them. New consumers receive future publications. Plan an explicit backfill for historical data.
 
-Inspect metrics prefixed with `envoyos_events_` and `envoyos_live_` for backlog age, attempts, failures, replay, dropped hints, connections and transport health. Use the owner event record for the event ID. When a submitting span exists, the delivery trace links back to it. See the [waterfall guide](operations/tracing.md). Metric labels exclude resource and event IDs.
+Inspect metrics prefixed with `platform_events_` and `platform_live_` for backlog age, attempts, failures, replay, dropped hints, connections and transport health. Use the owner event record for the event ID. When a submitting span exists, the delivery trace links back to it. See the [waterfall guide](operations/tracing.md). Metric labels exclude resource and event IDs.

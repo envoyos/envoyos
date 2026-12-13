@@ -1,5 +1,5 @@
 /**
- * Passkey registration and authentication on the account host.
+ * Passkey registration and authentication on the Home origin.
  * @stability unstable
  * @since 0.0.1
  */
@@ -15,7 +15,16 @@ const challenge = Schema.Struct({ challenge: Schema.String, options: Schema.Unkn
  * @since 0.0.1
  */
 export const authenticate = Effect.fnUntraced(function*(mode: string, secret: string) {
-  const start = yield* post("begin", { mode, secret }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(challenge)))
+  const displayName = mode === "bootstrap"
+    ? document.querySelector<HTMLInputElement>("#owner-name")!.value.trim() || undefined
+    : undefined
+  const avatar = mode === "bootstrap"
+    ? document.querySelector<HTMLInputElement>("#owner-photo")!.value || undefined
+    : undefined
+
+  const start = yield* post("begin", { mode, secret, displayName }).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(challenge))
+  )
   const credential = yield* Effect.tryPromise((signal) =>
     mode === "login"
       ? navigator.credentials.get({
@@ -33,5 +42,5 @@ export const authenticate = Effect.fnUntraced(function*(mode: string, secret: st
   )
 
   if (!(credential instanceof PublicKeyCredential)) return yield* Effect.fail("Passkey required")
-  return yield* post("finish", { challenge: start.challenge, credential: credential.toJSON() })
+  return yield* post("finish", { challenge: start.challenge, credential: credential.toJSON(), displayName, avatar })
 })

@@ -3,8 +3,8 @@ set -eu
 umask 077
 
 primary() {
-  docker compose -p "${ENVOYOS_COMPOSE_PROJECT:?select the EnvoyOS project}" \
-    -f "${ENVOYOS_BACKUP_COMPOSE:-infrastructure/compose.backup.dokploy.yaml}" "$@"
+  docker compose -p "${COMPOSE_PROJECT:?select the Personal OS project}" \
+    -f "${BACKUP_COMPOSE:-infrastructure/compose.backup.dokploy.yaml}" "$@"
 }
 
 writer() {
@@ -12,7 +12,7 @@ writer() {
 }
 
 postgres() {
-  primary exec -T -u postgres postgres envoyos-backup "$@"
+  primary exec -T -u postgres postgres workspace-backup "$@"
 }
 
 case "${1:-}" in

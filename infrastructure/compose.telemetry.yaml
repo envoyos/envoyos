@@ -13,12 +13,12 @@ services:
   server:
     networks: [telemetry]
     environment:
-      ENVOYOS_TELEMETRY_PROVIDER: grafana
-      ENVOYOS_TELEMETRY_ENDPOINT: http://collector:4318
-      ENVOYOS_PROMETHEUS_URL: http://prometheus:9090
-      ENVOYOS_LOKI_URL: http://loki:3100
-      ENVOYOS_TEMPO_URL: http://tempo:3200
-      ENVOYOS_ALERT_TOKEN: ${ENVOYOS_ALERT_TOKEN:?provide an alert signing token}
+      TELEMETRY_PROVIDER: grafana
+      TELEMETRY_ENDPOINT: http://collector:4318
+      PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+      TEMPO_URL: http://tempo:3200
+      ALERT_TOKEN: ${ALERT_TOKEN:?provide an alert signing token}
 
   collector:
     <<: *monitor
@@ -51,12 +51,12 @@ services:
   loki:
     <<: *monitor
     image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
-    command: ["-config.file=/etc/loki/envoyos.yaml"]
+    command: ["-config.file=/etc/loki/workspace.yaml"]
     mem_limit: 384m
     environment:
       GOMEMLIMIT: 260MiB
     volumes:
-      - ./telemetry/loki.yaml:/etc/loki/envoyos.yaml:ro
+      - ./telemetry/loki.yaml:/etc/loki/workspace.yaml:ro
       - telemetry_logs:/loki
 
   tempo:
@@ -76,21 +76,21 @@ services:
     networks: [telemetry, grafana_admin]
     mem_limit: 384m
     ports:
-      - "127.0.0.1:${ENVOYOS_GRAFANA_PORT:-33000}:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-33000}:3000"
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${ENVOYOS_GRAFANA_PASSWORD:?provide a private Grafana password}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?provide a private Grafana password}
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/envoyos/platform.json
-      ENVOYOS_ALERT_TOKEN: ${ENVOYOS_ALERT_TOKEN:?provide an alert signing token}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/personal-os/platform.json
+      ALERT_TOKEN: ${ALERT_TOKEN:?provide an alert signing token}
     volumes:
       - ./telemetry/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
       - ./telemetry/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
-      - ./telemetry/grafana/dashboards:/etc/envoyos:ro
+      - ./telemetry/grafana/dashboards:/etc/personal-os:ro
       - ./telemetry/alerts/rules.yaml:/etc/grafana/provisioning/alerting/rules.yaml:ro
       - ./telemetry/alerts/contacts.yaml:/etc/grafana/provisioning/alerting/contacts.yaml:ro
       - ./telemetry/alerts/routing.yaml:/etc/grafana/provisioning/alerting/routing.yaml:ro

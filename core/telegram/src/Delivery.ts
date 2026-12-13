@@ -3,7 +3,7 @@ import { HttpClientRequest } from "effect/http"
 
 /** @internal */
 export const sendMessage = Effect.fnUntraced(function*(chat: string, text: string) {
-  const token = yield* Config.Redacted("ENVOYOS_TELEGRAM_BOT_TOKEN")
+  const token = yield* Config.Redacted("TELEGRAM_BOT_TOKEN")
 
   if (!/^[0-9]+:[a-zA-Z0-9_-]+$/.test(Redacted.value(token))) return yield* Effect.fail("InvalidToken")
 

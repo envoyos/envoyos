@@ -73,7 +73,9 @@ const trace = Effect.fnUntraced(function*(id: string, from: number, to: number) 
   })
   const { batches } = yield* Schema.decodeUnknownEffect(waterfall)(result)
   const spans = batches.filter((batch) =>
-    batch.resource.attributes.some(({ key, value }) => key === "service.name" && value.stringValue === "envoyos-server")
+    batch.resource.attributes.some(({ key, value }) =>
+      key === "service.name" && value.stringValue === "workspace-server"
+    )
   ).flatMap((batch) => batch.scopeSpans.flatMap((scope) => scope.spans))
 
   return spans.slice(0, 500).map((item) => {
@@ -98,7 +100,7 @@ const grafana = Effect.fnUntraced(function*(selection: Selection, from: number, 
   if (selection.kind === "trace") return yield* trace(selection.id, from, to)
 
   if (selection.kind === "search") {
-    const filters = ["resource.service.name = \"envoyos-server\""]
+    const filters = ["resource.service.name = \"workspace-server\""]
     if (selection.mode === "all") filters.push("name != \"OPTIONS unmatched\"")
     if (selection.mode === "slow") filters.push("duration >= 1s")
     if (selection.mode === "failures") filters.push("status = error")
@@ -132,7 +134,7 @@ const grafana = Effect.fnUntraced(function*(selection: Selection, from: number, 
     })
   }
 
-  const filters = ["{service_name=\"envoyos-server\"}"]
+  const filters = ["{service_name=\"workspace-server\"}"]
 
   if (selection.app) filters.push("app=\"" + selection.app + "\"")
   if (selection.trace) filters.push("trace_id=\"" + selection.trace + "\"")
@@ -192,7 +194,7 @@ export const read = Effect.fn("Telemetry.diagnostics")(function*(
     } satisfies typeof Telemetry.records.Type
   }
 
-  const token = mode === "axiom" ? yield* Config.option(Config.Redacted("ENVOYOS_AXIOM_READ_TOKEN")) : Option.none()
+  const token = mode === "axiom" ? yield* Config.option(Config.Redacted("AXIOM_READ_TOKEN")) : Option.none()
   if (mode === "axiom" && Option.isNone(token)) return yield* reject("Unavailable")
   const rows = Option.isSome(token)
     ? yield* Axiom.read(selection, from, to, token.value)

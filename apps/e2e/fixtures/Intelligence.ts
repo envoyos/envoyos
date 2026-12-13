@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 
 import { origins } from "./Origins.ts"
 
-const fixtures = await Effect.runPromise(Config.Boolean("ENVOYOS_TEST_AI_FIXTURES").pipe(Config.withDefault(false)))
+const fixtures = await Effect.runPromise(Config.Boolean("TEST_AI_FIXTURES").pipe(Config.withDefault(false)))
 
 export async function intelligenceJourney(
   page: Page,
@@ -29,7 +29,7 @@ export async function intelligenceJourney(
   expect(created.status()).toBe(200)
 
   const { id: connection } = await created.json()
-  const operation = "envoyos.applications.current"
+  const operation = "workspace.applications.current"
 
   expect((await post("/connections/" + connection + "/targets", { kind: "workspace" })).status()).toBe(200)
 

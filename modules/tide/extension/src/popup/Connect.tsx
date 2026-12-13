@@ -84,11 +84,11 @@ export function Connect({ serverUrl: initialUrl, onPaired }: {
   return (
     <form className="flex flex-col gap-4" onSubmit={submit}>
       <Field invalid={badAddress}>
-        <FieldLabel>envoyos API address</FieldLabel>
+        <FieldLabel>workspace API address</FieldLabel>
         <Input
           value={serverUrl}
           onValueChange={setServerUrl}
-          placeholder="https://api.envoyos.xyz"
+          placeholder="https://api.example.com"
           inputMode="url"
           autoCapitalize="off"
           autoCorrect="off"

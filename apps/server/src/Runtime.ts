@@ -37,11 +37,11 @@ const samplePool = Effect.gen(function*() {
   const client = yield* PgClient
   const stats = yield* client.poolStats
 
-  yield* Metric.update(Metric.gauge("envoyos_pool_pending"), stats.pending)
+  yield* Metric.update(Metric.gauge("platform_pool_pending"), stats.pending)
 
   const [wait] = yield* Effect.scoped(Effect.timed(client.reserve)).pipe(Effect.timeout("2 seconds"))
 
-  yield* Metric.update(Metric.gauge("envoyos_pool_checkout_ms"), Duration.toMillis(wait))
+  yield* Metric.update(Metric.gauge("platform_pool_checkout_ms"), Duration.toMillis(wait))
 })
 
 const poll = <A, E, R>(name: string, work: Effect.Effect<A, E, R>, seconds = 2) =>
@@ -86,8 +86,8 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
       yield* installRepair()
       yield* observeApplications(apps)
 
-      if (yield* Config.String("ENVOYOS_TELEMETRY_ENDPOINT").pipe(Config.withDefault(""))) {
-        if (yield* Config.Boolean("ENVOYOS_BACKUP_ENABLED").pipe(Config.withDefault(false))) {
+      if (yield* Config.String("TELEMETRY_ENDPOINT").pipe(Config.withDefault(""))) {
+        if (yield* Config.Boolean("BACKUP_ENABLED").pipe(Config.withDefault(false))) {
           yield* poll("Recovery.health", collectRecovery, 30)
         }
 

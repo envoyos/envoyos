@@ -61,7 +61,7 @@ export const telemetryCommands = (asOwner: Owner) => {
     summary("health", "health"),
     summary("storage", "storage"),
     Command.make("retention", {}, () => asOwner(() => Effect.gen(function*() {
-      const hosted = yield* Config.option(Config.String("ENVOYOS_AXIOM_DOMAIN"))
+      const hosted = yield* Config.option(Config.String("AXIOM_DOMAIN"))
 
       return Option.isSome(hosted)
         ? { source: "axiom", retention: "See dataset settings" }

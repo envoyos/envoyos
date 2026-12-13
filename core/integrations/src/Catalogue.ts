@@ -19,7 +19,7 @@ import { adapters } from "./providers/Registry.ts"
  */
 export const providers = Object.entries(adapters).map(([id, adapter]) => ({
   id,
-  authentication: id === "envoyos"
+  authentication: id === "workspace"
     ? "owner"
     : id === "google"
     ? "oauth2"

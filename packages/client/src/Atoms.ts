@@ -25,7 +25,7 @@ import { Atom, AtomHttpApi } from "effect/reactivity"
 
 import { authenticated, credentials } from "./Client.ts"
 
-const api = HttpApi.make("envoyos").add(
+const api = HttpApi.make("workspace").add(
   system,
   dashboard,
   operations,

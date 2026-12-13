@@ -7,7 +7,7 @@ export async function workflowJourney(page: Page, guest: Page, csrf: string, adm
   const { request } = page
   const app = origins.api + "/alpha"
   const system = origins.api + "/system"
-  const headers = { origin: origins.alpha, "x-envoyos-csrf": csrf }
+  const headers = { origin: origins.alpha, "x-csrf": csrf }
   const catalogue = system + "/integrations/operations"
 
   expect((await guest.request.get(catalogue)).status()).toBe(401)

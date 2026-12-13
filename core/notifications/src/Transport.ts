@@ -28,18 +28,18 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
 
   switch (target.kind) {
     case "email": {
-      const provider = yield* Config.Literals(["resend", "postmark", "smtp", "ses"], "ENVOYOS_EMAIL_PROVIDER").pipe(
+      const provider = yield* Config.Literals(["resend", "postmark", "smtp", "ses"], "EMAIL_PROVIDER").pipe(
         Config.withDefault("resend")
       )
-      const from = yield* Config.NonEmptyString("ENVOYOS_EMAIL_FROM")
+      const from = yield* Config.NonEmptyString("EMAIL_FROM")
 
       if (provider === "smtp" || provider === "ses") {
         const host = provider === "ses"
-          ? "email-smtp." + (yield* Config.NonEmptyString("ENVOYOS_SES_REGION")) + ".amazonaws.com"
-          : yield* Config.NonEmptyString("ENVOYOS_SMTP_HOST")
-        const port = yield* Config.Port("ENVOYOS_SMTP_PORT").pipe(Config.withDefault(587))
-        const user = yield* Config.NonEmptyString("ENVOYOS_SMTP_USER")
-        const pass = yield* Config.Redacted("ENVOYOS_SMTP_PASSWORD")
+          ? "email-smtp." + (yield* Config.NonEmptyString("SES_REGION")) + ".amazonaws.com"
+          : yield* Config.NonEmptyString("SMTP_HOST")
+        const port = yield* Config.Port("SMTP_PORT").pipe(Config.withDefault(587))
+        const user = yield* Config.NonEmptyString("SMTP_USER")
+        const pass = yield* Config.Redacted("SMTP_PASSWORD")
         return Effect.tryPromise(() =>
           createTransport({
             host,
@@ -50,28 +50,28 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
             greetingTimeout: 4000,
             socketTimeout: 5000,
             auth: { user, pass: Redacted.value(pass) }
-          }).sendMail({ from, to: target.address, subject: "EnvoyOS", text })
+          }).sendMail({ from, to: target.address, subject: "Personal OS", text })
         ).pipe(Effect.asVoid)
       }
       if (provider === "postmark") {
-        const token = yield* Config.Redacted("ENVOYOS_POSTMARK_TOKEN")
+        const token = yield* Config.Redacted("POSTMARK_TOKEN")
         return HttpClientRequest.post("https://api.postmarkapp.com/email").pipe(
           HttpClientRequest.setHeader("X-Postmark-Server-Token", Redacted.value(token)),
-          HttpClientRequest.bodyJsonUnsafe({ From: from, To: target.address, Subject: "EnvoyOS", TextBody: text })
+          HttpClientRequest.bodyJsonUnsafe({ From: from, To: target.address, Subject: "Personal OS", TextBody: text })
         )
       }
-      const token = yield* Config.Redacted("ENVOYOS_RESEND_API_KEY")
+      const token = yield* Config.Redacted("RESEND_API_KEY")
       return HttpClientRequest.post("https://api.resend.com/emails").pipe(
         HttpClientRequest.bearerToken(token),
         HttpClientRequest.setHeader("idempotency-key", key),
-        HttpClientRequest.bodyJsonUnsafe({ from, to: [target.address], subject: "EnvoyOS", text })
+        HttpClientRequest.bodyJsonUnsafe({ from, to: [target.address], subject: "Personal OS", text })
       )
     }
 
     case "sms": {
-      const provider = yield* Config.Literals(["twilio", "sns"], "ENVOYOS_SMS_PROVIDER")
+      const provider = yield* Config.Literals(["twilio", "sns"], "SMS_PROVIDER")
       if (provider === "sns") {
-        const region = yield* Config.NonEmptyString("ENVOYOS_SNS_REGION")
+        const region = yield* Config.NonEmptyString("SNS_REGION")
         return Effect.acquireUseRelease(
           Effect.sync(() => new SNSClient({ region, maxAttempts: 1 })),
           (client) =>
@@ -81,9 +81,9 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
           (client) => Effect.sync(() => client.destroy())
         ).pipe(Effect.asVoid)
       }
-      const account = yield* Config.NonEmptyString("ENVOYOS_TWILIO_SID")
-      const token = yield* Config.Redacted("ENVOYOS_TWILIO_TOKEN")
-      const from = yield* Config.NonEmptyString("ENVOYOS_TWILIO_FROM")
+      const account = yield* Config.NonEmptyString("TWILIO_SID")
+      const token = yield* Config.Redacted("TWILIO_TOKEN")
+      const from = yield* Config.NonEmptyString("TWILIO_FROM")
       return HttpClientRequest.post(
         "https://api.twilio.com/2010-04-01/Accounts/" + encodeURIComponent(account) + "/Messages.json"
       ).pipe(
@@ -94,9 +94,9 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
     case "telegram":
       return yield* sendMessage(target.chat, text)
     case "push": {
-      const subject = yield* Config.NonEmptyString("ENVOYOS_VAPID_SUBJECT")
-      const publicKey = yield* Config.NonEmptyString("ENVOYOS_VAPID_PUBLIC_KEY")
-      const privateKey = yield* Config.Redacted("ENVOYOS_VAPID_PRIVATE_KEY")
+      const subject = yield* Config.NonEmptyString("VAPID_SUBJECT")
+      const publicKey = yield* Config.NonEmptyString("VAPID_PUBLIC_KEY")
+      const privateKey = yield* Config.Redacted("VAPID_PRIVATE_KEY")
 
       const details = yield* Effect.try(() => generateRequestDetails(target, JSON.stringify(message), {
         TTL: 300,

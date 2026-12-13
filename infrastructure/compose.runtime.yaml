@@ -1,13 +1,13 @@
 services:
   migrate:
-    image: ${ENVOYOS_IMAGE:?provide the verified server image digest}
+    image: ${IMAGE:?provide the verified server image digest}
     profiles: [migrate]
     command: ["node", "apps/server/dist/Migrate.js"]
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      ENVOYOS_MIGRATOR_PASSWORD_FILE: /run/secrets/migrator_password
+      MIGRATOR_PASSWORD_FILE: /run/secrets/migrator_password
     secrets: [migrator_password]
     networks: [database]
     read_only: true
@@ -15,30 +15,30 @@ services:
 
   server:
     env_file:
-      - path: /run/envoyos/providers.env
+      - path: /run/personal-os/providers.env
         required: false
-      - path: /run/envoyos/telemetry.env
+      - path: /run/personal-os/telemetry.env
         required: false
-      - path: /run/envoyos/intelligence.env
+      - path: /run/personal-os/intelligence.env
         required: false
-      - path: /run/envoyos/integrations.env
+      - path: /run/personal-os/integrations.env
         required: false
-      - path: /run/envoyos/tide.env
+      - path: /run/personal-os/tide.env
         required: false
     depends_on:
       postgres:
         condition: service_healthy
-    image: ${ENVOYOS_IMAGE:?provide the verified server image digest}
+    image: ${IMAGE:?provide the verified server image digest}
     restart: on-failure
     environment:
-      ENVOYOS_DOMAIN: envoyos.xyz
-      ENVOYOS_ENVIRONMENT: production
-      ENVOYOS_ROLE: all
-      ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}
-      ENVOYOS_FIXTURES: "false"
-      ENVOYOS_RUNTIME_PASSWORD_FILE: /run/secrets/runtime_password
-      ENVOYOS_ENGINE_PASSWORD_FILE: /run/secrets/engine_password
-      ENVOYOS_VAULT_FILE: /run/secrets/vault
+      DOMAIN: ${DOMAIN:?set installation domain}
+      ENVIRONMENT: production
+      ROLE: all
+      DISABLED: ${DISABLED:-}
+      FIXTURES: "false"
+      RUNTIME_PASSWORD_FILE: /run/secrets/runtime_password
+      ENGINE_PASSWORD_FILE: /run/secrets/engine_password
+      VAULT_FILE: /run/secrets/vault
     secrets: [runtime_password, engine_password, vault]
     networks: [application, database]
     read_only: true
@@ -51,6 +51,8 @@ services:
       retries: 3
       start_period: 5s
   edge:
+    environment:
+      DOMAIN: ${DOMAIN:?set installation domain}
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: on-failure
     depends_on:
@@ -58,9 +60,9 @@ services:
         condition: service_healthy
     networks: [edge, application]
     volumes:
-      - /srv/envoyos/products:/srv/products:ro
+      - /srv/personal-os/products:/srv/products:ro
       - ./caddy/production.Caddyfile:/etc/caddy/Caddyfile:ro
 
 secrets:
   vault:
-    file: /run/envoyos/vault
+    file: /run/personal-os/vault

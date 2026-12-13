@@ -32,18 +32,18 @@ export class AppConfig extends Context.Service<AppConfig, {
       Effect.gen(function*() {
         return {
           publicOrigin,
-          auditIpSalt: yield* Config.Redacted("ENVOYOS_TIDE_AUDIT_IP_SALT").pipe(
+          auditIpSalt: yield* Config.Redacted("TIDE_AUDIT_IP_SALT").pipe(
             Config.withDefault(Redacted.make(crypto.randomUUID()))
           ),
           limits: {
-            accountsPerUser: yield* Config.Int("ENVOYOS_TIDE_LIMIT_ACCOUNTS_PER_USER").pipe(Config.withDefault(10)),
-            storageBytesPerUser: yield* Config.Int("ENVOYOS_TIDE_LIMIT_STORAGE_BYTES_PER_USER").pipe(
+            accountsPerUser: yield* Config.Int("TIDE_LIMIT_ACCOUNTS_PER_USER").pipe(Config.withDefault(10)),
+            storageBytesPerUser: yield* Config.Int("TIDE_LIMIT_STORAGE_BYTES_PER_USER").pipe(
               Config.withDefault(1024 * 1024 * 1024)
             )
           },
           ai: {
-            monthlyUsd: yield* Config.Number("ENVOYOS_TIDE_AI_MONTHLY_USD").pipe(Config.withDefault(150)),
-            dailyUsd: yield* Config.Number("ENVOYOS_TIDE_AI_DAILY_USD").pipe(Config.withDefault(8))
+            monthlyUsd: yield* Config.Number("TIDE_AI_MONTHLY_USD").pipe(Config.withDefault(150)),
+            dailyUsd: yield* Config.Number("TIDE_AI_DAILY_USD").pipe(Config.withDefault(8))
           }
         }
       })

@@ -1,7 +1,7 @@
 services:
   prometheus:
     volumes:
-      - ./telemetry/exporters/cache.json:/etc/prometheus/envoyos-cache.json:ro
+      - ./telemetry/exporters/cache.json:/etc/prometheus/workspace-cache.json:ro
 
   redis-exporter:
     image: oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
@@ -19,4 +19,4 @@ services:
 
 secrets:
   redis_exporter:
-    file: ${ENVOYOS_REDIS_EXPORTER_FILE:-/run/envoyos/redis_exporter}
+    file: ${REDIS_EXPORTER_FILE:-/run/personal-os/redis_exporter}

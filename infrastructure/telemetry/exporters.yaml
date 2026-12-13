@@ -9,7 +9,7 @@ x-exporter: &exporter
 services:
   prometheus:
     volumes:
-      - ./telemetry/exporters/targets.json:/etc/prometheus/envoyos-host.json:ro
+      - ./telemetry/exporters/targets.json:/etc/prometheus/workspace-host.json:ro
 
   node-exporter:
     <<: *exporter
@@ -57,8 +57,8 @@ services:
       - --no-collector.stat_statements.include_query
     networks: [telemetry, pg_monitoring]
     environment:
-      DATA_SOURCE_URI: postgres:5432/envoyos?sslmode=disable
-      DATA_SOURCE_USER: envoyos_monitor
+      DATA_SOURCE_URI: postgres:5432/workspace?sslmode=disable
+      DATA_SOURCE_USER: monitor
       DATA_SOURCE_PASS_FILE: /run/secrets/monitor_password
     secrets: [monitor_password]
 
@@ -68,4 +68,4 @@ networks:
 
 secrets:
   monitor_password:
-    file: ${ENVOYOS_MONITOR_PASSWORD_FILE:-/run/envoyos/monitor_password}
+    file: ${MONITOR_PASSWORD_FILE:-/run/personal-os/monitor_password}

@@ -40,7 +40,7 @@ export const typeId = (prefix: string) =>
   )
 
 /**
- * The envoyos owner's UUID encoded as a Tide TypeID.
+ * The workspace owner's UUID encoded as a Tide TypeID.
  *
  * @stability unstable
  * @category ids

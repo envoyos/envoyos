@@ -1,7 +1,7 @@
 {
-  "name": "envoyos Shared item",
+  "name": "Shared item",
   "short_name": "Shared item",
-  "description": "Open an item shared through envoyos, check your access and preview or download files using the permissions granted by the owner.",
+  "description": "Open an item shared with you, check your access and preview or download files using the permissions granted by the owner.",
   "id": "/",
   "scope": "/",
   "start_url": "/",
@@ -10,7 +10,7 @@
   "theme_color": "#101012",
   "icons": [
     {
-      "src": "/assets/envoyos.svg",
+      "src": "/assets/mark.svg",
       "type": "image/svg+xml",
       "sizes": "any"
     },

@@ -15,13 +15,13 @@ import { documents } from "./Schema.ts"
 
 const failure = () => new SearchError({ reason: "Incomplete" })
 const settings = Effect.gen(function*() {
-  const provider = yield* Config.Literals(["postgres", "meilisearch", "typesense"], "ENVOYOS_SEARCH_PROVIDER").pipe(
+  const provider = yield* Config.Literals(["postgres", "meilisearch", "typesense"], "SEARCH_PROVIDER").pipe(
     Config.withDefault("postgres")
   )
   if (provider === "postgres") return
-  const base = yield* Config.NonEmptyString("ENVOYOS_SEARCH_URL")
-  const key = yield* Config.Redacted("ENVOYOS_SEARCH_KEY")
-  const index = yield* Config.NonEmptyString("ENVOYOS_SEARCH_INDEX")
+  const base = yield* Config.NonEmptyString("SEARCH_URL")
+  const key = yield* Config.Redacted("SEARCH_KEY")
+  const index = yield* Config.NonEmptyString("SEARCH_INDEX")
   if (!/^[\w-]+$/.test(index) || URL.parse(base)?.origin !== base) return yield* failure()
   const meili = provider === "meilisearch"
   const url = base + (meili ? "/indexes/" : "/collections/") + index
@@ -105,7 +105,7 @@ const deliver = Effect.fnUntraced(function*(replay: boolean) {
     const size = yield* db.transaction((tx) =>
       Effect.gen(function*() {
         // Serialize publishers without taking row locks during remote I/O.
-        yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('envoyos.search.delivery',0))`)
+        yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace.search.delivery',0))`)
         const rows = yield* tx.select({
           app: documents.app,
           kind: documents.kind,

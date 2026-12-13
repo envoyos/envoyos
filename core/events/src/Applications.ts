@@ -20,7 +20,7 @@ import { enabledApps } from "./Schema.ts"
 export const observeApplications = Effect.fn("Events.observeApplications")(function*(apps: ReadonlyArray<string>) {
   const db = yield* Database
   yield* db.transaction((tx) => Effect.gen(function*() {
-    yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('envoyos.applications',0))`)
+    yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace.applications',0))`)
     const previous = new Set((yield* tx.select().from(enabledApps)).map((row) => row.id))
     const next = new Set(apps)
     for (const id of previous) {

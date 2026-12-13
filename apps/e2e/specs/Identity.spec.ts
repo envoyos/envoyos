@@ -8,10 +8,10 @@ import { storageJourney } from "../fixtures/Storage.ts"
 import { tideJourney } from "../fixtures/Tide.ts"
 import { workspaceJourney } from "../fixtures/Workspace.ts"
 
-const auth = origins.api.replace("api.", "auth.")
+const auth = origins.api.replace("api.", "")
 const share = origins.api.replace("api.", "share.")
 const bootstrap = await Effect.runPromise(Effect.gen(function*() {
-  return yield* Config.option(Config.Redacted("ENVOYOS_TEST_BOOTSTRAP"))
+  return yield* Config.option(Config.Redacted("TEST_BOOTSTRAP"))
 }))
 
 async function authenticator(page: Page) {
@@ -34,12 +34,21 @@ test.use({ trace: "off" })
 test("owner enrollment, app sessions, a private link and recovery", async ({ page, browser, context }) => {
   test.skip(Option.isNone(bootstrap), "Requires a disposable installation with a one-use bootstrap secret")
   const remove = await authenticator(page)
-  await page.goto(auth)
+  await page.goto(auth + "/auth")
   await page.getByRole("button", { name: "More options" }).click()
   await page.getByText("Set up or recover access").click()
   await page.locator("#secret").fill(Redacted.value(Option.getOrThrow(bootstrap)))
+  await page.getByLabel("Display name").fill("Casey")
+  await page.getByLabel("Choose owner photo").setInputFiles("../../packages/ui/brand/icon-180.png")
+  await expect(page.locator("#owner-photo")).toHaveValue(/^[a-zA-Z0-9+/=]+$/)
   await page.getByText("Enroll owner", { exact: true }).click()
   await expect(page.locator("#codes")).not.toBeEmpty()
+  const profileOrigin = origins.api.replace("api.", "console.")
+  const profile = await page.request.get(profileOrigin + "/public/owner.json")
+  expect(await profile.json()).toEqual({ name: "Casey", image: origins.api.replace("api.", "") + "/public/owner.png" })
+  const portrait = await page.request.get(profileOrigin + "/public/owner.png")
+  expect(portrait.headers()["content-type"]).toContain("image/png")
+  expect((await portrait.body()).readUInt32BE(16)).toBe(256)
   const recovery = (await page.locator("#codes").innerText()).split("\n")[0]
   await page.locator("#continue").click()
   await page.locator("summary").filter({ hasText: "Manage owner" }).click()
@@ -102,10 +111,10 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   const headers = { origin: origins.alpha, "idempotency-key": randomUUID() }
   expect((await request.post(api + "/items", { headers, data })).status()).toBe(401)
   expect(
-    (await request.post(api + "/items", { headers: { ...headers, "x-envoyos-csrf": (await other.json()).csrf }, data }))
+    (await request.post(api + "/items", { headers: { ...headers, "x-csrf": (await other.json()).csrf }, data }))
       .status()
   ).toBe(401)
-  expect((await request.post(api + "/items", { headers: { ...headers, "x-envoyos-csrf": csrf }, data })).status()).toBe(
+  expect((await request.post(api + "/items", { headers: { ...headers, "x-csrf": csrf }, data })).status()).toBe(
     200
   )
 
@@ -124,27 +133,32 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   const operator = await context.newPage()
   await operator.goto(consoleOrigin + "/applications")
   await expect(operator.locator("[data-record]").first()).toBeVisible()
+  await expect(operator).toHaveTitle("Applications")
+  await expect(operator.locator("meta[property=\"og:site_name\"]")).toHaveAttribute("content", "Casey")
+  await expect(operator.locator("link[rel=\"icon\"]")).toHaveAttribute("href", auth + "/public/owner.png")
   await operator.getByRole("link", { name: "Settings", exact: true }).click()
   await operator.getByRole("button", { name: "Quiet hours" }).click()
 
   const form = operator.getByRole("dialog")
-  await form.getByLabel("Until").fill("22:00")
+  await form.getByLabel("Until hour").click()
+  await operator.getByRole("option", { name: "22", exact: true }).click()
   await form.getByRole("button", { name: "Set quiet hours" }).click()
   await expect(form.getByRole("alert")).toContainText("different")
-  await form.getByLabel("Until").fill("08:00")
+  await form.getByLabel("Until hour").click()
+  await operator.getByRole("option", { name: "08", exact: true }).click()
   await form.getByRole("button", { name: "Set quiet hours" }).click()
-  await expect(operator.locator("[data-record]").filter({ hasText: "All categories for all applications" }))
+  await expect(operator.getByRole("heading", { name: "All categories for all applications" }))
     .toBeVisible()
   await operator.getByRole("button", { name: "Reset", exact: true }).click()
   await form.getByRole("button", { name: "Restore defaults" }).click()
-  await expect(operator.locator("[data-record]").filter({ hasText: "All categories for all applications" }))
+  await expect(operator.getByRole("heading", { name: "All categories for all applications" }))
     .toHaveCount(0)
   await operator.goto(home)
   await expect(operator.getByRole("region", { name: "Activity" })).toBeVisible()
   await operator.close()
 
   const pair = await command("pair", { kind: "device", app: "alpha", label: "Reader", actions: ["read"], resource: id })
-  await page.goto(auth)
+  await page.goto(auth + "/auth")
   await page.getByRole("button", { name: "More options" }).click()
   await page.getByText("Pair a device").click()
   await page.locator("#pairing").fill(pair.code)
@@ -210,7 +224,7 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   const guest = await guestContext.newPage()
   const invite = await command("invite", { app: "alpha", label: "Tester", role: "tester", days: 7, redeemHours: 2 })
   await authenticator(guest)
-  await guest.goto(auth)
+  await guest.goto(auth + "/auth")
   await guest.getByRole("button", { name: "More options" }).click()
   await guest.getByText("Set up or recover access").click()
   await guest.locator("#secret").fill(invite.invitation)
@@ -269,7 +283,7 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
 
   const replacement = await browser.newPage({ ignoreHTTPSErrors: true })
   await authenticator(replacement)
-  await replacement.goto(auth)
+  await replacement.goto(auth + "/auth")
   await replacement.getByRole("button", { name: "More options" }).click()
   await replacement.getByText("Set up or recover access").click()
   await replacement.locator("#secret").fill(recovery)

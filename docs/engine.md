@@ -5,17 +5,17 @@ Start with `pnpm dev`. The server runs HTTP, scheduling and execution in one pro
 ## Split the server by role
 
 1. Apply [application migrations](database.md) before starting any role. Use the same release, app registry and application database for every process.
-2. Set `ENVOYOS_ROLE` for each process. Run at least one scheduler and one worker, or a single `all` process. The scheduler owns the `envoyos.scheduler` singleton. The worker owns the default workflow shards. The `api` role only serves HTTP and writes submissions to the application database.
-3. Give each scheduler and worker the same engine database. Supply `ENVOYOS_ENGINE_DATABASE_URL` with database, login and current schema all named `envoyos_engine`. The production overlay sets `ENVOYOS_ENGINE_PASSWORD_FILE` instead. This file takes precedence and uses the `postgres` host on port 5432. Effect installs its own tables after checking the connection.
-4. Budget each runner's engine pool separately from its [application pool](database.md#server-settings). `ENVOYOS_ENGINE_POOL_MAX` defaults to 8 and accepts 3 through 64. Allow for overlapping processes during upgrades.
-5. Give each runner a unique, reachable address. Set `ENVOYOS_RUNNER_HOST` to loopback or a private IPv4 address on the machine. Set `ENVOYOS_RUNNER_PORT` to an unused port. Defaults are `127.0.0.1` and `34431`. Keep the socket on a trusted network. Never expose it through the public proxy. Paired devices use the HTTP worker protocol and need no database credentials.
+2. Set `ROLE` for each process. Run at least one scheduler and one worker, or a single `all` process. The scheduler owns the `workspace.scheduler` singleton. The worker owns the default workflow shards. The `api` role only serves HTTP and writes submissions to the application database.
+3. Give each scheduler and worker the same engine database. Supply `ENGINE_DATABASE_URL` with database, login and current schema all named `engine`. The production overlay sets `ENGINE_PASSWORD_FILE` instead. This file takes precedence and uses the `postgres` host on port 5432. Effect installs its own tables after checking the connection.
+4. Budget each runner's engine pool separately from its [application pool](database.md#server-settings). `ENGINE_POOL_MAX` defaults to 8 and accepts 3 through 64. Allow for overlapping processes during upgrades.
+5. Give each runner a unique, reachable address. Set `RUNNER_HOST` to loopback or a private IPv4 address on the machine. Set `RUNNER_PORT` to an unused port. Defaults are `127.0.0.1` and `34431`. Keep the socket on a trusted network. Never expose it through the public proxy. Paired devices use the HTTP worker protocol and need no database credentials.
 
 For three processes on the same machine, run each command in a separate shell with the server environment loaded. Build once with `pnpm build` first.
 
 ```sh
-ENVOYOS_ROLE=api pnpm start
-ENVOYOS_ROLE=scheduler ENVOYOS_RUNNER_PORT=34431 pnpm start
-ENVOYOS_ROLE=worker ENVOYOS_RUNNER_PORT=34432 pnpm start
+ROLE=api pnpm start
+ROLE=scheduler RUNNER_PORT=34431 pnpm start
+ROLE=worker RUNNER_PORT=34432 pnpm start
 ```
 
 Check the `Runner registered` logs for each address and shard group. Only `api` and `all` expose `/health/ready`. Use the built-in Compose HTTP check on those roles only.

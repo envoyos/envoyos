@@ -21,8 +21,8 @@ import { release } from "./release/Command.ts"
 
 const fixtures = Command.make("build-fixtures", {}, () => buildFixtures)
 
-Command.make("envoyos").pipe(
-  Command.withDescription("EnvoyOS workspace commands"),
+Command.make("workspace").pipe(
+  Command.withDescription("Personal OS workspace commands"),
   Command.withSubcommands([storage, bootstrap, circular, timings, dev, fixtures, release, database, rehearsal]),
   Command.run({ version: "0.0.1" }),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),

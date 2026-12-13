@@ -28,7 +28,7 @@ export const SETTINGS_SECTIONS: ReadonlyArray<SettingsSection> = [
   { to: "/settings/ai", label: "AI usage", description: "Models, budget and what they cost" },
   { to: "/settings/telegram", label: "Telegram", description: "Reminders, alerts and quiet hours" },
   { to: "/settings/devices", label: "Devices", description: "Pair the extension and manage API tokens" },
-  { to: "/settings/profile", label: "Profile", description: "Name, profile photo and envoyos account" },
+  { to: "/settings/profile", label: "Profile", description: "Name, profile photo and workspace account" },
   { to: "/settings/security", label: "Security", description: "Passkeys, active sessions and sign-in history" },
   { to: "/settings/general", label: "Appearance", description: "Theme, accent color and time zone" },
   { to: "/settings/storage", label: "Storage", description: "Images tide keeps for you" }

@@ -7,23 +7,22 @@ import * as Inbox from "./Inbox.ts"
 import * as Links from "./TelegramLinks.ts"
 
 /** @internal */
-export const NOT_LINKED =
-  "Connect Telegram in envoyos Console under Notifications, then open the link in this private chat."
+export const NOT_LINKED = "Connect Telegram in Console under Notifications, then open the link in this private chat."
 /** @internal */
-export const CODE_REFUSED = "This link expired or was already used. Get a new link from envoyos."
+export const CODE_REFUSED = "This link expired or was already used. Get a new link from workspace."
 /** @internal */
-export const PRIVATE_ONLY = "Connect envoyos in a private chat."
+export const PRIVATE_ONLY = "Connect workspace in a private chat."
 /** @internal */
-export const LINKED = "Connected to envoyos. Send /home for your overview or /help for commands."
+export const LINKED = "Connected to workspace. Send /home for your overview or /help for commands."
 /** @internal */
-export const UNLINKED = "Disconnected from envoyos."
+export const UNLINKED = "Disconnected from workspace."
 /** @internal */
 export const HELP =
-  "**envoyos**\n\n/home Overview\n/brief Daily brief\n/inbox Unread notifications\n/approvals Approval alerts\n/apps Available apps\n/settings Preferences\n/unlink Disconnect Telegram"
+  "**workspace**\n\n/home Overview\n/brief Daily brief\n/inbox Unread notifications\n/approvals Approval alerts\n/apps Available apps\n/settings Preferences\n/unlink Disconnect Telegram"
 
 /** @internal */
 export const systemCommands = ChatInteraction.group(
-  ChatInteraction.command("start", { description: "Connect envoyos" }),
+  ChatInteraction.command("start", { description: "Connect workspace" }),
   ChatInteraction.command("home", { description: "Your overview" }),
   ChatInteraction.command("brief", { description: "Your briefing" }),
   ChatInteraction.command("inbox", { description: "Unread notifications" }),
@@ -31,7 +30,7 @@ export const systemCommands = ChatInteraction.group(
   ChatInteraction.command("apps", { description: "Available apps" }),
   ChatInteraction.command("settings", { description: "Notification preferences" }),
   ChatInteraction.command("help", { description: "Show commands" }),
-  ChatInteraction.command("unlink", { description: "Disconnect envoyos" })
+  ChatInteraction.command("unlink", { description: "Disconnect workspace" })
 )
 
 const respond = (markdown: string) => ChatInteraction.respond({ markdown, visibility: "public" })
@@ -102,10 +101,11 @@ export const systemHandlers = Effect.fnUntraced(function*(apps: ReadonlyArray<Co
         event,
         () =>
           Effect.succeed(
-            "Manage channels and quiet hours in envoyos Console under Notifications. Use /unlink to disconnect this chat."
+            "Manage channels and quiet hours in Console under Notifications. Use /unlink to disconnect this chat."
           )
       ),
-    apps: (event) => linked(event, () => Effect.succeed(["**envoyos**", ...apps.map((app) => app.command)].join("\n"))),
+    apps: (event) =>
+      linked(event, () => Effect.succeed(["**workspace**", ...apps.map((app) => app.command)].join("\n"))),
     help: (event) => linked(event, () => Effect.succeed(help)),
     unlink: (event) => linked(event, (owner) => Links.unlink(owner).pipe(Effect.orDie, Effect.as(UNLINKED)))
   })

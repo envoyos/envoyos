@@ -49,9 +49,9 @@ it.effect("sends grouped defects and private mapped coordinates without credenti
       dsn.username = marker
 
       const provider = ConfigProvider.fromUnknown({
-        ENVOYOS_ERROR_PROVIDER: "sentry",
-        ENVOYOS_ERROR_DSN: dsn.href,
-        ENVOYOS_ERROR_MAPS: root
+        ERROR_PROVIDER: "sentry",
+        ERROR_DSN: dsn.href,
+        ERROR_MAPS: root
       })
 
       yield* Effect.gen(function*() {
@@ -119,11 +119,11 @@ it.effect("sends only sanitized fault fields to the Axiom error dataset and hono
           Effect.provide(ErrorReporter.layer("release")),
           Effect.provideService(FetchHttpClient.Fetch, receive),
           Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
-            ENVOYOS_ERROR_PROVIDER: mode,
-            ENVOYOS_ERROR_DSN: "invalid",
-            ENVOYOS_AXIOM_DOMAIN: "eu-central-1.aws.edge.axiom.co",
-            ENVOYOS_AXIOM_ERRORS: "errors",
-            ENVOYOS_AXIOM_ERROR_TOKEN: marker
+            ERROR_PROVIDER: mode,
+            ERROR_DSN: "invalid",
+            AXIOM_DOMAIN: "eu-central-1.aws.edge.axiom.co",
+            AXIOM_ERRORS: "errors",
+            AXIOM_ERROR_TOKEN: marker
           })))
         )
 

@@ -71,20 +71,20 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm --filter @envoyos/e2e exec playwright install --with-deps chromium --only-shell
       - run: pnpm test:tide:browser
-      - run: echo '127.0.0.1 tide.envoyos.localhost envoyos.localhost ui.envoyos.localhost alpha.envoyos.localhost beta.envoyos.localhost api.envoyos.localhost auth.envoyos.localhost share.envoyos.localhost storage.envoyos.localhost' | sudo tee -a /etc/hosts
+      - run: echo '127.0.0.1 tide.os.localhost os.localhost ui.os.localhost alpha.os.localhost beta.os.localhost api.os.localhost console.os.localhost share.os.localhost storage.os.localhost' | sudo tee -a /etc/hosts
       - name: Start the disposable stack with a loopback model
         run: |
-          ENVOYOS_AI_FIXTURE_ORIGIN=http://127.0.0.1:4992 pnpm dev --valkey
+          AI_FIXTURE_ORIGIN=http://127.0.0.1:4992 pnpm dev --valkey
           server="$(docker ps -q --filter label=com.docker.compose.service=server)"
           docker exec -d "$server" node --input-type=module -e "$(cat apps/e2e/fixtures/ModelReceiver.mjs)"
       - name: Exercise identity, storage and workspace services on the disposable CI installation
         run: |
-          ENVOYOS_TEST_BOOTSTRAP="$(
+          TEST_BOOTSTRAP="$(
             . ./.env.dev.local
-            export ENVOYOS_DATABASE_URL="postgresql://envoyos_runtime:${ENVOYOS_RUNTIME_PASSWORD}@127.0.0.1:${ENVOYOS_PG_PORT}/envoyos"
-            node --conditions=envoyos-source scripts/bin.ts bootstrap
+            export DATABASE_URL="postgresql://runtime:${RUNTIME_PASSWORD}@127.0.0.1:${PG_PORT}/workspace"
+            node --conditions=workspace-source scripts/bin.ts bootstrap
           )"
-          test -n "$ENVOYOS_TEST_BOOTSTRAP"
-          echo "::add-mask::$ENVOYOS_TEST_BOOTSTRAP"
-          export ENVOYOS_TEST_BOOTSTRAP
-          ENVOYOS_TEST_AI_FIXTURES=true pnpm test:browser
+          test -n "$TEST_BOOTSTRAP"
+          echo "::add-mask::$TEST_BOOTSTRAP"
+          export TEST_BOOTSTRAP
+          TEST_AI_FIXTURES=true pnpm test:browser

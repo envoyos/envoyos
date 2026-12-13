@@ -36,10 +36,10 @@ it.effect("rejects a substituted release, an incomplete point and even a signed 
       fs.writeFileString(root + "/" + id + ".json", record).pipe(Effect.andThen(read(id)))
 
     const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
-      ENVOYOS_BACKUP_PROVIDER: "filesystem",
-      ENVOYOS_BACKUP_DIRECTORY: root,
-      ENVOYOS_RECOVERY_SIGNING_FILE: root + "/signing",
-      ENVOYOS_RECOVERY_PUBLIC_FILE: root + "/public"
+      BACKUP_PROVIDER: "filesystem",
+      BACKUP_DIRECTORY: root,
+      RECOVERY_SIGNING_FILE: root + "/signing",
+      RECOVERY_PUBLIC_FILE: root + "/public"
     }))
     yield* Effect.gen(function*() {
       const signed = yield* seal(point)

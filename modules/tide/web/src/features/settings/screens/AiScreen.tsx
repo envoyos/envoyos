@@ -86,7 +86,7 @@ function AiSettings({ status, saved }: { readonly status: ModelsStatus; readonly
         <SettingsRow
           icon={KEY}
           title="Provider keys"
-          description="Configure writing and sorting models in the envoyos console."
+          description="Configure writing and sorting models in the console."
         >
           <a className="text-sm font-medium hover:underline" href={modelsUrl} target="_blank" rel="noreferrer">
             Manage models

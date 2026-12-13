@@ -29,10 +29,10 @@ export type Outcome =
   | { kind: "failure"; reason: string; temporary: boolean }
   | { kind: "uncertain" }
 
-const duration = Metric.gauge("envoyos_workflow_last_attempt_ms")
-const starts = Metric.counter("envoyos_workflow_attempts")
-const retried = Metric.counter("envoyos_workflow_retries")
-const queueDelay = Metric.gauge("envoyos_workflow_last_queue_ms")
+const duration = Metric.gauge("platform_workflow_last_attempt_ms")
+const starts = Metric.counter("platform_workflow_attempts")
+const retried = Metric.counter("platform_workflow_retries")
+const queueDelay = Metric.gauge("platform_workflow_last_queue_ms")
 
 const permitted = Effect.fnUntraced(function*(tx: Transaction, row: Run, apps: ReadonlyArray<string>) {
   if (row.app !== "system" && !apps.includes(row.app)) return false

@@ -18,10 +18,10 @@ const uncertain = new ProviderError({ reason: "Unknown" })
 const malformed = new ProviderError({ reason: "Rejected" })
 
 const base = Effect.fnUntraced(function*(provider: Operation["provider"], origin: string, host: string) {
-  if (provider === "envoyos") return yield* denied
+  if (provider === "workspace") return yield* denied
 
-  const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
-  const override = yield* Config.option(Config.String("ENVOYOS_PROVIDER_FIXTURE_ORIGIN"))
+  const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
+  const override = yield* Config.option(Config.String("PROVIDER_FIXTURE_ORIGIN"))
 
   if (provider !== "google" && provider !== "posthog" && (origin !== host || !/^https:\/\/[a-z.]+$/.test(host))) {
     return yield* denied
@@ -53,7 +53,7 @@ const base = Effect.fnUntraced(function*(provider: Operation["provider"], origin
 
   if (provider !== "posthog") return origin
 
-  const configured = yield* Config.String("ENVOYOS_POSTHOG_ORIGINS").pipe(Config.withDefault(""))
+  const configured = yield* Config.String("POSTHOG_ORIGINS").pipe(Config.withDefault(""))
   const url = URL.parse(origin)
 
   if (
@@ -105,7 +105,7 @@ export const send = Effect.fn("Provider.send")(function*(
         "anthropic-version": "2023-06-01"
       })
       : HttpClientRequest.bearerToken(credential.token),
-    HttpClientRequest.setHeader("user-agent", "EnvoyOS/0.0.1"),
+    HttpClientRequest.setHeader("user-agent", "Personal OS/0.0.1"),
     HttpClientRequest.setHeader("accept", "application/json")
   )
   const outgoing = request.body === undefined

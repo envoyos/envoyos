@@ -9,7 +9,7 @@ import { randomBytes, randomUUID } from "node:crypto"
 import { Postgres } from "../setup/Postgres.ts"
 
 const ring = (current: string, keys: Record<string, string>) => Credentials.layer.pipe(Layer.provide([
-  ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVOYOS_VAULT_FILE: "test" })),
+  ConfigProvider.layer(ConfigProvider.fromUnknown({ VAULT_FILE: "test" })),
   FileSystem.layerNoop({ readFileString: () => Effect.succeed(JSON.stringify({ current, keys })) })
 ]))
 
@@ -23,7 +23,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
         actor,
         apps: [],
         now: 0,
-        origin: "https://auth.envoyos.localhost",
+        origin: "https://os.localhost",
         traceId: randomUUID()
       })
       const marker = randomUUID()

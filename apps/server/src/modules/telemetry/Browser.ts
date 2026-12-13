@@ -13,13 +13,13 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { access } from "../system/Access.ts"
 
-const duration = Metric.histogram("envoyos_browser_duration_ms", {
+const duration = Metric.histogram("platform_browser_duration_ms", {
   boundaries: [10, 25, 50, 100, 200, 500, 1000, 1800, 2500, 4000, 8000, 15000, 30000]
 })
 
-const layout = Metric.histogram("envoyos_browser_cls", { boundaries: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5] })
+const layout = Metric.histogram("platform_browser_cls", { boundaries: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5] })
 
-const events = Metric.counter("envoyos_browser_events_total", { incremental: true })
+const events = Metric.counter("platform_browser_events_total", { incremental: true })
 
 const observe = Effect.fnUntraced(function*(app: string, event: typeof observation.Type) {
   if (event._tag === "duration") {
@@ -69,7 +69,7 @@ export const browserTelemetry = (apps: ReadonlyArray<string>, app: string, revis
   let reset = 0
   let remaining = 0
 
-  const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(group), id, (handlers) => handlers.handleAll({
+  const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), id, (handlers) => handlers.handleAll({
     report: ({ payload }) => authorized(() => Effect.gen(function*() {
       if (payload.revision !== revision) return HttpServerResponse.jsonUnsafe({ _tag: "Conflict" }, { status: 409 })
 

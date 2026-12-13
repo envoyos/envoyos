@@ -26,7 +26,7 @@ export const McpHandlers = HttpApiBuilder.group(
           url,
           config: {
             mcpServers: {
-              envoyos: { type: "http", url, headers: { Authorization: "Bearer <envoyos MCP token>" } }
+              workspace: { type: "http", url, headers: { Authorization: "Bearer <workspace MCP token>" } }
             }
           },
           scopes: { agent: ["read", "write"], readOnly: ["read"] }

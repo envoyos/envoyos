@@ -1,5 +1,5 @@
 /**
- * Tide product routes on the shared envoyos API host under `/tide`.
+ * Tide product routes on the shared workspace API host under `/tide`.
  *
  * @since 0.0.1
  */

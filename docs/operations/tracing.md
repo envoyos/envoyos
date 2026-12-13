@@ -1,6 +1,6 @@
 # Read a request waterfall
 
-Copy `X-EnvoyOS-Trace-Id` from the API response. In the configured owner environment run `pnpm traces inspect <trace-id> --tree`. In the server container use `node apps/server/dist/Operator.js traces inspect <trace-id> --tree`. Omit `--tree` for JSON. The default window is 24 hours. The operator needs a configured Tempo or Axiom reader.
+Copy `X-Trace-Id` from the API response. In the configured owner environment run `pnpm traces inspect <trace-id> --tree`. In the server container use `node apps/server/dist/Operator.js traces inspect <trace-id> --tree`. Omit `--tree` for JSON. The default window is 24 hours. The operator needs a configured Tempo or Axiom reader.
 
 This local request used PostgreSQL and a fixture model provider.
 
@@ -16,8 +16,8 @@ This local request used PostgreSQL and a fixture model provider.
 
 Offsets start at the first returned span. Durations include child work. SQL summaries count only statements assigned directly to that operation. The seven calls in AI.reserve took 2.45 ms combined. Overlapping calls can sum to more than wall time.
 
-Routine transaction and driver spans stay out of the tree. Sampled HTTP traces include each statement by verb, grouped under its nearest operation. Outside requests a failed statement or one reaching `ENVOYOS_SLOW_QUERY_MS` (default 100) also appears by verb in sampled traces. It is already included in the summary. Query text, arguments and result rows stay private. The pool checkout probe measures a reservation every 30 seconds on the scheduler. It does not measure the wait of each statement.
+Routine transaction and driver spans stay out of the tree. Sampled HTTP traces include each statement by verb, grouped under its nearest operation. Outside requests a failed statement or one reaching `SLOW_QUERY_MS` (default 100) also appears by verb in sampled traces. It is already included in the summary. Query text, arguments and result rows stay private. The pool checkout probe measures a reservation every 30 seconds on the scheduler. It does not measure the wait of each statement.
 
 Workflow attempts, event deliveries and agent runs link to their originating spans. Open the link in the trace backend to follow a retry. Missing parents appear as roots in the CLI. Sampling or retention can remove a linked trace.
 
-`ENVOYOS_TRACE_SAMPLE` defaults to 1 (100%) in both Dokploy profiles. Sampling applies to failed traces too. Metrics are collected independently. Each export queue holds up to 512 records. Check dropped records and freshness after an outage. A shutdown flush cannot restore lost records.
+`TRACE_SAMPLE` defaults to 1 (100%) in both Dokploy profiles. Sampling applies to failed traces too. Metrics are collected independently. Each export queue holds up to 512 records. Check dropped records and freshness after an outage. A shutdown flush cannot restore lost records.

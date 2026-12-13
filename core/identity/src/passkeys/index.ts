@@ -14,12 +14,24 @@ import { checkRecoveryCode, replaceCodes, resetOwner } from "./Owner.ts"
 import { challenges, credentials, owner } from "./Schema.ts"
 import { authenticate, optionsFor, registration } from "./WebAuthn.ts"
 
+const publicName = Schema.optionalKey(
+  Schema.String.check(Schema.isMaxLength(64), Schema.isPattern(/^[^\p{Cc}\p{Bidi_Control}]+$/u))
+)
+const installationFields = {
+  id: owner.id,
+  bootstrap: owner.bootstrap,
+  expiresAt: owner.expiresAt,
+  displayName: owner.displayName
+}
+
 const Begin = Schema.Struct({
+  displayName: publicName,
   mode: Schema.Literals(["bootstrap", "guest", "recover", "add", "login"]),
   secret: Schema.optionalKey(Schema.String)
 })
 
 const Finish = Schema.Struct({
+  displayName: publicName,
   challenge: Schema.NonEmptyString,
   credential: Schema.Unknown
 })
@@ -31,7 +43,7 @@ const begin = Effect.fnUntraced(function*(call: Call, input: unknown) {
   const { mode } = request
   const proof = request.secret ? digest(request.secret) : null
 
-  const [installation] = yield* call.tx.select().from(owner)
+  const [installation] = yield* call.tx.select(installationFields).from(owner)
   if (!installation) return yield* denied
 
   if (mode === "bootstrap") {
@@ -48,7 +60,8 @@ const begin = Effect.fnUntraced(function*(call: Call, input: unknown) {
   }
 
   const subject = mode === "login" ? null : mode === "guest" ? randomUUID() : installation.id
-  const options = yield* optionsFor(call, subject, mode === "guest")
+  const name = mode === "bootstrap" ? request.displayName?.trim() : installation.displayName
+  const options = yield* optionsFor(call, subject, mode === "guest", name || "Owner")
 
   yield* call.tx.delete(challenges).where(lte(challenges.expiresAt, call.now))
   yield* call.tx.insert(challenges).values({
@@ -62,57 +75,71 @@ const begin = Effect.fnUntraced(function*(call: Call, input: unknown) {
   return { result: { challenge: options.challenge, options } }
 })
 
-const finish = Effect.fnUntraced(function*(call: Call, input: unknown, installation: typeof owner.$inferSelect) {
-  const { challenge, credential } = yield* Schema.decodeUnknownEffect(Finish)(input).pipe(Effect.catch(() => denied))
+const finish = Effect.fnUntraced(
+  function*(
+    call: Call,
+    input: unknown,
+    installation: Pick<typeof owner.$inferSelect, keyof typeof installationFields>
+  ) {
+    const { challenge, credential, displayName } = yield* Schema.decodeUnknownEffect(Finish)(input).pipe(
+      Effect.catch(() => denied)
+    )
 
-  const [pending] = yield* call.tx.delete(challenges).where(and(
-    eq(challenges.challenge, digest(challenge)),
-    gt(challenges.expiresAt, call.now)
-  )).returning()
+    const [pending] = yield* call.tx.delete(challenges).where(and(
+      eq(challenges.challenge, digest(challenge)),
+      gt(challenges.expiresAt, call.now)
+    )).returning()
 
-  if (!pending) return yield* denied
-  const { mode, proof, subject } = pending
-  if (mode === "login") {
-    const id = yield* authenticate(call, challenge, credential)
-    const kind = id === installation.id ? "owner" : "guest"
-    if (kind === "guest" && !(yield* guestActive(call, id))) return yield* denied
+    if (!pending) return yield* denied
+    const { mode, proof, subject } = pending
+    if (mode === "login") {
+      const id = yield* authenticate(call, challenge, credential)
+      const kind = id === installation.id ? "owner" : "guest"
+      if (kind === "guest" && !(yield* guestActive(call, id))) return yield* denied
 
-    const login: Actor = { id, kind, fresh: true }
-    yield* audit({ ...call, actor: login }, "passkey.login", id)
-    return { login, result: { id, kind } }
+      const login: Actor = { id, kind, fresh: true }
+      yield* audit({ ...call, actor: login }, "passkey.login", id)
+      return { login, result: { id, kind } }
+    }
+
+    if (!subject || (mode !== "guest" && subject !== installation.id)) return yield* denied
+    if (mode === "add" && !freshOwner(call, subject)) return yield* denied
+
+    const key = yield* registration(call, challenge, credential)
+    const login: Actor = { id: subject, kind: mode === "guest" ? "guest" : "owner", fresh: true }
+    const enrolled = { ...call, actor: login }
+
+    if (mode === "guest") {
+      if (!proof || subject === installation.id) return yield* denied
+      yield* claimInvitation(enrolled, proof, subject)
+    }
+
+    if (mode === "bootstrap") {
+      if (!proof || proof !== installation.bootstrap || (installation.expiresAt ?? 0) <= call.now) return yield* denied
+      yield* call.tx.update(owner).set({ bootstrap: null, expiresAt: null, displayName: displayName?.trim() || null })
+        .where(eq(owner.id, subject))
+    }
+
+    if (mode === "recover") {
+      if (!proof) return yield* denied
+      yield* resetOwner(call, subject, proof)
+    }
+
+    const [created] = yield* call.tx.insert(credentials).values({ ...key, subject }).onConflictDoNothing()
+      .returning({ id: credentials.id })
+    if (!created) return yield* denied
+
+    yield* audit(enrolled, "passkey." + mode, subject)
+    const codes = mode === "bootstrap" || mode === "recover" ? yield* replaceCodes(enrolled, subject) : undefined
+
+    return {
+      login,
+      bootstrap: mode === "bootstrap",
+      recover: mode === "recover",
+      result: { id: subject, kind: login.kind, codes }
+    }
   }
-
-  if (!subject || (mode !== "guest" && subject !== installation.id)) return yield* denied
-  if (mode === "add" && !freshOwner(call, subject)) return yield* denied
-
-  const key = yield* registration(call, challenge, credential)
-  const login: Actor = { id: subject, kind: mode === "guest" ? "guest" : "owner", fresh: true }
-  const enrolled = { ...call, actor: login }
-
-  if (mode === "guest") {
-    if (!proof || subject === installation.id) return yield* denied
-    yield* claimInvitation(enrolled, proof, subject)
-  }
-
-  if (mode === "bootstrap") {
-    if (!proof || proof !== installation.bootstrap || (installation.expiresAt ?? 0) <= call.now) return yield* denied
-    yield* call.tx.update(owner).set({ bootstrap: null, expiresAt: null }).where(eq(owner.id, subject))
-  }
-
-  if (mode === "recover") {
-    if (!proof) return yield* denied
-    yield* resetOwner(call, subject, proof)
-  }
-
-  const [created] = yield* call.tx.insert(credentials).values({ ...key, subject }).onConflictDoNothing()
-    .returning({ id: credentials.id })
-  if (!created) return yield* denied
-
-  yield* audit(enrolled, "passkey." + mode, subject)
-  const codes = mode === "bootstrap" || mode === "recover" ? yield* replaceCodes(enrolled, subject) : undefined
-
-  return { login, recover: mode === "recover", result: { id: subject, kind: login.kind, codes } }
-})
+)
 
 /**
  * Handles enrollment, authentication and recovery within the current identity transaction.
@@ -126,7 +153,7 @@ export const passkeys = Effect.fn("Passkeys.command")(function*(call: Call, op: 
   if (op !== "finish" && op !== "codes") return yield* denied
 
   // Serialize enrollment and sign-in with recovery, including issuance of the new session.
-  const [installation] = yield* call.tx.select().from(owner).for("update")
+  const [installation] = yield* call.tx.select(installationFields).from(owner).for("update")
   if (!installation) return yield* denied
   if (op === "finish") return yield* finish(call, input, installation)
 

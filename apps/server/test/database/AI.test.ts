@@ -126,9 +126,9 @@ const receiver = Effect.gen(function*() {
   if (!address || typeof address === "string") return yield* Effect.die("Missing AI fixture address")
 
   const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
-    ENVOYOS_DEV_VAULT_KEY: randomBytes(32).toString("hex"),
-    ENVOYOS_FIXTURES: "true",
-    ENVOYOS_AI_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port
+    DEV_VAULT_KEY: randomBytes(32).toString("hex"),
+    FIXTURES: "true",
+    AI_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port
   }))
   const services = Credentials.optionalLayer.pipe(Layer.provideMerge(settings), Layer.provide(FileSystem.layerNoop({})))
 

@@ -24,10 +24,19 @@ it.effect("exposes only enabled fixtures in the live routes and reference", () =
 
 it.effect("restricts the isolated enrollment server to the owner ceremony", () => Effect.gen(function*() {
   const client = yield* http("", undefined, "recovery")
-  const auth = { host: "auth." + domain }
+  const auth = { host: domain }
 
   assert.strictEqual((yield* client.get("/health/ready", { headers })).status, 200)
-  assert.strictEqual((yield* client.get("/", { headers: auth })).status, 200)
+  assert.strictEqual((yield* client.get("/auth", { headers: auth })).status, 200)
+  assert.strictEqual((yield* client.get("/auth/browser.js", { headers: auth })).status, 200)
+  assert.strictEqual(
+    (yield* client.post("/identity/begin", {
+      headers: { host: domain, origin: "https://console." + domain }
+    })).status,
+    403
+  )
+  assert.strictEqual((yield* client.get("/", { headers: auth })).status, 404)
+  assert.strictEqual((yield* client.get("/auth", { headers: { host: "auth." + domain } })).status, 404)
   assert.strictEqual((yield* client.get("/alpha/example", { headers })).status, 404)
   assert.strictEqual((yield* client.get("/", { headers: { host: "share." + domain } })).status, 404)
   assert.strictEqual((yield* client.post("/identity/pair", { headers: auth })).status, 404)
@@ -52,7 +61,7 @@ it.effect("accepts bounded messages without reflecting invalid payloads in error
   const rejected = yield* post(message + "private")
   assert.strictEqual(rejected.status, 400)
   assert.notInclude(yield* rejected.text, "private")
-  assert.match(rejected.headers["x-envoyos-trace-id"], /^[a-f0-9]{32}$/)
+  assert.match(rejected.headers["x-trace-id"], /^[a-f0-9]{32}$/)
 }))
 
 it.effect("exports typed failures without nested secrets or request payloads", () => Effect.gen(function*() {

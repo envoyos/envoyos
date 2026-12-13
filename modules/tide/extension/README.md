@@ -25,7 +25,7 @@ Run `pnpm --filter @envoyos/tide-extension build` at the workspace root.
 3. Browse X. Watch the counters in the popup, then press **Upload now** and check **Settings → Extension**
    in tide for the last capture. Reload X and reopen the popup to check the pairing persisted.
 
-Use the envoyos API origin, normally `https://api.envoyos.xyz`. Pair again after the device grant expires.
+Use the workspace API origin, normally `https://api.example.com`. Pair again after the device grant expires.
 
 **Pair again** changes the connection. Captures already queued stay with their original connection. Revoke a
 lost browser in **Settings → Devices**.

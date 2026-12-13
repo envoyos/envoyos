@@ -138,9 +138,9 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
         const directory = yield* fs.makeTempDirectoryScoped()
         const settings = ConfigProvider.fromUnknown({
           ...connection,
-          ENVOYOS_STORAGE_PROVIDER: "local",
-          ENVOYOS_BACKUP_PROVIDER: "filesystem",
-          ENVOYOS_BACKUP_DIRECTORY: directory
+          STORAGE_PROVIDER: "local",
+          BACKUP_PROVIDER: "filesystem",
+          BACKUP_DIRECTORY: directory
         })
         const storage = StorageProvider.layer.pipe(Layer.provide(ConfigProvider.layer(settings)))
 

@@ -15,11 +15,11 @@ import { fresh, type Principal, reject } from "../../Authority.ts"
 import { authorizations, connections } from "../../Schema.ts"
 import { operations } from "../Operations.ts"
 
-const clientId = Config.String("ENVOYOS_GOOGLE_CLIENT_ID")
+const clientId = Config.String("GOOGLE_CLIENT_ID")
 
 const endpoints = Effect.gen(function*() {
-  const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
-  const override = yield* Config.option(Config.String("ENVOYOS_PROVIDER_FIXTURE_ORIGIN"))
+  const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
+  const override = yield* Config.option(Config.String("PROVIDER_FIXTURE_ORIGIN"))
 
   if (fixtures && Option.isSome(override)) {
     if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(override.value)) return yield* reject("Invalid")
@@ -62,7 +62,7 @@ const post = Effect.fnUntraced(
 
 const exchange = Effect.fnUntraced(function*(grant: Record<string, string>) {
   const client_id = yield* clientId
-  const clientSecret = yield* Config.Redacted("ENVOYOS_GOOGLE_CLIENT_SECRET")
+  const clientSecret = yield* Config.Redacted("GOOGLE_CLIENT_SECRET")
   const response = yield* post("/token", { ...grant, client_id, client_secret: Redacted.value(clientSecret) })
 
   const token = yield* Schema.decodeUnknownEffect(tokenResponse)(response).pipe(

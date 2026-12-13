@@ -25,7 +25,7 @@ import { appSession, context } from "../identity/BrowserSession.ts"
  * @category constants
  * @since 0.0.1
  */
-export const grantCookie = "__Host-envoyos-resource"
+export const grantCookie = "__Host-resource"
 
 /**
  * Cookie identifying a drop uploader.
@@ -34,7 +34,7 @@ export const grantCookie = "__Host-envoyos-resource"
  * @category constants
  * @since 0.0.1
  */
-export const dropCookie = "__Host-envoyos-uploader"
+export const dropCookie = "__Host-uploader"
 type Request = HttpServerRequest.HttpServerRequest
 
 /**
@@ -81,7 +81,7 @@ export const authorize = Effect.fnUntraced(
       if (action === "manage" || request.method === "POST" && request.headers.origin !== call.origin) {
         return yield* denied
       }
-      const token = request.headers["x-envoyos-share"] ?? request.cookies[grantCookie]
+      const token = request.headers["x-share"] ?? request.cookies[grantCookie]
       if (!token) return yield* denied
       const session = yield* resolve(call, request.cookies[appCookie("share")], "share", request.headers.host)
       const grant = yield* sessionShare({ ...call, actor: session?.actor }, token)
@@ -93,7 +93,7 @@ export const authorize = Effect.fnUntraced(
       } else if (!grant.actions.includes(action)) return yield* denied
       else if (action === "upload") {
         const uploader = request.cookies[dropCookie]
-        if (!uploader || grant.resourceType !== "drop" || !request.headers["x-envoyos-share"]) return yield* denied
+        if (!uploader || grant.resourceType !== "drop" || !request.headers["x-share"]) return yield* denied
         return { ...scope, grant, principal: digest(grant.id + ":" + uploader) }
       } else {
         if (!target) return yield* denied

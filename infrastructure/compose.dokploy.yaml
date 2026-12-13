@@ -14,20 +14,20 @@ services:
     extends: { file: compose.cache.yaml, service: valkey }
     mem_limit: 256m
     environment:
-      ENVOYOS_VALKEY_MAXMEMORY: 128mb
+      VALKEY_MAXMEMORY: 128mb
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
-    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-bucket=envoyos", "-admin.ui=false", "-webdav=false"]
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-bucket=workspace", "-admin.ui=false", "-webdav=false"]
     environment:
-      AWS_ACCESS_KEY_ID: envoyos
-      AWS_SECRET_ACCESS_KEY: ${ENVOYOS_S3_SECRET:?set object storage password}
+      AWS_ACCESS_KEY_ID: workspace
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET:?set object storage password}
     volumes:
       - seaweedfs:/data
     healthcheck:
       test:
         - CMD-SHELL
-        - curl -fsS --aws-sigv4 aws:amz:us-east-1:s3 -u "$$AWS_ACCESS_KEY_ID:$$AWS_SECRET_ACCESS_KEY" http://127.0.0.1:8333/envoyos/ >/dev/null
+        - curl -fsS --aws-sigv4 aws:amz:us-east-1:s3 -u "$$AWS_ACCESS_KEY_ID:$$AWS_SECRET_ACCESS_KEY" http://127.0.0.1:8333/workspace/ >/dev/null
       interval: 2s
       timeout: 3s
       retries: 30
@@ -42,7 +42,7 @@ services:
       provision:
         condition: service_completed_successfully
     environment:
-      ENVOYOS_DATABASE_MIGRATION_URL: postgresql://envoyos_migrator:${ENVOYOS_MIGRATOR_PASSWORD:?set migration password}@postgres:5432/envoyos
+      DATABASE_MIGRATION_URL: postgresql://migrator:${MIGRATOR_PASSWORD:?set migration password}@postgres:5432/workspace
     networks: [database]
     read_only: true
     cap_drop: [ALL]
@@ -56,7 +56,7 @@ services:
       context: ..
       dockerfile: infrastructure/server.Dockerfile
       args:
-        ENVOYOS_REVISION: ${ENVOYOS_REVISION:-dokploy}
+        REVISION: ${REVISION:-dokploy}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -68,23 +68,23 @@ services:
     mem_limit: 1g
     cpus: 1
     environment:
-      ENVOYOS_DOMAIN: envoyos.xyz
-      ENVOYOS_ENVIRONMENT: production
-      ENVOYOS_ROLE: all
-      ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}
-      ENVOYOS_FIXTURES: "false"
-      ENVOYOS_DATABASE_URL: postgresql://envoyos_runtime:${ENVOYOS_RUNTIME_PASSWORD:?set runtime password}@postgres:5432/envoyos
-      ENVOYOS_ENGINE_DATABASE_URL: postgresql://envoyos_engine:${ENVOYOS_ENGINE_PASSWORD:?set engine password}@postgres:5432/envoyos_engine
-      ENVOYOS_VAULT: ${ENVOYOS_VAULT:?set vault key ring}
-      ENVOYOS_VAULT_FILE: /run/secrets/vault
-      ENVOYOS_CACHE_PROVIDER: ${ENVOYOS_CACHE_PROVIDER:-valkey}
-      ENVOYOS_CACHE_ENV: production
-      ENVOYOS_VALKEY_HOST: valkey
-      ENVOYOS_VALKEY_PASSWORD: ${ENVOYOS_VALKEY_PASSWORD:?set cache password}
-      ENVOYOS_S3_PUBLIC_ORIGIN: https://storage.envoyos.xyz
-      ENVOYOS_S3_SECRET: ${ENVOYOS_S3_SECRET:?set object storage password}
-      ENVOYOS_TELEGRAM_WEBHOOK_SECRET:
-      ENVOYOS_DATABASE_POOL_MAX: ${ENVOYOS_DATABASE_POOL_MAX:-6}
+      DOMAIN: ${DOMAIN:?set installation domain}
+      ENVIRONMENT: production
+      ROLE: all
+      DISABLED: ${DISABLED:-}
+      FIXTURES: "false"
+      DATABASE_URL: postgresql://runtime:${RUNTIME_PASSWORD:?set runtime password}@postgres:5432/workspace
+      ENGINE_DATABASE_URL: postgresql://engine:${ENGINE_PASSWORD:?set engine password}@postgres:5432/engine
+      VAULT: ${VAULT:?set vault key ring}
+      VAULT_FILE: /run/secrets/vault
+      CACHE_PROVIDER: ${CACHE_PROVIDER:-valkey}
+      CACHE_ENV: production
+      VALKEY_HOST: valkey
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?set cache password}
+      S3_PUBLIC_ORIGIN: https://storage.${DOMAIN:?set installation domain}
+      S3_SECRET: ${S3_SECRET:?set object storage password}
+      TELEGRAM_WEBHOOK_SECRET:
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-6}
       NODE_OPTIONS: --max-old-space-size=448
     tmpfs:
       - /run/secrets:uid=1000,gid=1000,mode=0700,noexec,nosuid,nodev,size=65536
@@ -93,8 +93,8 @@ services:
       - -ec
       - |
         umask 077
-        printf '%s' "$$ENVOYOS_VAULT" > /run/secrets/vault
-        unset ENVOYOS_VAULT
+        printf '%s' "$$VAULT" > /run/secrets/vault
+        unset VAULT
         exec node apps/server/dist/main.js
     networks: [application, database, cache, objects, egress]
     read_only: true
@@ -112,6 +112,8 @@ services:
         max-file: "3"
 
   edge:
+    environment:
+      DOMAIN: ${DOMAIN:?set installation domain}
     build:
       context: ..
       dockerfile: infrastructure/dokploy/web.Dockerfile
@@ -125,11 +127,11 @@ services:
     labels:
       traefik.enable: "true"
       traefik.docker.network: dokploy-network
-      traefik.http.routers.envoyos-platform.rule: Host(`api.envoyos.xyz`) || Host(`auth.envoyos.xyz`) || Host(`share.envoyos.xyz`) || Host(`mcp.envoyos.xyz`) || Host(`tide.envoyos.xyz`) || Host(`envoyos.xyz`) || Host(`console.envoyos.xyz`) || Host(`storage.envoyos.xyz`)
-      traefik.http.routers.envoyos-platform.entrypoints: websecure
-      traefik.http.routers.envoyos-platform.tls.certresolver: ${ENVOYOS_CERT_RESOLVER:-letsencrypt}
-      traefik.http.routers.envoyos-platform.service: envoyos-platform
-      traefik.http.services.envoyos-platform.loadbalancer.server.port: "8080"
+      traefik.http.routers.workspace-platform.rule: Host(`api.${DOMAIN:?set installation domain}`) || Host(`share.${DOMAIN:?set installation domain}`) || Host(`mcp.${DOMAIN:?set installation domain}`) || Host(`tide.${DOMAIN:?set installation domain}`) || Host(`${DOMAIN:?set installation domain}`) || Host(`console.${DOMAIN:?set installation domain}`) || Host(`storage.${DOMAIN:?set installation domain}`)
+      traefik.http.routers.workspace-platform.entrypoints: websecure
+      traefik.http.routers.workspace-platform.tls.certresolver: ${CERT_RESOLVER:-letsencrypt}
+      traefik.http.routers.workspace-platform.service: workspace-platform
+      traefik.http.services.workspace-platform.loadbalancer.server.port: "8080"
 
 networks:
   dokploy-network:
@@ -146,12 +148,12 @@ volumes:
 
 secrets:
   postgres_password:
-    environment: ENVOYOS_PG_PASSWORD
+    environment: PG_PASSWORD
   runtime_password:
-    environment: ENVOYOS_RUNTIME_PASSWORD
+    environment: RUNTIME_PASSWORD
   engine_password:
-    environment: ENVOYOS_ENGINE_PASSWORD
+    environment: ENGINE_PASSWORD
   migrator_password:
-    environment: ENVOYOS_MIGRATOR_PASSWORD
+    environment: MIGRATOR_PASSWORD
   valkey_password:
-    environment: ENVOYOS_VALKEY_PASSWORD
+    environment: VALKEY_PASSWORD

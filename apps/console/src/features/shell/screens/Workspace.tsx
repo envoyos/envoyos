@@ -130,7 +130,7 @@ export function Workspace(
   const siblings = groups.find(([, items]) => items.some(([key]) => key === page))?.[1] ?? []
 
   useEffect(() => {
-    document.title = (page === "traces" && id ? "Trace" : name) + " | envoyos"
+    document.title = page === "traces" && id ? "Trace" : name
     document.querySelector("meta[name=\"description\"]")?.setAttribute("content", descriptions[page])
     document.querySelector("meta[property=\"og:title\"]")?.setAttribute("content", document.title)
     document.querySelector("meta[property=\"og:description\"]")?.setAttribute("content", descriptions[page])

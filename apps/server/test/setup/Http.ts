@@ -21,12 +21,12 @@ export const http = Effect.fnUntraced(
     role: "all" | "recovery" = "all"
   ) {
     const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({
-      ENVOYOS_DOMAIN: domain,
-      ENVOYOS_ROLE: role,
-      ENVOYOS_FIXTURES: "true",
-      ENVOYOS_TIDE_EXTENSION_ORIGIN: "chrome-extension://" + "a".repeat(32),
-      ENVOYOS_REVISION: "test-release",
-      ENVOYOS_DISABLED: disabled
+      DOMAIN: domain,
+      ROLE: role,
+      FIXTURES: "true",
+      TIDE_EXTENSION_ORIGIN: "chrome-extension://" + "a".repeat(32),
+      REVISION: "test-release",
+      DISABLED: disabled
     }))
     const config = yield* serverConfig.pipe(Effect.provide(environment))
 
@@ -45,7 +45,7 @@ export const http = Effect.fnUntraced(
             Layer.provide([
               NodeServices.layer,
               ConfigProvider.layer(
-                ConfigProvider.fromUnknown({ ENVOYOS_DATABASE_URL: "postgres://localhost:1/unused" })
+                ConfigProvider.fromUnknown({ DATABASE_URL: "postgres://localhost:1/unused" })
               )
             ])
           )

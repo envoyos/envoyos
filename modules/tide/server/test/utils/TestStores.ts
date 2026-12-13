@@ -15,4 +15,4 @@ export const TestDatabase = Database.layer.pipe(Layer.provideMerge(host))
 export const TestObjectStorage = ObjectStorage.layer.pipe(Layer.provide(host))
 
 export const keyOfSignedUrl = (url: string) =>
-  decodeURIComponent(new URL(url).pathname).replace("/envoyos/primary/products/tide/", "")
+  decodeURIComponent(new URL(url).pathname).replace("/workspace/primary/products/tide/", "")

@@ -18,7 +18,7 @@ const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
  */
 export function applications(domain: string, entries: unknown, disabled: ReadonlyArray<string> = []) {
   if (domain.length > 253 || !domain.split(".").every((part) => label.test(part))) {
-    throw new Error("Invalid ENVOYOS_DOMAIN")
+    throw new Error("Invalid DOMAIN")
   }
 
   const ids = new Set<string>(reserved)

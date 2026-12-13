@@ -6,7 +6,7 @@ services:
   valkey:
     mem_limit: 256m
     environment:
-      ENVOYOS_VALKEY_MAXMEMORY: 128mb
+      VALKEY_MAXMEMORY: 128mb
   provision:
     profiles: !reset []
     mem_limit: 96m
@@ -24,9 +24,9 @@ services:
     mem_limit: 1g
     cpus: 1
     environment:
-      ENVOYOS_TRACE_SAMPLE: ${ENVOYOS_TRACE_SAMPLE:-1}
-      ENVOYOS_SLOW_QUERY_MS: ${ENVOYOS_SLOW_QUERY_MS:-100}
-      ENVOYOS_DATABASE_POOL_MAX: ${ENVOYOS_DATABASE_POOL_MAX:-6}
+      TRACE_SAMPLE: ${TRACE_SAMPLE:-1}
+      SLOW_QUERY_MS: ${SLOW_QUERY_MS:-100}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-6}
       NODE_OPTIONS: --max-old-space-size=448
     logging:
       options:
@@ -39,11 +39,11 @@ services:
     labels:
       traefik.enable: "true"
       traefik.docker.network: dokploy-network
-      traefik.http.routers.envoyos-platform.rule: Host(`api.envoyos.xyz`) || Host(`auth.envoyos.xyz`) || Host(`share.envoyos.xyz`) || Host(`mcp.envoyos.xyz`) || Host(`tide.envoyos.xyz`)
-      traefik.http.routers.envoyos-platform.entrypoints: websecure
-      traefik.http.routers.envoyos-platform.tls.certresolver: ${ENVOYOS_CERT_RESOLVER:-letsencrypt}
-      traefik.http.routers.envoyos-platform.service: envoyos-platform
-      traefik.http.services.envoyos-platform.loadbalancer.server.port: "8080"
+      traefik.http.routers.workspace-platform.rule: Host(`api.${DOMAIN:?set installation domain}`) || Host(`${DOMAIN:?set installation domain}`) || Host(`console.${DOMAIN:?set installation domain}`) || Host(`share.${DOMAIN:?set installation domain}`) || Host(`mcp.${DOMAIN:?set installation domain}`) || Host(`tide.${DOMAIN:?set installation domain}`)
+      traefik.http.routers.workspace-platform.entrypoints: websecure
+      traefik.http.routers.workspace-platform.tls.certresolver: ${CERT_RESOLVER:-letsencrypt}
+      traefik.http.routers.workspace-platform.service: workspace-platform
+      traefik.http.services.workspace-platform.loadbalancer.server.port: "8080"
 
 networks:
   dokploy-network:

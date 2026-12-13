@@ -49,7 +49,7 @@ export const claim = Effect.fn("Machines.claim")(function*(call: Call, token: st
 
   const limit = definition(checksum)
   if (!limit) return null
-  yield* call.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('envoyos.paired',0))`)
+  yield* call.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace.paired',0))`)
   const group = yield* call.tx.select({ app: runs.app }).from(runs).where(and(
     eq(runs.job, checksum),
     inArray(runs.status, ["running", "cancelling"])

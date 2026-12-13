@@ -15,5 +15,5 @@ import { Config, Effect, Schema } from "effect"
  */
 export const endpoint = Config.schema(
   Schema.String.check(Schema.isPattern(/^[a-f0-9]{32}$/)),
-  "ENVOYOS_AI_CLOUDFLARE_ACCOUNT"
+  "AI_CLOUDFLARE_ACCOUNT"
 ).pipe(Effect.map((account) => "https://api.cloudflare.com/client/v4/accounts/" + account + "/ai/v1"))

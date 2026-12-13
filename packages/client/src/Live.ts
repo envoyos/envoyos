@@ -31,7 +31,7 @@ export interface Subscription {
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(LiveMessage))
 const capacity = 32
-const reconnects = Metric.counter("envoyos_live_reconnects")
+const reconnects = Metric.counter("platform_live_reconnects")
 
 /**
  * Opens a credentialed stream when consumed. An initial refresh follows server registration

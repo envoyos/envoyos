@@ -50,7 +50,7 @@ const local = (policy: typeof policies[Operation]) => Cache.make({
 
 const make = Effect.gen(function*() {
   const { profile, environment } = yield* cacheConfig
-  const remote = profile === "valkey" ? yield* connect : undefined
+  const remote = profile !== "local" ? yield* connect : undefined
   const caches = { settings: yield* local(policies.settings), search: yield* local(policies.search) }
   const counts = { hits: 0, misses: 0, evictions: 0, waits: 0, errors: 0, remoteHits: 0, remoteErrors: 0, loads: 0 }
 

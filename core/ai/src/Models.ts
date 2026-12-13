@@ -292,9 +292,19 @@ export const resolve = Effect.fn("AI.resolve")(
     }
 
     const items = yield* list(principal)
+    const engine = mode === "embedding"
+      ? yield* Config.Literals(["gateway", "ollama", "fixtures"], "ENVOYOS_EMBEDDINGS_PROVIDER").pipe(
+        Config.withDefault("gateway")
+      )
+      : "gateway"
+    if (
+      engine === "fixtures" &&
+      (!(yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))) ||
+        !(yield* Config.String("ENVOYOS_AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))))
+    ) return yield* reject("Denied")
     const bound = items.find((profile) => profile.roles.some((item) => item.app === app && item.role === input.profile))
     const candidates = items.filter((profile) =>
-      profile.enabled && profile.modes.includes(mode) &&
+      (engine !== "ollama" || profile.provider === "ollama") && profile.enabled && profile.modes.includes(mode) &&
       profile.privacy.includes(privacy) &&
       (!streaming || profile.streaming) && (!input.tools?.length || profile.tools) &&
       (!input.maxTokens || input.maxTokens <= profile.maxTokens) &&

@@ -4,8 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { DecryptCommand, KMSClient } from "@aws-sdk/client-kms"
 import { and, eq, ne } from "drizzle-orm"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
 
 import { audit, type Call, denied } from "./Contract.ts"
@@ -32,7 +34,50 @@ const associated = (record: Metadata) =>
  */
 export class VaultError extends Schema.TaggedError<VaultError>()("VaultError", {}) {}
 
+const provider = Config.Literals(["database", "vault", "kms"], "ENVOYOS_SECRETS_PROVIDER").pipe(
+  Config.withDefault("database")
+)
+
 const fileSource = Effect.gen(function*() {
+  const mode = yield* provider
+  if (mode === "vault") {
+    const url = yield* Config.NonEmptyString("ENVOYOS_VAULT_KV_URL")
+    const token = yield* Config.Redacted("ENVOYOS_VAULT_TOKEN")
+    if (!url.startsWith("https://")) return yield* new VaultError()
+    const response = yield* HttpClientRequest.get(url).pipe(
+      HttpClientRequest.setHeader("X-Vault-Token", Redacted.value(token)),
+      HttpClient.execute,
+      Effect.flatMap(HttpClientResponse.filterStatusOk),
+      Effect.flatMap(
+        HttpClientResponse.schemaBodyJson(
+          Schema.Struct({ data: Schema.Struct({ data: Schema.Struct({ ring: Schema.String }) }) })
+        )
+      ),
+      Effect.provide(FetchHttpClient.layer),
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+      Effect.timeout("5 seconds"),
+      Effect.mapError(() => new VaultError())
+    )
+    return Redacted.make(response.data.data.ring)
+  }
+  if (mode === "kms") {
+    const KeyId = yield* Config.NonEmptyString("ENVOYOS_KMS_KEY_ID")
+    const region = yield* Config.NonEmptyString("ENVOYOS_KMS_REGION")
+    const encrypted = yield* Config.Redacted("ENVOYOS_KMS_RING")
+    const result = yield* Effect.acquireUseRelease(
+      Effect.sync(() => new KMSClient({ region })),
+      (client) =>
+        Effect.tryPromise((signal) =>
+          client.send(new DecryptCommand({ KeyId, CiphertextBlob: Buffer.from(Redacted.value(encrypted), "base64") }), {
+            abortSignal: signal
+          })
+        ),
+      (client) => Effect.sync(() => client.destroy())
+    ).pipe(Effect.timeout("10 seconds"), Effect.mapError(() => new VaultError()))
+    if (!result.Plaintext) return yield* new VaultError()
+    return Redacted.make(Buffer.from(result.Plaintext).toString("utf8"))
+  }
   const file = yield* Config.String("ENVOYOS_VAULT_FILE")
   const fs = yield* FileSystem.FileSystem
 
@@ -192,7 +237,7 @@ export class Credentials
   static readonly optionalLayer = Layer.unwrap(Effect.gen(function*() {
     const file = yield* Config.option(Config.String("ENVOYOS_VAULT_FILE"))
 
-    if (Option.isSome(file)) return Credentials.layer
+    if ((yield* provider) !== "database" || Option.isSome(file)) return Credentials.layer
 
     const fixtures = yield* Config.Boolean("ENVOYOS_FIXTURES").pipe(Config.withDefault(false))
 

@@ -11,7 +11,7 @@ import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } fr
 import { randomUUID } from "node:crypto"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { admission } from "../ratelimit/Admission.ts"
+import { admissionLayer } from "../ratelimit/Admission.ts"
 import { acceptsBody } from "./Body.ts"
 import { identityAssets } from "./IdentityAssets.ts"
 import { origins } from "./Origin.ts"
@@ -29,7 +29,7 @@ export const ingress = (config: ServerConfig) =>
     Effect.gen(function*() {
       const allowed = origins(config)
       const permits = yield* Semaphore.make(64)
-      const admit = admission()
+      const admit = yield* admissionLayer
 
       const known = new Set([
         "/docs",
@@ -96,7 +96,7 @@ export const ingress = (config: ServerConfig) =>
               return reject(403, "Forbidden")
             }
 
-            const retry = admit(method, path, start)
+            const retry = yield* admit(method, path, start)
             if (retry) return HttpServerResponse.setHeader(reject(429, "RateLimited"), "retry-after", String(retry))
 
             if (method === "OPTIONS") {

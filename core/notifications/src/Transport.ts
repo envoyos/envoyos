@@ -4,10 +4,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { PublishCommand, SNSClient } from "@aws-sdk/client-sns"
 import type { destination } from "@envoyos/protocol/Notifications"
 import { sendMessage } from "@envoyos/telegram/Delivery"
 import { Config, Effect, Redacted } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { createTransport } from "nodemailer"
 import { generateRequestDetails } from "web-push"
 
 /**
@@ -26,9 +28,39 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
 
   switch (target.kind) {
     case "email": {
-      const token = yield* Config.Redacted("ENVOYOS_RESEND_API_KEY")
+      const provider = yield* Config.Literals(["resend", "postmark", "smtp", "ses"], "ENVOYOS_EMAIL_PROVIDER").pipe(
+        Config.withDefault("resend")
+      )
       const from = yield* Config.NonEmptyString("ENVOYOS_EMAIL_FROM")
 
+      if (provider === "smtp" || provider === "ses") {
+        const host = provider === "ses"
+          ? "email-smtp." + (yield* Config.NonEmptyString("ENVOYOS_SES_REGION")) + ".amazonaws.com"
+          : yield* Config.NonEmptyString("ENVOYOS_SMTP_HOST")
+        const port = yield* Config.Port("ENVOYOS_SMTP_PORT").pipe(Config.withDefault(587))
+        const user = yield* Config.NonEmptyString("ENVOYOS_SMTP_USER")
+        const pass = yield* Config.Redacted("ENVOYOS_SMTP_PASSWORD")
+        return Effect.tryPromise(() =>
+          createTransport({
+            host,
+            port,
+            secure: port === 465,
+            requireTLS: true,
+            connectionTimeout: 4000,
+            greetingTimeout: 4000,
+            socketTimeout: 5000,
+            auth: { user, pass: Redacted.value(pass) }
+          }).sendMail({ from, to: target.address, subject: "EnvoyOS", text })
+        ).pipe(Effect.asVoid)
+      }
+      if (provider === "postmark") {
+        const token = yield* Config.Redacted("ENVOYOS_POSTMARK_TOKEN")
+        return HttpClientRequest.post("https://api.postmarkapp.com/email").pipe(
+          HttpClientRequest.setHeader("X-Postmark-Server-Token", Redacted.value(token)),
+          HttpClientRequest.bodyJsonUnsafe({ From: from, To: target.address, Subject: "EnvoyOS", TextBody: text })
+        )
+      }
+      const token = yield* Config.Redacted("ENVOYOS_RESEND_API_KEY")
       return HttpClientRequest.post("https://api.resend.com/emails").pipe(
         HttpClientRequest.bearerToken(token),
         HttpClientRequest.setHeader("idempotency-key", key),
@@ -36,6 +68,29 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
       )
     }
 
+    case "sms": {
+      const provider = yield* Config.Literals(["twilio", "sns"], "ENVOYOS_SMS_PROVIDER")
+      if (provider === "sns") {
+        const region = yield* Config.NonEmptyString("ENVOYOS_SNS_REGION")
+        return Effect.acquireUseRelease(
+          Effect.sync(() => new SNSClient({ region, maxAttempts: 1 })),
+          (client) =>
+            Effect.tryPromise((signal) =>
+              client.send(new PublishCommand({ PhoneNumber: target.phone, Message: text }), { abortSignal: signal })
+            ),
+          (client) => Effect.sync(() => client.destroy())
+        ).pipe(Effect.asVoid)
+      }
+      const account = yield* Config.NonEmptyString("ENVOYOS_TWILIO_SID")
+      const token = yield* Config.Redacted("ENVOYOS_TWILIO_TOKEN")
+      const from = yield* Config.NonEmptyString("ENVOYOS_TWILIO_FROM")
+      return HttpClientRequest.post(
+        "https://api.twilio.com/2010-04-01/Accounts/" + encodeURIComponent(account) + "/Messages.json"
+      ).pipe(
+        HttpClientRequest.basicAuth(account, token),
+        HttpClientRequest.bodyUrlParams({ From: from, To: target.phone, Body: text })
+      )
+    }
     case "telegram":
       return yield* sendMessage(target.chat, text)
     case "push": {
@@ -72,6 +127,10 @@ export const deliver = Effect.fn("Notifications.deliver")(
 
     if (request._tag === "None") return { outcome: "failed", status: null } satisfies Result
 
+    if (Effect.isEffect(request.value)) {
+      const sent = yield* request.value.pipe(Effect.timeout("10 seconds"), Effect.isSuccess)
+      return { outcome: sent ? "accepted" : "unknown", status: null } satisfies Result
+    }
     const response = yield* HttpClient.execute(request.value).pipe(
       Effect.provide(FetchHttpClient.layer),
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),

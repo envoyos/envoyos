@@ -104,7 +104,7 @@ export const maintenance = HttpApiGroup.make("workspaceMaintenance").add(
   HttpApiEndpoint.get("cache", "/system/cache", {
     error,
     success: Schema.Struct({
-      profile: Schema.Literals(["local", "valkey"]),
+      profile: Schema.Literals(["local", "valkey", "redis"]),
       hits: Schema.Int,
       misses: Schema.Int,
       evictions: Schema.Int,

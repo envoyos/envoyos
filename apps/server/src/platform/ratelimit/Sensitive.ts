@@ -40,14 +40,25 @@ export const retryAfter = Effect.fn("Admission.sensitive")(function*(operation: 
   const bucket = buckets.get(operation)
   if (!bucket) return 0
 
+  return yield* charge(bucket, 30)
+})
+
+/**
+ * Charge a shared window using the database clock.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const charge = Effect.fnUntraced(function*(bucket: string, limit: number) {
   const db = yield* Database
   const now = sql`floor(extract(epoch from statement_timestamp()) * 1000)::bigint`
   const [row] = yield* db.insert(limits).values({ bucket, until: sql`${now}+60000`, used: 1 }).onConflictDoUpdate({
     target: limits.bucket,
     set: {
-      used: sql`case when ${limits.until} <= ${now} then 1 else least(${limits.used} + 1, 31) end`,
+      used: sql`case when ${limits.until} <= ${now} then 1 else least(${limits.used} + 1, ${limit + 1}) end`,
       until: sql`case when ${limits.until} <= ${now} then ${now}+60000 else ${limits.until} end`
     }
   }).returning({ used: limits.used, remaining: sql<number>`${limits.until}-${now}`.mapWith(Number) })
-  return row.used > 30 ? Math.max(1, Math.ceil(row.remaining / 1000)) : 0
+  return row.used > limit ? Math.max(1, Math.ceil(row.remaining / 1000)) : 0
 })

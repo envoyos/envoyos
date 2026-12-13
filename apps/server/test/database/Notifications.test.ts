@@ -11,6 +11,7 @@ import { invite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { save } from "@envoyos/notifications/Preferences"
 import { challenges } from "@envoyos/notifications/Schema"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
+import { deliver } from "@envoyos/notifications/Transport"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { FetchHttpClient, HttpRouter } from "effect/http"
@@ -63,6 +64,13 @@ const receiver = Effect.gen(function*() {
       if (request.url === "/api.resend.com" && request.headers.authorization === "Bearer " + token) {
         mail.push(body)
         response.statusCode = body.includes("bounce@example.com") ? 422 : 202
+      } else if (request.url === "/api.postmarkapp.com" && request.headers["x-postmark-server-token"] === token) {
+        mail.push(body)
+      } else if (
+        request.url === "/api.twilio.com" &&
+        request.headers.authorization === "Basic " + Buffer.from("AC123:" + token).toString("base64")
+      ) {
+        calls.push(body)
       } else if (request.url === "/api.telegram.org") {
         telegram.push(body)
         response.statusCode = 502
@@ -114,12 +122,31 @@ const receiver = Effect.gen(function*() {
     Layer.succeed(FetchHttpClient.Fetch, forward)
   )
 
-  return { calls, forward, mail, telegram, push, services }
+  return { calls, forward, mail, telegram, push, services, token }
 })
 
 const proof = (message: string) => message.match(/\b[0-9]{8}\b/)?.[0] ?? "missing"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) => {
+  it.effect("routes email and verified phone destinations through separate transports", () => Effect.gen(function*() {
+    const { forward, token, calls, mail } = yield* receiver
+    const provider = ConfigProvider.fromUnknown({
+      ENVOYOS_EMAIL_PROVIDER: "postmark",
+      ENVOYOS_POSTMARK_TOKEN: token,
+      ENVOYOS_EMAIL_FROM: "owner@example.com",
+      ENVOYOS_SMS_PROVIDER: "twilio",
+      ENVOYOS_TWILIO_SID: "AC123",
+      ENVOYOS_TWILIO_TOKEN: token,
+      ENVOYOS_TWILIO_FROM: "+15555550101"
+    })
+    const sent = yield* Effect.all([
+      deliver({ kind: "email", address: "guest@example.com" }, { text: "notice" }, "1"),
+      deliver({ kind: "sms", phone: "+15555550102" }, { text: "notice" }, "2")
+    ]).pipe(Effect.provideService(FetchHttpClient.Fetch, forward), Effect.provide(ConfigProvider.layer(provider)))
+    assert.deepStrictEqual(sent.map((s) => s.outcome), ["accepted", "accepted"])
+    assert.include(mail[0], "\"To\":\"guest@example.com\"")
+    assert.strictEqual(new URLSearchParams(calls[0]).get("To"), "+15555550102")
+  }))
   it.effect("only production registers the authenticated Telegram endpoint", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     const db = yield* Database.pipe(Effect.provide(runtime))

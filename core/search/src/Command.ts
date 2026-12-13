@@ -9,6 +9,7 @@ import { Console, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { initialModel } from "./Embeddings.ts"
+import { syncExternal } from "./External.ts"
 import { type Provider, SearchError } from "./Providers.ts"
 import { activate, diagnostics, rebuild } from "./Rebuild.ts"
 
@@ -28,6 +29,7 @@ const show = <A, E>(effect: Effect.Effect<A, E, Database>) =>
  */
 export const searchCommand = (providers: ReadonlyArray<Provider>) =>
   Command.make("search").pipe(Command.withSubcommands([
+    Command.make("sync", {}, () => show(syncExternal())),
     Command.make("status", {}, () => show(diagnostics())),
     Command.make("rebuild", {
       model: Flag.String("model").pipe(Flag.withDefault(initialModel)),

@@ -11,6 +11,7 @@
     }
   },
   "dependencies": {
+    "@aws-sdk/client-sns": "3.1189.0",
     "@effect/platform-node": "catalog:",
     "@envoyos/database": "workspace:*",
     "@envoyos/events": "workspace:*",
@@ -21,6 +22,10 @@
     "@types/web-push": "3.6.4",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
+    "nodemailer": "10.6.6",
     "web-push": "4.0.0"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "8.0.2"
   }
 }

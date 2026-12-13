@@ -29,7 +29,7 @@ All scopes for the same owner and key share a revision. On HTTP 409, read again 
 
 Inspect `GET /system/cache` on each process. Compare loads, hits, waits, evictions and errors. Remote hits count reads served by Valkey after a local miss. A remote error or an invalid entry falls back to the source. Each remote operation has a 150 ms deadline.
 
-For a standalone server, set `ENVOYOS_CACHE_PROFILE` to `local` or `valkey`. Give each installation a distinct `ENVOYOS_CACHE_ENV`. For Valkey, set `ENVOYOS_VALKEY_HOST`, `ENVOYOS_VALKEY_PORT` and either `ENVOYOS_VALKEY_PASSWORD_FILE` or `ENVOYOS_VALKEY_PASSWORD`. The file takes precedence.
+For a standalone server, set `ENVOYOS_CACHE_PROVIDER` to `memory`, `redis` or `valkey`. Give each installation a distinct `ENVOYOS_CACHE_ENV`. For Valkey, set `ENVOYOS_VALKEY_HOST`, `ENVOYOS_VALKEY_PORT` and either `ENVOYOS_VALKEY_PASSWORD_FILE` or `ENVOYOS_VALKEY_PASSWORD`. The file takes precedence.
 
 On the host, encrypt a random password using the existing SOPS binary workflow as `/etc/envoyos/valkey.sops.json`. Use only letters, digits, underscores and hyphens. The host start script writes `/run/envoyos/valkey_password`. Include [the cache overlay](../infrastructure/compose.cache.yaml) after the base and runtime files. Valkey uses an internal network, a 64 MiB eviction threshold and a 128 MiB container limit. Both [Dokploy profiles](operations/dokploy.md) already include this overlay and double those two limits. Its contents are disposable.
 

@@ -10,6 +10,7 @@ import { and, desc, eq, ilike, or, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import { dimension, embed, initialModel } from "./Embeddings.ts"
+import { externalCandidates } from "./External.ts"
 import { fingerprint, type Provider, RecordInput, registered, SearchError, type Viewer } from "./Providers.ts"
 import { documents, embeddings, state } from "./Schema.ts"
 
@@ -77,15 +78,35 @@ const rankCandidates = Effect.fnUntraced(
         )
       ) :
       select
-    return yield* source.where(and(
-      eq(documents.owner, viewer.owner),
-      eq(documents.app, provider.app),
-      eq(documents.kind, provider.kind),
-      eq(documents.deleted, false),
-      external?.only
-        ? sql`${semantic} >= 0.5`
-        : or(matches, title, similar, useVector ? sql`${semantic} >= 0.5` : undefined)
-    )).orderBy(desc(rank), documents.id).limit(window)
+    if (!external?.only) {
+      const remote = yield* externalCandidates(provider, viewer, query, window).pipe(
+        Effect.catch(() =>
+          Effect.logWarning("Search provider unavailable, using PostgreSQL").pipe(Effect.as(undefined))
+        )
+      )
+      if (remote?.length) {
+        const seen = new Set<string>()
+        const local = yield* localRows()
+        return [...remote, ...local].filter((row) => {
+          const key = JSON.stringify([row.id, row.revision, row.digest])
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+      }
+    }
+    return yield* localRows()
+    function localRows() {
+      return source.where(and(
+        eq(documents.owner, viewer.owner),
+        eq(documents.app, provider.app),
+        eq(documents.kind, provider.kind),
+        eq(documents.deleted, false),
+        external?.only
+          ? sql`${semantic} >= 0.5`
+          : or(matches, title, similar, useVector ? sql`${semantic} >= 0.5` : undefined)
+      )).orderBy(desc(rank), documents.id).limit(window)
+    }
   }
 )
 

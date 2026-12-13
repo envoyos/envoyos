@@ -27,8 +27,10 @@
     "@envoyos/tide-domain": "workspace:*",
     "@envoyos/tide-server": "workspace:*",
     "@envoyos/workflows": "workspace:*",
+    "@nats-io/transport-node": "3.5.0",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "sharp": "0.35.6"
   }
 }

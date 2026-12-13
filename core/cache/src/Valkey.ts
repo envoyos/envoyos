@@ -25,7 +25,10 @@ export class EmptyPassword extends Schema.TaggedError<EmptyPassword>()("EmptyVal
  * @since 0.0.1
  */
 export const cacheConfig = Effect.gen(function*() {
-  const profile = yield* Config.Literals(["local", "valkey"], "ENVOYOS_CACHE_PROFILE").pipe(Config.withDefault("local"))
+  const provider = yield* Config.Literals(["memory", "valkey", "redis"], "ENVOYOS_CACHE_PROVIDER").pipe(
+    Config.withDefault("memory")
+  )
+  const profile = provider === "memory" ? "local" as const : provider
   const environment = yield* Config.schema(
     Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,64}$/)),
     "ENVOYOS_CACHE_ENV"
@@ -69,6 +72,7 @@ export const connect = Effect.gen(function*() {
   }, Effect.timeout("150 millis"))
 
   return {
+    send,
     publish: (channel: string, message: string) => send("PUBLISH", channel, message),
     subscribe: (channel: string) => Effect.flatMap(client, (redis) => redis.subscribe(channel)),
     get: (key: string) => send("GET", key),

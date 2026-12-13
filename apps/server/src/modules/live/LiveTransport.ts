@@ -6,8 +6,56 @@
  */
 import { LiveHint } from "@envoyos/api/Live"
 import { cacheConfig, connect } from "@envoyos/cache/Valkey"
-import { Effect, Metric, Option, Queue, Schedule, Schema } from "effect"
+import { connect as openNats } from "@nats-io/transport-node"
+import {
+  type Cause,
+  Config,
+  Effect,
+  Fiber,
+  Metric,
+  Option,
+  Queue,
+  Redacted,
+  Schedule,
+  Schema,
+  type Scope,
+  Stream
+} from "effect"
 import { randomUUID } from "node:crypto"
+
+const nats = Effect.gen(function*() {
+  const url = yield* Config.Redacted("ENVOYOS_NATS_URL")
+  const fiber = yield* Effect.forkScoped(
+    Effect.acquireRelease(
+      Effect.tryPromise(() =>
+        openNats({ servers: Redacted.value(url), maxReconnectAttempts: -1, waitOnFirstConnect: true })
+      ),
+      (client) => Effect.promise(() => client.close())
+    )
+  )
+  const connection = Fiber.join(fiber)
+  return {
+    publish: (channel: string, message: string) =>
+      connection.pipe(
+        Effect.flatMap((client) => Effect.try(() => client.publish(channel, message))),
+        Effect.timeout("150 millis")
+      ),
+    subscribe: Effect.fnUntraced(function*(channel: string) {
+      const client = yield* connection
+      const subscription = yield* Effect.acquireRelease(
+        Effect.try(() => client.subscribe(channel)),
+        (sub) => Effect.sync(() => sub.unsubscribe())
+      )
+      const messages = yield* Queue.bounded<{ message: string }, Cause.Done>(256)
+      yield* Stream.fromAsyncIterable(subscription, (e) => e).pipe(
+        Stream.runForEach((msg) => Queue.offer(messages, { message: msg.string() })),
+        Effect.ensuring(Queue.end(messages)),
+        Effect.forkScoped
+      )
+      return messages
+    })
+  }
+})
 
 const failure = Metric.counter("envoyos_live_transport_errors")
 const healthy = Metric.gauge("envoyos_live_transport_available")
@@ -28,11 +76,19 @@ const encode = Schema.encodeSync(packet)
 export const transport = Effect.fnUntraced(
   function*(deliver: (hint: typeof LiveHint.Type | "refresh") => Effect.Effect<void>) {
     const { profile, environment } = yield* cacheConfig
-    if (profile === "local") return
+    const mode = yield* Config.Literals(["in-process", "valkey", "nats"], "ENVOYOS_REALTIME_PROVIDER").pipe(
+      Config.withDefault(profile === "local" ? "in-process" : "valkey")
+    )
+    if (mode === "in-process") return
 
     const channel = "envoyos:" + environment + ":live:v1"
     const source = randomUUID()
-    const remote = yield* connect
+    const remote: {
+      publish: (channel: string, message: string) => Effect.Effect<unknown, unknown>
+      subscribe: (
+        channel: string
+      ) => Effect.Effect<Queue.Dequeue<{ readonly message: string }, unknown>, unknown, Scope.Scope>
+    } = mode === "nats" ? yield* nats : yield* connect
     let interrupted = false
 
     const unavailable = Effect.gen(function*() {

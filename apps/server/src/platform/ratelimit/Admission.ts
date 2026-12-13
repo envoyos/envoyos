@@ -4,6 +4,22 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { cacheConfig, connect } from "@envoyos/cache/Valkey"
+import { Config, Effect } from "effect"
+
+import { charge } from "./Sensitive.ts"
+
+const limits = { worker: 1200, security: 30, read: 600, write: 120, docs: 60 }
+function bucket(method: string, path: string) {
+  return path.startsWith("/worker/") ? "worker" : method === "POST" &&
+      ["/identity/begin", "/identity/finish", "/identity/inspect", "/identity/approve"].includes(path)
+    ? "security"
+    : path === "/docs"
+    ? "docs"
+    : method === "POST"
+    ? "write"
+    : "read"
+}
 // Bounds are process-wide. Never trust a caller-supplied IP for quota identity.
 /**
  * Creates an admission counter returning the retry delay in seconds or zero.
@@ -13,7 +29,6 @@
  * @since 0.0.1
  */
 export function admission() {
-  const limits = { worker: 1200, security: 30, read: 600, write: 120, docs: 60 }
   let counts = { worker: 0, security: 0, read: 0, write: 0, docs: 0 }
   let reset = 0
 
@@ -23,14 +38,36 @@ export function admission() {
       reset = now + 60000
     }
 
-    const key = path.startsWith("/worker/") ? "worker" : method === "POST" &&
-        ["/identity/begin", "/identity/finish", "/identity/inspect", "/identity/approve"].includes(path)
-      ? "security"
-      : path === "/docs"
-      ? "docs"
-      : method === "POST"
-      ? "write"
-      : "read"
+    const key = bucket(method, path)
     return ++counts[key] <= limits[key] ? 0 : Math.ceil((reset - now) / 1000)
   }
 }
+
+/**
+ * Selects the counter at startup. Shared counters fail closed during outages.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const admissionLayer = Effect.gen(function*() {
+  const mode = yield* Config.Literals(["memory", "valkey", "postgres"], "ENVOYOS_RATE_LIMIT_PROVIDER").pipe(
+    Config.withDefault("memory")
+  )
+  const remote = mode === "valkey" ? yield* connect : undefined
+  const { environment } = yield* cacheConfig
+  const local = admission()
+  return Effect.fnUntraced(function*(method: string, path: string, now: number) {
+    const name = bucket(method, path)
+    if (mode === "postgres") return yield* charge("http:" + name, limits[name])
+    if (!remote) return local(method, path, now)
+    const result = yield* remote.send(
+      "EVAL",
+      "local n=redis.call('incr',KEYS[1]); if n==1 then redis.call('pexpire',KEYS[1],60000) end; if n>tonumber(ARGV[1]) then return redis.call('pttl',KEYS[1]) end; return 0",
+      "1",
+      "envoyos:" + environment + ":http:" + name,
+      String(limits[name])
+    )
+    return Math.ceil(Number(result) / 1000)
+  }, Effect.catch(() => Effect.succeed(1)))
+})

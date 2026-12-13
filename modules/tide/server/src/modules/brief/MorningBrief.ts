@@ -152,15 +152,16 @@ export class MorningBrief extends Context.Service<MorningBrief, {
               kind: "people",
               title: "People to look at",
               items: [
+                ...waitingPeople.items.map((waiting) => ({
+                  text: `@${waiting.person.handle} is waiting for an answer: ${snippet(waiting.post.post.text)}`,
+                  postId: waiting.post.post.id as XPostId,
+                  xUserId: waiting.person.id as XUserId
+                })),
                 ...followers.items.map((person) => ({
                   text: `@${person.profile.handle} followed you (${
                     person.profile.followers.toLocaleString("en")
                   } followers)`,
                   xUserId: person.profile.id as XUserId
-                })),
-                ...waitingPeople.items.map((waiting) => ({
-                  text: `@${waiting.person.handle} is waiting for an answer: ${snippet(waiting.post.post.text)}`,
-                  xUserId: waiting.person.id as XUserId
                 })),
                 ...mentioned.items.map((mention) => ({
                   text: `${by(mention.card)} ${

@@ -214,35 +214,44 @@ export const windowPingMessage = (window: {
   ].join("\n\n")
 }
 
-/** The last cycle's summary is cut to this many characters in the morning message. */
-const SUMMARY_CHARACTERS = 600
+/**
+ * Escape prose and turn standalone X handles into profile links. Never use a URL supplied by the model.
+ *
+ * @stability unstable
+ * @category rendering
+ * @since 0.0.1
+ */
+export const briefLinks = (text: string): string =>
+  text.split(/(?<![\w@/])(@[a-zA-Z0-9_]{1,15})(?!\w)/g).map((part, index) =>
+    index % 2 === 0 ? escapeMarkdown(part) : `[${escapeMarkdown(part)}](https://x.com/${part.slice(1)})`
+  ).join("")
 
 /**
- * The morning brief of one account: the summary of the agent's last finished cycle first, then each section with
- * something to say, five items at most.
+ * Keep each account's most actionable items together, even when a generated summary is available.
  *
  * @stability unstable
  * @category rendering
  * @since 0.0.1
  */
 export const briefMessage = (account: string, facts: Pick<BriefFacts, "sections" | "lastCycle">): string => {
-  const summary = facts.lastCycle?.summary.trim() ?? ""
-  return [
-    `**Today on ${handle(account)}**`,
-    ...(summary === ""
-      ? []
-      : [
-        escapeMarkdown(
-          summary.length > SUMMARY_CHARACTERS ? `${summary.slice(0, SUMMARY_CHARACTERS - 1)}…` : summary
-        )
-      ]),
-    ...facts.sections.filter((section) => section.items.length > 0).map((section) =>
-      [
-        `**${escapeMarkdown(section.title)}**`,
-        ...section.items.slice(0, 5).map((item) => `- ${escapeMarkdown(item.text)}`)
-      ].join("\n")
-    )
-  ].join("\n\n")
+  const blocks = [`**Today on ${briefLinks("@" + account)}**`]
+  const priority = ["people", "waiting", "results", "plan", "missed", "trends", "read"]
+  const sections = facts.sections.filter((section) => section.items.length)
+    .toSorted((a, b) => priority.indexOf(a.kind) - priority.indexOf(b.kind))
+
+  const summary = facts.lastCycle?.summary.trim()
+  if (summary && sections.length < 2) blocks.push(briefLinks(summary.replace(/\s+/g, " ").slice(0, 160)))
+
+  for (const section of sections.slice(0, 3)) {
+    const lines = section.items.slice(0, section.kind === "people" ? 3 : 2).map((item) => {
+      const text = item.text.replace(/\s+/g, " ").trim()
+      const excerpt = text.length > 140 ? text.slice(0, 139) + "…" : text
+      const link = item.postId ? ` [View post](${postUrl(item.postId)})` : ""
+      return `- ${briefLinks(excerpt)}${link}`
+    })
+    blocks.push([`**${escapeMarkdown(section.title)}**`, ...lines].join("\n"))
+  }
+  return blocks.join("\n\n")
 }
 
 /**

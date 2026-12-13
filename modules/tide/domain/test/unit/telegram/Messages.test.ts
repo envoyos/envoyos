@@ -11,6 +11,18 @@ import {
 } from "@envoyos/tide-domain/telegram/Messages"
 
 describe("morningBriefMessage", () => {
+  it("keeps account sections and links X profiles even with a long generated summary", () => {
+    const message = morningBriefMessage({
+      text: "Start with @sam_one. Another paragraph about @other.",
+      accounts: ["**Your posts**"],
+      waiting: 0
+    })
+    assert.strictEqual(
+      message,
+      "**Your morning brief**\n\nStart with [@sam\\_one](https://x.com/sam_one).\n\n**Your posts**"
+    )
+  })
+
   it("shows each account's facts when the model wrote no lines", () => {
     const message = morningBriefMessage({
       text: null,
@@ -20,7 +32,7 @@ describe("morningBriefMessage", () => {
 
     assert.strictEqual(
       message,
-      "**Your morning brief**\n\n**Today on @envoy1084**\n\n- 2 replies\n\n1 person is waiting for an answer."
+      "**Your morning brief**\n\n1 person is waiting for an answer.\n\n**Today on @envoy1084**\n\n- 2 replies"
     )
   })
 })

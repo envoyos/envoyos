@@ -49,7 +49,10 @@ layer(TestFeatures)("Alerts", (it) => {
 
         assert.strictEqual(sent, 1)
         assert.strictEqual(messages.length, 1)
-        assert.strictEqual(messages[0]!.text, "**Your morning brief**\n\n**Today on @envoy1084**")
+        assert.strictEqual(
+          messages[0]!.text,
+          "**Your morning brief**\n\n**Today on [@envoy1084](https://x.com/envoy1084)**"
+        )
         assert.strictEqual((yield* chat.click(messages[0]!.id, "ba")).id, "ba")
       }))
 

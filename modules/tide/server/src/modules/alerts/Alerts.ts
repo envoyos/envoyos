@@ -85,10 +85,22 @@ export class Alerts extends Context.Service<Alerts, {
         if (mine.length === 0) return 0
         const parts = yield* Effect.forEach(mine, (account) =>
           morning.facts(userId, account.id, day).pipe(
-            Effect.map((facts) => ({ text: facts.text, markdown: briefMessage(account.handle, facts) })),
+            Effect.map((facts) => ({
+              text: facts.text,
+              markdown: briefMessage(account.handle, facts.text ? { ...facts, lastCycle: null } : facts)
+            })),
             Effect.orDie
           ))
         const waiting = yield* stats.waiting(userId, { pageSize: Number.MAX_SAFE_INTEGER }).pipe(Effect.orDie)
+        const handles = new Map(mine.map(({ id, handle }) => [id, handle]))
+        const recipients = new Set<string>()
+        const replies = waiting.items.filter(({ accountId, person }) => {
+          if (!handles.has(accountId)) return false
+          const key = person.handle.toLowerCase()
+          if (recipients.has(key)) return false
+          recipients.add(key)
+          return true
+        })
         return yield* sendAll(userId, [{
           kind: "brief",
           key: `brief:${day}`,
@@ -96,12 +108,12 @@ export class Alerts extends Context.Service<Alerts, {
           markdown: morningBriefMessage({
             text: parts[0]?.text ?? null,
             accounts: parts.map((part) => part.markdown),
-            waiting: waiting.items.length
+            waiting: replies.length
           }),
           buttons: [
             { label: "Ask", action: { _tag: "briefAsk" } },
-            ...waiting.items.slice(0, 3).map(({ accountId, person, post }) => ({
-              label: `Reply to @${person.handle}`,
+            ...replies.slice(0, 3).map(({ accountId, person, post }) => ({
+              label: `Reply to @${person.handle} as @${handles.get(accountId)}`,
               action: { _tag: "briefReply" as const, accountId, postId: post.post.id }
             }))
           ]

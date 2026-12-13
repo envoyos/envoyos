@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { CycleId } from "@envoyos/tide-domain/Ids"
+import { CycleId, XPostId } from "@envoyos/tide-domain/Ids"
 import {
   briefMessage,
   captureNudgeMessage,
@@ -194,7 +194,7 @@ describe("briefMessage", () => {
 
     assert.strictEqual(
       message,
-      "**Today on @envoy1084**\n\nA quiet day\n\n**Reply to**\n- Alice asked about layers\n- Bob's thread"
+      "**Today on [@envoy1084](https://x.com/envoy1084)**\n\nA quiet day\n\n**Reply to**\n- Alice asked about layers\n- Bob's thread"
     )
   })
 
@@ -203,19 +203,22 @@ describe("briefMessage", () => {
       lastCycle: null,
       sections: [
         { kind: "waiting", title: "Reply to", items: [] },
-        { kind: "plan", title: "Post", items: [{ text: "Typed errors" }] }
+        { kind: "plan", title: "Post", items: [{ text: "Typed errors", postId: XPostId.make("123") }] }
       ]
     })
 
-    assert.strictEqual(message, "**Today on @envoy1084**\n\n**Post**\n- Typed errors")
+    assert.strictEqual(
+      message,
+      "**Today on [@envoy1084](https://x.com/envoy1084)**\n\n**Post**\n- Typed errors [View post](https://x.com/i/status/123)"
+    )
   })
 
-  it("a section of seven items: the first five", () => {
+  it("a section of seven items: the first two", () => {
     const items = Array.from({ length: 7 }, (_, i) => ({ text: `Item ${i + 1}` }))
 
     const message = briefMessage("envoy1084", { lastCycle: null, sections: [{ kind: "plan", title: "Post", items }] })
 
-    assert.strictEqual(message, "**Today on @envoy1084**\n\n**Post**\n- Item 1\n- Item 2\n- Item 3\n- Item 4\n- Item 5")
+    assert.strictEqual(message, "**Today on [@envoy1084](https://x.com/envoy1084)**\n\n**Post**\n- Item 1\n- Item 2")
   })
 })
 

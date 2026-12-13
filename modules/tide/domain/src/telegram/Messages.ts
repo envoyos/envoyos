@@ -5,7 +5,7 @@
  *
  * @since 0.0.1
  */
-import { escapeMarkdown } from "../notifications/Messages.ts"
+import { briefLinks, escapeMarkdown } from "../notifications/Messages.ts"
 
 const handle = (name: string) => `@${escapeMarkdown(name)}`
 
@@ -21,8 +21,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 const dollars = (micros: number) => `$${(micros / 1_000_000).toFixed(2)}`
 
 /**
- * The morning brief: the model's few lines when it wrote them, else each account's facts as the server lists them
- * (already Markdown), and the people waiting the buttons below answer.
+ * Lead with the reply count and one short recommendation, then group linked facts by account.
  *
  * **Example** (The model's lines and two people waiting)
  *
@@ -32,7 +31,7 @@ const dollars = (micros: number) => `$${(micros / 1_000_000).toFixed(2)}`
  *
  * assert.strictEqual(
  *   morningBriefMessage({ text: "Reply to Ana first.", accounts: [], waiting: 2 }),
- *   "**Your morning brief**\n\nReply to Ana first.\n\n2 people are waiting for an answer."
+ *   "**Your morning brief**\n\n2 people are waiting for an answer.\n\nReply to Ana first."
  * )
  * ```
  *
@@ -47,10 +46,11 @@ export const morningBriefMessage = (brief: {
 }): string =>
   [
     "**Your morning brief**",
-    ...(brief.text === null ? brief.accounts : [escapeMarkdown(brief.text.trim())]),
     ...(brief.waiting === 0 ?
       [] :
-      [`${plural(brief.waiting, "person", "people")} ${brief.waiting === 1 ? "is" : "are"} waiting for an answer.`])
+      [`${plural(brief.waiting, "person", "people")} ${brief.waiting === 1 ? "is" : "are"} waiting for an answer.`]),
+    ...(brief.text?.trim() ? [briefLinks(cut(brief.text.trim().split(/(?<=[.!?])\s+/)[0]!, 210))] : []),
+    ...brief.accounts
   ].join("\n\n")
 
 /**

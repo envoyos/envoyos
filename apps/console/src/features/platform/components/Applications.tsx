@@ -99,7 +99,7 @@ export function ApplicationScreen(props: Props) {
       </div>
       {intelligence ? <ApplicationIntelligence app={keyOf(app)} /> : (
         <>
-          <ApplicationWorkloads key={keyOf(app)} app={app} />
+          <ApplicationWorkloads trace={(id) => props.href("traces", id)} key={keyOf(app)} app={app} />
           <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
             <div className="grid min-w-0 gap-4">
               <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="runs" />

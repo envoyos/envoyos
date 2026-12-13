@@ -33,3 +33,23 @@ export const setQuota: Operation = ({ row }, get) => get.setResult(quota, {
   reactivityKeys: [...queryKeys.platform.invalidate, ...queryKeys.inventory.invalidate],
   payload: { app: String(row.app), previous: Number(row.previous), limit: Number(row.limit) }
 })
+
+const schedule = EnvoyosApiClient.mutation("workspaceMaintenance", "schedule")
+
+/** @internal */
+export const setSchedule: Operation = ({ row }, get) => get.setResult(schedule, {
+  reactivityKeys: queryKeys.platform.invalidate,
+  payload: { app: String(row.app), name: String(row.name), paused: Boolean(row.paused) }
+})
+
+const capability = EnvoyosApiClient.mutation("workspaceMaintenance", "capability")
+
+/** @internal */
+export const setCapability: Operation = ({ row }, get) => {
+  const key = row.capability
+  if (key !== "storage" && key !== "search" && key !== "mcp") throw new Error("Unknown application capability")
+  return get.setResult(capability, {
+    reactivityKeys: [...queryKeys.platform.invalidate, ...queryKeys.inventory.invalidate],
+    payload: { app: String(row.app), capability: key, blocked: Boolean(row.blocked) }
+  })
+}

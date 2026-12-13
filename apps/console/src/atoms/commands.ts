@@ -10,7 +10,7 @@ import { searchCommands } from "../features/data/atoms/searchActions.ts"
 import { executionCommands } from "../features/execution/atoms/executionActions.ts"
 import { intelligenceCommands } from "../features/intelligence/atoms/intelligenceActions.ts"
 import { telemetryCommands } from "../features/observability/atoms/telemetryActions.ts"
-import { setQuota } from "../features/platform/atoms/workloads.ts"
+import { setCapability, setQuota, setSchedule } from "../features/platform/atoms/workloads.ts"
 import { notificationsCommands } from "../features/settings/atoms/notificationsActions.ts"
 import type { Change } from "../lib/actions.ts"
 import type { Operation } from "./operation.ts"
@@ -23,6 +23,8 @@ import type { Operation } from "./operation.ts"
  */
 export const commands: Record<Change["action"], Operation> = {
   quota: setQuota,
+  setSchedule,
+  setCapability,
   ...executionCommands,
   ...deliveriesCommands,
   ...connectionsCommands,

@@ -12,6 +12,21 @@ import type { createWorld } from "./world/console.ts"
  */
 export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof createWorld>) {
   return (action: Change["action"]) => ({ row, value }: Pick<Change, "row" | "value">) => Effect.sync(() => {
+    if (action === "setCapability") {
+      const item = workloads.find((entry) => entry.app === row.app)
+      if (item) {
+        item.blocked = row.blocked
+          ? [...item.blocked, String(row.capability)]
+          : item.blocked.filter((key) => key !== row.capability)
+      }
+      return
+    }
+    if (action === "setSchedule") {
+      const item = workloads.find((item) => item.app === row.app)
+      const job = item?.schedules.find((job) => job.name === row.name)
+      if (job) job.paused = Boolean(row.paused)
+      return
+    }
     if (action === "quota") {
       const workload = workloads.find((item) => item.app === row.app)
       if (workload) workload.storage = { ...workload.storage, limit: Number(row.limit) }

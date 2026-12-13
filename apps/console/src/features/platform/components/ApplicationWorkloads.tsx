@@ -16,6 +16,7 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
+import { Switch } from "@envoyos/ui/switch"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { useState } from "react"
@@ -25,9 +26,56 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
 import { display, type Entry, keyOf, title } from "../../../lib/records.ts"
 
+import { WorkloadHistory } from "./WorkloadHistory.tsx"
+
+const permissions = { storage: "Storage writes", mcp: "MCP access", search: "Search visibility" } as const
+
+function AccessControls({ app, row }: { app: string; row: Entry }) {
+  const { operator, view } = useScreen()
+  const { submit, result } = useMutation(operator.command("setCapability"))
+  const [pending, setPending] = useState("")
+  useSavedChange(Boolean(pending) && result._tag === "Success" && !result.waiting, "Application access updated", () => {
+    if (operator.preview) operator.detail(view).invalidate()
+    setPending("")
+  })
+  const blocked = Array.isArray(row.blocked) ? row.blocked : []
+  const supported = Array.isArray(row.capabilities) ? row.capabilities : []
+  const items = Object.entries(permissions).filter(([key]) => supported.includes(key))
+  if (!items.length) return null
+  return (
+    <section className="grid gap-3 rounded-lg border border-hairline p-4">
+      <h3 className="font-medium">Application access</h3>
+      <div className="grid gap-3 @min-[640px]:grid-cols-3">
+        {items.map(([key, label]) => (
+          <label className="flex items-center justify-between gap-3 bg-field rounded-md px-3 py-2.5" key={key}>
+            {label}
+            <Switch
+              size="sm"
+              disabled={result.waiting}
+              checked={!blocked.includes(key)}
+              onCheckedChange={(checked) => {
+                setPending(label)
+                submit({ row: { app, capability: key, blocked: !checked }, key: crypto.randomUUID(), value: "" })
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      {result._tag === "Failure" && (
+        <p role="alert" className="text-danger text-xs">Could not update {pending}. Verify your session and retry.</p>
+      )}
+    </section>
+  )
+}
+
 const storage = Schema.Struct({ stored: Schema.Int, reserved: Schema.Int, limit: Schema.Int })
 const schedules = Schema.Array(
-  Schema.Struct({ name: Schema.String, enabled: Schema.Boolean, nextRun: Schema.NullOr(Schema.Int) })
+  Schema.Struct({
+    name: Schema.String,
+    enabled: Schema.Boolean,
+    paused: Schema.Boolean,
+    nextRun: Schema.NullOr(Schema.Int)
+  })
 )
 const amount = Schema.String.check(Schema.isPattern(/^\d+(?:\.\d{1,9})?$/))
 
@@ -170,8 +218,18 @@ function StorageUsage({ app, usage }: { app: Entry; usage: typeof storage.Type }
  * @category components
  * @since 0.0.1
  */
-export function ApplicationWorkloads({ app }: { app: Entry }) {
+export function ApplicationWorkloads({ app, trace }: { app: Entry; trace: (id: string) => string }) {
   const { operator, view } = useScreen()
+  const change = useMutation(operator.command("setSchedule"))
+  const [saving, setSaving] = useState("")
+  useSavedChange(
+    Boolean(saving) && change.result._tag === "Success" && !change.result.waiting,
+    "Schedule updated",
+    () => {
+      if (operator.preview) operator.detail(view).invalidate()
+      setSaving("")
+    }
+  )
   const { result, refresh } = useQuery(operator.detail(view))
   const row = result._tag === "Success" ? result.value.find((item) => item.app === keyOf(app)) : undefined
   const capabilities = row?.capabilities ?? app.capabilities
@@ -205,25 +263,58 @@ export function ApplicationWorkloads({ app }: { app: Entry }) {
                 <h3 className="font-medium">
                   Background jobs <span className="text-fg-muted">({jobs.length})</span>
                 </h3>
-                <span className="text-xs text-fg-muted">Next run</span>
+                <span className="text-xs text-fg-muted">
+                  {jobs.filter((job) => job.enabled && !job.paused).length} active
+                </span>
               </header>
               <ul className="max-h-60 divide-y divide-hairline overflow-auto px-4 pb-2">
                 {jobs.map((job) => (
                   <li
                     key={job.name}
-                    className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 py-2 text-xs"
                   >
-                    <span className="font-mono wrap-anywhere">{job.name}</span>
-                    <span className="text-fg-muted tabular-nums">
-                      {job.enabled ? display("nextAt", job.nextRun) : "Disabled"}
-                    </span>
+                    <div className="grid gap-0.5">
+                      <span className="font-mono wrap-anywhere">{job.name}</span>
+                      <span className="text-fg-muted tabular-nums">
+                        {!job.enabled
+                          ? "Disabled by environment"
+                          : job.paused
+                          ? "Paused"
+                          : "Next run · " + display("nextAt", job.nextRun)}
+                      </span>
+                    </div>
+                    {job.enabled && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={(job.paused ? "Resume " : "Pause ") + job.name}
+                        disabled={change.result.waiting}
+                        onClick={() => {
+                          setSaving(job.name)
+                          change.submit({
+                            row: { app: keyOf(app), name: job.name, paused: !job.paused },
+                            key: crypto.randomUUID(),
+                            value: ""
+                          })
+                        }}
+                      >
+                        {saving === job.name && change.result.waiting ? "Saving…" : job.paused ? "Resume" : "Pause"}
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>
+              {change.result._tag === "Failure" && (
+                <p role="alert" className="px-4 pb-3 text-xs text-danger">
+                  Could not update {saving}. Refresh and try again.
+                </p>
+              )}
             </section>
           )}
         </div>
       )}
+      {row && <AccessControls app={keyOf(app)} row={row} />}
+      <WorkloadHistory runs={row?.runs} trace={trace} />
     </>
   )
 }

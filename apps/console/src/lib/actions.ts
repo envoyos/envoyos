@@ -13,6 +13,8 @@ import { type Entry, state } from "./records.ts"
  * @since 0.0.1
  */
 export const labels = {
+  setCapability: "Update access",
+  setSchedule: "Update schedule",
   quota: "Edit storage limit",
   retry: "Retry run",
   cancel: "Cancel run",

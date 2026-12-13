@@ -443,13 +443,31 @@ export function createWorld(scenario: string) {
 
   const workloads = fixtures.applications.map((item, index) => ({
     app: item.id,
-    capabilities: item.capabilities,
+    blocked: new Array<string>(),
+    capabilities: [
+      ...new Set([
+        ...(Array.isArray(item.capabilities) ? item.capabilities : []),
+        "storage",
+        ...(item.id === "tide" ? ["mcp", "search"] : [])
+      ])
+    ],
     storage: { stored: 3600000000 + index * 50000000, reserved: 480000000, limit: 10000000000 },
+    runs: item.id === "tide" ?
+      Array.from({ length: 12 }, (_, i) => ({
+        id: "attempt-" + i,
+        name: i % 2 ? "tide.tags.nightly" : "tide.people.stats",
+        kind: "schedule",
+        status: i === 3 ? "failed" : "completed",
+        startedAt: now - (i + 1) * 19 * minute,
+        finishedAt: now - (i + 1) * 19 * minute + 350 + i * 271,
+        trace: i === 0 ? trace.slice(0, -3) + "000" : null
+      })) :
+      [],
     schedules: item.id === "tide" ?
       [
-        { name: "tide.people.stats", enabled: true, nextRun: now + 8 * minute },
-        { name: "tide.tags.nightly", enabled: true, nextRun: now + 132 * minute },
-        { name: "tide.alerts.brief", enabled: false, nextRun: null }
+        { name: "tide.people.stats", enabled: true, paused: false, nextRun: now + 8 * minute },
+        { name: "tide.tags.nightly", enabled: true, paused: false, nextRun: now + 132 * minute },
+        { name: "tide.alerts.brief", enabled: false, paused: false, nextRun: null }
       ] :
       []
   }))

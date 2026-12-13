@@ -13,7 +13,7 @@ import { pageTitle } from "../../../lib/documentHead.ts"
 
 export const Route = createFileRoute("/_app/people/$handle")({
   validateSearch: Schema.toStandardSchemaV1(PeopleSearch),
-  head: ({ params }) => ({ meta: [{ title: pageTitle(`@${params.handle}`) }] }),
+  head: () => ({ meta: [{ title: pageTitle("Person") }] }),
   loader: ({ params }) => preload([personAtom(params.handle), accountsAtom]),
   component: PersonRoute
 })

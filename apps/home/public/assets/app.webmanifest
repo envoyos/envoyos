@@ -1,14 +1,28 @@
 {
   "name": "envoyos Home",
   "short_name": "Home",
-  "start_url": "/",
+  "description": "Open your personal workspace, launch installed apps, find recent activity and return to the tools you use most from your envoyos home page.",
+  "id": "/",
   "scope": "/",
+  "start_url": "/",
   "display": "standalone",
+  "background_color": "#101012",
+  "theme_color": "#101012",
   "icons": [
     {
       "src": "/assets/envoyos.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "sizes": "any"
+    },
+    {
+      "src": "/assets/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
     }
   ]
 }

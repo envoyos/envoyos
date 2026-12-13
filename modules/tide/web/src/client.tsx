@@ -18,6 +18,9 @@ function mount(principal: string, csrf: string) {
   const Boundary = bind(principal, csrf)
   const router = getRouter()
 
+  // TanStack Router owns the title after the authenticated app mounts.
+  document.head.querySelector("title")?.remove()
+
   root.render(
     <StrictMode>
       <Boundary denied={<Access />}>

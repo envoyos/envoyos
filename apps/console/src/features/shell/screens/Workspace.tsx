@@ -24,6 +24,7 @@ import { type Entry, keyOf, title } from "../../../lib/records.ts"
 import { ScreenContext } from "../../../providers/ScreenContext.tsx"
 import { TraceFilters } from "../../observability/components/TraceFilters.tsx"
 import { Navigation } from "../components/Navigation.tsx"
+import { descriptions } from "../model/descriptions.ts"
 import { groups, inSettings, type Page, pages } from "../model/pages.ts"
 
 import { listView, parseRoute, windows } from "../../../lib/view.ts"
@@ -118,8 +119,11 @@ export function Workspace(
     groups.find(([, items]) => items.some(([key]) => key === page))?.[1].filter(([key]) => !inSettings(key)) ?? []
 
   useEffect(() => {
-    document.title = heading + " - Console - envoyos"
-  }, [heading])
+    document.title = (page === "traces" && id ? "Trace" : name) + " | envoyos"
+    document.querySelector("meta[name=\"description\"]")?.setAttribute("content", descriptions[page])
+    document.querySelector("meta[property=\"og:title\"]")?.setAttribute("content", document.title)
+    document.querySelector("meta[property=\"og:description\"]")?.setAttribute("content", descriptions[page])
+  }, [page, name, id])
 
   const search = () => launcher.current?.showModal()
   useHotkey("Mod+K", search)

@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { admission } from "../ratelimit/Admission.ts"
 import { acceptsBody } from "./Body.ts"
+import { identityAssets } from "./IdentityAssets.ts"
 import { origins } from "./Origin.ts"
 import { RequestId } from "./RequestId.ts"
 
@@ -47,7 +48,7 @@ export const ingress = (config: ServerConfig) =>
 
           if (config.role === "recovery") {
             const allowedPath = request.method === "GET"
-              ? path === "/" || path === "/browser.js"
+              ? path === "/" || path === "/browser.js" || identityAssets.has(path ?? "")
               : request.method === "POST" && (path === "/identity/begin" || path === "/identity/finish")
 
             if (!allowedPath || request.headers.host !== "auth." + config.domain + config.suffix) {

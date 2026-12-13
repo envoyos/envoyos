@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { identityAssets } from "./IdentityAssets.ts"
 
 const extensionPaths = new Set([
   "/tide/devices/pair",
@@ -39,7 +40,9 @@ export function origins(config: ServerConfig) {
 
     if (host === "auth." + config.domain + config.suffix || host === "share." + config.domain + config.suffix) {
       if (origin !== undefined && origin !== "https://" + host) return false
-      if (path === "/" || path === "/browser.js" || path.startsWith("/identity/")) return true
+      if (path === "/" || path === "/browser.js" || identityAssets.has(path ?? "") || path.startsWith("/identity/")) {
+        return true
+      }
       return host.startsWith("auth.")
         ? path === "/authorize"
         : path === "/search" || path.startsWith("/storage/") || path === "/login" || path === "/callback"

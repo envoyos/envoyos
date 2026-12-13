@@ -54,7 +54,7 @@ const setup = Effect.gen(function*() {
     Layer.provide(LiveCredentialsLive),
     Layer.provide([Accounts.layer, Devices.layer, Users.layer]),
     Layer.provide([AuditLog.layer, LiveEvents.layer, Layer.mock(ObjectStorage, {}), tideAccess(config)]),
-    Layer.provide([TideDatabase.layer, AppConfig.layer(origin)])
+    Layer.provide([TideDatabase.layer, AppConfig.layer(origin, "https://mcp.os.localhost/mcp")])
   )
   const handle = yield* HttpRouter.toHttpEffect(routes)
   const db = yield* Database

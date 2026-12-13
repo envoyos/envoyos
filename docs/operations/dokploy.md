@@ -43,7 +43,7 @@ In a private Bash shell at the checkout root, set `DOMAIN` to the lowercase host
 )
 ```
 
-Use a separate webhook secret for Telegram. Set `TIDE_AI_ENABLED=true` for Tide AI.
+Use a separate webhook secret for Telegram. Assign Tide model roles and budgets in [Console](../ai.md).
 
 ## Preserve the installation
 

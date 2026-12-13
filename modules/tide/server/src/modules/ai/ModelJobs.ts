@@ -1,4 +1,4 @@
-import { ModelsOff } from "@envoyos/tide-domain/Errors"
+import type { ModelsOff } from "@envoyos/tide-domain/Errors"
 import type { UserId } from "@envoyos/tide-domain/Ids"
 import { JOBS, type ModelJob, type SpendCheck } from "@envoyos/tide-domain/models/Jobs"
 import { costMicros, tokenUsage } from "@envoyos/tide-domain/models/Prices"
@@ -24,9 +24,8 @@ export type JobOutcome<A> =
   | { readonly _tag: "Skipped"; readonly check: Exclude<SpendCheck, { readonly _tag: "Ok" }> }
 
 /**
- * One-shot model jobs, each the same way: checked against the user's caps by its tier and switch first (skipped when
- * it may not run), asked for an object of its schema on its model (Haiku, or Sonnet for the draft jobs) named after
- * the job, and its usage recorded. A refusal doesn't decode, so it fails like any model error.
+ * Check the job switch, role and budget before generating an object. The gateway bills the call.
+ * The estimate returned here only bounds the work within a single refresh.
  *
  * @stability unstable
  * @category services
@@ -52,8 +51,7 @@ export class ModelJobs extends Context.Service<ModelJobs, {
       ): Effect.Effect<JobOutcome<S["Type"]>, AiError.AiError | ModelsOff, S["DecodingServices"]> =>
         Effect.gen(function*() {
           const models = routing.current ? yield* routing.current : routing
-          if (!models.on) return yield* new ModelsOff({ message: "Tide models are disabled." })
-          const check = yield* spend.check(userId, job)
+          const check = yield* spend.check(userId, job, models)
           if (check._tag !== "Ok") return { _tag: "Skipped", check } as const
 
           const info = JOBS[job]
@@ -68,7 +66,6 @@ export class ModelJobs extends Context.Service<ModelJobs, {
           const model = info.role === "small" ? models.smallModel : models.draftModel
           const usage = tokenUsage(response.usage)
           const price = info.role === "small" ? models.smallPrice : models.draftPrice
-          yield* spend.record(userId, job, model, usage, price)
           return {
             _tag: "Answered",
             value: response.value,

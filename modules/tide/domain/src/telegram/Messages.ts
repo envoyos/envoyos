@@ -185,14 +185,14 @@ export const memoryMessage = (proposals: ReadonlyArray<string>, more: number): s
  * @since 0.0.1
  */
 export const spendMessage = (spend: {
-  readonly day: { readonly spent: number; readonly cap: number }
-  readonly month: { readonly spent: number; readonly cap: number }
+  readonly day: { readonly spent: number; readonly cap: number | null }
+  readonly month: { readonly spent: number; readonly cap: number | null }
   readonly jobs: ReadonlyArray<{ readonly label: string; readonly spent: number }>
 }): string =>
   [
     "**AI spend**",
-    `Today ${dollars(spend.day.spent)} of ${dollars(spend.day.cap)}. This month ${dollars(spend.month.spent)} of ` +
-    `${dollars(spend.month.cap)}.`,
+    `Today ${dollars(spend.day.spent)}${spend.day.cap === null ? "" : " of " + dollars(spend.day.cap)}. ` +
+    `This month ${dollars(spend.month.spent)}${spend.month.cap === null ? "" : " of " + dollars(spend.month.cap)}.`,
     ...(spend.jobs.length === 0 ?
       [] :
       [spend.jobs.map((job) => `- ${escapeMarkdown(job.label)}: ${dollars(job.spent)}`).join("\n")])

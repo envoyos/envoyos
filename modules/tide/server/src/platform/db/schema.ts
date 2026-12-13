@@ -1,7 +1,6 @@
 // Every table, for drizzle-kit and the relations builder. The one module of platform/ that imports modules/.
 export { accounts } from "../../modules/accounts/tables.ts"
 export { actions, browsingSessions, clicks, searches, videoWatches, views } from "../../modules/activity/tables.ts"
-export { modelSpend } from "../../modules/ai/tables.ts"
 export {
   accountDaily,
   audienceBreakdown,

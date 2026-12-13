@@ -9,7 +9,7 @@ import { TelegramLink, TelegramLinkCode } from "@envoyos/tide-domain/api/Telegra
 import { IngestReceipt } from "@envoyos/tide-domain/capture/Capture"
 import { Device, DeviceAccount, DeviceIdentity, NewDevice } from "@envoyos/tide-domain/devices/Device"
 import { Pairing, PAIRING_MINUTES, pairingCodeFrom } from "@envoyos/tide-domain/devices/Pairing"
-import { Conflict, InvalidRequest, NotFound } from "@envoyos/tide-domain/Errors"
+import { Conflict, NotFound } from "@envoyos/tide-domain/Errors"
 import type { CaptureId, DeviceId } from "@envoyos/tide-domain/Ids"
 import { MediaLink } from "@envoyos/tide-domain/media/StoredMedia"
 import { briefOf } from "@envoyos/tide-domain/memory/Memory"
@@ -31,7 +31,6 @@ import {
   updateAccount,
   updateSettings
 } from "../world/setup.ts"
-import { SERVER_MONTH_USD } from "../world/spend.ts"
 import { pageOf, requireAccount } from "./lookups.ts"
 import { Preview } from "./Preview.ts"
 
@@ -160,10 +159,6 @@ const SettingsHandlers = HttpApiBuilder.group(
       get: () => Effect.sync(() => preview.world.settings),
       update: ({ payload }) =>
         Effect.gen(function*() {
-          // The server's own month cap for the models bounds the person's.
-          if (payload.spend !== undefined && payload.spend.monthUsd > SERVER_MONTH_USD) {
-            return yield* new InvalidRequest({ field: "spend.monthUsd", problem: "outOfRange" })
-          }
           const notifications = payload.notifications
           preview.act(updateSettings(JSON.stringify({
             ...payload,

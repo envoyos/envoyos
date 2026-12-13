@@ -32,8 +32,13 @@ export const tideServices = (config: ServerConfig) =>
   FeaturesLive.pipe(
     Layer.provideMerge(TelegramChatLive),
     Layer.provideMerge([RateLimiterLive, Idempotency.layer, tideAccess(config)]),
-    Layer.provideMerge([Database.layer, ObjectStorage.layer, FetchHttpClient.layer, Models.layerFromEnv]),
-    Layer.provideMerge(AppConfig.layer("https://tide." + config.domain + config.suffix))
+    Layer.provideMerge([Database.layer, ObjectStorage.layer, FetchHttpClient.layer, Models.layer]),
+    Layer.provideMerge(
+      AppConfig.layer(
+        "https://" + config.apps.find((entry) => entry.id === "tide")!.host + config.suffix,
+        "https://mcp." + config.domain + config.suffix + "/mcp"
+      )
+    )
   )
 
 const extensionPaths = new Set([

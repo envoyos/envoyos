@@ -1,11 +1,11 @@
 import { assert, describe, layer } from "@effect/vitest"
+import type { Database as PlatformDatabase } from "@envoyos/database/Database"
 import type { SuggestionId, UserId, XPostId, XUserId } from "@envoyos/tide-domain/Ids"
 import { and, eq } from "drizzle-orm"
 import * as ChatTest from "effect/chat/ChatTest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { Accounts } from "../../../../src/modules/accounts/Accounts.ts"
-import { Spend } from "../../../../src/modules/ai/Spend.ts"
 import { Memory } from "../../../../src/modules/memory/Memory.ts"
 import { People } from "../../../../src/modules/people/People.ts"
 import { UserSettings } from "../../../../src/modules/settings/UserSettings.ts"
@@ -15,6 +15,7 @@ import { replyWindows } from "../../../../src/modules/windows/tables.ts"
 import { WindowClaims } from "../../../../src/modules/windows/WindowClaims.ts"
 import { Database } from "../../../../src/platform/db/Database.ts"
 import { accountInput } from "../../../fixtures/Accounts.ts"
+import { useBudget } from "../../../fixtures/Budgets.ts"
 import { circleEntry } from "../../../fixtures/Memory.ts"
 import { fullPerson } from "../../../fixtures/People.ts"
 import { plainPost } from "../../../fixtures/Posts.ts"
@@ -129,7 +130,7 @@ layer(TestFeatures)("ReplyWindows", (it) => {
     // Opens the window after `arrange`: its decision and reason, and whether Haiku was asked.
     const stopped = Effect.fnUntraced(function*(
       postId: string,
-      arrange: (userId: UserId) => Effect.Effect<unknown, unknown, UserSettings | Spend>
+      arrange: (userId: UserId) => Effect.Effect<unknown, unknown, UserSettings | PlatformDatabase>
     ) {
       const { account, post, user } = yield* fresh(postId)
       yield* arrange(user.id)
@@ -165,13 +166,7 @@ layer(TestFeatures)("ReplyWindows", (it) => {
       Effect.gen(function*() {
         const outcome = yield* stopped("713", (userId) =>
           Effect.gen(function*() {
-            yield* (yield* UserSettings).update(userId, { spend: { dayUsd: 1, monthUsd: 150 } })
-            yield* (yield* Spend).record(userId, "ask", "claude-sonnet-5-5", {
-              inputTokens: 500_000,
-              outputTokens: 0,
-              cacheReadTokens: 0,
-              cacheWriteTokens: 0
-            })
+            yield* useBudget(userId)
           }))
 
         assert.deepStrictEqual(outcome, ["over_cap", "budget", 0])

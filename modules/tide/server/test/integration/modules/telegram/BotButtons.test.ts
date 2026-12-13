@@ -6,7 +6,6 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { Accounts } from "../../../../src/modules/accounts/Accounts.ts"
-import { Spend } from "../../../../src/modules/ai/Spend.ts"
 import { Memory } from "../../../../src/modules/memory/Memory.ts"
 import { People } from "../../../../src/modules/people/People.ts"
 import { PeopleStats } from "../../../../src/modules/people/PeopleStats.ts"
@@ -16,6 +15,7 @@ import { BotInteractionsLive } from "../../../../src/modules/telegram/Bot.ts"
 import { TelegramActions } from "../../../../src/modules/telegram/TelegramActions.ts"
 import { Database } from "../../../../src/platform/db/Database.ts"
 import { accountInput } from "../../../fixtures/Accounts.ts"
+import { useBudget } from "../../../fixtures/Budgets.ts"
 import { fullPerson } from "../../../fixtures/People.ts"
 import { plainPost } from "../../../fixtures/Posts.ts"
 import { botSays, linkedUser, LINKER, scheduledPost } from "../../../fixtures/Telegram.ts"
@@ -82,18 +82,13 @@ layer(BotInteractionsLive.pipe(Layer.provideMerge(TestFeatures)))("Telegram remo
     Effect.gen(function*() {
       const { thread, user } = yield* linkedUser
       const chat = yield* ChatTest.ChatTest
-      yield* (yield* Spend).record(user.id, "ask", "claude-sonnet-5-5", {
-        inputTokens: 1_000_000,
-        outputTokens: 100_000,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0
-      })
+      yield* useBudget(user.id, 8_000_000)
 
       const reply = yield* chat.interact(yield* chat.command(thread, "spend", { userId: LINKER }))
 
       assert.deepStrictEqual(
         reply,
-        botSays("**AI spend**\n\nToday $3.00 of $8.00. This month $3.00 of $150.00.\n\n- Ask tide: $3.00")
+        botSays("**AI spend**\n\nToday $3.00 of $8.00. This month $3.00 of $150.00.\n\n- drafting: $3.00")
       )
     }))
 

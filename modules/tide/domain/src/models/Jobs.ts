@@ -98,8 +98,8 @@ export const JOBS: Readonly<Record<ModelJob, JobInfo>> = {
   },
   screenshotRead: {
     tier: 3,
-    role: "small",
-    cacheTtl: "5m",
+    role: "draft",
+    cacheTtl: "1h",
     label: "Reading screenshots",
     description: "Reads a screenshot of a post you send into its author and text.",
     phase: "07"

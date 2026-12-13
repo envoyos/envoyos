@@ -10,7 +10,6 @@ import * as Effect from "effect/Effect"
 import * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import { typeid } from "typeid-js"
-import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
 import { ObjectStorage } from "../../platform/storage/ObjectStorage.ts"
 import { storedMedia } from "./tables.ts"
@@ -56,8 +55,6 @@ export class StoredMedia extends Context.Service<StoredMedia, {
   ) => Effect.Effect<{ readonly copied: number; readonly limited: boolean }>
   /** A five-minute link to one of the user's stored images. */
   readonly link: (userId: UserId, id: MediaId) => Effect.Effect<MediaLink, NotFound>
-  /** How many bytes the user keeps in object storage. */
-  readonly usage: (userId: UserId) => Effect.Effect<number>
   /** What the user keeps against their limit, split into draft images and copies of their own posts' images. */
   readonly usageOf: (userId: UserId) => Effect.Effect<StorageUsage>
 }>()("@envoyos/tide-server/StoredMedia") {
@@ -67,26 +64,17 @@ export class StoredMedia extends Context.Service<StoredMedia, {
       const db = yield* Database
       const storage = yield* ObjectStorage
       const http = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk)
-      const { limits } = yield* AppConfig
       const owner = (userId: UserId) => userId as `user_${string}`
-
-      const usage = Effect.fn("StoredMedia.usage")(function*(userId: UserId) {
-        const [row] = yield* db.select({ bytes: sum(storedMedia.bytes) }).from(storedMedia)
-          .where(eq(storedMedia.userId, owner(userId)))
-        return Number(row?.bytes ?? 0)
-      }, Effect.orDie)
 
       const copyPost = Effect.fn("StoredMedia.copyPost")(function*(userId: UserId, post: XPost) {
         const stored = yield* db.select({ n: storedMedia.n }).from(storedMedia)
           .where(and(eq(storedMedia.userId, owner(userId)), eq(storedMedia.xPostId, post.id))).pipe(Effect.orDie)
         const done = new Set(stored.map((row) => row.n))
-        let used = yield* usage(userId)
         let copied = 0
 
         for (const [index, media] of post.media.entries()) {
           const n = index + 1
           if (done.has(n)) continue
-          if (used >= limits.storageBytesPerUser) return { copied, limited: true }
 
           const source = sourceOf(media)
           const fetched = yield* http.get(source).pipe(
@@ -103,7 +91,13 @@ export class StoredMedia extends Context.Service<StoredMedia, {
             continue
           }
           const key = `users/${userId}/posts/${post.id}/${n}.${extensionOf(fetched.value.contentType)}`
-          yield* storage.put(key, fetched.value).pipe(Effect.orDie)
+          const saved = yield* storage.put(key, fetched.value).pipe(
+            Effect.as(true),
+            Effect.catch((error) => error.operation === "quota" ? Effect.succeed(false) : Effect.die(error))
+          )
+
+          if (!saved) return { copied, limited: true }
+
           yield* db.insert(storedMedia).values({
             userId: owner(userId),
             id: typeid("media").toString() as `media_${string}`,
@@ -119,7 +113,6 @@ export class StoredMedia extends Context.Service<StoredMedia, {
             createdAt: yield* DateTime.now,
             confirmedAt: yield* DateTime.now
           }).onConflictDoNothing().pipe(Effect.orDie)
-          used += fetched.value.body.length
           copied += 1
         }
         return { copied, limited: false }
@@ -147,16 +140,17 @@ export class StoredMedia extends Context.Service<StoredMedia, {
         }
         const drafts = of("draft")
         const posts = of("post")
+        const quota = yield* storage.quota(userId)
+
         return new StorageUsage({
-          // Screenshots given to Ask count too.
-          usedBytes: rows.reduce((total, row) => total + Number(row.bytes ?? 0), 0),
-          limitBytes: limits.storageBytesPerUser,
+          usedBytes: quota.stored + quota.reserved,
+          limitBytes: quota.limit,
           drafts,
           posts
         })
       }, Effect.orDie)
 
-      return StoredMedia.of({ copyPost, link, usage, usageOf })
+      return StoredMedia.of({ copyPost, link, usageOf })
     })
   )
 }

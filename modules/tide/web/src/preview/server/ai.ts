@@ -1,5 +1,3 @@
-// The mock API's models: their status and spend from the world (`world/spend.ts`), under the person's caps and the
-// server's $150 month, with the panel's switches for a spent budget and no key.
 import { TideApi } from "@envoyos/tide-domain/Api"
 import { ModelsStatus } from "@envoyos/tide-domain/api/ModelsApi"
 import { checkSpend, ModelJob } from "@envoyos/tide-domain/models/Jobs"
@@ -21,9 +19,9 @@ export const AiGroupLive = HttpApiBuilder.group(
       status: () =>
         Effect.sync(() => {
           const { settings: switches, world } = preview
-          const { models, spend } = world.settings
-          const dayCap = spend.dayUsd * MICROS
-          const monthCap = Math.min(spend.monthUsd, SERVER_MONTH_USD) * MICROS
+          const { models } = world.settings
+          const dayCap = 8 * MICROS
+          const monthCap = SERVER_MONTH_USD * MICROS
           const spent = spentOf(world.spend, Date.now())
           // A spent budget is today's cap reached, on top of what the month already holds.
           const day = switches.outOfBudget ? Math.max(dayCap, spent.day) : spent.day
@@ -31,11 +29,13 @@ export const AiGroupLive = HttpApiBuilder.group(
           const on = !switches.modelsOff && models.on
           return new ModelsStatus({
             on,
-            keyPresent: !switches.modelsOff,
+            drafting: !switches.modelsOff,
+            classification: !switches.modelsOff,
+            paused: false,
             draftModel: "claude-sonnet-5-5",
             smallModel: "claude-haiku-5-5",
             day: { spentMicros: day, capMicros: dayCap },
-            month: { spentMicros: month, capMicros: monthCap, serverCapMicros: SERVER_MONTH_USD * MICROS },
+            month: { spentMicros: month, capMicros: monthCap },
             jobs: ModelJob.literals.map((job) => {
               const jobOn = on && !models.off.includes(job)
               return {

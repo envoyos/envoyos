@@ -1,10 +1,10 @@
-// What Heavy's server models spent: 30 made-up days of spend by job, a few dollars a day, the same on every load.
+// Thirty days of deterministic sample spending grouped by model role.
 import type { SpendRow } from "@envoyos/tide-domain/api/ModelsApi"
-import type { ModelJob } from "@envoyos/tide-domain/models/Jobs"
+import { JOBS, type ModelJob } from "@envoyos/tide-domain/models/Jobs"
 
 const DAY = 86_400_000
 
-/** The server's own month cap for the models (`AI_MONTHLY_USD`), in dollars. */
+/** The preview application budget in dollars. */
 export const SERVER_MONTH_USD = 150
 const SONNET = "claude-sonnet-5-5"
 const HAIKU = "claude-haiku-5-5"
@@ -43,7 +43,7 @@ export const heavySpend = (now: number): Array<SpendRow> =>
       const calls = Math.max(1, Math.round(usual.calls * wobble(ago, index)))
       return [{
         day: dayOf(now - ago * DAY),
-        job: usual.job,
+        role: JOBS[usual.job].role === "small" ? "classification" : "drafting",
         model: usual.model,
         calls,
         costMicros: calls * usual.each

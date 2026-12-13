@@ -129,7 +129,8 @@ export class LightRefresh extends Context.Service<LightRefresh, {
       })
 
       const run = Effect.fn("LightRefresh.run")(function*(userId: UserId) {
-        if (!models.on || !(yield* settings.get(userId)).agent.fallbackCycle) return 0
+        const active = models.current ? yield* models.current : models
+        if (!active.drafting || active.paused || !(yield* settings.get(userId)).agent.fallbackCycle) return 0
         const work = (yield* Effect.forEach(
           yield* accountList.list(userId),
           (account) => Effect.map(openMentions(userId, account), (mentions) => ({ account, mentions }))
@@ -142,7 +143,7 @@ export class LightRefresh extends Context.Service<LightRefresh, {
         )
         if (started === null) return 0
         const cycleId = started.cycle.id as CycleId
-        const by = { kind: "model", job: "lightRefresh", model: models.draftModel, cycleId } as const
+        const by = { kind: "model", job: "lightRefresh", model: active.draftModel, cycleId } as const
 
         let spent = 0
         let written = 0

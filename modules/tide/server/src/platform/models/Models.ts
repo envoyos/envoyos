@@ -1,3 +1,4 @@
+import { list as connections } from "@envoyos/ai/Connections"
 import { assigned, list, type Profile } from "@envoyos/ai/Models"
 import { languageModel } from "@envoyos/ai/Runtime"
 import { Database } from "@envoyos/database/Database"
@@ -51,7 +52,7 @@ const retryable = (error: unknown): boolean => {
 // Three tries in all, about half a second then a second apart, spread so retries from many calls don't line up.
 const retries = Schedule.exponential("500 millis").pipe(Schedule.jittered, Schedule.upTo({ times: 2 }))
 
-const OFF = "Enable Tide models and assign drafting and classification profiles."
+const OFF = "Assign a compatible model to this role in Console."
 
 /**
  * Tide uses drafting for Ask and drafts and classification for small jobs.
@@ -66,7 +67,9 @@ interface ActiveModels {
   readonly smallPrice?: ModelPrice
   readonly draftModel: string
   readonly smallModel: string
-  /** `false` without a key: every call fails with `ModelsOff`. */
+  readonly drafting: boolean
+  readonly classification: boolean
+  readonly paused: boolean
   readonly on: boolean
   /** Drafting streams; retried only while nothing has streamed. */
   readonly draft: <A, E, R>(
@@ -96,32 +99,37 @@ export class Models
 {
   /** The models on three layers: drafting at medium and low effort, and classification. */
   static readonly make = (models: {
-    readonly draft: Model
-    readonly draftLow: Model
-    readonly small: Model
+    readonly draft?: Model | undefined
+    readonly draftLow?: Model | undefined
+    readonly small?: Model | undefined
   }): Models["Service"] => {
     const once = (layer: Model["layer"]) => <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       effect.pipe(
         Effect.retry(retries.pipe(Schedule.while(({ input }) => retryable(input)))),
         Effect.provide(layer)
       ) as never
+    const { draft, draftLow, small } = models
     return Models.of({
-      draftModel: models.draft.id,
-      smallModel: models.small.id,
-      on: true,
-      draft: (stream) =>
+      ...Models.off,
+      draftModel: draft?.id ?? "drafting",
+      smallModel: small?.id ?? "classification",
+      drafting: !!draft,
+      classification: !!small,
+      on: !!draft || !!small,
+      draft: !draft ? Models.off.draft : (stream) =>
         Stream.suspend(() => {
           // Once a part has reached the client, a retry would repeat it: only a stream that sent nothing is retried.
           let streamed = false
           return stream.pipe(
             Stream.tap(() => Effect.sync(() => (streamed = true))),
             Stream.retry(retries.pipe(Schedule.while(({ input }) => !streamed && retryable(input)))),
-            Stream.provide(models.draft.layer)
+            Stream.provide(draft.layer)
           )
         }) as never,
-      draftOnce: (effect, options) =>
-        once(options?.effort === "low" ? models.draftLow.layer : models.draft.layer)(effect),
-      small: once(models.small.layer)
+      draftOnce: !draft ?
+        Models.off.draftOnce :
+        (effect, options) => once(options?.effort === "low" && draftLow ? draftLow.layer : draft.layer)(effect),
+      small: small ? once(small.layer) : Models.off.small
     })
   }
 
@@ -129,6 +137,9 @@ export class Models
     draftModel: "drafting",
     smallModel: "classification",
     on: false,
+    drafting: false,
+    classification: false,
+    paused: false,
     draft: () => Stream.fail(new ModelsOff({ message: OFF })),
     draftOnce: () => Effect.fail(new ModelsOff({ message: OFF })),
     small: () => Effect.fail(new ModelsOff({ message: OFF }))
@@ -143,16 +154,30 @@ export class Models
       const app = "tide"
       const principal = { owner: identity.id, apps: [app], fresh: false, trace: crypto.randomUUID() }
       const profiles = yield* list(principal)
-      const writing = assigned(profiles, app, "drafting")
-      const sorting = assigned(profiles, app, "classification")
-      if (!writing || !sorting) return Models.off
+      const providers = yield* connections(principal)
+      const usable = (role: string) => {
+        const profile = assigned(profiles, app, role)
 
-      const draft = { principal, app, role: "drafting", selected: writing }
-      const small = { principal, app, role: "classification", selected: sorting }
-      const primary = yield* languageModel(draft, { maxTokens: 8000, effort: "medium", longCache: true })
-      const draftLow = yield* languageModel(draft, { maxTokens: 4000, effort: "low", longCache: true })
-      const secondary = yield* languageModel(small, { maxTokens: 2000, effort: "low" })
-      if (!primary || !draftLow || !secondary) return Models.off
+        if (
+          profile?.integration ||
+          profile?.connection && providers.some((item) => item.id === profile.connection && item.enabled)
+        ) return profile
+      }
+
+      const writing = usable("drafting")
+      const sorting = usable("classification")
+      const model = Effect.fnUntraced(
+        function*(selected: Profile | undefined, role: string, effort: Effort, maxTokens: number) {
+          if (!selected) return
+
+          const layer = yield* languageModel(
+            { principal, app, role, selected },
+            { maxTokens, effort, longCache: role === "drafting" }
+          )
+
+          if (layer) return { id: selected.model, layer }
+        }
+      )
 
       const price = ({ model, pricing, provider }: Profile) => {
         const catalog = provider === "anthropic" ? PRICES[model] : undefined
@@ -164,14 +189,17 @@ export class Models
             cacheRead: pricing.cached ?? catalog?.cacheRead ?? pricing.input
           }
       }
-      const draftPrice = price(writing)
-      const smallPrice = price(sorting)
+      const draftPrice = writing && price(writing)
+      const smallPrice = sorting && price(sorting)
+      const paused = yield* Config.Boolean("AI_PAUSED").pipe(Config.withDefault(false))
+
       return {
         ...Models.make({
-          draft: { id: writing.model, layer: primary },
-          draftLow: { id: writing.model, layer: draftLow },
-          small: { id: sorting.model, layer: secondary }
+          draft: yield* model(writing, "drafting", "medium", 8000),
+          draftLow: yield* model(writing, "drafting", "low", 4000),
+          small: yield* model(sorting, "classification", "low", 2000)
         }),
+        paused,
         ...(draftPrice ? { draftPrice } : {}),
         ...(smallPrice ? { smallPrice } : {})
       }
@@ -194,9 +222,4 @@ export class Models
   static readonly layer = this.layerNoDeps.pipe(Layer.provide(FetchHttpClient.layer))
 
   static readonly layerOff = Layer.succeed(Models, Models.off)
-
-  static readonly layerFromEnv = Layer.unwrap(Effect.gen(function*() {
-    const enabled = yield* Config.Boolean("TIDE_AI_ENABLED").pipe(Config.withDefault(false))
-    return enabled ? Models.layer : Models.layerOff
-  }))
 }

@@ -25,7 +25,7 @@ export const testFeatures = <R, E>(models: Layer.Layer<Models | R, E>) =>
       Layer.mergeAll(
         TestDatabase,
         TestObjectStorage,
-        AppConfig.layer("https://tide.os.localhost"),
+        AppConfig.layer("https://tide.os.localhost", "https://mcp.os.localhost/mcp"),
         Layer.mock(TideAccess, {}),
         WorkflowEngine.layerMemory,
         TestHttp,

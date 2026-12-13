@@ -1,4 +1,4 @@
-// Settings → AI in words: the budget, each job grouped by when it stops, and spend by day and by job.
+// Settings → AI in words: the budget, each job grouped by when it stops, and spend by day and by role.
 import type { ModelsStatus, SpendRow } from "@envoyos/tide-domain/api/ModelsApi"
 import { JOBS, type JobTier, type ModelJob, type SpendCheck } from "@envoyos/tide-domain/models/Jobs"
 
@@ -21,11 +21,12 @@ export const dollars = (micros: number): string => {
 export const capDollars = (micros: number): string =>
   micros % MICROS === 0 ? `$${micros / MICROS}` : USD.format(micros / MICROS)
 
-/** The budget in a line: today's spend and the month's against their caps. */
+const spendPeriod = ({ spentMicros, capMicros }: ModelsStatus["day"]) =>
+  dollars(spentMicros) + (capMicros === null ? "" : " of " + capDollars(capMicros))
+
+/** Application-wide caps only. The gateway also checks more specific policies. */
 export const spendWords = (status: Pick<ModelsStatus, "day" | "month">): string =>
-  `${dollars(status.day.spentMicros)} of ${capDollars(status.day.capMicros)} today, ${
-    dollars(status.month.spentMicros)
-  } of ${capDollars(status.month.capMicros)} this month.`
+  `${spendPeriod(status.day)} today, ${spendPeriod(status.month)} this month.`
 
 /** A job's state in words: on, off, paused until a cap resets, or not built yet. */
 export const checkWords = (check: SpendCheck, later: boolean): string => {
@@ -86,29 +87,28 @@ export const jobGroups = (status: Pick<ModelsStatus, "jobs">): ReadonlyArray<Job
     })
   })).filter((group) => group.jobs.length > 0)
 
-/** One UTC day's spend, split by tier. */
-export interface SpendDay {
-  readonly day: string
-  readonly byTier: Readonly<Record<JobTier, number>>
-}
-
-/** The last `days` UTC days up to `now`'s, oldest first, each with its spend by tier (days with none at zero). */
-export const spendByDay = (rows: ReadonlyArray<SpendRow>, days: number, now: number): ReadonlyArray<SpendDay> =>
+/** Settled cost by role, including calls from other gateway clients. */
+export const spendByDay = (rows: ReadonlyArray<SpendRow>, days: number, now: number) =>
   Array.from({ length: days }, (_, index) => {
     const day = new Date(now - (days - 1 - index) * DAY_MS).toISOString().slice(0, 10)
-    const byTier: Record<JobTier, number> = { 1: 0, 2: 0, 3: 0 }
-    for (const row of rows) if (row.day === day) byTier[JOBS[row.job].tier] += row.costMicros
-    return { day, byTier }
+    const parts = { 1: 0, 2: 0, 3: 0 }
+
+    for (const row of rows) {
+      if (row.day !== day) continue
+      parts[row.role === "drafting" ? 1 : row.role === "classification" ? 2 : 3] += row.costMicros
+    }
+
+    return { day, parts }
   })
 
-/** Each job's calls and cost over the rows, the costliest first. */
-export const spendByJob = (
-  rows: ReadonlyArray<SpendRow>
-): ReadonlyArray<{ readonly job: ModelJob; readonly calls: number; readonly costMicros: number }> => {
-  const totals = new Map<ModelJob, { calls: number; costMicros: number }>()
+/** Most expensive roles first. */
+export const spendByRole = (rows: ReadonlyArray<SpendRow>) => {
+  const totals = new Map<string, { calls: number; costMicros: number }>()
+
   for (const row of rows) {
-    const total = totals.get(row.job) ?? { calls: 0, costMicros: 0 }
-    totals.set(row.job, { calls: total.calls + row.calls, costMicros: total.costMicros + row.costMicros })
+    const total = totals.get(row.role) ?? { calls: 0, costMicros: 0 }
+    totals.set(row.role, { calls: total.calls + row.calls, costMicros: total.costMicros + row.costMicros })
   }
-  return [...totals].map(([job, total]) => ({ job, ...total })).toSorted((a, b) => b.costMicros - a.costMicros)
+
+  return [...totals].map(([role, total]) => ({ role, ...total })).toSorted((a, b) => b.costMicros - a.costMicros)
 }

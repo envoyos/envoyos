@@ -11,12 +11,10 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { typeid } from "typeid-js"
-import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
 import { ObjectStorage, StorageError } from "../../platform/storage/ObjectStorage.ts"
 import { type JobOutcome, ModelJobs } from "../ai/ModelJobs.ts"
 import { imageSize } from "../media/ImageSize.ts"
-import { StoredMedia } from "../media/StoredMedia.ts"
 import { storedMedia } from "../media/tables.ts"
 
 /** A screenshot's largest size: X's for an image. */
@@ -77,9 +75,7 @@ export class Screenshots extends Context.Service<Screenshots, {
     Effect.gen(function*() {
       const db = yield* Database
       const storage = yield* ObjectStorage
-      const stored = yield* StoredMedia
       const jobs = yield* ModelJobs
-      const { limits } = yield* AppConfig
       const owner = (userId: UserId) => userId as `user_${string}`
 
       const rowOf = Effect.fnUntraced(function*(userId: UserId, mediaId: MediaId) {
@@ -98,9 +94,6 @@ export class Screenshots extends Context.Service<Screenshots, {
       ) {
         if (file.bytes <= 0 || file.bytes > MAX_BYTES) {
           return yield* new InvalidRequest({ field: "bytes", problem: "outOfRange" })
-        }
-        if ((yield* stored.usage(userId)) + file.bytes > limits.storageBytesPerUser) {
-          return yield* new Conflict({ reason: "storageFull" })
         }
         const mediaId = typeid("media").toString() as `media_${string}`
         const key = `users/${userId}/screenshots/${mediaId}.${EXTENSION[file.contentType]}`
@@ -186,9 +179,6 @@ export class Screenshots extends Context.Service<Screenshots, {
         const size = imageSize(body.subarray(0, 64 * 1024))
         if (size === undefined || !(size.contentType in EXTENSION) || body.length > MAX_BYTES) {
           return yield* new InvalidRequest({ field: "media", problem: "invalid" })
-        }
-        if ((yield* stored.usage(userId)) + body.length > limits.storageBytesPerUser) {
-          return yield* new Conflict({ reason: "storageFull" })
         }
         const contentType = size.contentType as ScreenshotType
         const mediaId = typeid("media").toString() as `media_${string}`

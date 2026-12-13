@@ -18,7 +18,8 @@ export interface SpendReading {
   readonly words: string
 }
 
-const shareOf = (spend: Spend) => spend.capMicros === 0 ? 1 : spend.spentMicros / spend.capMicros
+const shareOf = (spend: Spend) =>
+  spend.capMicros === null ? 0 : spend.capMicros === 0 ? 1 : spend.spentMicros / spend.capMicros
 
 /**
  * The reading for the day's and month's spend, or `null` under 80% of both. The month wins a tie, since it resets

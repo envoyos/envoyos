@@ -47,9 +47,9 @@ layer(testFeatures(Models.layerOff))("Ask without a key", (it) => {
           events.at(-1)?.type,
           thread.messages.map((message) => [message.role, message.parts])
         ],
-        [["Ask isn't set up on this server yet."], "RUN_FINISHED", [
+        [["To use Ask, open Settings → AI usage and set up Drafting."], "RUN_FINISHED", [
           ["user", [{ type: "text", text: "Hello?" }]],
-          ["assistant", [{ type: "text", text: "Ask isn't set up on this server yet." }]]
+          ["assistant", [{ type: "text", text: "To use Ask, open Settings → AI usage and set up Drafting." }]]
         ]]
       )
     }))

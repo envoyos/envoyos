@@ -7,11 +7,9 @@ import type { DeviceId, XPostId } from "@envoyos/tide-domain/Ids"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { FetchHttpClient, HttpBody, HttpClient } from "effect/http"
-import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
 import { fromString, toUUID } from "typeid-js"
-import { AppConfig } from "../../../../src/config/AppConfig.ts"
 import { Accounts } from "../../../../src/modules/accounts/Accounts.ts"
 import { SuggestionMedia } from "../../../../src/modules/suggestions/SuggestionMedia.ts"
 import { Suggestions } from "../../../../src/modules/suggestions/Suggestions.ts"
@@ -231,27 +229,6 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
         const error = yield* media.upload(user.id, made.id, { contentType: "image/png", bytes: 100 }).pipe(Effect.flip)
 
         assert.deepStrictEqual(error, new Conflict({ reason: "mediaLimit" }))
-      }))
-
-    it.effect("the user's storage full: Conflict, storageFull", () =>
-      Effect.gen(function*() {
-        const config = yield* AppConfig
-        const { user } = yield* ownerFixture
-        const account = yield* (yield* Accounts).create(user.id, accountInput("sample123"))
-        const made = (yield* (yield* Suggestions).create(
-          user.id,
-          USER,
-          { account: account.id, kind: "visual", draft: { kind: "visual", brief: "A chart" } },
-          { dryRun: false }
-        )).suggestion
-        // The suite's layers are shared by reference: `Layer.fresh` builds a SuggestionMedia that reads this limit.
-        const small = Layer.succeed(AppConfig, { ...config, limits: { ...config.limits, storageBytesPerUser: 1000 } })
-
-        const error = yield* Effect.gen(function*() {
-          return yield* (yield* SuggestionMedia).upload(user.id, made.id, { contentType: "image/png", bytes: 2000 })
-        }).pipe(Effect.provide(Layer.fresh(SuggestionMedia.layer).pipe(Layer.provide(small))), Effect.flip)
-
-        assert.deepStrictEqual(error, new Conflict({ reason: "storageFull" }))
       }))
 
     it.effect("another user's suggestion: NotFound", () =>

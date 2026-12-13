@@ -1,6 +1,7 @@
 import { Database } from "@envoyos/database/Database"
 import { type ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { charge, NativeQuotaExceeded } from "@envoyos/storage/uploads/Native"
+import { inventory } from "@envoyos/storage/uploads/Quota"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { fromString, toUUID } from "typeid-js"
 
@@ -60,6 +61,9 @@ export interface ListedObject {
  * @since 0.0.1
  */
 export class ObjectStorage extends Context.Service<ObjectStorage, {
+  readonly quota: (
+    userId: string
+  ) => Effect.Effect<{ readonly stored: number; readonly reserved: number; readonly limit: number }>
   readonly put: (key: string, object: StoredObject) => Effect.Effect<void, StorageError>
   /** The object at `key`, or none. */
   readonly get: (key: string) => Effect.Effect<Option.Option<StoredObject>, StorageError>
@@ -125,6 +129,11 @@ export class ObjectStorage extends Context.Service<ObjectStorage, {
             : store.remove(key)
         )
       return ObjectStorage.of({
+        quota: (userId) =>
+          db.transaction((tx) => inventory(tx, ["tide"], toUUID(fromString(userId, "user")))).pipe(
+            Effect.map((lookup) => lookup("tide")),
+            Effect.orDie
+          ),
         put: (key, object) =>
           account(
             key,

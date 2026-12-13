@@ -15,9 +15,7 @@ export const McpHandlers = HttpApiBuilder.group(
   "mcp",
   Effect.fn(function*(handlers) {
     const config = yield* AppConfig
-    const endpoint = new URL("/mcp", config.publicOrigin)
-    endpoint.hostname = endpoint.hostname.replace(/^tide\./, "mcp.")
-    const url = endpoint.href
+    const url = config.mcpUrl
 
     return handlers.handleAll({
       config: Effect.fn(function*() {

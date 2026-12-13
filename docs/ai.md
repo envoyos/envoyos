@@ -9,7 +9,7 @@ The gateway sends requests only through profiles approved for the calling app an
 3. In **Budgets**, choose an application and enter the limit in dollars. For example, give Tide $10 per month. Add a separate $1 daily limit or a $3 monthly limit on classification. All three limits apply to classification. Both roles share the $10 monthly allowance.
 4. In **Model access**, select the app and assign a profile to each role. Several roles or applications can use one profile. Select **Unassigned** and **Revoke** to withdraw a grant. Check usage and assignments in the application's **Intelligence** tab.
 
-Tide calls `drafting` and `classification`. Both require internal text and structured output. Drafting also requires vision, streaming and tools. Tide supports Anthropic, OpenAI and Google Gemini and keeps its own enable switch and additional limits. Existing `tide-draft` and `tide-small` installations map to these roles automatically. Assign the system’s `console-filter` role independently.
+Tide resolves `drafting` and `classification` independently. Both require internal text and structured output. Drafting also requires vision, streaming and tools. Tide’s AI settings link to Console for setup and budgets. The owner can turn jobs off in Tide. All charges and limits come from the gateway. Assign the system’s `console-filter` role separately.
 
 Other apps can use any agreed role name. The gateway derives the app from its authenticated route. For example, assign `summarize` to an application, then call it from an Effect program with the application API base URL.
 

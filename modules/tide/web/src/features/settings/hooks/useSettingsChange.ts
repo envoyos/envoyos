@@ -4,8 +4,7 @@ import {
   type ModelSettings,
   type NotificationSettings,
   type QuietHours,
-  Settings,
-  type SpendSettings
+  Settings
 } from "@envoyos/tide-domain/settings/Settings"
 import { toast } from "@envoyos/tide-ui/toast"
 import * as Exit from "effect/Exit"
@@ -21,7 +20,6 @@ export interface SettingsChange {
   readonly timeZone?: string
   readonly agent?: AgentSettings
   readonly models?: ModelSettings
-  readonly spend?: SpendSettings
   readonly quietHours?: QuietHours | null
   readonly notifications?: NotificationSettings
   readonly captureRetentionDays?: number | null

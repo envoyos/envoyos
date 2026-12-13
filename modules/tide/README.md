@@ -18,7 +18,8 @@ For Dokploy, stage the contents of `dist/products/tide` in `/srv/personal-os/pro
 Use the optional server file `/run/personal-os/tide.env` in production. Keep secrets out of the browser build.
 
 - Set a stable random `TIDE_AUDIT_IP_SALT` for consistent audit hashes across restarts. Set `TIDE_TRUSTED_PROXY_HOPS` to the trusted proxy count. It defaults to one.
-- AI starts off. Connect Anthropic, OpenAI or Google Gemini in the console. Assign priced profiles to Tide’s drafting and classification roles. Both need structured output. Drafting also needs tools, streaming and vision. Existing `tide-draft` and `tide-small` profiles remain fallbacks. Tide resolves the active profiles for each turn. Set spending limits before enabling `TIDE_AI_ENABLED=true`. Tide also applies daily and monthly defaults of USD 8 and 150 through `TIDE_AI_DAILY_USD` and `TIDE_AI_MONTHLY_USD`.
+- AI is optional. In Console, connect Anthropic, OpenAI or Google Gemini and assign a profile to either Tide role. Both require structured output. Drafting also needs tools, streaming and vision. [Set budgets](../../docs/ai.md) in Console. Tide reads the current assignments and charges and lets you disable individual jobs.
+- Set `TIDE_LIMIT_ACCOUNTS_PER_USER` to cap tracked accounts (default 10). Set Tide’s storage quota in Console. Pending uploads and stored media share that quota.
 - Telegram is optional. Configure both `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` and link the bot from Tide. Development polls and production uses [authenticated webhooks](../../docs/notifications.md#telegram).
 - Set `TIDE_SCHEDULES_ENABLED=false` to pause periodic sweeps. To stop Tide, include `tide` in `DISABLED` across roles and remove its static host. Preserve the database and object prefix.
 

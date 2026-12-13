@@ -1,5 +1,5 @@
 import type { ModelsStatus } from "@envoyos/tide-domain/api/ModelsApi"
-import type { JobTier, ModelJob } from "@envoyos/tide-domain/models/Jobs"
+import { JOBS, type JobTier, type ModelJob } from "@envoyos/tide-domain/models/Jobs"
 import type { Settings } from "@envoyos/tide-domain/settings/Settings"
 import { Switch } from "@envoyos/tide-ui/switch"
 import { SettingsRow, SettingsSection } from "@envoyos/tide-ui/tide/settings/settings-section"
@@ -50,7 +50,7 @@ export function AiJobs({ status, settings, onChange }: {
     jobGroups({
       jobs: status.jobs.map((each) => ({ ...each, on: !settings.models.off.includes(each.job) }))
     }), [settings.models.off, status.jobs])
-  const models = status.keyPresent && settings.models.on
+  const models = !status.paused && settings.models.on
   const onSwitch = useCallback(async (job: ModelJob, on: boolean) => {
     const off = on ? settings.models.off.filter((each) => each !== job) : [...settings.models.off, job]
     if (await onChange({ models: { ...settings.models, off } })) {
@@ -66,7 +66,14 @@ export function AiJobs({ status, settings, onChange }: {
             <h3 className="text-[13px] leading-[18px] font-semibold text-fg">{group.title}</h3>
             <p className="text-[13px] leading-[18px] text-fg-muted text-pretty">{WHEN[group.tier]}</p>
           </div>
-          {group.jobs.map((row) => <Job key={row.job} row={row} models={models} onSwitch={onSwitch} />)}
+          {group.jobs.map((row) => (
+            <Job
+              key={row.job}
+              row={row}
+              models={models && (JOBS[row.job].role === "small" ? status.classification : status.drafting)}
+              onSwitch={onSwitch}
+            />
+          ))}
         </div>
       ))}
     </SettingsSection>

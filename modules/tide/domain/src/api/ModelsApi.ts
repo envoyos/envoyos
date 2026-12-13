@@ -15,11 +15,10 @@ import { ModelJob, SpendCheck } from "../models/Jobs.ts"
  * @category schemas
  * @since 0.0.1
  */
-export const SpendAgainstCap = Schema.Struct({ spentMicros: Schema.Int, capMicros: Schema.Int })
+export const SpendAgainstCap = Schema.Struct({ spentMicros: Schema.Int, capMicros: Schema.NullOr(Schema.Int) })
 
 /**
- * The server's models for the user now: on (a key, and the user's switch), the model ids, the day's and month's spend
- * against their caps (the month's bounded by the server's), and whether each job may run.
+ * Role readiness, personal switches and the gateway’s UTC application budgets. A null cap means no app-wide limit.
  *
  * @stability unstable
  * @category models
@@ -27,16 +26,18 @@ export const SpendAgainstCap = Schema.Struct({ spentMicros: Schema.Int, capMicro
  */
 export class ModelsStatus extends Schema.Class<ModelsStatus>("@envoyos/tide-domain/api/ModelsApi/ModelsStatus")({
   on: Schema.Boolean,
-  keyPresent: Schema.Boolean,
+  drafting: Schema.Boolean,
+  classification: Schema.Boolean,
+  paused: Schema.Boolean,
   draftModel: Schema.String,
   smallModel: Schema.String,
   day: SpendAgainstCap,
-  month: Schema.Struct({ ...SpendAgainstCap.fields, serverCapMicros: Schema.Int }),
+  month: SpendAgainstCap,
   jobs: Schema.Array(Schema.Struct({ job: ModelJob, on: Schema.Boolean, check: SpendCheck }))
 }) {}
 
 /**
- * One UTC day's spend on one job and model.
+ * One UTC day's spend on one role and model.
  *
  * @stability unstable
  * @category models
@@ -44,7 +45,7 @@ export class ModelsStatus extends Schema.Class<ModelsStatus>("@envoyos/tide-doma
  */
 export const SpendRow = Schema.Struct({
   day: Schema.String,
-  job: ModelJob,
+  role: Schema.String,
   model: Schema.String,
   calls: Schema.Int,
   costMicros: Schema.Int
@@ -58,7 +59,7 @@ export const SpendRow = Schema.Struct({
 export type SpendRow = typeof SpendRow.Type
 
 /**
- * The server's models for Settings → AI and Home's meter: their status and caps, and spend by day and job (the last
+ * The server's models for Settings → AI and Home's meter: their status and caps, and spend by day and role (the last
  * `days`, 30 by default, newest first). Signed-in sessions only.
  *
  * @stability unstable

@@ -13,7 +13,6 @@ import {
   NotificationSettings,
   QuietHours,
   Settings,
-  SpendSettings,
   TimeZone
 } from "../settings/Settings.ts"
 
@@ -34,11 +33,9 @@ export class SettingsApi extends HttpApiGroup.make("settings").add(
       notifications: Schema.optionalKey(NotificationSettings),
       captureRetentionDays: Schema.optionalKey(CaptureRetentionDays),
       agent: Schema.optionalKey(AgentSettings),
-      models: Schema.optionalKey(ModelSettings),
-      spend: Schema.optionalKey(SpendSettings)
+      models: Schema.optionalKey(ModelSettings)
     }),
     success: Settings,
-    // A month cap above the server's (`spend.monthUsd`).
     error: [Forbidden, InvalidRequest]
   })
 ).middleware(Authentication) {}

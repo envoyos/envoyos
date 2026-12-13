@@ -15,7 +15,6 @@ const THREAD_POSTS = 12
 
 const UNSEEN = "I haven't seen this post yet. Send a screenshot or paste its text."
 const UNREADABLE = "I couldn't read that screenshot. Paste the post's text instead."
-const SPENT = "tide's models used today's budget. They come back at midnight UTC."
 
 /**
  * What a subject came to: the post from X as the model reads it (with its author when known), or an answer in words.
@@ -115,7 +114,15 @@ export class AskSubjects extends Context.Service<AskSubjects, {
           case "Screenshot": {
             const outcome = yield* screenshots.read(userId, subject.mediaId).pipe(Effect.option)
             if (Option.isNone(outcome)) return { _tag: "Answer", words: UNREADABLE } as const
-            if (outcome.value._tag === "Skipped") return { _tag: "Answer", words: SPENT } as const
+            if (outcome.value._tag === "Skipped") {
+              const { check } = outcome.value
+              const words = check._tag === "Off" ?
+                "Turn on Reading screenshots in Settings → AI usage or paste the text." :
+                check.until === "nextMonth"
+                ? "This month’s AI budget is spent."
+                : "Today’s AI budget is spent."
+              return { _tag: "Answer", words } as const
+            }
             const shot = outcome.value.value
             const quoted = shot.quoted === undefined ? "" : `\n\nQuoting: ${shot.quoted}`
             return {

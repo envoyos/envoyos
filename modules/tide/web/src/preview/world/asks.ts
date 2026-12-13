@@ -21,9 +21,8 @@ const HOUR = 3_600_000
 
 /** What Ask answers in words alone, with no model call: the budget spent, the models off, or a failure. */
 export const CANNED_WORDS = {
-  overBudget: "You've used today's budget for tide's models. Ask is back at midnight UTC, or raise the budget in " +
-    "Settings, AI.",
-  off: "Ask isn't set up on this server yet.",
+  overBudget: "Today’s AI budget is spent. It resets at midnight UTC.",
+  off: "To use Ask, open Settings → AI usage and set up Drafting.",
   failed: "Ask tide couldn't finish this answer. Try again in a moment."
 } as const
 

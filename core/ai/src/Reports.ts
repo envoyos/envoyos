@@ -19,7 +19,7 @@ import { requests } from "./Schema.ts"
  * @category operations
  * @since 0.0.1
  */
-export const costs = Effect.fn("AI.costs")(function*(actor: Principal, from?: number, to?: number) {
+export const costs = Effect.fn("AI.costs")(function*(actor: Principal, from?: number, to?: number, app?: string) {
   const db = yield* Database
   const environment = yield* deployment
 
@@ -44,6 +44,7 @@ export const costs = Effect.fn("AI.costs")(function*(actor: Principal, from?: nu
     and(
       eq(requests.owner, actor.owner),
       eq(requests.environment, environment),
+      app === undefined ? undefined : eq(requests.app, app),
       from === undefined ? undefined : gte(requests.started, from),
       to === undefined ? undefined : lte(requests.started, to)
     )

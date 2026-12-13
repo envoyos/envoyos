@@ -1,22 +1,19 @@
-import { InvalidRequest } from "@envoyos/tide-domain/Errors"
+import type { InvalidRequest } from "@envoyos/tide-domain/Errors"
 import type { UserId } from "@envoyos/tide-domain/Ids"
 import {
   type AgentSettings,
   DEFAULT_AGENT_SETTINGS,
   DEFAULT_MODELS,
   DEFAULT_NOTIFICATIONS,
-  DEFAULT_SPEND,
   type ModelSettings,
   type NotificationSettings,
   type QuietHours,
-  Settings,
-  type SpendSettings
+  Settings
 } from "@envoyos/tide-domain/settings/Settings"
 import { eq } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
 import { settings } from "./tables.ts"
 
@@ -34,19 +31,17 @@ export const DEFAULT_SETTINGS = new Settings({
   notifications: DEFAULT_NOTIFICATIONS,
   captureRetentionDays: null,
   agent: DEFAULT_AGENT_SETTINGS,
-  models: DEFAULT_MODELS,
-  spend: DEFAULT_SPEND
+  models: DEFAULT_MODELS
 })
 
-const toSettings = (row: typeof settings.$inferSelect, spend: SpendSettings) =>
+const toSettings = (row: typeof settings.$inferSelect) =>
   new Settings({
     timeZone: row.timeZone,
     quietHours: row.quietFrom === null || row.quietTo === null ? null : { from: row.quietFrom, to: row.quietTo },
     notifications: row.notifications ?? DEFAULT_NOTIFICATIONS,
     captureRetentionDays: row.captureRetentionDays,
     agent: row.agent ?? DEFAULT_AGENT_SETTINGS,
-    models: row.models ?? DEFAULT_MODELS,
-    spend: row.spend ?? spend
+    models: row.models ?? DEFAULT_MODELS
   })
 
 /** What a user may change at once; anything left out stays. */
@@ -57,13 +52,11 @@ interface SettingsChanges {
   readonly captureRetentionDays?: number | null
   readonly agent?: AgentSettings
   readonly models?: ModelSettings
-  readonly spend?: SpendSettings
 }
 
 /**
  * Each user's settings: their time zone, quiet hours and notifications, read by digests, reminders and alerts, and
- * how long their raw captures are kept, read by the capture sweep, and the models' switches and caps, read by `Spend`.
- * A month cap above the server's (`AI_MONTHLY_USD`) is refused.
+ * how long their raw captures are kept, read by the capture sweep, and model preferences.
  *
  * @stability unstable
  * @category services
@@ -78,19 +71,12 @@ export class UserSettings extends Context.Service<UserSettings, {
     UserSettings,
     Effect.gen(function*() {
       const db = yield* Database
-      const { ai } = yield* AppConfig
-      // Until a user sets their caps, the server's: its month and its default day.
-      const spend = { dayUsd: ai.dailyUsd, monthUsd: ai.monthlyUsd }
-
       const get = Effect.fn("UserSettings.get")(function*(userId: UserId) {
         const [row] = yield* db.select().from(settings).where(eq(settings.userId, userId as `user_${string}`))
-        return row === undefined ? new Settings({ ...DEFAULT_SETTINGS, spend }) : toSettings(row, spend)
+        return row === undefined ? DEFAULT_SETTINGS : toSettings(row)
       }, Effect.orDie)
 
       const update = Effect.fn("UserSettings.update")(function*(userId: UserId, changes: SettingsChanges) {
-        if (changes.spend !== undefined && changes.spend.monthUsd > ai.monthlyUsd) {
-          return yield* new InvalidRequest({ field: "spend.monthUsd", problem: "outOfRange" })
-        }
         const current = yield* get(userId)
         const next = {
           timeZone: changes.timeZone ?? current.timeZone,
@@ -100,8 +86,7 @@ export class UserSettings extends Context.Service<UserSettings, {
             ? current.captureRetentionDays
             : changes.captureRetentionDays,
           agent: changes.agent ?? current.agent,
-          models: changes.models ?? current.models,
-          spend: changes.spend ?? current.spend
+          models: changes.models ?? current.models
         }
         const values = {
           timeZone: next.timeZone,
@@ -110,12 +95,11 @@ export class UserSettings extends Context.Service<UserSettings, {
           notifications: next.notifications,
           captureRetentionDays: next.captureRetentionDays,
           agent: next.agent,
-          models: next.models,
-          spend: next.spend
+          models: next.models
         }
         const [row] = yield* db.insert(settings).values({ userId: userId as `user_${string}`, ...values })
           .onConflictDoUpdate({ target: settings.userId, set: values }).returning().pipe(Effect.orDie)
-        return toSettings(row!, spend)
+        return toSettings(row!)
       })
 
       return UserSettings.of({ get, update })

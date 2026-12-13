@@ -61,17 +61,6 @@ layer(TestFeatures)("UserSettings", (it) => {
         assert.deepStrictEqual(yield* settings.get(user.id), updated)
       }))
 
-    it.effect("refuses a month cap for the models above the server's", () =>
-      Effect.gen(function*() {
-        const { user } = yield* ownerFixture
-
-        const refused = yield* Effect.flip(
-          (yield* UserSettings).update(user.id, { spend: { dayUsd: 8, monthUsd: 151 } })
-        )
-
-        assert.deepStrictEqual([refused._tag, refused.field], ["InvalidRequest", "spend.monthUsd"])
-      }))
-
     it.effect("a capture retention, then forever again with null", () =>
       Effect.gen(function*() {
         const settings = yield* UserSettings

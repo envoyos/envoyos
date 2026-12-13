@@ -1,6 +1,5 @@
 import { progressLine } from "@envoyos/tide-domain/cadence/Cadence"
 import type { UserId } from "@envoyos/tide-domain/Ids"
-import { JOBS } from "@envoyos/tide-domain/models/Jobs"
 import { pausedMessage } from "@envoyos/tide-domain/notifications/Messages"
 import { OpenStatus } from "@envoyos/tide-domain/suggestions/Lifecycle"
 import { homeMessage, memoryMessage, spendMessage, waitingMessage } from "@envoyos/tide-domain/telegram/Messages"
@@ -141,7 +140,7 @@ export class BotReplies extends Context.Service<BotReplies, {
         const { day, month } = yield* costs.status(userId)
         const jobs = new Map<string, number>()
         for (const row of yield* costs.history(userId, 1)) {
-          const label = JOBS[row.job].label
+          const label = row.role
           jobs.set(label, (jobs.get(label) ?? 0) + row.costMicros)
         }
         return {

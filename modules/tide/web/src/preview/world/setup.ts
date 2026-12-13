@@ -21,7 +21,7 @@ export const setPhoto = defineAction("setPhoto", (world, encoded) => {
 /** Settings changed (`changes` as JSON; `pausedUntil` in epoch milliseconds). */
 export const updateSettings = defineAction("updateSettings", (world, json) => {
   const changes = JSON.parse(String(json)) as Partial<
-    Pick<Settings, "timeZone" | "quietHours" | "agent" | "models" | "spend"> & {
+    Pick<Settings, "timeZone" | "quietHours" | "agent" | "models"> & {
       notifications: Omit<Settings["notifications"], "pausedUntil"> & { pausedUntil: number | null }
     }
   >

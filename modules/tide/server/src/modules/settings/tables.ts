@@ -1,9 +1,4 @@
-import {
-  AgentSettings,
-  ModelSettings,
-  NotificationSettings,
-  SpendSettings
-} from "@envoyos/tide-domain/settings/Settings"
+import { AgentSettings, ModelSettings, NotificationSettings } from "@envoyos/tide-domain/settings/Settings"
 import { integer, text } from "drizzle-orm/pg-core"
 import { jsonbSchema } from "../../platform/db/columns.ts"
 import { tideSchema } from "../../platform/db/TideSchema.ts"
@@ -28,6 +23,5 @@ export const settings = tideSchema.table("settings", {
   // Null until the user changes one: the defaults then.
   agent: jsonbSchema(AgentSettings)("agent"),
   // Null until the user changes one: the defaults then.
-  models: jsonbSchema(ModelSettings)("models"),
-  spend: jsonbSchema(SpendSettings)("spend")
+  models: jsonbSchema(ModelSettings)("models")
 })

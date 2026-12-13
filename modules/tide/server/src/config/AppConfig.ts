@@ -17,16 +17,10 @@ export class AppConfig extends Context.Service<AppConfig, {
   /** Per-user limits. */
   readonly limits: {
     readonly accountsPerUser: number
-    /** What a user may keep in object storage: draft images and copies of their own posts' images. */
-    readonly storageBytesPerUser: number
   }
-  /** The server's models: the most they may spend for a user a month (settings can only lower it), and a day's default. */
-  readonly ai: {
-    readonly monthlyUsd: number
-    readonly dailyUsd: number
-  }
+  readonly mcpUrl: string
 }>()("@envoyos/tide-server/AppConfig") {
-  static readonly layer = (publicOrigin: string) =>
+  static readonly layer = (publicOrigin: string, mcpUrl: string) =>
     Layer.effect(
       AppConfig,
       Effect.gen(function*() {
@@ -36,15 +30,9 @@ export class AppConfig extends Context.Service<AppConfig, {
             Config.withDefault(Redacted.make(crypto.randomUUID()))
           ),
           limits: {
-            accountsPerUser: yield* Config.Int("TIDE_LIMIT_ACCOUNTS_PER_USER").pipe(Config.withDefault(10)),
-            storageBytesPerUser: yield* Config.Int("TIDE_LIMIT_STORAGE_BYTES_PER_USER").pipe(
-              Config.withDefault(1024 * 1024 * 1024)
-            )
+            accountsPerUser: yield* Config.Int("TIDE_LIMIT_ACCOUNTS_PER_USER").pipe(Config.withDefault(10))
           },
-          ai: {
-            monthlyUsd: yield* Config.Number("TIDE_AI_MONTHLY_USD").pipe(Config.withDefault(150)),
-            dailyUsd: yield* Config.Number("TIDE_AI_DAILY_USD").pipe(Config.withDefault(8))
-          }
+          mcpUrl
         }
       })
     )

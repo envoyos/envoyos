@@ -55,10 +55,10 @@ import { promptOf, storedParts, usageOf } from "./Transcript.ts"
  * @since 0.0.1
  */
 export const SAY = {
-  day: "tide's models used today's budget. They come back at midnight UTC.",
-  month: "tide's models used this month's budget. They come back on the first of the month, UTC.",
-  off: "tide's models are off. Turn them on in Settings, AI.",
-  notSetUp: "Ask isn't set up on this server yet.",
+  day: "Today’s AI budget is spent. It resets at midnight UTC.",
+  month: "This month’s AI budget is spent. It resets on the first of the month at midnight UTC.",
+  off: "Ask is off. Check your model and job settings in Settings → AI usage.",
+  notSetUp: "To use Ask, open Settings → AI usage and set up Drafting.",
   rounds: "That took more steps than I'm allowed in one go. Tell me what to do next.",
   budget: "This request exceeds the AI budget. Check usage and pending reservations in the console.",
   failed: "I can't answer right now. Try again in a moment.",
@@ -199,8 +199,8 @@ export class Ask extends Context.Service<Ask, {
 
         return Stream.unwrap(Effect.gen(function*() {
           const models = routing.current ? yield* routing.current : routing
-          if (!models.on) return say(SAY.notSetUp)
-          const check = yield* spend.check(userId, "ask")
+          if (!models.drafting) return say(SAY.notSetUp)
+          const check = yield* spend.check(userId, "ask", models)
           if (check._tag === "Off") return say(SAY.off)
           if (check._tag !== "Ok") return say(check.until === "nextMonth" ? SAY.month : SAY.day)
 
@@ -336,9 +336,6 @@ export class Ask extends Context.Service<Ask, {
             return streamed.pipe(Stream.concat(Stream.unwrap(Effect.gen(function*() {
               const stop = (yield* Deferred.isDone(stopped)) ? yield* Deferred.await(stopped) : null
               const usage = usageOf(parts, state.prompt)
-              if (parts.some((part) => part.type === "response-metadata")) {
-                yield* spend.record(userId, "ask", models.draftModel, usage, models.draftPrice)
-              }
               const end = parts.find((part) => part.type === "finish")
               const refused = end?.type === "finish" && end.reason === "content-filter"
               const overBudget = AiError.isAiError(failure) && failure.module === "Intelligence" &&

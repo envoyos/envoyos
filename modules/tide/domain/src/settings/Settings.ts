@@ -197,35 +197,6 @@ export type ModelSettings = typeof ModelSettings.Type
 export const DEFAULT_MODELS: ModelSettings = { on: true, off: [] }
 
 /**
- * What the server's models may spend for a user, in dollars: a day and a month. The server's own month cap
- * (`AI_MONTHLY_USD`) bounds the month.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const SpendSettings = Schema.Struct({
-  dayUsd: Schema.Number.check(Schema.isBetween({ minimum: 0.5, maximum: 100 })),
-  monthUsd: Schema.Number.check(Schema.isBetween({ minimum: 1, maximum: 1000 }))
-})
-
-/**
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export type SpendSettings = typeof SpendSettings.Type
-
-/**
- * The caps a user starts with: $8 a day, $150 a month.
- *
- * @stability unstable
- * @category constants
- * @since 0.0.1
- */
-export const DEFAULT_SPEND: SpendSettings = { dayUsd: 8, monthUsd: 150 }
-
-/**
  * How long raw captures are kept: a number of days (at least 7, so a parser fix always has a week to rebuild from), or
  * `null` for forever.
  *
@@ -261,10 +232,6 @@ export class Settings extends Schema.Class<Settings>("@envoyos/tide-domain/setti
   models: ModelSettings.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_MODELS)),
     Schema.withConstructorDefault(Effect.succeed(DEFAULT_MODELS))
-  ),
-  spend: SpendSettings.pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SPEND)),
-    Schema.withConstructorDefault(Effect.succeed(DEFAULT_SPEND))
   )
 }) {}
 

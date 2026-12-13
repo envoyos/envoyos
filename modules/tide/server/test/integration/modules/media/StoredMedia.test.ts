@@ -1,12 +1,13 @@
 import { assert, describe, layer } from "@effect/vitest"
+import { Database as PlatformDatabase } from "@envoyos/database/Database"
+import { quotas } from "@envoyos/storage/uploads/Schema"
 import { NotFound } from "@envoyos/tide-domain/Errors"
 import type { MediaId } from "@envoyos/tide-domain/Ids"
 import { XPost } from "@envoyos/tide-domain/x/XPost"
 import { eq } from "drizzle-orm"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
-import { AppConfig } from "../../../../src/config/AppConfig.ts"
+import { fromString, toUUID } from "typeid-js"
 import { Accounts } from "../../../../src/modules/accounts/Accounts.ts"
 import { CopyOwnMedia } from "../../../../src/modules/media/CopyOwnMedia.ts"
 import { StoredMedia } from "../../../../src/modules/media/StoredMedia.ts"
@@ -74,18 +75,10 @@ layer(TestFeatures)("StoredMedia", (it) => {
 
     it.effect("the user's storage full after the first image: the copy stops there", () =>
       Effect.gen(function*() {
-        const config = yield* AppConfig
         const { user } = yield* ownerFixture
-        // The suite's layers are shared by reference: `Layer.fresh` builds a StoredMedia that reads this limit.
-        const oneImage = Layer.succeed(AppConfig, {
-          ...config,
-          limits: { ...config.limits, storageBytesPerUser: IMAGE.length }
-        })
-
-        const result = yield* Effect.gen(function*() {
-          return yield* (yield* StoredMedia).copyPost(user.id, TWO_PHOTOS)
-        }).pipe(Effect.provide(Layer.fresh(StoredMedia.layer).pipe(Layer.provide(oneImage))))
-
+        const owner = toUUID(fromString(user.id, "user"))
+        yield* (yield* PlatformDatabase).insert(quotas).values({ app: "tide", owner, limitBytes: IMAGE.length })
+        const result = yield* (yield* StoredMedia).copyPost(user.id, TWO_PHOTOS)
         assert.deepStrictEqual(result, { copied: 1, limited: true })
       }))
   })
@@ -94,15 +87,19 @@ layer(TestFeatures)("StoredMedia", (it) => {
     it.effect("a post's two photos copied: counted as posts, against the limit", () =>
       Effect.gen(function*() {
         const media = yield* StoredMedia
-        const { limits } = yield* AppConfig
         const { user } = yield* ownerFixture
+        yield* (yield* PlatformDatabase).insert(quotas).values({
+          app: "tide",
+          owner: toUUID(fromString(user.id, "user")),
+          limitBytes: 1000
+        })
         yield* media.copyPost(user.id, TWO_PHOTOS)
 
         const usage = yield* media.usageOf(user.id)
 
         assert.deepStrictEqual(
           [usage.usedBytes, usage.limitBytes, usage.drafts, usage.posts],
-          [2 * IMAGE.length, limits.storageBytesPerUser, { count: 0, bytes: 0 }, { count: 2, bytes: 2 * IMAGE.length }]
+          [2 * IMAGE.length, 1000, { count: 0, bytes: 0 }, { count: 2, bytes: 2 * IMAGE.length }]
         )
       }))
 

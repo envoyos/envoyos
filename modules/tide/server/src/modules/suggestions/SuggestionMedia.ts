@@ -13,11 +13,9 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import { typeid } from "typeid-js"
-import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
 import { ObjectStorage, StorageError } from "../../platform/storage/ObjectStorage.ts"
 import { imageSize } from "../media/ImageSize.ts"
-import { StoredMedia } from "../media/StoredMedia.ts"
 import { storedMedia } from "../media/tables.ts"
 import { owned, SuggestionMoves } from "./SuggestionMoves.ts"
 import { suggestions } from "./tables.ts"
@@ -71,8 +69,6 @@ export class SuggestionMedia extends Context.Service<SuggestionMedia, {
     Effect.gen(function*() {
       const db = yield* Database
       const storage = yield* ObjectStorage
-      const stored = yield* StoredMedia
-      const { limits } = yield* AppConfig
       const { move } = yield* SuggestionMoves
       const owner = (userId: UserId) => userId as `user_${string}`
 
@@ -106,9 +102,6 @@ export class SuggestionMedia extends Context.Service<SuggestionMedia, {
           and(eq(storedMedia.userId, owner(userId)), eq(storedMedia.suggestionId, id as `suggestion_${string}`))
         ).pipe(Effect.orDie)
         if ((held?.n ?? 0) >= DRAFT_MEDIA_COUNT) return yield* new Conflict({ reason: "mediaLimit" })
-        if ((yield* stored.usage(userId)) + file.bytes > limits.storageBytesPerUser) {
-          return yield* new Conflict({ reason: "storageFull" })
-        }
 
         // Pending until confirmed; its declared size counts towards the limit meanwhile.
         const mediaId = typeid("media").toString() as `media_${string}`

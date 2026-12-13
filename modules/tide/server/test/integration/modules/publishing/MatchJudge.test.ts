@@ -4,13 +4,12 @@ import * as ChatTest from "effect/chat/ChatTest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { Accounts } from "../../../../src/modules/accounts/Accounts.ts"
-import { Spend } from "../../../../src/modules/ai/Spend.ts"
 import { JudgeMatch } from "../../../../src/modules/publishing/MatchJudge.ts"
 import { Publishing } from "../../../../src/modules/publishing/Publishing.ts"
-import { UserSettings } from "../../../../src/modules/settings/UserSettings.ts"
 import { Suggestions } from "../../../../src/modules/suggestions/Suggestions.ts"
 import { MatchAsk } from "../../../../src/modules/telegram/Matches.ts"
 import { accountInput } from "../../../fixtures/Accounts.ts"
+import { useBudget } from "../../../fixtures/Budgets.ts"
 import { responseRecord } from "../../../fixtures/Captures.ts"
 import { plainPost } from "../../../fixtures/Posts.ts"
 import { linkedUser } from "../../../fixtures/Telegram.ts"
@@ -98,13 +97,7 @@ layer(TestFeatures)("MatchJudge", (it) => {
     it.effect("past the day's cap: no call, the match left for the owner", () =>
       Effect.gen(function*() {
         const { user, suggestion } = yield* unsure
-        yield* (yield* UserSettings).update(user.id, { spend: { dayUsd: 1, monthUsd: 150 } })
-        yield* (yield* Spend).record(user.id, "ask", "claude-sonnet-5-5", {
-          inputTokens: 500_000,
-          outputTokens: 0,
-          cacheReadTokens: 0,
-          cacheWriteTokens: 0
-        })
+        yield* useBudget(user.id)
 
         const after = yield* judged(user.id, suggestion.id)
 

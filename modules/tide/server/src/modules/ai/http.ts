@@ -5,7 +5,7 @@ import { requireSession } from "../auth/Authentication.ts"
 import { Spend } from "./Spend.ts"
 
 /**
- * Settings → AI and Home's meter: the models' status and caps, and spend by day and job, for signed-in sessions.
+ * Settings → AI and Home's meter: the models' status and caps, and spend by day and role, for signed-in sessions.
  *
  * @stability unstable
  * @category operations

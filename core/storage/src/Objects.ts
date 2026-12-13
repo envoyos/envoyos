@@ -6,7 +6,7 @@
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
-import { and, desc, eq, gt, isNull, or, sum } from "drizzle-orm"
+import { and, desc, eq, gt, inArray, isNull, or, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { type Access, event } from "./Contract.ts"
@@ -148,9 +148,18 @@ export const mutate = Effect.fnUntraced(
       }
 
       if (change === "delete") {
-        yield* tx.update(objects).set({ deletedAt: now }).where(eq(objects.id, id))
-        const refs = yield* tx.$count(objects, and(eq(objects.blobId, row.blobId), isNull(objects.deletedAt)))
-        if (!refs) yield* tx.update(blobs).set({ deletedAt: now }).where(eq(blobs.id, row.blobId))
+        const retired = yield* tx.update(objects).set({ deletedAt: now }).where(and(
+          eq(objects.app, app),
+          eq(objects.owner, owner),
+          isNull(objects.deletedAt),
+          or(eq(objects.id, id), and(eq(objects.sourceId, id), inArray(objects.variant, ["auto-preview", "auto-ocr"])))
+        )).returning({ id: objects.id, blobId: objects.blobId })
+
+        for (const file of retired) {
+          const refs = yield* tx.$count(objects, and(eq(objects.blobId, file.blobId), isNull(objects.deletedAt)))
+          if (!refs) yield* tx.update(blobs).set({ deletedAt: now }).where(eq(blobs.id, file.blobId))
+          if (file.id !== id) yield* event(tx, app, owner, "storage.object.deleted", file.id, now)
+        }
       } else {
         yield* tx.update(objects).set(change).where(eq(objects.id, id))
       }

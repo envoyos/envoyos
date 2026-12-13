@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import * as History from "@envoyos/events/History"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
@@ -84,6 +85,7 @@ const execute = Effect.fn("LocalTools.execute")(function*({ actor, app, operatio
       const enabled = yield* db.transaction((tx) => Effect.gen(function*() {
         const call = yield* context(tx, actor)
 
+        if (yield* blocked(tx, "search", [app])) return false
         return (yield* readUncached(call, app, "agent", "search.enabled")).value === true
       }))
 

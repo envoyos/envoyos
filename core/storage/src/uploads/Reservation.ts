@@ -4,28 +4,18 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { denied, digest } from "@envoyos/identity/Contract"
 import { and, eq } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { type Access, event } from "../Contract.ts"
+import { type Access, event, UploadError } from "../Contract.ts"
 import { ProviderError, StorageProvider } from "../provider/StorageProvider.ts"
 import { ancestry } from "./Publication.ts"
 import { lockQuota, usage } from "./Quota.ts"
 import { type Upload, uploads } from "./Schema.ts"
-
-/**
- * An invalid upload, quota violation, conflicting state or content verification failure.
- *
- * @stability unstable
- * @category errors
- * @since 0.0.1
- */
-export class UploadError extends Schema.TaggedError<UploadError>()("UploadError", {
-  reason: Schema.Literals(["Invalid", "QuotaExceeded", "Conflict", "Incomplete", "Integrity"])
-}) {}
 
 const ttl = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 * 86_400_000 })),
@@ -66,7 +56,7 @@ export type UploadInput = typeof Request.Type
 export const reserve = Effect.fnUntraced(function*(access: Access, input: UploadInput) {
   if (
     !Schema.is(Request)(input) || Boolean(input.sourceId) !== Boolean(input.variant) ||
-    (input.previousId && input.sourceId)
+    (input.previousId && input.sourceId) || input.variant?.startsWith("auto-")
   ) return yield* new UploadError({ reason: "Invalid" })
 
   const { app, owner, principal, dropId } = access
@@ -94,6 +84,7 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const limit = yield* lockQuota(tx, app, owner)
+    if (yield* blocked(tx, "storage", [app])) return yield* denied
     const [existing] = yield* tx.select().from(uploads).where(and(
       eq(uploads.app, app),
       eq(uploads.owner, owner),

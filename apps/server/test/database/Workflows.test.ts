@@ -1,9 +1,12 @@
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
+import { attempts } from "@envoyos/database/schema/Workloads"
+import { expireAttempts, recordAttempt, scheduled } from "@envoyos/database/Workloads"
 import { guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { overrides, revisions } from "@envoyos/settings/Schema"
+import { charge } from "@envoyos/storage/uploads/Native"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { begin, finish, recover } from "@envoyos/workflows/Attempts"
 import { reserve, sweep } from "@envoyos/workflows/Queue"
@@ -14,6 +17,7 @@ import { Clock, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { changeCapability, changeSchedule, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const account = randomUUID()
@@ -33,6 +37,100 @@ const report = () => ({
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
+  it.effect("owner storage controls block new writes without preventing cleanup", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* enrollment
+        const app = "tide"
+        const operator = {
+          actor: { kind: "owner" as const, id: account, fresh: true },
+          apps: [app],
+          now: 0,
+          traceId: randomUUID(),
+          origin: "https://api.envoyos.localhost"
+        }
+        const toggle = (blocked: boolean, fresh = true) => db.transaction((tx) =>
+          changeCapability(
+            { ...operator, tx, actor: { ...operator.actor, fresh } },
+            { app, capability: "storage", blocked }
+          )
+        )
+        const item = { app, owner: account, key: "example" }
+        const write = charge(db, item, { bytes: 50, pending: false }, Effect.void)
+
+        yield* write
+        assert.strictEqual((yield* Effect.flip(toggle(true, false)))._tag, "Unauthorized")
+        yield* toggle(true)
+        const [installation] = yield* db.transaction((tx) => workloads({ ...operator, tx }))
+        assert.deepStrictEqual(installation.blocked, ["storage"])
+        assert.strictEqual(installation.storage.stored, 50)
+        assert.strictEqual((yield* Effect.flip(write))._tag, "Unauthorized")
+        yield* charge(db, item, null, Effect.void)
+        yield* toggle(false)
+        yield* write
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("honors owner pauses and records successful and failed attempts without trace sampling", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* enrollment
+        const app = "tide"
+        const name = "tide.capture.resume"
+        const operator = {
+          actor: { kind: "owner" as const, id: account, fresh: true },
+          apps: [app],
+          now: 0,
+          traceId: randomUUID(),
+          origin: "https://api.envoyos.localhost"
+        }
+        const pause = (paused: boolean, fresh = true) => db.transaction((tx) =>
+          changeSchedule(
+            { ...operator, actor: { ...operator.actor, fresh }, tx },
+            { app, name, paused }
+          )
+        )
+        const inspect = db.transaction((tx) => workloads({ ...operator, tx }))
+        assert.strictEqual((yield* Effect.flip(pause(true, false)))._tag, "Unauthorized")
+
+        yield* pause(true)
+        yield* scheduled(app, name, Effect.die("paused schedule executed"))
+        const [stopped] = yield* inspect
+        assert.isTrue(stopped.schedules.some((item) => item.name === name && item.paused && item.nextRun === null))
+        assert.isEmpty(stopped.runs)
+
+        yield* pause(false)
+        yield* scheduled(app, name, Effect.void)
+        yield* TestClock.adjust("1 second")
+        yield* Effect.flip(recordAttempt(app, "tide.ParseCapture", "workflow", Effect.fail("private failure")))
+        const [resumed] = yield* inspect
+        assert.deepStrictEqual(resumed.runs.map(({ name, status, kind }) => [name, status, kind]), [
+          ["tide.ParseCapture", "failed", "workflow"],
+          ["tide.capture.resume", "completed", "schedule"]
+        ])
+        assert.notInclude(JSON.stringify(resumed), "private failure")
+
+        yield* db.insert(attempts).values({
+          id: randomUUID(),
+          app,
+          name,
+          kind: "schedule",
+          status: "running",
+          startedAt: 2000,
+          heartbeat: 2000
+        })
+        yield* TestClock.adjust("6 minutes")
+        yield* expireAttempts
+        assert.strictEqual((yield* inspect)[0].runs[0].status, "interrupted")
+
+        yield* TestClock.adjust("31 days")
+        yield* expireAttempts
+        assert.isEmpty((yield* inspect)[0].runs)
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("recovers an unacknowledged dispatch and fences expired generations", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {

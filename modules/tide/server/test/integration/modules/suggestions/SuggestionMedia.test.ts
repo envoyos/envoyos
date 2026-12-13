@@ -1,11 +1,16 @@
 import { assert, describe, layer } from "@effect/vitest"
+import { Database } from "@envoyos/database/Database"
+import { usage } from "@envoyos/storage/uploads/Quota"
+import { quotas } from "@envoyos/storage/uploads/Schema"
 import { Conflict, InvalidRequest } from "@envoyos/tide-domain/Errors"
 import type { DeviceId, XPostId } from "@envoyos/tide-domain/Ids"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import { FetchHttpClient, HttpBody, HttpClient } from "effect/http"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as TestClock from "effect/testing/TestClock"
+import { fromString, toUUID } from "typeid-js"
 import { AppConfig } from "../../../../src/config/AppConfig.ts"
 import { Accounts } from "../../../../src/modules/accounts/Accounts.ts"
 import { SuggestionMedia } from "../../../../src/modules/suggestions/SuggestionMedia.ts"
@@ -27,6 +32,55 @@ const GIF = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0, 0
 
 layer(TestFeatures)("SuggestionMedia", (it) => {
   describe("upload and confirm", () => {
+    it.effect("native files and pending signed uploads share the operator limit", () =>
+      Effect.gen(function*() {
+        const { user } = yield* ownerFixture
+        const db = yield* Database
+        const owner = toUUID(fromString(user.id, "user"))
+        const storage = yield* ObjectStorage
+        const media = yield* SuggestionMedia
+        const account = yield* (yield* Accounts).create(user.id, accountInput("envoy1084"))
+        const made = (yield* (yield* Suggestions).create(
+          user.id,
+          USER,
+          { account: account.id, kind: "visual", draft: { kind: "visual", brief: "A chart" } },
+          { dryRun: false }
+        )).suggestion
+        const file = { contentType: "image/png" as const, bytes: IMAGE.length }
+        const key = `users/${user.id}/profile/avatar.jpg`
+        const read = db.transaction((tx) => usage(tx, "tide", owner))
+        yield* db.insert(quotas).values({ app: "tide", owner, limitBytes: IMAGE.length })
+        yield* storage.put(key, { body: IMAGE, contentType: "image/png" })
+        yield* storage.put(key, { body: IMAGE, contentType: "image/png" })
+        assert.deepStrictEqual(yield* read, { stored: IMAGE.length, reserved: 0 })
+        assert.deepStrictEqual(
+          yield* Effect.flip(media.upload(user.id, made.id, file)),
+          new Conflict({ reason: "storageFull" })
+        )
+        yield* storage.delete(key)
+
+        const upload = yield* media.upload(user.id, made.id, file)
+        assert.deepStrictEqual(yield* read, { stored: 0, reserved: IMAGE.length })
+        assert.strictEqual(
+          (yield* Effect.flip(storage.put(key, { body: IMAGE, contentType: "image/png" }))).operation,
+          "quota"
+        )
+        const signedPut = (body: Uint8Array) =>
+          HttpClient.put(upload.url, { body: HttpBody.uint8Array(body, "image/png") }).pipe(
+            Effect.provide(FetchHttpClient.layer)
+          )
+        assert.strictEqual((yield* signedPut(IMAGE)).status, 200)
+        yield* media.confirm(user.id, USER, made.id, upload.mediaId, 0)
+        assert.deepStrictEqual(yield* read, { stored: IMAGE.length, reserved: 0 })
+        const pending = keyOfSignedUrl(upload.url)
+        assert.deepStrictEqual(yield* storage.head(pending), Option.none())
+
+        // The URL remains valid for five minutes. A second PUT cannot replace the image after inspection.
+        yield* signedPut(new Uint8Array(IMAGE.length))
+        const published = yield* storage.get(pending.replace(/\.pending$/, ""))
+        assert.deepStrictEqual(Option.getOrThrow(published).body, IMAGE)
+      }))
+
     it.effect("confirmed by the owner: in the owner's version, copied from the author's draft", () =>
       Effect.gen(function*() {
         const media = yield* SuggestionMedia
@@ -50,7 +104,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
         )
         assert.match(
           keyOfSignedUrl(upload.url),
-          new RegExp(`^users/${user.id}/suggestions/${made.id}/${upload.mediaId}\\.png$`)
+          new RegExp(`^users/${user.id}/suggestions/${made.id}/${upload.mediaId}\\.png\\.pending$`)
         )
       }))
 
@@ -264,7 +318,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
         yield* TestClock.adjust(Duration.days(8))
         yield* media.sweep
 
-        assert.deepStrictEqual(yield* storage.head(keyOfSignedUrl(upload.url)), Option.none())
+        assert.deepStrictEqual(yield* storage.head(keyOfSignedUrl(upload.url).replace(/\.pending$/, "")), Option.none())
       }))
 
     it.effect("a skipped draft's image, after six days: kept", () =>
@@ -288,7 +342,7 @@ layer(TestFeatures)("SuggestionMedia", (it) => {
         yield* TestClock.adjust(Duration.days(6))
         yield* media.sweep
 
-        assert.isTrue(Option.isSome(yield* storage.head(keyOfSignedUrl(upload.url))))
+        assert.isTrue(Option.isSome(yield* storage.head(keyOfSignedUrl(upload.url).replace(/\.pending$/, ""))))
       }))
   })
 })

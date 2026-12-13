@@ -6,6 +6,7 @@ export default defineConfig({
     "./modules/tide/server/src/platform/db/TideSchema.ts",
     "./modules/tide/server/src/modules/**/tables.ts",
     "./core/database/src/schema/Idempotency.ts",
+    "./core/database/src/schema/Workloads.ts",
     "./core/identity/src/**/Schema.ts",
     "./core/sharing/src/Schema.ts",
     "./core/settings/src/Schema.ts",

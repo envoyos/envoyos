@@ -91,9 +91,13 @@ Declare native MCP tools, resources and prompts in the adapter's `mcp` catalogue
 
 For a product event, add an entry such as `{"name":"studio.page.saved","resource":"page","version":1,"search":true}` to the product's `events` array in `packages/protocol/src/products.json`. Call `publish` from `@envoyos/events/Outbox` in the transaction that saves the page. For searchable events, supply an adapter `search` provider for that resource. Implement `load` for event delivery, `enumerate` for rebuilds and `resolve` to recheck read access.
 
-The owner can inspect enabled apps, capabilities, upload usage and cron schedules at `GET /system/workloads`. Each schedule reports its next expected run in epoch milliseconds. Disabled schedules return null. Tide uses `ENVOYOS_TIDE_SCHEDULES_ENABLED` in both the scheduler and API. Keep that setting in sync across roles. Look for `Schedules.execute` spans with the schedule name in `operation` to inspect actual runs.
+The owner can inspect capabilities, storage, schedules and the last 50 attempts per app at `GET /system/workloads`. Use `scheduled` and `recordAttempt` from `@envoyos/database/Workloads` for product crons and workflows. PostgreSQL keeps 30 days of timings and sampled trace IDs without job payloads. A worker missing five minutes of heartbeats appears interrupted.
 
-Use `POST /system/storage/quota` with `app`, `previous` and `limit` in bytes after fresh owner verification. A stale limit or a limit below stored and reserved bytes returns 409. These limits cover shared uploads. Direct product writes to object storage bypass upload reservations.
+The following changes require fresh owner verification and create audit records.
+
+- `POST /system/workloads/schedule` with `app`, `name` and `paused` controls future runs. A paused or disabled schedule has no next run. Set `ENVOYOS_TIDE_SCHEDULES_ENABLED` consistently on the scheduler and API.
+- `POST /system/workloads/capability` with `app`, `capability` and `blocked` controls storage writes, MCP or search visibility. Use `storage`, `mcp` or `search`. Blocking MCP suspends clients with that app in scope, including multi-app clients. Storage cleanup remains available.
+- `POST /system/storage/quota` with `app`, `previous` and `limit` in bytes covers managed uploads and Tide objects. A stale limit or a limit below stored and pending bytes returns 409. Use `charge` from `@envoyos/storage/uploads/Native` for product-owned keys.
 
 Use `pnpm envoyos create widget studio recent` for a widget descriptor. The same syntax accepts command, job and integration. These are declarations. Scheduling, provider grants and execution need explicit implementation. The central registry is under packages/protocol/src/products.json. Generation writes it last. If interrupted, inspect the reported paths and pending registry before retrying.
 

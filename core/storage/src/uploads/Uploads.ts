@@ -9,12 +9,12 @@ import { and, eq, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
-import type { Access } from "../Contract.ts"
+import { type Access, UploadError } from "../Contract.ts"
 import { StorageProvider } from "../provider/StorageProvider.ts"
 import { authorize, cleanup, pending, terminate } from "./Lifecycle.ts"
 import { count, head, initiate, partBytes, receipts } from "./Multipart.ts"
-import { publish } from "./Publication.ts"
-import { reserve, UploadError, type UploadInput } from "./Reservation.ts"
+import { type Derivative, publish } from "./Publication.ts"
+import { reserve, type UploadInput } from "./Reservation.ts"
 import { type Upload, uploads } from "./Schema.ts"
 
 /**
@@ -70,7 +70,7 @@ export const status = Effect.fn("Uploads.status")(function*(access: Access, id: 
  * @since 0.0.1
  */
 export const sign = Effect.fn("Uploads.sign")(function*(access: Access, id: string, number: number) {
-  const row = yield* authorize(access, id)
+  const row = yield* authorize(access, id, true)
   yield* pending(row)
   if (!Number.isSafeInteger(number) || number < 1 || number > count(row)) {
     return yield* new UploadError({ reason: "Invalid" })
@@ -131,8 +131,12 @@ const candidate = Effect.fnUntraced(function*(row: Upload) {
  * @category mutations
  * @since 0.0.1
  */
-export const complete = Effect.fn("Uploads.complete")(function*(access: Access, id: string) {
-  const row = yield* authorize(access, id)
+export const complete = Effect.fn("Uploads.complete")(function*<E = never, R = never>(
+  access: Access,
+  id: string,
+  prepare?: (row: Upload, key: string, scanned?: Uint8Array) => Effect.Effect<ReadonlyArray<Derivative>, E, R>
+) {
+  const row = yield* authorize(access, id, true)
   if (row.state !== "completed") {
     yield* pending(row)
 
@@ -141,13 +145,19 @@ export const complete = Effect.fn("Uploads.complete")(function*(access: Access, 
       Effect.logInfo("Storage verification interrupted", { app: row.app, id })
     )
     const key = yield* candidate(row).pipe(onInterrupt)
-    const verified = yield* provider.verify(row.location, key).pipe(onInterrupt)
+    const verified = yield* provider.verify(row.location, key, row).pipe(onInterrupt)
     if (verified.sha256 !== row.sha256 || verified.size !== row.bytes) {
       yield* terminate(id, "failed", yield* Clock.currentTimeMillis, key)
       return yield* new UploadError({ reason: "Integrity" })
     }
 
-    yield* publish(access, row, key)
+    if ("cleared" in verified && !verified.cleared) {
+      yield* terminate(id, "failed", yield* Clock.currentTimeMillis, key)
+      return yield* new UploadError({ reason: "Rejected" })
+    }
+
+    const outputs = prepare ? yield* prepare(row, key, "body" in verified ? verified.body : undefined) : []
+    yield* publish(access, row, key, outputs)
   }
 
   yield* cleanup(id)

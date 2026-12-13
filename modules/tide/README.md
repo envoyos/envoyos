@@ -11,7 +11,7 @@ Tide helps the envoyos owner track multiple X accounts, review posts and convers
 
 ## Operations
 
-The server runs the API, workers and scheduler. Apply the shared Drizzle migrations. Keep the private storage location available and include its `products/tide/` prefix in backups alongside PostgreSQL. Captures and media use product objects outside the managed file catalogue. Allow the exact Tide web origin for signed GET, HEAD and PUT requests with Content-Type in the storage CORS policy.
+The server runs the API, workers and scheduler. Apply the shared Drizzle migrations. Keep the private storage location available and include its `products/tide/` prefix in backups alongside PostgreSQL. Captures and media use product objects outside the managed file catalogue and count toward the app storage limit. Signed uploads reserve space and use temporary keys. Confirmation checks the bytes and writes a separate copy so a reused URL cannot change the approved image. Allow the exact Tide web origin for signed GET, HEAD and PUT requests with Content-Type in the storage CORS policy.
 
 For Dokploy, stage the contents of `dist/products/tide` in `/srv/envoyos/products/tide` on the edge host. Publish hashed assets before replacing the index and retain older assets for open tabs. Route `tide.envoyos.xyz` to the edge. The release fixture command only rehearses fixture sites. Keep API, static bundle and extension revisions together.
 

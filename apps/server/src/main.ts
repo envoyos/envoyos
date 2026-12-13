@@ -15,6 +15,7 @@ import { ConfigProvider, Effect, Layer } from "effect"
 import { serverConfig } from "./config/ServerConfig.ts"
 import { localTools } from "./modules/ai/LocalTools.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
+import { applicationStorage } from "./modules/processing/Uploads.ts"
 import { execute, tick } from "./modules/workflows/Dispatcher.ts"
 import { runtime } from "./Runtime.ts"
 
@@ -30,7 +31,7 @@ serverConfig.pipe(
     )
   ),
   Layer.unwrap,
-  Layer.provide([localTools, Database.layer, Credentials.optionalLayer, StorageProvider.layer, LiveUpdates.layer]),
+  Layer.provide([localTools, Database.layer, Credentials.optionalLayer, applicationStorage, LiveUpdates.layer]),
   Layer.launch,
   Effect.provide([
     NodeServices.layer,

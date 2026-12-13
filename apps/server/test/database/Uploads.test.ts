@@ -1,22 +1,25 @@
-import { NodeHttpClient } from "@effect/platform-node"
+import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
+import { Credentials } from "@envoyos/identity/Credentials"
 import type { Access } from "@envoyos/storage/Contract"
 import { migrate, switchLocation } from "@envoyos/storage/maintenance/Migration"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
 import { events, moves } from "@envoyos/storage/maintenance/Schema"
-import { lookup, mutate, statistics } from "@envoyos/storage/Objects"
+import { catalog, lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { usage } from "@envoyos/storage/uploads/Quota"
 import { blobs, objects, quotas, uploadParts } from "@envoyos/storage/uploads/Schema"
 import { abort, complete, expire, sign, start, status } from "@envoyos/storage/uploads/Uploads"
 import { eq } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect } from "effect"
-import { HttpBody, HttpClient } from "effect/http"
+import { Clock, ConfigProvider, Effect, Layer } from "effect"
+import { FetchHttpClient, HttpBody, HttpClient } from "effect/http"
 
 import { createHash, randomUUID } from "node:crypto"
+import sharp from "sharp"
 
+import { applicationStorage, prepareUpload } from "../../src/modules/processing/Uploads.ts"
 import { providers } from "../../src/modules/workspace/Providers.ts"
 import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { providerContract } from "../fixtures/Provider.ts"
@@ -40,6 +43,86 @@ const send = Effect.fnUntraced(function*(url: string, bytes: Uint8Array) {
 
 layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
   it.effect("binds every storage capability to a method, key and length", () => providerContract)
+
+  it.effect("requires clean uploads and publishes protected derivatives exactly once within quota", () =>
+    Effect.gen(function*() {
+      const { connection } = yield* Postgres
+      const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ...connection,
+        ENVOYOS_SCAN_PROVIDER: "managed",
+        ENVOYOS_PROCESSING_URL: "https://worker.example",
+        ENVOYOS_PROCESSING_TOKEN: randomUUID(),
+        ENVOYOS_UPLOAD_PREVIEWS: "true",
+        ENVOYOS_UPLOAD_OCR: "true",
+        ENVOYOS_OCR_PROVIDER: "google",
+        ENVOYOS_GOOGLE_VISION_KEY: randomUUID()
+      }))
+      const services = Layer.mergeAll(Credentials.optionalLayer, Database.layer, applicationStorage).pipe(
+        Layer.provideMerge([NodeServices.layer, settings])
+      )
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const access = owner()
+        const actor = { ...access, principal: access.owner }
+        const image = yield* Effect.promise(() =>
+          sharp({ create: { width: 80, height: 50, channels: 3, background: "red" } }).jpeg().toBuffer()
+        )
+        const stage = Effect.fnUntraced(function*() {
+          const request = { ...proposal(image), mediaType: "image/jpeg", collectionId: randomUUID(), temporary: true }
+          const row = yield* start(actor, request)
+          yield* send((yield* sign(actor, row.id, 1)).url, image)
+          return row.id
+        })
+        const finish = (id: string, response: unknown) =>
+          complete(actor, id, prepareUpload).pipe(Effect.provideService(FetchHttpClient.Fetch, (url) => {
+            if (String(url) === "https://worker.example/scan") return Promise.resolve(Response.json(response))
+
+            assert.strictEqual(String(url), "https://vision.googleapis.com/v1/images:annotate")
+            return Promise.resolve(Response.json({ responses: [{ fullTextAnnotation: { text: "receipt" } }] }))
+          }))
+        const files = db.transaction((tx) => Effect.flatMap(Clock.currentTimeMillis, (now) => catalog(tx, actor, now)))
+        const native = (yield* StorageProvider).product(actor.app)
+        const blocked = native.put("image", image, "image/jpeg").pipe(
+          Effect.provideService(FetchHttpClient.Fetch, () => Promise.resolve(Response.json({ clean: false })))
+        )
+        assert.include(yield* Effect.flip(blocked), { reason: "Denied" })
+        assert.include(yield* Effect.flip(native.head("image")), { reason: "Missing" })
+
+        const unsafe = yield* stage()
+
+        assert.include(yield* Effect.flip(finish(unsafe, {})), { reason: "Unavailable" })
+        assert.strictEqual((yield* status(actor, unsafe)).state, "pending")
+        assert.isEmpty(yield* files)
+        assert.include(yield* Effect.flip(finish(unsafe, { clean: false })), { reason: "Rejected" })
+        assert.strictEqual((yield* status(actor, unsafe)).state, "failed")
+        assert.isEmpty(yield* files)
+
+        const limit = (limitBytes: number) => db.update(quotas).set({ limitBytes }).where(eq(quotas.owner, actor.owner))
+        const attempt = yield* stage()
+        yield* limit(image.length)
+        assert.include(yield* Effect.flip(finish(attempt, { clean: true })), { reason: "QuotaExceeded" })
+        assert.isEmpty(yield* files)
+
+        yield* limit(1000000)
+        const { id } = yield* finish(attempt, { clean: true })
+        assert.deepStrictEqual(yield* finish(attempt, {}), { id })
+        const gallery = yield* files
+        assert.lengthOf(gallery, 3)
+        const original = gallery.find((row) => row.id === id)!
+        const generated = gallery.filter((row) => row.sourceId === id)
+        assert.sameMembers(generated.map((row) => row.variant), ["auto-preview", "auto-ocr"])
+        assert.strictEqual(generated.find((row) => row.variant === "auto-ocr")?.bytes, 7)
+        assert.isTrue(generated.every((row) => row.collectionId === null && row.expiresAt === original.expiresAt))
+
+        yield* mutate(actor, id, "delete", actor)
+        assert.isEmpty(yield* files)
+        assert.deepStrictEqual(yield* db.transaction((tx) => usage(tx, actor.app, actor.owner)), {
+          stored: 0,
+          reserved: 0
+        })
+      }).pipe(Effect.provide(services))
+    }))
 
   it.effect("resumes a copied blob, rolls back by digest and reclaims only old unreferenced keys", () =>
     Effect.gen(function*() {

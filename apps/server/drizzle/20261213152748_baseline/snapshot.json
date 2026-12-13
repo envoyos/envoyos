@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "f3e72be5-c793-4fbf-9a93-a467bf5026e8",
+  "id": "79c74e8f-4ac2-4912-ba6d-176c7d9e8317",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -1240,6 +1240,63 @@
         "n|rel|core.idempotency",
         "n|type|core.idempotency",
         "n|rel|core.idempotency_pkey"
+      ],
+      "reads": [
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "core",
+        "workload_attempts"
+      ],
+      "writes": [
+        "s|tbl|core.workload_attempts",
+        "n|tbl|core.workload_attempts",
+        "e|tbl|core.workload_attempts",
+        "n|rel|core.workload_attempts",
+        "n|type|core.workload_attempts",
+        "n|rel|core.workload_attempts_pkey"
+      ],
+      "reads": [
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "core",
+        "blocked_capabilities"
+      ],
+      "writes": [
+        "s|tbl|core.blocked_capabilities",
+        "n|tbl|core.blocked_capabilities",
+        "e|tbl|core.blocked_capabilities",
+        "n|rel|core.blocked_capabilities",
+        "n|type|core.blocked_capabilities",
+        "n|rel|core.blocked_capabilities_pkey"
+      ],
+      "reads": [
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "core",
+        "paused_schedules"
+      ],
+      "writes": [
+        "s|tbl|core.paused_schedules",
+        "n|tbl|core.paused_schedules",
+        "e|tbl|core.paused_schedules",
+        "n|rel|core.paused_schedules",
+        "n|type|core.paused_schedules",
+        "n|rel|core.paused_schedules_pkey"
       ],
       "reads": [
         "n|sch|core"
@@ -2861,6 +2918,25 @@
       "statementTarget": [
         "table",
         "storage",
+        "native_objects"
+      ],
+      "writes": [
+        "s|tbl|storage.native_objects",
+        "n|tbl|storage.native_objects",
+        "e|tbl|storage.native_objects",
+        "n|rel|storage.native_objects",
+        "n|type|storage.native_objects",
+        "n|rel|storage.native_objects_pkey"
+      ],
+      "reads": [
+        "n|sch|storage"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "storage",
         "objects"
       ],
       "writes": [
@@ -4225,6 +4301,47 @@
         "n|sch|tide",
         "n|col|tide.reply_windows.user_id",
         "n|col|tide.reply_windows.pinged_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "workload_attempts",
+        "workload_recent"
+      ],
+      "writes": [
+        "s|idx|core.workload_recent",
+        "n|idx|core.workload_recent",
+        "e|idx|core.workload_recent",
+        "n|rel|core.workload_recent"
+      ],
+      "reads": [
+        "n|tbl|core.workload_attempts",
+        "n|sch|core",
+        "n|col|core.workload_attempts.app",
+        "n|col|core.workload_attempts.started_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "workload_attempts",
+        "workload_expiry"
+      ],
+      "writes": [
+        "s|idx|core.workload_expiry",
+        "n|idx|core.workload_expiry",
+        "e|idx|core.workload_expiry",
+        "n|rel|core.workload_expiry"
+      ],
+      "reads": [
+        "n|tbl|core.workload_attempts",
+        "n|sch|core",
+        "n|col|core.workload_attempts.finished_at"
       ]
     },
     {
@@ -9863,6 +9980,24 @@
     },
     {
       "schema": "core",
+      "name": "workload_attempts",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "core",
+      "name": "blocked_capabilities",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "core",
+      "name": "paused_schedules",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "core",
       "name": "demo_items",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -10362,6 +10497,12 @@
     {
       "schema": "storage",
       "name": "blobs",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "storage",
+      "name": "native_objects",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -17102,6 +17243,175 @@
     },
     {
       "schema": "core",
+      "table": "workload_attempts",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "app",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "kind",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "status",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "started_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "heartbeat",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "finished_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "trace",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "blocked_capabilities",
+      "name": "app",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "blocked_capabilities",
+      "name": "capability",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "paused_schedules",
+      "name": "app",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "paused_schedules",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
       "table": "demo_items",
       "name": "id",
       "type": "uuid",
@@ -18680,6 +18990,19 @@
       "type": "boolean",
       "typeSchema": null,
       "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "search",
+      "table": "documents",
+      "name": "delivered_to",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -26007,6 +26330,71 @@
     },
     {
       "schema": "storage",
+      "table": "native_objects",
+      "name": "app",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
+      "table": "native_objects",
+      "name": "owner",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
+      "table": "native_objects",
+      "name": "key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
+      "table": "native_objects",
+      "name": "bytes",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
+      "table": "native_objects",
+      "name": "pending",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "storage",
       "table": "objects",
       "name": "id",
       "type": "uuid",
@@ -28416,6 +28804,53 @@
         },
         {
           "value": "pinged_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "workload_recent",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "app",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "started_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "workload_expiry",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "finished_at",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -33959,6 +34394,28 @@
     },
     {
       "schema": "core",
+      "table": "blocked_capabilities",
+      "name": "blocked_capabilities_pkey",
+      "columns": [
+        "app",
+        "capability"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "core",
+      "table": "paused_schedules",
+      "name": "paused_schedules_pkey",
+      "columns": [
+        "app",
+        "name"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "core",
       "table": "setting_overrides",
       "name": "setting_overrides_pkey",
       "columns": [
@@ -34168,6 +34625,18 @@
     },
     {
       "schema": "storage",
+      "table": "native_objects",
+      "name": "native_objects_pkey",
+      "columns": [
+        "app",
+        "owner",
+        "key"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "storage",
       "table": "quotas",
       "name": "quotas_pkey",
       "columns": [
@@ -34212,6 +34681,16 @@
       "schema": "tide",
       "table": "users",
       "name": "users_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "core",
+      "table": "workload_attempts",
+      "name": "workload_attempts_pkey",
       "columns": [
         "id"
       ],

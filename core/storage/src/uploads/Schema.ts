@@ -160,3 +160,17 @@ export const uploadParts = storage.table("upload_parts", {
  * @since 0.0.1
  */
 export type Upload = typeof uploads.$inferSelect
+
+/**
+ * Native product keys share the same byte limit as managed uploads.
+ *
+ * @category schemas
+ * @stability experimental
+ * @since 0.0.1
+ */
+export const nativeObjects = storage.table("native_objects", {
+  ...scope(),
+  key: text().notNull(),
+  bytes: bigint({ mode: "number" }).notNull(),
+  pending: boolean().notNull()
+}, (r) => [primaryKey({ columns: [r.app, r.owner, r.key] })])

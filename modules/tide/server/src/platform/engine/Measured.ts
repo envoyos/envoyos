@@ -1,3 +1,4 @@
+import { recordAttempt, scheduled } from "@envoyos/database/Workloads"
 import * as Cause from "effect/Cause"
 import * as ClusterCron from "effect/cluster/ClusterCron"
 import * as Duration from "effect/Duration"
@@ -18,13 +19,17 @@ export const measuredCron = <E, R>(options: Parameters<typeof ClusterCron.make<E
       shardGroup: "scheduler",
       ...options,
       name: "tide." + options.name,
-      execute: Effect.gen(function*() {
-        const [took, exit] = yield* Effect.timed(Effect.exit(options.execute))
-        const seconds = Duration.toSeconds(took)
-        if (Exit.isSuccess(exit)) yield* Effect.logDebug("Cron ran", { cron: options.name, seconds })
-        else yield* Effect.logError("Cron failed", { cron: options.name, seconds }, exit.cause)
-        return yield* exit
-      }).pipe(Effect.withSpan("Schedules.execute", { attributes: { app: "tide", operation: "tide." + options.name } }))
+      execute: scheduled(
+        "tide",
+        "tide." + options.name,
+        Effect.gen(function*() {
+          const [took, exit] = yield* Effect.timed(Effect.exit(options.execute))
+          const seconds = Duration.toSeconds(took)
+          if (Exit.isSuccess(exit)) yield* Effect.logDebug("Cron ran", { cron: options.name, seconds })
+          else yield* Effect.logError("Cron failed", { cron: options.name, seconds }, exit.cause)
+          return yield* exit
+        })
+      ).pipe(Effect.withSpan("Schedules.execute", { attributes: { app: "tide", operation: "tide." + options.name } }))
     }),
     { schedule: { name: "tide." + options.name, cron: options.cron } }
   )
@@ -39,7 +44,7 @@ export const measuredCron = <E, R>(options: Parameters<typeof ClusterCron.make<E
  */
 export const measuredWorkflow = (workflow: string) => <A, E, R>(body: Effect.Effect<A, E, R>) =>
   Effect.gen(function*() {
-    const [took, exit] = yield* Effect.timed(Effect.exit(body))
+    const [took, exit] = yield* Effect.timed(Effect.exit(recordAttempt("tide", "tide." + workflow, "workflow", body)))
     const outcome = Exit.isSuccess(exit) ? "done" : Cause.hasInterruptsOnly(exit.cause) ? "suspended" : "failed"
     yield* Effect.logDebug("Workflow ran", { workflow, outcome, seconds: Duration.toSeconds(took) })
     return yield* exit

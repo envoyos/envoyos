@@ -6,6 +6,7 @@
  */
 import { generate } from "@envoyos/ai/Gateway"
 import type { Principal } from "@envoyos/integrations/Authority"
+import { processingLimit } from "@envoyos/storage/Contract"
 import { Config, Effect, Redacted, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import sharp from "sharp"
@@ -16,7 +17,7 @@ const unavailable = (error: unknown) =>
   error instanceof ProcessingError ? error : new ProcessingError({ reason: "Unavailable" })
 
 const check = (bytes: Uint8Array) =>
-  bytes.length === 0 || bytes.length > 16 * 1024 * 1024
+  bytes.length === 0 || bytes.length > processingLimit
     ? Effect.fail(new ProcessingError({ reason: "InvalidInput" }))
     : Effect.void
 

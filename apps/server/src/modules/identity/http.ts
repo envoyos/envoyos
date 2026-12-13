@@ -11,6 +11,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { identityAssets } from "../../platform/http/IdentityAssets.ts"
+import { cdnOrigin } from "../processing/Delivery.ts"
 import { navigation } from "./BrowserSession.ts"
 
 /**
@@ -49,7 +50,14 @@ export const identityRoutes = (config: ServerConfig) => {
     }
     const sources = auth ? "" : (yield* StorageProvider).origins.join(" ")
     const styles = yield* fs.readFileString(bundle + ".css")
-    const html = yield* fs.readFileString(bundle + ".html")
+    const cdn = yield* cdnOrigin
+    const document = yield* fs.readFileString(bundle + ".html")
+    const html = cdn ?
+      document.replace(
+        /"(?:https:\/\/[^"/]+)?(\/assets\/[\w.-]+)"/g,
+        (match, path: string) => identityAssets.get(path)?.startsWith("image/") ? "\"" + cdn + path + "\"" : match
+      ) :
+      document
 
     return HttpServerResponse.text(
       html.replace("</head>", () => "<style>" + styles + "</style></head>"),
@@ -58,7 +66,8 @@ export const identityRoutes = (config: ServerConfig) => {
         headers: {
           "content-security-policy":
             "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self' " + sources +
-            "; manifest-src 'self'; media-src 'self'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+            "; manifest-src 'self'; media-src 'self'; img-src 'self'" + (cdn ? " " + cdn : "") +
+            "; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
         }
       }
     )

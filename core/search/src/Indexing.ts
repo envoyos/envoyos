@@ -56,6 +56,7 @@ export const write = Effect.fnUntraced(
       body: deleted ? "" : row.text,
       deleted,
       digest: deleted ? "" : fingerprint(row),
+      deliveredTo: null,
       indexedAt: yield* Clock.currentTimeMillis
     }
     const [stored] = yield* tx.select().from(documents).where(

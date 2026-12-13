@@ -15,7 +15,7 @@ import * as Option from "effect/Option"
 import { typeid } from "typeid-js"
 import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
-import { ObjectStorage } from "../../platform/storage/ObjectStorage.ts"
+import { ObjectStorage, StorageError } from "../../platform/storage/ObjectStorage.ts"
 import { imageSize } from "../media/ImageSize.ts"
 import { StoredMedia } from "../media/StoredMedia.ts"
 import { storedMedia } from "../media/tables.ts"
@@ -114,25 +114,29 @@ export class SuggestionMedia extends Context.Service<SuggestionMedia, {
         const mediaId = typeid("media").toString() as `media_${string}`
         const key = `users/${userId}/suggestions/${id}/${mediaId}.${EXTENSION[file.contentType]}`
         const now = yield* DateTime.now
-        yield* db.insert(storedMedia).values({
-          userId: owner(userId),
-          id: mediaId,
-          source: "draft",
-          xPostId: null,
-          n: null,
-          suggestionId: id as `suggestion_${string}`,
-          key,
-          contentType: file.contentType,
-          bytes: file.bytes,
-          width: null,
-          height: null,
-          sourceUrl: null,
-          createdAt: now,
-          confirmedAt: null
-        }).pipe(Effect.orDie)
-        const url = yield* storage.signedUploadUrl(key, file.contentType, Duration.toSeconds(UPLOAD_TTL)).pipe(
-          Effect.orDie
-        )
+        const url = yield* db.transaction((tx) => Effect.gen(function*() {
+          yield* tx.insert(storedMedia).values({
+            userId: owner(userId),
+            id: mediaId,
+            source: "draft",
+            xPostId: null,
+            n: null,
+            suggestionId: id as `suggestion_${string}`,
+            key,
+            contentType: file.contentType,
+            bytes: file.bytes,
+            width: null,
+            height: null,
+            sourceUrl: null,
+            createdAt: now,
+            confirmedAt: null
+          }).pipe(Effect.orDie)
+          return yield* storage.signedUploadUrl(key, file.contentType, Duration.toSeconds(UPLOAD_TTL), file.bytes)
+        })).pipe(Effect.catch((cause) =>
+          cause instanceof StorageError && cause.operation === "quota"
+            ? Effect.fail(new Conflict({ reason: "storageFull" }))
+            : Effect.die(cause)
+        ))
         return new MediaUpload({ mediaId: mediaId as MediaId, url, expiresAt: DateTime.addDuration(now, UPLOAD_TTL) })
       })
 
@@ -153,19 +157,25 @@ export class SuggestionMedia extends Context.Service<SuggestionMedia, {
           }
 
           if (row.confirmedAt === null) {
-            const head = yield* storage.head(row.key).pipe(Effect.orDie)
+            const head = yield* storage.head(row.key + ".pending").pipe(Effect.orDie)
             if (Option.isNone(head)) return yield* new InvalidRequest({ field: "media", problem: "missing" })
 
             // The file itself must be the image it was announced as, within X's size for that type.
-            const object = yield* storage.get(row.key).pipe(Effect.orDie)
+            const object = yield* storage.get(row.key + ".pending").pipe(Effect.orDie)
             const size = Option.isSome(object) ? imageSize(object.value.body.subarray(0, 64 * 1024)) : undefined
             const announced = row.contentType as DraftType
-            if (size === undefined || size.contentType !== announced || head.value.bytes > DRAFT_MEDIA[announced]) {
+            if (
+              Option.isNone(object) || object.value.body.length !== row.bytes || size === undefined ||
+              size.contentType !== announced || head.value.bytes > DRAFT_MEDIA[announced]
+            ) {
               yield* forget(userId, row)
               return yield* new InvalidRequest({ field: "media", problem: "invalid" })
             }
+            yield* storage.confirmUpload(row.key, { body: object.value.body, contentType: announced }).pipe(
+              Effect.orDie
+            )
             yield* db.update(storedMedia).set({
-              bytes: head.value.bytes,
+              bytes: object.value.body.length,
               width: size.width,
               height: size.height,
               confirmedAt: yield* DateTime.now
@@ -207,11 +217,11 @@ export class SuggestionMedia extends Context.Service<SuggestionMedia, {
             and(eq(suggestions.userId, storedMedia.userId), eq(suggestions.id, storedMedia.suggestionId))
           )
           .where(and(
-            eq(storedMedia.source, "draft"),
+            inArray(storedMedia.source, ["draft", "screenshot"]),
             or(
               and(isNull(storedMedia.confirmedAt), lt(storedMedia.createdAt, ago(PENDING_TTL))),
               // A draft's image whose suggestion is gone (deleted with every suggestion in phase 03's migration).
-              and(isNotNull(storedMedia.confirmedAt), isNull(suggestions.id)),
+              and(eq(storedMedia.source, "draft"), isNotNull(storedMedia.confirmedAt), isNull(suggestions.id)),
               and(
                 inArray(suggestions.status, ["skipped", "expired", "withdrawn"]),
                 lt(suggestions.updatedAt, ago(KEPT_CLOSED))

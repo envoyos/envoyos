@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { blocked } from "@envoyos/database/Capabilities"
 import { publish } from "@envoyos/events/Outbox"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
 import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
@@ -173,6 +174,7 @@ export const read = Effect.fn("Settings.read")(function*(call: Call, app: string
 export const flag = Effect.fn("Settings.flag")(
   function*(call: Call, app: string, device: string, key: "search.enabled" | "search.semantic") {
     const user = yield* subject(call, app, device, key, true)
+    if (key === "search.enabled" && (yield* blocked(call.tx, "search", [app]))) return false
     const record = yield* cached(call, user)
     return record.value === true
   }
@@ -280,7 +282,7 @@ export const invalidate = Effect.fnUntraced(function*(app: string) {
  * @since 0.0.1
  */
 export const publicSearchEnabled = Effect.fn("Settings.publicSearchEnabled")(function*(call: Call, app: string) {
-  if (!call.apps.includes(app)) return false
+  if (!call.apps.includes(app) || (yield* blocked(call.tx, "search", [app]))) return false
   const definition = definitions.get("search.enabled")
   if (!definition) return false
   const [account] = yield* call.tx.select({ id: owner.id }).from(owner)

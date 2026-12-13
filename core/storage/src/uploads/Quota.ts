@@ -8,7 +8,7 @@ import type { Transaction } from "@envoyos/database/Database"
 import { and, eq, inArray, isNull, sum } from "drizzle-orm"
 import { Config, Effect, Schema } from "effect"
 
-import { objects, quotas, uploads } from "./Schema.ts"
+import { nativeObjects, objects, quotas, uploads } from "./Schema.ts"
 
 const defaultQuota = Config.schema(
   Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
@@ -53,7 +53,17 @@ export const usage = Effect.fnUntraced(function*(tx: Transaction, app: string, o
     eq(uploads.state, "pending")
   ))
 
-  return { stored: Number(stored.bytes), reserved: Number(reserved.bytes) }
+  const native = yield* tx.select({ pending: nativeObjects.pending, bytes: sum(nativeObjects.bytes) }).from(
+    nativeObjects
+  ).where(and(
+    eq(nativeObjects.app, app),
+    eq(nativeObjects.owner, owner)
+  )).groupBy(nativeObjects.pending)
+
+  return {
+    stored: Number(stored.bytes) + Number(native.find((row) => !row.pending)?.bytes ?? 0),
+    reserved: Number(reserved.bytes) + Number(native.find((row) => row.pending)?.bytes ?? 0)
+  }
 })
 
 /**
@@ -76,6 +86,17 @@ export const inventory = Effect.fnUntraced(function*(tx: Transaction, apps: Read
   const maximum = new Map((yield* limits).map((row) => [row.app, row.limit]))
   const committed = new Map((yield* stored).map((row) => [row.app, Number(row.bytes)]))
   const pending = new Map((yield* reserved).map((row) => [row.app, Number(row.bytes)]))
+  const native = yield* tx.select({
+    app: nativeObjects.app,
+    pending: nativeObjects.pending,
+    bytes: sum(nativeObjects.bytes)
+  })
+    .from(nativeObjects).where(and(eq(nativeObjects.owner, owner), inArray(nativeObjects.app, apps)))
+    .groupBy(nativeObjects.app, nativeObjects.pending)
+  for (const row of native) {
+    const totals = row.pending ? pending : committed
+    totals.set(row.app, (totals.get(row.app) ?? 0) + Number(row.bytes))
+  }
   return (app: string) => ({
     limit: maximum.get(app) ?? fallback,
     stored: committed.get(app) ?? 0,

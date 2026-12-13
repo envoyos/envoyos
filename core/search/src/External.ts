@@ -5,7 +5,8 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
-import { gt, sql } from "drizzle-orm"
+import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
+import { and, eq, or, sql } from "drizzle-orm"
 import { Config, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 
@@ -35,7 +36,7 @@ const settings = Effect.gen(function*() {
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.provideService(HttpClient.TracerDisabledWhen, () => true)
     )
-  return { meili, url, execute }
+  return { base, meili, url, execute }
 })
 
 const hit = Schema.Struct({ record: RecordInput.fields.id, revision: Schema.Int, digest: Schema.String })
@@ -85,58 +86,105 @@ export const externalCandidates = Effect.fnUntraced(
   Effect.mapError(failure)
 )
 
+const task = Schema.Struct({ taskUid: Schema.Int })
+const progress = Schema.Struct({ status: Schema.String })
+
+// A 202 response only means the batch was queued. Failed tasks must remain eligible for retry.
+const deliver = Effect.fnUntraced(function*(replay: boolean) {
+  const backend = yield* settings
+  if (!backend) return yield* failure()
+  const { base, url, meili, execute } = backend
+  const db = yield* Database
+  const target = digest([url])
+  const hidden = sql<
+    boolean
+  >`exists(select 1 from ${blockedCapabilities} where ${blockedCapabilities.app} = ${documents.app} and ${blockedCapabilities.capability} = 'search')`
+  if (replay) yield* db.update(documents).set({ deliveredTo: null })
+  let count = 0
+  while (true) {
+    const size = yield* db.transaction((tx) =>
+      Effect.gen(function*() {
+        // Serialize publishers without taking row locks during remote I/O.
+        yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('envoyos.search.delivery',0))`)
+        const rows = yield* tx.select({
+          app: documents.app,
+          kind: documents.kind,
+          id: documents.id,
+          owner: documents.owner,
+          revision: documents.revision,
+          digest: documents.digest,
+          deleted: documents.deleted,
+          hidden,
+          title: documents.title,
+          body: documents.body
+        }).from(documents).where(sql`${documents.deliveredTo} is distinct from ${target}`).orderBy(
+          documents.indexedAt,
+          documents.app,
+          documents.kind,
+          documents.id
+        ).limit(50)
+        if (!rows.length) return 0
+        const batch = rows.map((row) => ({
+          id: digest([row.app, row.kind, row.id]),
+          record: row.id,
+          revision: row.revision,
+          digest: row.digest,
+          scope: row.deleted || row.hidden ? "deleted" : digest([row.owner, row.app, row.kind]),
+          title: row.hidden ? "" : row.title,
+          body: row.hidden ? "" : row.body
+        }))
+        const request = meili
+          ? HttpClientRequest.post(url + "/documents?primaryKey=id").pipe(HttpClientRequest.bodyJsonUnsafe(batch))
+          : HttpClientRequest.post(url + "/documents/import?action=upsert").pipe(
+            HttpClientRequest.bodyText(batch.map((item) => JSON.stringify(item)).join("\n"))
+          )
+        const response = yield* execute(request).pipe(Effect.timeout("15 seconds"))
+        if (meili) {
+          const { taskUid } = yield* HttpClientResponse.schemaBodyJson(task)(response)
+          while (true) {
+            const status = yield* execute(HttpClientRequest.get(base + "/tasks/" + taskUid)).pipe(
+              Effect.flatMap(HttpClientResponse.schemaBodyJson(progress)),
+              Effect.map((item) => item.status)
+            )
+            if (status === "succeeded") break
+            if (status !== "enqueued" && status !== "processing") return yield* failure()
+            yield* Effect.sleep("250 millis")
+          }
+        } else {
+          const result = yield* response.text.pipe(Effect.timeout("5 seconds"))
+          const lines = result.trim().split("\n")
+          const ok = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ success: Schema.Literal(true) })))
+          if (lines.length !== rows.length || !lines.every((line) => ok(line)._tag === "Some")) return yield* failure()
+        }
+        yield* tx.update(documents).set({ deliveredTo: target }).where(or(...rows.map((row) =>
+          and(
+            eq(documents.app, row.app),
+            eq(documents.kind, row.kind),
+            eq(documents.id, row.id),
+            eq(documents.revision, row.revision),
+            eq(documents.deleted, row.deleted),
+            eq(hidden, row.hidden)
+          )
+        )))
+        return rows.length
+      }).pipe(Effect.timeout("25 seconds"))
+    )
+    count += size
+    if (!replay || size < 50) return { submitted: count }
+  }
+}, Effect.mapError(failure))
+
+/** @internal */
+export const pendingBatch = Effect.gen(function*() {
+  if (!(yield* settings)) return
+  return deliver(false)
+})
+
 /**
- * Replay current projections and tombstones in bounded batches into a provisioned index.
+ * Replay the full projection after recreating an external collection.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const syncExternal = Effect.fnUntraced(function*() {
-  const backend = yield* settings
-  if (!backend) return yield* failure()
-  const { url, meili, execute } = backend
-  const db = yield* Database
-  let count = 0
-  let cursor = ""
-  const id = sql<string>`jsonb_build_array(${documents.app},${documents.kind},${documents.id})::text`
-  while (true) {
-    const rows = yield* db.select({
-      app: documents.app,
-      kind: documents.kind,
-      id: documents.id,
-      owner: documents.owner,
-      revision: documents.revision,
-      digest: documents.digest,
-      deleted: documents.deleted,
-      title: documents.title,
-      body: documents.body,
-      cursor: id
-    }).from(documents).where(gt(id, cursor)).orderBy(id).limit(50)
-    if (!rows.length) return { submitted: count }
-    const batch = rows.map((row) => ({
-      id: digest([row.app, row.kind, row.id]),
-      record: row.id,
-      revision: row.revision,
-      digest: row.digest,
-      scope: row.deleted ? "deleted" : digest([row.owner, row.app, row.kind]),
-      title: row.title,
-      body: row.body
-    }))
-    const request = meili
-      ? HttpClientRequest.post(url + "/documents?primaryKey=id").pipe(HttpClientRequest.bodyJsonUnsafe(batch))
-      : HttpClientRequest.post(url + "/documents/import?action=upsert").pipe(
-        HttpClientRequest.bodyText(batch.map((item) => JSON.stringify(item)).join("\n"))
-      )
-    const response = yield* execute(request).pipe(Effect.timeout("15 seconds"))
-    const result = yield* response.text.pipe(Effect.timeout("5 seconds"))
-    if (!meili) {
-      const lines = result.trim().split("\n")
-      const ok = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ success: Schema.Literal(true) })))
-      if (lines.length !== rows.length || !lines.every((line) => ok(line)._tag === "Some")) return yield* failure()
-    }
-    count += rows.length
-    const last = rows[rows.length - 1]
-    cursor = last.cursor
-  }
-}, Effect.mapError(failure))
+export const syncExternal = () => deliver(true)

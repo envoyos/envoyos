@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { processingLimit } from "@envoyos/storage/Contract"
 import { Config, Effect, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
@@ -32,7 +33,7 @@ export const collect = Effect.fnUntraced(function*<E, R>(stream: Stream.Stream<U
 
   yield* Stream.runForEach(stream, (chunk) => {
     bytes += chunk.length
-    if (bytes > 16 * 1024 * 1024) return Effect.fail(new ProcessingError({ reason: "TooLarge" }))
+    if (bytes > processingLimit) return Effect.fail(new ProcessingError({ reason: "TooLarge" }))
 
     chunks.push(chunk)
     return Effect.void

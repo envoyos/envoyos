@@ -92,6 +92,16 @@ const diagnostics = Schema.Struct({
   rebuilds: Schema.Array(progress)
 })
 const bytes = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+const capabilityControl = Schema.Struct({
+  app: Schema.NonEmptyString,
+  capability: Schema.Literals(["storage", "mcp", "search"]),
+  blocked: Schema.Boolean
+})
+const scheduleControl = Schema.Struct({
+  app: Schema.NonEmptyString,
+  name: Schema.NonEmptyString,
+  paused: Schema.Boolean
+})
 const storageQuota = Schema.Struct({ stored: bytes, reserved: bytes, limit: bytes })
 const model = Schema.Literals(["fixture-v1", "fixture-v2"])
 
@@ -108,13 +118,34 @@ export const maintenance = HttpApiGroup.make("workspaceMaintenance").add(
     success: Schema.Array(Schema.Struct({
       app: Schema.String,
       capabilities: Schema.Array(Schema.String),
+      blocked: Schema.Array(Schema.String),
       storage: storageQuota,
+      runs: Schema.Array(Schema.Struct({
+        id: Schema.String,
+        name: Schema.String,
+        kind: Schema.Literals(["schedule", "workflow"]),
+        status: Schema.Literals(["running", "completed", "failed", "interrupted"]),
+        startedAt: Schema.Int,
+        finishedAt: Schema.NullOr(Schema.Int),
+        trace: Schema.NullOr(Schema.String)
+      })),
       schedules: Schema.Array(Schema.Struct({
         name: Schema.String,
         enabled: Schema.Boolean,
+        paused: Schema.Boolean,
         nextRun: Schema.NullOr(Schema.Int)
       }))
     }))
+  }),
+  HttpApiEndpoint.post("capability", "/system/workloads/capability", {
+    error,
+    payload: capabilityControl,
+    success: capabilityControl
+  }),
+  HttpApiEndpoint.post("schedule", "/system/workloads/schedule", {
+    error,
+    payload: scheduleControl,
+    success: scheduleControl
   }),
   HttpApiEndpoint.post("quota", "/system/storage/quota", {
     error,

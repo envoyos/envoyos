@@ -12,7 +12,9 @@ import { signedLink, uploadAttempt } from "./Transfers.ts"
 const error = [
   invalid,
   unauthorized,
-  Schema.Struct({ _tag: Schema.Literals(["Conflict", "Incomplete", "Integrity"]) }).annotate({ httpApiStatus: 409 }),
+  Schema.Struct({ _tag: Schema.Literals(["Conflict", "Incomplete", "Integrity", "Rejected"]) }).annotate({
+    httpApiStatus: 409
+  }),
   Schema.TaggedStruct("QuotaExceeded", {}).annotate({ httpApiStatus: 413 }),
   unavailable
 ]

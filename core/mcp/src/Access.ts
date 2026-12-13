@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { denied, digest } from "@envoyos/identity/Contract"
 import type { Principal } from "@envoyos/integrations/Authority"
@@ -53,7 +54,7 @@ export const recheck = Effect.fnUntraced(function*(client: Current["Service"]) {
     gt(clients.expires, now)
   ))
 
-  if (!active) return yield* denied
+  if (!active || (yield* blocked(db, "mcp", client.scopes.map((scope) => scope.app)))) return yield* denied
 
   if (client.session) {
     const [live] = yield* db.select({ id: sessions.id }).from(sessions).where(
@@ -124,6 +125,8 @@ export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
           if (client.revoked || client.expires <= now || client.scopes.some((s) => !apps.includes(s.app))) {
             return yield* reject(401)
           }
+
+          if (yield* blocked(tx, "mcp", client.scopes.map((scope) => scope.app))) return yield* reject(403)
 
           const reset = now >= client.window + 60000
 

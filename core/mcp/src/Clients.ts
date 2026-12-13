@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import * as Tools from "@envoyos/agents/Tools"
+import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { audit, denied, digest, secret } from "@envoyos/identity/Contract"
 import { context, fresh, type Principal } from "@envoyos/integrations/Authority"
@@ -67,6 +68,8 @@ export const issue = Effect.fn("Mcp.issue")(
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const call = yield* context(tx, principal)
+
+      if (yield* blocked(tx, "mcp", [...selected])) return yield* denied
 
       for (const grant of grants) {
         const { binding } = yield* resolve(tx, principal, grant.app, grant.binding, grant.revision, grant.operation)

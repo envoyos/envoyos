@@ -14,15 +14,16 @@ import {
   UploadPartCommand
 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
-import { Context, Effect, Exit, Layer, Stream } from "effect"
+import { Config, Context, Effect, Exit, Layer, Option, Stream } from "effect"
 import { createHash } from "node:crypto"
 import { Readable } from "node:stream"
 
+import { processingLimit } from "../Contract.ts"
 import { invalid, ProviderError, providerError, removed, send } from "./Errors.ts"
 import { filesystemArchive } from "./FilesystemArchive.ts"
 import { locations, type Resolve } from "./Locations.ts"
 import { attachment, expiry, multipart } from "./Multipart.ts"
-import { productObjects } from "./ProductObjects.ts"
+import { productObjects, UploadScanner } from "./ProductObjects.ts"
 
 /**
  * Exposes the failure type shared by storage adapters.
@@ -37,6 +38,12 @@ type Range = { readonly start: number; readonly end: number }
 
 const make = Effect.gen(function*() {
   const { clients: entries, filesystem } = yield* locations
+  const scan = Option.isSome(yield* Config.option(Config.NonEmptyString("ENVOYOS_SCAN_PROVIDER")))
+    ? Option.getOrElse(
+      yield* Effect.serviceOption(UploadScanner),
+      () => () => Effect.fail(new ProviderError({ reason: "Unavailable" }))
+    )
+    : undefined
   const archive = filesystem ? yield* filesystemArchive : undefined
   const primary = entries.find((entry) => entry.id !== "recovery")?.id ?? "primary"
 
@@ -115,17 +122,31 @@ const make = Effect.gen(function*() {
     return stream(id, key, range)
   })
 
-  const verify = Effect.fn("Storage.verify")(function*(id: string, key: string) {
-    const hash = createHash("sha256")
-    let size = 0
+  const verify = Effect.fn("Storage.verify")(
+    function*(id: string, key: string, upload?: { bytes: number; sha256: string }) {
+      const chunks: Array<Uint8Array> = []
+      const hash = createHash("sha256")
+      let size = 0
 
-    yield* Stream.runForEach(stream(id, key), (bytes) => Effect.sync(() => {
-      size += bytes.byteLength
-      hash.update(bytes)
-    }))
+      yield* Stream.runForEach(stream(id, key), (bytes) => Effect.sync(() => {
+        size += bytes.byteLength
+        hash.update(bytes)
+        if (upload && scan && size <= processingLimit) chunks.push(bytes)
+      }))
 
-    return { size, sha256: hash.digest("hex") }
-  })
+      const digest = { size, sha256: hash.digest("hex") }
+      if (!upload || !scan || upload.bytes !== size || upload.sha256 !== digest.sha256) return digest
+
+      if (!size || size > processingLimit) return { ...digest, cleared: false }
+      const body = Buffer.concat(chunks)
+      const cleared = yield* scan(body).pipe(
+        Effect.as(true),
+        Effect.catch((error) => error.reason === "Denied" ? Effect.succeed(false) : Effect.fail(error))
+      )
+
+      return { ...digest, cleared, body }
+    }
+  )
 
   const copy = Effect.fn("Storage.copy")(
     function*(from: string, key: string, to: string, target: string, size: number, contentType?: string) {
@@ -244,7 +265,7 @@ const make = Effect.gen(function*() {
   })
 
   return {
-    product: (app: string) => productObjects(resolve, primary, app),
+    product: (app: string) => productObjects(resolve, primary, app, scan),
     primary,
     isolatedBucket: (id: string) => {
       if (archive && id === "recovery") return true

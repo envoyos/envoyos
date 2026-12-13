@@ -7,7 +7,7 @@
 import type { Transaction } from "@envoyos/database/Database"
 import type { Unauthorized } from "@envoyos/identity/Contract"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { events } from "./maintenance/Schema.ts"
@@ -43,3 +43,23 @@ export const event = Effect.fnUntraced(
     yield* tx.insert(events).values({ id: randomUUID(), app, owner, kind, target, createdAt: now })
   }
 )
+
+/**
+ * An invalid upload, quota violation, conflicting state or content verification failure.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class UploadError extends Schema.TaggedError<UploadError>()("UploadError", {
+  reason: Schema.Literals(["Invalid", "QuotaExceeded", "Conflict", "Incomplete", "Integrity", "Rejected"])
+}) {}
+
+/**
+ * Per-file limit for buffered scanners and converters, in bytes.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const processingLimit = 16 * 1024 * 1024

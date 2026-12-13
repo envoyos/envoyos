@@ -12,10 +12,23 @@ import {
   PutObjectCommand
 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
-import { Effect } from "effect"
+import { Context, Effect } from "effect"
 
-import { invalid, send } from "./Errors.ts"
+import { invalid, type ProviderError, send } from "./Errors.ts"
 import type { Resolve } from "./Locations.ts"
+
+/**
+ * Require clean bytes before publishing a transfer or native object.
+ *
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
+export class UploadScanner
+  extends Context.Service<UploadScanner, (bytes: Uint8Array) => Effect.Effect<void, ProviderError>>()(
+    "@envoyos/storage/provider/UploadScanner"
+  )
+{}
 
 /**
  * Bind object operations to a product prefix outside managed file transfers.
@@ -24,7 +37,7 @@ import type { Resolve } from "./Locations.ts"
  * @category operations
  * @since 0.0.1
  */
-export const productObjects = (resolve: Resolve, location: string, app: string) => {
+export const productObjects = (resolve: Resolve, location: string, app: string, scan?: UploadScanner["Service"]) => {
   const address = Effect.fnUntraced(function*(key: string) {
     if (
       !/^[a-z][a-z0-9-]*$/.test(app) || !/^[\w./-]*$/.test(key) || key.startsWith("/") || key.includes("//") ||
@@ -40,6 +53,8 @@ export const productObjects = (resolve: Resolve, location: string, app: string) 
   return {
     put: Effect.fn("Product.put")(function*(key: string, body: Uint8Array, contentType: string) {
       const { s3, input } = yield* address(key)
+      if (scan) yield* scan(body)
+
       const command = new PutObjectCommand({ ...input, Body: body, ContentType: contentType })
       yield* send((abortSignal) => s3.send(command, { abortSignal }))
     }),
@@ -93,11 +108,14 @@ export const productObjects = (resolve: Resolve, location: string, app: string) 
       const { signer, input } = yield* address(key)
       return yield* send(() => getSignedUrl(signer, new GetObjectCommand(input), { expiresIn: seconds }))
     }),
-    upload: Effect.fn("Product.upload")(function*(key: string, contentType: string, seconds: number) {
+    upload: Effect.fn("Product.upload")(function*(key: string, contentType: string, seconds: number, bytes: number) {
       const { signer, input } = yield* address(key)
-      const command = new PutObjectCommand({ ...input, ContentType: contentType })
+      const command = new PutObjectCommand({ ...input, ContentType: contentType, ContentLength: bytes })
       return yield* send(() =>
-        getSignedUrl(signer, command, { expiresIn: seconds, signableHeaders: new Set(["content-type"]) })
+        getSignedUrl(signer, command, {
+          expiresIn: seconds,
+          signableHeaders: new Set(["content-type", "content-length"])
+        })
       )
     })
   }

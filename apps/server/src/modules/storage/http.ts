@@ -18,6 +18,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { IncomingMessage } from "node:http"
 
+import { prepareUpload } from "../processing/Uploads.ts"
 import { authorize } from "./Access.ts"
 
 const failure = (error: unknown) => {
@@ -63,7 +64,7 @@ export const transfers = (apps: ReadonlyArray<string>, app?: string) => {
     complete: ({ params, request }) => upload((a) => {
       // The socket stays quiet while the provider copy is hashed.
       if (request.source instanceof IncomingMessage) request.source.setTimeout(3600000)
-      return Uploads.complete(a, params.id)
+      return Uploads.complete(a, params.id, prepareUpload)
     }),
     content: ({ params, request }) => {
       const mode = new URL(request.url, "https://localhost").searchParams.get("download") === "1"

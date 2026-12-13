@@ -763,6 +763,30 @@ CREATE TABLE "core"."idempotency" (
 	CONSTRAINT "idempotency_pkey" PRIMARY KEY("principal","application","operation","key_digest")
 );
 --> statement-breakpoint
+CREATE TABLE "core"."workload_attempts" (
+	"id" uuid PRIMARY KEY,
+	"app" text NOT NULL,
+	"name" text NOT NULL,
+	"kind" text NOT NULL,
+	"status" text NOT NULL,
+	"started_at" bigint NOT NULL,
+	"heartbeat" bigint NOT NULL,
+	"finished_at" bigint,
+	"trace" text
+);
+--> statement-breakpoint
+CREATE TABLE "core"."blocked_capabilities" (
+	"app" text,
+	"capability" text,
+	CONSTRAINT "blocked_capabilities_pkey" PRIMARY KEY("app","capability")
+);
+--> statement-breakpoint
+CREATE TABLE "core"."paused_schedules" (
+	"app" text,
+	"name" text,
+	CONSTRAINT "paused_schedules_pkey" PRIMARY KEY("app","name")
+);
+--> statement-breakpoint
 CREATE TABLE "core"."demo_items" (
 	"id" uuid PRIMARY KEY,
 	"grant" uuid NOT NULL,
@@ -943,6 +967,7 @@ CREATE TABLE "search"."documents" (
 	"body" text NOT NULL,
 	"digest" text NOT NULL,
 	"deleted" boolean NOT NULL,
+	"delivered_to" text,
 	"indexed_at" bigint NOT NULL,
 	CONSTRAINT "documents_pkey" PRIMARY KEY("app","kind","id")
 );
@@ -1722,6 +1747,15 @@ CREATE TABLE "storage"."blobs" (
 	"deleted_at" bigint
 );
 --> statement-breakpoint
+CREATE TABLE "storage"."native_objects" (
+	"app" text,
+	"owner" text,
+	"key" text,
+	"bytes" bigint NOT NULL,
+	"pending" boolean NOT NULL,
+	CONSTRAINT "native_objects_pkey" PRIMARY KEY("app","owner","key")
+);
+--> statement-breakpoint
 CREATE TABLE "storage"."objects" (
 	"id" uuid PRIMARY KEY,
 	"app" text NOT NULL,
@@ -1847,6 +1881,8 @@ CREATE INDEX "suggestions_user_experiment_idx" ON "tide"."suggestions" ("user_id
 CREATE INDEX "telegram_actions_expires_idx" ON "tide"."telegram_actions" ("expires_at");--> statement-breakpoint
 CREATE INDEX "trends_user_account_at_idx" ON "tide"."trends" ("user_id","account_id","at");--> statement-breakpoint
 CREATE INDEX "reply_windows_user_pinged_idx" ON "tide"."reply_windows" ("user_id","pinged_at");--> statement-breakpoint
+CREATE INDEX "workload_recent" ON "core"."workload_attempts" ("app","started_at");--> statement-breakpoint
+CREATE INDEX "workload_expiry" ON "core"."workload_attempts" ("finished_at");--> statement-breakpoint
 CREATE INDEX "demo_grant" ON "core"."demo_items" ("grant");--> statement-breakpoint
 CREATE INDEX "devices_pair_until" ON "core"."devices" ("pair_until");--> statement-breakpoint
 CREATE INDEX "invitations_recipient" ON "core"."invitations" ("guest_id","app");--> statement-breakpoint
@@ -2371,3 +2407,9 @@ END;
 $$;
 --> statement-breakpoint
 CREATE TRIGGER integration_subscriptions AFTER INSERT ON events.outbox FOR EACH ROW EXECUTE FUNCTION events.integration_subscribers();
+
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON core.paused_schedules, core.workload_attempts, storage.native_objects TO envoyos_runtime;
+
+--> statement-breakpoint
+GRANT SELECT, INSERT, DELETE ON core.blocked_capabilities TO envoyos_runtime;

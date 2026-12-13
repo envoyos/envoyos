@@ -46,6 +46,7 @@ export const documents = searchSchema.table("documents", {
   body: text().notNull(),
   digest: text().notNull(),
   deleted: boolean().notNull(),
+  deliveredTo: text("delivered_to"),
   indexedAt: bigint("indexed_at", { mode: "number" }).notNull()
 }, (r) => [
   primaryKey({ columns: [r.app, r.kind, r.id] }),

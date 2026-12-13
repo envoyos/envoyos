@@ -1,5 +1,8 @@
+import { Database } from "@envoyos/database/Database"
 import { type ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { charge, NativeQuotaExceeded } from "@envoyos/storage/uploads/Native"
 import { Context, Effect, Layer, Option, Schema } from "effect"
+import { fromString, toUUID } from "typeid-js"
 
 /**
  * A request to the store failed: unreachable, refused, or an answer other than the one expected.
@@ -76,16 +79,19 @@ export class ObjectStorage extends Context.Service<ObjectStorage, {
   readonly deletePrefix: (prefix: string) => Effect.Effect<number, StorageError>
   /** A URL anyone holding it may download the object from, for `seconds`. */
   readonly signedDownloadUrl: (key: string, seconds: number) => Effect.Effect<string, StorageError>
-  /**
-   * A URL anyone holding it may upload an object of `contentType` to `key` with, for `seconds`. The URL is signed with
-   * the `content-type`, which R2 holds the upload to (SeaweedFS doesn't); whoever confirms the upload checks it again
-   * with `head`.
-   */
-  readonly signedUploadUrl: (key: string, contentType: string, seconds: number) => Effect.Effect<string, StorageError>
+  /** Reserve the declared length and sign only a temporary key, never the published object. */
+  readonly signedUploadUrl: (
+    key: string,
+    contentType: string,
+    seconds: number,
+    bytes: number
+  ) => Effect.Effect<string, StorageError>
+  readonly confirmUpload: (key: string, object: StoredObject) => Effect.Effect<void, StorageError>
 }>()("@envoyos/tide-server/ObjectStorage") {
   static readonly layer = Layer.effect(
     ObjectStorage,
     Effect.gen(function*() {
+      const db = yield* Database
       const store = (yield* StorageProvider).product("tide")
       const failure = (operation: string) => (cause: ProviderError) => new StorageError({ operation, cause })
       const optional = <A>(operation: string, read: Effect.Effect<A, ProviderError>) =>
@@ -96,20 +102,55 @@ export class ObjectStorage extends Context.Service<ObjectStorage, {
           )
         )
 
+      const account = <A>(
+        key: string,
+        next: { bytes: number; pending: boolean } | null,
+        operation: string,
+        effect: Effect.Effect<A, ProviderError>
+      ) => {
+        const owner = toUUID(fromString(key.split("/")[1], "user"))
+        return charge(db, { app: "tide", owner, key: key.replace(/\.pending$/, "") }, next, effect).pipe(
+          Effect.mapError((cause) =>
+            new StorageError({ operation: cause instanceof NativeQuotaExceeded ? "quota" : operation, cause })
+          )
+        )
+      }
+      const remove = (key: string) =>
+        account(
+          key,
+          null,
+          "delete",
+          key.includes("/screenshots/") || key.includes("/suggestions/")
+            ? store.remove(key + ".pending").pipe(Effect.andThen(store.remove(key)))
+            : store.remove(key)
+        )
       return ObjectStorage.of({
-        put: (key, object) => store.put(key, object.body, object.contentType).pipe(Effect.mapError(failure("put"))),
+        put: (key, object) =>
+          account(
+            key,
+            { bytes: object.body.byteLength, pending: key.endsWith(".pending") },
+            "put",
+            store.put(key, object.body, object.contentType)
+          ),
+        confirmUpload: (key, object) =>
+          account(
+            key,
+            { bytes: object.body.byteLength, pending: false },
+            "confirm",
+            store.put(key, object.body, object.contentType).pipe(Effect.andThen(store.remove(key + ".pending")))
+          ),
         get: (key) => optional("get", store.get(key)),
         head: (key) => optional("head", store.head(key)),
-        delete: (key) => store.remove(key).pipe(Effect.mapError(failure("delete"))),
+        delete: remove,
         list: (prefix, options) => store.list(prefix, options?.pageSize).pipe(Effect.mapError(failure("list"))),
         deletePrefix: Effect.fnUntraced(function*(prefix: string) {
-          const objects = yield* store.list(prefix)
-          yield* Effect.forEach(objects, ({ key }) => store.remove(key), { concurrency: 4, discard: true })
+          const objects = yield* store.list(prefix).pipe(Effect.mapError(failure("deletePrefix")))
+          yield* Effect.forEach(objects, ({ key }) => remove(key), { concurrency: 4, discard: true })
           return objects.length
-        }, Effect.mapError(failure("deletePrefix"))),
+        }),
         signedDownloadUrl: (key, seconds) => store.download(key, seconds).pipe(Effect.mapError(failure("download"))),
-        signedUploadUrl: (key, type, seconds) =>
-          store.upload(key, type, seconds).pipe(Effect.mapError(failure("upload")))
+        signedUploadUrl: (key, type, seconds, bytes) =>
+          account(key, { bytes, pending: true }, "upload", store.upload(key + ".pending", type, seconds, bytes))
       })
     })
   )

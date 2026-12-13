@@ -13,7 +13,7 @@ import * as Schema from "effect/Schema"
 import { typeid } from "typeid-js"
 import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
-import { ObjectStorage } from "../../platform/storage/ObjectStorage.ts"
+import { ObjectStorage, StorageError } from "../../platform/storage/ObjectStorage.ts"
 import { type JobOutcome, ModelJobs } from "../ai/ModelJobs.ts"
 import { imageSize } from "../media/ImageSize.ts"
 import { StoredMedia } from "../media/StoredMedia.ts"
@@ -105,41 +105,51 @@ export class Screenshots extends Context.Service<Screenshots, {
         const mediaId = typeid("media").toString() as `media_${string}`
         const key = `users/${userId}/screenshots/${mediaId}.${EXTENSION[file.contentType]}`
         const now = yield* DateTime.now
-        yield* db.insert(storedMedia).values({
-          userId: owner(userId),
-          id: mediaId,
-          source: "screenshot",
-          xPostId: null,
-          n: null,
-          suggestionId: null,
-          key,
-          contentType: file.contentType,
-          bytes: file.bytes,
-          width: null,
-          height: null,
-          sourceUrl: null,
-          createdAt: now,
-          confirmedAt: null
-        }).pipe(Effect.orDie)
-        const url = yield* storage.signedUploadUrl(key, file.contentType, Duration.toSeconds(UPLOAD_TTL)).pipe(
-          Effect.orDie
-        )
+        const url = yield* db.transaction((tx) => Effect.gen(function*() {
+          yield* tx.insert(storedMedia).values({
+            userId: owner(userId),
+            id: mediaId,
+            source: "screenshot",
+            xPostId: null,
+            n: null,
+            suggestionId: null,
+            key,
+            contentType: file.contentType,
+            bytes: file.bytes,
+            width: null,
+            height: null,
+            sourceUrl: null,
+            createdAt: now,
+            confirmedAt: null
+          }).pipe(Effect.orDie)
+          return yield* storage.signedUploadUrl(key, file.contentType, Duration.toSeconds(UPLOAD_TTL), file.bytes)
+        })).pipe(Effect.catch((cause) =>
+          cause instanceof StorageError && cause.operation === "quota"
+            ? Effect.fail(new Conflict({ reason: "storageFull" }))
+            : Effect.die(cause)
+        ))
         return new MediaUpload({ mediaId: mediaId as MediaId, url, expiresAt: DateTime.addDuration(now, UPLOAD_TTL) })
       })
 
       const confirm = Effect.fn("Screenshots.confirm")(function*(userId: UserId, mediaId: MediaId) {
         const row = yield* rowOf(userId, mediaId)
         if (row.confirmedAt !== null) return
-        const object = yield* storage.get(row.key).pipe(Effect.orDie)
+        const object = yield* storage.get(row.key + ".pending").pipe(Effect.orDie)
         if (Option.isNone(object)) return yield* new InvalidRequest({ field: "media", problem: "missing" })
         const size = imageSize(object.value.body.subarray(0, 64 * 1024))
-        if (size === undefined || size.contentType !== row.contentType || object.value.body.length > MAX_BYTES) {
+        if (
+          size === undefined || size.contentType !== row.contentType || object.value.body.length !== row.bytes ||
+          object.value.body.length > MAX_BYTES
+        ) {
           yield* storage.delete(row.key).pipe(Effect.orDie)
           yield* db.delete(storedMedia).where(
             and(eq(storedMedia.userId, owner(userId)), eq(storedMedia.id, mediaId as `media_${string}`))
           ).pipe(Effect.orDie)
           return yield* new InvalidRequest({ field: "media", problem: "invalid" })
         }
+        yield* storage.confirmUpload(row.key, { body: object.value.body, contentType: row.contentType }).pipe(
+          Effect.orDie
+        )
         yield* db.update(storedMedia).set({
           bytes: object.value.body.length,
           width: size.width,
@@ -183,7 +193,11 @@ export class Screenshots extends Context.Service<Screenshots, {
         const contentType = size.contentType as ScreenshotType
         const mediaId = typeid("media").toString() as `media_${string}`
         const key = `users/${userId}/screenshots/${mediaId}.${EXTENSION[contentType]}`
-        yield* storage.put(key, { body, contentType }).pipe(Effect.orDie)
+        yield* storage.put(key, { body, contentType }).pipe(
+          Effect.catch((cause) =>
+            cause.operation === "quota" ? Effect.fail(new Conflict({ reason: "storageFull" })) : Effect.die(cause)
+          )
+        )
         const now = yield* DateTime.now
         yield* db.insert(storedMedia).values({
           userId: owner(userId),

@@ -1,5 +1,7 @@
 import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import { Database } from "@envoyos/database/Database"
+import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
@@ -8,6 +10,7 @@ import * as Sync from "@envoyos/integrations/Sync"
 import * as Clients from "@envoyos/mcp/Clients"
 import { server } from "@envoyos/mcp/Server"
 import { TOOL_NAMES, WRITE_TOOLS } from "@envoyos/tide-domain/tools/Toolkit"
+import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, Layer, Redacted, Schema } from "effect"
 import { McpClient, McpProtocol, McpSchema } from "effect/ai"
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
@@ -118,6 +121,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         assert.strictEqual(crossAccount.isError, true)
         assert.strictEqual((yield* Clients.history(owner.owner)).filter((row) => row.state === "denied").length, 2)
         assert.deepEqual(reports, ["11", "11"])
+
+        const db = yield* Database
+        yield* db.insert(blockedCapabilities).values({ app: "alpha", capability: "mcp" })
+        assert.isTrue(yield* Effect.isFailure(client.readResource({ uri })))
+        yield* db.delete(blockedCapabilities).where(eq(blockedCapabilities.app, "alpha"))
 
         yield* Clients.revoke(owner, issued.client.id, "client")
 

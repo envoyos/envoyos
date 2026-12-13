@@ -4,14 +4,14 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
-import { type Access, event } from "../Contract.ts"
+import { type Access, event, UploadError } from "../Contract.ts"
 import { StorageProvider } from "../provider/StorageProvider.ts"
-import { UploadError } from "./Reservation.ts"
 import { type Upload, uploads } from "./Schema.ts"
 
 const identifier = Schema.is(Schema.String.check(Schema.isUUID()))
@@ -23,7 +23,7 @@ const identifier = Schema.is(Schema.String.check(Schema.isUUID()))
  * @category validation
  * @since 0.0.1
  */
-export const authorize = Effect.fnUntraced(function*(access: Access, id: string) {
+export const authorize = Effect.fnUntraced(function*(access: Access, id: string, write = false) {
   if (!identifier(id)) return yield* denied
   const db = yield* Database
 
@@ -34,6 +34,7 @@ export const authorize = Effect.fnUntraced(function*(access: Access, id: string)
       row.principal !== access.principal || row.dropId !== (access.dropId ?? null)
     ) return yield* denied
 
+    if (write && (yield* blocked(tx, "storage", [row.app]))) return yield* denied
     yield* access.check(tx, "use", row.bytes)
     return row
   }))

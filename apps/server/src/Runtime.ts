@@ -8,6 +8,7 @@ import { PgClient } from "@effect/sql-pg/PgClient"
 import { purge } from "@envoyos/agents/library/Memory"
 import { agents } from "@envoyos/agents/Runner"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
+import { expireAttempts } from "@envoyos/database/Workloads"
 import { observeApplications } from "@envoyos/events/Applications"
 import { sweep } from "@envoyos/integrations/Executions"
 import { probe } from "@envoyos/integrations/Health"
@@ -16,6 +17,7 @@ import * as Outgoing from "@envoyos/integrations/webhooks/Outgoing"
 import * as Notifications from "@envoyos/notifications/Dispatcher"
 import { collect as collectRecovery } from "@envoyos/recovery/Health"
 import { admit } from "@envoyos/recovery/restore/Isolation"
+import { pendingBatch } from "@envoyos/search/External"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
 import { engine, type Operations } from "@envoyos/workflows/Engine"
@@ -93,6 +95,9 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
         yield* poll("Telemetry.collect", collect(apps), 30)
       }
 
+      yield* poll("Workloads.expire", expireAttempts, 60)
+      const delivery = yield* pendingBatch
+      if (delivery) yield* poll("Search.publish", delivery)
       yield* poll("Memory.expire", purge, 60)
       yield* poll("Integrations.sync", Sync.tick(apps))
       yield* poll("Integrations.recover", sweep, 60)

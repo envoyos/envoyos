@@ -3,17 +3,39 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { definitions, runs as agentRuns } from "@envoyos/agents/Schema"
+import * as Budgets from "@envoyos/ai/Budgets"
+import * as Connections from "@envoyos/ai/Connections"
+import * as Models from "@envoyos/ai/Models"
+import * as Reports from "@envoyos/ai/Reports"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
 import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
-import { bindings } from "@envoyos/integrations/Schema"
+import { deployment } from "@envoyos/integrations/Authority"
+import { bindings, connections } from "@envoyos/integrations/Schema"
+import { clients } from "@envoyos/mcp/Schema"
 import type { Application } from "@envoyos/protocol/Application"
+import * as Telemetry from "@envoyos/protocol/Telemetry"
 import { points } from "@envoyos/recovery/Schema"
 import { shares } from "@envoyos/sharing/Schema"
+import { usage } from "@envoyos/storage/uploads/Quota"
 import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
+import { interval } from "@envoyos/telemetry/operations/Query"
+import * as Summaries from "@envoyos/telemetry/operations/Summaries"
+import { provider } from "@envoyos/telemetry/Provider"
 import { machines } from "@envoyos/workflows/machines/Schema"
+import { schedules } from "@envoyos/workflows/scheduling/Schema"
 import { runs } from "@envoyos/workflows/Schema"
-import { and, desc, eq, gt } from "drizzle-orm"
-import { Effect } from "effect"
+import { and, count, desc, eq, gt, inArray, max } from "drizzle-orm"
+import { Effect, Schema } from "effect"
+
+const selection = Schema.is(Schema.Struct({
+  app: Schema.optionalKey(Telemetry.application),
+  since: Schema.optionalKey(Telemetry.window),
+  level: Schema.optionalKey(Telemetry.level),
+  mode: Schema.optionalKey(Telemetry.search),
+  id: Schema.optionalKey(Telemetry.traceId),
+  panel: Schema.optionalKey(Telemetry.panel)
+}))
 
 /**
  * Project only safe columns. The only write a paired terminal can request is self-revocation.
@@ -22,7 +44,13 @@ import { Effect } from "effect"
  * @since 0.0.1
  */
 export const terminal = Effect.fnUntraced(
-  function*(call: Call, authorization: string | undefined, operation: unknown, apps: ReadonlyArray<Application>) {
+  function*(
+    call: Call,
+    authorization: string | undefined,
+    operation: unknown,
+    apps: ReadonlyArray<Application>,
+    options: unknown = {}
+  ) {
     const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(authorization ?? "")?.[1]
     if (!token) return yield* denied
 
@@ -37,9 +65,15 @@ export const terminal = Effect.fnUntraced(
 
     if (!device?.owner || !device.actions.includes("inspect")) return yield* denied
 
+    if (!selection(options)) return yield* denied
+    if (options.app && !call.apps.includes(options.app)) return yield* denied
+
     const owner = device.owner
+    const principal = { owner, apps: call.apps, trace: call.traceId, fresh: false }
 
     switch (operation) {
+      case "whoami":
+        return { owner, device: device.id, label: device.label, expires: device.expires, actions: device.actions }
       case "logout":
         yield* tx.update(devices).set({ revoked: true, tokenDigest: null }).where(eq(devices.id, device.id))
         yield* audit(call, "terminal.logout", device.id)
@@ -54,7 +88,42 @@ export const terminal = Effect.fnUntraced(
           job: runs.job,
           status: runs.status,
           updated: runs.updated
-        }).from(runs).orderBy(desc(runs.updated)).limit(100)
+        }).from(runs).where(options.app ? eq(runs.app, options.app) : undefined).orderBy(desc(runs.updated)).limit(100)
+      case "storage":
+        return yield* Effect.forEach(
+          options.app ? [options.app] : call.apps,
+          Effect.fnUntraced(function*(app) {
+            return { app, ...yield* usage(tx, app, owner) }
+          })
+        )
+      case "workflows":
+        return yield* tx.select({
+          app: runs.app,
+          job: runs.job,
+          version: runs.version,
+          executions: count(),
+          updated: max(runs.updated)
+        }).from(runs).groupBy(runs.app, runs.job, runs.version).orderBy(desc(max(runs.updated))).limit(100)
+      case "schedules":
+        return yield* tx.select({
+          id: schedules.id,
+          app: schedules.app,
+          job: schedules.job,
+          nextAt: schedules.nextAt,
+          paused: schedules.paused
+        }).from(schedules).where(and(
+          inArray(schedules.owner, [owner, "system"]),
+          eq(schedules.deleted, false)
+        )).orderBy(schedules.nextAt).limit(100)
+      case "connections":
+        return yield* tx.select({
+          id: connections.id,
+          provider: connections.provider,
+          label: connections.label,
+          state: connections.state,
+          health: connections.health,
+          checked: connections.checked
+        }).from(connections).where(eq(connections.owner, owner)).orderBy(connections.label).limit(100)
       case "machines":
         return yield* tx.select().from(machines).limit(100)
       case "backup":
@@ -65,7 +134,64 @@ export const terminal = Effect.fnUntraced(
           verified: points.verified
         }).from(points).orderBy(desc(points.started)).limit(10)
       case "logs":
-        return (yield* Diagnostics.read({ kind: "logs", app: undefined, level: undefined })).rows
+        return (yield* Diagnostics.read({ kind: "logs", app: options.app, level: options.level }, options.since)).rows
+      case "traces":
+        return yield* Diagnostics.read({ kind: "search", app: options.app, mode: options.mode ?? "all" }, options.since)
+      case "trace":
+        if (!options.id) return yield* denied
+        return yield* Diagnostics.read({ kind: "trace", id: options.id }, options.since)
+      case "metrics":
+        return yield* Summaries.read(call.apps, options.panel ?? "overview", options.since)
+      case "telemetry":
+        return { provider: yield* provider }
+      case "providers":
+        return yield* Connections.list(principal)
+      case "models":
+        return (yield* Models.list(principal)).map(({ name, model, provider, revision, enabled, roles, modes }) => ({
+          name,
+          model,
+          provider,
+          revision,
+          enabled,
+          roles,
+          modes
+        }))
+      case "budgets":
+        return (yield* Budgets.list(principal)).map(({ id, config }) => ({ id, ...config }))
+      case "usage": {
+        const { from, to } = yield* interval(options.since ?? "24h")
+
+        return yield* Reports.costs(principal, from, to, options.app)
+      }
+      case "agents":
+        return yield* tx.select({
+          id: definitions.id,
+          revision: definitions.revision,
+          app: definitions.app,
+          created: definitions.created
+        }).from(definitions).where(and(
+          eq(definitions.owner, owner),
+          eq(definitions.environment, yield* deployment),
+          eq(definitions.active, true)
+        )).orderBy(desc(definitions.created)).limit(100)
+      case "agent-runs":
+        return yield* tx.select({
+          id: agentRuns.id,
+          app: agentRuns.app,
+          agent: agentRuns.agent,
+          status: agentRuns.status,
+          updated: agentRuns.updated
+        }).from(agentRuns).where(and(
+          eq(agentRuns.owner, owner),
+          eq(agentRuns.environment, yield* deployment)
+        )).orderBy(desc(agentRuns.updated)).limit(100)
+      case "mcp":
+        return yield* tx.select({
+          id: clients.id,
+          name: clients.name,
+          expires: clients.expires,
+          revoked: clients.revoked
+        }).from(clients).where(eq(clients.owner, owner)).orderBy(desc(clients.created)).limit(100)
       case "clients":
         return yield* tx.select({
           id: devices.id,

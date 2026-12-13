@@ -4,9 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { NodeHttpClient, NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Status } from "@envoyos/api/Machines"
-import { ConfigProvider, Console, Effect, Schedule } from "effect"
+import { Console, Effect, Schedule } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { start } from "./Execution.ts"
@@ -20,7 +19,8 @@ const run = Effect.gen(function*() {
   }))
 })
 
-Command.make("worker").pipe(
+/** @internal */
+export const worker = Command.make("worker").pipe(
   Command.withSubcommands([
     Command.make(
       "pair",
@@ -32,8 +32,5 @@ Command.make("worker").pipe(
       yield* Console.log(JSON.stringify(yield* send("status", {}, Status)))
     })),
     Command.make("start", {}, () => run)
-  ]),
-  Command.run({ version: "0.0.1" }),
-  Effect.provide([NodeServices.layer, NodeHttpClient.layerNodeHttp, ConfigProvider.layer(ConfigProvider.fromEnv())]),
-  NodeRuntime.runMain
+  ])
 )

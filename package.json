@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "personal-os": "node apps/cli/src/Main.ts",
+    "personal-os": "node --conditions=workspace-source apps/cli/src/Main.ts",
     "build": "tsc -b && node scripts/distribution/Bundle.ts && node scripts/web/Build.ts && pnpm --filter @envoyos/tide-extension build",
     "typecheck": "effect-tsgo tsrs -b tsconfig.json && pnpm --filter \"@envoyos/tide-*\" --parallel run typecheck",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm circular && pnpm test",
@@ -39,7 +39,7 @@
     "db:status": "node --conditions=workspace-source scripts/bin.ts database status",
     "db:check": "node --conditions=workspace-source scripts/bin.ts database check",
     "db:rehearse": "node --conditions=workspace-source scripts/bin.ts rehearse-upgrade",
-    "worker": "node --conditions=workspace-source apps/worker/src/Main.ts",
+    "worker": "node --conditions=workspace-source apps/cli/src/Main.ts worker",
     "events": "node --conditions=workspace-source apps/server/src/Operator.ts events",
     "backup": "node --conditions=workspace-source apps/server/src/RecoveryOperator.ts backup",
     "recovery": "node --conditions=workspace-source apps/server/src/RecoveryOperator.ts recovery",

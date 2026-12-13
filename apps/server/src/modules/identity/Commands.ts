@@ -97,7 +97,7 @@ export const commands = (config: ServerConfig) =>
               if (!machine || request.headers.cookie) return reject
 
               return HttpServerResponse.jsonUnsafe(
-                yield* terminal(base, request.headers.authorization, payload.command, config.apps)
+                yield* terminal(base, request.headers.authorization, payload.command, config.apps, payload.options)
               )
             }
 

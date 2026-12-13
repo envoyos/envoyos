@@ -56,10 +56,6 @@ const publish = Effect.fnUntraced(function*(message: string) {
     apps: installedApps(host, host.active.apps)
   })
   yield* write("control/status.json", status, 0o644)
-  const link = ".osctl-next"
-  yield* fs.remove(link, { force: true })
-  yield* fs.symlink("releases/" + host.active.installer.sha256 + "/scripts/dist/osctl.mjs", link)
-  yield* fs.rename(link, "osctl")
 })
 
 const check = Effect.fnUntraced(function*(host: Host) {
@@ -132,9 +128,14 @@ const deploy = Effect.fnUntraced(function*(host: Host, expected?: string) {
 })
 
 /** @internal */
-export type Action = Request | { action: "config"; mode: "validate" | "plan" | "apply" } | {
-  action: "plan" | "deploy" | "doctor" | "backup" | "rollback" | "list" | "stop" | "start" | "bootstrap"
-} | { action: "restore"; id: string }
+export type Action =
+  Request |
+  { action: "config"; mode: "validate" | "plan" | "apply" } |
+  {
+    action: "plan" | "deploy" | "doctor" | "backup" | "rollback" | "restart" | "stop" | "start" | "bootstrap"
+  } |
+  { action: "restore"; id: string } |
+  { action: "list"; json: boolean }
 
 /** @internal */
 export const operate = Effect.fnUntraced(function*(host: Host, request: Action) {
@@ -163,8 +164,10 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
     case "disable":
       yield* configure(host, "apply", { app: request.app, enable: request.action === "enable" })
       return yield* publish(request.app + (request.action === "enable" ? " enabled." : " disabled."))
-    case "list":
-      return yield* Console.table(installedApps(host, host.active.apps))
+    case "list": {
+      const apps = installedApps(host, host.active.apps)
+      return yield* (request.json ? Console.log(JSON.stringify(apps)) : Console.table(apps))
+    }
   }
   const db = yield* runtime(host, current)
   switch (request.action) {
@@ -196,6 +199,10 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       return
     case "stop":
       return yield* db.compose("stop")
+    case "restart":
+      yield* db.compose("stop")
+      yield* db.start
+      return yield* publish("Restarted.")
     case "start":
       yield* db.start
       return yield* publish("Started.")

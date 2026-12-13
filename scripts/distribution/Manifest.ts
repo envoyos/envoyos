@@ -6,8 +6,14 @@
 import { Schema } from "effect"
 import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto"
 
-const version = Schema.String.check(
-  Schema.isPattern(/^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}(?:-beta\.(?:0|[1-9]\d{0,8}))?$/)
+/**
+ * Signed release number with optional preview channel and positive build number.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Version = Schema.String.check(
+  Schema.isPattern(/^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}(?:-(?:beta|rc)\.[1-9]\d{0,8})?$/)
 )
 const image = Schema.String.check(
   Schema.isPattern(
@@ -29,15 +35,15 @@ const url = Schema.String.check(Schema.makeFilter((value) => {
 }))
 
 const manifest = Schema.Struct({
-  version,
+  version: Version,
   revision: Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/)),
-  channel: Schema.Literals(["stable", "beta"]),
+  channel: Schema.Literals(["stable", "beta", "rc"]),
   images: Schema.Struct({ server: image, web: image, recovery: image }),
   installer: Schema.Struct({ url, sha256: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)) }),
   migrations: Schema.Array(migration),
   apps: Schema.Array(application)
 }).check(
-  Schema.makeFilter((value) => (value.channel === "beta") === value.version.includes("-beta.")),
+  Schema.makeFilter((value) => value.channel === (value.version.split(/[-.]/)[3] ?? "stable")),
   Schema.makeFilter(({ images }) => Object.entries(images).every(([role, ref]) => ref.includes("/" + role + "@"))),
   Schema.makeFilter(({ apps }) => new Set(apps.map((app) => app.id)).size === apps.length),
   Schema.makeFilter(({ migrations }) =>
@@ -49,7 +55,7 @@ const manifest = Schema.Struct({
 const envelope = Schema.Struct({ payload: Schema.NonEmptyString, signature: Schema.NonEmptyString })
 const readEnvelope = Schema.decodeSync(Schema.fromJsonString(envelope))
 const readPayload = Schema.decodeSync(Schema.fromJsonString(manifest))
-const readVersion = Schema.decodeSync(version)
+const readVersion = Schema.decodeSync(Version)
 
 /**
  * One release binds the installer, images and migration history to the same revision.
@@ -60,15 +66,20 @@ const readVersion = Schema.decodeSync(version)
 export type Release = typeof manifest.Type
 
 /**
- * Compare numeric components. A final release follows its beta builds.
+ * Compare numeric components. Order beta builds before release candidates and final releases.
  * @stability unstable
  * @category ordering
  * @since 0.0.1
  */
 export function compareVersions(left: string, right: string): number {
-  const [a, b] = [left, right].map((value) => readVersion(value).split(/-beta\.|\./).map(Number))
+  const [a, b] = [left, right].map((value) => {
+    const [major, minor, patch, stage, build] = readVersion(value).split(/[-.]/)
+    const rank = stage === "beta" ? 0 : stage === "rc" ? 1 : 2
 
-  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (a[3] ?? 1e9) - (b[3] ?? 1e9)
+    return [Number(major), Number(minor), Number(patch), rank, Number(build ?? 0)]
+  })
+
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]
 }
 
 /**

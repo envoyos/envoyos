@@ -17,7 +17,7 @@ const version = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 export const releaseStatus = Schema.Struct({
   version,
   available: Schema.NullOr(version),
-  channel: Schema.Literals(["stable", "beta"]),
+  channel: Schema.Literals(["stable", "beta", "rc"]),
   mode: Schema.Literals(["notify", "auto"]),
   checkedAt: Schema.NullOr(Schema.Int),
   result: Schema.NullOr(Schema.String),

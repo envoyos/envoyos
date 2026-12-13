@@ -9,7 +9,8 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@envoyos/protocol": "workspace:*",
-    "@napi-rs/keyring": "2.1.2",
+    "@envoyos/scripts": "workspace:*",
+    "@envoyos/worker": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:"
   }

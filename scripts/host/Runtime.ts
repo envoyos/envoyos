@@ -42,7 +42,6 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     yield* fs.writeFile(archive, bytes)
     yield* run("tar", ["-xzf", archive, "-C", temp])
     yield* fs.remove(archive)
-    yield* fs.chmod(path.join(temp, "scripts/dist/osctl.mjs"), 0o755)
     yield* fs.rename(temp, directory)
   }
   const infra = path.join(directory, "infrastructure")

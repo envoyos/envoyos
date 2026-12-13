@@ -1,0 +1,98 @@
+/**
+ * Remote installation addresses. Credentials live separately in the system keychain.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Config, Effect, FileSystem, Path, Schema } from "effect"
+import { homedir } from "node:os"
+
+const contextName = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,259}$/))
+const addresses = Schema.Struct({
+  active: Schema.NullOr(contextName),
+  entries: Schema.Array(Schema.Struct({ name: contextName, origin: Schema.String }))
+})
+
+const parse = Schema.decodeUnknownEffect(Schema.fromJsonString(addresses))
+const invalid = "Expected an HTTPS Home origin such as https://example.org."
+
+const validate = (input: string) => {
+  const url = URL.parse(input)
+
+  if (
+    !url || url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" ||
+    url.search || url.hash || !/^[a-z0-9][a-z0-9.-]*$/.test(url.hostname)
+  ) return Effect.fail(invalid)
+
+  return Effect.succeed(url.origin)
+}
+
+/** @internal */
+export const contexts = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const config = yield* Config.String("XDG_CONFIG_HOME").pipe(Config.withDefault(""))
+  const directory = path.join(config || path.join(homedir(), ".config"), "personal-os")
+  const file = path.join(directory, "contexts.json")
+  const current = (yield* fs.exists(file))
+    ? (yield* fs.readFileString(file).pipe(Effect.flatMap(parse), Effect.mapError(() => "Cannot read " + file)))
+    : { active: null, entries: [] }
+
+  const select = Effect.fnUntraced(function*(name: string) {
+    const item = current.entries.find((entry) => entry.name === name)
+    if (!item) return yield* Effect.fail("Unknown context. Run personal-os context list.")
+
+    return yield* validate(item.origin)
+  })
+
+  const change = Effect.fnUntraced(function*(mode: "add" | "use" | "remove", name: string, input?: string) {
+    if (!Schema.is(contextName)(name)) return yield* Effect.fail("Invalid context name.")
+
+    const entries = current.entries.filter((entry) => entry.name !== name)
+    let active = current.active
+
+    if (mode === "add") {
+      if (entries.length !== current.entries.length) return yield* Effect.fail("Context already exists.")
+
+      entries.push({ name, origin: yield* validate(input ?? "") })
+      active = name
+    } else {
+      yield* select(name)
+
+      if (mode === "use") active = name
+      else if (name === active) active = null
+    }
+
+    const next = { active, entries: mode === "use" ? current.entries : entries }
+
+    yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 })
+    yield* Effect.scoped(Effect.gen(function*() {
+      const temp = yield* fs.makeTempFileScoped({ directory })
+      yield* fs.writeFileString(temp, JSON.stringify(next) + "\n", { mode: 0o600 })
+      yield* fs.rename(temp, file)
+    }))
+
+    return next
+  })
+
+  return { current, change, select }
+})
+
+/** @internal */
+export const resolveOrigin = Effect.fnUntraced(function*(context: string, input: string) {
+  if (input && context) return yield* Effect.fail("Supply either an origin or --context.")
+  if (input) return yield* validate(input)
+  if (context) return yield* (yield* contexts).select(context)
+
+  const domain = yield* Config.String("OS_DOMAIN").pipe(Config.withDefault(""))
+  if (!domain) {
+    const saved = yield* contexts
+    if (saved.current.active) return yield* saved.select(saved.current.active)
+  }
+
+  const hostname = domain || (yield* Config.String("DOMAIN").pipe(Config.withDefault("")))
+  if (!hostname) return yield* Effect.fail("Run personal-os context add <name> <https://domain> or set OS_DOMAIN.")
+  if (!/^[a-z0-9.-]+$/i.test(hostname)) return yield* Effect.fail(invalid)
+
+  const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
+  return yield* validate("https://" + hostname + ":" + port)
+})

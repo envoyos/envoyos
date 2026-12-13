@@ -174,9 +174,9 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await expect(page.locator("#status")).toHaveText("Device approved.")
   const { token } = await command("poll", { poll: pair.poll })
   const terminal = await playwrightRequest.newContext({ ignoreHTTPSErrors: true })
-  const inspect = (bearer: string, command: string) => terminal.post(auth + "/identity/terminal", {
+  const inspect = (bearer: string, command: string, options = {}) => terminal.post(auth + "/identity/terminal", {
     headers: { authorization: "Bearer " + bearer },
-    data: { command }
+    data: { command, options }
   })
 
   expect((await inspect(token, "jobs")).status()).toBe(401)
@@ -190,7 +190,38 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   const issued = await terminal.post(auth + "/identity/poll", { data: { poll: challenge.poll } })
   const grant = await issued.json()
 
-  expect((await inspect(grant.token, "jobs")).status()).toBe(200)
+  const self = await inspect(grant.token, "whoami")
+  expect(await self.json()).toEqual({
+    owner: expect.any(String),
+    device: expect.any(String),
+    label: "Test terminal",
+    expires: expect.any(Number),
+    actions: ["inspect"]
+  })
+  for (
+    const command of [
+      "jobs",
+      "providers",
+      "models",
+      "budgets",
+      "usage",
+      "agents",
+      "agent-runs",
+      "mcp",
+      "telemetry",
+      "storage",
+      "workflows",
+      "schedules",
+      "connections",
+      "logs",
+      "traces"
+    ]
+  ) {
+    expect((await inspect(grant.token, command)).status(), command).toBe(200)
+  }
+  expect((await inspect(grant.token, "metrics", { panel: "ai", since: "1h" })).status()).toBe(200)
+  expect((await inspect(grant.token, "jobs", { app: "disabled-app" })).status()).toBe(401)
+  expect((await inspect(grant.token, "trace", { id: "invalid" })).status()).toBe(401)
   expect((await inspect(grant.token, "migrate")).status()).toBe(401)
   expect((await inspect(grant.token, "logout")).status()).toBe(200)
   expect((await inspect(grant.token, "jobs")).status()).toBe(401)

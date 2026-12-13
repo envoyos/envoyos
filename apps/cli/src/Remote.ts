@@ -3,8 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Entry } from "@napi-rs/keyring"
-import { Config, Console, Effect, Redacted, Schema } from "effect"
+import { Console, Effect, Redacted, Schema } from "effect"
+
+import { resolveOrigin } from "./Contexts.ts"
+import { credential } from "./Credential.ts"
 
 const pair = Schema.decodeUnknownEffect(Schema.Struct({ code: Schema.String, poll: Schema.String }))
 const poll = Schema.decodeUnknownEffect(Schema.Union([
@@ -12,24 +14,17 @@ const poll = Schema.decodeUnknownEffect(Schema.Union([
   Schema.Struct({ status: Schema.Literal("approved"), token: Schema.String })
 ]))
 
-const credential = <A>(read: () => A) => Effect.try({ try: read, catch: () => "OS credential store unavailable." })
-
 /**
  * Validate the deployment before retrieving a bearer credential. Never follow redirects.
  * @stability unstable
  * @category constructors
  * @since 0.0.1
  */
-export const remote = Effect.gen(function*() {
-  const domain = yield* Config.String("OS_DOMAIN").pipe(Config.orElse(() => Config.String("DOMAIN")))
-  const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
-
-  if (!/^[a-z0-9.-]+$/.test(domain)) return yield* Effect.fail("Invalid DOMAIN.")
-
-  const host = domain + (port === 443 ? "" : ":" + port)
-  const origin = "https://" + host
+export const remote = Effect.fnUntraced(function*(context: string, input = "") {
+  const origin = yield* resolveOrigin(context, input)
+  const host = new URL(origin).host
   const auth = origin + "/auth"
-  const entry = () => new Entry("Personal OS", auth)
+  const credentials = credential(auth)
 
   const request = Effect.fnUntraced(function*(operation: string, body: unknown, token?: Redacted.Redacted<string>) {
     const response = yield* Effect.tryPromise({
@@ -59,7 +54,7 @@ export const remote = Effect.gen(function*() {
     const challenge = yield* request("pair", {
       app: "system",
       kind: "terminal",
-      label: "workspace CLI",
+      label: "Personal OS CLI",
       actions: ["inspect"]
     }).pipe(Effect.flatMap(pair))
 
@@ -70,9 +65,16 @@ export const remote = Effect.gen(function*() {
       const result = yield* request("poll", { poll: challenge.poll }).pipe(Effect.flatMap(poll))
 
       if (result.status === "approved") {
-        yield* credential(() => entry().setPassword(result.token))
+        yield* credentials.save(result.token).pipe(
+          Effect.catch((error) =>
+            request("terminal", { command: "logout" }, Redacted.make(result.token)).pipe(
+              Effect.mapError(() => error + " Revoke the new terminal in Console."),
+              Effect.flatMap(() => Effect.fail(error))
+            )
+          )
+        )
 
-        return { paired: true }
+        return { paired: true, origin }
       }
     }
   }).pipe(
@@ -80,13 +82,12 @@ export const remote = Effect.gen(function*() {
     Effect.mapError((error) => typeof error === "string" ? error : "Pairing expired or unavailable.")
   )
 
-  const read = Effect.fnUntraced(function*(command: string) {
-    const secret = yield* credential(() => entry().getPassword())
-    if (!secret) return yield* Effect.fail("Run personal-os login first.")
+  const read = Effect.fnUntraced(function*(command: string, options: object = {}) {
+    const secret = yield* credentials.read
 
-    const result = yield* request("terminal", { command }, Redacted.make(secret))
+    const result = yield* request("terminal", { command, options }, secret)
 
-    if (command === "logout") yield* credential(() => entry().deleteCredential())
+    if (command === "logout") yield* credentials.remove
 
     return result
   })

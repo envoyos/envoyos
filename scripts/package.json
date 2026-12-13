@@ -3,6 +3,13 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "exports": {
+    "./host": {
+      "workspace-source": "./host/Main.ts",
+      "types": "./dist/host/Main.d.ts",
+      "default": "./dist/host/Main.js"
+    }
+  },
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@envoyos/database": "workspace:*",

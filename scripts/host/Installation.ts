@@ -3,11 +3,19 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { registeredProducts } from "@envoyos/protocol/Application"
 import { Effect, FileSystem, Redacted, Schema } from "effect"
 import { createPublicKey, randomBytes, randomUUID } from "node:crypto"
 
 import { compareVersions, decodeRelease, type Release } from "../distribution/Manifest.ts"
-import { initialEnvironment, readEnvironment, resolveEnvironment, type Settings, settings } from "./Environment.ts"
+import {
+  initialEnvironment,
+  readEnvironment,
+  resolveEnvironment,
+  type Settings,
+  settings,
+  validateEnvironment
+} from "./Environment.ts"
 
 const installationState = Schema.Struct({
   project: settings.fields.project,
@@ -41,47 +49,63 @@ export const write = (file: string, value: unknown, mode = 0o600) =>
   writeText(file, JSON.stringify(value, null, 2) + "\n", mode)
 
 /** @internal */
-export const initialize = Effect.fnUntraced(function*(input: Omit<Settings, "project"> & { key: string }) {
-  const fs = yield* FileSystem.FileSystem
-  const { key, ...choices } = input
-  const config = yield* Schema.decodeUnknownEffect(settings)({
-    ...choices,
-    project: "os-" + randomBytes(8).toString("hex")
-  })
-  const pem = yield* fs.readFileString(key)
-  const publicKey = yield* Effect.try(() => createPublicKey(pem))
-  if (publicKey.asymmetricKeyType !== "ed25519" || pem.includes("PRIVATE KEY")) {
-    return yield* Effect.fail("Supply the publisher's Ed25519 public key.")
+export const initialize = Effect.fnUntraced(
+  function*(input: Omit<Settings, "project"> & { pem: string; apps: ReadonlyArray<string>; name: string }) {
+    const fs = yield* FileSystem.FileSystem
+    const { pem, apps, name, ...choices } = input
+    const config = yield* Schema.decodeUnknownEffect(settings)({
+      ...choices,
+      project: "os-" + randomBytes(8).toString("hex")
+    })
+    const publicKey = yield* Effect.try({
+      try: () => createPublicKey(pem),
+      catch: () => "Invalid publisher public key."
+    })
+    if (publicKey.asymmetricKeyType !== "ed25519" || pem.includes("PRIVATE KEY")) {
+      return yield* Effect.fail("Supply the publisher's Ed25519 public key.")
+    }
+    if ((yield* fs.readDirectory(".")).length) {
+      return yield* Effect.fail("Run init inside a new, empty installation directory.")
+    }
+    if (/["\\\r\n\0]/.test(name)) {
+      return yield* Effect.fail("Choose a single-line name without double quotes or backslashes.")
+    }
+    if (apps.some((id) => !registeredProducts.some((product) => product.id === id))) {
+      return yield* Effect.fail(
+        "Unknown application. Available IDs: " + registeredProducts.map((app) => app.id).join(", ")
+      )
+    }
+
+    const environment = initialEnvironment(config, apps, name)
+    yield* validateEnvironment(yield* readEnvironment(".", environment), registeredProducts)
+
+    yield* fs.chmod(".", 0o700)
+    yield* fs.makeDirectory("secrets", { mode: 0o700 })
+    yield* fs.makeDirectory("control")
+    // Only this directory is shared with the non-root server. Its contents never authorize host commands.
+    yield* fs.chmod("control", 0o733)
+    yield* fs.makeDirectory("releases")
+    yield* fs.makeDirectory("backups", { mode: 0o700 })
+    for (const name of ["postgres", "runtime", "engine", "migrator", "valkey"]) {
+      const file = "secrets/" + name + "_password"
+      yield* fs.writeFileString(file, randomBytes(32).toString("hex"), { flag: "wx" })
+      yield* fs.chmod(file, 0o444)
+    }
+    yield* write("secrets/vault", { current: "v1", keys: { v1: randomBytes(32).toString("hex") } })
+    yield* fs.chmod("secrets/vault", 0o444)
+    yield* fs.makeDirectory("env", { mode: 0o700 })
+    yield* fs.makeDirectory("state", { mode: 0o700 })
+    yield* fs.makeDirectory("branding", { mode: 0o755 })
+    yield* fs.chmod("branding", 0o755)
+    yield* fs.writeFileString("env/tide.env", "TIDE_AUDIT_IP_SALT=" + randomBytes(32).toString("hex") + "\n", {
+      mode: 0o600,
+      flag: "wx"
+    })
+    yield* fs.writeFileString("publisher.pem", pem, { flag: "wx" })
+    yield* writeText(".env", environment)
+    yield* write("state/installation.json", { project: config.project, values: {} })
   }
-  if ((yield* fs.readDirectory(".")).length) {
-    return yield* Effect.fail("Run init inside a new, empty installation directory.")
-  }
-  yield* fs.chmod(".", 0o700)
-  yield* fs.makeDirectory("secrets", { mode: 0o700 })
-  yield* fs.makeDirectory("control")
-  // Only this directory is shared with the non-root server. Its contents never authorize host commands.
-  yield* fs.chmod("control", 0o733)
-  yield* fs.makeDirectory("releases")
-  yield* fs.makeDirectory("backups", { mode: 0o700 })
-  for (const name of ["postgres", "runtime", "engine", "migrator", "valkey"]) {
-    const file = "secrets/" + name + "_password"
-    yield* fs.writeFileString(file, randomBytes(32).toString("hex"), { flag: "wx" })
-    yield* fs.chmod(file, 0o444)
-  }
-  yield* write("secrets/vault", { current: "v1", keys: { v1: randomBytes(32).toString("hex") } })
-  yield* fs.chmod("secrets/vault", 0o444)
-  yield* fs.makeDirectory("env", { mode: 0o700 })
-  yield* fs.makeDirectory("state", { mode: 0o700 })
-  yield* fs.makeDirectory("branding", { mode: 0o755 })
-  yield* fs.chmod("branding", 0o755)
-  yield* fs.writeFileString("env/tide.env", "TIDE_AUDIT_IP_SALT=" + randomBytes(32).toString("hex") + "\n", {
-    mode: 0o600,
-    flag: "wx"
-  })
-  yield* fs.writeFileString("publisher.pem", pem, { flag: "wx" })
-  yield* writeText(".env", initialEnvironment(config))
-  yield* write("state/installation.json", { project: config.project, values: {} })
-})
+)
 
 /** @internal */
 export const installation = Effect.gen(function*() {

@@ -22,7 +22,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
   const { selected, select } = useSpanSelection()
   const [sort, setSort] = useState(false)
   const [database, setDatabase] = useState(false)
-  const databaseSpans = visible.filter((row) => row.database)
+  const databaseSpans = visible.filter((row) => row.database || title(row).startsWith("PostgreSQL "))
   const subset = database && databaseSpans.length ? databaseSpans : visible
 
   const [zoom, setZoom] = useState(false)
@@ -122,7 +122,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                           ? "bg-danger"
                           : row === request
                           ? "bg-accent-solid"
-                          : row.database
+                          : row.database || title(row).startsWith("PostgreSQL ")
                           ? "bg-teal-500/80"
                           : "bg-accent-solid")}
                       style={{

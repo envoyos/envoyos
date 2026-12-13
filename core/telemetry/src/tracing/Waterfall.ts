@@ -11,50 +11,123 @@ import { attributes, failureCode, fields } from "../Attributes.ts"
 const domains = new Set([
   "AI",
   "Access",
+  "AccountOverviews",
   "Accounts",
+  "Activity",
+  "ActivityLog",
   "Agents",
+  "Alerts",
+  "Analytics",
   "Approvals",
+  "Ask",
+  "AskAngles",
+  "AskChat",
+  "AskNotes",
+  "AskSubjects",
   "Attempts",
+  "AuditLog",
   "Bindings",
+  "BotButtons",
+  "BotReplies",
+  "CaptureParsing",
+  "CaptureRestore",
+  "Captures",
   "Cloudflare",
+  "Conversations",
   "Credentials",
+  "Cycles",
+  "Devices",
+  "Directory",
+  "DraftCheck",
+  "DriftAlerts",
+  "DriftTriage",
+  "Engagement",
   "Evaluations",
   "Events",
+  "ExperimentArms",
+  "Experiments",
+  "FeedbackReasons",
+  "Feeds",
+  "Files",
   "FixtureItems",
   "GitHub",
   "Google",
+  "HealthDaily",
+  "HealthExplain",
+  "Idempotency",
+  "Identity",
+  "Incidents",
   "Instructions",
   "Integrations",
+  "Invitations",
   "Knowledge",
+  "Library",
+  "LightRefresh",
   "LocalTools",
   "Machines",
+  "MatchAsk",
+  "MatchJudge",
   "Mcp",
   "Memory",
+  "MemoryContext",
+  "MemoryReads",
+  "Mentions",
+  "ModelJobs",
+  "MorningBrief",
+  "MorningBriefText",
   "Notifications",
+  "Overlay",
   "Passkeys",
+  "People",
+  "PeopleLists",
+  "PeopleStats",
+  "PersonSummaries",
+  "Plans",
+  "PostCards",
+  "Posting",
+  "Posts",
+  "Progress",
   "Provider",
+  "Publishing",
+  "Rebuilds",
+  "References",
+  "Related",
+  "Reminders",
+  "ReplyWindows",
+  "Results",
   "Runs",
   "Schedules",
-  "Captures",
-  "CaptureParsing",
-  "ModelJobs",
-  "Ask",
+  "Screenshots",
   "Search",
-  "Settings",
-  "Sharing",
-  "Storage",
-  "Tools",
-  "Uploads",
-  "Webhooks",
-  "Workflows",
-  "Workspace",
   "Sessions",
-  "Invitations",
-  "Identity",
+  "Settings",
   "Share",
-  "Files",
+  "Sharing",
+  "Spend",
+  "Storage",
+  "StoredMedia",
+  "SuggestionFeedback",
+  "SuggestionMedia",
+  "SuggestionTags",
+  "Suggestions",
+  "Tagger",
+  "Tags",
+  "TelegramActions",
+  "TelegramLinks",
   "Telemetry",
-  "Incidents"
+  "Tide",
+  "Titles",
+  "Tools",
+  "Topics",
+  "Trends",
+  "Uploads",
+  "UserSettings",
+  "Users",
+  "Webhooks",
+  "WhatWorks",
+  "WindowClaims",
+  "Workflows",
+  "Workspace"
 ])
 
 const background = new Set([
@@ -78,6 +151,7 @@ const kinds = { internal: 1, server: 2, client: 3, producer: 4, consumer: 5 }
 
 type Operation = {
   span: Tracer.Span
+  request: boolean
   queries: number
   elapsed: number
   longest: number
@@ -99,7 +173,7 @@ export interface Waterfall {
 }
 
 /**
- * Flatten SQL driver wrappers, retain individual slow or failed statements and preserve linked attempts.
+ * Flatten SQL driver wrappers, retain statement timings for requests and preserve linked attempts.
  *
  * @stability unstable
  * @category constructors
@@ -116,7 +190,16 @@ export const waterfall = (policy: Waterfall) => {
       const name = options.name
       const domain = visible(name)
       const record = domain && !background.has(name)
-      const current = record ? { span, queries: 0, elapsed: 0, longest: 0, failures: 0 } : owner
+      const current = record
+        ? {
+          span,
+          request: name === "http.request" || owner?.request === true,
+          queries: 0,
+          elapsed: 0,
+          longest: 0,
+          failures: 0
+        }
+        : owner
 
       if (current) owners.set(span, current)
 
@@ -142,7 +225,7 @@ export const waterfall = (policy: Waterfall) => {
 
         if (domain || sql) policy.observe?.(sql ? "PostgreSQL.query" : name, elapsed, error ?? "Success")
 
-        if (sql ? !error && elapsed < policy.slowMs : !record && !(domain && error)) return
+        if (sql ? !owner?.request && !error && elapsed < policy.slowMs : !record && !(domain && error)) return
         if (!span.sampled || parseInt(span.traceId.slice(-8), 16) / 4294967296 >= policy.sample) return
 
         const safe = fields(span.attributes)

@@ -106,7 +106,7 @@ export class AccountOverviews extends Context.Service<AccountOverviews, {
               profile,
               followerHistory
             })
-          }).pipe(Effect.orDie))
+          }).pipe(Effect.withSpan("AccountOverviews.account"), Effect.orDie))
       })
 
       const goal = Effect.fn("AccountOverviews.goal")(function*(userId: UserId, accountId: AccountId) {

@@ -27,6 +27,8 @@ const matches = Schema.Struct({
     traceID: Schema.String.check(Schema.isPattern(/^[0-9a-f]{1,32}$/)),
     spanSet: Schema.optionalKey(Schema.Struct({
       spans: Schema.optionalKey(Schema.Array(Schema.Struct({
+        name: Schema.optionalKey(Schema.String),
+        startTimeUnixNano: Schema.optionalKey(Schema.String),
         attributes: Schema.optionalKey(Schema.Array(Schema.Struct({
           key: Schema.String,
           value: Schema.Struct({ stringValue: Schema.optionalKey(Schema.String) })
@@ -101,23 +103,31 @@ const local = Effect.fnUntraced(function*(selection: Selection, from: number, to
     if (selection.app) filters.push(`span.app = "${selection.app}"`)
 
     const response = yield* get("TEMPO", "/api/search", {
-      q: "{ " + filters.join(" && ") + " } | select(span.app)",
+      q: "{ " + filters.join(" && ") + " } | select(span.app, span.outcome, name)",
       start: String(Math.floor(from / 1000)),
       end: String(Math.ceil(to / 1000)),
       limit: "100"
     })
     const result = yield* Schema.decodeUnknownEffect(matches)(response)
 
-    return (result.traces ?? []).slice(0, 100).map((item) => record({
-      at: Number(item.startTimeUnixNano) / 1e6,
-      operation: item.rootTraceName,
-      outcome: selection.mode === "failures" ? "Failed" : undefined,
-      app: selection.app ?? item.spanSet?.spans?.flatMap((span) => span.attributes ?? [])
-        .find((attribute) => attribute.key === "app")?.value.stringValue,
-      // Tempo search omits leading zeroes. OTLP and Loki retain the full 16 bytes.
-      trace: item.traceID.padStart(32, "0"),
-      durationMs: item.durationMs
-    }))
+    return (result.traces ?? []).slice(0, 100).map((item) => {
+      const spans = item.spanSet?.spans ?? []
+      const root = spans.find((span) =>
+        span.name === item.rootTraceName && span.startTimeUnixNano === item.startTimeUnixNano
+      )
+      const outcome = root?.attributes?.find((attribute) => attribute.key === "outcome")?.value.stringValue
+
+      return record({
+        at: Number(item.startTimeUnixNano) / 1e6,
+        operation: item.rootTraceName,
+        outcome: selection.mode === "failures" ? "Failed" : outcome,
+        app: selection.app ?? spans.flatMap((span) => span.attributes ?? [])
+          .find((attribute) => attribute.key === "app")?.value.stringValue,
+        // Tempo search omits leading zeroes. OTLP and Loki retain the full 16 bytes.
+        trace: item.traceID.padStart(32, "0"),
+        durationMs: item.durationMs
+      })
+    })
   }
 
   const filters = ["{service_name=\"envoyos-server\"}"]

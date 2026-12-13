@@ -25,7 +25,22 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
           (request) => {
             searches.push(new URL(request.url, "http://localhost").searchParams.get("q") ?? "")
             return Effect.succeed(HttpServerResponse.jsonUnsafe({
-              traces: [{ traceID: trace.slice(1), startTimeUnixNano: String(at) + "000000", durationMs: 9 }]
+              traces: [{
+                traceID: trace.slice(1),
+                startTimeUnixNano: String(at) + "000000",
+                durationMs: 9,
+                rootTraceName: "POST /tide/ingest",
+                spanSet: {
+                  spans: [
+                    { name: "Accounts.list", attributes: [{ key: "outcome", value: { stringValue: "Failed" } }] },
+                    {
+                      name: "POST /tide/ingest",
+                      startTimeUnixNano: String(at) + "000000",
+                      attributes: [{ key: "outcome", value: { stringValue: "Success" } }]
+                    }
+                  ]
+                }
+              }]
             }))
           }
         ),
@@ -66,6 +81,8 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
       const recent = yield* search("tide")
       assert.strictEqual(recent.rows[0].app, "tide")
       assert.strictEqual(recent.rows[0].durationMs, 9)
+      assert.strictEqual(recent.rows[0].outcome, "Success")
+      assert.include(searches[1], "span.outcome")
       assert.lengthOf(searches, 2)
       assert.include(searches[0], "status = error")
       assert.include(searches[1], "span.app = \"tide\"")

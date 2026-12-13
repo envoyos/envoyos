@@ -93,20 +93,27 @@ const backup = Command.make("backup").pipe(Command.withSubcommands([
   Command.make("finish", {
     id,
     fence: Argument.String("fence").pipe(Argument.withSchema(Schema.fromJsonString(database)))
-  }, ({ id, fence }) => offline(Backup.finish(id, fence))),
+  }, ({ id, fence }) => offline(Backup.finish(id, fence).pipe(Effect.provide(StorageProvider.layer)))),
   Command.make("observe", {
     input: Argument.String("input").pipe(Argument.withSchema(Schema.fromJsonString(Health.archive)))
   }, ({ input }) => offline(Health.record(input))),
-  Command.make("drill", {
-    input: Argument.String("input").pipe(Argument.withSchema(Schema.fromJsonString(Verification.drill)))
-  }, ({ input }) => offline(Verification.evidence(input).pipe(Effect.flatMap(Health.observe)))),
+  Command.make(
+    "drill",
+    {
+      input: Argument.String("input").pipe(Argument.withSchema(Schema.fromJsonString(Verification.drill)))
+    },
+    ({ input }) =>
+      offline(Verification.evidence(input).pipe(Effect.flatMap(Health.observe), Effect.provide(StorageProvider.layer)))
+  ),
   Command.make("verify", { id }, ({ id }) => print(Verification.verify(id).pipe(Effect.provide(StorageProvider.layer))))
 ]))
 
+const archived = <A, E, R>(work: Effect.Effect<A, E, R>) => print(work.pipe(Effect.provide(StorageProvider.layer)))
+
 const recovery = Command.make("recovery").pipe(Command.withSubcommands([
-  Command.make("points", {}, () => print(Repository.list)),
-  Command.make("inspect", { id }, ({ id }) => print(Repository.read(id))),
-  Command.make("plan", { id }, ({ id }) => print(Effect.map(Repository.read(id), (point) => ({
+  Command.make("points", {}, () => archived(Repository.list)),
+  Command.make("inspect", { id }, ({ id }) => archived(Repository.read(id))),
+  Command.make("plan", { id }, ({ id }) => archived(Effect.map(Repository.read(id), (point) => ({
     image: point.image,
     revision: point.revision,
     environment: point.environment,
@@ -118,7 +125,7 @@ const recovery = Command.make("recovery").pipe(Command.withSubcommands([
     count: point.objects.count,
     bytes: point.objects.bytes
   })))),
-  Command.make("doctor", {}, () => print(Effect.gen(function*() {
+  Command.make("doctor", {}, () => archived(Effect.gen(function*() {
     const names = yield* Repository.list
     const fs = yield* FileSystem.FileSystem
     const key = yield* Config.String("ENVOYOS_RECOVERY_PUBLIC_FILE")
@@ -129,7 +136,7 @@ const recovery = Command.make("recovery").pipe(Command.withSubcommands([
     return { signatures: names.length }
   }))),
   Command.make("unpack", { id, output: Argument.String("output") }, ({ id, output }) =>
-    print(
+    archived(
       Repository.read(id).pipe(Effect.flatMap((point) => Bundle.open(point, output)))
     )),
   Command.make("rehearse", { id }, ({ id }) => host("rehearse", [id])),

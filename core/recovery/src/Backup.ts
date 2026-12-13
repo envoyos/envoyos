@@ -6,9 +6,8 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { and, eq, sql } from "drizzle-orm"
-import { Clock, Config, Effect, FileSystem, Schema } from "effect"
+import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
-import { join } from "node:path"
 
 import * as Bundle from "./archive/Bundle.ts"
 import * as Repository from "./archive/Repository.ts"
@@ -74,7 +73,7 @@ export const stage = Effect.fn("Recovery.stage")(function*() {
     const record = { id, started, environment, revision, image, keyId, migration: schema, bundle, objects }
     const body = yield* Repository.seal(record)
 
-    yield* Repository.publish(id + ".pending", body)
+    yield* Repository.publish(id, "pending", body)
 
     return { id, targetTime: objects.targetTime }
   }).pipe(Effect.onExit((exit) => exit._tag === "Failure" ? abandon(id).pipe(Effect.orDie) : Effect.void))
@@ -90,10 +89,8 @@ export const stage = Effect.fn("Recovery.stage")(function*() {
 export const finish = Effect.fn("Recovery.finish")(function*(id: string, evidence: typeof database.Type) {
   if (!Schema.is(identifier)(id)) return yield* new RecoveryError({ reason: "Invalid" })
 
-  const fs = yield* FileSystem.FileSystem
   const db = yield* Database
-  const path = join(yield* Repository.directory, id + ".pending")
-  const body = yield* Repository.authenticate(yield* fs.readFileString(path))
+  const body = yield* Repository.authenticate((yield* Repository.load(id, "pending")).toString("utf8"))
   const input = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(staged))(body)
   const at = yield* Clock.currentTimeMillis
   const point = yield* Schema.decodeUnknownEffect(verified)({
@@ -121,7 +118,7 @@ export const finish = Effect.fn("Recovery.finish")(function*(id: string, evidenc
 
     if (!rows.length) return yield* new RecoveryError({ reason: "Conflict" })
 
-    yield* Repository.publish(id + ".json", signed)
+    yield* Repository.publish(id, "json", signed)
     yield* Repository.read(id)
 
     return point

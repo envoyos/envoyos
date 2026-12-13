@@ -3,7 +3,6 @@ set -eu
 umask 077
 
 : "${ENVOYOS_RECOVERY_IMAGE:?use the recovery image for this release}"
-: "${ENVOYOS_RECOVERY_REPOSITORY:?select a read-only copy of the signed archive}"
 : "${ENVOYOS_RECOVERY_PUBLIC_FILE:?supply an independent verification key}"
 : "${ENVOYOS_RECOVERY_IDENTITY_FILE:?supply the offline age identity}"
 : "${ENVOYOS_RESTORE_STORAGE_FILE:?supply independent reader and disposable replacement storage}"
@@ -23,8 +22,10 @@ cluster() {
 }
 
 reader() {
+  credentials=${ENVOYOS_RESTORE_ENV_FILE:-/run/envoyos/restore.env}
+  if [ ! -f "$credentials" ]; then credentials=/dev/null; fi
   docker run --rm --read-only --cap-drop ALL --user "$(id -u):$(id -g)" \
-    -v "$ENVOYOS_RECOVERY_REPOSITORY:/repository:ro" -e ENVOYOS_RECOVERY_REPOSITORY=/repository \
+    --env-file "$credentials" \
     -v "$ENVOYOS_RECOVERY_PUBLIC_FILE:/public:ro" -e ENVOYOS_RECOVERY_PUBLIC_FILE=/public \
     -v "$ENVOYOS_RECOVERY_IDENTITY_FILE:/identity:ro" -e ENVOYOS_RECOVERY_IDENTITY_FILE=/identity \
     -v "$ENVOYOS_RESTORE_STORAGE_FILE:/storage:ro" -e ENVOYOS_STORAGE_FILE=/storage \

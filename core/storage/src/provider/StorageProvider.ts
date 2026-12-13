@@ -62,6 +62,7 @@ const make = Effect.gen(function*() {
       Bucket: bucket,
       Key: prefix + key,
       Body: bytes,
+      ...(id === "recovery" ? { IfNoneMatch: "*" } : {}),
       ...(contentType ? { ContentType: contentType } : attachment)
     })
 

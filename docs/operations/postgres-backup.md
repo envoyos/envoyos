@@ -19,6 +19,14 @@ docker compose exec -T -u postgres postgres envoyos-backup status
 
 Keep the previous backup until a restore passes. If the writer cannot finish a backup, inspect the failed request before granting any permission. Avoid rules that delete arbitrary current objects by age. They can break a differential backup chain.
 
+## Choose the database destination
+
+Use a dedicated pgBackRest configuration for each role. Keep the cipher settings in every file.
+
+- S3 uses the example configuration with your bucket’s regional endpoint.
+- R2 uses the S3 driver with `repo1-s3-endpoint=<account>.r2.cloudflarestorage.com`, `repo1-s3-region=auto` and `repo1-s3-uri-style=path`.
+- For a local or network filesystem, set `repo1-type=posix`, remove the `repo1-s3-*` lines and set `repo1-path` to the archive mount. Mount it read-write on the PostgreSQL writer and retention job and read-only on the restore job. Keep it outside the database volume.
+
 ## Schedule and monitor
 
 Install [schedule](../../infrastructure/backup/postgres/schedule) as `/usr/local/sbin/envoyos-pg-schedule` with mode 0755. Set the exact project label in the [crontab example](../../infrastructure/backup/postgres/crontab). Merge the entries into the Docker operator's crontab on a UTC host. The scheduler selects one running PostgreSQL container and refuses overlapping jobs.

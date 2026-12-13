@@ -4,20 +4,58 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Config, Effect, FileSystem, Schema } from "effect"
+import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { Config, Effect, FileSystem, Option, Schema, Stream } from "effect"
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from "node:crypto"
-import { join } from "node:path"
+import { isAbsolute, join } from "node:path"
 
 import { identifier, RecoveryError, verified } from "../RecoveryPoint.ts"
 
+const invalid = new RecoveryError({ reason: "Archive" })
+const directory = Effect.gen(function*() {
+  const root = yield* Config.option(Config.NonEmptyString("ENVOYOS_RECOVERY_REPOSITORY"))
+  if (Option.isSome(root)) return isAbsolute(root.value) ? root.value : yield* invalid
+  const provider = yield* Config.option(Config.String("ENVOYOS_BACKUP_PROVIDER"))
+  if (Option.getOrUndefined(provider) === "filesystem") return yield* Config.NonEmptyString("ENVOYOS_BACKUP_DIRECTORY")
+})
+
+const bucket = Effect.gen(function*() {
+  const provider = yield* StorageProvider
+  if (!provider.isolatedBucket("recovery")) return yield* invalid
+  return provider
+})
+
+type File = "pending" | "json" | "age"
+const path = (type: File, id: string) => "checkpoints/" + type + "/" + id
+const maximum = 32 * 1024 ** 2
+
 /**
- * Resolve the operator's independent repository mount.
+ * Bound untrusted archive reads before signature and ciphertext verification.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const directory = Config.String("ENVOYOS_RECOVERY_REPOSITORY")
+export const load = Effect.fnUntraced(function*(id: string, type: File) {
+  if (!Schema.is(identifier)(id)) return yield* invalid
+  const root = yield* directory
+  if (root) {
+    const fs = yield* FileSystem.FileSystem
+    const name = join(root, id + "." + type)
+    const info = yield* fs.lstat(name)
+    if (info.type !== "File" || info.size <= 0 || info.size > maximum) return yield* invalid
+    return Buffer.from(yield* fs.readFile(name))
+  }
+
+  const provider = yield* bucket
+  const key = path(type, id)
+  const { size } = yield* provider.head("recovery", key)
+  if (size <= 0 || size > maximum) return yield* invalid
+  const source = yield* provider.read("recovery", key, { start: 0, end: size - 1 })
+  const bytes = Buffer.concat(yield* Stream.runCollect(source))
+  if (bytes.length !== size) return yield* invalid
+  return bytes
+})
 
 /**
  * Hash ciphertext and signed records without exposing their contents.
@@ -84,23 +122,24 @@ export const authenticate = Effect.fnUntraced(function*(text: string) {
 })
 
 /**
- * Publish by an exclusive link after a complete write. Existing points are immutable.
+ * Publish once with a conditional PUT or an exclusive link.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const publish = Effect.fnUntraced(function*(name: string, content: string | Uint8Array) {
-  const fs = yield* FileSystem.FileSystem
+export const publish = Effect.fnUntraced(function*(id: string, type: File, content: string | Uint8Array) {
+  const bytes = Buffer.from(content)
+  if (!Schema.is(identifier)(id) || !bytes.length || bytes.length > maximum) return yield* invalid
   const root = yield* directory
+  if (!root) return yield* (yield* bucket).put("recovery", path(type, id), bytes)
+  const fs = yield* FileSystem.FileSystem
 
   yield* Effect.scoped(Effect.gen(function*() {
     const temporary = yield* fs.makeTempFileScoped({ directory: root })
 
-    if (typeof content === "string") yield* fs.writeFileString(temporary, content)
-    else yield* fs.writeFile(temporary, content)
-
-    yield* fs.link(temporary, join(root, name))
+    yield* fs.writeFile(temporary, bytes)
+    yield* fs.link(temporary, join(root, id + "." + type))
   }))
 })
 
@@ -114,9 +153,7 @@ export const publish = Effect.fnUntraced(function*(name: string, content: string
 export const read = Effect.fn("Recovery.read")(function*(id: string) {
   if (!Schema.is(identifier)(id)) return yield* new RecoveryError({ reason: "Invalid" })
 
-  const fs = yield* FileSystem.FileSystem
-  const path = join(yield* directory, id + ".json")
-  const body = yield* authenticate(yield* fs.readFileString(path))
+  const body = yield* authenticate((yield* load(id, "json")).toString("utf8"))
   const point = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(verified))(body)
 
   if (point.id !== id) return yield* new RecoveryError({ reason: "Conflict" })
@@ -132,9 +169,25 @@ export const read = Effect.fn("Recovery.read")(function*(id: string) {
  * @since 0.0.1
  */
 export const list = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  const names = yield* fs.readDirectory(yield* directory)
+  const root = yield* directory
+  if (root) {
+    const fs = yield* FileSystem.FileSystem
+    const names = yield* fs.readDirectory(root)
+    return names.filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -5)).filter(Schema.is(identifier))
+      .sort()
+  }
 
-  return names.filter((name) => name.endsWith(".json") && Schema.is(identifier)(name.slice(0, -5)))
-    .map((name) => name.slice(0, -5)).sort()
+  const provider = yield* bucket
+  const prefix = path("json", "")
+  const ids: Array<string> = []
+  let cursor: string | undefined
+  do {
+    const page = yield* provider.list("recovery", prefix, cursor)
+    for (const item of page.items) {
+      const id = item.key.slice(prefix.length)
+      if (Schema.is(identifier)(id)) ids.push(id)
+    }
+    cursor = page.next
+  } while (cursor)
+  return ids.sort()
 })

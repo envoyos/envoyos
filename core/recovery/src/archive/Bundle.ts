@@ -9,7 +9,7 @@ import { join } from "node:path"
 
 import { RecoveryError } from "../RecoveryPoint.ts"
 import { decrypt, encrypt } from "./Encryption.ts"
-import { checksum, directory, publish } from "./Repository.ts"
+import { checksum, load, publish } from "./Repository.ts"
 
 const files = Schema.fromJsonString(Schema.Record(
   Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/)),
@@ -58,9 +58,9 @@ export const capture = Effect.fn("Recovery.bundle")(function*(id: string) {
   const bytes = yield* encrypt(Buffer.from(json))
   const digest = checksum(bytes)
 
-  yield* publish(id + ".age", bytes)
+  yield* publish(id, "age", bytes)
 
-  if (checksum(yield* fs.readFile(join(yield* directory, id + ".age"))) !== digest) return yield* invalid
+  if (checksum(yield* load(id, "age")) !== digest) return yield* invalid
 
   return digest
 })
@@ -75,7 +75,7 @@ export const capture = Effect.fn("Recovery.bundle")(function*(id: string) {
 export const open = Effect.fn("Recovery.openBundle")(
   function*(point: { readonly id: string; readonly bundle: string }, output?: string) {
     const fs = yield* FileSystem.FileSystem
-    const bytes = yield* fs.readFile(join(yield* directory, point.id + ".age"))
+    const bytes = yield* load(point.id, "age")
 
     if (checksum(bytes) !== point.bundle) return yield* invalid
 

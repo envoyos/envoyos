@@ -194,6 +194,8 @@ it.effect("serves correlated local logs and traces even with stale remote settin
     assert.strictEqual(logs.rows[0].trace, traces.rows[0].trace)
     const detail = yield* read({ kind: "trace", id: logs.rows[0].trace ?? "" })
     assert.strictEqual(detail.rows[0].operation, "Accounts.list")
+    assert.lengthOf((yield* read({ kind: "logs", trace: logs.rows[0].trace ?? "" })).rows, 1)
+    assert.isEmpty((yield* read({ kind: "logs", trace: "f".repeat(32) })).rows)
     assert.isEmpty((yield* read({ kind: "logs", level: "error" })).rows)
     assert.isEmpty((yield* read({ kind: "search", mode: "failures" })).rows)
   }).pipe(

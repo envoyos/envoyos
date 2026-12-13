@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { application } from "@envoyos/protocol/Telemetry"
+import { application, traceId } from "@envoyos/protocol/Telemetry"
 import { Option, Schema } from "effect"
 
 import { type Page, pages } from "../features/shell/model/pages.ts"
@@ -60,6 +60,7 @@ export function parseRoute(current: string, page: Page) {
     : params.get("id") || ""
   const mode = params.get("mode")
   const apps = [...new Set(params.get("app")?.split(","))]
+  const trace = params.get("trace")
   const level = params.get("level")
   const appFilter = page === "traces" || page === "logs" ||
     ((page === "usage" || page === "budgets") && apps.length === 1)
@@ -67,6 +68,7 @@ export function parseRoute(current: string, page: Page) {
     page,
     id: collectionOnly.has(page) ? "" : id,
     ...(page === "logs" && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
+    ...(page === "logs" && Schema.is(traceId)(trace) ? { trace } : {}),
     before: params.get("before") ?? "",
     since,
     ...(appFilter && apps.length && apps.every(Schema.is(application))

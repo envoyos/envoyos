@@ -19,7 +19,7 @@ class TraceFilter extends Data.Class<Pick<View, "since" | "app"> & { mode: Trace
 
 class TraceSelection extends Data.Class<Pick<View, "since" | "id">> {}
 
-class LogFilter extends Data.Class<Pick<View, "since" | "level" | "app">> {}
+class LogFilter extends Data.Class<Pick<View, "since" | "level" | "app" | "trace">> {}
 
 const logsAtom = Atom.family((query: LogFilter) =>
   EnvoyosApiClient.query("telemetry", "logs", {
@@ -43,13 +43,15 @@ const tracesAtom = Atom.family((query: TraceFilter) =>
   })
 )
 
-const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, page, mode, level, app }, get) {
+const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, page, mode, level, app, trace }, get) {
   const detail = page === "traces" && id
   const scopes = app?.split(",") ?? [undefined]
   const modes: ReadonlyArray<TraceMode> = mode === "slow,failures" ? ["slow", "failures"] : [mode]
   const queries = scopes.flatMap((scope) => {
     const query = scope ? { since, app: scope } : { since }
-    if (page === "logs") return [logsAtom(new LogFilter({ ...query, ...(level ? { level } : {}) }))]
+    if (page === "logs") {
+      return [logsAtom(new LogFilter({ ...query, ...(trace ? { trace } : {}), ...(level ? { level } : {}) }))]
+    }
     return modes.map((type) => tracesAtom(new TraceFilter({ ...query, mode: type })))
   })
   const responses = detail

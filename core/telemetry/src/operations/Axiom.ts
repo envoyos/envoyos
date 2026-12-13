@@ -43,6 +43,7 @@ const projection = (selection: Selection) => {
     return [
       "extend app=column_ifexists(\"attributes.app\", column_ifexists(\"app\", \"\"))",
       ...(selection.app ? ["where app == \"" + selection.app + "\""] : []),
+      ...(selection.trace ? ["where trace_id == \"" + selection.trace + "\""] : []),
       ...(selection.level ? ["where column_ifexists(\"severity_number\", 0) >= " + severity] : []),
       [
         "project _time, app",

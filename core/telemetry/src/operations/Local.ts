@@ -44,7 +44,8 @@ export const createHistory = () => {
         const minimum = selection.level ? { info: 9, warning: 13, error: 17 }[selection.level] : 0
 
         return logs.rows().reverse().filter(({ row, severity }) =>
-          inWindow(row) && (!selection.app || row.app === selection.app) && severity >= minimum
+          inWindow(row) && (!selection.trace || row.trace === selection.trace) &&
+          (!selection.app || row.app === selection.app) && severity >= minimum
         ).slice(0, 100).map(({ row }) => row)
       }
 

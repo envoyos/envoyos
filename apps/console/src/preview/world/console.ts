@@ -329,7 +329,7 @@ export function createWorld(scenario: string) {
       app: run.app,
       at: run.updated,
       outcome: run.status === "failed" ? "error" : i % 6 === 0 ? "warning" : "info",
-      trace
+      trace: i % 2 ? trace : trace.slice(0, -3) + "000"
     })),
     traces: traceSpans(trace, now - 180000),
     metrics: samples,
@@ -362,9 +362,10 @@ export function createWorld(scenario: string) {
     settings: [{ name: "Default delivery", preference: "Immediate" }]
   }
 
-  const records = ({ page, id, mode, level, since, app }: View) => {
-    if (page === "logs" && (level || app)) {
+  const records = ({ page, id, mode, level, since, app, trace: filterTrace }: View) => {
+    if (page === "logs" && (level || app || filterTrace)) {
       return fixtures.logs.filter((row) =>
+        (!filterTrace || row.trace === filterTrace) &&
         (!app || app.split(",").includes(String(row.app))) &&
         (!level || level === "info" || row.outcome === "error" || row.outcome === level)
       )

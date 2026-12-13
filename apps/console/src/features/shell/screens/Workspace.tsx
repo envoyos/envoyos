@@ -101,6 +101,7 @@ export function Workspace(
       query.set("mode", mode)
       return "/traces/" + encodeURIComponent(record) + "?" + query
     }
+    if (target === "logs" && view.trace) query.set("trace", view.trace)
     if (target === "logs" && view.level) query.set("level", view.level)
     if (record) query.set("id", record)
     if (target === "traces") query.set("mode", mode)
@@ -110,7 +111,7 @@ export function Workspace(
   function update(key: string, value: string) {
     if (value) params.set(key, value)
     else params.delete(key)
-    if (key === "level") params.delete("id")
+    if (key === "level" || key === "trace") params.delete("id")
     router.history.push(url.pathname + "?" + params)
   }
 
@@ -232,6 +233,11 @@ export function Workspace(
                 <Button size="sm" variant="ghost" onClick={() => act("clear", { name: "Default rule" })}>Reset</Button>
                 <Button size="sm" onClick={() => act("quiet", { name: "Default rule" })}>Quiet hours</Button>
               </>
+            )}
+            {page === "logs" && view.trace && (
+              <Button size="sm" variant="secondary" title={view.trace} onClick={() => update("trace", "")}>
+                Trace {view.trace.slice(0, 8)} ×
+              </Button>
             )}
             {page === "logs" && (
               <ViewMenu

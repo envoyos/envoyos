@@ -50,7 +50,12 @@ export const telemetry = HttpApiGroup.make("telemetry").add(
   summary("browser"),
   summary("telemetry"),
   HttpApiEndpoint.get("logs", "/system/telemetry/logs", {
-    query: { ...query, app: Schema.optionalKey(Telemetry.application), level: Schema.optionalKey(Telemetry.level) },
+    query: {
+      ...query,
+      app: Schema.optionalKey(Telemetry.application),
+      level: Schema.optionalKey(Telemetry.level),
+      trace: Schema.optionalKey(Telemetry.traceId)
+    },
     success: Telemetry.records,
     error
   }),

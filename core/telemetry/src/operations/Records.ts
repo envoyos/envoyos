@@ -74,6 +74,11 @@ export const record = (input: Record<string, unknown>): Row => {
  * @since 0.0.1
  */
 export type Selection =
-  | { kind: "logs"; app?: string | undefined; level?: typeof Telemetry.level.Type | undefined }
+  | {
+    kind: "logs"
+    trace?: string | undefined
+    app?: string | undefined
+    level?: typeof Telemetry.level.Type | undefined
+  }
   | { kind: "trace"; id: string }
   | { kind: "search"; app?: string | undefined; mode: typeof Telemetry.search.Type }

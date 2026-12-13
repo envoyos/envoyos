@@ -135,6 +135,7 @@ const grafana = Effect.fnUntraced(function*(selection: Selection, from: number, 
   const filters = ["{service_name=\"envoyos-server\"}"]
 
   if (selection.app) filters.push("app=\"" + selection.app + "\"")
+  if (selection.trace) filters.push("trace_id=\"" + selection.trace + "\"")
   if (selection.level) filters.push("severity_number >= " + { info: 9, warning: 13, error: 17 }[selection.level])
 
   const response = yield* get("LOKI", "/loki/api/v1/query_range", {
@@ -172,6 +173,9 @@ export const read = Effect.fn("Telemetry.diagnostics")(function*(
 
   if (selection.kind === "trace" && !Schema.is(Telemetry.traceId)(selection.id)) return yield* reject("Invalid")
 
+  if (selection.kind === "logs" && selection.trace !== undefined && !Schema.is(Telemetry.traceId)(selection.trace)) {
+    return yield* reject("Invalid")
+  }
   const { from, to } = yield* interval(period)
   const mode = yield* provider
   const service = selection.kind === "logs" ? "loki" : "tempo"

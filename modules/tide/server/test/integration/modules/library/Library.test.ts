@@ -3,6 +3,7 @@ import { NotFound } from "@envoyos/tide-domain/Errors"
 import { XPostId } from "@envoyos/tide-domain/Ids"
 import * as Effect from "effect/Effect"
 import { Accounts } from "../../../../src/modules/accounts/Accounts.ts"
+import { AskSubjects } from "../../../../src/modules/ask/AskSubjects.ts"
 import { Library } from "../../../../src/modules/library/Library.ts"
 import { Memory } from "../../../../src/modules/memory/Memory.ts"
 import { accountInput } from "../../../fixtures/Accounts.ts"
@@ -182,6 +183,13 @@ layer(TestFeatures)("Library", (it) => {
           },
           { conversationId: THREAD, first: THREAD, posts: 7, accounts: [account.id] }
         )
+        const reply = thread.posts.find((card) => card.post.replyTo !== null)!
+        const reading = yield* (yield* AskSubjects).read(user.id, { _tag: "Post", postId: reply.post.id })
+        assert.equal(reading._tag, "Read")
+        if (reading._tag === "Read") {
+          assert.include(reading.text, `id="${reply.post.id}" role="subject"`)
+          assert.include(reading.text, `id="${reply.post.replyTo!.postId}" role="direct parent"`)
+        }
         assert.includeMembers(thread.participants.map((person) => person.handle), ["austingriffith", "DCinvestor"])
       }))
   })

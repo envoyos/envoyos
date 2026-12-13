@@ -64,13 +64,38 @@ export class AskSubjects extends Context.Service<AskSubjects, {
       const post = Effect.fnUntraced(function*(userId: UserId, postId: XPostId) {
         const thread = yield* library.thread(userId, postId).pipe(Effect.option)
         if (Option.isNone(thread)) return { _tag: "Answer", words: UNSEEN } as const
-        const subject = thread.value.posts.find((card) => card.post.id === postId)
+        // The library page is chronological. A late reply and its parents can fall outside it.
+        const known = new Map<string, PostCard>(thread.value.posts.map((card) => [card.post.id, card]))
+        const lookup = Effect.fnUntraced(function*(id: XPostId) {
+          return known.get(id) ?? (yield* cards.cards(userId, [id])).get(id)
+        })
+        const subject = yield* lookup(postId)
         if (subject === undefined) return { _tag: "Answer", words: UNSEEN } as const
-        const others = thread.value.posts.filter((card) => card.post.id !== postId).slice(0, THREAD_POSTS)
-        const text = [
-          wrap(subject, "subject"),
-          ...others.map((card) => wrap(card, "in the same conversation"))
-        ].join("\n")
+        const included = new Set([postId])
+        const context: Array<string> = []
+        let parentId = subject.post.replyTo?.postId
+        const root = subject.post.conversationId
+        while (parentId && !included.has(parentId) && context.length < THREAD_POSTS) {
+          if (context.length === THREAD_POSTS - 1 && root && root !== postId && parentId !== root) break
+          const parent = yield* lookup(parentId)
+          if (!parent) break
+          included.add(parentId)
+          context.push(wrap(parent, context.length === 0 ? "direct parent" : "ancestor"))
+          parentId = parent.post.replyTo?.postId
+        }
+        if (root && !included.has(root) && context.length < THREAD_POSTS) {
+          const original = yield* lookup(root)
+          if (original) context.push(wrap(original, "original post"))
+        }
+        if (!subject.post.replyTo) {
+          for (const card of thread.value.posts) {
+            if (context.length === THREAD_POSTS) break
+            if (card.post.id !== root && !included.has(card.post.id)) {
+              context.push(wrap(card, "in the same conversation"))
+            }
+          }
+        }
+        const text = [wrap(subject, "subject"), ...context.reverse()].join("\n")
         return { _tag: "Read", text, author: subject.post.authorId } as const
       })
 

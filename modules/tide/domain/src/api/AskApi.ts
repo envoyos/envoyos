@@ -91,7 +91,7 @@ export class AskApi extends HttpApiGroup.make("ask").add(
     payload: AgUiSchema.RunAgentInput,
     success: HttpApiSchema.WithHeaders(
       HttpApiSchema.StreamSse({ data: AgUiSchema.Event, keepAlive: "15 seconds" }),
-      { "cache-control": Schema.Literal("no-cache") }
+      { "cache-control": Schema.Literals(["no-cache", "no-store"]) }
     ),
     error: [HttpApiError.BadRequest, Forbidden, NotFound]
   }),

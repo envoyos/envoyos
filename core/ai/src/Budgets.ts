@@ -145,6 +145,7 @@ export const check = Effect.fnUntraced(function*(tx: Transaction, attempt: typeo
 
     const start = boundary(config.period, started)
     const [usage] = yield* tx.select({
+      charged: sql<number>`coalesce(sum(${requests.cost}),0)`.mapWith(Number),
       spent: sql<number>`coalesce(sum(coalesce(${requests.cost},${requests.reserved})),0)`.mapWith(Number),
       count: sql<number>`count(*)`.mapWith(Number),
       tokens: sql<number>`coalesce(sum(coalesce(${requests.input}::bigint+${requests.output},${requests.estimated})),0)`
@@ -167,13 +168,18 @@ export const check = Effect.fnUntraced(function*(tx: Transaction, attempt: typeo
     }
 
     if (config.notifyAt && config.limit > 0 && (usage.spent + reserved) * 100 >= config.limit * config.notifyAt) {
+      const dollars = (micros: number) => "$" + (micros / 1_000_000).toFixed(6)
+      const held = usage.spent + reserved - usage.charged
+
       yield* send(tx, owner, {
         app: config.app ?? "system",
         category: "budget",
         dedupe: "budget:" + id + ":" + start,
         urgency: "high",
         title: "AI spending threshold reached",
-        summary: "Charges and pending reservations reached " + config.notifyAt + "% of a configured limit."
+        summary: `At the ${config.notifyAt}% alert, ${dollars(usage.charged)} was charged and ${
+          dollars(held)
+        } reserved against the ${dollars(config.limit)} limit per ${config.period}. Reservations are not final charges.`
       })
     }
   }

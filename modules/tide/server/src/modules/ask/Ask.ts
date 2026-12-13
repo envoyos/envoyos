@@ -20,6 +20,7 @@ import { AnglesShow } from "@envoyos/tide-domain/tools/AskTools"
 import { ToolCaller } from "@envoyos/tide-domain/tools/Caller"
 import * as AgUi from "effect/ai/AgUi"
 import type * as AgUiSchema from "effect/ai/AgUiSchema"
+import * as AiError from "effect/ai/AiError"
 import { defaultIdGenerator, IdGenerator } from "effect/ai/IdGenerator"
 import * as LanguageModel from "effect/ai/LanguageModel"
 import * as Prompt from "effect/ai/Prompt"
@@ -59,6 +60,7 @@ export const SAY = {
   off: "tide's models are off. Turn them on in Settings, AI.",
   notSetUp: "Ask isn't set up on this server yet.",
   rounds: "That took more steps than I'm allowed in one go. Tell me what to do next.",
+  budget: "This request exceeds the AI budget. Check usage and pending reservations in the console.",
   failed: "I can't answer right now. Try again in a moment.",
   refused: "I can't help with that one.",
   stopped: "Stopped."
@@ -339,7 +341,8 @@ export class Ask extends Context.Service<Ask, {
               }
               const end = parts.find((part) => part.type === "finish")
               const refused = end?.type === "finish" && end.reason === "content-filter"
-              const said = failure !== undefined
+              const overBudget = AiError.isAiError(failure) && failure.module === "Tide" && failure.method === "budget"
+              const said = overBudget ? SAY.budget : failure !== undefined
                 ? SAY.failed
                 : refused
                 ? SAY.refused
@@ -378,7 +381,11 @@ export class Ask extends Context.Service<Ask, {
                 yield* Effect.logWarning("Ask's model failed", failure)
                 return Stream.fromIterable<AgUiSchema.Event>([
                   ...proposals,
-                  { type: "RUN_ERROR", message: SAY.failed, code: "model" }
+                  {
+                    type: "RUN_ERROR",
+                    message: overBudget ? SAY.budget : SAY.failed,
+                    code: overBudget ? "budget" : "model"
+                  }
                 ])
               }
               if (stop !== null) return Stream.fromIterable([...proposals, finished({ type: "cancelled" })])

@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { pairingCodeFrom } from "@envoyos/tide-domain/devices/Pairing"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { Tide } from "../../../src/background/Tide.ts"
 
@@ -27,4 +27,20 @@ it.effect("pairing and device requests omit browser cookies while retaining the 
       ["omit", null],
       ["omit", "Bearer test-device"]
     ])
+  }).pipe(Effect.provide(Tide.layer.pipe(Layer.provide(FetchHttpClient.layer)))))
+
+it.effect("reads Ask events with the private cache policy applied by ingress", () =>
+  Effect.gen(function*() {
+    const client = yield* (yield* Tide).client({ serverUrl: "https://api.example.test", token: "test-device" })
+    const event = { type: "RUN_FINISHED", threadId: "thread", runId: "run" } as const
+    const response = yield* client.ask.run({
+      payload: { threadId: "thread", runId: "run", messages: [], tools: [], context: [] }
+    }).pipe(
+      Effect.provideService(FetchHttpClient.Fetch, async () =>
+        new Response("data: " + JSON.stringify(event) + "\n\n", {
+          headers: { "cache-control": "no-store", "content-type": "text/event-stream" }
+        }))
+    )
+
+    assert.deepStrictEqual(yield* Stream.runCollect(response.body), [event])
   }).pipe(Effect.provide(Tide.layer.pipe(Layer.provide(FetchHttpClient.layer)))))

@@ -1,6 +1,6 @@
 import * as AnthropicClient from "@effect/ai-anthropic/AnthropicClient"
 import { finish, reserve } from "@envoyos/ai/budgets/Ledger"
-import { reject } from "@envoyos/ai/Errors"
+import { AIError, reject } from "@envoyos/ai/Errors"
 import { access, resolve } from "@envoyos/ai/Models"
 import { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
@@ -11,9 +11,9 @@ import type { HttpClient } from "effect/http"
 
 type Payload = Parameters<AnthropicClient.Service["createMessageStream"]>[0]["payload"]
 
-const unavailable = () => AiError.make({
+const unavailable = (error: unknown) => AiError.make({
   module: "Tide",
-  method: "dispatch",
+  method: error instanceof AIError && error.reason === "Budget" ? "budget" : "dispatch",
   reason: new AiError.InvalidRequestError({ description: "The model profile or budget is unavailable." })
 })
 

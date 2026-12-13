@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "description": "Private Personal OS workspace",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "personal-os": "node apps/cli/src/Main.ts",

@@ -99,6 +99,7 @@ COPY --from=build /workspace/packages/api/dist packages/api/dist
 COPY --from=build /workspace/packages/protocol/dist packages/protocol/dist
 COPY --from=build /workspace/apps/server/drizzle apps/server/drizzle
 COPY --from=build /workspace/apps/server/drizzle-fixtures apps/server/drizzle-fixtures
+COPY LICENSE /workspace/LICENSE
 ARG REVISION=development
 ENV REVISION=${REVISION} BIND=0.0.0.0 NODE_ENV=production
 USER node

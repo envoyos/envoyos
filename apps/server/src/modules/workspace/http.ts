@@ -21,9 +21,11 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { context, cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
 import { currentGrant, providers } from "./Providers.ts"
 import { publicFiles } from "./PublicFiles.ts"
+import { changeQuota, QuotaConflict, workloads } from "./Workloads.ts"
 
 const failure = (error: unknown) => {
   const reject = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
+  if (error instanceof QuotaConflict) return reject(409, "Conflict")
   if (error instanceof Unauthorized) return reject(401, "Unauthorized")
   if (error instanceof Settings.SettingsError && error.reason !== "Corrupt") {
     return error.reason === "Conflict" ? reject(409, "Conflict") : reject(400, "Invalid")
@@ -148,6 +150,8 @@ export const operations = (apps: ReadonlyArray<string>) => {
     HttpApi.make("envoyos").add(maintenance),
     "workspaceMaintenance",
     (h) => h.handleAll({
+      workloads: () => session(apps, "system", workloads).pipe(Effect.catch(failure)),
+      quota: ({ payload }) => session(apps, "system", (call) => changeQuota(call, payload)).pipe(Effect.catch(failure)),
       cache: () => owner(Effect.flatMap(ReadCache, (c) => c.stats)),
       status: () => owner(diagnostics()),
       rebuild: ({ payload }) =>

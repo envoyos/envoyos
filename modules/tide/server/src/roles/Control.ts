@@ -13,7 +13,7 @@ import { ActionsSweepCron } from "../modules/telegram/TelegramActions.ts"
 import { IdempotencySweep } from "../platform/http/Idempotency.ts"
 import { whenScheduled } from "./Schedules.ts"
 
-const Sweeps = whenScheduled(Layer.mergeAll(
+const crons = [
   ActionsSweepCron,
   IdempotencySweep,
   CapturesRetentionCron,
@@ -33,7 +33,16 @@ const Sweeps = whenScheduled(Layer.mergeAll(
   BriefTextCron,
   PeopleStatsCron,
   HealthDailyCron
-))
+] as const
+
+/**
+ * The operator view and cluster scheduler share one list.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.0.1
+ */
+export const schedules = crons.map((entry) => entry.schedule)
 
 /**
  * The singletons and crons.
@@ -42,4 +51,4 @@ const Sweeps = whenScheduled(Layer.mergeAll(
  * @category operations
  * @since 0.0.1
  */
-export const ControlLive = Sweeps
+export const ControlLive = whenScheduled(Layer.mergeAll(...crons))

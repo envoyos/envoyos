@@ -91,6 +91,8 @@ const diagnostics = Schema.Struct({
   failed: Schema.Int,
   rebuilds: Schema.Array(progress)
 })
+const bytes = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+const storageQuota = Schema.Struct({ stored: bytes, reserved: bytes, limit: bytes })
 const model = Schema.Literals(["fixture-v1", "fixture-v2"])
 
 /**
@@ -101,6 +103,24 @@ const model = Schema.Literals(["fixture-v1", "fixture-v2"])
  * @since 0.0.1
  */
 export const maintenance = HttpApiGroup.make("workspaceMaintenance").add(
+  HttpApiEndpoint.get("workloads", "/system/workloads", {
+    error,
+    success: Schema.Array(Schema.Struct({
+      app: Schema.String,
+      capabilities: Schema.Array(Schema.String),
+      storage: storageQuota,
+      schedules: Schema.Array(Schema.Struct({
+        name: Schema.String,
+        enabled: Schema.Boolean,
+        nextRun: Schema.NullOr(Schema.Int)
+      }))
+    }))
+  }),
+  HttpApiEndpoint.post("quota", "/system/storage/quota", {
+    error,
+    payload: Schema.Struct({ app: Schema.NonEmptyString, limit: bytes, previous: bytes }),
+    success: storageQuota
+  }),
   HttpApiEndpoint.get("cache", "/system/cache", {
     error,
     success: Schema.Struct({

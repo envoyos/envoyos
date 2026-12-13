@@ -13,18 +13,21 @@ import * as Exit from "effect/Exit"
  * @since 0.0.1
  */
 export const measuredCron = <E, R>(options: Parameters<typeof ClusterCron.make<E, R>>[0]) =>
-  ClusterCron.make({
-    shardGroup: "scheduler",
-    ...options,
-    name: "tide." + options.name,
-    execute: Effect.gen(function*() {
-      const [took, exit] = yield* Effect.timed(Effect.exit(options.execute))
-      const seconds = Duration.toSeconds(took)
-      if (Exit.isSuccess(exit)) yield* Effect.logDebug("Cron ran", { cron: options.name, seconds })
-      else yield* Effect.logError("Cron failed", { cron: options.name, seconds }, exit.cause)
-      return yield* exit
-    })
-  })
+  Object.assign(
+    ClusterCron.make({
+      shardGroup: "scheduler",
+      ...options,
+      name: "tide." + options.name,
+      execute: Effect.gen(function*() {
+        const [took, exit] = yield* Effect.timed(Effect.exit(options.execute))
+        const seconds = Duration.toSeconds(took)
+        if (Exit.isSuccess(exit)) yield* Effect.logDebug("Cron ran", { cron: options.name, seconds })
+        else yield* Effect.logError("Cron failed", { cron: options.name, seconds }, exit.cause)
+        return yield* exit
+      }).pipe(Effect.withSpan("Schedules.execute", { attributes: { app: "tide", operation: "tide." + options.name } }))
+    }),
+    { schedule: { name: "tide." + options.name, cron: options.cron } }
+  )
 
 /**
  * A workflow's body with each run of it logged: `done`, `failed`, or `suspended` when it stops to wait (a durable

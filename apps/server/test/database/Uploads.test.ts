@@ -12,12 +12,13 @@ import { usage } from "@envoyos/storage/uploads/Quota"
 import { blobs, objects, quotas, uploadParts } from "@envoyos/storage/uploads/Schema"
 import { abort, complete, expire, sign, start, status } from "@envoyos/storage/uploads/Uploads"
 import { eq } from "drizzle-orm"
-import { Clock, Effect } from "effect"
+import { Clock, ConfigProvider, Effect } from "effect"
 import { HttpBody, HttpClient } from "effect/http"
 
 import { createHash, randomUUID } from "node:crypto"
 
 import { providers } from "../../src/modules/workspace/Providers.ts"
+import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { providerContract } from "../fixtures/Provider.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -147,6 +148,32 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           ), { concurrency: 2 })
         const winner = outcomes.findIndex((value) => typeof value !== "string")
         assert.strictEqual(outcomes[1 - winner], "QuotaExceeded")
+
+        const operator = {
+          actor: { kind: "owner" as const, id, fresh: true },
+          apps: [app, "tide"],
+          now: 0,
+          traceId: randomUUID(),
+          origin: "https://api.envoyos.localhost"
+        }
+        const inspect = db.transaction((tx) => workloads({ ...operator, tx }))
+        const [current, tide] = yield* inspect
+        assert.deepStrictEqual(current.storage, { stored: 0, reserved: body.length, limit: body.length })
+        assert.include(tide.capabilities, "mcp")
+        assert.isTrue(tide.schedules.some((row) => row.name === "tide.capture.resume" && row.nextRun === 120000))
+        const [, paused] = yield* inspect.pipe(Effect.provide(ConfigProvider.layer(
+          ConfigProvider.fromUnknown({ ENVOYOS_TIDE_SCHEDULES_ENABLED: "false" })
+        )))
+        assert.isTrue(paused.schedules.every((row) => !row.enabled && row.nextRun === null))
+        const resize = (limit: number, previous: number, fresh = true) =>
+          db.transaction((tx) =>
+            changeQuota({ ...operator, tx, actor: { ...operator.actor, fresh } }, { app, previous, limit })
+          )
+        assert.strictEqual((yield* Effect.flip(resize(1, body.length)))._tag, "QuotaConflict")
+        assert.strictEqual((yield* Effect.flip(resize(20, body.length, false)))._tag, "Unauthorized")
+        assert.strictEqual((yield* resize(10, body.length)).limit, 10)
+        assert.strictEqual((yield* Effect.flip(resize(20, body.length)))._tag, "QuotaConflict")
+        assert.strictEqual((yield* inspect)[0].storage.limit, 10)
 
         const request = requests[winner]
         const attempt = yield* start(actor, request)

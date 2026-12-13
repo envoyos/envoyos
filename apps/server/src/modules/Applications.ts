@@ -7,7 +7,7 @@
 import type { server } from "@envoyos/mcp/Server"
 import { registeredProducts } from "@envoyos/protocol/Application"
 import { type Provider, registered } from "@envoyos/search/Providers"
-import type { Layer } from "effect"
+import type { Config, Cron, Layer } from "effect"
 
 import type { ServerConfig } from "../config/ServerConfig.ts"
 import { installed } from "./Installed.ts"
@@ -22,6 +22,10 @@ import { installed } from "./Installed.ts"
 export interface ApplicationModule {
   readonly id: string
   readonly telegram?: boolean
+  readonly scheduler?: {
+    readonly enabled: Config.Config<boolean>
+    readonly schedules: ReadonlyArray<{ readonly name: string; readonly cron: Cron.Cron }>
+  }
   readonly search?: ReadonlyArray<Provider>
   readonly mcp?: {
     readonly catalogue: ReadonlyArray<{

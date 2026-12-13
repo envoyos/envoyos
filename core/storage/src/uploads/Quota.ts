@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type { Transaction } from "@envoyos/database/Database"
-import { and, eq, isNull, sum } from "drizzle-orm"
+import { and, eq, inArray, isNull, sum } from "drizzle-orm"
 import { Config, Effect, Schema } from "effect"
 
 import { objects, quotas, uploads } from "./Schema.ts"
@@ -54,4 +54,31 @@ export const usage = Effect.fnUntraced(function*(tx: Transaction, app: string, o
   ))
 
   return { stored: Number(stored.bytes), reserved: Number(reserved.bytes) }
+})
+
+/**
+ * Reads limits for the operator without creating quota rows or blocking upload reservations.
+ *
+ * @stability experimental
+ * @category getters
+ * @since 0.0.1
+ */
+export const inventory = Effect.fnUntraced(function*(tx: Transaction, apps: ReadonlyArray<string>, owner: string) {
+  const fallback = yield* defaultQuota
+  const limits = tx.select({ app: quotas.app, limit: quotas.limitBytes }).from(quotas)
+    .where(and(eq(quotas.owner, owner), inArray(quotas.app, apps)))
+  const stored = tx.select({ app: objects.app, bytes: sum(objects.bytes).as("stored") }).from(objects)
+    .where(and(eq(objects.owner, owner), inArray(objects.app, apps), isNull(objects.deletedAt)))
+    .groupBy(objects.app)
+  const reserved = tx.select({ app: uploads.app, bytes: sum(uploads.bytes).as("reserved") }).from(uploads)
+    .where(and(eq(uploads.owner, owner), inArray(uploads.app, apps), eq(uploads.state, "pending")))
+    .groupBy(uploads.app)
+  const maximum = new Map((yield* limits).map((row) => [row.app, row.limit]))
+  const committed = new Map((yield* stored).map((row) => [row.app, Number(row.bytes)]))
+  const pending = new Map((yield* reserved).map((row) => [row.app, Number(row.bytes)]))
+  return (app: string) => ({
+    limit: maximum.get(app) ?? fallback,
+    stored: committed.get(app) ?? 0,
+    reserved: pending.get(app) ?? 0
+  })
 })

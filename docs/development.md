@@ -91,6 +91,10 @@ Declare native MCP tools, resources and prompts in the adapter's `mcp` catalogue
 
 For a product event, add an entry such as `{"name":"studio.page.saved","resource":"page","version":1,"search":true}` to the product's `events` array in `packages/protocol/src/products.json`. Call `publish` from `@envoyos/events/Outbox` in the transaction that saves the page. For searchable events, supply an adapter `search` provider for that resource. Implement `load` for event delivery, `enumerate` for rebuilds and `resolve` to recheck read access.
 
+The owner can inspect enabled apps, capabilities, upload usage and cron schedules at `GET /system/workloads`. Each schedule reports its next expected run in epoch milliseconds. Disabled schedules return null. Tide uses `ENVOYOS_TIDE_SCHEDULES_ENABLED` in both the scheduler and API. Keep that setting in sync across roles. Look for `Schedules.execute` spans with the schedule name in `operation` to inspect actual runs.
+
+Use `POST /system/storage/quota` with `app`, `previous` and `limit` in bytes after fresh owner verification. A stale limit or a limit below stored and reserved bytes returns 409. These limits cover shared uploads. Direct product writes to object storage bypass upload reservations.
+
 Use `pnpm envoyos create widget studio recent` for a widget descriptor. The same syntax accepts command, job and integration. These are declarations. Scheduling, provider grants and execution need explicit implementation. The central registry is under packages/protocol/src/products.json. Generation writes it last. If interrupted, inspect the reported paths and pending registry before retrying.
 
 Each router owns one React runtime per principal, app and grant revision. Share a query between its loader and component, then discard the runtime on revocation. Use separate upload checkpoint slots for concurrent files. Preferences belong to the current origin.

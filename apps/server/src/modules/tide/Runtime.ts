@@ -9,8 +9,9 @@ import { Models } from "@envoyos/tide-server/platform/models/Models"
 import { RateLimiterLive } from "@envoyos/tide-server/platform/ratelimit/RateLimits"
 import { ObjectStorage } from "@envoyos/tide-server/platform/storage/ObjectStorage"
 import { ApiRoutes } from "@envoyos/tide-server/roles/Api"
-import { ControlLive } from "@envoyos/tide-server/roles/Control"
+import { ControlLive, schedules } from "@envoyos/tide-server/roles/Control"
 import { FeaturesLive } from "@envoyos/tide-server/roles/Features"
+import { schedulesEnabled } from "@envoyos/tide-server/roles/Schedules"
 import { IngestLive, NotifyLive } from "@envoyos/tide-server/roles/Workers"
 import { Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -45,6 +46,7 @@ export const tideServices = (config: ServerConfig) =>
 export const application = {
   id: "tide",
   telegram: true,
+  scheduler: { enabled: schedulesEnabled, schedules },
   mcp: { catalogue: tideCatalogue, registrations: tideRegistrations },
   runtime: (config: ServerConfig) => {
     const services = tideServices(config).pipe(Layer.provide(tideInvalidation))

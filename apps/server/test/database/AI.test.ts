@@ -16,6 +16,7 @@ import type * as AI from "@envoyos/protocol/AI"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
 import { meteredClient } from "@envoyos/tide-server/platform/models/Anthropic"
+import { openAiClient } from "@envoyos/tide-server/platform/models/OpenAI"
 import { ConfigProvider, Effect, FileSystem, Layer, Redacted, Stream } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
@@ -175,6 +176,62 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.strictEqual(row.cost, 11)
         assert.isTrue(yield* Effect.isFailure(send))
         assert.strictEqual(calls, 1)
+      }).pipe(Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)]))
+    }))
+
+  it.effect("installs paired profiles atomically without returning a key or overwriting stale revisions", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services, token } = yield* receiver
+      const secret = { provider: "openai", key: Redacted.make(token) } as const
+      const config = { ...profile, provider: secret.provider, privacy: ["internal"] } as const
+      const input = { secret, profiles: [{ ...config, name: "draft" }, { ...config, name: "small" }] }
+
+      yield* Effect.gen(function*() {
+        assert.isTrue(yield* Effect.isFailure(Models.install({ ...actor, fresh: false }, input)))
+        const result = yield* Models.install(actor, input)
+        assert.strictEqual(result[0].connection, result[1].connection)
+        assert.notInclude(JSON.stringify(result), token)
+
+        const stale = { secret, profiles: [{ ...config, name: "draft", revision: 1 }, { ...config, name: "small" }] }
+        assert.isTrue(yield* Effect.isFailure(Models.install(actor, stale)))
+        assert.deepStrictEqual((yield* Models.list(actor)).map((item) => item.revision), [1, 1])
+      }).pipe(Effect.provide([runtime, services]))
+    }))
+
+  it.effect("routes Tide to OpenAI through the vault and settles Responses API usage", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services, token } = yield* receiver
+      const principal = { ...actor, apps: ["tide"] }
+      const client = HttpClient.make((request) => {
+        assert.isTrue(request.headers.authorization === "Bearer " + token)
+        assert.isTrue(request.url.endsWith("/responses"))
+
+        return Effect.succeed(HttpClientResponse.fromWeb(
+          request,
+          Response.json({
+            id: "resp_test",
+            model: "test",
+            created_at: 1,
+            output: [],
+            usage: { input_tokens: 7, output_tokens: 4, total_tokens: 11 }
+          })
+        ))
+      })
+
+      yield* Effect.gen(function*() {
+        yield* Models.install(principal, {
+          secret: { provider: "openai", key: Redacted.make(token) },
+          profiles: [{ ...profile, name: "tide-small", provider: "openai", apps: ["tide"], privacy: ["internal"] }]
+        })
+        const [selected] = yield* Models.list(principal)
+        const service = yield* openAiClient(actor.owner, selected)
+
+        yield* service.createResponse({ model: "test", input: "hello", max_output_tokens: 80 })
+
+        const [usage] = yield* Budgets.usage(principal)
+        assert.strictEqual(usage.cost, 11)
       }).pipe(Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)]))
     }))
 

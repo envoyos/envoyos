@@ -153,9 +153,31 @@ export function createWorld(scenario: string) {
       bytes: 3198485555
     })),
     models: [
-      { name: "Claude", provider: "Claude", status: "Active" },
-      { name: "Default", provider: "OpenAI", status: "Active" },
-      { name: "Research", provider: "Anthropic", status: "Active" }
+      {
+        name: "tide-draft",
+        model: "claude-sonnet-5-5",
+        provider: "anthropic",
+        enabled: true,
+        revision: 3,
+        apps: ["tide"],
+        maxTokens: 8000,
+        context: 96000,
+        modes: ["text", "vision", "structured"],
+        pricing: { input: 4000000, output: 10000000 }
+      },
+      {
+        name: "tide-small",
+        model: "claude-haiku-5-5",
+        provider: "anthropic",
+        enabled: true,
+        revision: 2,
+        apps: ["tide"],
+        maxTokens: 2000,
+        context: 96000,
+        modes: ["text", "vision", "structured"],
+        pricing: { input: 200000, output: 500000 }
+      },
+      { name: "research", model: "Research", provider: "openai", enabled: false, apps: ["analytics"], modes: ["text"] }
     ],
     agents: [
       { id: "research", name: "Research assistant", app: "tide", status: "Active" },

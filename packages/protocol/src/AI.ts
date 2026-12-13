@@ -108,6 +108,17 @@ export const secret = Schema.Struct({
 })
 
 /**
+ * A single vault write can bind both Tide roles without returning key material.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const installation = Schema.Struct({
+  secret,
+  profiles: Schema.Array(profile).check(Schema.isMinLength(1), Schema.isMaxLength(2))
+})
+
+/**
  * Optional cost, token and request ceilings scoped to one period.
  *
  * @stability unstable

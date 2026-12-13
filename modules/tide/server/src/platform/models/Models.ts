@@ -1,17 +1,27 @@
 import * as AnthropicClient from "@effect/ai-anthropic/AnthropicClient"
 import * as AnthropicLanguageModel from "@effect/ai-anthropic/AnthropicLanguageModel"
+import * as OpenAiClient from "@effect/ai-openai/OpenAiClient"
+import * as OpenAiLanguageModel from "@effect/ai-openai/OpenAiLanguageModel"
+import { list } from "@envoyos/ai/Models"
+import { Database } from "@envoyos/database/Database"
+import type { Credentials } from "@envoyos/identity/Credentials"
+import { owner } from "@envoyos/identity/passkeys/Schema"
 import { ModelsOff } from "@envoyos/tide-domain/Errors"
+import type { ModelPrice } from "@envoyos/tide-domain/models/Prices"
 import type * as AiError from "effect/ai/AiError"
 import type * as LanguageModel from "effect/ai/LanguageModel"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import type { HttpClient } from "effect/http"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
 import * as Predicate from "effect/Predicate"
 import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
+
 import { meteredClient } from "./Anthropic.ts"
+import { openAiClient } from "./OpenAI.ts"
 
 /**
  * How hard Sonnet thinks: `medium` for Ask, `low` for one-shot drafts.
@@ -59,7 +69,9 @@ const OFF = "Enable Tide models and configure the tide-draft and tide-small prof
  * @category services
  * @since 0.0.1
  */
-export class Models extends Context.Service<Models, {
+interface ActiveModels {
+  readonly draftPrice?: ModelPrice
+  readonly smallPrice?: ModelPrice
   readonly draftModel: string
   readonly smallModel: string
   /** `false` without a key: every call fails with `ModelsOff`. */
@@ -77,7 +89,19 @@ export class Models extends Context.Service<Models, {
   readonly small: <A, E, R>(
     effect: Effect.Effect<A, E, R>
   ) => Effect.Effect<A, E | AiError.AiError | ModelsOff, Exclude<R, LanguageModel.LanguageModel>>
-}>()("@envoyos/tide-server/Models") {
+}
+
+/**
+ * Resolve provider changes at the start of each turn without switching models mid-stream.
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
+export class Models
+  extends Context.Service<Models, ActiveModels & { readonly current?: Effect.Effect<ActiveModels> }>()(
+    "@envoyos/tide-server/Models"
+  )
+{
   /** The models on three layers: Sonnet at medium and at low effort, and Haiku. */
   static readonly make = (models: {
     readonly draft: Model
@@ -128,36 +152,87 @@ export class Models extends Context.Service<Models, {
         Layer.orDie
       )
 
-    return Layer.succeed(
-      Models,
-      Models.make({
-        draft: {
-          id: draft,
-          layer: model(draft, draftClient, {
-            max_tokens: 8000,
-            cache_control: { type: "ephemeral", ttl: "1h" },
-            output_config: { effort: "medium" }
-          })
-        },
-        draftLow: {
-          id: draft,
-          layer: model(draft, draftClient, {
-            max_tokens: 4000,
-            cache_control: { type: "ephemeral", ttl: "1h" },
-            output_config: { effort: "low" }
-          })
-        },
-        // Haiku 5.5 thinks at `medium` unless told otherwise.
-        small: {
-          id: small,
-          layer: model(small, smallClient, {
-            max_tokens: 2000,
-            cache_control: { type: "ephemeral" },
-            output_config: { effort: "low" }
-          })
+    const db = yield* Database
+    const context = yield* Effect.context<Database | Credentials | HttpClient.HttpClient>()
+    const defaults = Models.make({
+      draft: {
+        id: draft,
+        layer: model(draft, draftClient, {
+          max_tokens: 8000,
+          output_config: { effort: "medium" },
+          cache_control: { type: "ephemeral", ttl: "1h" }
+        })
+      },
+      draftLow: {
+        id: draft,
+        layer: model(draft, draftClient, {
+          max_tokens: 4000,
+          output_config: { effort: "low" },
+          cache_control: { type: "ephemeral", ttl: "1h" }
+        })
+      },
+      small: {
+        id: small,
+        layer: model(small, smallClient, {
+          max_tokens: 2000,
+          output_config: { effort: "low" },
+          cache_control: { type: "ephemeral" }
+        })
+      }
+    })
+
+    const current = Effect.gen(function*() {
+      const [identity] = yield* db.select({ id: owner.id }).from(owner).limit(1)
+      if (!identity) return defaults
+
+      const profiles = yield* list({ owner: identity.id, apps: ["tide"], fresh: false, trace: crypto.randomUUID() })
+      const route = Effect.fnUntraced(
+        function*(name: string, fallback: string, client: AnthropicClient.Service, tokens: number, effort: Effort) {
+          const profile = profiles.find((row) => row.name === name && row.enabled && row.apps.includes("tide"))
+          const id = profile?.model ?? fallback
+          const limit = Math.min(tokens, profile?.maxTokens ?? tokens)
+
+          if (profile?.provider === "openai") {
+            const service = yield* openAiClient(identity.id, profile)
+            const layer = OpenAiLanguageModel.layer({
+              model: id,
+              config: { max_output_tokens: limit, store: false, strictJsonSchema: false }
+            }).pipe(
+              Layer.provide(Layer.succeed(OpenAiClient.OpenAiClient, service)),
+              Layer.orDie
+            )
+            const rate = profile.pricing
+            return {
+              id,
+              layer,
+              price: rate && { input: rate.input, output: rate.output, cacheRead: rate.cached ?? rate.input }
+            }
+          }
+
+          return {
+            id,
+            layer: model(id, client, {
+              max_tokens: limit,
+              output_config: { effort },
+              cache_control: name === "tide-small" ? { type: "ephemeral" } : { type: "ephemeral", ttl: "1h" }
+            }),
+            price: undefined
+          }
         }
-      })
-    )
+      )
+
+      const primary = yield* route("tide-draft", draft, draftClient, 8000, "medium")
+      const draftLow = yield* route("tide-draft", draft, draftClient, 4000, "low")
+      const secondary = yield* route("tide-small", small, smallClient, 2000, "low")
+
+      return {
+        ...Models.make({ draft: primary, draftLow, small: secondary }),
+        ...(primary.price ? { draftPrice: primary.price } : {}),
+        ...(secondary.price ? { smallPrice: secondary.price } : {})
+      }
+    }).pipe(Effect.provide(context), Effect.orDie)
+
+    return Layer.succeed(Models, Models.of({ ...defaults, current }))
   }))
 
   /** `layerNoDeps` on the platform's `fetch`. */

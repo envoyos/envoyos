@@ -40,6 +40,11 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
     success: Schema.Struct({ id: uuid }),
     error
   }),
+  HttpApiEndpoint.post("install", "/system/ai/install", {
+    payload: AI.installation,
+    success: Schema.Array(AI.profile),
+    error
+  }),
   HttpApiEndpoint.get("profiles", "/system/ai/profiles", { success: Schema.Array(AI.profile), error }),
   HttpApiEndpoint.get("models", "/system/ai/models", result),
   HttpApiEndpoint.post("configure", "/system/ai/profiles", { payload: AI.profile, success: AI.profile, error }),

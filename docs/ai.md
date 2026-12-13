@@ -2,6 +2,12 @@
 
 The gateway sends requests only through profiles approved for the calling app and deployment. No profile ships enabled. Use a recent owner session and CSRF proof for configuration. Keep remote API keys in the [credential vault](identity.md).
 
+## Configure Tide
+
+Sign in as owner and open **Models → Configure Tide**. Choose Anthropic or OpenAI, enter a provider API key, and confirm the model IDs and USD rates per million tokens. Use OpenAI Responses models that support tools, vision, streaming and structured output. Codex account logins are not API keys.
+
+The Console sends the key once over HTTPS to `POST /system/ai/install`. The server requires recent authentication, stores the key in the credential vault, and updates both profile revisions atomically. A concurrent edit cancels the transaction. Preview uses simulated data and never accepts a key. The deployment AI switch, user preferences and budgets still apply.
+
 ## Connect a provider
 
 Use the central API host. Send `provider` and `key` to `POST /system/ai/connections`. Save its returned ID in the profile's `connection` field. For Anthropic, an existing [connected account](integrations.md) ID in `integration` can replace the AI credential. Local Ollama can run without a key.

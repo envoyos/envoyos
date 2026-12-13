@@ -1208,6 +1208,9 @@ importers:
       '@effect/ai-anthropic':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
+      '@effect/ai-openai':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
       '@effect/chat-telegram':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
@@ -2024,6 +2027,11 @@ packages:
 
   '@effect/ai-anthropic@4.2.1':
     resolution: {integrity: sha512-HWES05v3WnIRfg9I7a1+g+uUs5phBK3KFv7ND00IGUV9MJMjZ9107jxL2xCs1ml0B0SIxmYaFCD8mHdvJYvfAQ==}
+    peerDependencies:
+      effect: ^4.2.1
+
+  '@effect/ai-openai@4.2.1':
+    resolution: {integrity: sha512-+BIQrddpazg6lvS96MJ8jVYq832vHi3hVriRQQmXyi2IHFkkVQBl7aHe7avYFOke06YNDqglqCa9JvIDnBUnVA==}
     peerDependencies:
       effect: ^4.2.1
 
@@ -5098,6 +5106,10 @@ snapshots:
       typescript: 6.0.3
 
   '@effect/ai-anthropic@4.2.1(effect@4.2.1)':
+    dependencies:
+      effect: 4.2.1
+
+  '@effect/ai-openai@4.2.1(effect@4.2.1)':
     dependencies:
       effect: 4.2.1
 

@@ -18,7 +18,7 @@ For Dokploy, stage the contents of `dist/products/tide` in `/srv/envoyos/product
 Use the optional server file `/run/envoyos/tide.env` in production. Keep secrets out of the browser build.
 
 - Set a stable random `ENVOYOS_TIDE_AUDIT_IP_SALT` for consistent audit hashes across restarts. Set `ENVOYOS_TIDE_TRUSTED_PROXY_HOPS` to the trusted proxy count. It defaults to one.
-- AI starts off. Configure priced Anthropic profiles `tide-draft` and `tide-small` with access for Tide in the shared model service. Match `ENVOYOS_TIDE_MODEL_DRAFT` and `ENVOYOS_TIDE_MODEL_SMALL` to the approved model IDs. Allow the required streaming, tool, structured output and image capabilities. Set spending limits before enabling `ENVOYOS_TIDE_AI_ENABLED=true`. Tide also applies daily and monthly defaults of USD 8 and 150 through `ENVOYOS_TIDE_AI_DAILY_USD` and `ENVOYOS_TIDE_AI_MONTHLY_USD`.
+- AI starts off. Open Console → Models → Configure Tide to set the priced `tide-draft` and `tide-small` profiles. Choose Anthropic or an OpenAI Responses model with tools, structured output and vision. Tide resolves the active profiles for each turn. Set spending limits before enabling `ENVOYOS_TIDE_AI_ENABLED=true`. Tide also applies daily and monthly defaults of USD 8 and 150 through `ENVOYOS_TIDE_AI_DAILY_USD` and `ENVOYOS_TIDE_AI_MONTHLY_USD`.
 - Telegram is optional. Configure both `ENVOYOS_TIDE_TELEGRAM_BOT_TOKEN` and `ENVOYOS_TIDE_TELEGRAM_BOT_USERNAME` and link the bot from Tide. Only one installation should poll that bot.
 - Set `ENVOYOS_TIDE_SCHEDULES_ENABLED=false` to pause periodic sweeps. To stop Tide, include `tide` in `ENVOYOS_DISABLED` across roles and remove its static host. Preserve the database and object prefix.
 

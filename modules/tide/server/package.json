@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@effect/ai-anthropic": "4.2.1",
+    "@effect/ai-openai": "4.2.1",
     "@effect/chat-telegram": "4.2.1",
     "@effect/platform-node": "catalog:",
     "@effect/sql-pg": "catalog:",

@@ -143,6 +143,34 @@ export const configure = Effect.fn("AI.configure")(function*(principal: Principa
 })
 
 /**
+ * Commit the vault entry and profile revisions together. A stale revision rolls back the entire change.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const install = Effect.fn("AI.install")(function*(principal: Principal, input: typeof AI.installation.Type) {
+  if (!principal.fresh) return yield* reject("Denied")
+
+  if (
+    input.profiles.some((profile) =>
+      profile.provider !== input.secret.provider ||
+      profile.connection || profile.integration || !profile.pricing || !profile.apps.length
+    )
+  ) return yield* reject("Invalid")
+
+  const db = yield* Database
+
+  return yield* db.transaction(() => Effect.gen(function*() {
+    const { id } = yield* connect(principal, input.secret)
+
+    return yield* Effect.forEach(
+      [...input.profiles].sort((a, b) => a.name.localeCompare(b.name)),
+      (profile) => configure(principal, { ...profile, connection: id })
+    )
+  }))
+})
+
+/**
  * Returns deterministic fallback candidates without relaxing the original privacy policy.
  *
  * @stability unstable

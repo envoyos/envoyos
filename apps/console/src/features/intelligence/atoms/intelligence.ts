@@ -10,7 +10,7 @@ import { Atom } from "effect/reactivity"
 
 import { type Projection, rows } from "../../../atoms/context.ts"
 
-const intelligenceModelsAtom = EnvoyosApiClient.query("intelligence", "models", {
+const intelligenceModelsAtom = EnvoyosApiClient.query("intelligence", "profiles", {
   reactivityKeys: queryKeys.intelligence.list
 })
 

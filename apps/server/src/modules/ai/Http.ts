@@ -88,6 +88,7 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
     (handlers) => handlers.handleAll({
       providers: () => owner(() => Effect.succeed(providers.literals)),
       connect: ({ payload }) => owner((actor) => Models.connect(actor, payload)),
+      install: ({ payload }) => owner((actor) => Models.install(actor, payload)),
       profiles: () => owner(Models.list),
       models: () =>
         owner((actor) =>

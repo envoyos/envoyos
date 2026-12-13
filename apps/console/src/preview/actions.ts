@@ -11,6 +11,16 @@ import type { createWorld } from "./world/console.ts"
  */
 export function previewActions({ fixtures, runs }: ReturnType<typeof createWorld>) {
   return (action: Change["action"]) => ({ row, value }: Pick<Change, "row" | "value">) => Effect.sync(() => {
+    if (action === "installModels" && Array.isArray(row.profiles)) {
+      for (const profile of row.profiles) {
+        const existing = fixtures.models.find((entry) => entry.name === profile.name)
+        const updated = { ...profile, revision: (profile.revision ?? 0) + 1 }
+        if (existing) Object.assign(existing, updated)
+        else fixtures.models.push(updated)
+      }
+
+      return { saved: true }
+    }
     if (action === "issueTide") {
       const client = {
         ...row,

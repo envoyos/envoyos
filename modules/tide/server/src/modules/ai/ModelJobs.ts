@@ -42,7 +42,7 @@ export class ModelJobs extends Context.Service<ModelJobs, {
   static readonly layer = Layer.effect(
     ModelJobs,
     Effect.gen(function*() {
-      const models = yield* Models
+      const routing = yield* Models
       const spend = yield* Spend
 
       const generate = <S extends Schema.Encoder<Record<string, any>, unknown>>(
@@ -51,6 +51,7 @@ export class ModelJobs extends Context.Service<ModelJobs, {
         options: { readonly schema: S; readonly prompt: Prompt.RawInput; readonly effort?: Effort }
       ): Effect.Effect<JobOutcome<S["Type"]>, AiError.AiError | ModelsOff, S["DecodingServices"]> =>
         Effect.gen(function*() {
+          const models = routing.current ? yield* routing.current : routing
           if (!models.on) return yield* new ModelsOff({ message: "Tide models are disabled." })
           const check = yield* spend.check(userId, job)
           if (check._tag !== "Ok") return { _tag: "Skipped", check } as const
@@ -66,11 +67,12 @@ export class ModelJobs extends Context.Service<ModelJobs, {
             : yield* models.draftOnce(request, options.effort === undefined ? {} : { effort: options.effort })
           const model = info.role === "small" ? models.smallModel : models.draftModel
           const usage = tokenUsage(response.usage)
-          yield* spend.record(userId, job, model, usage)
+          const price = info.role === "small" ? models.smallPrice : models.draftPrice
+          yield* spend.record(userId, job, model, usage, price)
           return {
             _tag: "Answered",
             value: response.value,
-            costMicros: costMicros(model, usage, info.cacheTtl)
+            costMicros: costMicros(model, usage, info.cacheTtl, price)
           } as const
         }).pipe(Effect.withSpan("ModelJobs.generate", { attributes: { "tide.model.job": job } }))
 

@@ -1,7 +1,7 @@
 import { ModelsStatus, type SpendRow } from "@envoyos/tide-domain/api/ModelsApi"
 import type { UserId } from "@envoyos/tide-domain/Ids"
 import { checkSpend, JOBS, ModelJob, type SpendCheck } from "@envoyos/tide-domain/models/Jobs"
-import { costMicros, type TokenUsage } from "@envoyos/tide-domain/models/Prices"
+import { costMicros, type ModelPrice, type TokenUsage } from "@envoyos/tide-domain/models/Prices"
 import type { Settings } from "@envoyos/tide-domain/settings/Settings"
 import { and, desc, eq, gte, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -52,7 +52,13 @@ export class Spend extends Context.Service<Spend, {
   /** Whether `job` may run now for the user: off without a key or with its switch off, else by its tier. */
   readonly check: (userId: UserId, job: ModelJob) => Effect.Effect<SpendCheck>
   /** Adds a call to today's row and answers the day's and month's totals. Notifies once when a cap is crossed. */
-  readonly record: (userId: UserId, job: ModelJob, model: string, usage: TokenUsage) => Effect.Effect<SpendTotals>
+  readonly record: (
+    userId: UserId,
+    job: ModelJob,
+    model: string,
+    usage: TokenUsage,
+    price?: ModelPrice
+  ) => Effect.Effect<SpendTotals>
   /** The models' state, spend and caps, and each job's check, for Settings → AI and Home's meter. */
   readonly status: (userId: UserId) => Effect.Effect<ModelsStatus>
   /** Spend by day, job and model over the last `days` UTC days, newest day first. */
@@ -103,9 +109,9 @@ export class Spend extends Context.Service<Spend, {
       })
 
       const record = Effect.fn("Spend.record")(
-        function*(userId: UserId, job: ModelJob, model: string, usage: TokenUsage) {
+        function*(userId: UserId, job: ModelJob, model: string, usage: TokenUsage, price?: ModelPrice) {
           const day = yield* today
-          const cost = costMicros(model, usage, JOBS[job].cacheTtl)
+          const cost = costMicros(model, usage, JOBS[job].cacheTtl, price)
           yield* Effect.annotateCurrentSpan({ "tide.model.job": job, "tide.model.cost": cost })
 
           yield* db.insert(modelSpend).values({

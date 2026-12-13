@@ -5,6 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
+import { installation } from "@envoyos/protocol/AI"
 import { registration } from "@envoyos/protocol/Mcp"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
@@ -12,6 +13,8 @@ import { Atom } from "effect/reactivity"
 import type { Operation } from "../../../atoms/operation.ts"
 
 const agentsCancelAtom = EnvoyosApiClient.mutation("agents", "cancel")
+
+const installAtom = EnvoyosApiClient.mutation("intelligence", "install").pipe(Atom.setIdleTTL(0))
 
 const issueAtom = EnvoyosApiClient.mutation("mcp", "issue").pipe(Atom.setIdleTTL(0))
 const revokeAtom = EnvoyosApiClient.mutation("mcp", "revoke")
@@ -29,6 +32,12 @@ export const intelligenceCommands = {
   stop: ({ params }, get) => get.setResult(agentsCancelAtom, {
     reactivityKeys: [...queryKeys.intelligence.changed(params.id), ...queryKeys.runs.invalidate],
     params
+  }),
+
+  installModels: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(installation)(row)
+
+    return yield* get.setResult(installAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
   }),
 
   issueTide: Effect.fnUntraced(function*({ row }, get) {

@@ -5,7 +5,17 @@
  */
 import { PlugIcon } from "@envoyos/ui/icons"
 
-const providers = new Set(["google", "github", "cloudflare", "vercel", "posthog", "openai", "anthropic", "claude"])
+const providers = new Set([
+  "tide",
+  "google",
+  "github",
+  "cloudflare",
+  "vercel",
+  "posthog",
+  "openai",
+  "anthropic",
+  "claude"
+])
 
 /**
  * Preserve contrast for monochrome provider marks in both themes.
@@ -14,7 +24,8 @@ const providers = new Set(["google", "github", "cloudflare", "vercel", "posthog"
  * @since 0.0.1
  */
 export function ProviderMark({ provider }: { provider: string }) {
-  const id = provider.toLowerCase()
+  const name = provider.trim().toLowerCase()
+  const id = name.startsWith("claude") ? "claude" : name.startsWith("gpt-") || name === "codex" ? "openai" : name
 
   if (!providers.has(id)) return <PlugIcon size={18} />
 

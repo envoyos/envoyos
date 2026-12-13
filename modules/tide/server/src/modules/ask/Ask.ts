@@ -115,7 +115,7 @@ export class Ask extends Context.Service<Ask, {
     Effect.gen(function*() {
       const conversations = yield* Conversations
       const spend = yield* Spend
-      const models = yield* Models
+      const routing = yield* Models
       const context = yield* MemoryContext
       const subjects = yield* AskSubjects
       const titles = yield* Titles
@@ -196,6 +196,7 @@ export class Ask extends Context.Service<Ask, {
           }))
 
         return Stream.unwrap(Effect.gen(function*() {
+          const models = routing.current ? yield* routing.current : routing
           if (!models.on) return say(SAY.notSetUp)
           const check = yield* spend.check(userId, "ask")
           if (check._tag === "Off") return say(SAY.off)
@@ -244,7 +245,7 @@ export class Ask extends Context.Service<Ask, {
             origin: { kind: "ask", conversationId: conversation.id, model: models.draftModel },
             untrustedBefore: () => Ref.get(untrusted)
           })
-          return round({ step: 1, prompt, caller, untrusted, author })
+          return round({ models, step: 1, prompt, caller, untrusted, author })
         })).pipe(Stream.withSpan("Ask.turn", { attributes: { "conversation.id": conversation.id } }))
 
         // What the turn learned (and, on the first, the conversation's name), then the run's end.
@@ -278,6 +279,7 @@ export class Ask extends Context.Service<Ask, {
         }
 
         function round(state: {
+          readonly models: Models["Service"]
           readonly step: number
           readonly prompt: Prompt.Prompt
           readonly caller: ToolCaller["Service"]
@@ -285,6 +287,7 @@ export class Ask extends Context.Service<Ask, {
           readonly author: XUserId | null
         }): Stream.Stream<AgUiSchema.Event> {
           return Stream.unwrap(Effect.sync(() => {
+            const { models } = state
             const parts: Array<Response.AnyPart> = []
             const angles = new Map<string, ReadonlyArray<Angle>>()
             let failure: unknown = undefined
@@ -332,7 +335,7 @@ export class Ask extends Context.Service<Ask, {
               const stop = (yield* Deferred.isDone(stopped)) ? yield* Deferred.await(stopped) : null
               const usage = usageOf(parts, state.prompt)
               if (parts.some((part) => part.type === "response-metadata")) {
-                yield* spend.record(userId, "ask", models.draftModel, usage)
+                yield* spend.record(userId, "ask", models.draftModel, usage, models.draftPrice)
               }
               const end = parts.find((part) => part.type === "finish")
               const refused = end?.type === "finish" && end.reason === "content-filter"

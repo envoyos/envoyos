@@ -87,8 +87,8 @@ const CACHE_WRITE = { "5m": 1.25, "1h": 2 } as const
  * @category prices
  * @since 0.0.1
  */
-export const costMicros = (model: string, usage: TokenUsage, cacheTtl: "5m" | "1h"): number => {
-  const price = PRICES[model] ?? PRICES["claude-sonnet-5-5"]!
+export const costMicros = (model: string, usage: TokenUsage, cacheTtl: "5m" | "1h", override?: ModelPrice): number => {
+  const price = override ?? PRICES[model] ?? PRICES["claude-sonnet-5-5"]!
   const prompt = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
   const rates = price.long !== undefined && prompt > price.long.above ? price.long : price
   const total = usage.inputTokens * rates.input +

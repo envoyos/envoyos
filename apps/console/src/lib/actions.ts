@@ -37,6 +37,7 @@ export const labels = {
   resolve: "Resolve",
   silence: "Silence for 1 hour",
   close: "Close session",
+  installModels: "Save model profiles",
   issueTide: "Create Tide client",
   revokeClient: "Revoke client",
   stop: "Cancel agent run",

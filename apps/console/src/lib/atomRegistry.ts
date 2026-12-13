@@ -73,7 +73,13 @@ export function bind(principal: string, grantRevision: string, source: Source) {
     return { registry, atom: commandAtom(action) }
   }
 
-  return { runtime, command, list: collection("pages", source.list), detail: collection("details", source.detail) }
+  return {
+    runtime,
+    command,
+    preview: !source.connection,
+    list: collection("pages", source.list),
+    detail: collection("details", source.detail)
+  }
 }
 
 /**

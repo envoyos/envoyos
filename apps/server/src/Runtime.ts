@@ -1,5 +1,3 @@
-import { cluster, runnerAddress } from "@envoyos/workflows/engine/Cluster"
-import { tide } from "./modules/tide/Runtime.ts"
 /**
  * Server role selection after database compatibility checks.
  *
@@ -21,12 +19,14 @@ import { admit } from "@envoyos/recovery/restore/Isolation"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
 import { engine, type Operations } from "@envoyos/workflows/Engine"
+import { cluster, runnerAddress } from "@envoyos/workflows/engine/Cluster"
 import { installRepair } from "@envoyos/workflows/Schedules"
 import { Config, Duration, Effect, Layer, Metric } from "effect"
 
 import { platformBot, platformWebhook } from "@envoyos/notifications/Bot"
 import { FetchHttpClient } from "effect/http"
 import type { ServerConfig } from "./config/ServerConfig.ts"
+import { enabledModules, extensions } from "./modules/Applications.ts"
 import { pump } from "./modules/events/Dispatch.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
 import { platform } from "./Platform.ts"
@@ -64,16 +64,21 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
 
     yield* admit(config.role === "recovery")
 
-    const enabled = config.role !== "recovery" && config.apps.some(({ id }) => id === "tide")
     if (config.role === "recovery") return platform(config)
-    const webhook = platformWebhook("https://api." + config.domain + config.suffix).pipe(
-      Layer.provide(FetchHttpClient.layer)
-    )
-    if (config.role === "api") {
-      return enabled ? tide(config).pipe(Layer.provide(cluster(yield* runnerAddress, []))) : platform(config, webhook)
-    }
 
     const apps = config.apps.map((app) => app.id)
+    const modules = enabledModules(apps).map((entry) => entry.runtime(config))
+    const telegram = extensions(apps).some((entry) => entry.telegram)
+    const webhook = telegram ? Layer.empty : platformWebhook("https://api." + config.domain + config.suffix).pipe(
+      Layer.provide(FetchHttpClient.layer)
+    )
+    const api = () =>
+      platform(config, Layer.mergeAll(webhook, ...modules.map((entry) => entry.routes))).pipe(
+        Layer.provide(Layer.mergeAll(Layer.empty, ...modules.map((entry) => entry.mcpServices)))
+      )
+    if (config.role === "api") {
+      return modules.length ? api().pipe(Layer.provide(cluster(yield* runnerAddress, []))) : platform(config, webhook)
+    }
 
     if (config.role !== "worker") {
       yield* installRepair()
@@ -99,10 +104,14 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
 
     const execution = engine(config.role, operations, agents(config.role, apps))
 
-    if (enabled) return tide(config).pipe(Layer.provide(execution))
+    const bot = config.role === "worker" || telegram
+      ? Layer.empty
+      : platformBot.pipe(Layer.provide(FetchHttpClient.layer))
 
-    const bot = config.role === "worker" ? Layer.empty : platformBot.pipe(Layer.provide(FetchHttpClient.layer))
-    return Layer.merge(bot, config.role === "all" ? platform(config, webhook) : Layer.empty).pipe(
-      Layer.provide(execution)
-    )
+    return Layer.mergeAll(
+      bot,
+      config.role === "all" ? api() : Layer.empty,
+      ...config.role === "scheduler" ? [] : modules.map((entry) => entry.worker),
+      ...config.role === "worker" ? [] : modules.map((entry) => entry.scheduler)
+    ).pipe(Layer.provide(execution))
   }))

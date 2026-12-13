@@ -6,6 +6,7 @@
 import { Application, reserved } from "@envoyos/protocol/Application"
 import { Console, Effect, FileSystem, Path, Schema } from "effect"
 
+import { adapter, installed } from "./Server.ts"
 import { project } from "./Templates.ts"
 
 const registry = "packages/protocol/src/products.json"
@@ -24,16 +25,17 @@ export const generate = Effect.fnUntraced(function*(args: ReadonlyArray<string>)
   const words = args.filter((arg) => !arg.startsWith("--"))
   const [kind, id, name] = words
   const headless = args.includes("--headless")
+  const server = args.includes("--server")
   const system = args.includes("--system")
 
   if (
     !kind || !kinds.includes(kind) || !id || !valid(id) || words.length !== (kind === "app" ? 2 : 3) ||
     (name && !valid(name)) ||
-    args.some((arg) => arg.startsWith("--") && !["--headless", "--system", "--preview"].includes(arg)) ||
-    (system && headless) || ((headless || system) && kind !== "app")
+    args.some((arg) => arg.startsWith("--") && !["--headless", "--system", "--server", "--preview"].includes(arg)) ||
+    (system && headless) || ((headless || system || server) && kind !== "app")
   ) {
     return yield* Effect.fail(
-      "Usage: create app <id> [--system | --headless] or create widget|command|job|integration <app> <name> [--preview]"
+      "Usage: create app <id> [--system | --headless] [--server] or create widget|command|job|integration <app> <name> [--preview]"
     )
   }
 
@@ -82,6 +84,11 @@ export const generate = Effect.fnUntraced(function*(args: ReadonlyArray<string>)
 
     Object.assign(next, { name: id, commands: [], capabilities: headless ? [] : ["web"] })
 
+    if (server) {
+      Object.assign(next, { server: true })
+      files.set("../../apps/server/src/modules/" + id + "/Runtime.ts", adapter(id))
+    }
+
     for (const [file, source] of project(id, headless ? "headless" : system ? "system" : "independent")) {
       files.set(file, source)
     }
@@ -113,6 +120,14 @@ export const generate = Effect.fnUntraced(function*(args: ReadonlyArray<string>)
   yield* Schema.decodeUnknownEffect(Schema.Array(Application))(
     updated.map((record) => ({ ...record, host: record.id + ".localhost", proxy: false }))
   )
+
+  const imports = "apps/server/src/modules/Installed.ts"
+  if (server) {
+    if ((yield* fs.readFileString(imports)) !== installed(records)) {
+      return yield* Effect.fail("Server registrations changed. Check " + imports)
+    }
+    yield* Console.log("~ " + imports)
+  }
 
   for (const file of files.keys()) {
     const target = path.join(root, file)
@@ -146,6 +161,13 @@ export const generate = Effect.fnUntraced(function*(args: ReadonlyArray<string>)
           created.push(target)
         }
 
+        if (server) {
+          if ((yield* fs.readFileString(imports)) !== installed(records)) {
+            return yield* Effect.fail("Server registrations changed. Check " + imports)
+          }
+          yield* fs.writeFileString(imports + ".pending", installed(updated), { flag: "wx" })
+          yield* fs.rename(imports + ".pending", imports)
+        }
         yield* fs.rename(pending, registry)
       }).pipe(Effect.onError(() => Console.error("Incomplete generation. Created files: " + created.join(", ")))),
     () => fs.remove(pending, { force: true }).pipe(Effect.orDie)

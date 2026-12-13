@@ -85,6 +85,12 @@ Keep optional server overrides in the same `.env.dev.local` file. Leave external
 
 Run `pnpm envoyos create app studio --preview` to inspect the files. Omit `--preview` to generate an independent frontend. Choose `--system` for system styling or `--headless` for a domain package. Run `pnpm install` and `pnpm dev` after registration. Use `pnpm envoyos dev studio` to rebuild one existing frontend. Each app stores local notes in its own research folder.
 
+Add `--server` to generate an adapter at `apps/server/src/modules/studio/Runtime.ts` and register it in `apps/server/src/modules/Installed.ts`. The adapter starts empty. Return Effect layers for HTTP routes, workers, scheduling and native MCP services. Share a single services layer between them. See the Tide adapter for an example. `ENVOYOS_DISABLED` excludes disabled apps from startup, search and native MCP grants. Recovery skips product startup.
+
+Declare native MCP tools, resources and prompts in the adapter's `mcp` catalogue and registrations. Enforce grants in the registration middleware. Only one app can own the Telegram receiver.
+
+For a product event, add an entry such as `{"name":"studio.page.saved","resource":"page","version":1,"search":true}` to the product's `events` array in `packages/protocol/src/products.json`. Call `publish` from `@envoyos/events/Outbox` in the transaction that saves the page. For searchable events, supply an adapter `search` provider for that resource. Implement `load` for event delivery, `enumerate` for rebuilds and `resolve` to recheck read access.
+
 Use `pnpm envoyos create widget studio recent` for a widget descriptor. The same syntax accepts command, job and integration. These are declarations. Scheduling, provider grants and execution need explicit implementation. The central registry is under packages/protocol/src/products.json. Generation writes it last. If interrupted, inspect the reported paths and pending registry before retrying.
 
 Each router owns one React runtime per principal, app and grant revision. Share a query between its loader and component, then discard the runtime on revocation. Use separate upload checkpoint slots for concurrent files. Preferences belong to the current origin.

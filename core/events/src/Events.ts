@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { type Application, registeredProducts } from "@envoyos/protocol/Application"
 import { Schema } from "effect"
 import { lifecycle } from "./Lifecycle.ts"
 import type { outbox } from "./Schema.ts"
@@ -58,16 +59,41 @@ export function register(
 }
 
 /**
+ * The owning app is part of each product event name and cannot be supplied by the publisher.
+ *
+ * @stability experimental
+ * @category operations
+ * @since 0.0.1
+ */
+export const applicationEvents = (apps: ReadonlyArray<Pick<Application, "id" | "events">>) =>
+  apps.flatMap(({ id, events }) => (events ?? []).map((event) => {
+    if (!event.name.startsWith(id + ".")) throw new Error("Invalid event owner: " + event.name)
+    return { ...event, app: id }
+  }))
+
+const products = applicationEvents(registeredProducts)
+const owners = new Map(products.map((event) => [event.name + "@" + event.version, event.app]))
+
+/** @internal */
+export function allowsEvent(app: string, name: string, version: number) {
+  const owner = owners.get(name + "@" + version)
+  return !owner || owner === app
+}
+
+/**
  * Catalogue returned to developers. Rebuilds use a dedicated projection target.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
-export const catalogue = lifecycle.map(({ name, resource, search }) => ({
+export const catalogue = [
+  ...lifecycle.map((item) => ({ ...item, version: 1 })),
+  ...products
+].map(({ name, resource, search, version }) => ({
   name,
   resource,
-  version: 1,
+  version,
   description: "Refresh " + resource + " from its authorized source after " + name,
   payload: { id: "Non-empty resource identifier" },
   subscribers: [
@@ -102,7 +128,7 @@ export const definition = (name: string, version: number) => contracts.get(name 
  */
 export function supports(event: Envelope, subscriber: string) {
   const contract = definition(event.name, event.version)
-  return contract?.resource === event.resource &&
+  return contract?.resource === event.resource && allowsEvent(event.app, event.name, event.version) &&
     contract.subscribers.includes(subscriber === "search.rebuild" ? "search" : subscriber) &&
     Schema.is(reference)(event.payload) && event.payload.id === event.resourceId &&
     Object.keys(event.payload).length === 1

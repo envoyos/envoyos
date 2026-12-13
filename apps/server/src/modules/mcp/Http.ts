@@ -13,9 +13,9 @@ import { Effect, Layer } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { extensions } from "../Applications.ts"
 import { session } from "../identity/BrowserSession.ts"
 import { failure } from "../system/Access.ts"
-import { tideCatalogue, tideRegistrations } from "./Tide.ts"
 
 const audience = (config: ServerConfig) => "https://mcp." + config.domain + config.suffix + "/mcp"
 
@@ -26,12 +26,11 @@ const audience = (config: ServerConfig) => "https://mcp." + config.domain + conf
  * @category layers
  * @since 0.0.1
  */
-export const endpoint = (config: ServerConfig) =>
-  server(
-    audience(config),
-    config.apps.map((app) => app.id),
-    config.apps.some((app) => app.id === "tide") ? tideRegistrations : Layer.empty
-  )
+export const endpoint = (config: ServerConfig) => {
+  const apps = config.apps.map((app) => app.id)
+  const native = extensions(apps).flatMap((entry) => entry.mcp ? [entry.mcp.registrations] : [])
+  return server(audience(config), apps, Layer.mergeAll(Layer.empty, ...native))
+}
 
 /**
  * Issues a new token only to a recently verified owner.
@@ -43,6 +42,7 @@ export const endpoint = (config: ServerConfig) =>
 export const mcpRoutes = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
 
+  const native = extensions(apps).filter((entry) => entry.mcp)
   const owner = <A, E, R>(work: (principal: Principal) => Effect.Effect<A, E, R>) =>
     session(apps, "system", (call) =>
       call.actor?.kind === "owner" ?
@@ -53,9 +53,10 @@ export const mcpRoutes = (config: ServerConfig) => {
       )
 
   const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(mcp), "mcp", (handlers) => handlers.handleAll({
-    catalogue: () => owner(() => Effect.succeed(apps.includes("tide") ? tideCatalogue : [])),
+    catalogue: () => owner(() => Effect.succeed(native.flatMap((entry) => entry.mcp?.catalogue ?? []))),
     clients: () => owner((actor) => Clients.list(actor.owner)),
-    issue: ({ payload }) => owner((actor) => Clients.issue(actor, audience(config), payload, ["tide"])),
+    issue: ({ payload }) =>
+      owner((actor) => Clients.issue(actor, audience(config), payload, native.map((entry) => entry.id))),
     revoke: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "client")),
     sessions: () => owner((actor) => Clients.sessions(actor.owner)),
     close: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "session")),

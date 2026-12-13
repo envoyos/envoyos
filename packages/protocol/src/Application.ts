@@ -69,6 +69,35 @@ export const WidgetResult = Schema.Struct({
   fields: Schema.Array(Schema.Struct({ label: Schema.NonEmptyString, value: Schema.String }))
 })
 
+const product = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,61}[a-z0-9]$|^[a-z]$/)),
+  name: Schema.NonEmptyString,
+  icon: Schema.optionalKey(Schema.NonEmptyString),
+  catalog: Schema.optionalKey(destination),
+  server: Schema.optionalKey(Schema.Boolean),
+  events: Schema.optionalKey(Schema.Array(Schema.Struct({
+    name: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]*(?:[.][a-z][a-z0-9_-]*)+$/)),
+    resource: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]*$/)),
+    version: Schema.Int.check(Schema.isGreaterThan(0)),
+    search: Schema.Boolean
+  }))),
+  capabilities: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
+  actions: Schema.optionalKey(Schema.Array(Schema.Struct(action))),
+  widgets: Schema.optionalKey(Schema.Array(widget)),
+  jobs: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
+  integrations: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
+  commands: Schema.Array(Schema.NonEmptyString)
+})
+
+/**
+ * Product metadata is independent of the installation domain.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.0.1
+ */
+export const registeredProducts = Schema.decodeUnknownSync(Schema.Array(product))(products)
+
 /**
  * The ID owns one API prefix. Proxy routing is an explicit opt-in.
  * @stability unstable
@@ -76,18 +105,9 @@ export const WidgetResult = Schema.Struct({
  * @since 0.0.1
  */
 export const Application = Schema.Struct({
-  id: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,61}[a-z0-9]$|^[a-z]$/)),
-  name: Schema.NonEmptyString,
+  ...product.fields,
   host: Schema.String,
-  proxy: Schema.Boolean,
-  icon: Schema.optionalKey(Schema.NonEmptyString),
-  catalog: Schema.optionalKey(destination),
-  capabilities: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
-  actions: Schema.optionalKey(Schema.Array(Schema.Struct(action))),
-  widgets: Schema.optionalKey(Schema.Array(widget)),
-  jobs: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
-  integrations: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
-  commands: Schema.Array(Schema.NonEmptyString)
+  proxy: Schema.Boolean
 })
 
 /**
@@ -114,11 +134,5 @@ export const fixtureApplications = (domain: string): ReadonlyArray<Application> 
  * @category constructors
  * @since 0.0.1
  */
-export const registeredApplications = (domain: string) =>
-  Schema.decodeUnknownSync(Schema.Array(Application))(
-    (products as ReadonlyArray<{ id: string }>).map((product) => ({
-      ...product,
-      host: product.id + "." + domain,
-      proxy: false
-    }))
-  )
+export const registeredApplications = (domain: string): ReadonlyArray<Application> =>
+  registeredProducts.map((entry) => ({ ...entry, host: entry.id + "." + domain, proxy: false }))

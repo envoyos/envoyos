@@ -9,12 +9,13 @@ import { Database } from "@envoyos/database/Database"
 import { revisions } from "@envoyos/events/Schema"
 import { demoItems, guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import type { Provider, RecordInput } from "@envoyos/search/Providers"
+import { type Provider, type RecordInput, registered } from "@envoyos/search/Providers"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { reports, runs } from "@envoyos/workflows/Schema"
 import { and, desc, eq, gt, isNotNull, isNull, sql, type SQLWrapper } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
+import { extensions } from "../Applications.ts"
 import { alphaItems, betaItems } from "../fixtures/Schema.ts"
 import { publicFiles } from "./PublicFiles.ts"
 
@@ -224,5 +225,10 @@ function demos(app: string): Provider {
 export const providers = (apps: ReadonlyArray<string>) => apps.flatMap((app) => {
   const table = app === "alpha" ? alphaItems : app === "beta" ? betaItems : undefined
   const shared = [files(app), publicFiles(app), publishedReports(app)]
-  return table ? [notes(app, table), demos(app), ...shared] : shared
+  const sources = table ? [notes(app, table), demos(app), ...shared] : [
+    ...shared,
+    ...extensions([app]).flatMap((entry) => entry.search ?? [])
+  ]
+  if (!registered(sources)) throw new Error("Invalid search providers for " + app)
+  return sources
 })

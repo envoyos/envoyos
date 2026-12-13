@@ -17,8 +17,7 @@ import { FetchHttpClient } from "effect/http"
 import { tideInvalidation } from "./Invalidation.ts"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { platform } from "../../Platform.ts"
-import { TideMcpLive } from "../mcp/Tide.ts"
+import { tideCatalogue, TideMcpLive, tideRegistrations } from "../mcp/Tide.ts"
 import { tideAccess } from "./Access.ts"
 
 /**
@@ -43,27 +42,25 @@ export const tideServices = (config: ServerConfig) =>
  * @category layers
  * @since 0.0.1
  */
-export const tide = (config: ServerConfig) => {
-  const { role } = config
+export const application = {
+  id: "tide",
+  telegram: true,
+  mcp: { catalogue: tideCatalogue, registrations: tideRegistrations },
+  runtime: (config: ServerConfig) => {
+    const services = tideServices(config).pipe(Layer.provide(tideInvalidation))
+    const bot = Layer.merge(BotInteractionsLive, ChatHandlerLive)
 
-  return Layer.mergeAll(
-    role === "api" || role === "all"
-      ? platform(
-        config,
-        Layer.merge(
-          ApiRoutes,
-          telegramWebhook(BotInteractions, "https://api." + config.domain + config.suffix).pipe(
-            Layer.provide([BotInteractionsLive, ChatHandlerLive])
-          )
-        )
-      ).pipe(Layer.provide(TideMcpLive))
-      : Layer.empty,
-    role === "worker" || role === "all" ? Layer.merge(IngestLive, NotifyLive) : Layer.empty,
-    role === "scheduler" || role === "all"
-      ? Layer.merge(
+    return {
+      routes: Layer.merge(
+        ApiRoutes,
+        telegramWebhook(BotInteractions, "https://api." + config.domain + config.suffix).pipe(Layer.provide(bot))
+      ).pipe(Layer.provide(services)),
+      mcpServices: TideMcpLive.pipe(Layer.provide(services)),
+      worker: Layer.merge(IngestLive, NotifyLive).pipe(Layer.provide(services)),
+      scheduler: Layer.merge(
         ControlLive,
-        telegramPolling(BotInteractions).pipe(Layer.provide([BotInteractionsLive, ChatHandlerLive]))
-      )
-      : Layer.empty
-  ).pipe(Layer.provide(tideServices(config)), Layer.provide(tideInvalidation))
+        telegramPolling(BotInteractions).pipe(Layer.provide(bot))
+      ).pipe(Layer.provide(services))
+    }
+  }
 }

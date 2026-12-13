@@ -1,6 +1,8 @@
-# EnvoyOS
+# Personal OS
 
-Private application platform targeting 0.0.1. One Effect server serves typed APIs for independent browser applications.
+Host your own apps under one domain. Home includes passkey sign-in at `/auth`. Console manages applications, storage and access.
+
+For a fresh VPS, give your agent [SETUP.md](SETUP.md). Keep the bootstrap secret and recovery codes private.
 
 [Tide](modules/tide/README.md) runs on the shared server and ships as a static web app and a Chromium extension.
 
@@ -18,7 +20,7 @@ See the [toolchain](architecture/toolchain.md) for dependency decisions. Applica
 
 Run `pnpm check` for formatting, lint, Effect type diagnostics, workspace imports and tests. Run `pnpm build` to emit JavaScript and declarations. Use `pnpm format` to rewrite changed files and `pnpm test:watch` for focused work. Run `pnpm run prepare` to reinstall local Git hooks and the compiler patch if install scripts were disabled.
 
-Use `node --conditions=envoyos-source scripts/bin.ts --help` from the repository root. The compiled equivalent is `node scripts/dist/bin.js --help`. The import check parses TypeScript with Oxc. Use explicit relative imports with extensions and workspace packages with source entries under `src/`. It checks static imports, re-exports and literal dynamic imports. Computed imports and custom resolution aliases are outside that check.
+Use `node --conditions=workspace-source scripts/bin.ts --help` from the repository root. The compiled equivalent is `node scripts/dist/bin.js --help`. The import check parses TypeScript with Oxc. Use explicit relative imports with extensions and workspace packages with source entries under `src/`. It checks static imports, re-exports and literal dynamic imports. Computed imports and custom resolution aliases are outside that check.
 
 See [CI](docs/ci.md) for workflow coverage, cache ownership and timing reports.
 
@@ -42,7 +44,7 @@ See [database operations](docs/database.md) for Drizzle generation, migration ch
 
 Follow [host preparation](docs/operations/host.md) on an isolated Linux machine. The host configuration runs PostgreSQL on a private network. See the [release rehearsal](docs/operations/release.md) for the private runtime and static rollback.
 
-## Observe EnvoyOS
+## Observe Personal OS
 
 Use the [Dokploy guide](docs/operations/dokploy.md) for a small VPS. Choose a [monitoring profile](docs/operations/monitoring.md), [inspect a trace](docs/operations/tracing.md) or [investigate an incident](docs/operations/console.md).
 

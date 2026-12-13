@@ -13,6 +13,7 @@ import type { bind } from "../../../lib/atomRegistry.ts"
 import { type Entry, keyOf, title, type View } from "../../../lib/records.ts"
 import { ApplicationIntelligence } from "../../intelligence/components/ApplicationIntelligence.tsx"
 import type { Page } from "../../shell/model/pages.ts"
+import { ApplicationWorkloads } from "./ApplicationWorkloads.tsx"
 
 type Link = (page: Page, id?: string) => string
 
@@ -43,20 +44,6 @@ export function ApplicationIdentity({ app, detail }: { app: Entry; detail?: stri
             : keyOf(app)}
         </p>
       </div>
-    </div>
-  )
-}
-
-function Capabilities({ app }: { app: Entry }) {
-  if (!Array.isArray(app.capabilities) || !app.capabilities.length) return null
-
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {app.capabilities.map((item) => (
-        <span key={item} className="rounded-md bg-field px-2 py-0.5 text-xs text-fg-muted capitalize wrap-anywhere">
-          {item}
-        </span>
-      ))}
     </div>
   )
 }
@@ -112,7 +99,7 @@ export function ApplicationScreen(props: Props) {
       </div>
       {intelligence ? <ApplicationIntelligence app={keyOf(app)} /> : (
         <>
-          <Capabilities app={app} />
+          <ApplicationWorkloads key={keyOf(app)} app={app} />
           <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
             <div className="grid min-w-0 gap-4">
               <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="runs" />

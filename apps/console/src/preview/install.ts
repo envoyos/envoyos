@@ -27,6 +27,7 @@ export function preview(scenario: string) {
         ? Effect.fail(scenario)
         : Effect.sync(() => scenario === "empty" ? [] : [...records(view)]),
     detail: ({ page, id }) => Effect.sync(() => {
+      if (page === "applications") return world.workloads.map((item) => ({ ...item }))
       if (page === "machines" && id === "worker-1") {
         return runs.filter((run) => run.job === "Verify checksums").slice(0, 30).map((run) => ({
           job: run.job,

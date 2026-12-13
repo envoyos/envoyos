@@ -10,8 +10,13 @@ import type { createWorld } from "./world/console.ts"
  * @category fixtures
  * @since 0.0.1
  */
-export function previewActions({ fixtures, runs }: ReturnType<typeof createWorld>) {
+export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof createWorld>) {
   return (action: Change["action"]) => ({ row, value }: Pick<Change, "row" | "value">) => Effect.sync(() => {
+    if (action === "quota") {
+      const workload = workloads.find((item) => item.app === row.app)
+      if (workload) workload.storage = { ...workload.storage, limit: Number(row.limit) }
+      return
+    }
     if (action === "assignRole") {
       fixtures.models = fixtures.models.map((item) => {
         const prior = Array.isArray(item.roles) ? item.roles : []

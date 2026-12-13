@@ -453,5 +453,18 @@ export function createWorld(scenario: string) {
     }
   }
 
-  return { fixtures, records, runs, minute, trace, now }
+  const workloads = fixtures.applications.map((item, index) => ({
+    app: item.id,
+    capabilities: item.capabilities,
+    storage: { stored: 3600000000 + index * 50000000, reserved: 480000000, limit: 10000000000 },
+    schedules: item.id === "tide" ?
+      [
+        { name: "tide.people.stats", enabled: true, nextRun: now + 8 * minute },
+        { name: "tide.tags.nightly", enabled: true, nextRun: now + 132 * minute },
+        { name: "tide.alerts.brief", enabled: false, nextRun: null }
+      ] :
+      []
+  }))
+
+  return { fixtures, records, runs, minute, trace, now, workloads }
 }

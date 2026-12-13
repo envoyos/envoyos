@@ -1,0 +1,63 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+http://mcp.{$DOMAIN}:8080 {
+	reverse_proxy /mcp server:8080
+}
+
+http://api.{$DOMAIN}:8080, http://share.{$DOMAIN}:8080 {
+	@buffered {
+		not path /*/live /tide/events /tide/ask/run
+	}
+	encode @buffered gzip
+	reverse_proxy server:8080
+}
+
+(site) {
+	root * /srv/{args[0]}
+	header X-Content-Type-Options nosniff
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+	@navigation {
+		method GET HEAD
+		path_regexp ^/([^.]*)$
+		not path /api /api/*
+	}
+	handle @navigation {
+		header Cache-Control "no-cache"
+		rewrite * /index.html
+		file_server
+	}
+	handle /index.html {
+		header Cache-Control "no-cache"
+		file_server
+	}
+	handle {
+		file_server
+	}
+}
+
+http://{$DOMAIN}:8080 {
+	@account path /auth /auth/* /identity/* /public/owner.png /public/owner.json
+	handle @account {
+		reverse_proxy server:8080
+	}
+	import site sites/home
+}
+
+http://console.{$DOMAIN}:8080 {
+	@profile path /public/owner.png /public/owner.json
+	handle @profile {
+		reverse_proxy server:8080
+	}
+	import site sites/console
+}
+
+http://:8080 {
+	respond 404
+}

@@ -1,0 +1,143 @@
+# osctl sets --project-directory to the private installation directory.
+x-app: &app
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:nosuid,nodev,noexec,size=128m
+  logging:
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  postgres:
+    image: &database pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+    restart: unless-stopped
+    networks: [database]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_DB: workspace
+    secrets: [postgres_password]
+    volumes:
+      - pgdata:/var/lib/postgresql
+    shm_size: 256m
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "workspace"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  provision:
+    <<: *app
+    image: *database
+    profiles: [provision]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [database]
+    entrypoint: ["sh", "/provision/provision.sh"]
+    environment:
+      PGUSER: postgres
+    secrets: [postgres_password, runtime_password, migrator_password, engine_password]
+    volumes:
+      - type: bind
+        source: ${PROVISION_DIR:?provide the absolute release postgres directory}
+        target: /provision
+        read_only: true
+        bind:
+          create_host_path: false
+
+  migrate:
+    <<: *app
+    image: ${SERVER_IMAGE:?provide the verified server image}
+    profiles: [migrate]
+    command: ["node", "apps/server/dist/Migrate.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [database]
+    environment:
+      MIGRATOR_PASSWORD_FILE: /run/secrets/migrator_password
+    secrets: [migrator_password]
+
+  server:
+    <<: *app
+    image: ${SERVER_IMAGE:?provide the verified server image}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [application, database, providers]
+    env_file:
+      - path: ./providers.env
+        required: false
+        format: raw
+    environment:
+      DOMAIN: ${DOMAIN:?set installation domain}
+      ENVIRONMENT: production
+      ROLE: all
+      DISABLED: ${DISABLED:-}
+      FIXTURES: "false"
+      RUNTIME_PASSWORD_FILE: /run/secrets/runtime_password
+      ENGINE_PASSWORD_FILE: /run/secrets/engine_password
+      VAULT_FILE: /run/secrets/vault
+      OS_CONTROL_DIR: /run/control
+    volumes:
+      - type: bind
+        source: ./control
+        target: /run/control
+        bind:
+          create_host_path: false
+    secrets: [runtime_password, engine_password, vault]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 10s
+
+  edge:
+    <<: *app
+    image: ${WEB_IMAGE:?provide the verified web image}
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    networks: [edge, application]
+    ports:
+      - "127.0.0.1:${EDGE_PORT:-8080}:8080"
+    environment:
+      DOMAIN: ${DOMAIN:?set installation domain}
+      DISABLED: ${DISABLED:-}
+    healthcheck:
+      test: ["CMD-SHELL", 'wget -q -O /dev/null --header "Host: $$DOMAIN" http://127.0.0.1:8080/index.html']
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+volumes:
+  pgdata:
+    name: ${PG_VOLUME:?provide the installation database volume}
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  runtime_password:
+    file: ./secrets/runtime_password
+  migrator_password:
+    file: ./secrets/migrator_password
+  engine_password:
+    file: ./secrets/engine_password
+  vault:
+    file: ./secrets/vault
+
+networks:
+  database:
+    internal: true
+  application:
+    internal: true
+  edge: {}
+  providers: {}

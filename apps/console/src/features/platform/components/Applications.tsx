@@ -9,18 +9,36 @@ import { AppMark } from "@envoyos/ui/app-label"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { Status } from "../../../components/Status.tsx"
 import type { bind } from "../../../lib/atomRegistry.ts"
-import { display, type Entry, keyOf, title, type View } from "../../../lib/records.ts"
+import { type Entry, keyOf, title, type View } from "../../../lib/records.ts"
 import type { Page } from "../../shell/model/pages.ts"
 
 type Link = (page: Page, id?: string) => string
 
-function Identity({ app }: { app: Entry }) {
+function Identity({ app, detail }: { app: Entry; detail?: string }) {
+  const host = typeof app.host === "string" ? app.host : ""
   return (
     <div className="flex min-w-0 items-center gap-3">
       <AppMark app={keyOf(app)} large />
       <div className="min-w-0">
-        <h2 className="truncate font-semibold text-sm">{title(app)}</h2>
-        <p className="truncate text-xs text-fg-muted">{String(app.host ?? keyOf(app))}</p>
+        <h2 className="truncate font-semibold text-sm">
+          {detail
+            ? <a data-record="" href={detail} className="after:absolute after:inset-0 after:rounded-xl">{title(app)}</a>
+            : title(app)}
+        </h2>
+        <p className="truncate text-xs text-fg-muted">
+          {host
+            ? (
+              <a
+                className="relative hover:text-fg hover:underline underline-offset-2"
+                href={"https://" + host}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {host}
+              </a>
+            )
+            : keyOf(app)}
+        </p>
       </div>
     </div>
   )
@@ -50,15 +68,13 @@ export function ApplicationGrid({ rows, href }: { rows: ReadonlyArray<Entry>; hr
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-3 p-3 @min-[640px]:px-6">
       {rows.map((app) => (
-        <a
+        <article
           key={keyOf(app)}
-          data-record=""
-          href={href("applications", keyOf(app))}
           data-surface="card"
-          className="grid gap-5 rounded-xl bg-panel p-4 transition-colors hover:bg-hover"
+          className="relative grid gap-5 rounded-xl bg-panel p-4 transition-colors hover:bg-hover"
         >
           <div className="flex items-center justify-between gap-2">
-            <Identity app={app} />
+            <Identity app={app} detail={href("applications", keyOf(app))} />
             <ChevronRight size={16} className="shrink-0 text-fg-muted" />
           </div>
           <Capabilities app={app} />
@@ -66,7 +82,7 @@ export function ApplicationGrid({ rows, href }: { rows: ReadonlyArray<Entry>; hr
             <Status row={app} />
             <span>{String(app.version ?? keyOf(app))}</span>
           </div>
-        </a>
+        </article>
       ))}
     </div>
   )
@@ -111,22 +127,6 @@ export function ApplicationScreen(props: Props) {
           <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="events" />
         </div>
       </div>
-      <dl className="grid gap-3 border-t border-hairline pt-4">
-        {["id", "version", "proxy", "jobs", "integrations", "commands", "widgets", "actions"].map((key) => {
-          const value = app[key]
-          if (value == null || (Array.isArray(value) && !value.length)) return null
-          return (
-            <div key={key} className="grid grid-cols-[7rem_1fr] gap-3">
-              <dt className="text-fg-muted capitalize">{key === "id" ? "Application ID" : key}</dt>
-              <dd className="wrap-anywhere">
-                {Array.isArray(value)
-                  ? value.map((item) => typeof item === "string" ? item : title(item)).join(", ")
-                  : display(key, value)}
-              </dd>
-            </div>
-          )
-        })}
-      </dl>
     </article>
   )
 }

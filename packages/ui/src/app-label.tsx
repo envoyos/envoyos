@@ -8,7 +8,7 @@ import { ProviderMark } from "./provider-mark.tsx"
 
 const appMarks = new Map([
   ["system", [ServerIcon, "bg-field", "text-icon"] as const],
-  ["tide", [null, "bg-sky-500/15", "text-sky-600 dark:text-sky-300"] as const],
+  ["tide", [null, "bg-white [&_img]:invert-0!", "text-sky-600 dark:text-sky-300"] as const],
   ["drive", [FolderIcon, "bg-amber-500/15", "text-amber-700 dark:text-amber-300"] as const],
   ["photos", [CameraIcon, "bg-rose-500/15", "text-rose-600 dark:text-rose-300"] as const],
   ["analytics", [ChartLineIcon, "bg-teal-500/15", "text-teal-700 dark:text-teal-300"] as const]

@@ -72,10 +72,12 @@ export function Inspector(
           )}
       </header>
       {typeof row.provider === "string" && <ProviderMark provider={row.provider} />}
-      <h2 className="text-lg font-[550] tracking-tight mt-3 mb-1.5">
-        {title(row) === row.app ? <AppLabel app={title(row)} /> : title(row)}
-      </h2>
-      {view.page !== "inbox" && <Status row={row} />}
+      <div className="flex items-center justify-between gap-4 mt-3 mb-2">
+        <h2 className="min-w-0 text-lg font-[550] tracking-tight">
+          {title(row) === row.app ? <AppLabel app={title(row)} /> : title(row)}
+        </h2>
+        {view.page !== "inbox" && <Status row={row} />}
+      </div>
       {row.failure != null && <p className="text-fg-muted my-2.5 leading-relaxed">{String(row.failure)}</p>}
       {view.page === "inbox" && row.status === "Unread" && <ReadReceipt operator={operator} view={view} />}
       {typeof row.summary === "string" && (

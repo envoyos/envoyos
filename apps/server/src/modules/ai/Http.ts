@@ -29,6 +29,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { session } from "../identity/BrowserSession.ts"
 import { searchPolicy } from "../workspace/http.ts"
 import { providers as searchProviders } from "../workspace/Providers.ts"
+import { catalogPrices } from "./Catalog.ts"
 
 const authorize = (apps: ReadonlyArray<string>, app: string) =>
   session(apps, app, (call) =>
@@ -85,60 +86,68 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
   const layer = HttpApiBuilder.group(
     HttpApi.make("envoyos").add(group),
     "intelligence",
-    (handlers) => handlers.handleAll({
-      providers: () => owner(() => Effect.succeed(providers.literals)),
-      connect: ({ payload }) => owner((actor) => Models.connect(actor, payload)),
-      install: ({ payload }) => owner((actor) => Models.install(actor, payload)),
-      profiles: () => owner(Models.list),
-      models: () =>
-        owner((actor) =>
-          json(
-            Models.list(actor).pipe(
-              Effect.map((rows) =>
-                rows.map(({ provider, model, modes, context }) => ({ provider, model, modes, context }))
+    (handlers) => Effect.gen(function*() {
+      const read = yield* Effect.cachedWithTTL(
+        catalogPrices,
+        (exit) => exit._tag === "Success" ? "6 hours" : "30 seconds"
+      )
+
+      return handlers.handleAll({
+        catalog: () => owner(() => read),
+        providers: () => owner(() => Effect.succeed(providers.literals)),
+        connect: ({ payload }) => owner((actor) => Models.connect(actor, payload)),
+        install: ({ payload }) => owner((actor) => Models.install(actor, payload)),
+        profiles: () => owner(Models.list),
+        models: () =>
+          owner((actor) =>
+            json(
+              Models.list(actor).pipe(
+                Effect.map((rows) =>
+                  rows.map(({ provider, model, modes, context }) => ({ provider, model, modes, context }))
+                )
               )
             )
-          )
-        ),
-      configure: ({ payload }) => owner((actor) => Models.configure(actor, payload)),
+          ),
+        configure: ({ payload }) => owner((actor) => Models.configure(actor, payload)),
 
-      budgets: () => owner((actor) => json(Budgets.list(actor))),
-      budget: ({ payload }) => owner((actor) => json(Budgets.configure(actor, payload))),
-      settle: ({ payload }) => owner((actor) => json(Budgets.reconcile(actor, payload))),
-      usage: () => owner((actor) => json(Budgets.usage(actor))),
-      costs: ({ query }) => owner((actor) => json(Reports.costs(actor, query.from, query.to))),
-      requests: () => owner((actor) => json(Budgets.usage(actor))),
-      request: ({ params }) => owner((actor) => json(Reports.inspect(actor, params.id))),
-      history: () => owner((actor) => json(Compare.history(actor))),
-      evaluate: ({ payload }) => owner((actor) => json(Compare.run(actor, payload))),
-      index: ({ params, payload }) => owner((actor) => json(Effect.gen(function*() {
-        const policy = yield* searchPolicy(apps, "system")
+        budgets: () => owner((actor) => json(Budgets.list(actor))),
+        budget: ({ payload }) => owner((actor) => json(Budgets.configure(actor, payload))),
+        settle: ({ payload }) => owner((actor) => json(Budgets.reconcile(actor, payload))),
+        usage: () => owner((actor) => json(Budgets.usage(actor))),
+        costs: ({ query }) => owner((actor) => json(Reports.costs(actor, query.from, query.to))),
+        requests: () => owner((actor) => json(Budgets.usage(actor))),
+        request: ({ params }) => owner((actor) => json(Reports.inspect(actor, params.id))),
+        history: () => owner((actor) => json(Compare.history(actor))),
+        evaluate: ({ payload }) => owner((actor) => json(Compare.run(actor, payload))),
+        index: ({ params, payload }) => owner((actor) => json(Effect.gen(function*() {
+          const policy = yield* searchPolicy(apps, "system")
 
-        if (!policy.semanticApps.includes(params.app)) return yield* denied
+          if (!policy.semanticApps.includes(params.app)) return yield* denied
 
-        return yield* build(actor, params.app, sources(params.app), payload)
-      }))),
+          return yield* build(actor, params.app, sources(params.app), payload)
+        }))),
 
-      skills: ({ query }) =>
-        owner((actor) =>
-          json(
-            Library.list(actor, Boolean(query.history)).pipe(
-              Effect.map((rows) => rows.filter((row) => row.kind === "skill"))
+        skills: ({ query }) =>
+          owner((actor) =>
+            json(
+              Library.list(actor, Boolean(query.history)).pipe(
+                Effect.map((rows) => rows.filter((row) => row.kind === "skill"))
+              )
             )
-          )
-        ),
-      prompts: ({ query }) =>
-        owner((actor) =>
-          json(
-            Library.list(actor, Boolean(query.history)).pipe(
-              Effect.map((rows) => rows.filter((row) => row.kind !== "skill"))
+          ),
+        prompts: ({ query }) =>
+          owner((actor) =>
+            json(
+              Library.list(actor, Boolean(query.history)).pipe(
+                Effect.map((rows) => rows.filter((row) => row.kind !== "skill"))
+              )
             )
-          )
-        ),
-      publish: ({ payload }) => owner((actor) => Library.publish(actor, payload)),
-      memories: () => owner((actor) => json(Memory.read(actor))),
-      remember: ({ payload }) => owner((actor) => json(Memory.save(actor, payload))),
-      change: ({ params, payload }) => owner((actor) => json(Memory.change(actor, params.id, payload)))
+          ),
+        publish: ({ payload }) => owner((actor) => Library.publish(actor, payload)),
+        memories: () => owner((actor) => json(Memory.read(actor))),
+        remember: ({ payload }) => owner((actor) => json(Memory.save(actor, payload))),
+        change: ({ params, payload }) => owner((actor) => json(Memory.change(actor, params.id, payload)))
+      })
     })
   )
 

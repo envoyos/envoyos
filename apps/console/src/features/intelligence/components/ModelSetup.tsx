@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { installation, type profile } from "@envoyos/protocol/AI"
-import { useMutation } from "@envoyos/react/Requests"
+import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -22,6 +22,7 @@ import { useForm } from "@tanstack/react-form"
 import { Redacted, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { useRef, useState } from "react"
+import { catalogAtom } from "../atoms/catalog.ts"
 
 import { ProviderMark } from "../../../components/ProviderMark.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -42,10 +43,20 @@ export function ModelSetup() {
   const [open, setOpen] = useState(false)
   const [invalid, setInvalid] = useState(false)
   const preview = operator.preview
+  const atom = catalogAtom(preview)
+  const { result: catalog } = useQuery({
+    atom,
+    registry: command.registry,
+    app: "system",
+    resource: "catalog",
+    invalidate: () => command.registry.refresh(atom)
+  })
   const existing = roles.map((role) => rows.find((row) => row.name === role))
   const [provider, setProvider] = useState<"anthropic" | "openai">(
     existing[0]?.provider === "openai" ? "openai" : "anthropic"
   )
+  const options = catalog._tag === "Success" ? catalog.value.filter((item) => item.provider === provider) : []
+  const priceOf = (model: string) => options.find((item) => item.model === model.trim())
   const defaults = (source: typeof provider) => roles.map((role, index) => {
     const current = existing[index]?.provider === source ? existing[index] : undefined
     const price = current?.pricing as { input: number; output: number } | undefined
@@ -53,8 +64,13 @@ export function ModelSetup() {
     return {
       model: String(
         current?.model ??
-          (source === "anthropic" ? role === "tide-draft" ? "claude-sonnet-5-5" : "claude-haiku-5-5" : "")
+          (source === "anthropic"
+            ? role === "tide-draft" ? "claude-sonnet-5-5" : "claude-haiku-5-5"
+            : role === "tide-draft"
+            ? "gpt-5.3-codex"
+            : "gpt-5.4-mini")
       ),
+      manual: false,
       input: price ? String(price.input / 1e6) : "",
       output: price ? String(price.output / 1e6) : ""
     }
@@ -69,6 +85,7 @@ export function ModelSetup() {
         const previous = existing[index]
         const revision = previous?.revision
         const model = item.model.trim()
+        const rate = item.manual ? undefined : priceOf(model)
         const pricing = previous?.model === model && previous.provider === provider
           ? previous.pricing as typeof profile.Type["pricing"] :
           undefined
@@ -92,8 +109,9 @@ export function ModelSetup() {
           pricing: {
             ...pricing,
             revision: (pricing?.revision ?? 0) + 1,
-            input: Math.round(Number(item.input) * 1e6),
-            output: Math.round(Number(item.output) * 1e6)
+            input: rate?.input ?? Math.round(Number(item.input) * 1e6),
+            output: rate?.output ?? Math.round(Number(item.output) * 1e6),
+            ...(rate ? { cached: rate.cached ?? rate.input } : {})
           }
         }
       })
@@ -192,29 +210,94 @@ export function ModelSetup() {
                     API key.
                   </p>
                 )}
-                <p className="text-xs text-fg-muted">Enter input and output costs in USD per million tokens.</p>
+                <p className="text-xs text-fg-muted">
+                  {preview
+                    ? "Example rates"
+                    : catalog._tag === "Initial"
+                    ? "Loading models.dev prices…"
+                    : catalog._tag === "Failure"
+                    ? "Catalog unavailable. Enter custom prices or use the saved rates."
+                    : "Base rates from models.dev"} in USD per million tokens. Saving updates both profiles.
+                </p>
+                <datalist id="tide-models">
+                  {options.map((entry) => <option key={entry.model} value={entry.model} />)}
+                </datalist>
                 {roles.map((role, i) => (
-                  <fieldset key={role} className="grid grid-cols-[2fr_1fr_1fr] gap-2">
-                    <legend className="mb-1.5 font-medium">
-                      {i === 0 ? "Ask and drafts" : "Summaries and tagging"}
-                    </legend>
-                    {(["model", "input", "output"] as const).map((name) => (
-                      <form.Field key={name} name={`models[${i}].${name}`}>
-                        {(field) => (
-                          <label className="grid min-w-0 gap-1 text-xs capitalize text-fg-muted">
-                            {name}
-                            <Input
-                              required
-                              value={field.state.value}
-                              type={name === "model" ? "text" : "number"}
-                              min={name === "model" ? undefined : 0.000001}
-                              step="any"
-                              onChange={(event) => field.handleChange(event.currentTarget.value)}
-                            />
-                          </label>
-                        )}
-                      </form.Field>
-                    ))}
+                  <fieldset key={role} className="min-w-0 space-y-2">
+                    <legend className="font-medium">{i === 0 ? "Ask and drafts" : "Summaries and tagging"}</legend>
+                    <form.Field name={`models[${i}].model`}>
+                      {(field) => (
+                        <Input
+                          aria-label={i === 0 ? "Writing model" : "Sorting model"}
+                          required
+                          list="tide-models"
+                          autoComplete="off"
+                          value={field.state.value}
+                          onChange={(event) => {
+                            const model = event.currentTarget.value
+                            const saved = defaults(provider)[i]!
+                            form.setFieldValue(
+                              `models[${i}]`,
+                              model === saved.model ? saved : { model, input: "", output: "", manual: false }
+                            )
+                            setInvalid(false)
+                          }}
+                        />
+                      )}
+                    </form.Field>
+                    <form.Subscribe selector={(state) => state.values.models[i]!}>
+                      {(item) => {
+                        const rate = priceOf(item.model)
+                        return (
+                          <>
+                            {rate && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-fg-muted">
+                                <span>
+                                  Input ${(rate.input / 1e6).toString()} &nbsp; Output ${(rate.output / 1e6).toString()}
+                                  {" "}
+                                  {rate.cached !== undefined ? "  Cached $" + rate.cached / 1e6 : ""}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="font-medium text-fg hover:underline"
+                                  onClick={() => {
+                                    form.setFieldValue(`models[${i}]`, {
+                                      ...item,
+                                      manual: !item.manual,
+                                      input: String(rate.input / 1e6),
+                                      output: String(rate.output / 1e6)
+                                    })
+                                  }}
+                                >
+                                  {item.manual ? "Use catalog" : "Override"}
+                                </button>
+                              </div>
+                            )}
+                            {(!rate || item.manual) && catalog._tag !== "Initial" && (
+                              <div className="grid grid-cols-2 gap-2">
+                                {(["input", "output"] as const).map((name) => (
+                                  <form.Field key={name} name={`models[${i}].${name}`}>
+                                    {(field) => (
+                                      <label className="grid gap-1 text-xs capitalize text-fg-muted">
+                                        {name}
+                                        <Input
+                                          required
+                                          type="number"
+                                          min={0.000001}
+                                          step="any"
+                                          value={field.state.value}
+                                          onChange={(event) => field.handleChange(event.currentTarget.value)}
+                                        />
+                                      </label>
+                                    )}
+                                  </form.Field>
+                                ))}
+                              </div>
+                            )}
+                          </>
+                        )
+                      }}
+                    </form.Subscribe>
                   </fieldset>
                 ))}
                 {invalid && <p role="alert">Check both model IDs and enter positive prices.</p>}
@@ -224,7 +307,9 @@ export function ModelSetup() {
               </DialogBody>
               <DialogFooter>
                 <DialogClose>Cancel</DialogClose>
-                <Button type="submit" disabled={result.waiting}>{result.waiting ? "Saving…" : "Save profiles"}</Button>
+                <Button type="submit" disabled={result.waiting || catalog._tag === "Initial"}>
+                  {result.waiting ? "Saving…" : "Save profiles"}
+                </Button>
               </DialogFooter>
             </form>
           )}

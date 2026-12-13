@@ -6,6 +6,8 @@ The gateway sends requests only through profiles approved for the calling app an
 
 Sign in as owner and open **Models → Configure Tide**. Choose Anthropic or OpenAI, enter a provider API key, and confirm the model IDs and USD rates per million tokens. Use OpenAI Responses models that support tools, vision, streaming and structured output. Codex account logins are not API keys.
 
+The server reads the public [models.dev catalog](https://models.dev/api.json) and caches successful lookups for six hours. The owner-only `GET /system/ai/catalog` endpoint returns matching model IDs and base prices, including cached input when available. The catalog receives no credentials or prompts. Select **Override** for negotiated prices. Unlisted models and unavailable catalogs allow manual rates. Prices stay fixed until you save the profiles again. Review provider-specific tiers and surcharges separately.
+
 The Console sends the key once over HTTPS to `POST /system/ai/install`. The server requires recent authentication, stores the key in the credential vault, and updates both profile revisions atomically. A concurrent edit cancels the transaction. Preview uses simulated data and never accepts a key. The deployment AI switch, user preferences and budgets still apply.
 
 ## Connect a provider

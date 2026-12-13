@@ -34,6 +34,7 @@ const history = { history: Schema.optionalKey(Schema.Literal("true")) }
  * @since 0.0.1
  */
 export const intelligence = HttpApiGroup.make("intelligence").add(
+  HttpApiEndpoint.get("catalog", "/system/ai/catalog", { success: Schema.Array(AI.catalogEntry), error }),
   HttpApiEndpoint.get("providers", "/system/ai/providers", { success: Schema.Array(AI.providers), error }),
   HttpApiEndpoint.post("connect", "/system/ai/connections", {
     payload: AI.secret,

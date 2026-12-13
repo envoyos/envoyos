@@ -210,3 +210,17 @@ export const chunk = Schema.Union([
   Schema.Struct({ type: Schema.Literal("completed"), result }),
   Schema.Struct({ type: Schema.Literal("failed"), reason: Schema.String })
 ])
+
+/**
+ * Base prices per million tokens in USD microdollars.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const catalogEntry = Schema.Struct({
+  provider: Schema.Literals(["anthropic", "openai"]),
+  model: profile.fields.model,
+  input: count.check(Schema.isGreaterThan(0)),
+  output: count.check(Schema.isGreaterThan(0)),
+  cached: Schema.optionalKey(count)
+})

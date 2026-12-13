@@ -108,7 +108,7 @@ export const SuggestionInput = Schema.Struct({
   suggestedAt: Schema.optionalKey(Schema.DateTimeUtc),
   expiresAt: Schema.optionalKey(Schema.DateTimeUtc),
   links: Schema.optionalKey(Schema.Array(SuggestionLink).check(Schema.isMaxLength(5))),
-  /** The running experiment it is written for, and the arm (`cycle_start` says which). */
+  /** The running experiment it is written for, and the arm (`tide_cycle_start` says which). */
   experiment: Schema.optionalKey(Schema.Struct({ id: ExperimentId, arm: Schema.String.check(Schema.isMaxLength(40)) }))
 }).check(
   Schema.makeFilter((input) =>

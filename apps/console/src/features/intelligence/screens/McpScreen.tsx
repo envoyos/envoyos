@@ -1,6 +1,6 @@
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { TideClientDialog } from "../components/TideClientDialog.tsx"
+import { McpClientDialog } from "../components/McpClientDialog.tsx"
 
 /**
  * @stability unstable
@@ -14,20 +14,14 @@ export function McpScreen() {
     <div className="flex h-full flex-col">
       {!selected && (
         <div className="flex justify-end px-4 pt-3">
-          <TideClientDialog />
+          <McpClientDialog />
         </div>
       )}
       <div className="min-h-0 flex-1">
         <ResourceList
           layout="catalog"
           caption={(row) => {
-            const access = row.native === "write"
-              ? "Read and write"
-              : row.native === "read"
-              ? "Read only"
-              : row.clientName
-
-            return [row.section, row.app, access]
+            return [row.section, row.app, row.access ?? row.clientName]
           }}
         />
       </div>

@@ -24,7 +24,7 @@ const SKILLS = "npx skills add envoy1084/tide"
 
 const SAMPLE_CONFIG = new McpConfig({
   url: "https://mcp.envoyos.xyz/mcp",
-  config: { mcpServers: { tide: { type: "http", url: "https://mcp.envoyos.xyz/mcp" } } },
+  config: { mcpServers: { envoyos: { type: "http", url: "https://mcp.envoyos.xyz/mcp" } } },
   scopes: { agent: ["read", "write"], readOnly: ["read"] }
 })
 

@@ -15,15 +15,15 @@ const MediaIdParam = inline(MediaId)
 const SuggestionIdParam = inline(SuggestionId)
 
 /**
- * `media_upload_url`: a short-lived URL to PUT one image for a suggestion.
+ * `tide_media_upload_url`: a short-lived URL to PUT one image for a suggestion.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const MediaUploadUrl = Tool.make("media_upload_url", {
+export const MediaUploadUrl = Tool.make("tide_media_upload_url", {
   description: "A URL to PUT an image for a suggestion (PNG, JPEG, WebP up to 5 MB, GIF up to 15 MB); then " +
-    "media_confirm.",
+    "tide_media_confirm.",
   parameters: Schema.Struct({
     id: SuggestionIdParam,
     contentType: Schema.Literals(["image/png", "image/jpeg", "image/webp", "image/gif"]),
@@ -34,13 +34,13 @@ export const MediaUploadUrl = Tool.make("media_upload_url", {
 })
 
 /**
- * `media_confirm`: attaches an uploaded image to the draft (a thread's part, the first by default).
+ * `tide_media_confirm`: attaches an uploaded image to the draft (a thread's part, the first by default).
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const MediaConfirm = Tool.make("media_confirm", {
+export const MediaConfirm = Tool.make("tide_media_confirm", {
   description: "Attach an uploaded image to the suggestion's draft (part: a thread's part, 0 by default).",
   parameters: Schema.Struct({
     id: SuggestionIdParam,

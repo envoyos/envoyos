@@ -66,13 +66,13 @@ const SURFACES: Readonly<Record<Exclude<PostSource, "own">, Surface>> = {
   bookmarks: "bookmarks"
 }
 
-/** Interactions `people_get` lists. */
+/** Interactions `tide_people_get` lists. */
 const RECENT = 20
 
-/** Best times `results` lists. */
+/** Best times `tide_results` lists. */
 const BEST_TIMES = 10
 
-/** Days of health `results` lists. */
+/** Days of health `tide_results` lists. */
 const HEALTH_DAYS = 14
 
 const page = <A, B>(items: ReadonlyArray<A>, nextPageToken: string | null, short: (item: A) => B) => ({
@@ -141,7 +141,7 @@ export const ReadHandlers = ReadToolkit.toLayer(Effect.gen(function*() {
   })
 
   return ReadToolkit.of({
-    posts_since: Effect.fnUntraced(function*({ account, since, source, author, q, sort, detail, ...paging }) {
+    tide_posts_since: Effect.fnUntraced(function*({ account, since, source, author, q, sort, detail, ...paging }) {
       const { userId } = yield* ToolCaller
       const { id } = yield* references.account(userId, account)
       const now = yield* DateTime.now
@@ -200,7 +200,7 @@ export const ReadHandlers = ReadToolkit.toLayer(Effect.gen(function*() {
         window: windows.has(card.post.id)
       }))
     }),
-    posts_get: Effect.fnUntraced(function*({ posts, thread }) {
+    tide_posts_get: Effect.fnUntraced(function*({ posts, thread }) {
       const { userId } = yield* ToolCaller
       return yield* Effect.forEach(posts, (id) =>
         Effect.gen(function*() {
@@ -213,7 +213,7 @@ export const ReadHandlers = ReadToolkit.toLayer(Effect.gen(function*() {
           }
         }))
     }),
-    people_get: Effect.fnUntraced(function*({ person, account }) {
+    tide_people_get: Effect.fnUntraced(function*({ person, account }) {
       const { userId } = yield* ToolCaller
       const profile = yield* references.person(userId, person)
       const detail = yield* directory.get(userId, profile.handle)
@@ -229,7 +229,7 @@ export const ReadHandlers = ReadToolkit.toLayer(Effect.gen(function*() {
         .slice(0, RECENT)
       return { person: detail, memory: yield* memoryOf(userId, { scope: "person", person: profile.id }), recent }
     }),
-    people_search: Effect.fnUntraced(function*({ q, list, account, circle, detail, ...paging }) {
+    tide_people_search: Effect.fnUntraced(function*({ q, list, account, circle, detail, ...paging }) {
       const { userId } = yield* ToolCaller
       const found = list !== undefined
         ? yield* Effect.gen(function*() {
@@ -263,7 +263,7 @@ export const ReadHandlers = ReadToolkit.toLayer(Effect.gen(function*() {
         shortPerson
       )
     }),
-    people_waiting: Effect.fnUntraced(function*({ account, ...paging }) {
+    tide_people_waiting: Effect.fnUntraced(function*({ account, ...paging }) {
       const { userId } = yield* ToolCaller
       const { id, xUserId } = yield* references.account(userId, account)
       const waiting = yield* stats.waiting(userId, { account: id, ...paging })
@@ -285,7 +285,7 @@ export const ReadHandlers = ReadToolkit.toLayer(Effect.gen(function*() {
         suggestion: each.suggestionId
       }))
     }),
-    mentions_since: Effect.fnUntraced(function*({ account, detail, ...query }) {
+    tide_mentions_since: Effect.fnUntraced(function*({ account, detail, ...query }) {
       const { userId } = yield* ToolCaller
       const { id } = yield* references.account(userId, account)
       const mentions = yield* mentionReads.mentions(userId, { account: id, ...query })
@@ -301,7 +301,7 @@ export const ReadHandlers = ReadToolkit.toLayer(Effect.gen(function*() {
         window: windows.has(mention.card.post.id)
       }))
     }),
-    trends_list: Effect.fnUntraced(function*({ account, days }) {
+    tide_trends_list: Effect.fnUntraced(function*({ account, days }) {
       const { userId } = yield* ToolCaller
       const { id } = yield* references.account(userId, account)
       const mix = yield* feeds.mix(userId, { account: id, days })
@@ -312,7 +312,7 @@ export const ReadHandlers = ReadToolkit.toLayer(Effect.gen(function*() {
         niche
       }
     }),
-    results: Effect.fnUntraced(function*({ account, days, repurposable, today, view, ...paging }) {
+    tide_results: Effect.fnUntraced(function*({ account, days, repurposable, today, view, ...paging }) {
       const { userId } = yield* ToolCaller
       const handles = new Map((yield* accounts.list(userId)).map((each) => [each.id as string, each.handle]))
       const short = (result: PostResult, accountId: string) => ({

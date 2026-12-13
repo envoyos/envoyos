@@ -218,19 +218,19 @@ const sectionsOf = (world: ContextWorld): Array<Section> => {
       name: "you",
       heading: "You",
       units: world.you.toSorted(byCreation).map((entry) => `- ${entry.text}`),
-      more: `memory_list { scope: "you" }`
+      more: `tide_memory_list { scope: "you" }`
     },
     {
       name: "brief",
       heading: `Brief for ${handle}`,
       units: handle === null ? [] : briefUnits(world),
-      more: `memory_list { scope: "account", kind: "brief"${accountArgument} }`
+      more: `tide_memory_list { scope: "account", kind: "brief"${accountArgument} }`
     },
     {
       name: "rules",
       heading: "What works and what to avoid",
       units: ruleUnits(world),
-      more: `memory_list { scope: "account"${accountArgument} }`
+      more: `tide_memory_list { scope: "account"${accountArgument} }`
     },
     {
       name: "proposed",
@@ -238,14 +238,14 @@ const sectionsOf = (world: ContextWorld): Array<Section> => {
       units: world.proposed.toSorted(byCreation).map((entry) =>
         `- [${entry.status === "proposed" ? entry.kind : "retire?"} ${entry.id}] ${entry.text}`
       ),
-      more: `memory_list { status: "proposed" }`
+      more: `tide_memory_list { status: "proposed" }`
     },
-    { name: "examples", heading: "Examples", units: exampleUnits(world), more: `memory_list { kind: "example" }` },
+    { name: "examples", heading: "Examples", units: exampleUnits(world), more: `tide_memory_list { kind: "example" }` },
     {
       name: "feedback",
       heading: "Feedback since the last cycle",
       units: feedbackUnits(world),
-      more: "suggestions_feedback {}"
+      more: "tide_suggestions_feedback {}"
     },
     {
       name: "people",
@@ -253,13 +253,13 @@ const sectionsOf = (world: ContextWorld): Array<Section> => {
       units: world.people.toSorted((a, b) => a.handle < b.handle ? -1 : a.handle > b.handle ? 1 : 0).map((person) =>
         [`### @${person.handle} (${person.name})`, ...person.lines.map((line) => `- ${line}`)].join("\n")
       ).map((unit, index) => index === 0 ? unit : `\n${unit}`),
-      more: `memory_list { scope: "person" }`
+      more: `tide_memory_list { scope: "person" }`
     },
     {
       name: "ideas",
       heading: "Ideas",
       units: world.ideas.toSorted((a, b) => byCreation(b, a)).slice(0, MAX_IDEAS).map((entry) => `- ${entry.text}`),
-      more: `memory_list { kind: "idea" }`
+      more: `tide_memory_list { kind: "idea" }`
     },
     {
       name: "lastCycle",
@@ -269,7 +269,7 @@ const sectionsOf = (world: ContextWorld): Array<Section> => {
           ? `${world.lastCycle.summary.slice(0, MAX_SUMMARY)}…`
           : world.lastCycle.summary
       ],
-      more: "suggestions_list {}"
+      more: "tide_suggestions_list {}"
     }
   ]
 }
@@ -278,7 +278,7 @@ const write = (heading: string, units: ReadonlyArray<string>) => `## ${heading}\
 
 /**
  * Writes the context: a title and the day, then each section that has something to say, in a fixed order. A section
- * over its budget drops whole lines from its end, then says how many and how to read them (`memory_list`).
+ * over its budget drops whole lines from its end, then says how many and how to read them (`tide_memory_list`).
  *
  * **Example** (A world with nothing in it)
  *

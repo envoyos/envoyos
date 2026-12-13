@@ -1,5 +1,5 @@
 /**
- * The agent's cycles: one pass over everything new, from `cycle_start` to `cycle_finish`. One runs per user at a time;
+ * The agent's cycles: one pass over everything new, from `tide_cycle_start` to `tide_cycle_finish`. One runs per user at a time;
  * one left running for 3 hours is abandoned by the next start.
  *
  * @since 0.0.1
@@ -100,7 +100,7 @@ export const AccountNews = Schema.Struct({
   feedPosts: Schema.Int,
   /** Replies, mentions and quotes of the account. */
   mentions: Schema.Int,
-  /** People waiting for an answer from the account (`people_waiting`). */
+  /** People waiting for an answer from the account (`tide_people_waiting`). */
   peopleWaiting: Schema.Int,
   /** Reply windows pinged whose suggestion is still open. */
   openWindows: Schema.Int,
@@ -112,7 +112,7 @@ export const AccountNews = Schema.Struct({
   proposedMemory: Schema.Int,
   /** New originals this cycle may write: about two days of the cadence's, less those waiting (`maxNewSuggestionsOf`). */
   maxNewSuggestions: Schema.Int,
-  /** The running experiment: write for `nextArm` (with `experiment` on suggestions_create); due ones end weekly. */
+  /** The running experiment: write for `nextArm` (with `experiment` on tide_suggestions_create); due ones end weekly. */
   experiment: Schema.NullOr(Schema.Struct({
     id: ExperimentId,
     question: Schema.String,

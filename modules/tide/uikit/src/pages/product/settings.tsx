@@ -96,7 +96,7 @@ function CardStates() {
   )
 }
 
-const CONFIG = JSON.stringify({ mcpServers: { tide: { type: "http", url: "https://tide.example/mcp" } } }, null, 2)
+const CONFIG = JSON.stringify({ mcpServers: { envoyos: { type: "http", url: "https://tide.example/mcp" } } }, null, 2)
 
 function Usage() {
   const [full, setFull] = useState(false)

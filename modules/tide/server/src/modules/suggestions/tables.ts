@@ -48,7 +48,7 @@ export const suggestions = tideSchema.table("suggestions", {
   origin: jsonbSchema(Origin)("origin").notNull(),
   // The latest `noted` event's text, so lists show it without reading the log.
   lastNote: text("last_note"),
-  // The cycle that made it, for the cycle's counts and `suggestions_list`'s filter.
+  // The cycle that made it, for the cycle's counts and `tide_suggestions_list`'s filter.
   cycleId: typeId("cycle")("cycle_id"),
   // The Ask conversation it came from; deleting the conversation clears it first (`Conversations.delete`).
   conversationId: typeId("conversation")("conversation_id"),

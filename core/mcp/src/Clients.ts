@@ -18,12 +18,11 @@ import * as Tables from "./Schema.ts"
 
 const summary = (row: typeof Tables.clients.$inferSelect) => ({
   id: row.id,
-  app: row.app,
-  native: row.native,
+  scopes: row.scopes,
+  discovery: row.discovery,
   name: row.name,
   audience: row.audience,
-  prompts: row.prompts,
-  resources: row.resources,
+
   created: row.created,
   expires: row.expires,
   revoked: row.revoked
@@ -51,14 +50,26 @@ export const issue = Effect.fn("Mcp.issue")(
     const unique = new Set(grants.map((item) => item.binding + "." + item.operation))
 
     if (unique.size !== grants.length) return yield* denied
-    if (input.native === undefined && grants.length === 0) return yield* denied
-    if (input.native && (!principal.apps.includes(input.app) || !nativeApps.includes(input.app))) return yield* denied
+    const selected = new Set(input.scopes.map((scope) => scope.app))
+
+    if (!selected.size || selected.size !== input.scopes.length || grants.some((g) => !selected.has(g.app))) {
+      return yield* denied
+    }
+
+    for (const scope of input.scopes) {
+      if (!principal.apps.includes(scope.app)) return yield* denied
+      if (
+        scope.native
+          ? !nativeApps.includes(scope.app)
+          : !grants.some((g) => g.app === scope.app) || scope.tools !== undefined
+      ) return yield* denied
+    }
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const call = yield* context(tx, principal)
 
       for (const grant of grants) {
-        const { binding } = yield* resolve(tx, principal, input.app, grant.binding, grant.revision, grant.operation)
+        const { binding } = yield* resolve(tx, principal, grant.app, grant.binding, grant.revision, grant.operation)
 
         if (binding.target !== grant.target) return yield* denied
       }
@@ -202,9 +213,31 @@ export const tools = Effect.fn("Mcp.tools")(function*(owner: string, apps: Reado
   const { clients } = Tables
   const [client] = yield* db.select().from(clients).where(and(eq(clients.id, id), eq(clients.owner, owner)))
 
-  if (!client || client.revoked || client.expires <= (yield* Clock.currentTimeMillis) || !apps.includes(client.app)) {
+  if (
+    !client || client.revoked || client.expires <= (yield* Clock.currentTimeMillis) ||
+    client.scopes.some((s) => !apps.includes(s.app))
+  ) {
     return yield* denied
   }
 
-  return yield* Tools.list({ owner, apps, trace: randomUUID(), fresh: false }, client.app, yield* grants(owner, id))
+  return yield* listTools({ owner, apps, trace: randomUUID(), fresh: false }, id)
+})
+
+/**
+ * Resolve bindings against the app that owns each grant.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const listTools = Effect.fn("Mcp.listTools")(function*(principal: Principal, id: string) {
+  const rows = yield* grants(principal.owner, id)
+  const results = yield* Effect.forEach(
+    [...new Set(rows.map((row) => row.app))],
+    Effect.fnUntraced(function*(app) {
+      const entries = yield* Tools.list(principal, app, rows.filter((row) => row.app === app))
+      return entries.map((entry) => ({ ...entry, app }))
+    })
+  )
+  return results.flat()
 })

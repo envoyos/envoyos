@@ -22,10 +22,10 @@ export const MediaHandlers = MediaWrites.toLayer(Effect.gen(function*() {
   const media = yield* SuggestionMedia
 
   return MediaWrites.of({
-    media_upload_url: Effect.fnUntraced(function*({ id, ...file }) {
+    tide_media_upload_url: Effect.fnUntraced(function*({ id, ...file }) {
       return yield* media.upload((yield* McpCaller).userId, id, file)
     }),
-    media_confirm: Effect.fnUntraced(function*({ id, mediaId, part }) {
+    tide_media_confirm: Effect.fnUntraced(function*({ id, mediaId, part }) {
       const caller = yield* McpCaller
       return yield* media.confirm(caller.userId, originOf(caller), id, mediaId, part ?? 0)
     })

@@ -28,13 +28,13 @@ const Why = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500))
 const Evidences = Schema.Array(Evidence).check(Schema.isMinLength(1), Schema.isMaxLength(20))
 
 /**
- * `memory_list`: memory entries by scope, account, person, post, kind, status or field.
+ * `tide_memory_list`: memory entries by scope, account, person, post, kind, status or field.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const MemoryList = Tool.make("memory_list", {
+export const MemoryList = Tool.make("tide_memory_list", {
   description: "Memory entries, newest first, filtered by scope, account, person, post, kind, status or field.",
   parameters: Schema.Struct({
     scope: Schema.optionalKey(MemoryScope),
@@ -51,13 +51,13 @@ export const MemoryList = Tool.make("memory_list", {
 }).annotate(Tool.Readonly, true)
 
 /**
- * `memory_write`: a new entry, about an account or a person named by reference.
+ * `tide_memory_write`: a new entry, about an account or a person named by reference.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const MemoryWrite = Tool.make("memory_write", {
+export const MemoryWrite = Tool.make("tide_memory_write", {
   description: "Write memory; its status says active or proposed. source chat needs quote (the owner's words).",
   parameters: MemoryInput.mapFields(
     Struct.assign({
@@ -75,14 +75,14 @@ export const MemoryWrite = Tool.make("memory_write", {
 })
 
 /**
- * `memory_update`: one change to an entry: an edit of the cycle's own proposal, a signal for or against it, or its
+ * `tide_memory_update`: one change to an entry: an edit of the cycle's own proposal, a signal for or against it, or its
  * promotion.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const MemoryUpdate = Tool.make("memory_update", {
+export const MemoryUpdate = Tool.make("tide_memory_update", {
   description: "One change: text or data (edit your own proposal), signal with evidence (reinforce or contradict), " +
     "or status active (promote; NotEnoughSignals before seenCount 3).",
   parameters: Schema.Struct({
@@ -107,13 +107,13 @@ export const MemoryUpdate = Tool.make("memory_update", {
 })
 
 /**
- * `memory_retire`: retires an entry, or proposes retiring one the owner wrote.
+ * `tide_memory_retire`: retires an entry, or proposes retiring one the owner wrote.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const MemoryRetire = Tool.make("memory_retire", {
+export const MemoryRetire = Tool.make("tide_memory_retire", {
   description: "Retire an entry with why. One the owner wrote stays active with a retire proposal for them.",
   parameters: Schema.Struct({ id: MemoryIdParam, why: Why }),
   success: MemoryEntry,

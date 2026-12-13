@@ -4,7 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import * as Tools from "@envoyos/agents/Tools"
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { executions, syncs } from "@envoyos/integrations/Schema"
@@ -14,7 +13,7 @@ import { Effect, Schema } from "effect"
 import { McpSchema } from "effect/ai"
 
 import { Current, recheck } from "./Access.ts"
-import { grants } from "./Clients.ts"
+import { listTools } from "./Clients.ts"
 import { invocations } from "./Schema.ts"
 
 /**
@@ -29,7 +28,7 @@ export const available = Effect.gen(function*() {
 
   yield* recheck(client)
 
-  return yield* Tools.list(client.principal, client.app, yield* grants(client.principal.owner, client.id))
+  return yield* listTools(client.principal, client.id)
 })
 
 /**
@@ -64,9 +63,7 @@ export const bounded = (value: unknown) => {
 export const reports = Effect.gen(function*() {
   const client = yield* Current
 
-  if (!client.resources) return yield* denied
-
-  const entries = yield* available
+  const entries = (yield* available).filter((entry) => client.scopes.some((s) => s.app === entry.app && s.resources))
   const db = yield* Database
 
   if (!entries.length) return []
@@ -86,7 +83,11 @@ export const reports = Effect.gen(function*() {
     entries.some((entry) =>
       entry.binding === row.binding && entry.revision === row.revision && entry.operation === row.operation
     )
-  ).map((row) => ({ ...row, uri: "envoyos://reports/" + row.id }))
+  ).map((row) => ({
+    ...row,
+    app: entries.find((e) => e.binding === row.binding)!.app,
+    uri: "envoyos://reports/" + row.id
+  }))
 })
 
 /**
@@ -102,7 +103,7 @@ export const read = Effect.fn("Mcp.read")(function*(id: string) {
 
   if (!report) return yield* denied
 
-  const pages = yield* snapshot(client.principal, client.app, id)
+  const pages = yield* snapshot(client.principal, report.app, id)
 
   yield* recheck(client)
 
@@ -201,13 +202,18 @@ const tool = (name: string, description: string, schema: Schema.Constraint, read
 export const discover = Effect.gen(function*() {
   const client = yield* Current
   const entries = yield* available
-  if (client.native && entries.length === 0) return []
+  if (client.scopes.some((s) => s.native) && entries.length === 0) return []
 
   const names = new Map(entries.map((entry) => [entry.operation, entry]))
-  const tools = Object.entries(helpers).filter(([name]) => name !== "envoyos.resources" || client.resources)
+  const tools = Object.entries(helpers).filter(([name]) =>
+    name !== "envoyos.resources" ||
+    entries.some((entry) => client.scopes.some((s) => s.app === entry.app && s.resources))
+  )
     .map(([name, schema]) =>
       tool(name, descriptions[name as keyof typeof descriptions], schema, name !== "envoyos.execute")
     )
+
+  if (client.discovery === "dynamic") return tools
 
   for (const entry of names.values()) {
     tools.push(

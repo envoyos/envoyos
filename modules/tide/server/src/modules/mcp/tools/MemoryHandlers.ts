@@ -8,7 +8,7 @@ import { Memory } from "../../memory/Memory.ts"
 import { References } from "../References.ts"
 
 /**
- * `memory_list`, the memory group's read.
+ * `tide_memory_list`, the memory group's read.
  *
  * @stability unstable
  * @category operations
@@ -17,7 +17,7 @@ import { References } from "../References.ts"
 export const MemoryReads = Toolkit.make(MemoryList.addDependency(ToolCaller))
 
 /**
- * `memory_write`, `memory_update` and `memory_retire`.
+ * `tide_memory_write`, `tide_memory_update` and `tide_memory_retire`.
  *
  * @stability unstable
  * @category operations
@@ -52,7 +52,7 @@ export const MemoryHandlers = MemoryTools.toLayer(Effect.gen(function*() {
   })
 
   return MemoryTools.of({
-    memory_list: Effect.fnUntraced(function*({ detail, status, account, person, ...query }) {
+    tide_memory_list: Effect.fnUntraced(function*({ detail, status, account, person, ...query }) {
       const { userId } = yield* ToolCaller
       const page = yield* memory.list(userId, {
         ...query,
@@ -66,7 +66,7 @@ export const MemoryHandlers = MemoryTools.toLayer(Effect.gen(function*() {
         nextPageToken: page.nextPageToken
       }
     }),
-    memory_write: Effect.fnUntraced(function*({ account, person, ...input }, { toolCallId }) {
+    tide_memory_write: Effect.fnUntraced(function*({ account, person, ...input }, { toolCallId }) {
       const caller = yield* ToolCaller
       const named = yield* resolve(caller.userId, { account, person })
       // Written after reading text from X: each piece of evidence says so, and the entry waits as a proposal.
@@ -81,7 +81,7 @@ export const MemoryHandlers = MemoryTools.toLayer(Effect.gen(function*() {
         ...(named.person === undefined ? {} : { person: named.person })
       })
     }),
-    memory_update: Effect.fnUntraced(function*({ id, text, data, signal, evidence, status }) {
+    tide_memory_update: Effect.fnUntraced(function*({ id, text, data, signal, evidence, status }) {
       const caller = yield* ToolCaller
       const by = caller.origin
       if (status === "active") return yield* memory.promote(caller.userId, by, id)
@@ -92,7 +92,7 @@ export const MemoryHandlers = MemoryTools.toLayer(Effect.gen(function*() {
         ...(data === undefined ? {} : { data })
       })
     }),
-    memory_retire: Effect.fnUntraced(function*({ id, why }) {
+    tide_memory_retire: Effect.fnUntraced(function*({ id, why }) {
       const caller = yield* ToolCaller
       return yield* memory.retire(caller.userId, caller.origin, id, why)
     })

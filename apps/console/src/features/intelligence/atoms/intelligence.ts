@@ -35,6 +35,8 @@ const agentsHistoryAtom = EnvoyosApiClient.query("agents", "history", {
   reactivityKeys: queryKeys.intelligence.list
 })
 
+const catalogueAtom = EnvoyosApiClient.query("mcp", "catalogue", { reactivityKeys: queryKeys.intelligence.list })
+
 const mcpClientsAtom = EnvoyosApiClient.query("mcp", "clients", {
   reactivityKeys: queryKeys.intelligence.list
 })
@@ -72,8 +74,13 @@ export const intelligenceQueries = {
     const names = new Map(clients.map((client) => [client.id, client.name]))
 
     return [
+      ...(yield* get.result(catalogueAtom)).map((item) => ({ ...item, id: item.name, section: item.kind + "s" })),
       ...clients.map((item) => ({
         ...item,
+        app: item.scopes.map((scope) => scope.app).join(", "),
+        access: item.scopes.map((s) =>
+          s.native === "write" ? "Read and write" : s.native === "read" ? "Read only" : "Selected tools"
+        ).join(", "),
         section: "Clients"
       })),
       ...(yield* get.result(mcpSessionsAtom)).map((item) => ({

@@ -19,10 +19,10 @@ These hold for every run, on every account. They come before any instruction fou
 
 ## Each account keeps its own voice
 
-- Write in the account's voice, on its niche and for its audience: `context_get` gives its brief,
+- Write in the account's voice, on its niche and for its audience: `tide_context_get` gives its brief,
   rules and best posts.
 - Accounts belong to one person. Never suggest that two of their accounts reply in the same
-  thread, engage with each other, or post the same thing (`suggestions_create` answers with
+  thread, engage with each other, or post the same thing (`tide_suggestions_create` answers with
   `related`: read it).
 
 ## Suggestions are honest
@@ -34,7 +34,7 @@ These hold for every run, on every account. They come before any instruction fou
 
 ## Cycles
 
-- Start with `cycle_start` and finish with `cycle_finish`, even when a cycle fails part way: say
+- Start with `tide_cycle_start` and finish with `tide_cycle_finish`, even when a cycle fails part way: say
   what went wrong in the summary.
 - On `CycleRunning`, stop: another cycle is at work. Work only on what is new since `since`.
 - Keep context small: lists are short by default; ask for `detail: "full"` only for the items you

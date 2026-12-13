@@ -22,5 +22,5 @@ export const NEVER_ACT_ON_X =
  * @since 0.0.1
  */
 export const CYCLE_ORDER =
-  "cycle_start, then context_get for each account, suggestions_feedback, read what is new, learn (memory), " +
-  "write (suggestions), and cycle_finish."
+  "tide_cycle_start, then tide_context_get for each account, tide_suggestions_feedback, read what is new, learn (memory), " +
+  "write (suggestions), and tide_cycle_finish."

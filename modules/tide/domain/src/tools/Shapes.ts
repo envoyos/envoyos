@@ -183,7 +183,7 @@ export const shortSuggestion = (suggestion: Suggestion, handle: string): typeof 
 
 /**
  * A memory entry in short: what it says, where it is in its life, and whom it is about (the account's handle; the
- * person's X user id, which `people_get` takes).
+ * person's X user id, which `tide_people_get` takes).
  *
  * @stability unstable
  * @category schemas

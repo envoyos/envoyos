@@ -2,7 +2,7 @@
 
 Use a native [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) client with
 `https://mcp.envoyos.xyz/mcp`. For development use `https://mcp.envoyos.localhost/mcp` with your configured HTTPS
-port. Each token works on one endpoint and delegates operations from one app.
+port. Each token works on one endpoint. Create a client in Console under MCP. Select tools from the apps it needs.
 
 ## Issue a token
 
@@ -13,12 +13,12 @@ values from an active binding.
 ```json
 {
   "name": "Analytics reader",
-  "app": "alpha",
+  "scopes": [{ "app": "alpha", "resources": true, "prompts": true }],
+  "discovery": "direct",
   "lifetime": 3600,
-  "resources": true,
-  "prompts": true,
   "grants": [
     {
+      "app": "alpha",
       "binding": "652dd3f0-9f4f-4dad-bd33-adeecf8ef909",
       "revision": 1,
       "operation": "posthog.analytics.summary",
@@ -28,7 +28,11 @@ values from an active binding.
 }
 ```
 
-Choose 1–250 grants and a lifetime of 60–31,536,000 seconds. Store the returned `token` in the client's secret store
+Choose up to 250 binding grants. Each must belong to a selected app. A scope with `native` set to `read` or `write` can use the app’s own tools without bindings. Set `tools` to an explicit list of allowed native names to narrow access. For example, `{"app":"tide","native":"read","tools":["tide_memory_list"],"resources":true,"prompts":false}` allows one tool and Tide resources. Omit the list to allow all tools at the selected level. Use `dynamic` discovery to list only the helpers for connected providers. Native tools still appear individually.
+
+Read `GET /system/mcp/catalogue` for installed tools, prompts, skills and resources. Clients with Tide resource access can read `tide://skills/tide-chat`, `tide://skills/tide-cycle` and `tide://skills/tide-weekly`. Save the returned Markdown as `SKILL.md` in the corresponding skill directory if your client supports local skills.
+
+Choose a lifetime of 60–31,536,000 seconds. Store the returned `token` in the client's secret store
 immediately. EnvoyOS saves only its digest. Send `Authorization: Bearer <token>` on every MCP request. The MCP host
 rejects cookies and Origin headers. To rotate a token or change grants, issue a new client and revoke the old one.
 

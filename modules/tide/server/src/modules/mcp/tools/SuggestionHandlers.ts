@@ -25,7 +25,7 @@ import { References } from "../References.ts"
 const FEEDBACK_WITHOUT_CYCLE = Duration.days(7)
 
 /**
- * `suggestions_list` and `suggestions_feedback`, the suggestion group's reads.
+ * `tide_suggestions_list` and `tide_suggestions_feedback`, the suggestion group's reads.
  *
  * @stability unstable
  * @category operations
@@ -68,7 +68,7 @@ export const SuggestionHandlers = SuggestionTools.toLayer(Effect.gen(function*()
   const conversations = yield* Conversations
 
   return SuggestionTools.of({
-    suggestions_create: Effect.fnUntraced(function*({ account, dryRun, ...input }) {
+    tide_suggestions_create: Effect.fnUntraced(function*({ account, dryRun, ...input }) {
       const caller = yield* ToolCaller
       const { id } = yield* references.account(caller.userId, account)
       // In a conversation started to repurpose a post, what Ask writes repurposes it.
@@ -86,15 +86,15 @@ export const SuggestionHandlers = SuggestionTools.toLayer(Effect.gen(function*()
         { dryRun: dryRun ?? false }
       )
     }),
-    suggestions_update: Effect.fnUntraced(function*({ id, ...changes }) {
+    tide_suggestions_update: Effect.fnUntraced(function*({ id, ...changes }) {
       const caller = yield* ToolCaller
       return yield* suggestions.update(caller.userId, caller.origin, id, changes)
     }),
-    suggestions_withdraw: Effect.fnUntraced(function*({ id, why }) {
+    tide_suggestions_withdraw: Effect.fnUntraced(function*({ id, why }) {
       const caller = yield* ToolCaller
       return yield* suggestions.withdraw(caller.userId, caller.origin, id, why)
     }),
-    suggestions_list: Effect.fnUntraced(function*({ account, cycle, detail, ...query }) {
+    tide_suggestions_list: Effect.fnUntraced(function*({ account, cycle, detail, ...query }) {
       const { userId } = yield* ToolCaller
       const found = account === undefined ? undefined : (yield* references.account(userId, account)).id
       const page = yield* suggestions.list(userId, { ...query, account: found, cycle })
@@ -107,7 +107,7 @@ export const SuggestionHandlers = SuggestionTools.toLayer(Effect.gen(function*()
         nextPageToken: page.nextPageToken
       }
     }),
-    suggestions_feedback: Effect.fnUntraced(function*({ account, since }) {
+    tide_suggestions_feedback: Effect.fnUntraced(function*({ account, since }) {
       const caller = yield* ToolCaller
       const found = account === undefined ? undefined : (yield* references.account(caller.userId, account)).id
       // The running cycle's own `since`, so feedback covers exactly what it is looking at.
@@ -119,11 +119,11 @@ export const SuggestionHandlers = SuggestionTools.toLayer(Effect.gen(function*()
         DateTime.subtractDuration(yield* DateTime.now, FEEDBACK_WITHOUT_CYCLE)
       return yield* feedback.feedback(caller.userId, { account: found, since: from })
     }),
-    posted_confirm: Effect.fnUntraced(function*({ id, postId, why }) {
+    tide_posted_confirm: Effect.fnUntraced(function*({ id, postId, why }) {
       const caller = yield* ToolCaller
       return yield* posting.confirmPost(caller.userId, caller.origin, id, postId, why)
     }),
-    posted_reject: Effect.fnUntraced(function*({ id, postId }) {
+    tide_posted_reject: Effect.fnUntraced(function*({ id, postId }) {
       const caller = yield* ToolCaller
       return yield* posting.rejectPost(caller.userId, caller.origin, id, postId)
     })

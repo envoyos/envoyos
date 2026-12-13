@@ -4,7 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { bigint, boolean, index, integer, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
+import type { registration } from "@envoyos/protocol/Mcp"
+import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
 /**
  * Shared PostgreSQL namespace for scoped MCP access.
@@ -18,7 +19,7 @@ export const mcp = pgSchema("mcp")
 const moment = (name: string) => bigint(name, { mode: "number" }).notNull()
 
 /**
- * Tokens are revealed only once. Each client is confined to one deployment and app.
+ * Tokens are revealed only once. Each client is confined to one deployment and its approved app scopes.
  *
  * @stability unstable
  * @category models
@@ -28,12 +29,11 @@ export const clients = mcp.table("clients", {
   id: uuid().primaryKey().defaultRandom(),
   owner: uuid().notNull(),
   name: text().notNull(),
-  app: text().notNull(),
-  native: text().$type<"read" | "write">(),
+  scopes: jsonb().$type<typeof registration.Type.scopes>().notNull(),
+  discovery: text().$type<"direct" | "dynamic">().notNull(),
   audience: text().notNull(),
   digest: text().notNull().unique(),
-  prompts: boolean().notNull(),
-  resources: boolean().notNull(),
+
   created: moment("created"),
   expires: moment("expires"),
   revoked: boolean().notNull().default(false),
@@ -52,6 +52,7 @@ const client = () => uuid().notNull().references(() => clients.id)
  */
 export const grants = mcp.table("grants", {
   client: client(),
+  app: text().notNull(),
   binding: uuid().notNull(),
   revision: integer().notNull(),
   operation: text().notNull(),

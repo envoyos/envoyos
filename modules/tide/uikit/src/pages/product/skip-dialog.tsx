@@ -68,7 +68,7 @@ export default function SkipDialogPage() {
       <Note>
         The line beside Skip says what will go to the agent: a quick skip, the reasons picked, or the user's words. ⌘↩
         in the field skips. Opened from a row's ⋯ menu or with S in Suggestions. The agent reads the reasons and words
-        over MCP (suggestions_feedback) before it proposes again.
+        over MCP (tide_suggestions_feedback) before it proposes again.
       </Note>
     </Section>
   )

@@ -12,13 +12,13 @@ import { AccountRef } from "./Shapes.ts"
 import { ToolFailure } from "./ToolFailure.ts"
 
 /**
- * `experiment_start`: one question on one account, two or three arms of a tag or a time of day.
+ * `tide_experiment_start`: one question on one account, two or three arms of a tag or a time of day.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const ExperimentStart = Tool.make("experiment_start", {
+export const ExperimentStart = Tool.make("tide_experiment_start", {
   description: "Start an experiment on an account: a question, a variable and 2 or 3 arms (time: morning, " +
     "afternoon, evening). Conflict experimentRunning: one runs (existingId).",
   parameters: Schema.Struct({
@@ -34,13 +34,13 @@ export const ExperimentStart = Tool.make("experiment_start", {
 })
 
 /**
- * `experiment_finish`: the verdict in the agent's words, and a lesson for memory when it taught one.
+ * `tide_experiment_finish`: the verdict in the agent's words, and a lesson for memory when it taught one.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const ExperimentFinish = Tool.make("experiment_finish", {
+export const ExperimentFinish = Tool.make("tide_experiment_finish", {
   description: "Finish a running experiment with your verdict; lesson goes to memory with its posts as evidence.",
   parameters: Schema.Struct({
     id: inline(ExperimentId),

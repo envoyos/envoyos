@@ -34,7 +34,7 @@ import { ToolFailure } from "./ToolFailure.ts"
 const XPostIdParam = inline(XPostId)
 
 /**
- * Where `posts_since` reads from: a feed X showed, a search, a list, a profile (with `author`), the account's own
+ * Where `tide_posts_since` reads from: a feed X showed, a search, a list, a profile (with `author`), the account's own
  * posts, or its bookmarks.
  *
  * @stability unstable
@@ -55,13 +55,13 @@ const Suggested = Schema.NullOr(Schema.String)
 const ActivityCell = Schema.Struct({ weekday: Schema.Int, hour: Schema.Int, activity: Schema.Number })
 
 /**
- * `posts_since`: posts the account saw (or made), newest or fastest growing first.
+ * `tide_posts_since`: posts the account saw (or made), newest or fastest growing first.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const PostsSince = Tool.make("posts_since", {
+export const PostsSince = Tool.make("tide_posts_since", {
   description: "Posts the account saw, with source, age and open suggestion. q and author search; sort growing " +
     "for what is moving.",
   parameters: Schema.Struct({
@@ -87,13 +87,13 @@ export const PostsSince = Tool.make("posts_since", {
 }).annotate(Tool.Readonly, true)
 
 /**
- * `posts_get`: posts in full, with their thread on request, an own post's story, and the memory about each.
+ * `tide_posts_get`: posts in full, with their thread on request, an own post's story, and the memory about each.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const PostsGet = Tool.make("posts_get", {
+export const PostsGet = Tool.make("tide_posts_get", {
   description: "Posts in full by id; thread true adds the conversation around each. Own posts come with their story.",
   parameters: Schema.Struct({
     posts: Schema.Array(XPostIdParam).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
@@ -109,13 +109,13 @@ export const PostsGet = Tool.make("posts_get", {
 }).annotate(Tool.Readonly, true)
 
 /**
- * `people_get`: a person, what tide remembers about them, and their 20 latest interactions with the accounts.
+ * `tide_people_get`: a person, what tide remembers about them, and their 20 latest interactions with the accounts.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const PeopleGet = Tool.make("people_get", {
+export const PeopleGet = Tool.make("tide_people_get", {
   description: "A person: profile, relations, memory and recent interactions (one account's, given account).",
   parameters: Schema.Struct({ person: PersonRef, account: Schema.optionalKey(AccountRef) }),
   success: Schema.Struct({
@@ -127,13 +127,13 @@ export const PeopleGet = Tool.make("people_get", {
 }).annotate(Tool.Readonly, true)
 
 /**
- * `people_search`: people by words, a smart list of an account, or a circle the owner keeps.
+ * `tide_people_search`: people by words, a smart list of an account, or a circle the owner keeps.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const PeopleSearch = Tool.make("people_search", {
+export const PeopleSearch = Tool.make("tide_people_search", {
   description: "People by q (handle, name, bio), by an account's list, or by circle. Give one of them.",
   parameters: Schema.Struct({
     q: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(100))),
@@ -147,14 +147,14 @@ export const PeopleSearch = Tool.make("people_search", {
 }).annotate(Tool.Readonly, true)
 
 /**
- * `people_waiting`: people whose replies, mentions or quotes of the account are still unanswered, closest circle
+ * `tide_people_waiting`: people whose replies, mentions or quotes of the account are still unanswered, closest circle
  * first, then the longest waiting, with their 30-day reciprocity.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const PeopleWaiting = Tool.make("people_waiting", {
+export const PeopleWaiting = Tool.make("tide_people_waiting", {
   description: "People waiting on the account: their oldest unanswered reply, mention or quote this week, closest " +
     "circle first, with 30-day replies both ways.",
   parameters: Schema.Struct({ account: AccountRef, pageSize: Paging.pageSize, pageToken: Paging.pageToken }),
@@ -171,13 +171,13 @@ export const PeopleWaiting = Tool.make("people_waiting", {
 }).annotate(Tool.Readonly, true)
 
 /**
- * `mentions_since`: replies, mentions and quotes of the account, newest first.
+ * `tide_mentions_since`: replies, mentions and quotes of the account, newest first.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const MentionsSince = Tool.make("mentions_since", {
+export const MentionsSince = Tool.make("tide_mentions_since", {
   description: "Replies, mentions and quotes of the account, newest first, answered or not.",
   parameters: Schema.Struct({
     account: AccountRef,
@@ -200,14 +200,14 @@ export const MentionsSince = Tool.make("mentions_since", {
 }).annotate(Tool.Readonly, true)
 
 /**
- * `trends_list`: what X showed as trending, what the account's feed is made of, and how focused it is, in short:
+ * `tide_trends_list`: what X showed as trending, what the account's feed is made of, and how focused it is, in short:
  * the people X pushed as short persons, the niche score without its posts.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const TrendsList = Tool.make("trends_list", {
+export const TrendsList = Tool.make("tide_trends_list", {
   description: "Trends X showed the account, its feed's mix, and how focused the feed is on its niche.",
   parameters: Schema.Struct({ account: AccountRef, days: Days }),
   success: Schema.Struct({
@@ -216,7 +216,7 @@ export const TrendsList = Tool.make("trends_list", {
       ...FeedMix.fields,
       pushed: Schema.Array(Schema.Struct({ person: ShortPerson, posts: Schema.Int }))
     }),
-    // The score without the posts it was read from: those are `posts_since`'s.
+    // The score without the posts it was read from: those are `tide_posts_since`'s.
     niche: Schema.Struct(Struct.omit(NicheScore.fields, ["latest"]))
   }),
   failure: ToolFailure
@@ -225,13 +225,13 @@ export const TrendsList = Tool.make("trends_list", {
 const Point = Schema.NullOr(AnalyticsPoint)
 
 /**
- * `results`: the accounts' own results, one view at a time.
+ * `tide_results`: the accounts' own results, one view at a time.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const ResultsTool = Tool.make("results", {
+export const ResultsTool = Tool.make("tide_results", {
   description: "Own results by view: posts (repurposable; today: every account's, no account needed), byTag and " +
     "sources (days 28 or 90), bestTimes, growth, health.",
   parameters: Schema.Struct({

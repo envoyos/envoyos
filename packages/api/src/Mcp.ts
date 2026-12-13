@@ -25,6 +25,18 @@ const success = Schema.Struct(params)
  * @since 0.0.1
  */
 export const mcp = HttpApiGroup.make("mcp").add(
+  HttpApiEndpoint.get("catalogue", "/system/mcp/catalogue", {
+    error,
+    success: Schema.Array(
+      Schema.Struct({
+        app: Schema.String,
+        name: Schema.String,
+        kind: Schema.Literals(["Tool", "Prompt", "Resource", "Skill"]),
+        access: Schema.Literals(["read", "write"]),
+        description: Schema.String
+      })
+    )
+  }),
   HttpApiEndpoint.get("clients", "/system/mcp/clients", { error, success: Schema.Array(client) }),
   HttpApiEndpoint.post("issue", "/system/mcp/clients", {
     error,
@@ -34,7 +46,7 @@ export const mcp = HttpApiGroup.make("mcp").add(
   HttpApiEndpoint.post("revoke", "/system/mcp/clients/:id/revoke", { error, params, success }),
   HttpApiEndpoint.get("grants", "/system/mcp/grants", {
     error,
-    success: Schema.Array(Schema.Struct({ ...grant.fields, client: uuid }))
+    success: Schema.Array(Schema.Struct({ ...grant.fields, app: Schema.String, client: uuid }))
   }),
   HttpApiEndpoint.get("sessions", "/system/mcp/sessions", { error, success: Schema.Array(session) }),
   HttpApiEndpoint.post("close", "/system/mcp/sessions/:id/close", { error, params, success }),

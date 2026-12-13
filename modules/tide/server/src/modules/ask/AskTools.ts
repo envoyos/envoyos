@@ -1,4 +1,4 @@
-// Ask's tools: a subset of the agent's (reads, `suggestions_create` and `memory_write`) on the same handlers MCP
+// Ask's tools: a subset of the agent's (reads, `tide_suggestions_create` and `tide_memory_write`) on the same handlers MCP
 // uses, read as the run's `ToolCaller`, and `angles_show`, which only Ask has. No cycle, media or posted tools.
 import { AnglesShow } from "@envoyos/tide-domain/tools/AskTools"
 import { ToolCaller } from "@envoyos/tide-domain/tools/Caller"
@@ -40,7 +40,7 @@ export const ANGLES_TOOL = "angles_show"
  * @category operations
  * @since 0.0.1
  */
-export const MEMORY_TOOL = "memory_write"
+export const MEMORY_TOOL = "tide_memory_write"
 
 /**
  * Ask's tools.

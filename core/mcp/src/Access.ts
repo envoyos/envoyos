@@ -23,11 +23,9 @@ import { clients, invocations, sessions } from "./Schema.ts"
  */
 export class Current extends Context.Service<Current, {
   readonly id: string
-  readonly app: string
-  readonly native: "read" | "write" | null
+  readonly scopes: typeof clients.$inferSelect.scopes
+  readonly discovery: typeof clients.$inferSelect.discovery
   readonly principal: Principal
-  readonly prompts: boolean
-  readonly resources: boolean
   readonly session?: string
 }>()("@envoyos/mcp/Current") {}
 
@@ -123,7 +121,9 @@ export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
             return { status }
           })
 
-          if (client.revoked || client.expires <= now || !apps.includes(client.app)) return yield* reject(401)
+          if (client.revoked || client.expires <= now || client.scopes.some((s) => !apps.includes(s.app))) {
+            return yield* reject(401)
+          }
 
           const reset = now >= client.window + 60000
 
@@ -150,11 +150,9 @@ export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
         const { client } = admission
         const identity = Current.of({
           id: client.id,
-          app: client.app,
-          native: client.native,
-          resources: client.resources,
-          prompts: client.prompts,
-          principal: { owner: client.owner, apps: [client.app], fresh: false, trace },
+          scopes: client.scopes,
+          discovery: client.discovery,
+          principal: { owner: client.owner, apps: client.scopes.map((s) => s.app), fresh: false, trace },
           ...session ? { session } : {}
         })
 

@@ -40,7 +40,7 @@ export const intelligenceCommands = {
     return yield* get.setResult(installAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })
   }),
 
-  issueTide: Effect.fnUntraced(function*({ row }, get) {
+  issueMcp: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(registration)(row)
 
     return yield* get.setResult(issueAtom, { reactivityKeys: queryKeys.intelligence.invalidate, payload })

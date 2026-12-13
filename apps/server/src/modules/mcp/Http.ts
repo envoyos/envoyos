@@ -15,7 +15,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { session } from "../identity/BrowserSession.ts"
 import { failure } from "../system/Access.ts"
-import { tideRegistrations } from "./Tide.ts"
+import { tideCatalogue, tideRegistrations } from "./Tide.ts"
 
 const audience = (config: ServerConfig) => "https://mcp." + config.domain + config.suffix + "/mcp"
 
@@ -53,6 +53,7 @@ export const mcpRoutes = (config: ServerConfig) => {
       )
 
   const layer = HttpApiBuilder.group(HttpApi.make("envoyos").add(mcp), "mcp", (handlers) => handlers.handleAll({
+    catalogue: () => owner(() => Effect.succeed(apps.includes("tide") ? tideCatalogue : [])),
     clients: () => owner((actor) => Clients.list(actor.owner)),
     issue: ({ payload }) => owner((actor) => Clients.issue(actor, audience(config), payload, ["tide"])),
     revoke: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "client")),

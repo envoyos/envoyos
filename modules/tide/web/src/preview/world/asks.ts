@@ -143,13 +143,13 @@ export const cannedTurn = (world: World, record: AskRecord, runId: string, at: n
   const calls = [
     ...(postId === null ? [] : [{
       id: read,
-      name: "posts_get",
+      name: "tide_posts_get",
       params: { posts: [postId], thread: true },
       result: [{ thread: { posts: Array.from({ length: replies + 1 }, (_, n) => ({ n })) } }]
     }]),
     ...(account === null ? [] : [{
       id: context,
-      name: "context_get",
+      name: "tide_context_get",
       params: { account },
       result: voice.brief
     }]),

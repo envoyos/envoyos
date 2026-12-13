@@ -77,7 +77,7 @@ Wrote 3 replies and a post.`
     })
   })
 
-  it("a rules section over 600 tokens: cut from the end, with a memory_list line naming what was cut", () => {
+  it("a rules section over 600 tokens: cut from the end, with a tide_memory_list line naming what was cut", () => {
     // 40 lessons of about 25 tokens each: 1,000 tokens against a budget of 600.
     const lessons = Array.from({ length: 40 }, (_, index) =>
       ownerFact({
@@ -88,11 +88,11 @@ Wrote 3 replies and a post.`
       }))
     const document = contextOf({ ...emptyWorld, account: fullWorld.account, rules: lessons })
 
-    assert.deepStrictEqual(document.sections, [{ name: "rules", tokens: 586, cut: 13 }])
+    assert.deepStrictEqual(document.sections, [{ name: "rules", tokens: 587, cut: 13 }])
     assert.isTrue(
       document.text.endsWith(
         `- Lesson 26: keep hooks short and concrete, ask one question. (seen 1, evidence 0)\n` +
-          `- … 13 more: memory_list { scope: "account", account: "@envoy1084" }`
+          `- … 13 more: tide_memory_list { scope: "account", account: "@envoy1084" }`
       )
     )
   })

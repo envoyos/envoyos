@@ -181,7 +181,15 @@ const readers = {
   mcp: Effect.fnUntraced(function*(apps: ReadonlyArray<string>, now: number) {
     const db = yield* Database
     const [row] = yield* db.select({ mcp_clients: count() }).from(clients)
-      .where(and(inArray(clients.app, apps), eq(clients.revoked, false), gt(clients.expires, now)))
+      .where(
+        and(
+          sql`not exists (select 1 from jsonb_array_elements(${clients.scopes}) s where not ((s->>'app') = any(array[${
+            sql.join(apps.map((app) => sql`${app}`), sql`,`)
+          }]::text[])))`,
+          eq(clients.revoked, false),
+          gt(clients.expires, now)
+        )
+      )
 
     return row
   }),

@@ -23,13 +23,13 @@ const XPostIdParam = inline(XPostId)
 const Why = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500))
 
 /**
- * `suggestions_create`: a suggestion for the owner to post by hand, answered with what it relates to.
+ * `tide_suggestions_create`: a suggestion for the owner to post by hand, answered with what it relates to.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const SuggestionsCreate = Tool.make("suggestions_create", {
+export const SuggestionsCreate = Tool.make("tide_suggestions_create", {
   description: "Suggest something for the owner to post by hand. Each kind's draft fields: tide://guide/kinds. " +
     "reply, mentionReply and quote name targetPostId; an open one fails Conflict openTarget with existingId " +
     "(update that). Read related; dryRun saves nothing.",
@@ -47,13 +47,13 @@ export const SuggestionsCreate = Tool.make("suggestions_create", {
 })
 
 /**
- * `suggestions_update`: the author's revision while the suggestion is proposed and the owner hasn't edited it.
+ * `tide_suggestions_update`: the author's revision while the suggestion is proposed and the owner hasn't edited it.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const SuggestionsUpdate = Tool.make("suggestions_update", {
+export const SuggestionsUpdate = Tool.make("tide_suggestions_update", {
   description: "Revise your proposed suggestion. Conflict editedByOwner: the owner changed it, leave it.",
   parameters: Schema.Struct({
     id: SuggestionIdParam,
@@ -65,13 +65,13 @@ export const SuggestionsUpdate = Tool.make("suggestions_update", {
 }).annotate(Tool.Idempotent, true)
 
 /**
- * `suggestions_withdraw`: takes back one of the author's open proposals, with why.
+ * `tide_suggestions_withdraw`: takes back one of the author's open proposals, with why.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const SuggestionsWithdraw = Tool.make("suggestions_withdraw", {
+export const SuggestionsWithdraw = Tool.make("tide_suggestions_withdraw", {
   description: "Withdraw your proposal that no longer makes sense (target gone, topic passed, already said), with why.",
   parameters: Schema.Struct({ id: SuggestionIdParam, why: Why }),
   success: Suggestion,
@@ -79,13 +79,13 @@ export const SuggestionsWithdraw = Tool.make("suggestions_withdraw", {
 })
 
 /**
- * `suggestions_list`: suggestions by account, id, status, kind, priority or cycle, newest first.
+ * `tide_suggestions_list`: suggestions by account, id, status, kind, priority or cycle, newest first.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const SuggestionsList = Tool.make("suggestions_list", {
+export const SuggestionsList = Tool.make("tide_suggestions_list", {
   description: "Suggestions newest first, by account, ids, status, kind, priority, cycle or experiment; full items " +
     "carry their match and outcome.",
   parameters: Schema.Struct({
@@ -103,13 +103,13 @@ export const SuggestionsList = Tool.make("suggestions_list", {
 }).annotate(Tool.Readonly, true)
 
 /**
- * `suggestions_feedback`: what the owner's answers said since a time (the running cycle's `since` by default).
+ * `tide_suggestions_feedback`: what the owner's answers said since a time (the running cycle's `since` by default).
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const SuggestionsFeedback = Tool.make("suggestions_feedback", {
+export const SuggestionsFeedback = Tool.make("tide_suggestions_feedback", {
   description: "The owner's answers since your cycle's since: skips with reasons, edits, notes, posts and outcomes.",
   parameters: Schema.Struct({ account: Schema.optionalKey(AccountRef), since: Since }),
   success: SuggestionFeedback,
@@ -117,13 +117,13 @@ export const SuggestionsFeedback = Tool.make("suggestions_feedback", {
 }).annotate(Tool.Readonly, true)
 
 /**
- * `posted_confirm`: settles an unsure match on one of its candidates.
+ * `tide_posted_confirm`: settles an unsure match on one of its candidates.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const PostedConfirm = Tool.make("posted_confirm", {
+export const PostedConfirm = Tool.make("tide_posted_confirm", {
   description: "Confirm an unsure match: the suggestion became this candidate post. Only when the text leaves no " +
     "doubt; say why.",
   parameters: Schema.Struct({ id: SuggestionIdParam, postId: XPostIdParam, why: Why }),
@@ -132,13 +132,13 @@ export const PostedConfirm = Tool.make("posted_confirm", {
 })
 
 /**
- * `posted_reject`: a candidate post that is not what the suggestion became; never matched again.
+ * `tide_posted_reject`: a candidate post that is not what the suggestion became; never matched again.
  *
  * @stability unstable
  * @category tools
  * @since 0.0.1
  */
-export const PostedReject = Tool.make("posted_reject", {
+export const PostedReject = Tool.make("tide_posted_reject", {
   description: "Reject a candidate post for a suggestion: it is not what the suggestion became.",
   parameters: Schema.Struct({ id: SuggestionIdParam, postId: XPostIdParam }),
   success: Suggestion,

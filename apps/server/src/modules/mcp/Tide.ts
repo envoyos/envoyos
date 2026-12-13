@@ -9,21 +9,53 @@ import { auditNative } from "@envoyos/mcp/Native"
 import type { ToolCaller } from "@envoyos/tide-domain/tools/Caller"
 import { callerContext, type McpCaller } from "@envoyos/tide-server/modules/mcp/McpCaller"
 import { Prompts } from "@envoyos/tide-server/modules/mcp/Prompts"
-import { Resources } from "@envoyos/tide-server/modules/mcp/Resources"
+import { Resources, skillNames } from "@envoyos/tide-server/modules/mcp/Resources"
 import { ReadTools, ToolRegistrations, WriteTools } from "@envoyos/tide-server/modules/mcp/Toolkit"
 import { Context, Effect, Layer, Option } from "effect"
 import { McpServer } from "effect/ai"
 
+/** @internal */
+export const tideCatalogue = [
+  ...[...Object.values(ReadTools.tools), ...Object.values(WriteTools.tools)].map((tool) => ({
+    name: tool.name,
+    kind: "Tool" as const,
+    description: tool.description ?? "",
+    access: Object.hasOwn(WriteTools.tools, tool.name) ? "write" as const : "read" as const
+  })),
+  ...skillNames.map((name) => ({
+    name,
+    kind: "Skill" as const,
+    description: "tide://skills/" + name,
+    access: "read" as const
+  })),
+  ...["tide_chat", "tide_weekly", "tide_cycle"].map((name) => ({
+    name,
+    kind: "Prompt" as const,
+    description: "Tide agent prompt",
+    access: "read" as const
+  })),
+  ...["tide://rules/safety", "tide://rules/x-algorithm", "tide://guide/kinds", "tide://accounts/{id}/context"].map((
+    name
+  ) => ({
+    name,
+    kind: "Resource" as const,
+    description: "Tide reference",
+    access: "read" as const
+  }))
+].map((item) => ({ ...item, app: "tide" }))
+
 const visible = McpServer.visibility(({ method, target }) => Effect.gen(function*() {
   const client = yield* Current
 
-  if (client.app !== "tide" || (client.native !== "read" && client.native !== "write")) return false
+  const scope = client.scopes.find((s) => s.app === "tide")
+  if (!scope?.native) return false
 
-  if (method.startsWith("resources/")) return client.resources
-  if (method.startsWith("prompts/")) return client.prompts
+  if (method.startsWith("resources/")) return scope.resources
+  if (method.startsWith("prompts/")) return scope.prompts
   if (method.startsWith("tools/")) {
+    if (scope.tools && !scope.tools.includes(target)) return false
     return Object.hasOwn(ReadTools.tools, target) ||
-      (client.native === "write" && Object.hasOwn(WriteTools.tools, target))
+      (scope.native === "write" && Object.hasOwn(WriteTools.tools, target))
   }
 
   return false

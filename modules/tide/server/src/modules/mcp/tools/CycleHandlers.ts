@@ -8,7 +8,7 @@ import { McpCaller } from "../McpCaller.ts"
 import { References } from "../References.ts"
 
 /**
- * `context_get`, the cycle group's read.
+ * `tide_context_get`, the cycle group's read.
  *
  * @stability unstable
  * @category operations
@@ -17,7 +17,7 @@ import { References } from "../References.ts"
 export const CycleReads = Toolkit.make(ContextGet.addDependency(ToolCaller))
 
 /**
- * `cycle_start` and `cycle_finish`.
+ * `tide_cycle_start` and `tide_cycle_finish`.
  *
  * @stability unstable
  * @category operations
@@ -38,15 +38,15 @@ export const CycleHandlers = CycleTools.toLayer(Effect.gen(function*() {
   const references = yield* References
 
   return CycleTools.of({
-    cycle_start: Effect.fnUntraced(function*({ trigger }) {
+    tide_cycle_start: Effect.fnUntraced(function*({ trigger }) {
       const caller = yield* McpCaller
       return yield* cycles.start(caller.userId, { deviceId: caller.deviceId, client: caller.client }, trigger)
     }),
-    cycle_finish: Effect.fnUntraced(function*({ id, summary }) {
+    tide_cycle_finish: Effect.fnUntraced(function*({ id, summary }) {
       const caller = yield* McpCaller
       return yield* cycles.finish(caller.userId, caller.deviceId, id, summary)
     }),
-    context_get: Effect.fnUntraced(function*({ account, people, posts }) {
+    tide_context_get: Effect.fnUntraced(function*({ account, people, posts }) {
       const { userId } = yield* ToolCaller
       const found = yield* references.account(userId, account)
       const persons = yield* Effect.forEach(people ?? [], (person) => references.person(userId, person))

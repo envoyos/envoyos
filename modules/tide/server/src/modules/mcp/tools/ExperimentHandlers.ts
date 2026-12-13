@@ -6,7 +6,7 @@ import { Experiments } from "../../experiments/Experiments.ts"
 import { References } from "../References.ts"
 
 /**
- * `experiment_start` and `experiment_finish`.
+ * `tide_experiment_start` and `tide_experiment_finish`.
  *
  * @stability unstable
  * @category operations
@@ -27,12 +27,12 @@ export const ExperimentHandlers = ExperimentWrites.toLayer(Effect.gen(function*(
   const references = yield* References
 
   return ExperimentWrites.of({
-    experiment_start: Effect.fnUntraced(function*({ account, ...input }) {
+    tide_experiment_start: Effect.fnUntraced(function*({ account, ...input }) {
       const caller = yield* ToolCaller
       const { id } = yield* references.account(caller.userId, account)
       return { experiment: yield* experiments.start(caller.userId, { account: id, ...input }, caller.origin) }
     }),
-    experiment_finish: Effect.fnUntraced(function*({ id, lesson, verdict }) {
+    tide_experiment_finish: Effect.fnUntraced(function*({ id, lesson, verdict }) {
       const caller = yield* ToolCaller
       const { experiment } = yield* experiments.get(caller.userId, id)
       return yield* experiments.finish(caller.userId, id, {

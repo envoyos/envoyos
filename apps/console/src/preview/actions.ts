@@ -21,7 +21,7 @@ export function previewActions({ fixtures, runs }: ReturnType<typeof createWorld
 
       return { saved: true }
     }
-    if (action === "issueTide") {
+    if (action === "issueMcp") {
       const client = {
         ...row,
         id: crypto.randomUUID(),

@@ -147,12 +147,12 @@ A net-negative post always ranks below every net-positive one. [code]
   never drives a browser, and the user posts, replies, likes and follows by hand.
 - **Reply drafts are angles, not text to paste** (rules 7, 17, 18). A reply suggestion gives the
   point to make and a draft for reference; the user writes the reply.
-- **Cross-account checks** (rules 25–27): `suggestions_create` answers with `related`, the open
+- **Cross-account checks** (rules 25–27): `tide_suggestions_create` answers with `related`, the open
   suggestions and posts of any account that say much the same. Never suggest two accounts reply in
   the same thread or engage with each other's posts.
 - **Scheduling** (rules 12–15): `results` with `view: "bestTimes"` gives times from each account's
   own audience history; trend-based suggestions expire within 48 h; the posting limits are advice
   (3 originals a day, 90 minutes apart).
-- **Niche meter** (rule 9): `trends_list` gives the account's niche score, its share of on-topic
+- **Niche meter** (rule 9): `tide_trends_list` gives the account's niche score, its share of on-topic
   posts in its last 15.
 - **Video ideas** (rule 6): original, spoken, longer than 10 s.

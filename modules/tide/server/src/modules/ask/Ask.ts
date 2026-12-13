@@ -68,13 +68,13 @@ export const SAY = {
 
 // The tools whose results carry text from X: once one answered, the turn's later calls follow untrusted text.
 const READS_X = new Set([
-  "posts_get",
-  "posts_since",
-  "people_get",
-  "people_search",
-  "people_waiting",
-  "mentions_since",
-  "trends_list",
+  "tide_posts_get",
+  "tide_posts_since",
+  "tide_people_get",
+  "tide_people_search",
+  "tide_people_waiting",
+  "tide_mentions_since",
+  "tide_trends_list",
   "results"
 ])
 

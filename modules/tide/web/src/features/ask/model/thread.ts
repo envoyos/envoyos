@@ -259,7 +259,7 @@ export const toolWords = (row: ToolRow, handleOf: (account: string) => string): 
   const person = param(row.params, "person")
   const [done, doing] = ((): readonly [string, string] => {
     switch (row.name) {
-      case "posts_get": {
+      case "tide_posts_get": {
         const posts = Predicate.hasProperty(row.params, "posts") && Array.isArray(row.params.posts) ?
           row.params.posts.length :
           1
@@ -268,36 +268,36 @@ export const toolWords = (row: ToolRow, handleOf: (account: string) => string): 
         const more = replies === 0 ? "" : ` and ${replies} ${COUNT.select(replies) === "one" ? "reply" : "replies"}`
         return [`Read the post${more}`, "Reading the post"]
       }
-      case "context_get":
+      case "tide_context_get":
         return [`Read what tide knows${named}`, `Reading what tide knows${named}`]
-      case "memory_list":
+      case "tide_memory_list":
         return person === null ?
           [`Read your memory${named}`, `Reading your memory${named}`] :
           [`Read what you noted about ${person}`, `Reading what you noted about ${person}`]
-      case "posts_since":
+      case "tide_posts_since":
         return [`Read recent posts${named}`, `Reading recent posts${named}`]
-      case "people_get":
+      case "tide_people_get":
         return person === null
           ? ["Read about them", "Reading about them"]
           : [`Read about ${person}`, `Reading about ${person}`]
-      case "people_search": {
+      case "tide_people_search": {
         const q = param(row.params, "q")
         return q === null ? ["Looked through your people", "Looking through your people"] : [
           `Searched your people for “${q}”`,
           `Searching your people for “${q}”`
         ]
       }
-      case "people_waiting":
+      case "tide_people_waiting":
         return [`Checked who's waiting on a reply${named}`, `Checking who's waiting on a reply${named}`]
-      case "mentions_since":
+      case "tide_mentions_since":
         return [`Read your mentions${named}`, `Reading your mentions${named}`]
       case "results":
         return [`Read your results${named}`, `Reading your results${named}`]
-      case "trends_list":
+      case "tide_trends_list":
         return [`Read what's trending${named}`, `Reading what's trending${named}`]
-      case "suggestions_create":
+      case "tide_suggestions_create":
         return [`Added a suggestion${named}`, `Adding a suggestion${named}`]
-      case "memory_write":
+      case "tide_memory_write":
         return ["Proposed something to remember", "Proposing something to remember"]
       default:
         return [`Used ${row.name}`, `Using ${row.name}`]

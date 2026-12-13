@@ -201,7 +201,11 @@ export function createWorld(scenario: string) {
       cost: 325,
       budget: 1000
     }],
-    mcp: [{ name: "Local editor", id: "editor", section: "Sessions", status: "Connected" }],
+    mcp: [
+      { id: "tide_memory_list", name: "tide_memory_list", app: "tide", access: "read", section: "Tools" },
+      { id: "tide-chat", name: "tide-chat", app: "tide", section: "Skills", description: "tide://skills/tide-chat" },
+      { name: "Local editor", id: "editor", section: "Sessions", status: "Connected" }
+    ],
     usage: apps.slice(0, 3).map((app, i) => ({ app, requests: 320 - i * 51, tokens: 93481 - i * 15000 })),
     budgets: [{ name: "Monthly limit", limit: 25000000, period: "month" }],
     accounts: providers.map((provider, i) => ({

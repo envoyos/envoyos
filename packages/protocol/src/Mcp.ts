@@ -10,6 +10,16 @@ import { grant } from "./Agents.ts"
 
 const native = Schema.Literals(["read", "write"])
 
+const scope = Schema.Struct({
+  app: Schema.NonEmptyString.check(Schema.isMaxLength(63)),
+  native: Schema.optionalKey(native),
+  tools: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(250))),
+  resources: Schema.Boolean,
+  prompts: Schema.Boolean
+})
+
+const policies = Schema.Array(scope).check(Schema.isMinLength(1), Schema.isMaxLength(50))
+
 const id = Schema.String.check(Schema.isUUID())
 
 /**
@@ -21,12 +31,10 @@ const id = Schema.String.check(Schema.isUUID())
  */
 export const registration = Schema.Struct({
   name: Schema.NonEmptyString.check(Schema.isMaxLength(100), Schema.isPattern(/\S/)),
-  app: Schema.NonEmptyString.check(Schema.isMaxLength(63)),
+  scopes: policies,
+  discovery: Schema.Literals(["direct", "dynamic"]),
   lifetime: Schema.Int.check(Schema.isBetween({ minimum: 60, maximum: 31536000 })),
-  grants: Schema.Array(grant).check(Schema.isMaxLength(250)),
-  native: Schema.optionalKey(native),
-  resources: Schema.Boolean,
-  prompts: Schema.Boolean
+  grants: Schema.Array(Schema.Struct({ ...grant.fields, app: scope.fields.app })).check(Schema.isMaxLength(250))
 })
 
 /**
@@ -39,11 +47,10 @@ export const registration = Schema.Struct({
 export const client = Schema.Struct({
   id,
   name: registration.fields.name,
-  app: registration.fields.app,
+  scopes: policies,
+  discovery: registration.fields.discovery,
   audience: Schema.String,
-  native: Schema.NullOr(native),
-  resources: Schema.Boolean,
-  prompts: Schema.Boolean,
+
   created: Schema.Int,
   expires: Schema.Int,
   revoked: Schema.Boolean

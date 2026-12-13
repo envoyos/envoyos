@@ -19,7 +19,7 @@ const ENCODED_PROPOSAL = Schema.encodeSync(Schema.toCodecJson(MemoryProposalEven
 const THREAD_RESULT = JSON.stringify([{ thread: { posts: Array.from({ length: 13 }, (_, n) => ({ n })) } }])
 
 const STREAM: ReadonlyArray<AgUiSchema.Event> = [
-  { type: "TOOL_CALL_START", toolCallId: "call_0", toolCallName: "posts_get" },
+  { type: "TOOL_CALL_START", toolCallId: "call_0", toolCallName: "tide_posts_get" },
   { type: "TOOL_CALL_ARGS", toolCallId: "call_0", delta: "{\"posts\":[\"1\"],\"thread\":true}" },
   { type: "TOOL_CALL_END", toolCallId: "call_0" },
   { type: "TOOL_CALL_RESULT", messageId: "m", toolCallId: "call_0", content: THREAD_RESULT },
@@ -39,8 +39,8 @@ const STORED = [
     id: MessageId.make(TURN),
     role: "assistant",
     parts: [
-      { type: "toolCall", id: "call_0", name: "posts_get", params: { posts: ["1"], thread: true } },
-      { type: "toolResult", id: "call_0", name: "posts_get", result: JSON.parse(THREAD_RESULT), isFailure: false },
+      { type: "toolCall", id: "call_0", name: "tide_posts_get", params: { posts: ["1"], thread: true } },
+      { type: "toolResult", id: "call_0", name: "tide_posts_get", result: JSON.parse(THREAD_RESULT), isFailure: false },
       { type: "toolCall", id: "call_1", name: "angles_show", params: {} },
       { type: "toolResult", id: "call_1", name: "angles_show", result: { shown: 2 }, isFailure: false },
       { type: "angles", toolCallId: "call_1", angles: ANGLES }
@@ -113,15 +113,15 @@ describe("toolWords", () => {
   it.each([
     [
       "the post and its replies",
-      { name: "posts_get", params: { posts: ["1"], thread: true }, result: JSON.parse(THREAD_RESULT) },
+      { name: "tide_posts_get", params: { posts: ["1"], thread: true }, result: JSON.parse(THREAD_RESULT) },
       "Read the post and 12 replies"
     ],
     [
       "memory for an account by its id",
-      { name: "memory_list", params: { account: "account_01jf8zq3m27ab8c4d5e6f7g8h1" }, result: [] },
+      { name: "tide_memory_list", params: { account: "account_01jf8zq3m27ab8c4d5e6f7g8h1" }, result: [] },
       "Read your memory for @envoy1084"
     ],
-    ["a tool it has no words for", { name: "media_confirm", params: {}, result: null }, "Used media_confirm"]
+    ["a tool it has no words for", { name: "tide_media_confirm", params: {}, result: null }, "Used tide_media_confirm"]
   ])("summarises tool calls in words: %s", (_, call, expected) => {
     assert.strictEqual(toolWords({ id: "call", state: "done", ...call }, handleOf), expected)
   })

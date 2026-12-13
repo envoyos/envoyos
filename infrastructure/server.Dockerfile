@@ -58,6 +58,7 @@ COPY packages/client packages/client
 COPY modules/tide/domain modules/tide/domain
 COPY modules/tide/x modules/tide/x
 COPY modules/tide/server modules/tide/server
+COPY modules/tide/skills modules/tide/skills
 COPY apps/server apps/server
 COPY packages/ui packages/ui
 COPY apps/auth apps/auth
@@ -87,6 +88,7 @@ COPY --from=build /workspace/modules/tide/domain/dist modules/tide/domain/dist
 COPY --from=build /workspace/modules/tide/x/dist modules/tide/x/dist
 COPY --from=build /workspace/modules/tide/server/dist modules/tide/server/dist
 COPY --from=build /workspace/modules/tide/server/assets modules/tide/server/assets
+COPY --from=build /workspace/modules/tide/skills modules/tide/skills
 COPY --from=build /workspace/apps/server/dist apps/server/dist
 COPY --from=build /workspace/packages/api/dist packages/api/dist
 COPY --from=build /workspace/packages/protocol/dist packages/protocol/dist

@@ -43,8 +43,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
       yield* Connections.discoverTargets(owner, account.id, "project")
 
-      const bind = (target: string) => Bindings.assign(owner, {
-        app: "alpha",
+      const bind = (target: string, app = "alpha") => Bindings.assign(owner, {
+        app,
         slot: "report-" + target,
         environment: "development",
         kind: "project",
@@ -64,11 +64,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
       const issued = yield* Clients.issue(owner, audience, {
         name: "Analytics",
-        app: "alpha",
+        discovery: "direct",
+        scopes: [{ app: "alpha", prompts: true, resources: true }],
         lifetime: 3600,
-        grants: [grant],
-        prompts: true,
-        resources: true
+        grants: [{ ...grant, app: "alpha" }]
       })
 
       const clientLayer = McpClient.layerHttp({
@@ -128,13 +127,39 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         )
       }).pipe(Effect.provide(clientLayer))
 
+      const second = yield* bind("22", "beta")
+      const multi = {
+        name: "Workspace",
+        discovery: "dynamic" as const,
+        lifetime: 3600,
+        scopes: ["alpha", "beta"].map((app) => ({ app, resources: app === "beta", prompts: false })),
+        grants: [
+          { ...grant, app: "alpha" },
+          { app: "beta", binding: second.id, revision: second.revision, target: second.target, operation }
+        ]
+      }
+      const workspace = yield* Clients.issue(owner, audience, multi)
+      assert.sameMembers((yield* Clients.tools(owner.owner, owner.apps, workspace.client.id)).map((t) => t.app), [
+        "alpha",
+        "beta"
+      ])
+      assert.isTrue(
+        yield* Effect.isFailure(Clients.issue(owner, audience, { ...multi, scopes: multi.scopes.slice(1) }))
+      )
+      assert.isTrue(
+        yield* Effect.isFailure(
+          Clients.issue(owner, audience, {
+            ...multi,
+            grants: multi.grants.map((g) => ({ ...g, app: g.app === "alpha" ? "beta" : "alpha" }))
+          })
+        )
+      )
       const author = yield* Clients.issue(owner, audience, {
         name: "Dashboard editor",
-        app: "alpha",
+        discovery: "direct",
+        scopes: [{ app: "alpha", prompts: false, resources: false }],
         lifetime: 3600,
-        grants: [{ ...grant, operation: mutation }],
-        prompts: false,
-        resources: false
+        grants: [{ ...grant, app: "alpha", operation: mutation }]
       })
 
       const modern = McpClient.layerHttp({
@@ -189,21 +214,24 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
     yield* Effect.gen(function*() {
       const url = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address + "/mcp"))
-      const request = { name: "Editor", app: "tide", grants: [], lifetime: 3600, prompts: false, resources: false }
+      const scope = { app: "tide", resources: false, prompts: false }
+      const request = { name: "Editor", discovery: "direct" as const, scopes: [scope], grants: [], lifetime: 3600 }
 
       assert.isTrue(yield* Effect.isFailure(Clients.issue(actor, audience, request, ["tide"])))
-      assert.isTrue(yield* Effect.isFailure(Clients.issue(owner, audience, { ...request, native: "write" }, ["tide"])))
+      assert.isTrue(
+        yield* Effect.isFailure(
+          Clients.issue(owner, audience, { ...request, scopes: [{ ...scope, native: "write" }] }, ["tide"])
+        )
+      )
 
       for (const native of ["read", "write"] as const) {
         const write = native === "write"
         const issued = yield* Clients.issue(actor, audience, {
           ...request,
-          native,
-          prompts: write,
-          resources: write
+          scopes: [{ app: "tide", native, prompts: write, resources: write }]
         }, ["tide"])
 
-        assert.strictEqual(issued.client.native, native)
+        assert.strictEqual(issued.client.scopes[0]?.native, native)
 
         const transport = McpClient.layerHttp({
           protocol: McpProtocol.v2025_11_25,
@@ -220,16 +248,20 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
           assert.sameMembers(tools.map(({ name }) => name), [...names])
           assert.lengthOf(yield* client.listPrompts(), write ? 3 : 0)
-          assert.lengthOf(yield* client.listResources(), write ? 3 : 0)
+          assert.lengthOf(yield* client.listResources(), write ? 6 : 0)
 
-          const memory = tools.find((tool) => tool.name === "memory_list")
+          if (write) {
+            const skill = yield* client.readResource({ uri: "tide://skills/tide-chat" })
+            assert.include(JSON.stringify(skill.contents), "tide_cycle_start")
+          }
+          const memory = tools.find((tool) => tool.name === "tide_memory_list")
           if (!memory) return yield* Effect.die("Missing Tide memory read")
 
           const entries = yield* client.callTool({ tool: memory, arguments: {} })
           assert.include(JSON.stringify(entries.content), "items")
 
           const start = client.callTool({
-            tool: new McpSchema.Tool({ name: "cycle_start", inputSchema: { type: "object" } }),
+            tool: new McpSchema.Tool({ name: "tide_cycle_start", inputSchema: { type: "object" } }),
             arguments: { trigger: "manual" }
           })
 
@@ -242,10 +274,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
             assert.isTrue(yield* Effect.isFailure(start))
           }
           const history = yield* Clients.history(actor.owner)
-          assert.isTrue(history.some((item) =>
-            item.client === issued.client.id && item.operation === "cycle_start" &&
-            item.state === (write ? "returned" : "denied")
-          ))
+          assert.isTrue(
+            history.some((item) =>
+              item.client === issued.client.id && item.operation === "tide_cycle_start" &&
+              item.state === (write ? "returned" : "denied")
+            )
+          )
           yield* Clients.revoke(actor, issued.client.id, "client")
           assert.isTrue(yield* Effect.isFailure(client.listTools()))
         }).pipe(Effect.provide(transport))

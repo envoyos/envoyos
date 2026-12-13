@@ -9,7 +9,6 @@ export const identityAssets = new Map<string, string>([
   ["/assets/icon-180.png", "image/png"],
   ["/assets/icon-192.png", "image/png"],
   ["/assets/icon-512.png", "image/png"],
-  ["/assets/share-og.png", "image/png"],
   ["/assets/auth.webmanifest", "application/manifest+json"],
   ["/assets/share.webmanifest", "application/manifest+json"]
 ])

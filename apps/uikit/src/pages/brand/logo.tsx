@@ -1,5 +1,5 @@
 /**
- * Preview and download the workspace mascot.
+ * Preview and download the workspace mark.
  * @stability unstable
  * @since 0.0.1
  */
@@ -13,7 +13,7 @@ export const meta: PageMeta = {
   title: "Logo",
   group: "Logo",
   order: 1,
-  lead: "The workspace mascot on light and dark surfaces."
+  lead: "The workspace mark on light and dark surfaces."
 }
 
 export default function LogoPage() {
@@ -22,7 +22,7 @@ export default function LogoPage() {
   return (
     <div className="grid gap-6">
       <div className="grid place-items-center rounded-xl border border-hairline bg-panel py-10">
-        <BrandMark ref={artwork} size={160} label="workspace mascot" />
+        <BrandMark ref={artwork} size={160} label="workspace mark" />
       </div>
       <div className="grid overflow-hidden rounded-xl border border-hairline sm:grid-cols-2">
         {["bg-[#f7f8f8] text-[#101113]", "bg-[#101113] text-[#f7f8f8]"].map((theme) => (

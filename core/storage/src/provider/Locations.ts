@@ -9,7 +9,7 @@ import { Config, Effect, FileSystem, Option, Redacted, Schema } from "effect"
 
 import { invalid, ProviderError } from "./Errors.ts"
 
-const endpoint = Schema.String.check(Schema.makeFilter((value) => {
+const httpsOrigin = Schema.String.check(Schema.makeFilter((value) => {
   const url = URL.parse(value)
 
   return url !== null && url.protocol === "https:" && url.origin === value
@@ -17,7 +17,7 @@ const endpoint = Schema.String.check(Schema.makeFilter((value) => {
 
 const file = Schema.fromJsonString(Schema.NonEmptyArray(Schema.Struct({
   id: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,62}$/)),
-  endpoint,
+  endpoint: httpsOrigin,
   bucket: Schema.String.check(Schema.isPattern(/^(?!.*\.\.)(?![0-9.]+$)[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)),
   region: Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/)),
   forcePathStyle: Schema.Boolean,
@@ -49,7 +49,9 @@ const configuration = Effect.gen(function*() {
   const port = yield* Config.option(Config.Port("ENVOYOS_S3_PORT"))
   const https = yield* Config.option(Config.Port("ENVOYOS_HTTPS_PORT"))
   const endpoint = Option.isSome(port) ? "http://127.0.0.1:" + port.value : "http://seaweedfs:8333"
-  const publicEndpoint = Option.isSome(https) ? "https://storage.envoyos.localhost:" + https.value : endpoint
+  const publicEndpoint = yield* Config.schema(httpsOrigin, "ENVOYOS_S3_PUBLIC_ORIGIN").pipe(
+    Config.withDefault(Option.isSome(https) ? "https://storage.envoyos.localhost:" + https.value : endpoint)
+  )
 
   return ["primary", "archive"].map((id) => ({
     id,

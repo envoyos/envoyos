@@ -14,7 +14,7 @@ The Console sends the key once over HTTPS to `POST /system/ai/install`. The serv
 
 Use the central API host. Send `provider` and `key` to `POST /system/ai/connections`. Save its returned ID in the profile's `connection` field. For Anthropic, an existing [connected account](integrations.md) ID in `integration` can replace the AI credential. Local Ollama can run without a key.
 
-Set optional operator configuration in `.env.intelligence.local` for development or `/run/envoyos/intelligence.env` for production. Protect these files. Apply the same settings on API and worker hosts.
+Set optional operator configuration in `.env.dev.local` for development or [Dokploy Environment](operations/dokploy.md) for production. Protect these files. Apply the same settings on API and worker hosts.
 
 | Provider     | Routing                                                                                                                                                                               |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

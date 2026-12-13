@@ -8,7 +8,7 @@ This follows [Executor's account model](https://executor.sh/docs/concepts/provid
 
 ## Configure a host
 
-Use the [vault](identity.md) on every API and scheduler process. Production Compose mounts the vault and optionally reads `/run/envoyos/integrations.env`. Development Compose reads `.env.integrations.local`. Keep these files private. Set `ENVOYOS_ENVIRONMENT` consistently on every process and in the operator shell. It defaults to `production`. Local Compose uses `development`.
+Use the [vault](identity.md) on every API and scheduler process. [Dokploy](operations/dokploy.md) reads the project environment and writes the vault key ring to a private memory filesystem. Development Compose reads `.env.dev.local`. Keep these files private. Set `ENVOYOS_ENVIRONMENT` consistently on every process and in the operator shell. It defaults to `production`. Local Compose uses `development`.
 
 Open `/docs` on the central API host. Use a system owner session, a recent passkey verification for changes, and the session's `x-envoyos-csrf` proof on POST requests. Use `connectionClient` from `@envoyos/client/Client` with the API origin for typed access.
 

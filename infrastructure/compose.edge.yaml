@@ -14,15 +14,6 @@ services:
       ENVOYOS_DATABASE_MIGRATION_URL: postgresql://envoyos_migrator:${ENVOYOS_MIGRATOR_PASSWORD:?run pnpm dev}@postgres:5432/envoyos
 
   server:
-    env_file:
-      - path: ../.env.telemetry.local
-        required: false
-      - path: ../.env.intelligence.local
-        required: false
-      - path: ../.env.integrations.local
-        required: false
-      - path: ../.env.tide.local
-        required: false
     image: ${COMPOSE_PROJECT_NAME}-server
     depends_on:
       seaweedfs:
@@ -35,6 +26,35 @@ services:
     environment:
       ENVOYOS_FIXTURES: "true"
       ENVOYOS_ENVIRONMENT: development
+      ENVOYOS_AI_FIXTURE_ORIGIN:
+      ENVOYOS_PROVIDER_FIXTURE_ORIGIN:
+      ENVOYOS_GOOGLE_CLIENT_ID:
+      ENVOYOS_GOOGLE_CLIENT_SECRET:
+      ENVOYOS_TELEGRAM_BOT_TOKEN:
+      ENVOYOS_TELEGRAM_BOT_USERNAME:
+      ENVOYOS_TIDE_AUDIT_IP_SALT:
+      ENVOYOS_TIDE_EXTENSION_ORIGIN:
+      ENVOYOS_TIDE_AI_ENABLED:
+      ENVOYOS_TIDE_AI_DAILY_USD:
+      ENVOYOS_TIDE_AI_MONTHLY_USD:
+      ENVOYOS_AI_CLOUDFLARE_ACCOUNT:
+      ENVOYOS_AI_COMPATIBLE_BASE:
+      ENVOYOS_AI_OLLAMA_ORIGIN:
+      ENVOYOS_AI_PAUSED:
+      ENVOYOS_RESEND_API_KEY:
+      ENVOYOS_EMAIL_FROM:
+      ENVOYOS_VAPID_PUBLIC_KEY:
+      ENVOYOS_VAPID_PRIVATE_KEY:
+      ENVOYOS_VAPID_SUBJECT:
+      ENVOYOS_TRACE_SAMPLE:
+      ENVOYOS_SLOW_QUERY_MS:
+      ENVOYOS_AXIOM_DOMAIN:
+      ENVOYOS_AXIOM_LOGS:
+      ENVOYOS_AXIOM_READ_TOKEN:
+      ENVOYOS_AXIOM_TRACES:
+      ENVOYOS_ERROR_DSN:
+      ENVOYOS_POSTHOG_ORIGINS:
+      ENVOYOS_WEBHOOK_DESTINATIONS:
       ENVOYOS_DEV_VAULT_KEY: ${ENVOYOS_DEV_VAULT_KEY:-}
       ENVOYOS_HTTPS_PORT: ${ENVOYOS_HTTPS_PORT:?missing HTTPS port}
       ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}

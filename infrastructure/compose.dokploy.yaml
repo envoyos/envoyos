@@ -1,6 +1,183 @@
-include:
-  - path:
-      - compose.yaml
-      - compose.runtime.yaml
-      - compose.cache.yaml
-      - dokploy/compact.yaml
+services:
+  postgres:
+    extends: { file: compose.yaml, service: postgres }
+    mem_limit: 1536m
+    cpus: 1
+    command: [postgres, -c, shared_buffers=192MB, -c, work_mem=4MB, -c, maintenance_work_mem=64MB]
+
+  provision:
+    extends: { file: compose.yaml, service: provision }
+    profiles: !reset []
+    mem_limit: 96m
+
+  valkey:
+    extends: { file: compose.cache.yaml, service: valkey }
+    mem_limit: 256m
+    environment:
+      ENVOYOS_VALKEY_MAXMEMORY: 128mb
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-bucket=envoyos", "-admin.ui=false", "-webdav=false"]
+    environment:
+      AWS_ACCESS_KEY_ID: envoyos
+      AWS_SECRET_ACCESS_KEY: ${ENVOYOS_S3_SECRET:?set object storage password}
+    volumes:
+      - seaweedfs:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS --aws-sigv4 aws:amz:us-east-1:s3 -u "$$AWS_ACCESS_KEY_ID:$$AWS_SECRET_ACCESS_KEY" http://127.0.0.1:8333/envoyos/ >/dev/null
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: on-failure
+    networks: [objects]
+
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME}-server
+    pull_policy: never
+    command: ["node", "apps/server/dist/Migrate.js"]
+    depends_on:
+      provision:
+        condition: service_completed_successfully
+    environment:
+      ENVOYOS_DATABASE_MIGRATION_URL: postgresql://envoyos_migrator:${ENVOYOS_MIGRATOR_PASSWORD:?set migration password}@postgres:5432/envoyos
+    networks: [database]
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 384m
+
+  server:
+    image: ${COMPOSE_PROJECT_NAME}-server
+    pull_policy: build
+    build:
+      context: ..
+      dockerfile: infrastructure/server.Dockerfile
+      args:
+        ENVOYOS_REVISION: ${ENVOYOS_REVISION:-dokploy}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    restart: on-failure
+    mem_limit: 1g
+    cpus: 1
+    environment:
+      ENVOYOS_DOMAIN: envoyos.xyz
+      ENVOYOS_ENVIRONMENT: production
+      ENVOYOS_ROLE: all
+      ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}
+      ENVOYOS_FIXTURES: "false"
+      ENVOYOS_DATABASE_URL: postgresql://envoyos_runtime:${ENVOYOS_RUNTIME_PASSWORD:?set runtime password}@postgres:5432/envoyos
+      ENVOYOS_ENGINE_DATABASE_URL: postgresql://envoyos_engine:${ENVOYOS_ENGINE_PASSWORD:?set engine password}@postgres:5432/envoyos_engine
+      ENVOYOS_VAULT: ${ENVOYOS_VAULT:?set vault key ring}
+      ENVOYOS_VAULT_FILE: /run/secrets/vault
+      ENVOYOS_CACHE_PROFILE: valkey
+      ENVOYOS_CACHE_ENV: production
+      ENVOYOS_VALKEY_HOST: valkey
+      ENVOYOS_VALKEY_PASSWORD: ${ENVOYOS_VALKEY_PASSWORD:?set cache password}
+      ENVOYOS_S3_PUBLIC_ORIGIN: https://storage.envoyos.xyz
+      ENVOYOS_S3_SECRET: ${ENVOYOS_S3_SECRET:?set object storage password}
+      ENVOYOS_TELEGRAM_WEBHOOK_SECRET:
+      ENVOYOS_GOOGLE_CLIENT_ID:
+      ENVOYOS_GOOGLE_CLIENT_SECRET:
+      ENVOYOS_TELEGRAM_BOT_TOKEN:
+      ENVOYOS_TELEGRAM_BOT_USERNAME:
+      ENVOYOS_TIDE_AUDIT_IP_SALT:
+      ENVOYOS_TIDE_EXTENSION_ORIGIN:
+      ENVOYOS_TIDE_AI_ENABLED:
+      ENVOYOS_TIDE_AI_DAILY_USD:
+      ENVOYOS_TIDE_AI_MONTHLY_USD:
+      ENVOYOS_AI_CLOUDFLARE_ACCOUNT:
+      ENVOYOS_AI_COMPATIBLE_BASE:
+      ENVOYOS_AI_OLLAMA_ORIGIN:
+      ENVOYOS_AI_PAUSED:
+      ENVOYOS_RESEND_API_KEY:
+      ENVOYOS_EMAIL_FROM:
+      ENVOYOS_VAPID_PUBLIC_KEY:
+      ENVOYOS_VAPID_PRIVATE_KEY:
+      ENVOYOS_VAPID_SUBJECT:
+      ENVOYOS_TRACE_SAMPLE:
+      ENVOYOS_SLOW_QUERY_MS:
+      ENVOYOS_AXIOM_DOMAIN:
+      ENVOYOS_AXIOM_LOGS:
+      ENVOYOS_AXIOM_READ_TOKEN:
+      ENVOYOS_AXIOM_TRACES:
+      ENVOYOS_ERROR_DSN:
+      ENVOYOS_POSTHOG_ORIGINS:
+      ENVOYOS_WEBHOOK_DESTINATIONS:
+      ENVOYOS_DATABASE_POOL_MAX: ${ENVOYOS_DATABASE_POOL_MAX:-6}
+      NODE_OPTIONS: --max-old-space-size=448
+    tmpfs:
+      - /run/secrets:uid=1000,gid=1000,mode=0700,noexec,nosuid,nodev,size=65536
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        printf '%s' "$$ENVOYOS_VAULT" > /run/secrets/vault
+        unset ENVOYOS_VAULT
+        exec node apps/server/dist/main.js
+    networks: [application, database, cache, objects, egress]
+    read_only: true
+    cap_drop: [ALL]
+    stop_grace_period: 10s
+    healthcheck:
+      test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 5s
+    logging:
+      options:
+        max-size: 5m
+        max-file: "3"
+
+  edge:
+    build:
+      context: ..
+      dockerfile: infrastructure/dokploy/web.Dockerfile
+    restart: on-failure
+    depends_on:
+      server:
+        condition: service_healthy
+    networks: [application, objects, dokploy-network]
+    mem_limit: 96m
+    expose: ["8080"]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.envoyos-platform.rule: Host(`api.envoyos.xyz`) || Host(`auth.envoyos.xyz`) || Host(`share.envoyos.xyz`) || Host(`mcp.envoyos.xyz`) || Host(`tide.envoyos.xyz`) || Host(`envoyos.xyz`) || Host(`console.envoyos.xyz`) || Host(`storage.envoyos.xyz`)
+      traefik.http.routers.envoyos-platform.entrypoints: websecure
+      traefik.http.routers.envoyos-platform.tls.certresolver: ${ENVOYOS_CERT_RESOLVER:-letsencrypt}
+      traefik.http.routers.envoyos-platform.service: envoyos-platform
+      traefik.http.services.envoyos-platform.loadbalancer.server.port: "8080"
+
+networks:
+  dokploy-network:
+    external: true
+  egress: {}
+  application: { internal: true }
+  database: { internal: true }
+  objects: { internal: true }
+  cache: { internal: true }
+
+volumes:
+  postgres:
+  seaweedfs:
+
+secrets:
+  postgres_password:
+    environment: ENVOYOS_PG_PASSWORD
+  runtime_password:
+    environment: ENVOYOS_RUNTIME_PASSWORD
+  engine_password:
+    environment: ENVOYOS_ENGINE_PASSWORD
+  migrator_password:
+    environment: ENVOYOS_MIGRATOR_PASSWORD
+  valkey_password:
+    environment: ENVOYOS_VALKEY_PASSWORD

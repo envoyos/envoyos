@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Config, ConfigProvider, Console, Effect, FileSystem, Option, Path, Schema } from "effect"
+import { Config, ConfigProvider, Console, Effect, FileSystem, Path, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHash, randomBytes } from "node:crypto"
@@ -57,36 +57,17 @@ const configure = Effect.gen(function*() {
       `ENVOYOS_VALKEY_PORT=${base + 2}`,
       `ENVOYOS_PG_PASSWORD=${randomBytes(24).toString("hex")}`,
       `ENVOYOS_S3_SECRET=${randomBytes(24).toString("hex")}`,
-      `ENVOYOS_VALKEY_PASSWORD=${randomBytes(24).toString("hex")}`
+      `ENVOYOS_VALKEY_PASSWORD=${randomBytes(24).toString("hex")}`,
+      ...databaseRoles.map((role) => `ENVOYOS_${role}_PASSWORD=${randomBytes(24).toString("hex")}`),
+      `ENVOYOS_ALERT_TOKEN=${randomBytes(24).toString("hex")}`,
+      `ENVOYOS_GRAFANA_PASSWORD=${randomBytes(24).toString("hex")}`,
+      `ENVOYOS_DEV_VAULT_KEY=${randomBytes(32).toString("hex")}`,
+      `ENVOYOS_TIDE_AUDIT_IP_SALT=${randomBytes(24).toString("hex")}`
     ]
     yield* fs.writeFileString(config, contents.join("\n") + "\n", { flag: "wx", mode: 0o600 })
   }
 
-  // Upgrade existing checkouts without changing the credentials that initialized their volumes.
-  let provider = yield* ConfigProvider.fromDotEnv({ path: config })
-  const additions: Array<string> = []
-
-  for (const role of databaseRoles) {
-    const name = "ENVOYOS_" + role + "_PASSWORD"
-    const value = yield* Config.option(Config.Redacted(name)).parse(provider)
-    if (Option.isNone(value)) additions.push(name + "=" + randomBytes(24).toString("hex"))
-  }
-
-  for (const name of ["ENVOYOS_ALERT_TOKEN", "ENVOYOS_GRAFANA_PASSWORD"]) {
-    const value = yield* Config.option(Config.Redacted(name)).parse(provider)
-
-    if (Option.isNone(value)) additions.push(name + "=" + randomBytes(24).toString("hex"))
-  }
-
-  const vault = yield* Config.option(Config.Redacted("ENVOYOS_DEV_VAULT_KEY")).parse(provider)
-
-  if (Option.isNone(vault)) additions.push("ENVOYOS_DEV_VAULT_KEY=" + randomBytes(32).toString("hex"))
-
-  if (additions.length) {
-    yield* fs.writeFileString(config, "\n" + additions.join("\n") + "\n", { flag: "a" })
-    provider = yield* ConfigProvider.fromDotEnv({ path: config })
-  }
-
+  const provider = yield* ConfigProvider.fromDotEnv({ path: config })
   const settings = yield* services.parse(provider).pipe(
     Effect.mapError(() => `Invalid ports or credentials in ${config}. See docs/development.md.`)
   )
@@ -117,7 +98,7 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
     ...(valkey ? ["-f", "infrastructure/compose.valkey.dev.yaml"] : []),
     ...(telemetry || action === "down" ? ["-f", "infrastructure/compose.telemetry.yaml"] : []),
     "--env-file",
-    "/dev/null",
+    config,
     ...(action === "down" || valkey ? ["--profile", "valkey"] : []),
     ...(action === "down" ? ["down"] : ["up", "--build", "--wait"])
   ]

@@ -6,7 +6,7 @@ Tide helps the envoyos owner track multiple X accounts, review posts and convers
 
 - Run `pnpm preview:tide` from the workspace root and open [the preview](http://localhost:4005/?preview). Sample data and changes stay in the tab. Use `?preview=off` to leave. This mode is excluded from production builds.
 - For real data, run `pnpm dev --valkey`, [enroll the owner](../../docs/identity.md) and open the printed Tide HTTPS host. Add the handles you track in Settings. The static router calls the API host directly under `/tide`.
-- Run `pnpm build`. Load `modules/tide/extension/dist` as an unpacked Chromium extension. Set `ENVOYOS_TIDE_EXTENSION_ORIGIN` to `chrome-extension://` plus its exact ID in `.env.tide.local` and recreate the server. Create a pairing code in Tide and enter it with the API origin in the extension. Revoke lost devices in Tide.
+- Run `pnpm build`. Load `modules/tide/extension/dist` as an unpacked Chromium extension. Set `ENVOYOS_TIDE_EXTENSION_ORIGIN` to `chrome-extension://` plus its exact ID in `.env.dev.local` and recreate the server. Create a pairing code in Tide and enter it with the API origin in the extension. Revoke lost devices in Tide.
 - Use Console to issue a Tide MCP client with the minimum needed permissions. Save the token when shown. Use the existing envoyos MCP endpoint.
 
 ## Operations

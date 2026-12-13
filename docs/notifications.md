@@ -32,7 +32,7 @@ Post `{"code":"12345678"}` with the received eight digits to `/system/notificati
 
 ### Telegram
 
-Set `ENVOYOS_TELEGRAM_BOT_TOKEN` and `ENVOYOS_TELEGRAM_BOT_USERNAME` in `.env.integrations.local` for development or `/run/envoyos/integrations.env` in production. Set `ENVOYOS_ENVIRONMENT=development` to poll on the scheduler. Production is the default. A single bot can move from development to production. For simultaneous use, give development a separate bot. Development leaves existing webhooks alone. Production requires `ENVOYOS_TELEGRAM_WEBHOOK_SECRET` (32 to 256 URL-safe letters, digits, underscores or hyphens). The API registers `https://api.<domain>/integrations/telegram/updates` and checks Telegram's secret header before reading each update.
+Set `ENVOYOS_TELEGRAM_BOT_TOKEN` and `ENVOYOS_TELEGRAM_BOT_USERNAME` in `.env.dev.local` for development or [Dokploy Environment](operations/dokploy.md) in production. Set `ENVOYOS_ENVIRONMENT=development` to poll on the scheduler. Production is the default. A single bot can move from development to production. For simultaneous use, give development a separate bot. Development leaves existing webhooks alone. Production requires `ENVOYOS_TELEGRAM_WEBHOOK_SECRET` (32 to 256 URL-safe letters, digits, underscores or hyphens). The API registers `https://api.<domain>/integrations/telegram/updates` and checks Telegram's secret header before reading each update.
 
 In Console, open Notifications and choose Connect Telegram. Open the private link and press Start within 15 minutes. Tide Settings connects the same bot. Pairing again replaces the previous chat. Disabling the channel or sending /unlink disconnects all apps.
 

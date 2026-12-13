@@ -1,0 +1,97 @@
+{
+  admin off
+  auto_https off
+}
+
+http://mcp.envoyos.xyz:8080 {
+  reverse_proxy /mcp server:8080
+}
+
+http://api.envoyos.xyz:8080, http://auth.envoyos.xyz:8080, http://share.envoyos.xyz:8080 {
+  @buffered {
+    not path /*/live /tide/events /tide/ask/run
+  }
+  encode @buffered gzip
+  reverse_proxy server:8080
+}
+
+(site) {
+  root * /srv/products/{args[0]}
+  header X-Content-Type-Options nosniff
+  handle /assets/* {
+    header Cache-Control "public, max-age=31536000, immutable"
+    file_server
+  }
+  @navigation {
+    method GET HEAD
+    path_regexp ^/([^.]*)$
+    not path /api /api/*
+  }
+  handle @navigation {
+    header Cache-Control "no-cache"
+    rewrite * /index.html
+    file_server
+  }
+  handle /index.html {
+    header Cache-Control "no-cache"
+    file_server
+  }
+  handle {
+    file_server
+  }
+}
+
+http://envoyos.xyz:8080 {
+  import site home
+}
+
+http://console.envoyos.xyz:8080 {
+  import site console
+}
+
+http://tide.envoyos.xyz:8080 {
+  import site tide
+}
+
+http://storage.envoyos.xyz:8080 {
+  header {
+    X-Content-Type-Options nosniff
+    Content-Security-Policy "default-src 'none'; sandbox"
+    Cache-Control no-store
+    Vary Origin
+  }
+  @foreign {
+    header Origin *
+    not header_regexp Origin ^https://(tide|share|console)\.envoyos\.xyz$
+  }
+  @origin header Origin *
+  @preflight {
+    method OPTIONS
+    path /envoyos/*
+    header Origin *
+    header_regexp Access-Control-Request-Method ^(PUT|GET|HEAD)$
+  }
+  @signed {
+    method GET PUT HEAD
+    path /envoyos/*
+    query X-Amz-Signature=*
+  }
+  route {
+    respond @foreign 403
+    header @origin {
+      Access-Control-Allow-Origin {http.request.header.Origin}
+      Access-Control-Allow-Methods "GET, HEAD, PUT"
+      Access-Control-Allow-Headers "Content-Type, Range"
+      Access-Control-Expose-Headers "ETag, Content-Range, Content-Length, Content-Disposition"
+      Access-Control-Max-Age 300
+    }
+    respond @preflight 204
+    reverse_proxy @signed seaweedfs:8333 {
+      header_up -Cookie
+      header_up -Authorization
+      header_up -Origin
+      header_down -Access-Control-*
+    }
+    respond 403
+  }
+}

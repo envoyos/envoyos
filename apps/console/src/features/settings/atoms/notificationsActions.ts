@@ -8,6 +8,7 @@ import { queryKeys } from "@envoyos/client/QueryKeys"
 
 import type { Operation } from "../../../atoms/operation.ts"
 
+const inviteAtom = EnvoyosApiClient.mutation("notifications", "telegramInvite")
 const notificationsReadAtom = EnvoyosApiClient.mutation("notifications", "read")
 
 const notificationsReadAllAtom = EnvoyosApiClient.mutation("notifications", "readAll")
@@ -23,6 +24,7 @@ const notificationsSaveAtom = EnvoyosApiClient.mutation("notifications", "save")
  * @since 0.0.1
  */
 export const notificationsCommands = {
+  inviteTelegram: (_input, get) => get.setResult(inviteAtom, { reactivityKeys: queryKeys.notifications.invalidate }),
   read: ({ params }, get) => get.setResult(notificationsReadAtom, {
     reactivityKeys: queryKeys.notifications.changed(params.id),
     params

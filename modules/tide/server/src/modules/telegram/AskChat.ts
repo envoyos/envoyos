@@ -20,8 +20,9 @@ import { randomUUID } from "node:crypto"
 import { Database } from "../../platform/db/Database.ts"
 import { Ask } from "../ask/Ask.ts"
 import { Conversations } from "../ask/Conversations.ts"
-import { telegramLinks } from "./tables.ts"
+import { telegramThreads } from "./tables.ts"
 import { TelegramActions } from "./TelegramActions.ts"
+import { TelegramLinks } from "./TelegramLinks.ts"
 
 interface Turn {
   readonly thread: ChatThread.ChatThread
@@ -62,9 +63,16 @@ export class AskChat extends Context.Service<AskChat, {
       const registry = yield* ChatAdapter.Registry
       const owner = (userId: UserId) => userId as `user_${string}`
 
-      const remember = (userId: UserId, conversationId: ConversationId | null) =>
-        db.update(telegramLinks).set({ conversationId: conversationId as `conversation_${string}` | null })
-          .where(eq(telegramLinks.userId, owner(userId))).pipe(Effect.orDie)
+      const links = yield* TelegramLinks
+      const remember = Effect.fnUntraced(function*(userId: UserId, conversationId: ConversationId | null) {
+        const link = yield* links.ofUser(userId)
+        if (!link) return
+        const values = { link: link.id, conversationId: conversationId as `conversation_${string}` | null }
+        yield* db.insert(telegramThreads).values({ userId: owner(userId), ...values }).onConflictDoUpdate({
+          target: telegramThreads.userId,
+          set: values
+        }).pipe(Effect.orDie)
+      })
 
       const startOver = Effect.fn("AskChat.startOver")(function*(userId: UserId) {
         yield* remember(userId, null)
@@ -73,8 +81,8 @@ export class AskChat extends Context.Service<AskChat, {
       const conversationOf = Effect.fnUntraced(function*({ userId, subject, account, conversationId }: Turn) {
         if (conversationId !== undefined) return yield* conversations.get(userId, conversationId)
         if (subject === undefined) {
-          const [link] = yield* db.select({ conversationId: telegramLinks.conversationId }).from(telegramLinks)
-            .where(eq(telegramLinks.userId, owner(userId))).pipe(Effect.orDie)
+          const [link] = yield* db.select({ conversationId: telegramThreads.conversationId }).from(telegramThreads)
+            .where(eq(telegramThreads.userId, owner(userId))).pipe(Effect.orDie)
           if (link?.conversationId != null) {
             return yield* conversations.get(userId, link.conversationId as ConversationId)
           }

@@ -19,20 +19,24 @@ Set `ENVOYOS_VAULT_FILE` as described in [Identity](identity.md). Configure only
 | Channel                                                           | Configuration                                                                                                                   |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | [Resend](https://resend.com/docs/api-reference/emails/send-email) | `ENVOYOS_RESEND_API_KEY` and a verified sender in `ENVOYOS_EMAIL_FROM`                                                          |
-| [Telegram](https://core.telegram.org/bots/api#sendmessage)        | `ENVOYOS_TELEGRAM_BOT_TOKEN`. Start a chat with the bot first.                                                                  |
+| [Telegram](https://core.telegram.org/bots/api#sendmessage)        | `ENVOYOS_TELEGRAM_BOT_TOKEN`. Set the bot username and follow the pairing steps below.                                          |
 | [Web Push](https://github.com/web-push-libs/web-push)             | A stable VAPID pair in `ENVOYOS_VAPID_PUBLIC_KEY` and `ENVOYOS_VAPID_PRIVATE_KEY`, and a contact URI in `ENVOYOS_VAPID_SUBJECT` |
 
-With a fresh owner session, post one of these bodies to `/system/notifications/channels`.
+With a fresh owner session, post this email address to `/system/notifications/channels`.
 
 ```json
 { "label": "Personal", "destination": { "kind": "email", "address": "owner@example.com" } }
 ```
 
-```json
-{ "label": "Phone", "destination": { "kind": "telegram", "chat": "123456" } }
-```
-
 Post `{"code":"12345678"}` with the received eight digits to `/system/notifications/channels/:id/verify`. The code expires after ten minutes or five guesses. Repeat registration after one minute to replace the code. Use a label safe to display. The channel list omits addresses and secrets. Disable a target at `POST /system/notifications/channels/:id/disable`.
+
+### Telegram
+
+Set `ENVOYOS_TELEGRAM_BOT_TOKEN` and `ENVOYOS_TELEGRAM_BOT_USERNAME` in `.env.integrations.local` for development or `/run/envoyos/integrations.env` in production. Use a separate bot per installation. Development polls on the scheduler and leaves existing webhooks alone. Production requires `ENVOYOS_TELEGRAM_WEBHOOK_SECRET` (32 to 256 URL-safe letters, digits, underscores or hyphens). The API registers `https://api.<domain>/integrations/telegram/updates` and checks Telegram's secret header before reading each update.
+
+In Console, open Notifications and choose Connect Telegram. Open the private link and press Start within 15 minutes. Tide Settings connects the same bot. Pairing again replaces the previous chat. Disabling the channel or sending /unlink disconnects all apps.
+
+Use /home or /brief for an overview, /apps for installed commands, /inbox for unread alerts and /approvals for approval alerts. With Tide enabled, /tide shows account activity and /ask starts a conversation.
 
 ### Browser delivery
 

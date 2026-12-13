@@ -1,4 +1,5 @@
 // The features' services, for every role.
+import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import * as Layer from "effect/Layer"
 import { AccountOverviews } from "../modules/accounts/AccountOverviews.ts"
 import { Accounts } from "../modules/accounts/Accounts.ts"
@@ -72,7 +73,6 @@ import { AskChat } from "../modules/telegram/AskChat.ts"
 import { BotReplies } from "../modules/telegram/BotReplies.ts"
 import { MatchAsk } from "../modules/telegram/Matches.ts"
 import { TelegramActions } from "../modules/telegram/TelegramActions.ts"
-import { TelegramConfig } from "../modules/telegram/TelegramConfig.ts"
 import { TelegramLinks } from "../modules/telegram/TelegramLinks.ts"
 import { Topics } from "../modules/topics/Topics.ts"
 import { Trends } from "../modules/trends/Trends.ts"

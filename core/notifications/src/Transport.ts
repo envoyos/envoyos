@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { destination } from "@envoyos/protocol/Notifications"
+import { sendMessage } from "@envoyos/telegram/Delivery"
 import { Config, Effect, Redacted } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { generateRequestDetails } from "web-push"
@@ -35,16 +36,8 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
       )
     }
 
-    case "telegram": {
-      const token = yield* Config.Redacted("ENVOYOS_TELEGRAM_BOT_TOKEN")
-
-      if (!/^[0-9]+:[a-zA-Z0-9_-]+$/.test(Redacted.value(token))) return yield* Effect.fail("InvalidToken")
-
-      return HttpClientRequest.post("https://api.telegram.org/bot" + Redacted.value(token) + "/sendMessage").pipe(
-        HttpClientRequest.bodyJsonUnsafe({ chat_id: target.chat, text, link_preview_options: { is_disabled: true } })
-      )
-    }
-
+    case "telegram":
+      return yield* sendMessage(target.chat, text)
     case "push": {
       const subject = yield* Config.NonEmptyString("ENVOYOS_VAPID_SUBJECT")
       const publicKey = yield* Config.NonEmptyString("ENVOYOS_VAPID_PUBLIC_KEY")

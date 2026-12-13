@@ -205,23 +205,8 @@ export const spendMessage = (spend: {
  * @category replies
  * @since 0.0.1
  */
-export const HELP = [
-  "I'm tide on your phone. Send me a question, a link to a post on X or a screenshot, and I'll answer with angles.",
-  "I send your morning brief, reply windows, reminders and alerts, with buttons. I never post for you.",
-  "/home: today per account. /waiting: who waits for an answer. /memory: proposals to accept or reject.",
-  "/ask: start a new conversation. /spend: the AI budget. /pause 2h: quiet for a while (/pause off resumes).",
-  "/unlink: stop messages to this chat."
-].join("\n")
-
-/**
- * What the bot says once a chat is linked.
- *
- * @stability unstable
- * @category replies
- * @since 0.0.1
- */
-export const LINKED = "Linked. Ask me anything about your accounts, or send a link to a post on X. Send /help to see " +
-  "what else I do."
+export const HELP =
+  "**Tide**\n/tide Account overview\n/ask New conversation\n/waiting Replies due\n/memory Review suggestions\n/spend AI budget\n/pause 2h Pause Tide alerts"
 
 /**
  * What `/ask` says.

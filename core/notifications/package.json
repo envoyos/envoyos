@@ -16,6 +16,7 @@
     "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",
     "@envoyos/protocol": "workspace:*",
+    "@envoyos/telegram": "workspace:*",
     "@types/node": "catalog:",
     "@types/web-push": "3.6.4",
     "drizzle-orm": "catalog:",

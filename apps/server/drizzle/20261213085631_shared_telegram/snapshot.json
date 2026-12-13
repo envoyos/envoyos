@@ -1,0 +1,614 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7b093a30-0b2e-4406-8ebf-d3d7a2bb44f3",
+  "prevIds": [
+    "20a98a1f-7965-4f15-9ba5-993394d29189"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "tide",
+        "telegram_threads"
+      ],
+      "writes": [
+        "s|tbl|tide.telegram_threads",
+        "n|tbl|tide.telegram_threads",
+        "e|tbl|tide.telegram_threads",
+        "n|rel|tide.telegram_threads",
+        "n|type|tide.telegram_threads",
+        "n|rel|tide.telegram_threads_pkey"
+      ],
+      "reads": [
+        "n|sch|tide"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "telegram_codes"
+      ],
+      "writes": [
+        "s|tbl|notifications.telegram_codes",
+        "n|tbl|notifications.telegram_codes",
+        "e|tbl|notifications.telegram_codes",
+        "n|rel|notifications.telegram_codes",
+        "n|type|notifications.telegram_codes",
+        "n|rel|notifications.telegram_codes_pkey",
+        "n|rel|notifications.telegram_codes_hash_key"
+      ],
+      "reads": [
+        "n|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "telegram_links"
+      ],
+      "writes": [
+        "s|tbl|notifications.telegram_links",
+        "n|tbl|notifications.telegram_links",
+        "e|tbl|notifications.telegram_links",
+        "n|rel|notifications.telegram_links",
+        "n|type|notifications.telegram_links",
+        "n|rel|notifications.telegram_links_pkey",
+        "n|rel|notifications.telegram_links_owner_key",
+        "n|rel|notifications.telegram_links_chat_id_key"
+      ],
+      "reads": [
+        "n|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "tide",
+        "telegram_link_codes"
+      ],
+      "writes": [
+        "s|tbl|tide.telegram_link_codes",
+        "n|tbl|tide.telegram_link_codes",
+        "e|tbl|tide.telegram_link_codes",
+        "n|rel|tide.telegram_link_codes",
+        "n|type|tide.telegram_link_codes"
+      ],
+      "reads": [
+        "n|sch|tide"
+      ]
+    },
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "tide",
+        "telegram_links"
+      ],
+      "writes": [
+        "s|tbl|tide.telegram_links",
+        "n|tbl|tide.telegram_links",
+        "e|tbl|tide.telegram_links",
+        "n|rel|tide.telegram_links",
+        "n|type|tide.telegram_links"
+      ],
+      "reads": [
+        "n|sch|tide"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "tide",
+        "telegram_threads"
+      ],
+      "writes": [
+        "s|fk|tide.telegram_threads.telegram_threads_user_id_users_id_fkey",
+        "n|fk|tide.telegram_threads.telegram_threads_user_id_users_id_fkey",
+        "e|fk|tide.telegram_threads.telegram_threads_user_id_users_id_fkey",
+        "n|con|tide.telegram_threads.telegram_threads_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|tide.telegram_threads",
+        "n|sch|tide",
+        "n|tbl|tide.users",
+        "n|sch|tide",
+        "n|col|tide.telegram_threads.user_id",
+        "n|col|tide.users.id",
+        "e|uniqueness|tide.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "tide",
+        "telegram_threads"
+      ],
+      "writes": [
+        "s|fk|tide.telegram_threads.telegram_threads_link_telegram_links_id_fkey",
+        "n|fk|tide.telegram_threads.telegram_threads_link_telegram_links_id_fkey",
+        "e|fk|tide.telegram_threads.telegram_threads_link_telegram_links_id_fkey",
+        "n|con|tide.telegram_threads.telegram_threads_link_telegram_links_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|tide.telegram_threads",
+        "n|sch|tide",
+        "n|tbl|notifications.telegram_links",
+        "n|sch|notifications",
+        "n|col|tide.telegram_threads.link",
+        "n|col|notifications.telegram_links.id",
+        "e|uniqueness|notifications.telegram_links.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "tide",
+        "telegram_threads"
+      ],
+      "writes": [
+        "s|fk|tide.telegram_threads.telegram_threads_ELd1Ic66LzQY_fkey",
+        "n|fk|tide.telegram_threads.telegram_threads_ELd1Ic66LzQY_fkey",
+        "e|fk|tide.telegram_threads.telegram_threads_ELd1Ic66LzQY_fkey",
+        "n|con|tide.telegram_threads.telegram_threads_ELd1Ic66LzQY_fkey"
+      ],
+      "reads": [
+        "n|tbl|tide.telegram_threads",
+        "n|sch|tide",
+        "n|tbl|tide.conversations",
+        "n|sch|tide",
+        "n|col|tide.telegram_threads.user_id",
+        "n|col|tide.telegram_threads.conversation_id",
+        "n|col|tide.conversations.user_id",
+        "n|col|tide.conversations.id",
+        "e|uniqueness|tide.conversations.id.user_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "tide",
+        "name": "telegram_threads",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "name": "telegram_codes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "name": "telegram_links",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "tide",
+        "table": "telegram_threads",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "tide",
+        "table": "telegram_threads",
+        "name": "link",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "tide",
+        "table": "telegram_threads",
+        "name": "conversation_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_codes",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_codes",
+        "name": "hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_codes",
+        "name": "expires",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_links",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_links",
+        "name": "owner",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_links",
+        "name": "chat_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_links",
+        "name": "telegram_user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_links",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_links",
+        "name": "linked_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "tide",
+        "table": "telegram_threads",
+        "name": "telegram_threads_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "tide",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "tide",
+        "table": "telegram_threads",
+        "name": "telegram_threads_link_telegram_links_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "link"
+        ],
+        "schemaTo": "notifications",
+        "tableTo": "telegram_links",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "tide",
+        "table": "telegram_threads",
+        "name": "telegram_threads_ELd1Ic66LzQY_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id",
+          "conversation_id"
+        ],
+        "schemaTo": "tide",
+        "tableTo": "conversations",
+        "columnsTo": [
+          "user_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "tide",
+        "table": "telegram_threads",
+        "name": "telegram_threads_pkey",
+        "columns": [
+          "user_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_codes",
+        "name": "telegram_codes_pkey",
+        "columns": [
+          "owner"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_links",
+        "name": "telegram_links_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_codes",
+        "name": "telegram_codes_hash_key",
+        "nameExplicit": false,
+        "columns": [
+          "hash"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_links",
+        "name": "telegram_links_owner_key",
+        "nameExplicit": false,
+        "columns": [
+          "owner"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "notifications",
+        "table": "telegram_links",
+        "name": "telegram_links_chat_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "chat_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"tide\",\"telegram_link_codes\"]"
+    },
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"tide\",\"telegram_links\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"tide\",\"telegram_link_codes\",\"code_hash\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"tide\",\"telegram_link_codes\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"tide\",\"telegram_link_codes\",\"expires_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"tide\",\"telegram_links\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"tide\",\"telegram_links\",\"chat_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"tide\",\"telegram_links\",\"telegram_user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"tide\",\"telegram_links\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"tide\",\"telegram_links\",\"linked_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"tide\",\"telegram_links\",\"conversation_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"tide\",\"telegram_link_codes_user_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"tide\",\"telegram_link_codes\",\"telegram_link_codes_user_id_users_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"tide\",\"telegram_links\",\"telegram_links_user_id_users_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"tide\",\"telegram_links\",\"telegram_links_oy1uMA833RhU_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"tide\",\"telegram_link_codes\",\"telegram_link_codes_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"tide\",\"telegram_links\",\"telegram_links_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"tide\",\"telegram_links\",\"telegram_links_chat_unique\"]"
+    }
+  ]
+}

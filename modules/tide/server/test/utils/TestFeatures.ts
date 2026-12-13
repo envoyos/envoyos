@@ -36,8 +36,8 @@ export const testFeatures = <R, E>(models: Layer.Layer<Models | R, E>) =>
     Layer.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
-          ENVOYOS_TIDE_TELEGRAM_BOT_USERNAME: "tide_test_bot",
-          ENVOYOS_TIDE_TELEGRAM_BOT_TOKEN: "1000:test-token"
+          ENVOYOS_TELEGRAM_BOT_USERNAME: "tide_test_bot",
+          ENVOYOS_TELEGRAM_BOT_TOKEN: "1000:test-token"
         })
       )
     )

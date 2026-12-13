@@ -41,7 +41,7 @@ export { postMetrics, posts, postStates, sightings } from "../../modules/posts/t
 export { settings } from "../../modules/settings/tables.ts"
 export { suggestionEvents, suggestions } from "../../modules/suggestions/tables.ts"
 export { postTags } from "../../modules/tags/tables.ts"
-export { telegramActions, telegramLinkCodes, telegramLinks } from "../../modules/telegram/tables.ts"
+export { telegramActions, telegramThreads } from "../../modules/telegram/tables.ts"
 export { trends } from "../../modules/trends/tables.ts"
 export { users } from "../../modules/users/tables.ts"
 export { replyWindows } from "../../modules/windows/tables.ts"

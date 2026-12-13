@@ -14,7 +14,7 @@ import { randomUUID } from "node:crypto"
 
 import { expireInvites } from "./Invitations.ts"
 import { due, resolve } from "./Preferences.ts"
-import { channels, deliveries, occurrences, receipts } from "./Schema.ts"
+import { channels, deliveries, occurrences, receipts, telegramLinks } from "./Schema.ts"
 import { deliver, type Result } from "./Transport.ts"
 
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(destination))
@@ -103,6 +103,22 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
     const host = "https://api." + domain + (port === 443 ? "" : ":" + port)
     const actor = { kind: "owner", id: current.owner, fresh: false } as const
 
+    if (current.kind === "telegram") {
+      const [link] = yield* tx.select().from(telegramLinks).where(
+        and(eq(telegramLinks.id, current.destination), eq(telegramLinks.owner, current.owner))
+      )
+      if (!link) return { outcome: "rejected", status: null } as const
+      return yield* deliver(
+        { kind: "telegram", chat: link.chatId.split("/")[0] },
+        {
+          text: total === 1
+            ? "You have a new envoyos notification."
+            : "You have " + total + " new envoyos notifications.",
+          link: host.replace("https://api.", "https://console.") + "/inbox"
+        },
+        batch
+      )
+    }
     return yield* credentials.use(
       { tx, actor, apps: [], now, traceId: batch, origin: host },
       current.destination,

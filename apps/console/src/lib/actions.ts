@@ -41,6 +41,7 @@ export const labels = {
   issueMcp: "Create MCP client",
   revokeClient: "Revoke client",
   stop: "Cancel agent run",
+  inviteTelegram: "Connect Telegram",
   disable: "Disable channel",
   previewReplay: "Review deliveries",
   replay: "Replay event",

@@ -22,6 +22,7 @@
     "@envoyos/settings": "workspace:*",
     "@envoyos/sharing": "workspace:*",
     "@envoyos/storage": "workspace:*",
+    "@envoyos/telegram": "workspace:*",
     "@envoyos/telemetry": "workspace:*",
     "@envoyos/tide-domain": "workspace:*",
     "@envoyos/tide-server": "workspace:*",

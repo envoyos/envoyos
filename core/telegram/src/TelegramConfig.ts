@@ -16,12 +16,12 @@ import type * as Redacted from "effect/Redacted"
 export class TelegramConfig extends Context.Service<TelegramConfig, {
   readonly token: Redacted.Redacted<string> | undefined
   readonly username: string | undefined
-}>()("@envoyos/tide-server/TelegramConfig") {
+}>()("@envoyos/notifications/TelegramConfig") {
   static readonly layer = Layer.effect(
     TelegramConfig,
     Effect.gen(function*() {
-      const token = yield* Config.option(Config.Redacted("ENVOYOS_TIDE_TELEGRAM_BOT_TOKEN"))
-      const username = yield* Config.option(Config.String("ENVOYOS_TIDE_TELEGRAM_BOT_USERNAME"))
+      const token = yield* Config.option(Config.Redacted("ENVOYOS_TELEGRAM_BOT_TOKEN"))
+      const username = yield* Config.option(Config.String("ENVOYOS_TELEGRAM_BOT_USERNAME"))
       return {
         token: Option.getOrUndefined(token),
         username: Option.getOrUndefined(username)?.replace(/^@/, "")

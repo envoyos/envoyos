@@ -1,10 +1,10 @@
+import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { TideApi } from "@envoyos/tide-domain/Api"
 import { Conflict, Unavailable } from "@envoyos/tide-domain/Errors"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { requireSession } from "../auth/Authentication.ts"
 import { Notifications } from "../notifications/Notifications.ts"
-import { TelegramConfig } from "./TelegramConfig.ts"
 import { TelegramLinks } from "./TelegramLinks.ts"
 
 const TEST_MESSAGE = "This is a test from tide. Reminders and alerts will arrive in this chat."

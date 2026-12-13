@@ -1,4 +1,18 @@
+import { useMutation } from "@envoyos/react/Requests"
+import { Button } from "@envoyos/ui/button"
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger
+} from "@envoyos/ui/dialog"
+import { Schema } from "effect"
+import { Atom } from "effect/reactivity"
 import { ResourceList } from "../../../components/ResourceList.tsx"
+import { useScreen } from "../../../hooks/useScreen.ts"
 
 /**
  * @stability unstable
@@ -6,5 +20,60 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
  * @since 0.0.1
  */
 export function NotificationsScreen() {
-  return <ResourceList layout="catalog" caption={(row) => [row.kind]} />
+  const { operator } = useScreen()
+  const command = operator.command("inviteTelegram")
+  const { result, submit } = useMutation(command)
+  const invite =
+    result._tag === "Success" && Schema.is(Schema.Struct({ url: Schema.String, expires: Schema.Int }))(result.value)
+      ? result.value
+      : undefined
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex justify-end px-5 pt-3">
+        <Dialog
+          onOpenChange={(open) => {
+            if (!open) command.registry.set(command.atom, Atom.Reset)
+          }}
+        >
+          <DialogTrigger render={<Button variant="secondary" />}>Connect Telegram</DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Connect Telegram</DialogTitle>
+              <DialogDescription>
+                One private chat receives alerts from envoyos and your apps. Connecting a new chat replaces the current
+                one.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogBody>
+              {invite ?
+                (
+                  <div className="space-y-3">
+                    <p>Press Start before {new Date(invite.expires).toLocaleTimeString()}. Keep this link private.</p>
+                    <a className="text-accent underline" href={invite.url} target="_blank" rel="noreferrer">
+                      Open Telegram
+                    </a>
+                  </div>
+                ) :
+                result._tag === "Success" ?
+                <p>Pairing is unavailable in preview.</p> :
+                (
+                  <>
+                    <Button
+                      disabled={result.waiting}
+                      onClick={() => submit({ key: crypto.randomUUID(), value: "", row: {} })}
+                    >
+                      {result.waiting ? "Creating link…" : "Create private link"}
+                    </Button>
+                    {result._tag === "Failure" && (
+                      <p role="alert">Check the bot configuration and sign in again to create a link.</p>
+                    )}
+                  </>
+                )}
+            </DialogBody>
+          </DialogContent>
+        </Dialog>
+      </div>
+      <ResourceList layout="catalog" caption={(row) => [row.kind]} />
+    </div>
+  )
 }

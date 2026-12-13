@@ -3,14 +3,18 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { invitationAccess, invitationValid } from "@envoyos/identity/access/Invitations"
 import { digest } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
+import { platformWebhook } from "@envoyos/notifications/Bot"
 import * as Channels from "@envoyos/notifications/Channels"
 import { tick } from "@envoyos/notifications/Dispatcher"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { invite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { save } from "@envoyos/notifications/Preferences"
 import { challenges } from "@envoyos/notifications/Schema"
+import * as Pairing from "@envoyos/notifications/TelegramLinks"
+import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
-import { FetchHttpClient } from "effect/http"
+import { FetchHttpClient, HttpRouter } from "effect/http"
+import * as Redacted from "effect/Redacted"
 import { TestClock } from "effect/testing"
 import { createECDH, randomBytes, randomUUID } from "node:crypto"
 import { createServer } from "node:http"
@@ -36,6 +40,7 @@ const actor = { kind: "owner", id: randomUUID(), fresh: true } as const
 const call = (tx: Transaction) => ({ tx, actor, apps: ["alpha"], origin, now, traceId: randomUUID() })
 
 const receiver = Effect.gen(function*() {
+  const calls = new Array<string>()
   const mail = new Array<string>()
   const telegram = new Array<string>()
   const push = new Array<string>()
@@ -50,12 +55,17 @@ const receiver = Effect.gen(function*() {
     request.on("end", () => {
       const body = Buffer.concat(bytes).toString()
 
+      if (request.url === "/setWebhook" || request.url === "/setMyCommands") {
+        calls.push(request.url.slice(1))
+        response.end(JSON.stringify({ ok: true, result: true }))
+        return
+      }
       if (request.url === "/api.resend.com" && request.headers.authorization === "Bearer " + token) {
         mail.push(body)
         response.statusCode = body.includes("bounce@example.com") ? 422 : 202
       } else if (request.url === "/api.telegram.org") {
         telegram.push(body)
-        response.statusCode = telegram.length === 1 ? 200 : 502
+        response.statusCode = 502
       } else if (request.url === "/fcm.googleapis.com" && request.headers.authorization?.startsWith("vapid ")) {
         push.push(body)
         response.statusCode = 410
@@ -80,11 +90,14 @@ const receiver = Effect.gen(function*() {
 
   if (!address || typeof address === "string") return yield* Effect.die("No mail receiver port")
 
-  const forward: typeof fetch = (url, init) =>
-    fetch(
-      "http://127.0.0.1:" + address.port + "/" + new URL(String(url)).hostname,
-      init
-    )
+  const forward: typeof fetch = (url, init) => {
+    const { hostname, pathname } = new URL(String(url))
+    const method = pathname.split("/").at(-1)
+    const endpoint = hostname === "api.telegram.org" && (method === "setWebhook" || method === "setMyCommands")
+      ? method
+      : hostname
+    return fetch("http://127.0.0.1:" + address.port + "/" + endpoint, init)
+  }
 
   const settings = ConfigProvider.fromUnknown({
     ENVOYOS_RESEND_API_KEY: token,
@@ -101,12 +114,49 @@ const receiver = Effect.gen(function*() {
     Layer.succeed(FetchHttpClient.Fetch, forward)
   )
 
-  return { mail, telegram, push, services }
+  return { calls, forward, mail, telegram, push, services }
 })
 
 const proof = (message: string) => message.match(/\b[0-9]{8}\b/)?.[0] ?? "missing"
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) => {
+  it.effect("only production registers the authenticated Telegram endpoint", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    const db = yield* Database.pipe(Effect.provide(runtime))
+    const origin = "https://api.example.com"
+    const path = "/integrations/telegram/updates"
+    const secret = randomBytes(32).toString("hex")
+    for (const environment of ["development", "production"]) {
+      const { calls, forward } = yield* receiver
+      const routes = platformWebhook(origin).pipe(
+        Layer.provide(FetchHttpClient.layer),
+        Layer.provide([
+          Layer.succeed(Database, db),
+          Layer.succeed(FetchHttpClient.Fetch, forward),
+          ConfigProvider.layer(ConfigProvider.fromUnknown({
+            ENVOYOS_ENVIRONMENT: environment,
+            ENVOYOS_TELEGRAM_BOT_TOKEN: "123:" + secret,
+            ENVOYOS_TELEGRAM_WEBHOOK_SECRET: secret
+          }))
+        ])
+      )
+      const app = HttpRouter.toWebHandler(routes, { disableLogger: true })
+      const request = (token: string) =>
+        Effect.promise(() =>
+          app.handler(
+            new Request(origin + path, {
+              method: "POST",
+              body: "{}",
+              headers: { "X-Telegram-Bot-Api-Secret-Token": token }
+            })
+          )
+        )
+      yield* Effect.addFinalizer(() => Effect.promise(() => app.dispose()))
+      assert.strictEqual((yield* request("wrong")).status, environment === "production" ? 401 : 404)
+      if (environment === "production") assert.strictEqual((yield* request(secret)).status, 400)
+      assert.sameMembers(calls, environment === "production" ? ["setWebhook", "setMyCommands"] : [])
+    }
+  }))
   it.effect("rechecks digest eligibility and isolates rejected push and uncertain Telegram sends", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(now)
@@ -124,13 +174,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
           }, origin)
         )
 
-        const chat = yield* db.transaction((tx) =>
-          Channels.register(call(tx), {
-            label: "Telegram",
-            destination: { kind: "telegram", chat: "12345" }
-          }, origin)
+        const invite = yield* Pairing.invite(owner).pipe(
+          Effect.provideService(TelegramConfig, { token: Redacted.make("1000:test"), username: "test_bot" })
         )
-
+        assert.isNotNull(invite)
+        const code = new URL(invite!.url).searchParams.get("start")!
+        const sender = { chatId: "12345", telegramUserId: "12345", name: null }
+        assert.strictEqual(yield* Pairing.redeem(code, sender), "linked")
+        assert.strictEqual(yield* Pairing.redeem(code, sender), "refused")
         const device = yield* db.transaction((tx) =>
           Channels.register(call(tx), {
             label: "Browser",
@@ -147,10 +198,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         )
 
         assert.deepEqual(yield* db.transaction((tx) => Channels.verify(call(tx), email.id, proof(mail[0]))), {
-          verified: true
-        })
-
-        assert.deepEqual(yield* db.transaction((tx) => Channels.verify(call(tx), chat.id, proof(telegram[0]))), {
           verified: true
         })
 
@@ -197,6 +244,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         assert.lengthOf(mail, 2)
         assert.include(mail[1], "2 new EnvoyOS notifications")
         assert.notInclude(mail[1], "Private")
+        assert.lengthOf(telegram, 1)
         assert.lengthOf(push, 1)
         assert.notInclude(push[0], "notifications")
         assert.isNotNull((yield* Channels.list(owner)).find((row) => row.id === device.id)?.disabled)

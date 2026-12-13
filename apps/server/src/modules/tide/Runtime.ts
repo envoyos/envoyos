@@ -1,5 +1,8 @@
+import { TelegramChatLive, telegramPolling, telegramWebhook } from "@envoyos/telegram/Telegram"
 import { AppConfig } from "@envoyos/tide-server/config/AppConfig"
-import { TelegramChatLive } from "@envoyos/tide-server/modules/telegram/Telegram"
+import { BotInteractionsLive } from "@envoyos/tide-server/modules/telegram/Bot"
+import { ChatHandlerLive } from "@envoyos/tide-server/modules/telegram/Chat"
+import { BotInteractions } from "@envoyos/tide-server/modules/telegram/Interactions"
 import { Database } from "@envoyos/tide-server/platform/db/Database"
 import { Idempotency } from "@envoyos/tide-server/platform/http/Idempotency"
 import { Models } from "@envoyos/tide-server/platform/models/Models"
@@ -44,8 +47,23 @@ export const tide = (config: ServerConfig) => {
   const { role } = config
 
   return Layer.mergeAll(
-    role === "api" || role === "all" ? platform(config, ApiRoutes).pipe(Layer.provide(TideMcpLive)) : Layer.empty,
+    role === "api" || role === "all"
+      ? platform(
+        config,
+        Layer.merge(
+          ApiRoutes,
+          telegramWebhook(BotInteractions, "https://api." + config.domain + config.suffix).pipe(
+            Layer.provide([BotInteractionsLive, ChatHandlerLive])
+          )
+        )
+      ).pipe(Layer.provide(TideMcpLive))
+      : Layer.empty,
     role === "worker" || role === "all" ? Layer.merge(IngestLive, NotifyLive) : Layer.empty,
-    role === "scheduler" || role === "all" ? ControlLive : Layer.empty
+    role === "scheduler" || role === "all"
+      ? Layer.merge(
+        ControlLive,
+        telegramPolling(BotInteractions).pipe(Layer.provide([BotInteractionsLive, ChatHandlerLive]))
+      )
+      : Layer.empty
   ).pipe(Layer.provide(tideServices(config)), Layer.provide(tideInvalidation))
 }

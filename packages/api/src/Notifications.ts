@@ -96,6 +96,10 @@ export const inbox = HttpApiGroup.make("notifications").add(
     success: preference
   }),
   HttpApiEndpoint.get("channels", "/system/notifications/channels", { error, success: Schema.Array(channel) }),
+  HttpApiEndpoint.post("telegramInvite", "/system/notifications/telegram", {
+    error,
+    success: Schema.Struct({ url: Schema.String, expires: Schema.Int })
+  }),
   HttpApiEndpoint.post("register", "/system/notifications/channels", {
     payload: registration,
     error,

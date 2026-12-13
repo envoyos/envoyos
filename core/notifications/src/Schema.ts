@@ -31,6 +31,23 @@ const time = (name: string) => bigint(name, { mode: "number" })
 
 const id = () => uuid().primaryKey().defaultRandom()
 
+/** @internal */
+export const telegramLinks = notifications.table("telegram_links", {
+  id: id(),
+  owner: uuid().notNull().unique(),
+  chatId: text("chat_id").notNull().unique(),
+  telegramUserId: text("telegram_user_id").notNull(),
+  name: text(),
+  linkedAt: time("linked_at").notNull()
+})
+
+/** @internal */
+export const telegramCodes = notifications.table("telegram_codes", {
+  owner: uuid().primaryKey(),
+  hash: text().notNull().unique(),
+  expires: time("expires").notNull()
+})
+
 /**
  * One visible row per group. Every occurrence keeps its own source and delivery record.
  *

@@ -8,12 +8,12 @@ import { Database } from "@envoyos/database/Database"
 import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { destination, type registration } from "@envoyos/protocol/Notifications"
+import { registration } from "@envoyos/protocol/Notifications"
 import { and, eq, gt, isNull, lt } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomInt, randomUUID } from "node:crypto"
 
-import { channels } from "./Schema.ts"
+import { channels, telegramCodes, telegramLinks } from "./Schema.ts"
 import { deliver } from "./Transport.ts"
 
 /**
@@ -56,7 +56,7 @@ export const list = Effect.fn("Notifications.channels")(function*(owner: string)
  */
 export const register = Effect.fn("Notifications.register")(
   function*(call: Call, input: typeof registration.Type, origin: string) {
-    if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(destination)(input.destination)) {
+    if (call.actor?.kind !== "owner" || !call.actor.fresh || !Schema.is(registration)(input)) {
       return yield* denied
     }
 
@@ -163,7 +163,10 @@ export const disable = Effect.fn("Notifications.disable")(function*(call: Call, 
     and(eq(channels.owner, call.actor.id), eq(channels.id, id), isNull(channels.disabled))
   ).returning()
 
-  if (row) yield* call.tx.delete(vault).where(eq(vault.id, row.destination))
+  if (row?.kind === "telegram") {
+    yield* call.tx.delete(telegramLinks).where(eq(telegramLinks.id, row.destination))
+    yield* call.tx.delete(telegramCodes).where(eq(telegramCodes.owner, row.owner))
+  } else if (row) yield* call.tx.delete(vault).where(eq(vault.id, row.destination))
 
   yield* audit(call, "notification.disable", id)
 

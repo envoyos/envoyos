@@ -1,7 +1,7 @@
+import { digest, NOT_LINKED } from "@envoyos/notifications/Bot"
 import { MAX_MESSAGE_LENGTH } from "@envoyos/tide-domain/ask/Conversation"
 import { postIdOfLink } from "@envoyos/tide-domain/ask/Subjects"
 import type { UserId } from "@envoyos/tide-domain/Ids"
-import { NOT_LINKED } from "@envoyos/tide-domain/notifications/Messages"
 import { SEND_A_PHOTO } from "@envoyos/tide-domain/telegram/Messages"
 import * as Chat from "effect/chat/Chat"
 import * as ChatHandler from "effect/chat/ChatHandler"
@@ -38,6 +38,13 @@ export const ChatHandlerLive = ChatHandler.layer(Effect.fnUntraced(function*(eve
   const userId = link.userId as UserId
   const ask = yield* AskChat
   const text = message.text.trim()
+  if (
+    !message.attachments.length &&
+    /^(?:show (?:me )?(?:my )?)?(?:inbox|unread notifications|(?:pending )?approvals)[?.!]?$/i.test(text)
+  ) {
+    yield* say(yield* digest(link.owner, /approvals/i.test(text)))
+    return
+  }
   if (text.length > MAX_MESSAGE_LENGTH) {
     yield* say(`Send a question of up to ${MAX_MESSAGE_LENGTH} characters.`)
     return

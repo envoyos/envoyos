@@ -11,7 +11,7 @@ const host = Layer.merge(PlatformDatabase.layer, StorageProvider.layer).pipe(
   Layer.provide([settings, NodeServices.layer])
 )
 
-export const TestDatabase = Database.layer.pipe(Layer.provide(host))
+export const TestDatabase = Database.layer.pipe(Layer.provideMerge(host))
 export const TestObjectStorage = ObjectStorage.layer.pipe(Layer.provide(host))
 
 export const keyOfSignedUrl = (url: string) =>

@@ -21,6 +21,7 @@ export function previewActions({ fixtures, runs }: ReturnType<typeof createWorld
 
       return { saved: true }
     }
+    if (action === "inviteTelegram") return { preview: true }
     if (action === "issueMcp") {
       const client = {
         ...row,

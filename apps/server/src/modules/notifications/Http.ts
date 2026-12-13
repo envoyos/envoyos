@@ -10,6 +10,8 @@ import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { save } from "@envoyos/notifications/Preferences"
 import { preferences } from "@envoyos/notifications/Schema"
+import * as Pairing from "@envoyos/notifications/TelegramLinks"
+import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { eq } from "drizzle-orm"
 import { Config, Effect } from "effect"
 import { HttpServerRequest } from "effect/http"
@@ -56,6 +58,15 @@ export const notifications = (apps: ReadonlyArray<string>) => {
         ),
       save: ({ payload }) => write((call, id) => save(call.tx, id, payload)),
       channels: () => authorized(Channels.list),
+      telegramInvite: () =>
+        write((call, id) =>
+          call.actor?.kind === "owner" && call.actor.fresh
+            ? Pairing.invite(id).pipe(
+              Effect.provide(TelegramConfig.layer),
+              Effect.flatMap((link) => link ? Effect.succeed(link) : denied)
+            )
+            : denied
+        ),
       register: ({ payload }) => write((call) => Channels.register(call, payload, call.origin)),
       verify: ({ params, payload }) => write((call) => Channels.verify(call, params.id, payload.code)),
       disable: ({ params }) => write((call) => Channels.disable(call, params.id))

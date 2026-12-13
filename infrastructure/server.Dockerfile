@@ -20,6 +20,7 @@ COPY core/recovery/package.json core/recovery/
 COPY core/telemetry/package.json core/telemetry/
 COPY core/mcp/package.json core/mcp/
 COPY core/notifications/package.json core/notifications/
+COPY core/telegram/package.json core/telegram/
 COPY core/workflows/package.json core/workflows/
 COPY packages/client/package.json packages/client/
 COPY modules/tide/domain/package.json modules/tide/domain/
@@ -53,6 +54,7 @@ COPY core/recovery core/recovery
 COPY core/telemetry core/telemetry
 COPY core/mcp core/mcp
 COPY core/notifications core/notifications
+COPY core/telegram core/telegram
 COPY core/workflows core/workflows
 COPY packages/client packages/client
 COPY modules/tide/domain modules/tide/domain
@@ -83,6 +85,7 @@ COPY --from=build /workspace/core/recovery/dist core/recovery/dist
 COPY --from=build /workspace/core/telemetry/dist core/telemetry/dist
 COPY --from=build /workspace/core/mcp/dist core/mcp/dist
 COPY --from=build /workspace/core/notifications/dist core/notifications/dist
+COPY --from=build /workspace/core/telegram/dist core/telegram/dist
 COPY --from=build /workspace/core/workflows/dist core/workflows/dist
 COPY --from=build /workspace/modules/tide/domain/dist modules/tide/domain/dist
 COPY --from=build /workspace/modules/tide/x/dist modules/tide/x/dist

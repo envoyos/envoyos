@@ -11,7 +11,7 @@ import { AppConfig } from "../../config/AppConfig.ts"
 import { Database, type Transaction } from "../../platform/db/Database.ts"
 import { conversations } from "../ask/tables.ts"
 import { AuditLog, type Client } from "../audit/AuditLog.ts"
-import { telegramLinks } from "../telegram/tables.ts"
+import { telegramThreads } from "../telegram/tables.ts"
 import { users } from "../users/tables.ts"
 import { accounts } from "./tables.ts"
 
@@ -190,10 +190,10 @@ export class Accounts extends Context.Service<Accounts, {
         const deleted = yield* db.transaction(Effect.fnUntraced(function*(tx) {
           // Deleting an account cascades to its conversations. Keep the chat linked for the user's other accounts.
           const owner = userId as `user_${string}`
-          yield* tx.update(telegramLinks).set({ conversationId: null }).where(and(
-            eq(telegramLinks.userId, owner),
+          yield* tx.update(telegramThreads).set({ conversationId: null }).where(and(
+            eq(telegramThreads.userId, owner),
             inArray(
-              telegramLinks.conversationId,
+              telegramThreads.conversationId,
               tx.select({ id: conversations.id }).from(conversations).where(and(
                 eq(conversations.userId, owner),
                 eq(conversations.accountId, id as `account_${string}`)

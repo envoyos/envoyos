@@ -1,14 +1,10 @@
+import { NOT_LINKED, systemHandlers } from "@envoyos/notifications/Bot"
 import type { UserId } from "@envoyos/tide-domain/Ids"
-import {
-  CODE_REFUSED,
-  NOT_LINKED,
-  PAUSE_HOW,
-  PRIVATE_ONLY,
-  UNLINKED
-} from "@envoyos/tide-domain/notifications/Messages"
+import { PAUSE_HOW } from "@envoyos/tide-domain/notifications/Messages"
 import { pauseFor } from "@envoyos/tide-domain/notifications/Notification"
-import { ASK_WHAT, HELP, LINKED } from "@envoyos/tide-domain/telegram/Messages"
-import * as Chat from "effect/chat/Chat"
+import { ASK_WHAT, HELP } from "@envoyos/tide-domain/telegram/Messages"
+import { Users } from "../users/Users.ts"
+
 import * as ChatInteraction from "effect/chat/ChatInteraction"
 import type * as ChatThread from "effect/chat/ChatThread"
 import * as Effect from "effect/Effect"
@@ -25,7 +21,7 @@ import { TelegramLinks } from "./TelegramLinks.ts"
  * @since 0.0.1
  */
 export const BotInteractionsLive = BotInteractions.toLayer(Effect.gen(function*() {
-  const chat = yield* Chat.Chat
+  const users = yield* Users
   const links = yield* TelegramLinks
   const replies = yield* BotReplies
   const ask = yield* AskChat
@@ -65,24 +61,15 @@ export const BotInteractionsLive = BotInteractions.toLayer(Effect.gen(function*(
     an: press,
     ba: press,
     br: press,
-    start: Effect.fnUntraced(function*(event) {
-      const code = event.text.trim()
-      if (code.length === 0) {
-        return respond((yield* userOf(event.thread, event.userId)) === null ? NOT_LINKED : HELP)
-      }
-      const kind = yield* chat.getThread(event.thread).pipe(
-        Effect.map((info) => info.kind),
-        Effect.orElseSucceed(() => "channel" as const)
-      )
-      if (kind !== "direct") return respond(PRIVATE_ONLY)
-      const user = yield* chat.getUser(event.thread.platform, event.userId, { in: event.thread }).pipe(
-        Effect.map((user) => user.name ?? null),
-        Effect.orElseSucceed(() => null)
-      )
-      const linkedNow = yield* links.redeem(code, { chatId: event.thread.id, telegramUserId: event.userId, name: user })
-      return respond(linkedNow === "linked" ? LINKED : CODE_REFUSED)
-    }),
-    home: (event) => linked(event, replies.home),
+    ...yield* systemHandlers([{
+      command: "/tide",
+      help: HELP,
+      summary: Effect.fnUntraced(function*(owner) {
+        const user = yield* users.ensure(owner)
+        return "**Tide**\n" + (yield* replies.home(user.id)).markdown
+      })
+    }]),
+    tide: (event) => linked(event, replies.home),
     waiting: (event) => linked(event, replies.waiting),
     memory: (event) => linked(event, replies.memory),
     spend: (event) => linked(event, replies.spend),
@@ -91,8 +78,6 @@ export const BotInteractionsLive = BotInteractions.toLayer(Effect.gen(function*(
       linked(event, (userId) => {
         const duration = pauseFor(event.text)
         return duration === null ? Effect.succeed({ markdown: PAUSE_HOW }) : replies.pause(userId, duration)
-      }),
-    unlink: (event) => linked(event, () => Effect.as(links.unlinkChat(event.thread.id), { markdown: UNLINKED })),
-    help: (event) => linked(event, () => Effect.succeed({ markdown: HELP }))
+      })
   })
 })).pipe(Layer.provide(BotButtons.layer), Layer.provideMerge(ChatInteraction.layer()))

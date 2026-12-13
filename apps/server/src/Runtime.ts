@@ -24,6 +24,8 @@ import { engine, type Operations } from "@envoyos/workflows/Engine"
 import { installRepair } from "@envoyos/workflows/Schedules"
 import { Config, Duration, Effect, Layer, Metric } from "effect"
 
+import { platformBot, platformWebhook } from "@envoyos/notifications/Bot"
+import { FetchHttpClient } from "effect/http"
 import type { ServerConfig } from "./config/ServerConfig.ts"
 import { pump } from "./modules/events/Dispatch.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
@@ -64,8 +66,11 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
 
     const enabled = config.role !== "recovery" && config.apps.some(({ id }) => id === "tide")
     if (config.role === "recovery") return platform(config)
+    const webhook = platformWebhook("https://api." + config.domain + config.suffix).pipe(
+      Layer.provide(FetchHttpClient.layer)
+    )
     if (config.role === "api") {
-      return enabled ? tide(config).pipe(Layer.provide(cluster(yield* runnerAddress, []))) : platform(config)
+      return enabled ? tide(config).pipe(Layer.provide(cluster(yield* runnerAddress, []))) : platform(config, webhook)
     }
 
     const apps = config.apps.map((app) => app.id)
@@ -96,7 +101,8 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
 
     if (enabled) return tide(config).pipe(Layer.provide(execution))
 
-    return config.role === "all"
-      ? platform(config).pipe(Layer.provide(execution))
-      : Layer.empty.pipe(Layer.provide(execution))
+    const bot = config.role === "worker" ? Layer.empty : platformBot.pipe(Layer.provide(FetchHttpClient.layer))
+    return Layer.merge(bot, config.role === "all" ? platform(config, webhook) : Layer.empty).pipe(
+      Layer.provide(execution)
+    )
   }))

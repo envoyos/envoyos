@@ -12,12 +12,14 @@
     ]
   },
   "references": [
+    { "path": "../../../core/telegram" },
     {
       "path": "../domain"
     },
     {
       "path": "../x"
     },
+    { "path": "../../../core/notifications" },
     {
       "path": "../../../core/identity"
     },

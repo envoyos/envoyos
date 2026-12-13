@@ -19,7 +19,7 @@ import { Database } from "../../platform/db/Database.ts"
 import { before, cursorOf, DEFAULT_PAGE_SIZE, type Page, pageOf } from "../../platform/db/Keyset.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { suggestions } from "../suggestions/tables.ts"
-import { telegramLinks } from "../telegram/tables.ts"
+import { telegramThreads } from "../telegram/tables.ts"
 import { conversationMessages, conversations } from "./tables.ts"
 
 interface ConversationQuery {
@@ -217,9 +217,9 @@ export class Conversations extends Context.Service<Conversations, {
             eq(suggestions.userId, owner(userId)),
             eq(suggestions.conversationId, id as `conversation_${string}`)
           ))
-          yield* tx.update(telegramLinks).set({ conversationId: null }).where(and(
-            eq(telegramLinks.userId, owner(userId)),
-            eq(telegramLinks.conversationId, id as `conversation_${string}`)
+          yield* tx.update(telegramThreads).set({ conversationId: null }).where(and(
+            eq(telegramThreads.userId, owner(userId)),
+            eq(telegramThreads.conversationId, id as `conversation_${string}`)
           ))
           yield* tx.delete(conversations).where(ownedBy(userId, id))
         })).pipe(Effect.orDie)

@@ -9,9 +9,6 @@ import { PeopleStatsCron } from "../modules/people/Crons.ts"
 import { PersonSummariesCron } from "../modules/people/PersonSummaries.ts"
 import { FeedbackReasonsCron, SuggestionMediaCleanupCron, SuggestionsExpiryCron } from "../modules/suggestions/Crons.ts"
 import { TaggerCron } from "../modules/tags/Tagger.ts"
-import { BotInteractionsLive } from "../modules/telegram/Bot.ts"
-import { ChatHandlerLive } from "../modules/telegram/Chat.ts"
-import { TelegramPolling } from "../modules/telegram/Telegram.ts"
 import { ActionsSweepCron } from "../modules/telegram/TelegramActions.ts"
 import { IdempotencySweep } from "../platform/http/Idempotency.ts"
 import { whenScheduled } from "./Schedules.ts"
@@ -38,9 +35,6 @@ const Sweeps = whenScheduled(Layer.mergeAll(
   HealthDailyCron
 ))
 
-// The bot: Telegram's updates, by long polling, answered by the bot's buttons, commands and replies.
-const TelegramBotLive = TelegramPolling.pipe(Layer.provide(Layer.merge(BotInteractionsLive, ChatHandlerLive)))
-
 /**
  * The singletons and crons.
  *
@@ -48,4 +42,4 @@ const TelegramBotLive = TelegramPolling.pipe(Layer.provide(Layer.merge(BotIntera
  * @category operations
  * @since 0.0.1
  */
-export const ControlLive = Layer.mergeAll(Sweeps, TelegramBotLive)
+export const ControlLive = Sweeps

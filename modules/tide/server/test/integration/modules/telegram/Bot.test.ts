@@ -1,13 +1,15 @@
 import { assert, describe, layer } from "@effect/vitest"
-import type { DeviceId } from "@envoyos/tide-domain/Ids"
 import {
   CODE_REFUSED,
+  HELP as SYSTEM_HELP,
+  LINKED,
   NOT_LINKED,
-  PAUSE_HOW,
   PRIVATE_ONLY,
   UNLINKED
-} from "@envoyos/tide-domain/notifications/Messages"
-import { HELP, LINKED, SEND_A_PHOTO } from "@envoyos/tide-domain/telegram/Messages"
+} from "@envoyos/notifications/Bot"
+import type { DeviceId } from "@envoyos/tide-domain/Ids"
+import { PAUSE_HOW } from "@envoyos/tide-domain/notifications/Messages"
+import { HELP, SEND_A_PHOTO } from "@envoyos/tide-domain/telegram/Messages"
 import * as Chat from "effect/chat/Chat"
 import * as ChatTest from "effect/chat/ChatTest"
 import * as DateTime from "effect/DateTime"
@@ -89,13 +91,13 @@ layer(Layer.mergeAll(BotInteractionsLive, ChatHandlerLive).pipe(Layer.provideMer
       }))
   })
 
-  describe("/home", () => {
+  describe("/tide", () => {
     it.effect("a chat that is not linked: how to link one", () =>
       Effect.gen(function*() {
         const chat = yield* ChatTest.ChatTest
         const thread = yield* directThread
 
-        const reply = yield* chat.interact(yield* chat.command(thread, "home", { userId: LINKER }))
+        const reply = yield* chat.interact(yield* chat.command(thread, "tide", { userId: LINKER }))
 
         assert.deepStrictEqual(reply, botSays(NOT_LINKED))
       }))
@@ -105,7 +107,7 @@ layer(Layer.mergeAll(BotInteractionsLive, ChatHandlerLive).pipe(Layer.provideMer
         const chat = yield* ChatTest.ChatTest
         const { thread } = yield* linkedUser
 
-        const reply = yield* chat.interact(yield* chat.command(thread, "home", { userId: "99" }))
+        const reply = yield* chat.interact(yield* chat.command(thread, "tide", { userId: "99" }))
 
         assert.deepStrictEqual(reply, botSays(NOT_LINKED))
       }))
@@ -116,7 +118,7 @@ layer(Layer.mergeAll(BotInteractionsLive, ChatHandlerLive).pipe(Layer.provideMer
         const { thread, user } = yield* linkedUser
         yield* scheduledPost(user.id, "Typed errors", DateTime.makeUnsafe(MINUTE))
 
-        const reply = yield* chat.interact(yield* chat.command(thread, "home", { userId: LINKER }))
+        const reply = yield* chat.interact(yield* chat.command(thread, "tide", { userId: LINKER }))
 
         assert.strictEqual(
           reply._tag === "Respond" ? reply.markdown : null,
@@ -187,7 +189,7 @@ layer(Layer.mergeAll(BotInteractionsLive, ChatHandlerLive).pipe(Layer.provideMer
 
         const reply = yield* chat.interact(yield* chat.command(thread, "help", { userId: LINKER }))
 
-        assert.deepStrictEqual(reply, botSays(HELP))
+        assert.deepStrictEqual(reply, botSays(SYSTEM_HELP + "\n\n" + HELP))
       }))
 
     it.effect("/help in a chat that is not linked: how to link one", () =>

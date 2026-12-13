@@ -43,6 +43,7 @@ import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
 import { serverConfig } from "./config/ServerConfig.ts"
+import { processing } from "./modules/processing/Command.ts"
 import { telemetryCommands } from "./TelemetryOperator.ts"
 
 const id = Argument.String("id").pipe(Argument.withSchema(uuid))
@@ -336,6 +337,7 @@ const memory = Command.make("memory").pipe(Command.withSubcommands([
 Command.make("operator").pipe(
   Command.withSubcommands([
     ...telemetryCommands(asOwner),
+    processing(withPrincipal),
     Command.make("jobs").pipe(
       Command.withSubcommands([Command.make("list", {}, () => Console.log(JSON.stringify(jobs)))])
     ),

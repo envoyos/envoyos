@@ -1,0 +1,112 @@
+/**
+ * Bounded subprocess and HTTP transport for operator-selected file processors.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Config, Effect, Schema, Stream } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+
+/**
+ * Never include remote response bodies, stderr or file contents in failures.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class ProcessingError extends Schema.TaggedError<ProcessingError>()("ProcessingError", {
+  reason: Schema.Literals(["InvalidInput", "Unavailable", "Infected", "TooLarge", "Denied"])
+}) {}
+
+/**
+ * Bound input and output even if a worker never closes its stream.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const collect = Effect.fnUntraced(function*<E, R>(stream: Stream.Stream<Uint8Array, E, R>) {
+  let bytes = 0
+  const chunks: Array<Uint8Array> = []
+
+  yield* Stream.runForEach(stream, (chunk) => {
+    bytes += chunk.length
+    if (bytes > 16 * 1024 * 1024) return Effect.fail(new ProcessingError({ reason: "TooLarge" }))
+
+    chunks.push(chunk)
+    return Effect.void
+  })
+
+  return Buffer.concat(chunks)
+})
+
+/**
+ * Run a fixed executable with file bytes on stdin and no shell.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const local = Effect.fnUntraced(function*(name: string, args: Array<string>, bytes: Uint8Array) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const child = yield* spawner.spawn(ChildProcess.make(name, args, {
+    stdin: Stream.succeed(bytes),
+    stderr: "ignore"
+  }))
+  const output = yield* collect(child.stdout)
+  const code = yield* child.exitCode
+
+  if (name === "clamscan" && code === 1) return yield* new ProcessingError({ reason: "Infected" })
+  if (code !== 0) return yield* new ProcessingError({ reason: "Unavailable" })
+
+  return output
+}, Effect.scoped)
+
+/**
+ * Avoid forwarding credentials or tracing sensitive query strings.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const request = Effect.fnUntraced(
+  function*(req: HttpClientRequest.HttpClientRequest) {
+    const url = URL.parse(req.url)
+    if (!url || (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "127.0.0.1"))) {
+      return yield* new ProcessingError({ reason: "Denied" })
+    }
+
+    const response = yield* HttpClient.execute(req).pipe(Effect.flatMap(HttpClientResponse.filterStatusOk))
+
+    return yield* collect(response.stream)
+  },
+  Effect.provide(FetchHttpClient.layer),
+  Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+  Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+  Effect.timeout("15 seconds")
+)
+
+/**
+ * Dedicated worker endpoints share a binary request contract.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const worker = Effect.fnUntraced(
+  function*(operation: "thumbnail" | "pdf" | "scan" | "cloudflare", bytes: Uint8Array) {
+    const cloudflare = operation === "cloudflare"
+    const url = cloudflare
+      ? yield* Config.NonEmptyString("ENVOYOS_CLOUDFLARE_IMAGES_URL")
+      : (yield* Config.NonEmptyString("ENVOYOS_PROCESSING_URL")) + "/" + operation
+    const token = yield* Config.Redacted(cloudflare ? "ENVOYOS_CLOUDFLARE_IMAGES_TOKEN" : "ENVOYOS_PROCESSING_TOKEN")
+
+    return yield* request(
+      HttpClientRequest.post(url).pipe(
+        HttpClientRequest.bearerToken(token),
+        HttpClientRequest.bodyUint8Array(bytes)
+      )
+    )
+  }
+)

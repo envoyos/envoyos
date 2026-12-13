@@ -27,10 +27,11 @@ import { Effect, Schema, Stream } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
+import { discover } from "@envoyos/ai/providers/Transport"
 import { session } from "../identity/BrowserSession.ts"
 import { searchPolicy } from "../workspace/http.ts"
 import { providers as searchProviders } from "../workspace/Providers.ts"
-import { catalogPrices } from "./Catalog.ts"
+import { catalogPrices, pricedProfile } from "./Catalog.ts"
 import { suggestFilters } from "./Filters.ts"
 
 const authorize = (apps: ReadonlyArray<string>, app: string) =>
@@ -96,6 +97,7 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
 
       return handlers.handleAll({
         filters: ({ payload }) => owner((actor) => suggestFilters(actor, payload)),
+        localModels: () => owner(() => discover("ollama")),
         catalog: () => owner(() => read),
         providers: () => owner(() => Effect.succeed(providers.literals)),
         connections: () => owner(Connections.list),
@@ -117,7 +119,13 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
             )
           ),
         configure: ({ payload }) =>
-          owner((actor) => Models.configure({ ...actor, apps: [...actor.apps, "system"] }, payload)),
+          owner((actor) => Effect.gen(function*() {
+            const config = payload.pricing
+              ? payload
+              : pricedProfile(payload, payload.provider === "ollama" ? [] : yield* read)
+            if (!config.pricing && config.enabled) return yield* new AIError({ reason: "Unpriced" })
+            return yield* Models.configure({ ...actor, apps: [...actor.apps, "system"] }, config)
+          })),
 
         budgets: () => owner((actor) => json(Budgets.list(actor))),
         assignRole: ({ payload }) =>

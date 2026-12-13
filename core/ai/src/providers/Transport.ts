@@ -138,13 +138,14 @@ export const dispatch = Effect.fnUntraced(
  * @since 0.0.1
  */
 export const discover = Effect.fn("AI.discover")(
-  function*(provider: Profile["provider"], key: Redacted.Redacted<string>) {
+  function*(provider: Profile["provider"], key?: Redacted.Redacted<string>) {
+    if (!key && provider !== "ollama") return yield* reject("Denied")
     const base = yield* endpoint({ provider })
     const client = HttpClient.withScope(yield* HttpClient.HttpClient)
     const get = Effect.fnUntraced(function*(url: string) {
       const request = HttpClientRequest.get(url)
       const result = yield* client.execute(
-        provider === "anthropic" ?
+        !key ? request : provider === "anthropic" ?
           HttpClientRequest.setHeaders(request, {
             "x-api-key": Redacted.value(key),
             "anthropic-version": "2023-06-01"
@@ -171,7 +172,10 @@ export const discover = Effect.fn("AI.discover")(
       (yield* Schema.decodeUnknownEffect(Schema.Struct({ data: records }))(body)).data.map((row) => row.id)
 
     const valid = Schema.is(AI.profile.fields.model)
-    return [...new Set(entries.filter((name) => valid(name) && !name.includes(Redacted.value(key))))].slice(0, 1000)
+    return [...new Set(entries.filter((name) => valid(name) && (!key || !name.includes(Redacted.value(key)))))].slice(
+      0,
+      1000
+    )
       .sort()
   },
   Effect.timeout("10 seconds"),

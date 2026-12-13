@@ -22,6 +22,9 @@ const receiver = HttpRouter.serve(
       const path = request.url
 
       if (request.method === "GET") {
+        if (path === "/127.0.0.1/v1/models" && !request.headers.authorization) {
+          return reply({ data: [{ id: "local:7b" }] })
+        }
         if (path === "/api.anthropic.com/v1/models" && request.headers["x-api-key"] === token) {
           return reply({ data: [{ id: "second", extra: token }, { id: "first" }, { id: token }] })
         }
@@ -142,6 +145,8 @@ layer(receiver)("Model adapters", (it) => {
         Effect.provideService(FetchHttpClient.Fetch, forward)
       )
       assert.deepStrictEqual(names, ["first", "second"])
+      const local = yield* discover("ollama").pipe(Effect.provideService(FetchHttpClient.Fetch, forward))
+      assert.deepStrictEqual(local, ["local:7b"])
       const denied = yield* Effect.flip(
         discover("openrouter", Redacted.make(token)).pipe(Effect.provideService(FetchHttpClient.Fetch, forward))
       )

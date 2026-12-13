@@ -120,7 +120,21 @@ export const finish = Effect.fn("AI.settle")(
     const cost = counts && profile.pricing ? yield* charge(profile.pricing, counts) : null
     const state = error === "Interrupted" ? "cancelled" : error ? "failed" : cost === null ? "unresolved" : "completed"
 
-    const [row] = yield* db.update(requests).set({ state, finished, first, cost, reason: error ?? null, ...counts })
+    const [row] = yield* db.update(requests).set({
+      state,
+      finished,
+      first,
+      cost,
+      reason: error ?? null,
+      ...counts &&
+        {
+          input: counts.input,
+          output: counts.output,
+          cached: counts.cached,
+          reasoning: counts.reasoning,
+          tools: counts.tools
+        }
+    })
       .where(and(eq(requests.id, id), eq(requests.state, "running"))).returning({ cost: requests.cost })
 
     if (!row) return yield* reject("Conflict")

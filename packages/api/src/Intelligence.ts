@@ -36,6 +36,10 @@ const history = { history: Schema.optionalKey(Schema.Literal("true")) }
  */
 export const intelligence = HttpApiGroup.make("intelligence").add(
   HttpApiEndpoint.post("filters", "/system/ai/filters", { payload: filterRequest, success: filterResult, error }),
+  HttpApiEndpoint.get("localModels", "/system/ai/local-models", {
+    success: Schema.Array(AI.profile.fields.model),
+    error
+  }),
   HttpApiEndpoint.get("catalog", "/system/ai/catalog", { success: Schema.Array(AI.catalogEntry), error }),
   HttpApiEndpoint.get("providers", "/system/ai/providers", { success: Schema.Array(AI.providers), error }),
   HttpApiEndpoint.get("connections", "/system/ai/connections", { success: Schema.Array(AI.connection), error }),

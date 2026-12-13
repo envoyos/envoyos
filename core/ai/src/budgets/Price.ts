@@ -20,6 +20,7 @@ import type { Profile } from "../Models.ts"
 export interface Counts {
   readonly input: number
   readonly output: number
+  readonly cacheWrite?: number
   readonly cached: number
   readonly reasoning: number
   readonly tools: number
@@ -33,18 +34,28 @@ export interface Counts {
  * @since 0.0.1
  */
 export const charge = Effect.fnUntraced(function*(pricing: typeof AI.pricing.Type, counts: Counts) {
-  const { input, output, cached, tools } = counts
+  const { input, output, cached, tools, cacheWrite = 0, reasoning } = counts
+  let rate: Pick<typeof pricing, "input" | "output" | "cached" | "cacheWrite" | "reasoning"> = pricing
+  let threshold = 0
+  for (const tier of pricing.tiers ?? []) {
+    if (input > tier.above && tier.above > threshold) {
+      rate = tier
+      threshold = tier.above
+    }
+  }
 
   if (
-    cached > input ||
+    cached + cacheWrite > input || reasoning > output ||
     Object.values(counts).some((value) => !Number.isSafeInteger(value) || value < 0 || value > 2147483647)
   ) {
     return yield* reject("Malformed")
   }
 
-  const amount = BigInt(input - cached) * BigInt(pricing.input) +
-    BigInt(cached) * BigInt(pricing.cached ?? pricing.input) +
-    BigInt(output) * BigInt(pricing.output)
+  const amount = BigInt(input - cached - cacheWrite) * BigInt(rate.input) +
+    BigInt(cached) * BigInt(rate.cached ?? rate.input) +
+    BigInt(cacheWrite) * BigInt(rate.cacheWrite ?? rate.input) +
+    BigInt(reasoning) * BigInt(rate.reasoning ?? rate.output) +
+    BigInt(output - reasoning) * BigInt(rate.output)
   const total = (amount + BigInt(999999)) / BigInt(1000000) + BigInt(pricing.fixed ?? 0) +
     BigInt(tools) * BigInt(pricing.tool ?? 0)
 
@@ -69,11 +80,13 @@ export const estimate = Effect.fnUntraced(function*(profile: Profile, input: typ
 
   if (input.mode !== "transcription" && bytes + output > profile.context) return yield* reject("Invalid")
 
-  const inputRate = Math.max(pricing.input, pricing.cached ?? 0)
+  const rates = [pricing, ...(pricing.tiers ?? []).filter((tier) => tier.above < profile.context)]
+  const inputRate = Math.max(...rates.flatMap((rate) => [rate.input, rate.cached ?? 0, rate.cacheWrite ?? 0]))
+  const outputRate = Math.max(inputRate, ...rates.flatMap((rate) => [rate.output, rate.reasoning ?? 0]))
 
   // If input is more expensive, a shorter answer can leave more room for billable input.
   const reserved = yield* charge(
-    { ...pricing, input: inputRate, output: Math.max(inputRate, pricing.output) },
+    { ...pricing, tiers: [], input: inputRate, output: outputRate },
     { input: profile.context - output, output, cached: 0, reasoning: 0, tools: input.tools?.length ? 64 : 0 }
   )
 

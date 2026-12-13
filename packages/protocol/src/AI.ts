@@ -49,6 +49,18 @@ export const privacy = Schema.Literals(["public", "internal", "confidential", "p
  */
 export const mode = Schema.Literals(["text", "structured", "embedding", "vision", "transcription", "image", "rerank"])
 
+const tokenRates = {
+  input: count,
+  output: count,
+  cached: Schema.optionalKey(count),
+  cacheWrite: Schema.optionalKey(count),
+  reasoning: Schema.optionalKey(count)
+}
+const rates = {
+  ...tokenRates,
+  tiers: Schema.optionalKey(Schema.Array(Schema.Struct({ above: positive, ...tokenRates })))
+}
+
 /**
  * Price in microdollars per million tokens plus fixed microdollars per call.
  *
@@ -58,9 +70,7 @@ export const mode = Schema.Literals(["text", "structured", "embedding", "vision"
  */
 export const pricing = Schema.Struct({
   revision: positive,
-  input: count,
-  output: count,
-  cached: Schema.optionalKey(count),
+  ...rates,
   tool: Schema.optionalKey(count),
   fixed: Schema.optionalKey(count)
 })
@@ -305,7 +315,27 @@ export const chunk = Schema.Union([
 export const catalogEntry = Schema.Struct({
   provider: providers,
   model: profile.fields.model,
-  input: count.check(Schema.isGreaterThan(0)),
-  output: count.check(Schema.isGreaterThan(0)),
-  cached: Schema.optionalKey(count)
+  ...rates,
+  context: Schema.optionalKey(positive),
+  maxTokens: Schema.optionalKey(positive),
+  tools: Schema.optionalKey(Schema.Boolean),
+  vision: Schema.optionalKey(Schema.Boolean),
+  structured: Schema.optionalKey(Schema.Boolean)
 })
+
+/**
+ * Custom endpoints may reuse an unambiguous catalog ID. Never guess from partial names.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export function catalogModel(
+  entries: ReadonlyArray<typeof catalogEntry.Type>,
+  provider: typeof providers.Type,
+  model: string
+) {
+  const matches = entries.filter((item) =>
+    item.model === model && (item.provider === provider || provider === "compatible")
+  )
+  return matches.length === 1 ? matches[0] : undefined
+}

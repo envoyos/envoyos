@@ -40,6 +40,7 @@ const counts = (usage: Usage) => {
   return {
     input: (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + cached,
     output: usage.output_tokens ?? 0,
+    cacheWrite: usage.cache_creation_input_tokens ?? 0,
     cached,
     reasoning: 0,
     tools: 0

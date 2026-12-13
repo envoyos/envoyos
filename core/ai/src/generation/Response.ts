@@ -202,6 +202,7 @@ export function collector(
 
       counts = {
         input: tokens,
+        ...(reported.cache_creation_input_tokens && { cacheWrite: reported.cache_creation_input_tokens }),
         output,
         cached,
         tools: tools.length,

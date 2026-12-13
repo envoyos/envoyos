@@ -5,6 +5,7 @@ import { Identifier } from "@envoyos/ui/identifier"
 import { Predicate } from "effect"
 import { useScreen } from "../hooks/useScreen.ts"
 import { display, type Entry, keyOf } from "../lib/records.ts"
+import { collectionOnly } from "../lib/view.ts"
 import { destinations } from "./RecordProperties.tsx"
 import { Status } from "./Status.tsx"
 
@@ -34,7 +35,7 @@ export function RecordId({ row }: { row: Entry }) {
     target && Predicate.isObject(resource) ? href(target, String(resource.id)) : undefined :
     view.page === "activity" ?
     href("events", id) :
-    view.page === "infrastructure" ?
+    collectionOnly.has(view.page) ?
     undefined :
     view.page === "traces" ?
     typeof row.trace === "string" ? href("traces", row.trace) : undefined :

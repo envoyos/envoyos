@@ -38,7 +38,7 @@ export function previewActions({ fixtures, runs }: ReturnType<typeof createWorld
     const item = records.find((entry) => entry === row) ?? records.find((entry) => entry.id && entry.id === row.id)
 
     if (action === "readAll") fixtures.inbox.forEach((message) => Object.assign(message, { status: "Read" }))
-    if (action === "budget") fixtures.budgets = [{ name: "Monthly limit", limit: Number(value) }]
+    if (action === "budget") fixtures.budgets = [{ name: "Monthly limit", period: "month", limit: Number(value) }]
     if (action === "quiet" || action === "clear") {
       fixtures.settings = [{ name: "Quiet hours", preference: action === "quiet" ? value : "Off" }]
     }

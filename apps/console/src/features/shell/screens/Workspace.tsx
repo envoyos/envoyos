@@ -37,7 +37,7 @@ import { Navigation } from "../components/Navigation.tsx"
 import { descriptions } from "../model/descriptions.ts"
 import { groups, type Page, pages } from "../model/pages.ts"
 
-import { listView, parseRoute, windows } from "../../../lib/view.ts"
+import { collectionOnly, listView, parseRoute, windows } from "../../../lib/view.ts"
 
 const detailRoutes = new Set<Page>([
   "deployments",
@@ -45,7 +45,6 @@ const detailRoutes = new Set<Page>([
   "runs",
   "workflows",
   "schedules",
-  "agents",
   "agent-runs",
   "storage",
   "accounts",
@@ -175,6 +174,7 @@ export function Workspace(
     >
       <Navigation
         collapsed={collapsed}
+        setCollapsed={(closed) => setRail(closed ? "closed" : "open")}
         open={mobile}
         close={() => setMobile(false)}
         page={page}
@@ -184,7 +184,7 @@ export function Workspace(
       />
       <main
         data-collapsed={collapsed}
-        className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg md:my-2 md:mr-2 md:rounded-xl md:border md:border-hairline md:shadow-sm"
+        className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg md:my-2 md:mr-2 md:data-[collapsed=true]:ml-2 md:rounded-xl md:border md:border-hairline md:shadow-sm"
         inert={mobile}
       >
         <header className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline pl-[22px] pr-4 max-md:px-2 max-md:[&>svg]:hidden [&>svg]:text-fg-muted [&_h1]:font-[520] [&_h1]:truncate">
@@ -359,7 +359,7 @@ export function Workspace(
         dialog={launcher}
         entries={[
           ...pages.map(([key, name, icon]) => ({ name, icon, href: href(key, "", "") })),
-          ...rows.slice(0, 50).map((row) => ({
+          ...(collectionOnly.has(page) ? [] : rows.slice(0, 50)).map((row) => ({
             name: title(row),
             href: href(page, page === "traces" ? String(row.trace ?? id) : keyOf(row))
           }))

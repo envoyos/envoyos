@@ -4,15 +4,17 @@ import { Identifier } from "@envoyos/ui/identifier"
 import { Progress } from "@envoyos/ui/progress"
 import { Fragment } from "react"
 import { Notification } from "../features/activity/components/Notification.tsx"
+import { RowActions } from "../features/intelligence/components/RowActions.tsx"
 import { ApplicationIdentity } from "../features/platform/components/Applications.tsx"
 import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx"
 import { useScreen } from "../hooks/useScreen.ts"
 import { caption, type Column, raw } from "../lib/collection.ts"
 import { type Entry, keyOf, title } from "../lib/records.ts"
+import { collectionOnly } from "../lib/view.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import type { Settings } from "./DisplayOptions.tsx"
 import { MetricTrend } from "./MetricTrend.tsx"
-import { AppLink, RecordId, SampleStatus } from "./RecordLinks.tsx"
+import { AppLink, RecordId } from "./RecordLinks.tsx"
 import { FilterValue } from "./ViewMenu.tsx"
 
 const day = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
@@ -31,7 +33,7 @@ function groupRecords(rows: ReadonlyArray<Entry>, keyOfRow: (row: Entry) => stri
 }
 
 function Property({ row, column }: { row: Entry; column: Column }) {
-  const { href, view } = useScreen()
+  const { href } = useScreen()
   const value = caption(row, column.field)
   if (column.field === "measurement") {
     return (
@@ -54,7 +56,6 @@ function Property({ row, column }: { row: Entry; column: Column }) {
   if (["resourceId", "correlation", "causation"].includes(column.field) && value !== "—") {
     return <Identifier value={value} />
   }
-  if (view.page === "infrastructure" && column.field === "status") return <SampleStatus row={row} />
   if (column.field === "progress" && typeof row.progress === "number") {
     return (
       <span className="inline-flex items-center gap-2">
@@ -108,15 +109,17 @@ export function RecordLayouts(
         </span>
       )
     }
-    if (view.page === "infrastructure") return <span>{title(row)}</span>
+
     if (view.page === "activity") {
       return <span data-record="" className="block max-w-80 truncate" title={String(row.name)}>{title(row)}</span>
     }
     if (view.page === "applications") return <ApplicationIdentity app={row} detail={href("applications", keyOf(row))} />
+    if (view.page === "usage" && row.app === title(row)) return <AppLink app={title(row)} />
+    if (collectionOnly.has(view.page)) return <span className="text-[13px] font-medium">{title(row)}</span>
     return row.app === title(row) ? <AppLabel app={title(row)} /> : title(row)
   }
-  const inline = view.page === "applications" || view.page === "inbox" || view.page === "activity" ||
-    view.page === "infrastructure"
+  const inline = view.page === "applications" || collectionOnly.has(view.page)
+  const menu = view.page === "agents" || view.page === "mcp"
   const groups = groupRecords(rows, (row) => {
     const value = raw(row, group)
     return timeline && typeof value === "number" ? day.format(value) : String(value)
@@ -136,8 +139,6 @@ export function RecordLayouts(
               {key
                 ? dimension.field === "app"
                   ? <AppLink app={key} />
-                  : view.page === "infrastructure" && dimension.field === "status" && key === "current"
-                  ? "Resources"
                   : <FilterValue label={dimension.label} value={key} />
                 : timeline
                 ? "No date"
@@ -159,6 +160,11 @@ export function RecordLayouts(
                           : "Name"}
                       </th>
                       {properties.map((c) => <th key={c.field}>{c.label}</th>)}
+                      {menu && (
+                        <th className="w-10">
+                          <span className="sr-only">Actions</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody>
@@ -183,6 +189,11 @@ export function RecordLayouts(
                             <Property row={row} column={c} />
                           </td>
                         ))}
+                        {menu && (
+                          <td className="text-right">
+                            <RowActions row={row} />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -247,6 +258,11 @@ export function RecordLayouts(
                           {properties.filter((c) => raw(row, c.field) !== "").map((c) => (
                             <Property key={c.field} column={c} row={row} />
                           ))}
+                          {menu && (
+                            <span className="ml-auto">
+                              <RowActions row={row} />
+                            </span>
+                          )}
                         </span>
                       </div>
                     ))}

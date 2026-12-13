@@ -1,8 +1,8 @@
 import { usePreference } from "@envoyos/react/Access"
-import { defaults, sidebarLayout } from "../model/sidebar.ts"
+import { defaults, settingsGroups, sidebarLayout } from "../model/sidebar.ts"
 
 /**
- * Keep preview shortcuts separate from the owner’s workspace.
+ * Keep preview preferences separate from the owner’s workspace.
  * @stability unstable
  * @category hooks
  * @since 0.0.1
@@ -19,7 +19,8 @@ export function useSidebar(preview: boolean) {
     setHidden(defaults.filter((key) => !next.includes(key)).join(","))
   }
 
-  const [sections, setSections] = usePreference(preview ? "console.demo.sections" : "console.sections", "", "list")
+  const prefix = preview ? "console.demo." : "console."
+  const [sections, setSections] = usePreference(prefix + "sections", settingsGroups.join(","), "list")
   const expanded = sections.split(",").filter(Boolean)
 
   function toggle(section: string) {
@@ -28,7 +29,6 @@ export function useSidebar(preview: boolean) {
     )
   }
 
-  const prefix = preview ? "console.demo." : "console."
   const [order, setOrder] = usePreference(prefix + "sectionOrder", "", "list")
   const [pageOrder, setPageOrder] = usePreference(prefix + "pageOrder", "", "list")
   const layout = sidebarLayout(order, pageOrder, favorites)
@@ -50,7 +50,7 @@ export function useSidebar(preview: boolean) {
     setOrder("")
     setPageOrder("")
     setHidden("")
-    setSections("")
+    setSections(settingsGroups.join(","))
   }
 
   return { favorites, pin, visible, save, expanded, toggle, layout, movePages, setOrder, reset }

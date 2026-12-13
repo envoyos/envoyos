@@ -19,7 +19,16 @@ import { type Change, labels } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
 import { title } from "../lib/records.ts"
 
-const limit = Schema.NumberFromString.pipe(Schema.decodeTo(budget.fields.limit))
+function microdollars(amount: string) {
+  const [whole, part = ""] = amount.trim().split(".")
+  return Number(whole) * 1_000_000 + Number(part.padEnd(6, "0"))
+}
+const limit = Schema.String.check(
+  Schema.makeFilter((value) =>
+    /^(?:[0-9]+(?:\.[0-9]{1,6})?|\.[0-9]{1,6})$/.test(value.trim()) &&
+    Schema.is(budget.fields.limit)(microdollars(value))
+  )
+)
 const operations = Schema.String.check(
   Schema.makeFilter((value) =>
     Schema.is(authorize.fields.operations)(value.trim().split(/[,\s]+/)) || "Enter operation names."
@@ -62,7 +71,7 @@ export function Confirm(
       const value = action === "quiet" ? [minutes(fields.start), minutes(fields.end)].join("-") : fields.value
 
       setStarted(true)
-      submit({ row, key: change.key, value })
+      submit({ row, key: change.key, value: action === "budget" ? String(microdollars(value)) : value })
     }
   })
 
@@ -131,14 +140,14 @@ export function Confirm(
               {(field) => (
                 <label>
                   {action === "budget"
-                    ? "Monthly limit in microdollars"
+                    ? "Monthly limit (USD)"
                     : action === "reconnect"
                     ? "Google operations"
                     : "Reason for retry"}
                   <Input
                     name={field.name}
                     readOnly={!!deliveries}
-                    inputMode={action === "budget" ? "numeric" : "text"}
+                    inputMode={action === "budget" ? "decimal" : "text"}
                     value={field.state.value}
                     aria-invalid={!field.state.meta.isValid}
                     onBlur={field.handleBlur}
@@ -148,7 +157,7 @@ export function Confirm(
                   {!field.state.meta.isValid && (
                     <span role="alert">
                       {action === "budget"
-                        ? "Enter a whole number from 0 to 1,000,000,000,000."
+                        ? "Enter $0 to $1,000,000 with up to six decimal places."
                         : action === "reconnect"
                         ? "Enter valid operation names."
                         : "Enter a reason of up to 256 characters."}

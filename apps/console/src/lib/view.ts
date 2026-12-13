@@ -18,6 +18,17 @@ import type { View } from "./records.ts"
  */
 export const windows = ["5m", "15m", "1h", "6h", "24h"] as const
 
+export const collectionOnly = new Set<Page>([
+  "inbox",
+  "activity",
+  "infrastructure",
+  "models",
+  "agents",
+  "mcp",
+  "usage",
+  "budgets"
+])
+
 const decodeRecord = Option.liftThrowable(decodeURIComponent)
 
 /**
@@ -40,7 +51,7 @@ export function parseRoute(current: string, page: Page) {
   const level = params.get("level")
   const view: View = {
     page,
-    id: page === "inbox" || page === "activity" || page === "infrastructure" ? "" : id,
+    id: collectionOnly.has(page) ? "" : id,
     ...(page === "logs" && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
     before: params.get("before") ?? "",
     since,

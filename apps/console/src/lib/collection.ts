@@ -113,8 +113,12 @@ export const activityFields = [
 ] as const
 
 /** @stability unstable */
-export function columns(rows: ReadonlyArray<Entry>, activity = false) {
-  const available = activity ? [...fields, ...activityFields] : fields
+export function columns(rows: ReadonlyArray<Entry>, activity = false, usage = false) {
+  const available = activity
+    ? [...fields, ...activityFields]
+    : usage
+    ? [...fields, ...([["cost", "Cost"], ["outstanding", "Reserved"], ["agent", "Agent"]] as const)]
+    : fields
   return available.flatMap(([field, label]) => {
     const values = rows.map((row) => raw(row, field)).filter((v) => v !== "")
     if (!values.length) return []

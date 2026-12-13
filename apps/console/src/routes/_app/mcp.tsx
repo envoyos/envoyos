@@ -8,7 +8,7 @@ import { preloadView } from "../../lib/view.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/mcp")({
-  staticData: { page: "mcp", detailPage: true },
+  staticData: { page: "mcp" },
   loader: preloadView("mcp"),
   component: McpScreen
 })

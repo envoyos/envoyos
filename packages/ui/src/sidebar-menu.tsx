@@ -3,7 +3,7 @@ import { type ComponentProps, createContext, type MouseEvent, type ReactNode, us
 import { Collapsible as CollapsibleRoot, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { mergeProps, renderElement, type RenderProp } from "@ui-sdk/react/primitive"
 import { motion, useReducedMotion } from "motion/react"
-import { ChevronRightIcon } from "./icons.tsx"
+import { CaretRightIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
 import { spring } from "./lib/motion.ts"
@@ -75,10 +75,9 @@ export function SidebarGroupLabel({ className, children, ...props }: ComponentPr
       )}
     >
       {children}
-      <ChevronRightIcon
+      <CaretRightIcon
         aria-hidden="true"
-        strokeWidth={2.5}
-        className="ms-auto size-3.5 shrink-0 transition-[rotate,opacity] duration-150 ease-snappy group-data-open/group-label:rotate-90 group-data-[collapsible=icon]/sidebar:opacity-0"
+        className="-ms-1 size-3 shrink-0 transition-[rotate,opacity] duration-150 ease-snappy group-data-open/group-label:rotate-90 group-data-[collapsible=icon]/sidebar:opacity-0"
       />
     </CollapsibleTrigger>
   )
@@ -268,10 +267,9 @@ export function SidebarMenuButton({
         {children}
         {item.collapsible ?
           (
-            <ChevronRightIcon
+            <CaretRightIcon
               aria-hidden="true"
-              strokeWidth={2.25}
-              className="ms-auto size-3.5! text-icon transition-[rotate,opacity] duration-150 ease-snappy group-data-open/menu-item:rotate-90 group-data-[collapsible=icon]/sidebar:opacity-0"
+              className="ms-auto size-3! text-icon transition-[rotate,opacity] duration-150 ease-snappy group-data-open/menu-item:rotate-90 group-data-[collapsible=icon]/sidebar:opacity-0"
             />
           ) :
           null}

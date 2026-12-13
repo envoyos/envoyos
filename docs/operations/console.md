@@ -2,6 +2,8 @@
 
 Open `https://console.envoyos.localhost` on the development stack. Sign in as the owner. Use Cmd+K or Ctrl+K to find a page or a record in the current list. Pin pages with the star. Select a run to inspect its attempts and trace. Review deliveries before replaying an event.
 
+Open Settings at the bottom of the sidebar for Data, Connections, Access and Settings. Select Console to go back. Drag the sidebar edge left to hide it or drag from the left edge to reopen it. The header button also toggles the sidebar.
+
 Collections open in Table unless you saved a different layout. In Display options, choose Board or Timeline where available, or reset to Table. On Runs and Queues, select a status in the chart legend to filter the table. Counts reflect all records loaded for the chart.
 
 For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.
@@ -94,11 +96,11 @@ Use `recoveryClient(baseUrl, csrf)` for the owner-only [recovery endpoints](reco
 
 ## Explore Console
 
-Collapse the sidebar from the page header. Filter the loaded records by status, application or provider. Select multiple values to match any of them within a filter. Different filters apply together. Press F to search fields and values. In the row below search, select the operator to exclude matches or select a value to edit it. Save stores one set of filters per page in your account. Reopen it from Saved filters. Display options remember the layout, grouping, order and properties. Use the Table switch under List for a grid. Boards group records into columns. Reverse column order, hide empty columns or group cards within columns by a second field. Use the calendar under Dates to apply a custom range. Timelines use a date field. Reset to default restores the original view. Logs and Traces keep application selections in the URL. Traces can show slow and failed requests together. Select a resource to open its details. Escape returns to the collection. Workflows show matching runs and schedules.
+Collapse the sidebar from the page header. Filter the loaded records by status, application or provider. Select multiple values to match any of them within a filter. Different filters apply together. Press F to search fields and values. In the row below search, select the operator to exclude matches or select a value to edit it. Save stores one set of filters per page in your account. Reopen it from Saved filters. Display options remember the layout, grouping, order and properties. Table is the default layout. Boards group records into columns. Reverse column order, hide empty columns or group cards within columns by a second field. Use the calendar under Dates to apply a custom range. Timelines use a date field. Reset to default restores the original view. Logs and Traces keep application selections in the URL. Traces can show slow and failed requests together. Select a linked record to open its details. Escape returns to the collection. Workflows show matching runs and schedules.
 
-Opening an unread Inbox notification marks only that notification as read. Use the breadcrumb to return to the list. In Details, select an application or linked record to open it, or copy the record ID.
+Opening an unread Inbox notification marks only that notification as read. Select the application to open it. Enable ID in Display options to open the linked record or copy the notification ID.
 
-Use Customize sidebar beside the theme switch to show, hide or pin pages. Drag a handle or focus it and press Up or Down to reorder sections and pages. Restore defaults resets order, visibility and expanded sections while keeping favorites. Settings and Favorites use the same sidebar as other sections. Sections start collapsed. The compact sidebar shows one icon per closed section. Click it to reveal page icons without widening the sidebar. Your account remembers open sections, pins, order, visibility, theme and the compact rail across devices. Preview changes last only in the preview tab.
+Use Customize sidebar beside the theme switch to show, hide or pin pages. Drag a handle or focus it and press Up or Down to reorder sections and pages. Restore defaults resets order, visibility and expanded sections while keeping favorites. Your account remembers open sections, pins, order, visibility, theme and whether the sidebar is open across devices. Preview changes last only in the preview tab.
 
 Use **AI filter** to describe a filter. Review the proposed rules before replacing your current filters. The model receives your question and available field names. Calls use the system budget. Configure a model with the `console-filter` alias and access for `system`. Saving the Tide model setup grants this to its sorting model.
 
@@ -116,4 +118,6 @@ Machine inspection returns the latest 30 attempts scoped to the owner, applicati
 
 Open a worker at `/machines/<id>` to compare approved and reported slots. Eligible slots show the dispatch ceiling before active work and shared limits. Select an attempt to open `/runs/<id>`, including runs outside recent history. The workflow link shows other recent runs and schedules. Schedule history lists the runs submitted by that schedule.
 
-Agents, agent runs, app storage, accounts, app access, devices, incidents and webhooks have direct links. Keep the full URL when sharing a link to a paginated list. Preview links include the scenario. Status counts reflect the loaded records matching the current search and application or provider filters.
+Resources shows metric cards with trends and update times. Use the row menu in Agents to see recent runs and in MCP to close sessions or revoke clients. Usage compares all-time tokens and requests by application. Set the monthly limit in USD with up to six decimal places.
+
+Agent runs, app storage, accounts, app access, devices, incidents and webhooks have direct links. Keep the full URL when sharing a link to a paginated list. Preview links include the scenario. Status counts reflect the loaded records matching the current search and application or provider filters.

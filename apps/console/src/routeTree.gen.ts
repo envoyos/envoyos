@@ -54,7 +54,6 @@ import { Route as AppWebhooksRouteImport } from "./routes/_app/webhooks"
 import { Route as AppWorkflowsRouteImport } from "./routes/_app/workflows"
 import { Route as AppAccountsConnectionIdRouteImport } from "./routes/_app/accounts/$connectionId"
 import { Route as AppAgentRunsRunIdRouteImport } from "./routes/_app/agent-runs/$runId"
-import { Route as AppAgentsAgentIdRouteImport } from "./routes/_app/agents/$agentId"
 import { Route as AppApplicationsIndexRouteImport } from "./routes/_app/applications/index"
 import { Route as AppApplicationsAppIdRouteImport } from "./routes/_app/applications/$appId"
 import { Route as AppBindingsBindingIdRouteImport } from "./routes/_app/bindings/$bindingId"
@@ -295,11 +294,6 @@ const AppAgentRunsRunIdRoute = AppAgentRunsRunIdRouteImport.update({
   path: "/$runId",
   getParentRoute: () => AppAgentRunsRoute,
 } as any)
-const AppAgentsAgentIdRoute = AppAgentsAgentIdRouteImport.update({
-  id: "/$agentId",
-  path: "/$agentId",
-  getParentRoute: () => AppAgentsRoute,
-} as any)
 const AppApplicationsIndexRoute = AppApplicationsIndexRouteImport.update({
   id: "/applications/",
   path: "/applications/",
@@ -382,7 +376,7 @@ export interface FileRoutesByFullPath {
   "/accounts": typeof AppAccountsRouteWithChildren
   "/activity": typeof AppActivityRoute
   "/agent-runs": typeof AppAgentRunsRouteWithChildren
-  "/agents": typeof AppAgentsRouteWithChildren
+  "/agents": typeof AppAgentsRoute
   "/alerts": typeof AppAlertsRoute
   "/approvals": typeof AppApprovalsRoute
   "/audit": typeof AppAuditRoute
@@ -422,7 +416,6 @@ export interface FileRoutesByFullPath {
   "/workflows": typeof AppWorkflowsRouteWithChildren
   "/accounts/$connectionId": typeof AppAccountsConnectionIdRoute
   "/agent-runs/$runId": typeof AppAgentRunsRunIdRoute
-  "/agents/$agentId": typeof AppAgentsAgentIdRoute
   "/applications/$appId": typeof AppApplicationsAppIdRoute
   "/bindings/$bindingId": typeof AppBindingsBindingIdRoute
   "/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
@@ -443,7 +436,7 @@ export interface FileRoutesByTo {
   "/accounts": typeof AppAccountsRouteWithChildren
   "/activity": typeof AppActivityRoute
   "/agent-runs": typeof AppAgentRunsRouteWithChildren
-  "/agents": typeof AppAgentsRouteWithChildren
+  "/agents": typeof AppAgentsRoute
   "/alerts": typeof AppAlertsRoute
   "/approvals": typeof AppApprovalsRoute
   "/audit": typeof AppAuditRoute
@@ -484,7 +477,6 @@ export interface FileRoutesByTo {
   "/": typeof AppIndexRoute
   "/accounts/$connectionId": typeof AppAccountsConnectionIdRoute
   "/agent-runs/$runId": typeof AppAgentRunsRunIdRoute
-  "/agents/$agentId": typeof AppAgentsAgentIdRoute
   "/applications/$appId": typeof AppApplicationsAppIdRoute
   "/bindings/$bindingId": typeof AppBindingsBindingIdRoute
   "/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
@@ -507,7 +499,7 @@ export interface FileRoutesById {
   "/_app/accounts": typeof AppAccountsRouteWithChildren
   "/_app/activity": typeof AppActivityRoute
   "/_app/agent-runs": typeof AppAgentRunsRouteWithChildren
-  "/_app/agents": typeof AppAgentsRouteWithChildren
+  "/_app/agents": typeof AppAgentsRoute
   "/_app/alerts": typeof AppAlertsRoute
   "/_app/approvals": typeof AppApprovalsRoute
   "/_app/audit": typeof AppAuditRoute
@@ -548,7 +540,6 @@ export interface FileRoutesById {
   "/_app/": typeof AppIndexRoute
   "/_app/accounts/$connectionId": typeof AppAccountsConnectionIdRoute
   "/_app/agent-runs/$runId": typeof AppAgentRunsRunIdRoute
-  "/_app/agents/$agentId": typeof AppAgentsAgentIdRoute
   "/_app/applications/$appId": typeof AppApplicationsAppIdRoute
   "/_app/bindings/$bindingId": typeof AppBindingsBindingIdRoute
   "/_app/deployments/$deploymentId": typeof AppDeploymentsDeploymentIdRoute
@@ -612,7 +603,6 @@ export interface FileRouteTypes {
     | "/workflows"
     | "/accounts/$connectionId"
     | "/agent-runs/$runId"
-    | "/agents/$agentId"
     | "/applications/$appId"
     | "/bindings/$bindingId"
     | "/deployments/$deploymentId"
@@ -674,7 +664,6 @@ export interface FileRouteTypes {
     | "/"
     | "/accounts/$connectionId"
     | "/agent-runs/$runId"
-    | "/agents/$agentId"
     | "/applications/$appId"
     | "/bindings/$bindingId"
     | "/deployments/$deploymentId"
@@ -737,7 +726,6 @@ export interface FileRouteTypes {
     | "/_app/"
     | "/_app/accounts/$connectionId"
     | "/_app/agent-runs/$runId"
-    | "/_app/agents/$agentId"
     | "/_app/applications/$appId"
     | "/_app/bindings/$bindingId"
     | "/_app/deployments/$deploymentId"
@@ -1076,13 +1064,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AppAgentRunsRunIdRouteImport
       parentRoute: typeof AppAgentRunsRoute
     }
-    "/_app/agents/$agentId": {
-      id: "/_app/agents/$agentId"
-      path: "/$agentId"
-      fullPath: "/agents/$agentId"
-      preLoaderRoute: typeof AppAgentsAgentIdRouteImport
-      parentRoute: typeof AppAgentsRoute
-    }
     "/_app/applications/": {
       id: "/_app/applications/"
       path: "/applications"
@@ -1215,18 +1196,6 @@ const AppAgentRunsRouteWithChildren = AppAgentRunsRoute._addFileChildren(
   AppAgentRunsRouteChildren,
 )
 
-interface AppAgentsRouteChildren {
-  AppAgentsAgentIdRoute: typeof AppAgentsAgentIdRoute
-}
-
-const AppAgentsRouteChildren: AppAgentsRouteChildren = {
-  AppAgentsAgentIdRoute: AppAgentsAgentIdRoute,
-}
-
-const AppAgentsRouteWithChildren = AppAgentsRoute._addFileChildren(
-  AppAgentsRouteChildren,
-)
-
 interface AppBindingsRouteChildren {
   AppBindingsBindingIdRoute: typeof AppBindingsBindingIdRoute
 }
@@ -1339,7 +1308,7 @@ interface AppRouteChildren {
   AppAccountsRoute: typeof AppAccountsRouteWithChildren
   AppActivityRoute: typeof AppActivityRoute
   AppAgentRunsRoute: typeof AppAgentRunsRouteWithChildren
-  AppAgentsRoute: typeof AppAgentsRouteWithChildren
+  AppAgentsRoute: typeof AppAgentsRoute
   AppAlertsRoute: typeof AppAlertsRoute
   AppApprovalsRoute: typeof AppApprovalsRoute
   AppAuditRoute: typeof AppAuditRoute
@@ -1390,7 +1359,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccountsRoute: AppAccountsRouteWithChildren,
   AppActivityRoute: AppActivityRoute,
   AppAgentRunsRoute: AppAgentRunsRouteWithChildren,
-  AppAgentsRoute: AppAgentsRouteWithChildren,
+  AppAgentsRoute: AppAgentsRoute,
   AppAlertsRoute: AppAlertsRoute,
   AppApprovalsRoute: AppApprovalsRoute,
   AppAuditRoute: AppAuditRoute,

@@ -6,7 +6,7 @@
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@envoyos/ui/dialog"
 import { IconButton } from "@envoyos/ui/icon-button"
-import { ChevronDownIcon, EyeIcon, EyeOffIcon, StarIcon, X } from "@envoyos/ui/icons"
+import { CaretRightIcon, EyeIcon, EyeOffIcon, StarIcon, X } from "@envoyos/ui/icons"
 import { SearchField } from "@envoyos/ui/input"
 import { useState } from "react"
 
@@ -90,7 +90,7 @@ export function SidebarPreferences({ open, setOpen, sidebar }: {
                         disabled={!!query}
                         onClick={() => setOpened(open ? opened.filter((id) => id !== name) : [...opened, name])}
                       >
-                        <ChevronDownIcon size={13} className={open ? "text-icon" : "-rotate-90 text-icon"} />
+                        <CaretRightIcon size={12} className={open ? "rotate-90 text-icon" : "text-icon"} />
                         {name}
                         <span className="ml-auto mr-2 text-xs text-fg-muted tabular-nums">{matches.length}</span>
                       </button>

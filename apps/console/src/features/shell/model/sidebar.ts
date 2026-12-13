@@ -1,5 +1,10 @@
 import { groups, pages } from "./pages.ts"
 
+export const settingsGroups = ["Data", "Connections", "Access", "Settings"]
+export const settingsPages = new Set<string>(
+  groups.flatMap(([name, items]) => settingsGroups.includes(name) ? items.map(([key]) => key) : [])
+)
+
 export const defaults = pages.map(([key]) => key)
 
 /** Ignore retired keys and append new destinations in registry order. */

@@ -5,7 +5,7 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Effect } from "effect"
+import { Effect, Predicate } from "effect"
 import { Atom } from "effect/reactivity"
 
 import { type Projection, rows } from "../../../atoms/context.ts"
@@ -57,15 +57,28 @@ const mcpHistoryAtom = EnvoyosApiClient.query("mcp", "history", {
  */
 export const intelligenceQueries = {
   "models": (_view, get) => get.result(intelligenceModelsAtom).pipe(Effect.map(rows)),
-  "budgets": (_view, get) => get.result(intelligenceBudgetsAtom).pipe(Effect.map(rows)),
+  "budgets": (_view, get) =>
+    get.result(intelligenceBudgetsAtom).pipe(
+      Effect.map((value) =>
+        rows(value).map((row) =>
+          Predicate.isObject(row.config)
+            ? {
+              ...row,
+              ...row.config,
+              name: row.config.app || row.config.agent || row.config.provider || "All applications"
+            }
+            : row
+        )
+      )
+    ),
   "usage": Effect.fnUntraced(function*(_view, get) {
-    return [
-      ...rows(yield* get.result(intelligenceUsageAtom)),
-      ...rows(yield* get.result(intelligenceCostsAtom)).map((item) => ({
-        ...item,
-        section: "Costs"
-      }))
-    ]
+    const recent = rows(yield* get.result(intelligenceUsageAtom))
+    const totals = rows(yield* get.result(intelligenceCostsAtom))
+    return [...recent, ...totals].map((item) => ({
+      ...item,
+      title: item.app ?? "system",
+      tokens: Number(item.input ?? 0) + Number(item.output ?? 0)
+    }))
   }),
   "agents": (_view, get) => get.result(agentsListAtom),
   "agent-runs": (_view, get) => get.result(agentsHistoryAtom).pipe(Effect.map(rows)),

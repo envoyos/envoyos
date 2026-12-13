@@ -21,6 +21,7 @@ import { FilterBar, FilterButton } from "./CollectionFilters.tsx"
 import { DisplayOptions, displaySettings, tableDefaults } from "./DisplayOptions.tsx"
 import { RecordLayouts } from "./RecordLayouts.tsx"
 
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 })
 const decodeFilters = Schema.decodeOption(Schema.fromJsonString(ruleSet))
 const decodeSettings = Schema.decodeOption(Schema.fromJsonString(displaySettings))
 
@@ -99,13 +100,21 @@ export function Collection(
   const [saved, setSaved] = usePreference(prefix + ".filters", "", "json")
   const [displayState, setDisplayState] = usePreference(prefix + ".display", "", "json")
   const [conditions, change] = useState<Conditions>(empty)
-  const matches = page === "activity" || page === "events" ?
+  const matches = page === "budgets" || page === "usage" ?
+    rows.map((row) => {
+      const item = { ...row }
+      for (const key of ["limit", "cost", "outstanding"]) {
+        if (typeof item[key] === "number") item[key] = usd.format(item[key] / 1_000_000)
+      }
+      return item
+    }) :
+    page === "activity" || page === "events" ?
     rows.map((row) => {
       const words = title(row).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._-]+/g, " ")
       return { ...row, title: words.charAt(0).toUpperCase() + words.slice(1) }
     }) :
     rows.filter((row) => !overview || row.section === "Runs")
-  const filters = columns(matches, page === "activity" || page === "events").filter((c) =>
+  const filters = columns(matches, page === "activity" || page === "events", page === "usage").filter((c) =>
     page !== "applications" || c.field !== "host"
   )
   const available = filters.filter((column) => column.field !== "text")

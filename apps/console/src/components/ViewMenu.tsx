@@ -10,7 +10,9 @@ export function FilterValue({ label, value }: { label: string; value: string }) 
   if (label === "Provider") {
     return (
       <>
-        <ProviderMark provider={value} />
+        <span className="shrink-0 [&>*]:size-3.5">
+          <ProviderMark provider={value} />
+        </span>
         <span className="capitalize">{value}</span>
       </>
     )

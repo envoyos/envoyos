@@ -25,7 +25,7 @@ export function AgentRunScreen() {
   return (
     <section className="rounded-lg border border-hairline p-4">
       <div className="flex flex-wrap justify-between gap-2">
-        <a className="hover:underline" href={screen.href("agents", String(row.agent))}>View agent</a>
+        <a className="hover:underline" href={screen.href("agents")}>Agents</a>
         <span className="text-fg-muted">{String(row.calls)} tool calls</span>
       </div>
       {used !== undefined && (

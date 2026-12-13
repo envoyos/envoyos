@@ -44,6 +44,27 @@ function glyph(path: string, plane?: string) {
 export type SystemIcon = ReturnType<typeof glyph>
 
 /**
+ * Filled disclosure caret for collapsible navigation groups.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export function CaretRightIcon({ size = 12, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 12 12"
+      fill="currentColor"
+      aria-hidden={props["aria-label"] ? undefined : true}
+      {...props}
+    >
+      <path d="M4 3.72a.55.55 0 0 1 .83-.47l3.7 2.28a.55.55 0 0 1 0 .94l-3.7 2.28A.55.55 0 0 1 4 8.28z" />
+    </svg>
+  )
+}
+
+/**
  * Activity glyph.
  * @category icons
  * @stability unstable

@@ -13,7 +13,7 @@ export function Notification({ item }: { item: Entry }) {
       <button
         type="button"
         data-record=""
-        className="block w-full text-left focus-ring"
+        className="block w-full text-[13px] text-left focus-ring"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >

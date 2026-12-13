@@ -59,6 +59,13 @@ export const inventory = Schema.Struct({
   targetTime: Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/)),
   lsn: Schema.String.check(Schema.isPattern(/^[0-9A-F]+\/[0-9A-F]+$/)),
   files: Schema.Array(file),
+  products: Schema.optionalKey(Schema.Array(Schema.Struct({
+    app: Schema.NonEmptyString,
+    key: Schema.NonEmptyString,
+    contentType: Schema.NonEmptyString,
+    sha256: digest,
+    bytes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+  }))),
   records
 })
 

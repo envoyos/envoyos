@@ -8,6 +8,7 @@ import { ProviderError, StorageProvider } from "@envoyos/storage/provider/Storag
 import { Effect } from "effect"
 
 import { type inventory, InventoryError } from "./Checkpoint.ts"
+import { transferProduct } from "./Products.ts"
 
 type File = typeof inventory.Type["files"][number]
 
@@ -75,6 +76,13 @@ export const transfer = Effect.fn("Recovery.transfer")(
       return yield* new InventoryError({ reason: "Missing", ids })
     }
 
-    return { count: live.length, bytes }
+    const products = snapshot.products ?? []
+
+    for (const product of products) {
+      yield* transferProduct(product, archive, mode)
+      bytes += product.bytes
+    }
+
+    return { count: live.length + products.length, bytes }
   }
 )

@@ -1,4 +1,3 @@
-import { productObjects } from "./ProductObjects.ts"
 /**
  * Object operations and short-lived transfer URLs across configured storage locations.
  *
@@ -20,8 +19,10 @@ import { createHash } from "node:crypto"
 import { Readable } from "node:stream"
 
 import { invalid, ProviderError, providerError, removed, send } from "./Errors.ts"
+import { filesystemArchive } from "./FilesystemArchive.ts"
 import { locations, type Resolve } from "./Locations.ts"
 import { attachment, expiry, multipart } from "./Multipart.ts"
+import { productObjects } from "./ProductObjects.ts"
 
 /**
  * Exposes the failure type shared by storage adapters.
@@ -35,27 +36,41 @@ export { ProviderError } from "./Errors.ts"
 type Range = { readonly start: number; readonly end: number }
 
 const make = Effect.gen(function*() {
-  const entries = yield* locations
+  const { clients: entries, filesystem } = yield* locations
+  const archive = filesystem ? yield* filesystemArchive : undefined
+  const primary = entries.find((entry) => entry.id !== "recovery")?.id ?? "primary"
 
   const resolve: Resolve = (id, key) => {
     const entry = entries.find((value) => value.id === id)
 
     if (!entry) return Effect.fail(new ProviderError({ reason: "Unavailable" }))
-    if (!/^[a-zA-Z0-9_/-]*$/.test(key) || key.startsWith("/") || key.includes("//")) return invalid
+    const productKey = key.startsWith("products/") && /^[\w./-]+$/.test(key) &&
+      !key.split("/").some((segment) => segment === ".." || segment === ".")
+
+    if ((!productKey && !/^[a-zA-Z0-9_/-]*$/.test(key)) || key.startsWith("/") || key.includes("//")) return invalid
 
     return Effect.succeed(entry)
   }
 
   const uploads = multipart(resolve)
 
-  const put = Effect.fn("Storage.put")(function*(id: string, key: string, bytes: Uint8Array) {
+  const put = Effect.fn("Storage.put")(function*(id: string, key: string, bytes: Uint8Array, contentType?: string) {
+    if (archive && id === "recovery") return yield* archive.publish(key, Stream.succeed(bytes))
+
     const { s3, bucket, prefix } = yield* resolve(id, key)
-    const command = new PutObjectCommand({ Bucket: bucket, Key: prefix + key, Body: bytes, ...attachment })
+    const command = new PutObjectCommand({
+      Bucket: bucket,
+      Key: prefix + key,
+      Body: bytes,
+      ...(contentType ? { ContentType: contentType } : attachment)
+    })
 
     yield* send((abortSignal) => s3.send(command, { abortSignal }))
   })
 
   const head = Effect.fn("Storage.head")(function*(id: string, key: string) {
+    if (archive && id === "recovery") return yield* archive.head(key)
+
     const { s3, bucket, prefix } = yield* resolve(id, key)
     const command = new HeadObjectCommand({ Bucket: bucket, Key: prefix + key })
     const result = yield* send((abortSignal) => s3.send(command, { abortSignal }))
@@ -86,7 +101,7 @@ const make = Effect.gen(function*() {
   })
 
   const stream = (id: string, key: string, range?: Range) =>
-    Stream.unwrap(
+    archive && id === "recovery" ? archive.read(key, range) : Stream.unwrap(
       body(id, key, range).pipe(
         Effect.map((source) => Stream.fromAsyncIterable<Uint8Array, ProviderError>(source, providerError))
       )
@@ -112,7 +127,9 @@ const make = Effect.gen(function*() {
   })
 
   const copy = Effect.fn("Storage.copy")(
-    function*(from: string, key: string, to: string, target: string, size: number) {
+    function*(from: string, key: string, to: string, target: string, size: number, contentType?: string) {
+      if (archive && to === "recovery") return yield* archive.publish(target, stream(from, key))
+
       const { s3, bucket, prefix } = yield* resolve(to, target)
       const destination = { Bucket: bucket, Key: prefix + target }
 
@@ -122,7 +139,7 @@ const make = Effect.gen(function*() {
           ...destination,
           CopySource: bucket + "/" + prefix + key,
           MetadataDirective: "REPLACE",
-          ...attachment
+          ...(contentType ? { ContentType: contentType } : attachment)
         })
 
         yield* send((abortSignal) => s3.send(command, { abortSignal }))
@@ -131,24 +148,20 @@ const make = Effect.gen(function*() {
 
       if (size === 0) {
         yield* head(from, key)
-        return yield* put(to, target, new Uint8Array())
+        return yield* put(to, target, new Uint8Array(), contentType)
       }
 
       // A location can use unrelated credentials. Ferry one bounded part at a time.
       const chunk = Math.max(8 * 1024 ** 2, Math.ceil(size / 10000))
 
       yield* Effect.acquireUseRelease(
-        uploads.initiate(to, target),
+        uploads.initiate(to, target, contentType),
         Effect.fnUntraced(function*(uploadId) {
           const parts: Array<{ number: number; etag: string }> = []
 
           for (let start = 0; start < size; start += chunk) {
             const end = Math.min(start + chunk, size) - 1
-            const bytes = yield* Effect.scoped(
-              body(from, key, { start, end }).pipe(
-                Effect.flatMap((source) => send(() => source.transformToByteArray()))
-              )
-            )
+            const bytes = Buffer.concat(yield* Stream.runCollect(stream(from, key, { start, end })))
 
             if (bytes.byteLength !== end - start + 1) return yield* invalid
 
@@ -186,14 +199,19 @@ const make = Effect.gen(function*() {
     const { s3, bucket, prefix } = yield* resolve(id, path)
     const command = new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix + path, ContinuationToken: cursor })
     const result = yield* send((abortSignal) => s3.send(command, { abortSignal }))
-    const items: Array<{ key: string; size: number; modified: number }> = []
+    const items: Array<{ key: string; size: number; modified: number; etag?: string }> = []
 
     for (const entry of result.Contents ?? []) {
       if (!entry.Key?.startsWith(prefix + path) || entry.Size === undefined || !entry.LastModified) {
         return yield* invalid
       }
 
-      items.push({ key: entry.Key.slice(prefix.length), size: entry.Size, modified: entry.LastModified.getTime() })
+      items.push({
+        key: entry.Key.slice(prefix.length),
+        size: entry.Size,
+        modified: entry.LastModified.getTime(),
+        ...(entry.ETag ? { etag: entry.ETag } : {})
+      })
     }
 
     if (!result.IsTruncated) return { items }
@@ -225,9 +243,11 @@ const make = Effect.gen(function*() {
   })
 
   return {
-    product: (app: string) => productObjects(resolve, entries[0]?.id ?? "primary", app),
-    primary: entries[0]?.id ?? "primary",
+    product: (app: string) => productObjects(resolve, primary, app),
+    primary,
     isolatedBucket: (id: string) => {
+      if (archive && id === "recovery") return true
+
       const selected = entries.find((entry) => entry.id === id)
 
       return selected !== undefined &&

@@ -1,15 +1,16 @@
-import { NodeHttpClient } from "@effect/platform-node"
+import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { preferences } from "@envoyos/notifications/Schema"
 import { checkpoint, inventory } from "@envoyos/recovery/objects/Checkpoint"
+import { describeProducts, listProducts } from "@envoyos/recovery/objects/Products"
 import { transfer } from "@envoyos/recovery/objects/Transfer"
 import type { Access } from "@envoyos/storage/Contract"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
 import { mutate } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { complete, sign, start } from "@envoyos/storage/uploads/Uploads"
-import { Clock, Effect, Layer, Schema } from "effect"
+import { Clock, ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect"
 import { HttpBody, HttpClient } from "effect/http"
 import { createHash, randomUUID } from "node:crypto"
 
@@ -125,6 +126,57 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) 
           if (error._tag === "InventoryError") assert.deepStrictEqual(error.ids, [original.id])
         }).pipe(Effect.provide([runtime, NodeHttpClient.layerNodeHttp]))
       }),
+    30000
+  )
+
+  it.effect(
+    "restores Tide media from an independent filesystem archive and rejects conflicting replacement bytes",
+    () =>
+      Effect.gen(function*() {
+        const { backup, connection } = yield* Postgres
+        const fs = yield* FileSystem.FileSystem
+        const directory = yield* fs.makeTempDirectoryScoped()
+        const settings = ConfigProvider.fromUnknown({
+          ...connection,
+          ENVOYOS_STORAGE_PROVIDER: "local",
+          ENVOYOS_BACKUP_PROVIDER: "filesystem",
+          ENVOYOS_BACKUP_DIRECTORY: directory
+        })
+        const storage = StorageProvider.layer.pipe(Layer.provide(ConfigProvider.layer(settings)))
+
+        yield* Effect.gen(function*() {
+          const provider = yield* StorageProvider
+          const tide = provider.product("tide")
+          const key = "users/" + randomUUID() + "/media.png"
+          const bytes = new Uint8Array(8 * 1024 ** 2 + 1)
+          bytes[bytes.length - 1] = 77
+
+          yield* tide.put(key, bytes, "image/png")
+
+          const products = yield* describeProducts(yield* listProducts())
+          const snapshot = yield* checkpoint((value) => Effect.succeed({ ...value, products })).pipe(
+            Effect.provide(Layer.fresh(backup))
+          )
+
+          assert.isTrue(provider.isolatedBucket("recovery"))
+          assert.isTrue(Schema.is(inventory)(snapshot))
+          assert.strictEqual(products[0].key, key)
+
+          const saved = yield* transfer(snapshot, "recovery", "copy")
+
+          yield* tide.remove(key)
+          assert.deepStrictEqual(yield* transfer(snapshot, "recovery", "verify"), saved)
+          assert.deepStrictEqual(yield* transfer(snapshot, "recovery", "restore"), saved)
+          assert.deepStrictEqual(yield* tide.head(key), { bytes: bytes.length, contentType: "image/png" })
+          assert.strictEqual((yield* tide.get(key)).body[bytes.length - 1], 77)
+
+          yield* tide.put(key, new Uint8Array([0]), "image/png")
+          const conflict = yield* Effect.flip(transfer(snapshot, "recovery", "restore"))
+
+          assert.strictEqual(conflict.reason, "Integrity")
+          assert.strictEqual((yield* tide.head(key)).bytes, 1)
+        }).pipe(Effect.provide(storage))
+      }).pipe(Effect.provide(NodeServices.layer)),
     30000
   )
 })

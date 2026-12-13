@@ -15,11 +15,15 @@ const httpsOrigin = Schema.String.check(Schema.makeFilter((value) => {
   return url !== null && url.protocol === "https:" && url.origin === value
 }))
 
+const fileBucket = Schema.String.check(Schema.isPattern(/^(?!.*\.\.)(?![0-9.]+$)[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/))
+
+const fileRegion = Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/))
+
 const file = Schema.fromJsonString(Schema.NonEmptyArray(Schema.Struct({
   id: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,62}$/)),
   endpoint: httpsOrigin,
-  bucket: Schema.String.check(Schema.isPattern(/^(?!.*\.\.)(?![0-9.]+$)[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)),
-  region: Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/)),
+  bucket: fileBucket,
+  region: fileRegion,
   forcePathStyle: Schema.Boolean,
   accessKeyId: Schema.RedactedFromValue(Schema.NonEmptyString, { disallowEncode: true }),
   secretAccessKey: Schema.RedactedFromValue(Schema.NonEmptyString, { disallowEncode: true })
@@ -27,10 +31,41 @@ const file = Schema.fromJsonString(Schema.NonEmptyArray(Schema.Struct({
 
 type Settings = typeof file.Type[number] & { readonly publicEndpoint?: string }
 
+const remote = Effect.fnUntraced(function*(id: "primary" | "recovery", provider: "r2" | "s3" | "minio") {
+  const prefix = id === "primary" ? "ENVOYOS_STORAGE_" : "ENVOYOS_BACKUP_"
+  const region = provider === "r2"
+    ? "auto"
+    : yield* Config.schema(fileRegion, prefix + "REGION").pipe(Config.withDefault("us-east-1"))
+  const endpoint = yield* Config.schema(httpsOrigin, prefix + "ENDPOINT").pipe(
+    Config.withDefault(provider === "s3" ? "https://s3." + region + ".amazonaws.com" : "")
+  )
+  const bucket = yield* Config.schema(fileBucket, prefix + "BUCKET")
+  const accessKeyId = yield* Config.Redacted(prefix + "ACCESS_KEY_ID")
+  const secretAccessKey = yield* Config.Redacted(prefix + "SECRET_ACCESS_KEY")
+
+  if (!endpoint || !Redacted.value(accessKeyId) || !Redacted.value(secretAccessKey)) return yield* invalid
+
+  return {
+    id,
+    endpoint,
+    bucket,
+    region,
+    forcePathStyle: provider !== "s3" || bucket.includes("."),
+    accessKeyId,
+    secretAccessKey
+  }
+})
+
 const configuration = Effect.gen(function*() {
+  const provider = yield* Config.option(
+    Config.schema(Schema.Literals(["local", "r2", "s3", "minio"]), "ENVOYOS_STORAGE_PROVIDER")
+  )
+
   const path = yield* Config.option(Config.String("ENVOYOS_STORAGE_FILE"))
 
   if (Option.isSome(path)) {
+    if (Option.isSome(provider)) return yield* invalid
+
     const fs = yield* FileSystem.FileSystem
     const entries = yield* fs.readFileString(path.value).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(file)),
@@ -42,8 +77,10 @@ const configuration = Effect.gen(function*() {
     return entries
   }
 
+  if (Option.isSome(provider) && provider.value !== "local") return [yield* remote("primary", provider.value)]
+
   const secret = yield* Config.option(Config.Redacted("ENVOYOS_S3_SECRET"))
-  if (Option.isNone(secret)) return []
+  if (Option.isNone(secret)) return Option.isSome(provider) ? yield* invalid : []
   if (Redacted.value(secret.value).length === 0) return yield* invalid
 
   const port = yield* Config.option(Config.Port("ENVOYOS_S3_PORT"))
@@ -108,7 +145,23 @@ const open = Effect.fnUntraced(function*(settings: Settings) {
  * @category resource management
  * @since 0.0.1
  */
-export const locations = Effect.flatMap(configuration, (entries) => Effect.forEach(entries, open))
+export const locations = Effect.gen(function*() {
+  const entries = yield* configuration
+  const backup = yield* Config.option(
+    Config.schema(Schema.Literals(["r2", "s3", "filesystem"]), "ENVOYOS_BACKUP_PROVIDER")
+  )
+  const settings: Array<Settings> = [...entries]
+
+  if (Option.isSome(backup)) {
+    if (entries.some((entry) => entry.id === "recovery")) return yield* invalid
+
+    if (backup.value !== "filesystem") settings.push(yield* remote("recovery", backup.value))
+  }
+
+  const clients = yield* Effect.forEach(settings, open)
+
+  return { clients, filesystem: Option.getOrUndefined(backup) === "filesystem" }
+})
 
 /**
  * A bucket, object prefix, origin and clients for one configured location.

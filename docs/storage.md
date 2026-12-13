@@ -8,6 +8,16 @@ Run `pnpm dev`, [enroll the owner](identity.md), sign in to Alpha and open `/?up
 
 SeaweedFS keeps the local bucket in a Docker volume. The local locations `primary` and `archive` use different prefixes in that bucket. Neither is a backup. The HTTPS storage host accepts signed requests from the configured origins. A plain visit returns 403.
 
+## Choose a provider
+
+Set `ENVOYOS_STORAGE_PROVIDER` for a single live location named `primary`. The existing mounted `ENVOYOS_STORAGE_FILE` supports multiple locations. Choose one configuration method. Keep the same location IDs and prefixes through a restore.
+
+- `local` uses the development SeaweedFS service and requires `ENVOYOS_S3_SECRET`. Omitting the selector preserves automatic local setup when that secret exists.
+- `s3`, `r2` and `minio` require `ENVOYOS_STORAGE_BUCKET`, `ENVOYOS_STORAGE_ACCESS_KEY_ID` and `ENVOYOS_STORAGE_SECRET_ACCESS_KEY`. Inject the credentials from the deployment secret store.
+- Set `ENVOYOS_STORAGE_ENDPOINT` to the browser-accessible HTTPS origin without a path or trailing slash. S3 defaults to its regional AWS endpoint. MinIO and R2 require an explicit endpoint. Set `ENVOYOS_STORAGE_REGION` for S3 or MinIO if it differs from `us-east-1`. R2 uses `auto`.
+
+The first live location also holds application objects such as Tide media under `products/tide/`. Configure the [independent object archive](operations/recovery.md) only for recovery jobs.
+
 ## Use the API
 
 Start with Scalar at `/docs` on the API host. Use `/<app>/storage` on that host or `/api/storage` on an app with the proxy enabled. Send credentials and the app session's `X-EnvoyOS-CSRF` proof on browser writes. Only the owner can manage objects. A guest demo session grants no library access.

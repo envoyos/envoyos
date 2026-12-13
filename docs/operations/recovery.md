@@ -19,6 +19,19 @@ docker build --build-arg ENVOYOS_IMAGE="$ENVOYOS_IMAGE" \
 
 Set `ENVOYOS_RECOVERY_IMAGE` to its verified registry digest. Keep the production release digest in `ENVOYOS_IMAGE` and bake its revision into the image. Use [the backup-enabled Dokploy project](../../infrastructure/compose.backup.dokploy.yaml) with the same project name and volume. It includes storage, Valkey and Axiom. Configure the [monitoring profile](monitoring.md) first. Use the base Compose overlays separately if you run another monitoring destination.
 
+## Choose the object archive
+
+Existing deployments can keep the `recovery` entry in the job’s storage file. Alternatively, omit that entry and set `ENVOYOS_BACKUP_PROVIDER` on the recovery jobs. This selects the object archive only. Keep pgBackRest and the signed manifest repository configured separately.
+
+- For `r2` or `s3`, use the [storage settings](../storage.md) with the `ENVOYOS_BACKUP_` prefix. Use separate credentials and an independent bucket. Only capture and restore need live storage settings.
+- For `filesystem`, set `ENVOYOS_BACKUP_DIRECTORY` to an existing absolute directory on a private, encrypted POSIX mount. Give the writer permission to create files and hard links. Mount the directory read-only for verification and restore. Each filename is the SHA-256 of the archive key. Protect the mount with independent snapshots and retention. A local disk alone cannot survive host loss.
+
+Supply these variables and mounts to the job containers explicitly. The stock Compose profile uses the mounted storage file.
+
+New checkpoints include every application object under the primary location’s `products/` prefix, including Tide captures and media. Allow listing and reading this prefix. The writer compares keys, sizes, modification times and ETags across the checkpoint. Pause product writes and retry if the listing changes. This check cannot detect a reference whose object was already missing before capture. Older checkpoints cover managed files only.
+
+Keep `product-content/` for the lifetime of every referencing checkpoint. Recovery verifies SHA-256 and byte length before restoring, then checks the replacement bytes and media type. A conflicting destination stops the restore. Keep replacement buckets isolated and empty before the first run.
+
 ## Run and monitor backups
 
 From the source checkout, load the protected project environment and set `ENVOYOS_COMPOSE_PROJECT` to the exact Dokploy Compose name. Keep an absolute path in `ENVOYOS_BACKUP_COMPOSE` for a custom project. Initialize the stanza and complete a full backup before the first checkpoint.

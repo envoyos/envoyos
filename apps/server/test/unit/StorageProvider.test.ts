@@ -42,3 +42,37 @@ it.effect("rejects ambiguous or insecure storage configuration without printing 
     assert.strictEqual(insecure._tag, "ProviderError")
     assert.isFalse(JSON.stringify(insecure).includes(location.secretAccessKey))
   }))
+
+it.effect("selects S3 virtual hosts and MinIO or R2 path signing separately from backup storage", () =>
+  Effect.gen(function*() {
+    for (const provider of ["s3", "minio", "r2"]) {
+      const settings = ConfigProvider.fromUnknown({
+        ENVOYOS_STORAGE_PROVIDER: provider,
+        ENVOYOS_STORAGE_BUCKET: location.bucket,
+        ENVOYOS_STORAGE_ACCESS_KEY_ID: location.accessKeyId,
+        ENVOYOS_STORAGE_SECRET_ACCESS_KEY: location.secretAccessKey,
+        ...(provider === "s3" ? {} : { ENVOYOS_STORAGE_ENDPOINT: endpoint }),
+        ENVOYOS_BACKUP_PROVIDER: "r2",
+        ENVOYOS_BACKUP_ENDPOINT: endpoint,
+        ENVOYOS_BACKUP_BUCKET: "independent-archive",
+        ENVOYOS_BACKUP_ACCESS_KEY_ID: randomUUID(),
+        ENVOYOS_BACKUP_SECRET_ACCESS_KEY: randomUUID()
+      })
+
+      yield* Effect.gen(function*() {
+        const storage = yield* StorageProvider
+        const url = new URL(yield* storage.product("tide").download("media.png", 60))
+
+        assert.strictEqual(url.origin, provider === "s3" ? "https://envoyos-test.s3.us-east-1.amazonaws.com" : endpoint)
+        assert.strictEqual(
+          url.pathname,
+          (provider === "s3" ? "" : "/envoyos-test") + "/primary/products/tide/media.png"
+        )
+        assert.isTrue(storage.isolatedBucket("recovery"))
+      }).pipe(
+        Effect.provide(
+          StorageProvider.layer.pipe(Layer.provide([ConfigProvider.layer(settings), FileSystem.layerNoop({})]))
+        )
+      )
+    }
+  }))

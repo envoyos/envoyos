@@ -46,9 +46,13 @@ export const attachment = { ContentDisposition: "attachment", ContentType: "appl
  * @since 0.0.1
  */
 export const multipart = (resolve: Resolve) => {
-  const initiate = Effect.fnUntraced(function*(id: string, key: string) {
+  const initiate = Effect.fnUntraced(function*(id: string, key: string, contentType?: string) {
     const { bucket, prefix, s3 } = yield* resolve(id, key)
-    const command = new CreateMultipartUploadCommand({ Bucket: bucket, Key: prefix + key, ...attachment })
+    const command = new CreateMultipartUploadCommand({
+      Bucket: bucket,
+      Key: prefix + key,
+      ...(contentType ? { ContentType: contentType } : attachment)
+    })
     const result = yield* send((abortSignal) => s3.send(command, { abortSignal }))
 
     if (!result.UploadId) return yield* invalid

@@ -12,6 +12,7 @@ import { isDeepStrictEqual } from "node:util"
 import { decrypt, encrypt } from "../archive/Encryption.ts"
 import { checksum } from "../archive/Repository.ts"
 import { catalogue, checkpoint, digest, inventory, InventoryError } from "./Checkpoint.ts"
+import { describeProducts, listProducts } from "./Products.ts"
 import { transfer } from "./Transfer.ts"
 
 const archive = "recovery"
@@ -56,7 +57,10 @@ export const capture = Effect.fn("Recovery.capture")(function*() {
 
   if (!provider.isolatedBucket(archive)) return yield* invalid
 
-  return yield* checkpoint(Effect.fnUntraced(function*(snapshot) {
+  const before = yield* listProducts()
+
+  return yield* checkpoint(Effect.fnUntraced(function*(boundary) {
+    const snapshot = { ...boundary, products: yield* describeProducts(before) }
     const json = yield* Schema.encodeEffect(format)(snapshot).pipe(Effect.mapError(() => invalid))
     const encrypted = yield* encrypt(new TextEncoder().encode(json))
 
@@ -65,6 +69,10 @@ export const capture = Effect.fn("Recovery.capture")(function*() {
     const id = checksum(encrypted)
     const key = "inventories/" + id
     const stats = yield* transfer(snapshot, archive, "copy")
+
+    if (!isDeepStrictEqual(before, yield* listProducts())) {
+      return yield* new InventoryError({ reason: "Conflict", ids: [] })
+    }
 
     yield* provider.put(archive, key, encrypted)
 

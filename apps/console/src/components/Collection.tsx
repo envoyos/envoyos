@@ -13,6 +13,7 @@ import { type ReactNode, useState } from "react"
 import { usePreference } from "@envoyos/react/Access"
 import { AppLabel } from "@envoyos/ui/app-label"
 import { Option, Schema } from "effect"
+import RunVolume from "../features/execution/components/RunVolume.tsx"
 import { type Page, pages } from "../features/shell/model/pages.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 import { activityFields, columns, type Conditions, empty, matchesRules, orderRows, ruleSet } from "../lib/collection.ts"
@@ -174,6 +175,9 @@ export function Collection(
 
   return (
     <>
+      {rows.length > 0 && (page === "runs" || page === "queues") && (
+        <RunVolume rows={rows} queue={page === "queues"} conditions={conditions} change={change} />
+      )}
       {rows.length > 0 && (
         <div className="flex flex-wrap min-h-11 py-2 items-center px-3 gap-2 @min-[720px]:px-[22px] @min-[720px]:gap-3 text-xs text-fg-muted">
           {overview ?

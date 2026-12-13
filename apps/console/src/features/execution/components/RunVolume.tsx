@@ -1,36 +1,36 @@
-/**
- * Count the returned run states without extrapolating beyond the server window.
- * @stability unstable
- * @since 0.0.1
- */
-import { Chart } from "@envoyos/ui/chart"
-
+import { StatusDistribution } from "@envoyos/ui/status-distribution"
+import { statusKind } from "../../../components/Status.tsx"
+import type { Conditions } from "../../../lib/collection.ts"
 import { type Entry, state } from "../../../lib/records.ts"
 
-/**
- * Read the same totals in the description without using the chart.
- * @stability unstable
- * @category components
- * @since 0.0.1
- */
-export default function RunVolume({ rows }: { rows: ReadonlyArray<Entry> }) {
+/** @stability unstable */
+export default function RunVolume({ rows, queue, conditions, change }: {
+  rows: ReadonlyArray<Entry>
+  queue: boolean
+  conditions: Conditions
+  change: (next: Conditions) => void
+}) {
   const counts = new Map<string, number>()
-
   for (const row of rows) {
     const status = state(row)
-    counts.set(status, (counts.get(status) ?? 0) + 1)
+    if (status) counts.set(status, (counts.get(status) ?? 0) + 1)
   }
-
+  const rule = conditions.rules.find((r) => r.field === "status")
+  const selected = rule && !rule.exclude ? rule.values : []
+  function toggle(name: string) {
+    const values = selected.includes(name) ? selected.filter((v) => v !== name) : [...selected, name]
+    const rules = conditions.rules.filter((r) => r.field !== "status")
+    if (values.length) rules.push({ field: "status", values, exclude: false })
+    change({ ...conditions, rules })
+  }
   return (
-    <section className="px-5 py-4 overflow-x-auto">
-      <Chart
-        type="bar"
-        label="Recent runs by status"
-        height={128}
-        description={Array.from(counts, ([status, count]) => status + " " + count).join(", ")}
-        labels={[...counts.keys()]}
-        series={[{ key: "runs", label: "Runs", values: [...counts.values()] }]}
+    <div className="px-3 pt-4 pb-2 @min-[720px]:px-[22px]">
+      <StatusDistribution
+        label={queue ? "Queue by status" : "Runs by status"}
+        items={Array.from(counts, ([name, count]) => ({ name, count, kind: statusKind(name) }))}
+        selected={selected}
+        toggle={toggle}
       />
-    </section>
+    </div>
   )
 }

@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react"
 import { Chart, ChartCard, type ChartSeries, Sparkline } from "@envoyos/ui/chart"
 import { LogOutIcon, MousePointerClickIcon, UserPlusIcon, UsersIcon } from "@envoyos/ui/icons"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
+import { StatusDistribution } from "@envoyos/ui/status-distribution"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { PAYMENTS, TRAFFIC } from "../../docs/samples/team.ts"
@@ -248,6 +249,12 @@ const CARD_PROPS = [
 ] as const
 
 export default function ChartsPage() {
+  const [selected, setSelected] = useState<Array<string>>([])
+  const items = [
+    { name: "Completed", count: 17, kind: "completed" },
+    { name: "Running", count: 2, kind: "running" },
+    { name: "Failed", count: 1, kind: "failed" }
+  ] as const
   return (
     <>
       <Section title="Area">
@@ -274,6 +281,21 @@ export default function ChartsPage() {
         </Preview>
       </Section>
 
+      <Section title="Status distribution">
+        <Preview
+          code={"<StatusDistribution label=\"Runs by status\" items={items} selected={selected} toggle={toggle} />"}
+        >
+          <div className="w-full">
+            <StatusDistribution
+              label="Runs by status"
+              items={items}
+              selected={selected}
+              toggle={(name) =>
+                setSelected((values) => values.includes(name) ? values.filter((v) => v !== name) : [...values, name])}
+            />
+          </div>
+        </Preview>
+      </Section>
       <Section title="Bar">
         <Preview
           height="xl"

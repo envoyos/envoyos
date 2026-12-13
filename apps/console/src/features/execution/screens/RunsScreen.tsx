@@ -5,7 +5,6 @@
  */
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import RunVolume from "../components/RunVolume.tsx"
 
 /**
  * Show execution volume with run history.
@@ -15,10 +14,5 @@ import RunVolume from "../components/RunVolume.tsx"
  */
 export function RunsScreen() {
   const screen = useScreen()
-  return (
-    <>
-      {screen.rows.length > 0 && <RunVolume rows={screen.rows} />}
-      <Collection {...screen} />
-    </>
-  )
+  return <Collection {...screen} />
 }

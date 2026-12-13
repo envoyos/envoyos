@@ -6,6 +6,7 @@ export default defineConfig({
     projects: [
       { test: { name: "unit", include: ["test/unit/**/*.test.{ts,tsx}"] } },
       {
+        resolve: { conditions: ["workspace-source", "browser", "module", "development|production"] },
         optimizeDeps: { entries: ["test/browser/**/*.test.{ts,tsx}"] },
         test: {
           name: "browser",

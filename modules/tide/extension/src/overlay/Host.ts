@@ -7,6 +7,7 @@ sheet.replaceSync(styles)
 
 export const hostAt = (parent: Element, before: Element | null = null) => {
   const host = document.createElement("span")
+  host.style.cssText = "display:inline-flex; flex:none; align-self:center"
   const shadow = host.attachShadow({ mode: "closed" })
   shadow.adoptedStyleSheets = [sheet]
   const surface = document.createElement("span")

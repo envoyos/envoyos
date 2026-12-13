@@ -9,3 +9,11 @@ const configure = (settings: Settings) => {
 
 onSettingsChanged(configure)
 void readSettings().then(configure)
+
+const contextCheck = window.setInterval(() => {
+  if (chrome.runtime?.id) return
+
+  window.clearInterval(contextCheck)
+  unmount?.()
+  unmount = undefined
+}, 2000)

@@ -59,7 +59,8 @@ export const actionOf = (target: NonNullable<UiRecord["target"]>, inMenu: boolea
 }
 
 /** Watches `document` for what is done in X's interface, handing each record to `emit`. */
-export const watchInterface = (document: Document, emit: (record: UiRecord) => void) => {
+export const watchInterface = (document: Document, emit: (record: UiRecord) => void, signal?: AbortSignal) => {
+  const options = signal ? { signal } : {}
   const location = document.location
   const isPrivate = () => isPrivatePage(location.pathname)
   const record = (fields: Omit<UiRecord, "kind" | "at" | "pageUrl">) =>
@@ -75,7 +76,7 @@ export const watchInterface = (document: Document, emit: (record: UiRecord) => v
     const post = postOf(event.target) ?? (inMenu ? menuPost : undefined)
     if (target.testId === "caret" || target.testId === "share" || /share/i.test(target.label ?? "")) menuPost = post
     record(present({ action: actionOf(target, inMenu, location.host), target, post }))
-  }, { capture: true })
+  }, { capture: true, ...options })
 
   document.addEventListener("keydown", (event) => {
     if (isPrivate() || event.repeat) return
@@ -85,7 +86,7 @@ export const watchInterface = (document: Document, emit: (record: UiRecord) => v
     if (typing && !submit) return
     if (!typing && event.key.length !== 1 && !["Enter", "Escape"].includes(event.key)) return
     record(present({ action: submit ? "key:submit" : `key:${event.key}`, post: postOf(document.activeElement) }))
-  }, { capture: true })
+  }, { capture: true, ...options })
 
   for (const type of ["play", "pause", "ended"]) {
     document.addEventListener(type, (event) => {
@@ -97,13 +98,13 @@ export const watchInterface = (document: Document, emit: (record: UiRecord) => v
         positionS: Math.round(video.currentTime),
         durationS: Number.isFinite(video.duration) ? Math.round(video.duration) : undefined
       }))
-    }, { capture: true })
+    }, { capture: true, ...options })
   }
 
   const focus = (state: string) => record({ action: `tab:${state}` })
-  document.addEventListener("visibilitychange", () => focus(document.visibilityState))
-  document.defaultView?.addEventListener("focus", () => focus("focus"))
-  document.defaultView?.addEventListener("blur", () => focus("blur"))
+  document.addEventListener("visibilitychange", () => focus(document.visibilityState), options)
+  document.defaultView?.addEventListener("focus", () => focus("focus"), options)
+  document.defaultView?.addEventListener("blur", () => focus("blur"), options)
 }
 
 /** The handle of the X account signed in, from the page's own profile link. */

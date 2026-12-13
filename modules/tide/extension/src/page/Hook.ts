@@ -60,7 +60,7 @@ export const installHook = (page: Window & typeof globalThis): void => {
   // Page errors are visible to other scripts. Never include a URL, request body or the original error.
   const reportFailure = (error: unknown) => {
     if (error instanceof DOMException && error.name === "AbortError") return
-    page.reportError(new Error("Tide could not read the response"))
+    page.console.warn("tide skipped an unreadable response")
   }
 
   const nativeFetch = page.fetch
@@ -83,7 +83,9 @@ export const installHook = (page: Window & typeof globalThis): void => {
         const other = unknownOf(url, page.location.href)
         if (other !== undefined) {
           const method = init?.method ?? (input instanceof Request ? input.method : "GET")
-          pending.then((response) => unknown(other, method, response.status, response.headers.get("content-length")))
+          pending.then(
+            (response) => unknown(other, method, response.status, response.headers.get("content-length"))
+          )
             .catch(reportFailure)
         }
       }
@@ -102,6 +104,9 @@ export const installHook = (page: Window & typeof globalThis): void => {
   const nativeSend = XHR.send
   XHR.open = function(this: XMLHttpRequest, method: string, url: string | URL, ...rest: Array<unknown>) {
     try {
+      opened.delete(this)
+      openedUnknown.delete(this)
+
       const request = requestOf(String(url), page.location.href)
       if (request !== undefined) opened.set(this, { request, method })
       else {
@@ -117,26 +122,28 @@ export const installHook = (page: Window & typeof globalThis): void => {
   XHR.send = function(this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
     const other = openedUnknown.get(this)
     if (other !== undefined) {
-      this.addEventListener("loadend", () => {
+      this.addEventListener("load", () => {
         try {
+          if (openedUnknown.get(this) !== other) return
           unknown(other.request, other.method, this.status, this.getResponseHeader("content-length"))
         } catch {
           // As for fetch: never break X.
         }
-      })
+      }, { once: true })
     }
     const pending = opened.get(this)
     if (pending !== undefined) {
       const asked = askedOf(pending.request, body)
-      this.addEventListener("loadend", () => {
+      this.addEventListener("load", () => {
         try {
+          if (opened.get(this) !== pending) return
           if (this.responseType !== "" && this.responseType !== "text" && this.responseType !== "json") return
           const text = this.responseType === "json" ? JSON.stringify(this.response) : this.responseText
           captured(pending.request, asked, pending.method, this.status, this.getResponseHeader("content-type"), text)
         } catch {
           // As for fetch: never break X.
         }
-      })
+      }, { once: true })
     }
     return nativeSend.call(this, body)
   }

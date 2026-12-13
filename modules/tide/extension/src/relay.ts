@@ -5,9 +5,11 @@ import type { PageRecord } from "./capture/PageRecord.ts"
 import { CHANNEL_KEY } from "./page/Channel.ts"
 import { viewerHandleOf, watchInterface } from "./page/Interface.ts"
 import { watchSeen } from "./page/Seen.ts"
-import type { Captured } from "./shared/Messages.ts"
+import { ask, type Captured } from "./shared/Messages.ts"
 
 const FLUSH_MS = 10_000
+
+const lifetime = new AbortController()
 
 const pending: Array<PageRecord> = []
 
@@ -15,8 +17,15 @@ const send = (records: ReadonlyArray<PageRecord>) => {
   if (records.length === 0) return
   const message: Captured = { type: "captured", records, viewerHandle: viewerHandleOf(document) }
   // A background restarting (an update, a reload) can drop a message: capturing never interrupts X for it.
-  chrome.runtime.sendMessage(message).catch(() => {
-    reportError(new Error("Tide background unavailable. Reload the tab to reconnect."))
+  void ask(message).catch(() => {
+    if (!chrome.runtime?.id) {
+      lifetime.abort()
+      channel.port1.close()
+      pending.length = 0
+      return
+    }
+
+    window.console.warn("tide could not deliver a capture to the extension")
   })
 }
 
@@ -29,23 +38,29 @@ window.postMessage({ [CHANNEL_KEY]: true }, location.origin, [channel.port2])
 
 const start = () => {
   const seen = watchSeen(document)
-  watchInterface(document, (record) => pending.push(record))
+  const { signal } = lifetime
+  watchInterface(document, (record) => pending.push(record), signal)
 
   const flush = () => {
     const posts = seen.take()
     if (posts.length > 0) pending.push({ kind: "seen", posts })
     send(pending.splice(0))
   }
-  setInterval(flush, FLUSH_MS)
+  const timer = setInterval(flush, FLUSH_MS)
+  signal.addEventListener("abort", () => {
+    clearInterval(timer)
+    seen.disconnect()
+  }, { once: true })
+
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "hidden") return
     seen.leave()
     flush()
-  })
+  }, { signal })
   window.addEventListener("pagehide", () => {
     seen.leave()
     flush()
-  })
+  }, { signal })
 }
 
 if (document.documentElement === null) document.addEventListener("DOMContentLoaded", start, { once: true })

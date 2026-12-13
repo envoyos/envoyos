@@ -38,11 +38,17 @@ export const watchSeen = (document: Document) => {
     for (const article of node.querySelectorAll(POST)) intersection.observe(article)
   }
   observe(document.documentElement)
-  new MutationObserver((mutations) => {
+  const changes = new MutationObserver((mutations) => {
     for (const mutation of mutations) mutation.addedNodes.forEach(observe)
-  }).observe(document.documentElement, { childList: true, subtree: true })
+  })
+  changes.observe(document.documentElement, { childList: true, subtree: true })
 
   return {
+    disconnect: () => {
+      changes.disconnect()
+      intersection.disconnect()
+      visibleSince.clear()
+    },
     take: (): ReadonlyArray<SeenPost> => {
       const now = Date.now()
       // A copy of the keys: finishing a post removes it from the map.

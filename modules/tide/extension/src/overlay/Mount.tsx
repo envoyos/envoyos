@@ -1,4 +1,5 @@
 import type { XPostId } from "@envoyos/tide-domain/Ids"
+import { DropMark } from "@envoyos/tide-ui/tide/logo"
 import { PersonBadges } from "@envoyos/tide-ui/tide/overlay/person-badges"
 import { isPrivatePage, pageKindOf } from "@envoyos/tide-x/Pages"
 import { createElement, type ReactNode } from "react"
@@ -108,6 +109,30 @@ export const mount = (settings: OverlaySettings) => {
     if (stopped) return
     if (isPrivatePage(location.pathname)) return clear()
     const active = new Set<Element>()
+    const currentId = location.pathname.match(/^\/(?:\w+|i\/web)\/status\/(\d+)\/?$/)?.[1] as XPostId | undefined
+
+    if (settings.ask && currentId) {
+      active.add(document.body)
+      render(
+        document.body,
+        (
+          <button
+            type="button"
+            onClick={() => open(currentId)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg px-3 py-2 text-sm font-medium text-fg shadow-menu hover:bg-hover"
+          >
+            <DropMark size={18} /> Ask tide
+          </button>
+        )
+      )
+      Object.assign(hosts.get(document.body)?.host.style ?? {}, {
+        position: "fixed",
+        right: "16px",
+        bottom: "80px",
+        zIndex: "2147483645"
+      })
+    }
+
     const postIds = new Set<XPostId>()
     const handles = new Set<string>()
     for (const item of watched) {
@@ -130,8 +155,8 @@ export const mount = (settings: OverlaySettings) => {
       if (!allowed(element)) continue
       if (element.matches(X.post)) {
         const postId = postIdOf(element)
-        const actions = element.querySelector(X.actions)
-        if (!postId || !actions || !allowed(actions)) continue
+        const actions = element.querySelector(X.actions) ?? element
+        if (!postId || !allowed(actions)) continue
         if (settings.dots) postIds.add(postId)
         const author = authorOf(element)
         if (settings.badges && author && /^[a-zA-Z0-9_]{1,15}$/.test(author)) handles.add(author.toLowerCase())
@@ -232,6 +257,7 @@ export const mount = (settings: OverlaySettings) => {
   let path = location.pathname
   const navigate = () => {
     if (path === location.pathname) return
+    close()
     path = location.pathname
     if (isPrivatePage(path)) clear()
     else schedule()

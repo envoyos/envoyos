@@ -57,4 +57,5 @@ export interface Answers {
 }
 
 /** Sends `message` to the background and returns its answer. */
-export const ask = <M extends Message>(message: M): Promise<Answers[M["type"]]> => chrome.runtime.sendMessage(message)
+export const ask = async <M extends Message>(message: M): Promise<Answers[M["type"]]> =>
+  chrome.runtime.sendMessage(message)

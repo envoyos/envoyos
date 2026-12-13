@@ -37,6 +37,18 @@ describe("tide in X", () => {
     await vi.waitFor(() => assert.isNotNull(article.querySelector("[role='group'] > span")))
   })
 
+  it("offers Ask on post detail without a timestamp or action group", () => {
+    history.replaceState(null, "", "/sam/status/42")
+    page.querySelector("article")!.remove()
+    const before = document.body.childElementCount
+    stop = mount(DEFAULT_SETTINGS.overlay)
+    assert.strictEqual(document.body.childElementCount, before + 1)
+
+    history.replaceState(null, "", "/messages")
+    window.dispatchEvent(new PopStateEvent("popstate"))
+    assert.strictEqual(document.body.childElementCount, before)
+  })
+
   it("skips the messages drawer and removes Check on private navigation", () => {
     history.replaceState(null, "", "/home")
     const drawer = page.querySelector("[data-testid='DMDrawer']")!

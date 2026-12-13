@@ -1,2 +1,47 @@
 @import "@envoyos/ui/system.css";
 @source "./";
+
+@container (width < 560px) {
+  table[data-stack] {
+    display: block;
+    white-space: normal;
+
+    thead {
+      @apply sr-only;
+    }
+
+    tbody {
+      display: block;
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      padding-block: 0.5rem;
+    }
+
+    tbody td {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      padding-block: 0.25rem;
+    }
+
+    td[data-label] {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 35% minmax(0, 1fr);
+      gap: 0.75rem;
+    }
+
+    td[data-label]::before {
+      content: attr(data-label);
+      color: var(--color-fg-subtle);
+    }
+
+    td.sticky {
+      grid-area: 1 / 2;
+      box-shadow: none;
+    }
+  }
+}

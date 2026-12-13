@@ -161,6 +161,24 @@ export function RecordLayouts(
     if (collectionOnly.has(view.page)) return <span className="text-[13px] font-medium">{title(row)}</span>
     return row.app === title(row) ? <AppLabel app={title(row)} /> : title(row)
   }
+  const stack = [
+    "accounts",
+    "bindings",
+    "integrations",
+    "executions",
+    "webhooks",
+    "guests",
+    "shares",
+    "sessions",
+    "devices",
+    "credentials",
+    "audit",
+    "storage",
+    "uploads",
+    "backups",
+    "incidents",
+    "alerts"
+  ].includes(view.page)
   const inline = view.page === "applications" || collectionOnly.has(view.page)
   const menu = ["agents", "mcp", "budgets", "models", "providers", "guests", "shares", "notifications"].includes(
     view.page
@@ -194,7 +212,10 @@ export function RecordLayouts(
           {layout === "Table" ?
             (
               <div className="overflow-auto rounded-lg border border-hairline">
-                <table className="w-full whitespace-nowrap text-left text-xs [&_th]:bg-panel [&_th]:font-medium [&_th]:text-fg-muted [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2.5">
+                <table
+                  data-stack={stack || undefined}
+                  className="w-full whitespace-nowrap text-left text-xs [&_th]:bg-panel [&_th]:font-medium [&_th]:text-fg-muted [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2.5"
+                >
                   <thead>
                     <tr>
                       <th>
@@ -230,7 +251,7 @@ export function RecordLayouts(
                           )}
                         </td>
                         {properties.map((c) => (
-                          <td className="text-fg-muted" key={c.field}>
+                          <td data-label={c.label} className="text-fg-muted" key={c.field}>
                             <Property row={row} column={c} />
                           </td>
                         ))}

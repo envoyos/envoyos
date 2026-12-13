@@ -65,7 +65,7 @@ function RangeStats() {
   }, [])
   const stats = RANGES[range]
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className="flex min-w-0 max-w-full flex-col items-center gap-4">
       <Tabs value={range} onValueChange={change}>
         <TabsList variant="pill" aria-label="Range">
           <TabsTab value="day">Day</TabsTab>

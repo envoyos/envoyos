@@ -4,17 +4,20 @@
  * @since 0.0.1
  */
 import { useQuery } from "@envoyos/react/Requests"
+import { AppLabel } from "@envoyos/ui/app-label"
 import { Button } from "@envoyos/ui/button"
-import { ArrowLeftIcon, ArrowUpRight, X } from "@envoyos/ui/icons"
-import { Predicate } from "effect"
+import { IconButton } from "@envoyos/ui/icon-button"
+import { ArrowLeftIcon, X } from "@envoyos/ui/icons"
 import { useEffect, useRef } from "react"
+import { ReadReceipt } from "../features/activity/components/ReadReceipt.tsx"
+import { RecordProperties } from "./RecordProperties.tsx"
 
+import { ProviderMark } from "@envoyos/ui/provider-mark"
 import type { ReactNode } from "react"
 import type { Page } from "../features/shell/model/pages.ts"
 import { actions, type Change, labels } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
-import { display, type Entry, fields, title, type View } from "../lib/records.ts"
-import { ProviderMark } from "./ProviderMark.tsx"
+import { type Entry, title, type View } from "../lib/records.ts"
 import { RecordHistory } from "./RecordHistory.tsx"
 import { Status } from "./Status.tsx"
 
@@ -40,7 +43,6 @@ export function Inspector(
   const related = result._tag === "Success" ? result.value : []
   const trace = String(row.trace ?? related.find((item) => item.trace)?.trace ?? "").split(":")[0]
   const buttons = actions(view.page, row)
-  const resource = row.resource
   const exit = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -55,58 +57,30 @@ export function Inspector(
       aria-label="Properties"
     >
       <header className="flex items-center justify-between h-11 text-xs text-fg-muted">
-        {fullPage ? null : "Properties"}
-        <button
-          className="flex items-center gap-2 p-1 rounded-[7px] text-fg-muted hover:bg-hover hover:text-ink"
-          ref={exit}
-          aria-label="Close properties"
-          onClick={close}
-        >
-          {fullPage
-            ? (
-              <>
-                <ArrowLeftIcon size={14} />Back
-              </>
-            )
-            : <X size={16} />}
-        </button>
+        {fullPage ?
+          (
+            <Button variant="ghost" size="sm" ref={exit} onClick={close}>
+              <ArrowLeftIcon size={14} />Back
+            </Button>
+          ) :
+          (
+            <>
+              Properties<IconButton ref={exit} aria-label="Close properties" onClick={close}>
+                <X size={16} />
+              </IconButton>
+            </>
+          )}
       </header>
       {typeof row.provider === "string" && <ProviderMark provider={row.provider} />}
-      <h2 className="text-lg font-[550] tracking-tight mt-3 mb-1.5">{title(row)}</h2>
-      <Status row={row} />
+      <h2 className="text-lg font-[550] tracking-tight mt-3 mb-1.5">
+        {title(row) === row.app ? <AppLabel app={title(row)} /> : title(row)}
+      </h2>
+      {view.page !== "inbox" && <Status row={row} />}
       {row.failure != null && <p className="text-fg-muted my-2.5 leading-relaxed">{String(row.failure)}</p>}
-      <div className="my-4 flex flex-wrap items-center gap-2 text-xs [&_a]:flex [&_a]:items-center [&_a]:gap-1 [&_a:hover]:underline">
-        {trace && (
-          <a href={href("traces", trace)}>
-            View trace <ArrowUpRight size={14} />
-          </a>
-        )}
-        {row.app != null && (
-          <a href={href("applications", String(row.app))}>
-            Application <ArrowUpRight size={14} />
-          </a>
-        )}
-        {typeof row.run === "string" && (
-          <a href={href("runs", row.run)}>
-            View run <ArrowUpRight size={14} />
-          </a>
-        )}
-        {Predicate.isObject(resource) && typeof resource.id === "string" && (
-          <a
-            href={href(
-              resource.type === "run" ? "runs" : resource.type === "approval" ? "approvals" : "executions",
-              resource.id
-            )}
-          >
-            Open item <ArrowUpRight size={14} />
-          </a>
-        )}
-        {view.page === "runs" && (
-          <a href={href("logs")}>
-            Logs <ArrowUpRight size={14} />
-          </a>
-        )}
-      </div>
+      {view.page === "inbox" && row.status === "Unread" && <ReadReceipt operator={operator} view={view} />}
+      {typeof row.summary === "string" && (
+        <p className="my-3 max-w-prose whitespace-pre-line leading-relaxed text-fg-muted">{row.summary}</p>
+      )}
       <div className="flex flex-wrap gap-2 mb-4 empty:hidden">
         {buttons.map((action) => (
           <Button
@@ -120,20 +94,10 @@ export function Inspector(
         ))}
       </div>
       <div className="mb-5 empty:hidden">{children}</div>
+      <RecordProperties row={row} view={view} href={href} trace={trace} />
       {related.length > 0 && view.page !== "machines" && (
         <RecordHistory entries={related} view={view} href={href} act={act} />
       )}
-      <dl className="py-3 border-y border-hairline [&_div]:grid [&_div]:grid-cols-[36%_1fr] [&_div]:gap-2 [&_div]:text-xs [&_div]:py-1.5 [&_dt]:capitalize [&_dt]:text-fg-muted">
-        {fields(row).filter(([key]) =>
-          !["failure", "key", "readings"].includes(key) &&
-          !(view.page === "machines" && ["advertised", "capacity", "online", "heartbeat"].includes(key))
-        ).map(([key, value]) => (
-          <div key={key}>
-            <dt>{key.replace(/([A-Z])/g, " $1")}</dt>
-            <dd>{display(key, value)}</dd>
-          </div>
-        ))}
-      </dl>
       {result._tag === "Initial" && <p role="status" className="py-4 text-fg-muted">Loading activity…</p>}
       {result._tag === "Failure" && <Button variant="ghost" onClick={refresh}>Retry history</Button>}
     </aside>

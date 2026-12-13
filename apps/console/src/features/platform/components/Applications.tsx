@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { CameraIcon, ChartLineIcon, ChevronRight, FolderIcon } from "@envoyos/ui/icons"
+import { ChevronRight } from "@envoyos/ui/icons"
 
-import { ProviderMark } from "../../../components/ProviderMark.tsx"
+import { AppMark } from "@envoyos/ui/app-label"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { Status } from "../../../components/Status.tsx"
 import type { bind } from "../../../lib/atomRegistry.ts"
@@ -14,27 +14,10 @@ import type { Page } from "../../shell/model/pages.ts"
 
 type Link = (page: Page, id?: string) => string
 
-const marks = new Map([
-  ["tide", [null, "bg-sky-500/15 text-sky-600 dark:text-sky-300"] as const],
-  ["drive", [FolderIcon, "bg-amber-500/15 text-amber-700 dark:text-amber-300"] as const],
-  ["photos", [CameraIcon, "bg-rose-500/15 text-rose-600 dark:text-rose-300"] as const],
-  ["analytics", [ChartLineIcon, "bg-teal-500/15 text-teal-700 dark:text-teal-300"] as const]
-])
-
 function Identity({ app }: { app: Entry }) {
-  const [Icon, color] = marks.get(keyOf(app)) ?? [null, "bg-accent-solid/15 text-fg"]
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <span
-        aria-hidden="true"
-        className={"grid size-10 shrink-0 place-items-center rounded-[11px] text-base font-semibold " + color}
-      >
-        {keyOf(app) === "tide"
-          ? <ProviderMark provider="tide" />
-          : Icon
-          ? <Icon size={22} />
-          : title(app).slice(0, 2).toUpperCase()}
-      </span>
+      <AppMark app={keyOf(app)} large />
       <div className="min-w-0">
         <h2 className="truncate font-semibold text-sm">{title(app)}</h2>
         <p className="truncate text-xs text-fg-muted">{String(app.host ?? keyOf(app))}</p>
@@ -71,7 +54,8 @@ export function ApplicationGrid({ rows, href }: { rows: ReadonlyArray<Entry>; hr
           key={keyOf(app)}
           data-record=""
           href={href("applications", keyOf(app))}
-          className="grid gap-5 rounded-xl border border-hairline bg-panel/40 p-4 transition-colors hover:bg-hover"
+          data-surface="card"
+          className="grid gap-5 rounded-xl bg-panel p-4 transition-colors hover:bg-hover"
         >
           <div className="flex items-center justify-between gap-2">
             <Identity app={app} />

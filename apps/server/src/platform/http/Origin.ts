@@ -63,7 +63,8 @@ export function origins(config: ServerConfig) {
     if (host === api && path.startsWith("/system/")) {
       if (origin === "https://console." + config.domain + config.suffix) return true
 
-      return path === "/system/home" && origin === "https://" + config.domain + config.suffix
+      return ["/system/home", "/system/session", "/system/settings/ui.home"].includes(path) &&
+        origin === "https://" + config.domain + config.suffix
     }
 
     return host === api && endpoint !== undefined && origin === "https://" + endpoint.host

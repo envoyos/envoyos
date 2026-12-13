@@ -1,6 +1,7 @@
+import { Preferences } from "@envoyos/react/Preferences"
 import "./styles.css"
 import { session } from "@envoyos/react/Runtime"
-import { initializeTheme } from "@envoyos/tide-ui/theme"
+import { bindTheme, initializeTheme } from "@envoyos/tide-ui/theme"
 import { RouterProvider } from "@tanstack/react-router"
 import { Effect } from "effect"
 import { StrictMode } from "react"
@@ -11,7 +12,7 @@ import { bind } from "./lib/atomRegistry.ts"
 import { restoreRoute } from "./lib/returnRoute.ts"
 import { getRouter } from "./router.tsx"
 
-initializeTheme()
+initializeTheme("account")
 const root = createRoot(document.getElementById("root")!)
 
 function mount(principal: string, csrf: string) {
@@ -24,7 +25,9 @@ function mount(principal: string, csrf: string) {
   root.render(
     <StrictMode>
       <Boundary denied={<Access />}>
-        <RouterProvider router={router} />
+        <Preferences theme={bindTheme} surface="tide" preview={!csrf}>
+          <RouterProvider router={router} />
+        </Preferences>
       </Boundary>
     </StrictMode>
   )

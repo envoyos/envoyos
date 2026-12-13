@@ -1,3 +1,4 @@
+import { useTablePreferences } from "@envoyos/react/TablePreferences"
 import type { SuggestionKind } from "@envoyos/tide-domain/suggestions/Kinds"
 import { DataTable, dataTableColumns, Highlight } from "@envoyos/tide-ui/data-table"
 import { compactCount } from "@envoyos/tide-ui/tide/figure"
@@ -153,8 +154,10 @@ export function PostsTable({
 }) {
   const columns = useMemo(() => columnsIn(timeZone), [timeZone])
 
+  const preferences = useTablePreferences("growth.posts")
   return (
     <DataTable
+      preferences={preferences}
       data={rows}
       columns={columns}
       getRowId={getRowId}

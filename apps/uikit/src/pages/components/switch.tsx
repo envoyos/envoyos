@@ -89,7 +89,7 @@ function SettingRow({
   readonly children: ReactNode
 }) {
   return (
-    <Label className="flex w-full items-center gap-3 px-4 py-3">
+    <Label className="flex w-full items-center gap-3 px-3 py-3 wrap-anywhere">
       <Icon aria-hidden="true" className="size-5 shrink-0 text-icon" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[15px] font-medium text-fg">{label}</span>

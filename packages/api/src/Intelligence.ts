@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import * as AI from "@envoyos/protocol/AI"
+import { filterRequest, filterResult } from "@envoyos/protocol/Filters"
 import * as Knowledge from "@envoyos/protocol/Knowledge"
 import * as Library from "@envoyos/protocol/Library"
 import { Schema } from "effect"
@@ -34,6 +35,7 @@ const history = { history: Schema.optionalKey(Schema.Literal("true")) }
  * @since 0.0.1
  */
 export const intelligence = HttpApiGroup.make("intelligence").add(
+  HttpApiEndpoint.post("filters", "/system/ai/filters", { payload: filterRequest, success: filterResult, error }),
   HttpApiEndpoint.get("catalog", "/system/ai/catalog", { success: Schema.Array(AI.catalogEntry), error }),
   HttpApiEndpoint.get("providers", "/system/ai/providers", { success: Schema.Array(AI.providers), error }),
   HttpApiEndpoint.post("connect", "/system/ai/connections", {

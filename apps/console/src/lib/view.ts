@@ -36,7 +36,7 @@ export function parseRoute(current: string, page: Page) {
     ? Option.getOrElse(decodeRecord(record), () => record)
     : params.get("id") || ""
   const mode = params.get("mode")
-  const app = params.get("app")
+  const apps = [...new Set(params.get("app")?.split(","))]
   const level = params.get("level")
   const view: View = {
     page,
@@ -44,8 +44,10 @@ export function parseRoute(current: string, page: Page) {
     ...(page === "logs" && (level === "error" || level === "warning" || level === "info") ? { level } : {}),
     before: params.get("before") ?? "",
     since,
-    ...((page === "traces" || page === "logs") && Schema.is(application)(app) ? { app } : {}),
-    mode: mode === "failures" || mode === "slow" ? mode : "all"
+    ...((page === "traces" || page === "logs") && apps.length && apps.every(Schema.is(application))
+      ? { app: apps.join(",") }
+      : {}),
+    mode: mode === "failures" || mode === "slow" || mode === "slow,failures" ? mode : "all"
   }
   return { url, params, page, name, Icon, view }
 }

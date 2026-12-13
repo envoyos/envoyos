@@ -24,7 +24,7 @@ import { Atom } from "effect/reactivity"
 import { useRef, useState } from "react"
 import { catalogAtom } from "../atoms/catalog.ts"
 
-import { ProviderMark } from "../../../components/ProviderMark.tsx"
+import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { useScreen } from "../../../hooks/useScreen.ts"
 
 const roles = ["tide-draft", "tide-small"] as const
@@ -94,8 +94,8 @@ export function ModelSetup() {
           name: roles[index],
           provider,
           model,
-          apps: ["tide"],
-          aliases: [],
+          apps: index === 1 ? ["tide", "system"] : ["tide"],
+          aliases: index === 1 ? ["console-filter"] : [],
           enabled: true,
           modes: ["text", "structured", "vision"],
           privacy: ["internal"],
@@ -144,9 +144,7 @@ export function ModelSetup() {
         <DialogHeader>
           <DialogTitle>Tide models</DialogTitle>
           <DialogDescription>
-            {preview
-              ? "Preview only. No credentials are needed."
-              : "Save one API key in the vault for both roles. This replaces the current Tide bindings."}
+            Both models use one API key stored in the vault. The sorting model also powers Console AI filters.
           </DialogDescription>
         </DialogHeader>
         {result._tag === "Success" && !result.waiting ?
@@ -191,19 +189,22 @@ export function ModelSetup() {
                     </button>
                   ))}
                 </div>
-                {!preview && (
-                  <label className="grid gap-1.5">
-                    API key<Input
-                      ref={key}
-                      type="password"
-                      required
-                      maxLength={4096}
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder={provider === "anthropic" ? "Anthropic API key" : "OpenAI API key"}
-                    />
-                  </label>
-                )}
+                <label className="grid gap-1.5">
+                  API key<Input
+                    ref={key}
+                    type="password"
+                    readOnly={preview}
+                    required={!preview}
+                    maxLength={4096}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={preview
+                      ? "••••••••••••"
+                      : provider === "anthropic"
+                      ? "Anthropic API key"
+                      : "OpenAI API key"}
+                  />
+                </label>
                 {provider === "openai" && (
                   <p className="text-xs text-fg-muted">
                     Use Responses API models with tools, images and structured output. A Codex login cannot serve as an
@@ -212,7 +213,7 @@ export function ModelSetup() {
                 )}
                 <p className="text-xs text-fg-muted">
                   {preview
-                    ? "Example rates"
+                    ? "Base rates"
                     : catalog._tag === "Initial"
                     ? "Loading models.dev prices…"
                     : catalog._tag === "Failure"
@@ -224,7 +225,9 @@ export function ModelSetup() {
                 </datalist>
                 {roles.map((role, i) => (
                   <fieldset key={role} className="min-w-0 space-y-2">
-                    <legend className="font-medium">{i === 0 ? "Ask and drafts" : "Summaries and tagging"}</legend>
+                    <legend className="font-medium">
+                      {i === 0 ? "Ask and drafts" : "Summaries, tagging and Console filters"}
+                    </legend>
                     <form.Field name={`models[${i}].model`}>
                       {(field) => (
                         <Input

@@ -19,7 +19,7 @@ import { Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { useState } from "react"
 
-import { ViewMenu } from "../../../components/ViewMenu.tsx"
+import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { useScreen } from "../../../hooks/useScreen.ts"
 
 const durations = { "1 hour": 3600, "1 day": 86400, "30 days": 2592000 }

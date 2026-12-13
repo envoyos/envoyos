@@ -1,5 +1,6 @@
 import { TZDate } from "@date-fns/tz"
 import { useAtomValue } from "@effect/atom-react/Hooks"
+import { usePreference } from "@envoyos/react/Preferences"
 import type { Account } from "@envoyos/tide-domain/accounts/Account"
 import { flagLine, type HealthToday } from "@envoyos/tide-domain/health/Health"
 import { buttonVariants } from "@envoyos/tide-ui/button"
@@ -7,6 +8,7 @@ import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTit
 import { HealthBanner } from "@envoyos/tide-ui/tide/home/health-banner"
 import { Link } from "@tanstack/react-router"
 import { format } from "date-fns"
+import { Option, Schema } from "effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useCallback, useMemo, useState } from "react"
 import { scopedAccountsAtom } from "../../../atoms/accounts.ts"
@@ -16,31 +18,7 @@ import { useNow } from "../../../hooks/useNow.ts"
 import { healthTodayAtom } from "../atoms/health.ts"
 import { bannerOf } from "../model/health.ts"
 
-const HIDDEN_KEY = "tide:health:hidden"
-
-interface Hidden {
-  readonly day: string
-  readonly accounts: ReadonlyArray<string>
-}
-
-// Hidden banners last the day they were hidden on, in this browser only: a convenience, so storage may fail.
-const readHidden = (): Hidden => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "{}") as Partial<Hidden>
-    return { day: saved.day ?? "", accounts: saved.accounts ?? [] }
-  } catch {
-    return { day: "", accounts: [] }
-  }
-}
-
-const saveHidden = (hidden: Hidden) => {
-  try {
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden))
-  } catch {
-    // Not kept past this page: it shows again on the next load.
-  }
-}
-
+const hiddenSchema = Schema.fromJsonString(Schema.Struct({ day: Schema.String, accounts: Schema.Array(Schema.String) }))
 function AccountBanner({ account, today, onHide }: {
   readonly account: Account
   readonly today: HealthToday
@@ -99,14 +77,17 @@ export function HealthBanners({ picked }: { readonly picked: string | undefined 
   const health = useAtomValue(healthTodayAtom)
   const settings = useAtomValue(settingsAtom)
   const now = useNow(60_000)
-  const [saved, setSaved] = useState(readHidden)
+  const [encoded, setSaved] = usePreference("health.hidden", "", "json")
+  const saved = useMemo(
+    () => Option.getOrElse(Schema.decodeOption(hiddenSchema)(encoded), () => ({ day: "", accounts: [] })),
+    [encoded]
+  )
   const day = format(new TZDate(now, AsyncResult.isSuccess(settings) ? settings.value.timeZone : "UTC"), "yyyy-MM-dd")
   const hidden = useMemo(() => saved.day === day ? saved.accounts : [], [day, saved])
   const hide = useCallback((account: Account) => {
     const next = { day, accounts: [...hidden, account.id] }
-    saveHidden(next)
-    setSaved(next)
-  }, [day, hidden])
+    setSaved(JSON.stringify(next))
+  }, [day, hidden, setSaved])
   if (!AsyncResult.isSuccess(accounts) || !AsyncResult.isSuccess(health)) return null
   const shown = accounts.value.flatMap((account) => {
     if (picked && account.id !== picked) return []

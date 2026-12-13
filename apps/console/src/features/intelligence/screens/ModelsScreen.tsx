@@ -3,8 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppLabel } from "@envoyos/ui/app-label"
+import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Collection } from "../../../components/Collection.tsx"
-import { ProviderMark } from "../../../components/ProviderMark.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display, keyOf } from "../../../lib/records.ts"
 import { ModelSetup } from "../components/ModelSetup.tsx"
@@ -28,7 +29,7 @@ export function ModelsScreen() {
         {(rows) => (
           <div className="grid gap-3 px-5 pb-16 @min-[700px]:grid-cols-2">
             {rows.map((row) => (
-              <article key={keyOf(row)} className="min-w-0 rounded-xl border border-hairline bg-panel/40 p-4">
+              <article key={keyOf(row)} data-surface="card" className="min-w-0 rounded-xl bg-panel p-4">
                 <div className="flex items-center gap-3">
                   <ProviderMark provider={String(row.provider)} />
                   <div className="min-w-0 flex-1">
@@ -50,8 +51,7 @@ export function ModelsScreen() {
                 <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
                   {Array.isArray(row.apps) && row.apps.map((app) => (
                     <span key={app} className="flex items-center gap-1">
-                      <ProviderMark provider={String(app)} />
-                      {String(app)}
+                      <AppLabel app={String(app)} />
                     </span>
                   ))}
                   {Array.isArray(row.modes) &&

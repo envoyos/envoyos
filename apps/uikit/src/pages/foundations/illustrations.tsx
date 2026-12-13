@@ -1,3 +1,4 @@
+import { SearchField } from "@envoyos/ui/input"
 import { useRef, useState } from "react"
 
 import { Empty } from "@envoyos/ui/empty"
@@ -169,13 +170,11 @@ export default function IllustrationPage() {
             : <Empty illustration={selected} title={selected} description={examples[selected]} className="py-2" />}
         </div>
       </Preview>
-      <input
-        type="search"
+      <SearchField
         value={query}
         aria-label="Search illustrations"
         placeholder="Search illustrations and uses"
-        onChange={(event) => setQuery(event.currentTarget.value)}
-        className="h-9 w-full rounded-md bg-field px-3 text-[13px] focus-ring"
+        onValueChange={setQuery}
       />
       {!groups.length && <p role="status" className="text-sm text-fg-muted">No matching illustrations</p>}
       {groups.map(({ group, names }) => (

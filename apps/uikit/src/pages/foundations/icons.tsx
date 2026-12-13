@@ -1,4 +1,5 @@
 import * as glyphs from "@envoyos/ui/icons"
+import { SearchField } from "@envoyos/ui/input"
 import { useRef, useState } from "react"
 
 import { CodeBlock, Section } from "../../docs/kit.tsx"
@@ -39,13 +40,11 @@ export default function IconsPage() {
       </div>
       <CodeBlock code={"import { " + name + " } from \"@envoyos/ui/icons\"\n\n<" + name + " size={16} />"} />
       <Section title="Library">
-        <input
-          type="search"
+        <SearchField
           aria-label="Search icons"
-          className="w-full rounded-md bg-field px-3 py-2 text-sm focus-ring"
           placeholder={"Search " + icons.length + " icons"}
           value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
+          onValueChange={setQuery}
         />
         <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-1">
           {matches.map(([key, Glyph]) => (

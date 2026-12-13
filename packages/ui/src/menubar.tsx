@@ -29,7 +29,7 @@ export function Menubar({ className, ...props }: MenubarProps) {
     <MenubarPrimitive
       {...props}
       className={cn(
-        "flex h-11 w-fit items-center gap-0.5 rounded-xl bg-bg p-1 shadow-card data-[orientation=vertical]:h-auto data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch",
+        "popup-surface flex min-h-9 w-fit max-w-full flex-wrap items-center gap-0.5 rounded-xl bg-popover p-1 shadow-menu data-[orientation=vertical]:h-auto data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch",
         className
       )}
     />
@@ -45,7 +45,7 @@ export function MenubarTrigger({ className, ...props }: MenubarTriggerProps) {
     <MenuTrigger
       {...props}
       className={cn(
-        "flex h-9 items-center rounded-md px-3 text-[15px] font-medium text-fg-muted outline-none transition-[background-color,color] duration-100 select-none hover:bg-hover hover:text-fg focus-visible:bg-hover focus-visible:text-fg focus-visible:shadow-focus data-open:bg-pressed data-open:text-fg data-disabled:opacity-40",
+        "flex h-7 pointer-coarse:h-11 items-center rounded-md px-2 text-[13px] font-medium text-fg-muted outline-none transition-[background-color,color] duration-100 select-none hover:bg-hover hover:text-fg focus-visible:bg-hover focus-visible:text-fg focus-visible:shadow-focus data-open:bg-pressed data-open:text-fg data-disabled:opacity-40",
         className
       )}
     />

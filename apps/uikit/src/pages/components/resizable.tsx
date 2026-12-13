@@ -53,7 +53,7 @@ function Workspace() {
     <Resizable>
       <ResizablePanel defaultSize={35} minSize={20}>
         <nav aria-label="Projects" className="flex h-full flex-col gap-0.5 p-2">
-          <span className="px-2.5 pt-1 pb-2 text-[13px] font-medium text-fg-subtle">Projects</span>
+          <span className="truncate px-2.5 pt-1 pb-2 text-[13px] font-medium text-fg-subtle">Projects</span>
           {LISTED.map((item) => (
             <ProjectButton key={item.id} project={item} selected={item.id === selectedId} onSelect={setSelectedId} />
           ))}
@@ -61,7 +61,7 @@ function Workspace() {
       </ResizablePanel>
       <ResizableHandle aria-label="Resize sidebar" />
       <ResizablePanel minSize={30}>
-        <div className="flex h-full flex-col gap-3 bg-bg-2/50 p-5">
+        <div className="flex h-full min-w-0 flex-col gap-3 overflow-auto bg-bg-2/50 p-4 wrap-anywhere">
           <div className="flex items-center justify-between gap-3">
             <span className="truncate text-[17px] font-semibold">{project.name}</span>
             <Badge tone={STATUS_TONE[project.status]} dot>
@@ -69,7 +69,7 @@ function Workspace() {
             </Badge>
           </div>
           <span className="text-fg-muted">{project.description}</span>
-          <div className="mt-auto flex items-center justify-between gap-3">
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
             <AvatarGroup max={3} size="sm">
               {members.map((member) => (
                 <Avatar key={member.username} name={member.name} src={avatar(member.username)} size="sm" />

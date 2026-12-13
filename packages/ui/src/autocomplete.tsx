@@ -78,7 +78,7 @@ export function AutocompleteInput({
     <div
       ref={anchor?.setField}
       className={cn(
-        "flex h-[30px] pointer-coarse:h-11 w-full min-w-0 items-center gap-2 rounded-md bg-panel shadow-hairline px-3 text-fg transition-[background-color,box-shadow] duration-150",
+        "flex h-8 pointer-coarse:h-11 w-full min-w-0 items-center gap-2 rounded-md bg-panel shadow-hairline px-3 text-fg transition-[background-color,box-shadow] duration-150",
         fieldHover,
         fieldFocusWithin
       )}

@@ -1,89 +1,160 @@
 /**
- * Per-browser sidebar preferences.
+ * Account sidebar preferences.
  * @stability unstable
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
-import { X } from "@envoyos/ui/icons"
-import { type RefObject, useState } from "react"
+import { Dialog, DialogContent, DialogTitle } from "@envoyos/ui/dialog"
+import { IconButton } from "@envoyos/ui/icon-button"
+import { ChevronDownIcon, EyeIcon, EyeOffIcon, StarIcon, X } from "@envoyos/ui/icons"
+import { SearchField } from "@envoyos/ui/input"
+import { useState } from "react"
 
-import { groups } from "../model/pages.ts"
-
-import { defaults } from "../model/sidebar.ts"
+import { ReorderList } from "@envoyos/ui/reorder-list"
+import type { useSidebar } from "../hooks/useSidebar.ts"
 
 /**
- * Keep visibility separate from access and pinned shortcuts.
  * @stability unstable
- * @category components
  * @since 0.0.1
  */
-export function SidebarPreferences(
-  { dialog, visible, save }: {
-    dialog: RefObject<HTMLDialogElement | null>
-    visible: ReadonlyArray<string>
-    save: (value: string) => void
-  }
-) {
+export function SidebarPreferences({ open, setOpen, sidebar }: {
+  open: boolean
+  setOpen: (open: boolean) => void
+  sidebar: ReturnType<typeof useSidebar>
+}) {
+  const { layout, movePages, setOrder, favorites, pin, visible, save, reset } = sidebar
+  const [opened, setOpened] = useState<Array<string>>([])
   const [term, setTerm] = useState("")
   const query = term.trim().toLowerCase()
+  const sections = layout.filter(({ name, entries }) =>
+    name.toLowerCase().includes(query) || entries.some(([, label]) => label.toLowerCase().includes(query))
+  )
 
   return (
-    <dialog
-      ref={dialog}
-      aria-label="Customize sidebar"
-      onClose={() => setTerm("")}
-      className="m-auto w-[min(440px,94vw)] h-[min(640px,85dvh)] open:flex open:flex-col overflow-hidden rounded-xl border border-hairline bg-popover text-fg shadow-overlay backdrop:bg-black/25"
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (!next) setTerm("")
+      }}
     >
-      <header className="flex items-center justify-between px-5 pt-4 pb-2">
-        <h2 className="text-sm font-semibold">Customize sidebar</h2>
-        <Button variant="ghost" size="icon-xs" aria-label="Close customization" onClick={() => dialog.current?.close()}>
-          <X size={15} />
-        </Button>
-      </header>
-      <input
-        autoFocus
-        className="mx-4 mb-2 rounded-md border border-hairline bg-field px-3 py-2 text-[13px]"
-        placeholder="Find a page"
-        aria-label="Find a page"
-        value={term}
-        onChange={(event) => setTerm(event.target.value)}
-      />
-      <div className="min-h-0 flex-1 overflow-auto px-3 pb-3">
-        {groups.map(([group, items]) => {
-          const matches = items.filter(([key, label]) => key !== "settings" && label.toLowerCase().includes(query))
-          if (!matches.length) return null
-
-          return (
-            <fieldset key={group} className="mt-3">
-              <legend className="px-2 mb-1 text-xs text-fg-muted">{group}</legend>
-              {matches.map(([key, label, Icon]) => {
-                const shown = visible.includes(key)
-
-                return (
-                  <label
-                    key={key}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 hover:bg-hover"
-                  >
-                    <Icon size={16} className="text-icon" />
-                    {label}
-                    <input
-                      type="checkbox"
-                      className="ml-auto size-4 accent-accent-solid"
-                      checked={shown}
-                      onChange={() => save((shown ? visible.filter((id) => id !== key) : [...visible, key]).join(","))}
-                    />
-                  </label>
+      <DialogContent showClose={false} morph={false} className="w-[min(480px,calc(100%-2rem))]">
+        <div className="flex flex-col min-h-0 h-[min(680px,85dvh)]">
+          <header className="flex items-center justify-between px-5 pt-4 pb-2">
+            <DialogTitle className="text-[15px] font-semibold">Customize sidebar</DialogTitle>
+            <IconButton
+              aria-label="Close customization"
+              onClick={() => {
+                setTerm("")
+                setOpen(false)
+              }}
+            >
+              <X size={15} />
+            </IconButton>
+          </header>
+          <div className="mx-4 mb-2">
+            <SearchField
+              autoFocus
+              placeholder="Find a page or section"
+              aria-label="Find a page or section"
+              value={term}
+              onValueChange={setTerm}
+            />
+          </div>
+          <p className="px-5 py-1 text-xs text-fg-muted">
+            {query ? "Clear search to reorder." : "Drag a handle or focus it and use ↑ or ↓ to reorder."}
+          </p>
+          <div className="min-h-0 flex-1 overflow-auto px-3 pb-3">
+            <ReorderList
+              label="Sections"
+              values={sections.map(({ name }) => name)}
+              name={(name) => name}
+              change={(next) => setOrder(next.join(","))}
+            >
+              {(name, handle) => {
+                const { entries } = sections.find((section) => section.name === name)!
+                const matches = entries.filter(([, label]) =>
+                  name.toLowerCase().includes(query) || label.toLowerCase().includes(query)
                 )
-              })}
-            </fieldset>
-          )
-        })}
-        <p className="hidden only:block p-5 text-center text-fg-muted">No matching pages</p>
-      </div>
-      <footer className="flex justify-between border-t border-hairline px-4 py-3">
-        <Button variant="ghost" size="sm" onClick={() => save(defaults.join(","))}>Restore defaults</Button>
-        <Button size="sm" onClick={() => dialog.current?.close()}>Done</Button>
-      </footer>
-    </dialog>
+                const open = !!query || opened.includes(name)
+
+                const entry = (id: string) => entries.find(([key]) => key === id)!
+                return (
+                  <div className="py-0.5">
+                    <div className="flex items-center gap-1 rounded-md px-1 hover:bg-hover">
+                      {!query && handle}
+                      <button
+                        type="button"
+                        className="flex h-10 min-w-0 flex-1 items-center gap-2 text-[13px] font-medium"
+                        aria-expanded={open}
+                        disabled={!!query}
+                        onClick={() => setOpened(open ? opened.filter((id) => id !== name) : [...opened, name])}
+                      >
+                        <ChevronDownIcon size={13} className={open ? "text-icon" : "-rotate-90 text-icon"} />
+                        {name}
+                        <span className="ml-auto mr-2 text-xs text-fg-muted tabular-nums">{matches.length}</span>
+                      </button>
+                    </div>
+                    {open && (
+                      <div className="ml-4 border-l border-hairline pl-2">
+                        <ReorderList
+                          label={name + " pages"}
+                          values={matches.map(([id]) => id)}
+                          change={(next) => movePages(name, next)}
+                          name={(id) => entry(id)[1]}
+                        >
+                          {(id, grip) => {
+                            const [key, label, Icon] = entry(id)
+                            const pinned = favorites.includes(key)
+                            const shown = visible.includes(key)
+                            return (
+                              <div className="flex h-9 items-center gap-1 rounded-md px-1 hover:bg-hover">
+                                {!query && grip}
+                                <Icon size={15} className="text-icon" />
+                                <span className="ml-1 flex-1 truncate text-[13px]">{label}</span>
+                                <IconButton
+                                  aria-label={(pinned ? "Unpin " : "Pin ") + label}
+                                  aria-pressed={pinned}
+                                  onClick={() => pin(key)}
+                                >
+                                  <StarIcon size={14} fill={pinned ? "currentColor" : "none"} />
+                                </IconButton>
+                                {!pinned && (
+                                  <IconButton
+                                    aria-label={(shown ? "Hide " : "Show ") + label}
+                                    aria-pressed={shown}
+                                    onClick={() =>
+                                      save(shown ? visible.filter((value) => value !== key) : [...visible, key])}
+                                  >
+                                    {shown ? <EyeIcon size={15} /> : <EyeOffIcon size={15} />}
+                                  </IconButton>
+                                )}
+                              </div>
+                            )
+                          }}
+                        </ReorderList>
+                      </div>
+                    )}
+                  </div>
+                )
+              }}
+            </ReorderList>
+            {!sections.length && <p className="p-5 text-center text-fg-muted">No matching pages</p>}
+          </div>
+          <footer className="flex justify-between border-t border-hairline px-4 py-3">
+            <Button variant="ghost" size="sm" onClick={reset}>Restore defaults</Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setTerm("")
+                setOpen(false)
+              }}
+            >
+              Done
+            </Button>
+          </footer>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -141,7 +141,7 @@ const columns = helper.columns([
 
 <DataTable data={invoices} columns={columns} getRowId={(row) => row.id} label="Invoices"
   selectable bulkActions={(rows) => <DataTableAction onClick={markPaid}>Mark paid</DataTableAction>}
-  toolbar={<DropdownMenu>…status filter…</DropdownMenu>} />`}
+  toolbar={<FilterMenu label="Status" all="All statuses" options={statuses} value={selected} change={setSelected} />} />`}
         >
           <InvoicesTable initial={INVOICES} label="Invoices" searchPlaceholder="Search invoices and customers" />
         </Preview>

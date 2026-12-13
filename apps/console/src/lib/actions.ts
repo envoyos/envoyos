@@ -87,8 +87,6 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
       return row.revoked ? [] : [row.draining ? "enable" : "drain"]
     case "approvals":
       return status === "pending" ? ["approve", "reject"] : []
-    case "inbox":
-      return status === "unread" ? ["read"] : []
     case "accounts":
       if (String(row.provider).toLowerCase() === "google") {
         return row.state === "disconnected" ? ["reconnect"] : ["test", "reconnect", "disconnect"]

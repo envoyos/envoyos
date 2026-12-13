@@ -25,10 +25,10 @@ export type PaginationProps = Omit<RootProps, "className" | "children"> & {
 }
 
 const cell =
-  "relative isolate grid h-7 min-w-7 place-items-center rounded-sm px-1 text-[13px] font-medium tabular text-fg-muted no-underline outline-none transition-[background-color,color] duration-150 not-data-current:hover:bg-hover not-data-current:hover:text-fg not-data-current:active:bg-pressed focus-ring data-current:text-on-ink max-sm:h-9 max-sm:min-w-9 max-sm:px-1"
+  "relative isolate grid h-7 min-w-7 place-items-center rounded-sm px-1 text-[13px] font-medium tabular text-fg-muted no-underline outline-none transition-[background-color,color] duration-150 not-data-current:hover:bg-hover not-data-current:hover:text-fg not-data-current:active:bg-pressed focus-ring data-current:text-on-ink max-sm:h-9 max-sm:min-w-9 max-sm:px-1 @max-[340px]/pager:min-w-7"
 
 const step =
-  "inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-sm px-2.5 text-[13px] font-medium text-fg no-underline outline-none transition-[background-color,opacity] duration-150 hover:duration-0 hover:bg-hover active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-30 max-sm:h-9 max-sm:min-w-9 max-sm:px-2"
+  "inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-sm px-2.5 text-[13px] font-medium text-fg no-underline outline-none transition-[background-color,opacity] duration-150 hover:duration-0 hover:bg-hover active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-30 max-sm:h-9 max-sm:min-w-9 max-sm:px-2 @max-[340px]/pager:min-w-7 @max-[340px]/pager:px-1"
 
 function renderLinkContent(state: { readonly page: number; readonly current: boolean }) {
   return (
@@ -65,7 +65,7 @@ export function Pagination({ className, labels = false, onPageChange, ...props }
         <PaginationItem>
           <PaginationPrevious className={step} aria-label="Previous page">
             <ChevronLeftIcon aria-hidden="true" className="size-[18px]" />
-            {labels ? <span className="pr-1 max-sm:sr-only">Previous</span> : null}
+            {labels ? <span className="pr-1 max-sm:sr-only @max-[400px]/pager:sr-only">Previous</span> : null}
           </PaginationPrevious>
         </PaginationItem>
         {items.map((item) => (
@@ -77,12 +77,12 @@ export function Pagination({ className, labels = false, onPageChange, ...props }
                 </PaginationLink>
               ) :
               // As wide as a page cell: the list swaps cells for ellipses as you page, and must not change width.
-              <PaginationEllipsis className="grid h-7 w-7 place-items-center text-fg-subtle max-sm:h-9 max-sm:w-9" />}
+              <PaginationEllipsis className="grid h-7 w-7 place-items-center text-fg-subtle max-sm:h-9 max-sm:w-9 @max-[340px]/pager:w-7" />}
           </PaginationItem>
         ))}
         <PaginationItem>
           <PaginationNext className={step} aria-label="Next page">
-            {labels ? <span className="pl-1 max-sm:sr-only">Next</span> : null}
+            {labels ? <span className="pl-1 max-sm:sr-only @max-[400px]/pager:sr-only">Next</span> : null}
             <ChevronRightIcon aria-hidden="true" className="size-[18px]" />
           </PaginationNext>
         </PaginationItem>
@@ -95,11 +95,11 @@ export function Pagination({ className, labels = false, onPageChange, ...props }
       aria-label="Pagination"
       {...props}
       onPageChange={change}
-      className={cn("flex", className)}
+      className={cn("@container/pager flex w-full min-w-0 justify-center", className)}
     >
       <MotionConfig reducedMotion="user">
         <LayoutGroup id={id}>
-          <PaginationList className="m-0 flex list-none items-center gap-1 p-0 max-sm:gap-0.5">
+          <PaginationList className="m-0 flex min-w-0 list-none items-center gap-1 overflow-x-auto p-1 [scrollbar-width:none] max-sm:gap-0.5 @max-[340px]/pager:gap-0">
             {renderList}
           </PaginationList>
         </LayoutGroup>

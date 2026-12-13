@@ -10,6 +10,9 @@ import { useScreen } from "../../../hooks/useScreen.ts"
  */
 export function IntegrationsScreen() {
   const screen = useScreen()
-  if (!screen.rows.length) return <Collection {...screen} />
-  return <Operations rows={screen.rows} name={screen.name} link={(id) => screen.href("integrations", id)} />
+  return (
+    <Collection {...screen}>
+      {(rows) => <Operations rows={rows} name={screen.name} link={(id) => screen.href("integrations", id)} />}
+    </Collection>
+  )
 }

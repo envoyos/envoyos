@@ -54,7 +54,7 @@ export function DatePicker({ className, onValueChange, children, ...props }: Dat
       ref={setField}
       onValueChange={change}
       className={cn(
-        "group/picker flex h-[30px] pointer-coarse:h-11 w-full max-w-80 min-w-0 items-center gap-1 rounded-md bg-panel shadow-hairline ps-2.5 pe-1 text-fg transition-[background-color,box-shadow] duration-150",
+        "group/picker flex h-8 pointer-coarse:h-11 w-full max-w-80 min-w-0 items-center gap-1 rounded-md bg-panel shadow-hairline ps-2.5 pe-1 text-fg transition-[background-color,box-shadow] duration-150",
         fieldHover,
         fieldFocusWithin,
         "data-invalid:bg-danger-tint/70 data-invalid:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-danger)_32%,transparent)]",

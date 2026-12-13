@@ -28,7 +28,7 @@ export function Launcher(
 
   return (
     <dialog
-      className="mx-auto mt-[13dvh] mb-auto w-[min(45rem,92vw)] rounded-xl border border-hairline bg-popover text-left text-fg shadow-overlay h-[min(30rem,74dvh)] overflow-hidden open:flex open:flex-col backdrop:bg-black/20"
+      className="popup-surface mx-auto mt-[13dvh] mb-auto w-[min(45rem,92vw)] rounded-xl bg-popover text-left text-fg shadow-overlay h-[min(30rem,74dvh)] overflow-hidden open:flex open:flex-col backdrop:bg-black/20"
       ref={dialog}
       aria-label="Open"
       onClose={() => {
@@ -73,7 +73,7 @@ export function Launcher(
 
           return (
             <a
-              className="flex items-center gap-3 rounded-md px-3 py-3 hover:bg-hover focus-visible:bg-hover focus-ring"
+              className="flex items-center gap-2.5 rounded-md px-3 min-h-9 pointer-coarse:min-h-11 hover:bg-hover active:bg-pressed focus-visible:bg-hover focus-ring"
               key={entry.href}
               href={entry.href}
             >

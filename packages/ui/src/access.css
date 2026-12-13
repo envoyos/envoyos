@@ -2,7 +2,14 @@
   .access-shell {
     @apply grid min-h-dvh [grid-template-rows:auto_1fr] grid-cols-[minmax(0,_1fr)] bg-bg text-fg;
 
+    &[data-embedded] {
+      @apply min-h-0 w-full;
+    }
+    &[data-embedded] .access-panel {
+      @apply pb-8;
+    }
     & > header {
+      @apply flex-wrap gap-3;
       @apply flex items-center justify-between [padding:1.25rem_clamp(1rem,_3vw,_3rem)];
     }
     & > header > span {

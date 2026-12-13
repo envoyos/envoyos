@@ -1,0 +1,26 @@
+import { Schema } from "effect"
+
+const field = Schema.String.check(Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/))
+const value = Schema.NonEmptyString.check(Schema.isMaxLength(256))
+
+/** Only the question and the available field names leave the browser.
+ * @stability unstable
+ */
+export const filterRequest = Schema.Struct({
+  key: Schema.String.check(Schema.isUUID()),
+  question: Schema.NonEmptyString.check(Schema.isMaxLength(500)),
+  fields: Schema.Array(field).check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  dates: Schema.Array(field).check(Schema.isMaxLength(32))
+})
+
+/** @stability unstable */
+export const filterResult = Schema.Struct({
+  any: Schema.Boolean,
+  rules: Schema.Array(
+    Schema.Struct({
+      field,
+      exclude: Schema.Boolean,
+      values: Schema.Array(value).check(Schema.isMinLength(1), Schema.isMaxLength(20))
+    })
+  ).check(Schema.isMaxLength(12))
+})

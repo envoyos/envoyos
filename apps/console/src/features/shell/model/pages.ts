@@ -52,8 +52,7 @@ export const groups = [
     ["bindings", "App access", Icons.LinkIcon],
     ["integrations", "Operations", Icons.PuzzleIcon],
     ["executions", "Requests", Icons.SendIcon],
-    ["webhooks", "Webhooks", Icons.GlobeIcon],
-    ["notifications", "Notifications", Icons.BellIcon]
+    ["webhooks", "Webhooks", Icons.GlobeIcon]
   ]],
   ["Observability", [
     ["logs", "Logs", Icons.TerminalIcon],
@@ -69,8 +68,11 @@ export const groups = [
     ["sessions", "Sessions", Icons.Fingerprint],
     ["devices", "Devices", Icons.Laptop],
     ["credentials", "Credentials", Icons.KeyRound],
-    ["audit", "Audit log", Icons.ShieldCheck],
-    ["settings", "Settings", Icons.SettingsIcon]
+    ["audit", "Audit log", Icons.ShieldCheck]
+  ]],
+  ["Settings", [
+    ["notifications", "Notifications", Icons.BellIcon],
+    ["settings", "Delivery rules", Icons.SettingsIcon]
   ]]
 ] as const
 
@@ -89,24 +91,3 @@ export type Page = typeof groups[number][1][number][0]
  * @since 0.0.1
  */
 export const pages = groups.flatMap(([, items]): ReadonlyArray<typeof groups[number][1][number]> => items)
-
-/**
- * Settings retain independent groups when the operator returns from a deep link.
- * @stability unstable
- * @category navigation
- * @since 0.0.1
- */
-export const settingsGroups = [
-  ["Preferences", ["settings", "notifications"]],
-  ["Connections", ["accounts", "bindings", "webhooks"]],
-  ["Access", ["guests", "shares", "sessions", "devices", "credentials", "audit"]],
-  ["Intelligence", ["mcp", "budgets"]]
-] as const satisfies ReadonlyArray<readonly [string, ReadonlyArray<Page>]>
-
-/**
- * Identify routes that use the settings rail.
- * @stability unstable
- * @category navigation
- * @since 0.0.1
- */
-export const inSettings = (page: Page) => settingsGroups.some(([, items]) => items.some((item) => item === page))

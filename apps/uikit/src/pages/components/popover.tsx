@@ -1,4 +1,5 @@
-import { type ChangeEvent, useCallback, useState } from "react"
+import { InputAddon, InputGroup, InputGroupInput } from "@envoyos/ui/input"
+import { useCallback, useState } from "react"
 
 import { Avatar } from "@envoyos/ui/avatar"
 import { Button } from "@envoyos/ui/button"
@@ -80,7 +81,6 @@ function SeatsForm() {
   const [draft, setDraft] = useState("10")
   const count = Number(draft)
   const valid = Number.isInteger(count) && count >= 1 && count <= MAX_SEATS
-  const change = useCallback((event: ChangeEvent<HTMLInputElement>) => setDraft(event.target.value), [])
   // Opening starts from the saved value, so a cancelled edit never leaks into the next one.
   const reset = useCallback((open: boolean) => {
     if (open) {
@@ -100,17 +100,16 @@ function SeatsForm() {
       <PopoverContent className="w-[280px]">
         <PopoverTitle>Seats</PopoverTitle>
         <PopoverDescription>$12 per seat each month.</PopoverDescription>
-        <label className="mt-3 flex h-11 items-center gap-2 rounded-md bg-field px-3 transition-shadow focus-within:shadow-focus">
-          <input
+        <InputGroup className="mt-3">
+          <InputGroupInput
             value={draft}
-            onChange={change}
+            onValueChange={setDraft}
             inputMode="numeric"
             aria-label="Seats"
             aria-invalid={!valid}
-            className="min-w-0 flex-1 bg-transparent font-medium tabular outline-none"
           />
-          <span className="text-fg-subtle">seats</span>
-        </label>
+          <InputAddon>seats</InputAddon>
+        </InputGroup>
         <p className="mt-1.5 text-[13px] text-fg-muted tabular" aria-live="polite">
           {valid ? `$${count * 12} a month` : `Enter 1 to ${MAX_SEATS} seats`}
         </p>
@@ -207,7 +206,7 @@ export default function PopoverPage() {
 
       <Section title="Inline editing">
         <Preview
-          code={`<Popover onOpenChange={reset}>\n  <PopoverContent>\n    <input value={draft} onChange={change} />\n    <PopoverClose variant="ghost">Cancel</PopoverClose>\n    <PopoverClose variant="primary" onClick={save}>Save</PopoverClose>\n  </PopoverContent>\n</Popover>`}
+          code={`<Popover onOpenChange={reset}>\n  <PopoverContent>\n    <InputGroup><InputGroupInput value={draft} onValueChange={setDraft} /><InputAddon>seats</InputAddon></InputGroup>\n    <PopoverClose variant="ghost">Cancel</PopoverClose>\n    <PopoverClose variant="primary" onClick={save}>Save</PopoverClose>\n  </PopoverContent>\n</Popover>`}
         >
           <SeatsForm />
         </Preview>

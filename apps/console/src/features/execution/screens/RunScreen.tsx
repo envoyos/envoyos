@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Progress } from "@envoyos/ui/progress"
 import { Inspector } from "../../../components/Inspector.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 
@@ -29,7 +30,7 @@ export function RunScreen() {
         {typeof row.progress === "number" && (
           <label className="block mt-4 text-xs text-fg-muted">
             Progress {row.progress}%
-            <progress className="mt-2 block h-1.5 w-full accent-accent-solid" max={100} value={row.progress} />
+            <Progress className="mt-2 w-full" aria-label="Progress" max={100} value={row.progress} />
           </label>
         )}
       </section>

@@ -13,7 +13,7 @@ import { vault } from "@envoyos/identity/Schema"
 import { and, eq, or } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
-import { type Definition, definitions, type Scope, scopes } from "./Definitions.ts"
+import { type Definition, definitions, preferenceDefinition, type Scope, scopes } from "./Definitions.ts"
 import { overrides, revisions } from "./Schema.ts"
 
 /**
@@ -45,7 +45,7 @@ const subject = Effect.fnUntraced(function*(call: Call, app: string, device: str
     return yield* denied
   }
 
-  const definition = definitions.get(key)
+  const definition = definitions.get(key) ?? preferenceDefinition(app, key)
   if (!definition || (definition.application !== "system" && definition.application !== app)) return yield* invalid
   if (app === "system" && !definition.scopes.includes("owner")) return yield* invalid
 

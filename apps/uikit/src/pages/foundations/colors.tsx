@@ -125,6 +125,34 @@ export default function ColorsPage() {
       >
         <Grid tokens={LINES} />
       </Section>
+      <Section title="Control surfaces" lead="Compare resting, hovered and pressed controls in the current theme.">
+        <div className="grid gap-3 md:grid-cols-3">
+          {[
+            ["Page", "bg-bg"],
+            ["Card", "panel-surface bg-panel"],
+            ["Menu", "popup-surface bg-popover"]
+          ].map(([label, surface]) => (
+            <div key={label} className={"rounded-xl p-4 " + surface}>
+              <h3 className="mb-3 text-[13px] font-medium">{label}</h3>
+              <div className="grid grid-cols-3 gap-2 text-xs text-fg-muted">
+                {[
+                  ["Rest", "var(--control-rest,var(--color-action))"],
+                  ["Hover", "var(--control-over,var(--color-control-hover))"],
+                  ["Pressed", "var(--control-down,var(--color-selected))"]
+                ].map(([name, background]) => (
+                  <div key={name}>
+                    <div
+                      className="mb-2 h-10 rounded-lg"
+                      style={{ background, boxShadow: "0 0 0 .5px var(--control-edge,var(--color-border))" }}
+                    />
+                    {name}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
       <Section title="Soft fills" lead="Quiet cards, pills and outlines.">
         <Grid tokens={SOFT} />
       </Section>

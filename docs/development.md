@@ -101,11 +101,11 @@ Run `pnpm --filter @envoyos/uikit dev` and open [the catalog](http://localhost:4
 
 The library started from Tide's UI kit at `62f8e3e`. Import components by entry point, such as `@envoyos/ui/button`. For Tailwind apps, follow the plugin and source setup in `apps/uikit/vite.config.ts` and `apps/uikit/src/styles.css`. Set light tokens in `packages/ui/src/styles/index.css` and dark overrides in `dark.css`. Keep the swatches in `pages/foundations/colors.tsx` in sync.
 
-Add catalog pages under `apps/uikit/src/pages/<section>/`. Each exports page metadata and a default component. Keep application-specific screens in their own apps. The catalog contains shared components. Each app owns its preview scenarios. Home, Auth, Share and generated system apps use the same tokens and components through `@envoyos/ui/system.css`. This entry scans only the system controls. Keep page metadata in a literal object so the index can load without importing demos.
+Add catalog pages under `apps/uikit/src/pages/<section>/`. Each exports page metadata and a default component. Keep application-specific screens in their own apps. The catalog contains shared components. Each app owns its preview scenarios. Home, Auth, Share and generated system apps use the same tokens and components through `@envoyos/ui/system.css`. This entry scans all shared controls. Use `@envoyos/ui/filter-menu` and `@envoyos/ui/display-menu` for collection controls. Use `@envoyos/ui/app-label`, `@envoyos/ui/provider-mark`, `@envoyos/ui/view-icon` and `@envoyos/ui/status` for icons and state. Add a working example for each new component or variant. Check [control states](http://localhost:4000/components/surfaces) on pages, cards and overlays. Keep page metadata in a literal object so the index can load without importing demos.
 
 ### Screen previews
 
-Choose **Preview** on a [component page](http://localhost:4000/components/button) to isolate that example. Download the [envoyos logo](http://localhost:4000/brand/logo) or browse the [SVG library](http://localhost:4000/foundations/icons).
+Choose **Preview** on a [component page](http://localhost:4000/components/button) to isolate that example. Choose **Card** to change the background, then **Dialog** or **Popover** to inspect the examples in an overlay. For a direct link, use `?preview=card`, `?preview=dialog`, `?preview=nested` (a card inside a dialog) or `?preview=popover`. Download the [envoyos logo](http://localhost:4000/brand/logo) or browse the [SVG library](http://localhost:4000/foundations/icons).
 
 Run each standalone app in a separate terminal.
 

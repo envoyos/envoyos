@@ -4,15 +4,27 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
-import { ChevronRight, Search } from "@envoyos/ui/icons"
+import { ChevronRight } from "@envoyos/ui/icons"
 import { Illustration, type IllustrationName } from "@envoyos/ui/illustration"
+import { SearchField } from "@envoyos/ui/input"
 import { useDebouncedValue } from "@tanstack/react-pacer"
 import { type ReactNode, useState } from "react"
 
+import { usePreference } from "@envoyos/react/Access"
+import { AppLabel } from "@envoyos/ui/app-label"
+import { Option, Schema } from "effect"
 import { type Page, pages } from "../features/shell/model/pages.ts"
-import { display, type Entry, keyOf, state, title, type View } from "../lib/records.ts"
+import { useScreen } from "../hooks/useScreen.ts"
+import { columns, type Conditions, empty, matchesRules, orderRows, ruleSet } from "../lib/collection.ts"
+import { display, type Entry, keyOf, title, type View } from "../lib/records.ts"
+import { AiFilter } from "./AiFilter.tsx"
+import { FilterBar, FilterButton } from "./CollectionFilters.tsx"
+import { defaults, DisplayOptions, displaySettings } from "./DisplayOptions.tsx"
+import { RecordLayouts } from "./RecordLayouts.tsx"
 import { Status } from "./Status.tsx"
-import { Filters, ViewMenu } from "./ViewMenu.tsx"
+
+const decodeFilters = Schema.decodeOption(Schema.fromJsonString(ruleSet))
+const decodeSettings = Schema.decodeOption(Schema.fromJsonString(displaySettings))
 
 const artwork: Record<Page, IllustrationName> = {
   overview: "Monitoring",
@@ -96,40 +108,52 @@ export function Collection(
   const overview = page === "overview"
   const [term, setTerm] = useState("")
   const [filter] = useDebouncedValue(term, { wait: 100 })
-  const [status, setStatus] = useState("")
   const [limit, setLimit] = useState(50)
-  const [app, setApp] = useState("")
-  const [provider, setProvider] = useState("")
-  const [order, setOrder] = useState("Default")
+  const prefix = (useScreen().operator.preview ? "console.demo." : "console.") + page
+  const [saved, setSaved] = usePreference(prefix + ".filters", "", "json")
+  const [displayState, setDisplayState] = usePreference(prefix + ".display", "", "json")
+  const [conditions, change] = useState<Conditions>(empty)
   const matches = rows.filter((row) => !overview || row.section === "Runs")
-  const statuses = [...new Set(matches.map(state).filter(Boolean))]
-  const candidates = matches.filter((row) =>
-    (!app || row.app === app) && (!provider || row.provider === provider) &&
-    [title(row), row.app, row.id, row.trace, row.provider, row.section, row.kind, row.target].join(" ").toLowerCase()
-      .includes(filter.toLowerCase())
+  const filters = columns(matches)
+  const available = filters.filter((column) => column.field !== "text")
+  const dates = new Set(available.filter((c) => c.date).map((c) => c.field))
+  const settings = Option.getOrElse(decodeSettings(displayState), () => defaults)
+  const active = settings.group &&
+      !available.some((c) => c.field === settings.group && (settings.layout === "Timeline" ? c.date : c.groupable))
+    ? defaults
+    : settings
+  const [ai, setAi] = useState(false)
+  const props = {
+    openAi: () => setAi(true),
+    columns: filters,
+    conditions,
+    change,
+    saved: Option.getOrElse(decodeFilters(saved), () => empty),
+    save: (value: Conditions) => setSaved(value.rules.length ? JSON.stringify(value) : "")
+  }
+  const now = new Date()
+  const records = orderRows(
+    matches.filter((row) =>
+      (!range || Number(row.at) >= range[0] && Number(row.at) < range[1]) &&
+      matchesRules(row, conditions, dates, now) &&
+      [
+        title(row),
+        row.app,
+        row.id,
+        row.trace,
+        row.provider,
+        row.section,
+        row.kind,
+        row.target,
+        row.summary,
+        row.category
+      ].join(" ").toLowerCase().includes(filter.toLowerCase())
+    ),
+    active.order || (active.layout === "Timeline" ? active.group : ""),
+    active.order ? active.descending : active.layout === "Timeline"
   )
-  const matching = candidates.filter((row) => !status || state(row) === status)
-  const records = range ? matching.filter((row) => Number(row.at) >= range[0] && Number(row.at) < range[1]) : matching
-  if (order === "Duration") records.sort((a, b) => Number(b.durationMs ?? 0) - Number(a.durationMs ?? 0))
-  if (order === "Name") records.sort((a, b) => title(a).localeCompare(title(b)))
-  if (order === "Status") records.sort((a, b) => state(a).localeCompare(state(b)))
   const spans = page === "traces" && id
-  const groups = [
-    { label: "Status", value: status, change: setStatus, options: statuses },
-    {
-      label: "Application",
-      value: app,
-      change: setApp,
-      options: [...new Set(matches.flatMap((row) => typeof row.app === "string" ? [row.app] : []))]
-    },
-    {
-      label: "Provider",
-      value: provider,
-      change: setProvider,
-      options: [...new Set(matches.flatMap((row) => typeof row.provider === "string" ? [row.provider] : []))]
-    }
-  ]
-  const filtered = range || term || status || app || provider
+  const filtered = range || term || conditions.rules.length > 0
   const more = ["inbox", "events", "activity", "devices", "guests", "credentials", "shares", "sessions"].includes(page)
   const maxDuration = page === "traces" ? Math.max(1, ...records.map((row) => Number(row.durationMs ?? 0))) : 1
   const Icon = pages.find(([key]) => key === page)![2]
@@ -137,54 +161,33 @@ export function Collection(
   return (
     <>
       {rows.length > 0 && (
-        <div className="flex flex-wrap min-h-11 py-1.5 items-center px-3 gap-2 @min-[720px]:px-[22px] @min-[720px]:gap-3 text-xs text-fg-muted [&_label]:flex [&_label]:items-center [&_label]:gap-1 [&_label]:min-w-0 [&_h2]:text-sm [&_h2]:text-fg [&_h2]:font-[550] [&>:first-child]:flex-1 [&>:first-child]:min-w-20 [&_input]:min-w-0 [&_input]:w-[min(230px,100%)] [&_input]:text-fg [&_input]:text-[13px] [&_input]:p-1 [&_input]:rounded-sm @max-[480px]:[&_input]:text-base">
-          {overview ? <h2>Recent runs</h2> : (
-            <label>
-              <Search size={14} />
-              <input
-                type="search"
+        <div className="flex flex-wrap min-h-11 py-2 items-center px-3 gap-2 @min-[720px]:px-[22px] @min-[720px]:gap-3 text-xs text-fg-muted">
+          {overview ?
+            <h2 className="flex-1 text-sm font-[550] text-fg">Recent runs</h2> :
+            (
+              <SearchField
+                className="mr-auto min-w-32 flex-1 max-w-72"
                 value={term}
                 placeholder={"Search " + name.toLowerCase()}
                 aria-label={"Search " + name}
-                onChange={(e) => setTerm(e.target.value)}
-              />
-            </label>
-          )}
-          <Filters groups={groups} />
-          {overview
-            ? <a href={href("runs")}>View all</a>
-            : !spans && (
-              <ViewMenu
-                label="Sort by"
-                value={order}
-                options={page === "traces" ? ["Default", "Duration", "Name", "Status"] : ["Default", "Name", "Status"]}
-                change={setOrder}
+                onValueChange={setTerm}
               />
             )}
+          {overview && <a href={href("runs")}>View all</a>}
+          <div className="flex items-center gap-1.5">
+            <FilterButton {...props} />
+            {!spans && (
+              <DisplayOptions
+                settings={active}
+                columns={available}
+                change={(value) => setDisplayState(JSON.stringify(value))}
+              />
+            )}
+          </div>
         </div>
       )}
-      {!overview && !spans && statuses.length > 1 && statuses.length <= 6 && (
-        <div
-          className="flex flex-wrap gap-1 px-3 pb-3 @min-[720px]:px-[22px]"
-          role="group"
-          aria-label="Filter by status"
-        >
-          {["", ...statuses].map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={status === value}
-              onClick={() => setStatus(value)}
-              className="inline-flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-fg-muted hover:bg-hover aria-pressed:bg-selected aria-pressed:text-fg"
-            >
-              <span className="capitalize">{value.replaceAll("_", " ") || "All"}</span>
-              <span className="tabular-nums text-fg-muted">
-                {value ? candidates.filter((row) => state(row) === value).length : candidates.length}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
+      {ai && <AiFilter columns={filters} close={() => setAi(false)} change={change} />}
+      <FilterBar {...props} />
       {records.length === 0 ?
         (
           <section className="grid min-h-[45vh] justify-items-center content-center gap-3 text-fg-muted [&_h2]:font-medium [&_h2]:text-fg">
@@ -204,9 +207,7 @@ export function Collection(
                 onClick={() => {
                   clearRange?.()
                   setTerm("")
-                  setStatus("")
-                  setApp("")
-                  setProvider("")
+                  change(empty)
                 }}
               >
                 Clear filters
@@ -216,7 +217,17 @@ export function Collection(
         ) :
         (
           <>
-            {children ?
+            {!spans && active.layout !== "Default" ?
+              (
+                <RecordLayouts
+                  rows={records.slice(0, limit)}
+                  columns={available}
+                  settings={active}
+                  href={href}
+                  view={view}
+                />
+              ) :
+              children ?
               children(spans ? records : records.slice(0, limit)) :
               (
                 <>
@@ -247,9 +258,13 @@ export function Collection(
                         href={page === "traces" && !trace ? undefined : href(target, trace ? String(row.trace) : key)}
                       >
                         <Icon size={16} />
-                        <span className="truncate flex-1 font-medium">{label}</span>
+                        <span className="truncate flex-1 font-medium">
+                          {label === row.app ? <AppLabel app={label} /> : label}
+                        </span>
                         <span className="w-[16%] truncate text-xs text-fg-muted @max-[720px]:hidden">
-                          {String(row.app !== label ? row.app ?? row.section ?? "" : row.provider ?? "")}
+                          {typeof row.app === "string" && row.app !== label
+                            ? <AppLabel app={row.app} />
+                            : String(row.app !== label ? row.section ?? "" : row.provider ?? "")}
                         </span>
                         {trace && typeof row.durationMs === "number" && (
                           <span className="w-[18%] rounded-sm bg-field h-1.5 @max-[540px]:hidden">

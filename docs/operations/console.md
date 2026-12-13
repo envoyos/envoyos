@@ -92,9 +92,17 @@ Use `recoveryClient(baseUrl, csrf)` for the owner-only [recovery endpoints](reco
 
 ## Explore Console
 
-Collapse the sidebar from the page header. Filter the loaded records by status, application or provider. Select a filter chip to clear it. Select a resource to open its details. Escape returns to the collection. Workflows show matching runs and schedules.
+Collapse the sidebar from the page header. Filter the loaded records by status, application or provider. Select multiple values to match any of them within a filter. Different filters apply together. Press F to search fields and values. In the row below search, select the operator to exclude matches or select a value to edit it. Save stores one set of filters per page in your account. Reopen it from Saved filters. Display options remember the layout, grouping, order and properties. Use the Table switch under List for a grid. Boards group records into columns. Reverse column order, hide empty columns or group cards within columns by a second field. Use the calendar under Dates to apply a custom range. Timelines use a date field. Reset to default restores the original view. Logs and Traces keep application selections in the URL. Traces can show slow and failed requests together. Select a resource to open its details. Escape returns to the collection. Workflows show matching runs and schedules.
 
-Use Customize sidebar next to Settings to show or hide shortcuts. Preview and live preferences stay separate in this browser. More lists other workspace pages. Settings switches to account, access and notification controls. Back to Console returns to the last workspace page.
+Opening an unread Inbox notification marks only that notification as read. Use the breadcrumb to return to the list. In Details, select an application or linked record to open it, or copy the record ID.
+
+Use Customize sidebar beside the theme switch to show, hide or pin pages. Drag a handle or focus it and press Up or Down to reorder sections and pages. Restore defaults resets order, visibility and expanded sections while keeping favorites. Settings and Favorites use the same sidebar as other sections. Sections start collapsed. The compact sidebar shows one icon per closed section. Click it to reveal page icons without widening the sidebar. Your account remembers open sections, pins, order, visibility, theme and the compact rail across devices. Preview changes last only in the preview tab.
+
+Use **AI filter** to describe a filter. Review the proposed rules before replacing your current filters. The model receives your question and available field names. Calls use the system budget. Configure a model with the `console-filter` alias and access for `system`. Saving the Tide model setup grants this to its sorting model.
+
+## Application preferences
+
+Mount `Preferences` inside the authenticated runtime boundary and use `usePreference` for durable UI choices. Use the list format for ordered IDs and JSON for structured options. Each surface stores one versioned JSON document (`version` and `values`) in `core.setting_overrides` under `ui.<surface>`. Console and Home use owner scope. Product apps use application scope. Writes check the revision and merge changed keys after conflicts. Keep credentials and temporary navigation state out of preferences.
 
 Select a time bar to narrow the returned records. Median and P95 describe the returned sample. The Logs page supports a minimum severity. Select a trace to compare span timings. A link to `/traces/<id>?span=<span>` opens the selected span. Zoom in and select an operation for its timing and database summary. Filtering keeps the original time scale. Overview trends use successive readings for the active time window while the view stays mounted. Preview history is simulated.
 

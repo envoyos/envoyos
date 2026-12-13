@@ -19,7 +19,7 @@ export function Toolbar({ className, ...props }: Classed<ComponentProps<typeof T
     <ToolbarRoot
       {...props}
       className={cn(
-        "inline-flex max-w-full items-center gap-0.5 rounded-lg bg-popover p-1 text-fg shadow-popover [scrollbar-width:none] data-[orientation=horizontal]:overflow-x-auto data-[orientation=vertical]:flex-col",
+        "popup-surface inline-flex max-w-full items-center gap-0.5 rounded-xl bg-popover p-1 text-fg shadow-popover [scrollbar-width:none] data-[orientation=horizontal]:overflow-x-auto data-[orientation=vertical]:flex-col",
         className
       )}
     />
@@ -27,7 +27,7 @@ export function Toolbar({ className, ...props }: Classed<ComponentProps<typeof T
 }
 
 const item =
-  "inline-flex h-7 min-w-7 pointer-coarse:min-h-9 pointer-coarse:min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-sm px-2 text-[13px] font-medium whitespace-nowrap text-fg-muted no-underline outline-none transition-[background-color,color] duration-150 hover:duration-0 hover:bg-hover hover:text-fg active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-35 [&_svg]:size-4 [&_svg]:shrink-0"
+  "inline-flex h-7 min-w-7 pointer-coarse:min-h-9 pointer-coarse:min-w-9 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium whitespace-nowrap text-fg-muted no-underline outline-none transition-[background-color,color] duration-150 hover:duration-0 hover:bg-hover hover:text-fg active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-35 [&_svg]:size-4 [&_svg]:shrink-0"
 
 export function ToolbarButton({
   className,

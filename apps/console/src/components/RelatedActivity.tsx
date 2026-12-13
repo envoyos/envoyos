@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { useQuery } from "@envoyos/react/Requests"
+import { AppLabel } from "@envoyos/ui/app-label"
 import { CalendarIcon, MonitorIcon, PlayIcon, UploadIcon, ZapIcon } from "@envoyos/ui/icons"
 
 import type { Page } from "../features/shell/model/pages.ts"
@@ -90,7 +91,9 @@ export function RelatedActivity(
                 className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-hover"
               >
                 <div className="min-w-0">
-                  <p className="truncate">{view.page === "workflows" && row.app ? String(row.app) : title(row)}</p>
+                  <p className="truncate">
+                    {view.page === "workflows" && row.app ? <AppLabel app={String(row.app)} /> : title(row)}
+                  </p>
                   {row[time] != null && (
                     <p className="text-xs text-fg-muted">
                       {page === "schedules" ? "Next run " : ""}

@@ -66,11 +66,13 @@ export function Preview({
   const [showCode, setShowCode] = useState(false)
   const toggle = useCallback(() => setShowCode((value) => !value), [])
   return (
-    <div className="min-w-0 overflow-hidden rounded-[10px] border border-hairline bg-bg">
+    <div
+      data-slot="example"
+      className="@container/example min-w-0 overflow-hidden rounded-[10px] border border-hairline"
+    >
       <div
         className={cn(
-          "relative flex flex-wrap items-center justify-center gap-3 px-4 py-6 sm:px-7 sm:py-7",
-          "bg-bg",
+          "relative flex min-w-0 flex-wrap items-center justify-center gap-3 px-4 py-6 @max-[340px]/example:px-2 @min-[600px]/example:px-7 @min-[600px]/example:py-7",
           MIN_HEIGHTS[height],
           className
         )}

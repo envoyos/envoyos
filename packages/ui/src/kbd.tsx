@@ -10,7 +10,7 @@ export const kbdVariants = cva(
     variants: {
       variant: {
         cap:
-          "bg-bg text-fg-muted shadow-[0_0_0_1px_var(--color-border-strong),0_1.5px_0_0_var(--color-border-strong)] dark:bg-bg-3",
+          "bg-bg text-fg-muted shadow-[0_0_0_1px_var(--color-border-strong),0_1.5px_0_0_var(--color-border-strong)] dark:bg-action",
         soft: "bg-field text-fg-muted",
         // On an `ink` fill, which flips between themes, so it follows `on-ink` rather than white.
         dark: "bg-on-ink/15 text-on-ink shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-on-ink)_14%,transparent)]"

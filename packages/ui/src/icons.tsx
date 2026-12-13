@@ -52,7 +52,15 @@ export type SystemIcon = ReturnType<typeof glyph>
 export const ActivityIcon = /* @__PURE__ */ glyph("M2 10h4l2-7 4 14 2-7h4")
 
 /**
- * AlignCenter glyph.
+ * Narrow a collection by field.
+ * @category icons
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const FilterLinesIcon = /* @__PURE__ */ glyph("M2.5 5h15M5.5 10h9M8.5 15h3")
+
+/**
+ * Centered text alignment.
  * @category icons
  * @stability unstable
  * @since 0.0.1

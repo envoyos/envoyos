@@ -19,9 +19,9 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "shadow-control bg-accent-solid text-white not-data-disabled:hover:bg-accent-solid-hover",
-        secondary:
-          "shadow-control dark:shadow-none bg-action text-fg not-data-disabled:hover:bg-control-hover not-data-disabled:active:bg-control-active",
+        primary:
+          "border-[0.5px] border-transparent tracking-normal shadow-control bg-accent-solid text-white dark:text-[lch(100%_5_288.421)] not-data-disabled:hover:bg-accent-solid-hover not-data-disabled:active:shadow-none",
+        secondary: "surface-control text-fg",
         soft: "bg-field text-fg not-data-disabled:hover:bg-field-2",
         outline: "bg-transparent text-fg shadow-hairline not-data-disabled:hover:bg-hover",
         ghost: "text-fg not-data-disabled:hover:bg-hover not-data-disabled:active:bg-pressed",

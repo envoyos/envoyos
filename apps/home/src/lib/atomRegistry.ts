@@ -7,7 +7,7 @@ import { apiConnectionAtom } from "@envoyos/client/Atoms"
 import { createRuntime } from "@envoyos/react/Runtime"
 
 /**
- * Home uses a read-only session without an operator proof.
+ * Home obtains the session proof only for its own preferences.
  * @stability unstable
  * @category configuration
  * @since 0.0.1

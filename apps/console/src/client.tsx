@@ -1,3 +1,4 @@
+import { Preferences } from "@envoyos/react/Preferences"
 /**
  * Console owns its session, router and isolated preview.
  * @stability unstable
@@ -6,7 +7,7 @@
 import "./styles.css"
 import { BrandMark } from "@envoyos/ui/logo"
 import { PreviewPanel, previewState } from "@envoyos/ui/preview"
-import { initializeTheme } from "@envoyos/ui/theme"
+import { bindTheme, initializeTheme } from "@envoyos/ui/theme"
 import { RouterProvider } from "@tanstack/react-router"
 import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
@@ -14,7 +15,7 @@ import { createRoot } from "react-dom/client"
 import type { bind } from "./lib/atomRegistry.ts"
 import { getRouter } from "./router.tsx"
 
-initializeTheme()
+initializeTheme("account")
 const root = createRoot(document.getElementById("root")!)
 const scenarios = {
   workspace: "Workspace",
@@ -52,7 +53,9 @@ function mount(operator: ReturnType<typeof bind>) {
   root.render(
     <>
       <Boundary denied={<Denied />}>
-        <RouterProvider router={router} />
+        <Preferences theme={bindTheme} surface="console" preview={!!scenario}>
+          <RouterProvider router={router} />
+        </Preferences>
       </Boundary>
       {controls}
     </>

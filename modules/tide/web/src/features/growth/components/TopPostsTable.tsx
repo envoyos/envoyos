@@ -1,3 +1,4 @@
+import { useTablePreferences } from "@envoyos/react/TablePreferences"
 import { DataTable, dataTableColumns } from "@envoyos/tide-ui/data-table"
 import { compactCount } from "@envoyos/tide-ui/tide/figure"
 import { Link } from "@tanstack/react-router"
@@ -70,8 +71,10 @@ const COLUMNS = helper.columns([
 
 /** The range's posts that reached furthest, each column sorting; a post opens its story in Results. */
 export function TopPostsTable({ rows }: { readonly rows: ReadonlyArray<TopPost> }) {
+  const preferences = useTablePreferences("growth.topPosts")
   return (
     <DataTable
+      preferences={preferences}
       data={rows}
       columns={COLUMNS}
       getRowId={getRowId}

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useState } from "react"
+import { usePreference } from "@envoyos/react/Preferences"
 import { useSpanSelection } from "../hooks/useSpanSelection.ts"
 
 import { display, type Entry, fields, state, title } from "../../../lib/records.ts"
@@ -20,12 +20,15 @@ function elapsed(row: Entry) {
  */
 export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visible: ReadonlyArray<Entry> }) {
   const { selected, select } = useSpanSelection()
-  const [sort, setSort] = useState(false)
-  const [database, setDatabase] = useState(false)
+  const [sortValue, setSort] = usePreference("traces.sort", "off")
+  const sort = sortValue === "on"
+  const [databaseValue, setDatabase] = usePreference("traces.database", "off")
+  const database = databaseValue === "on"
   const databaseSpans = visible.filter((row) => row.database || title(row).startsWith("PostgreSQL "))
   const subset = database && databaseSpans.length ? databaseSpans : visible
 
-  const [zoom, setZoom] = useState(false)
+  const [zoomValue, setZoom] = usePreference("traces.zoom", "off")
+  const zoom = zoomValue === "on"
   const spans = subset.toSorted((a, b) => sort ? elapsed(b) - elapsed(a) : Number(a.at) - Number(b.at))
   const current = spans.find((row) => String(row.span ?? row.id) === selected) ??
     spans.find((row) => /error|fail|^2$/i.test(state(row))) ?? spans[0]!
@@ -55,7 +58,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
         <button
           className="ml-auto rounded-md px-2 py-1 hover:bg-hover aria-pressed:bg-selected"
           aria-pressed={sort}
-          onClick={() => setSort(!sort)}
+          onClick={() => setSort(sort ? "off" : "on")}
         >
           Longest first
         </button>
@@ -63,14 +66,14 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
           <button
             className="rounded-md px-2 py-1 hover:bg-hover aria-pressed:bg-selected"
             aria-pressed={database}
-            onClick={() => setDatabase(!database)}
+            onClick={() => setDatabase(database ? "off" : "on")}
           >
             Database
           </button>
         )}
         <button
           aria-pressed={zoom}
-          onClick={() => setZoom(!zoom)}
+          onClick={() => setZoom(zoom ? "off" : "on")}
           className="rounded-md border border-hairline px-2 py-1 hover:bg-hover"
         >
           {zoom ? "Fit width" : "Zoom in"}
@@ -102,7 +105,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                   aria-pressed={current === row}
                   onClick={() => select(row)}
                   className={columns +
-                    " w-full text-left border-b border-hairline/60 h-10 hover:bg-hover aria-pressed:bg-selected"}
+                    " w-full focus-ring focus-visible:-outline-offset-1 text-left border-b border-hairline/60 h-10 hover:bg-hover active:bg-pressed aria-pressed:bg-selected"}
                 >
                   <span className="truncate text-xs" style={{ paddingLeft: ancestors.size * 10 }} title={title(row)}>
                     {ancestors.size > 0 ? "↳ " : ""}

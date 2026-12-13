@@ -59,10 +59,10 @@ export const makeClient = (baseUrl: string | URL) =>
  * @category constructors
  * @since 0.0.1
  */
-export const workspaceClient = (baseUrl: string | URL) =>
+export const workspaceClient = (baseUrl: string | URL, csrf?: string) =>
   HttpApiClient.make(HttpApi.make("envoyos").add(workspaceGroup("workspace")), {
     baseUrl,
-    transformClient: credentials
+    transformClient: csrf ? authenticated(csrf) : credentials
   }).pipe(Effect.map(({ workspace }) => workspace))
 
 /**

@@ -4,6 +4,7 @@ import {
   Command,
   CommandDialog,
   CommandEmpty,
+  CommandFooter,
   CommandGroup,
   CommandGroupLabel,
   CommandInput,
@@ -102,6 +103,7 @@ function Palette() {
             ))}
           </CommandGroup>
         </CommandList>
+        <CommandFooter />
       </Command>
     </CommandDialog>
   )
@@ -128,7 +130,7 @@ function AssigneePicker() {
           ) :
           "Nobody assigned"}
       </p>
-      <div className="overflow-hidden rounded-lg bg-bg shadow-card">
+      <div className="popup-surface overflow-hidden rounded-xl bg-popover shadow-menu">
         <Command onAction={choose}>
           <CommandInput aria-label="Search people" placeholder="Search people" />
           <CommandEmpty>Nobody by that name.</CommandEmpty>
@@ -198,6 +200,7 @@ export default function CommandPage() {
         <CommandItem value="New project" icon={<PlusIcon />} shortcut="mod+n">New project</CommandItem>
       </CommandGroup>
     </CommandList>
+    <CommandFooter />
   </Command>
 </CommandDialog>`}
         >

@@ -22,7 +22,7 @@ export const toggleVariants = cva(
       variant: {
         ghost: "data-pressed:bg-pressed",
         outline:
-          "bg-bg shadow-hairline hover:bg-bg-2 data-pressed:bg-accent-50 data-pressed:text-accent-700 data-pressed:shadow-[inset_0_0_0_1px_var(--color-accent-200)]",
+          "bg-action shadow-hairline hover:bg-control-hover data-pressed:bg-accent-50 data-pressed:text-accent-700 data-pressed:shadow-[inset_0_0_0_1px_var(--color-accent-200)]",
         solid: "data-pressed:bg-ink data-pressed:text-on-ink data-pressed:hover:bg-ink-hover",
         /*
          * The icon is the state: outlined when off, filled in the tone when on, the way X's like works.
@@ -105,7 +105,7 @@ export function ToggleGroup({ className, onValueChange, ...props }: ToggleGroupP
       {...props}
       onValueChange={change}
       className={cn(
-        "inline-flex items-center gap-1 rounded-lg bg-bg p-1 shadow-hairline data-[orientation=vertical]:flex-col",
+        "inline-flex items-center gap-1 rounded-lg bg-action p-1 shadow-hairline data-[orientation=vertical]:flex-col",
         className
       )}
     />

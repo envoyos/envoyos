@@ -28,8 +28,8 @@ const PROPS = [
   {
     name: "SidebarProvider storageKey",
     type: "string | null",
-    default: "\"envoyos-sidebar\"",
-    description: "Where the state persists in localStorage. null turns it off."
+    default: "null",
+    description: "Optional local demo storage. Apps control open with their account preferences."
   },
   { name: "SidebarProvider shortcut", type: "boolean", default: "true", description: "⌘B / Ctrl+B toggles." },
   {

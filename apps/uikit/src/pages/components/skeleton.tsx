@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { use, useCallback, useEffect, useRef, useState } from "react"
 
 import { Avatar } from "@envoyos/ui/avatar"
 import { Button } from "@envoyos/ui/button"
 import { RefreshCwIcon } from "@envoyos/ui/icons"
-import { Skeleton, SkeletonBox, SkeletonProvider } from "@envoyos/ui/skeleton"
+import { Skeleton, SkeletonBox, SkeletonProvider, SkeletonSuspense } from "@envoyos/ui/skeleton"
 
 import { Preview, PropsTable, Section } from "../../docs/kit.tsx"
 import { avatar } from "../../docs/samples/team.ts"
@@ -29,11 +29,11 @@ const REAL: Profile = { name: "Guillermo Rauch", email: "guillermo@example.com",
 
 function PersonCard({ person }: { readonly person: Profile }) {
   return (
-    <div className="flex w-[340px] items-center gap-3 rounded-xl bg-bg p-4 shadow-card">
+    <div className="panel-surface flex w-full max-w-[340px] items-center gap-2 rounded-xl bg-panel p-3 shadow-card">
       <Avatar name={person.name} src={avatar(person.username)} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="font-semibold">{person.name}</span>
-        <span className="text-sm text-fg-muted">{person.email}</span>
+        <span className="truncate font-semibold">{person.name}</span>
+        <span className="truncate text-sm text-fg-muted">{person.email}</span>
       </div>
       <span className="text-sm text-fg-muted">{person.projects} projects</span>
     </div>
@@ -56,13 +56,33 @@ function Measured() {
     return () => window.clearTimeout(timer.current)
   }, [])
   return (
-    <div className="flex flex-col items-center gap-5">
+    <div className="flex w-full min-w-0 max-w-[340px] flex-col items-stretch gap-5 [&>button]:self-center [&>[skullet-reveal]]:min-w-0">
       <Skeleton data={data} sample={SAMPLE} label="Loading person">
         {renderPerson}
       </Skeleton>
       <Button variant="secondary" onClick={load} disabled={data === null}>
         <RefreshCwIcon aria-hidden="true" />
         Reload
+      </Button>
+    </div>
+  )
+}
+
+function PendingPerson({ request }: { readonly request: Promise<Profile> }) {
+  return renderPerson(use(request))
+}
+
+function Suspended() {
+  const [request, setRequest] = useState<Promise<Profile>>()
+  const reload = () => setRequest(new Promise<Profile>((resolve) => window.setTimeout(() => resolve(REAL), 1400)))
+  return (
+    <div className="flex w-full min-w-0 max-w-[340px] flex-col gap-5 [&>button]:self-center">
+      <SkeletonSuspense skeleton={renderPerson(SAMPLE)} label="Loading profile">
+        {request ? <PendingPerson request={request} /> : renderPerson(REAL)}
+      </SkeletonSuspense>
+      <Button variant="secondary" onClick={reload}>
+        <RefreshCwIcon aria-hidden="true" />
+        Reload profile
       </Button>
     </div>
   )
@@ -101,6 +121,15 @@ export default function SkeletonPage() {
           code={`<Skeleton data={person} sample={SAMPLE}>\n  {(person) => <PersonCard person={person} />}\n</Skeleton>`}
         >
           <Measured />
+        </Preview>
+      </Section>
+
+      <Section title="Suspense">
+        <Preview
+          height="lg"
+          code={`<SkeletonSuspense skeleton={renderPerson(SAMPLE)} label="Loading profile">\n  <PendingPerson request={request} />\n</SkeletonSuspense>`}
+        >
+          <Suspended />
         </Preview>
       </Section>
 

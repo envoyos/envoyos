@@ -10,7 +10,7 @@ import { Launcher } from "@envoyos/ui/Launcher"
 import { type ComponentProps, useEffect, useRef } from "react"
 
 import { homeAtom } from "../../../atoms/home.ts"
-import { runtime } from "../../../lib/atomRegistry.ts"
+
 import { example } from "../../../preview/home.ts"
 
 interface Props {
@@ -27,19 +27,11 @@ interface Props {
  * @category components
  * @since 0.0.1
  */
-export default function Personal(props: Props) {
-  return (
-    <runtime.Boundary>
-      <Activity {...props} />
-    </runtime.Boundary>
-  )
-}
-
-function Activity({ preview, consoleUrl, entries, open, close }: Props) {
+export default function Activity({ preview, consoleUrl, entries, open, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const prefix = preview ? "home.demo.v1." : "home.v1."
-  const [hidden, setHidden] = usePreference(prefix + "hidden", "")
-  const [order, setOrder] = usePreference(prefix + "order", "")
+  const [hidden, setHidden] = usePreference(prefix + "hidden", "", "list")
+  const [order, setOrder] = usePreference(prefix + "order", "", "list")
   const [density, setDensity] = usePreference(prefix + "density", "comfortable")
   const [pin, setPin] = usePreference(prefix + "pin", "")
   const query = preview ? example : homeAtom

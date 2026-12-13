@@ -27,13 +27,13 @@ export function NavigationMenu({
   readonly sideOffset?: number
 }) {
   return (
-    <NavigationMenuRoot {...props} className={cn("relative", className)}>
+    <NavigationMenuRoot {...props} className={cn("relative min-w-0 max-w-full", className)}>
       {children}
       <NavigationMenuViewportPrimitive
         sideOffset={sideOffset}
         collisionPadding={16}
         className={cn(
-          "relative z-50 h-(--viewport-height) w-(--viewport-width) max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg bg-popover text-fg shadow-popover outline-none [--panel-height:var(--available-height)]",
+          "popup-surface relative z-50 h-(--viewport-height) w-(--viewport-width) max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg bg-popover text-fg shadow-popover outline-none [--panel-height:var(--available-height)]",
           // Opening and closing is the menus' 100ms pop from 96%; only the size morph between panels takes its time.
           "origin-(--transform-origin) transition-[width,height,left,top,opacity,scale] duration-[350ms,350ms,350ms,350ms,100ms,100ms] ease-[var(--ease-snappy),var(--ease-snappy),var(--ease-snappy),var(--ease-snappy),ease-out,ease-out]",
           "starting:scale-96 starting:opacity-0 ending:scale-96 ending:opacity-0 motion-reduce:transition-opacity"
@@ -53,7 +53,7 @@ export function NavigationMenuList({
   return (
     <NavigationMenuListPrimitive
       {...props}
-      className={cn("relative isolate m-0 flex list-none items-center gap-0.5 p-0", className)}
+      className={cn("relative isolate m-0 flex flex-wrap justify-center list-none items-center gap-0.5 p-0", className)}
     >
       {children}
       <NavigationMenuIndicator

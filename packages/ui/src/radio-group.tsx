@@ -40,7 +40,7 @@ export function Radio({ className, ...props }: RadioProps) {
     <RadioPrimitive
       {...props}
       className={cn(
-        "grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-icon bg-bg dark:bg-transparent",
+        "grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-icon bg-bg dark:bg-transparent hover:not-data-checked:border-accent-solid",
         "transition-[background-color,border-color,box-shadow,scale] duration-200 ease-snappy focus-ring",
         "hover:border-[color-mix(in_srgb,var(--color-icon),var(--color-icon-strong)_35%)] active:duration-75",
         "data-checked:border-accent-solid data-checked:bg-accent-solid aria-invalid:border-danger",
@@ -74,7 +74,7 @@ export function RadioCard({
     <RadioPrimitive
       {...props}
       className={cn(
-        "group/card flex w-full min-w-0 items-center gap-3 rounded-lg bg-bg px-4 py-3.5 text-start shadow-hairline",
+        "group/card flex w-full min-w-0 items-center gap-3 rounded-lg bg-action px-4 py-3.5 text-start shadow-hairline",
         // A whole card neither fills nor shrinks on hover or press; its ring darkens instead.
         "transition-[box-shadow,background-color] duration-200 ease-snappy not-data-checked:hover:shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-ink)_16%,transparent)] focus-ring",
         "focus-visible:shadow-[inset_0_0_0_1px_var(--color-border),var(--shadow-focus)]",

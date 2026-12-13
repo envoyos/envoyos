@@ -18,7 +18,7 @@ export function Breakdown({ label, groups }: { label: string; groups: ReadonlyAr
   const colors = ["bg-accent-solid", "bg-teal-500", "bg-icon-muted", "bg-amber-500"]
 
   return (
-    <section className="mx-3 mt-4 mb-2 rounded-xl border border-hairline bg-panel/35 p-4 @min-[720px]:mx-6">
+    <section data-surface="card" className="mx-3 mt-4 mb-2 rounded-xl bg-panel p-4 @min-[720px]:mx-6">
       <h2 className="font-medium">{label}</h2>
       <div className="my-3 flex h-2 overflow-hidden rounded-sm" aria-hidden="true">
         {groups.map(([name, count], index) => (

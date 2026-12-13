@@ -127,7 +127,7 @@ export function CommandItem({ className, icon, children, shortcut, ...props }: C
       {...props}
       {...(shortcut === undefined ? {} : { shortcut })}
       className={cn(
-        "group/item flex min-h-[42px] pointer-coarse:min-h-11 my-0.5 cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-[13px] font-normal text-fg outline-none select-none transition-[background-color] duration-150 data-highlighted:duration-0",
+        "group/item flex min-h-9 pointer-coarse:min-h-11 my-0.5 cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-[13px] font-normal text-fg outline-none select-none transition-[background-color] duration-150 data-highlighted:duration-0",
         "data-highlighted:bg-hover active:bg-pressed data-disabled:opacity-40 data-pending:opacity-60",
         "[&_mark]:bg-transparent [&_mark]:text-accent [&_svg]:size-4 [&_svg]:shrink-0",
         className
@@ -215,7 +215,7 @@ export function CommandDialog({
       <DialogContent
         showClose={false}
         dimBackground={presentation === "sheet"}
-        className="mt-[13dvh] mb-auto w-[min(720px,calc(100%-2rem))] bg-popover data-[presentation=sheet]:mt-0"
+        className="popup-surface mt-[13dvh] mb-auto w-[min(720px,calc(100%-2rem))] bg-popover data-[presentation=sheet]:mt-0"
       >
         <DialogTitle className="sr-only">{label}</DialogTitle>
         {children}

@@ -6,15 +6,15 @@ import { cn } from "./lib/cn.ts"
 
 /*
  * Lists and tables sit on the card surface: white with a ring in light, one step above the page with a
- * white ring in dark (Aave). `--surface` names that colour for children that ring themselves in it,
+ * white ring in dark. `--surface` names that colour for children that ring themselves in it,
  * like a stacked avatar.
  */
-const surface = "bg-bg shadow-card [--surface:var(--color-bg)] dark:bg-bg-2 dark:[--surface:var(--color-bg-2)]"
+const surface = "panel-surface bg-panel shadow-card [--surface:var(--color-panel)]"
 
 /** An outer focus ring would be clipped by the rounded card, so rows draw theirs inside. */
 const insetFocus = "focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)]"
 
-/** Family's inset grouped list: a heading, then one card of 56px rows. */
+/** An inset grouped list: a heading, then one card of 56px rows. */
 export function GroupedList({
   title,
   className,
@@ -133,7 +133,7 @@ export function TableHeader({ className, ...props }: ComponentProps<"thead">) {
   return (
     <thead
       {...props}
-      className={cn("sticky top-0 z-10 bg-bg/85 backdrop-blur-md dark:bg-bg-2/85", className)}
+      className={cn("sticky top-0 z-10 bg-panel/90 backdrop-blur-md", className)}
     />
   )
 }

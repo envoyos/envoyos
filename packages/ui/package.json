@@ -15,6 +15,7 @@
     "./system.css": "./src/system.css"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "5.2.8",
     "@tanstack/charts": "1.5.0",
     "@tanstack/react-form": "1.33.6",
     "@tanstack/react-hotkeys": "0.35.0",

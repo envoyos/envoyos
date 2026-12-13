@@ -17,7 +17,7 @@ export type TabsVariant = "underline" | "pill"
 const VariantContext = createContext<TabsVariant>("underline")
 
 export function Tabs({ className, ...props }: Classed<ComponentProps<typeof TabsRoot>>) {
-  return <TabsRoot {...props} className={cn("flex flex-col gap-5", className)} />
+  return <TabsRoot {...props} className={cn("flex min-w-0 max-w-full flex-col gap-5", className)} />
 }
 
 export type TabsListProps = Classed<Omit<ComponentProps<typeof TabsListPrimitive>, "children">> & {

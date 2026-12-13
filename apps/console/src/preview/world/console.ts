@@ -298,7 +298,8 @@ export function createWorld(scenario: string) {
   const records = ({ page, id, mode, level, since, app }: View) => {
     if (page === "logs" && (level || app)) {
       return fixtures.logs.filter((row) =>
-        (!app || row.app === app) && (!level || level === "info" || row.outcome === "error" || row.outcome === level)
+        (!app || app.split(",").includes(String(row.app))) &&
+        (!level || level === "info" || row.outcome === "error" || row.outcome === level)
       )
     }
     const period = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[since] * minute
@@ -327,8 +328,9 @@ export function createWorld(scenario: string) {
         }))
       }
       return roots.filter((row) =>
-        (!app || row.app === app) &&
-        (mode === "all" || (mode === "failures" ? row.outcome === "failed" : Number(row.durationMs) >= 1000))
+        (!app || app.split(",").includes(String(row.app))) &&
+        (mode === "all" || (mode.includes("failures") && row.outcome === "failed") ||
+          (mode.includes("slow") && Number(row.durationMs) >= 1000))
       )
     }
 

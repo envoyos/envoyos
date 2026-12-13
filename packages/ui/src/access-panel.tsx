@@ -16,9 +16,16 @@ import { ThemeSwitch } from "./theme.tsx"
  * @category components
  * @since 0.0.1
  */
-export function AccessPanel({ title, children }: { readonly title?: string; readonly children: ReactNode }) {
+export function AccessPanel(
+  { title, children, embedded = false }: {
+    readonly title?: string
+    readonly children: ReactNode
+    readonly embedded?: boolean
+  }
+) {
+  const Container = embedded ? "section" : "main"
   return (
-    <main className="access-shell">
+    <Container className="access-shell" data-embedded={embedded || undefined}>
       <header>
         <span>
           <BrandMark size={24} />envoyos
@@ -29,6 +36,6 @@ export function AccessPanel({ title, children }: { readonly title?: string; read
         {title && <h1>{title}</h1>}
         {children}
       </div>
-    </main>
+    </Container>
   )
 }

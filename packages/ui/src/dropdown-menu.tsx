@@ -18,7 +18,7 @@ import {
   MenuTrigger as MenuTriggerPrimitive
 } from "@ui-sdk/react/menu"
 import type { VariantProps } from "class-variance-authority"
-import { CheckIcon, ChevronRightIcon } from "./icons.tsx"
+import { CheckIcon } from "./icons.tsx"
 
 import { buttonVariants } from "./button.tsx"
 import { useHaptics } from "./haptics.tsx"
@@ -54,7 +54,7 @@ export type DropdownMenuTriggerProps =
 
 // While its menu is open a trigger holds its hover colour, per look, so a filled trigger never washes out.
 const OPEN_LOOK: Partial<Record<NonNullable<ButtonLook["variant"]>, string>> = {
-  primary: "data-open:bg-ink-hover",
+  primary: "data-open:bg-accent-solid-hover",
   secondary: "data-open:bg-bg-3-hover",
   soft: "data-open:bg-field-2",
   outline: "data-open:bg-bg-2 dark:data-open:bg-field-2",
@@ -84,12 +84,12 @@ export function DropdownMenuTrigger({
   )
 }
 
-// Items without an icon line up with the labels of items that have one (16px icon + 10px gap).
+// Items without an icon line up with the labels of items that have one (16px icon + 8px gap).
 const contentBase = cn(
   menuSurface,
   sheetPresentation,
   "group/menu min-w-[200px] max-w-[min(20rem,calc(100vw-24px))] max-h-(--available-height) overflow-y-auto overscroll-contain",
-  "[&[data-has-icons]_[role^=menuitem]:not([data-has-icon])]:ps-9 [&[data-has-icons]_[data-slot=menu-group-label]]:ps-9",
+  "[&[data-has-icons]_[role^=menuitem]:not([data-has-icon])]:ps-8 [&[data-has-icons]_[data-slot=menu-group-label]]:ps-8",
   "data-[presentation=sheet]:rounded-t-3xl data-[presentation=sheet]:px-2 data-[presentation=sheet]:pt-3 [--sheet-backdrop:var(--color-scrim)]"
 )
 
@@ -112,7 +112,7 @@ export function DropdownMenuContent({
   className,
   children,
   tone = "theme",
-  sideOffset = 6,
+  sideOffset = 4,
   collisionPadding = 8,
   ...props
 }: DropdownMenuContentProps) {
@@ -133,7 +133,7 @@ export function DropdownMenuContent({
 export function DropdownMenuSubContent({
   className,
   children,
-  sideOffset = 2,
+  sideOffset = 5,
   ...props
 }: Omit<ComponentProps<typeof MenuSubContentPrimitive>, "className" | "children"> & {
   readonly className?: string
@@ -156,7 +156,7 @@ const itemBase = cn(
   "group/item pointer-coarse:min-h-11 group-data-[presentation=sheet]/menu:text-[15px]",
   // Destructive rows stay red, icon included, in every state; the darker light red keeps 4.5:1 on the tint.
   "data-destructive:text-danger-fg dark:data-destructive:text-danger data-destructive:data-highlighted:bg-danger-tint data-destructive:active:bg-danger-tint",
-  "[&_[data-slot=menu-item-icon]]:text-icon-strong not-data-destructive:data-highlighted:[&_[data-slot=menu-item-icon]]:text-fg data-destructive:[&_[data-slot=menu-item-icon]]:text-current",
+  "[&_[data-slot=menu-item-icon]]:text-icon not-data-destructive:data-highlighted:[&_[data-slot=menu-item-icon]]:text-fg data-destructive:[&_[data-slot=menu-item-icon]]:text-current",
   // The primitive renders the shortcut itself, so it is styled from the item; see `shortcutText`.
   "[&_[data-slot=menu-shortcut]]:ms-auto [&_[data-slot=menu-shortcut]]:ps-5 [&_[data-slot=menu-shortcut]]:text-[13px] [&_[data-slot=menu-shortcut]]:font-normal [&_[data-slot=menu-shortcut]]:tracking-[0.02em] [&_[data-slot=menu-shortcut]]:text-fg-subtle [&_[data-slot=menu-shortcut]]:tabular"
 )
@@ -201,10 +201,6 @@ export function DropdownMenuItem({
   )
 }
 
-/*
- * A checkable row with its own icon keeps the mark at the end (Aave). Without one, the mark takes the
- * icon slot, so the label lines up with every other row instead of leaving an empty gap before it.
- */
 const radioMark =
   "grid size-4 shrink-0 place-items-center text-fg transition-[opacity,scale] duration-200 ease-swift data-unchecked:scale-75 data-unchecked:opacity-0 motion-reduce:transition-none [&_svg]:size-4"
 
@@ -214,9 +210,16 @@ type CheckableProps<T> = Omit<T, "className" | "children"> & {
   readonly icon?: ReactNode
 }
 
-function CheckboxMark() {
+function CheckboxMark({ elevated = false }: { elevated?: boolean }) {
   return (
-    <span className="grid size-4 place-items-center rounded-[5px] shadow-[inset_0_0_0_1.5px_var(--color-icon)] transition-[background-color,box-shadow] duration-150 group-data-checked/item:bg-accent-solid group-data-checked/item:shadow-none">
+    <span
+      className={cn(
+        "grid size-4 shrink-0 place-items-center rounded-[5px] transition-[background-color,box-shadow] duration-150 group-data-checked/item:bg-accent-solid group-data-checked/item:shadow-none",
+        elevated
+          ? "size-3.5 rounded-[3px] pointer-coarse:shadow-[inset_0_0_0_1px_var(--color-icon-muted)] group-data-highlighted/item:shadow-[inset_0_0_0_1px_var(--color-accent-solid-hover)] group-data-checked/item:shadow-none!"
+          : "shadow-[inset_0_0_0_1.5px_var(--color-icon)]"
+      )}
+    >
       <MenuItemIndicator
         keepMounted
         className="grid place-items-center text-white transition-[opacity,scale] duration-200 ease-swift data-unchecked:scale-50 data-unchecked:opacity-0 motion-reduce:transition-none"
@@ -228,22 +231,22 @@ function CheckboxMark() {
 }
 
 export function DropdownMenuCheckboxItem({
+  indicator = "end",
   className,
   children,
   icon,
   ...props
-}: CheckableProps<ComponentProps<typeof MenuCheckboxItemPrimitive>>) {
+}: CheckableProps<ComponentProps<typeof MenuCheckboxItemPrimitive>> & { indicator?: "start" | "end" }) {
   return (
-    <MenuCheckboxItemPrimitive {...props} className={cn(itemBase, className)}>
-      <MenuItemIcon>{icon ?? <CheckboxMark />}</MenuItemIcon>
+    <MenuCheckboxItemPrimitive {...props} className={cn(itemBase, indicator === "start" && "ps-2!", className)}>
+      {indicator === "start" && <CheckboxMark elevated />}
+      {icon ? <MenuItemIcon>{icon}</MenuItemIcon> : null}
       {children}
-      {icon ?
-        (
-          <span className="ms-auto ps-5">
-            <CheckboxMark />
-          </span>
-        ) :
-        null}
+      {indicator === "end" && (
+        <span className="ms-auto ps-5">
+          <CheckboxMark />
+        </span>
+      )}
     </MenuCheckboxItemPrimitive>
   )
 }
@@ -261,9 +264,9 @@ export function DropdownMenuRadioItem({
   )
   return (
     <MenuRadioItemPrimitive {...props} className={cn(itemBase, className)}>
-      <MenuItemIcon>{icon ?? mark}</MenuItemIcon>
+      {icon ? <MenuItemIcon>{icon}</MenuItemIcon> : null}
       {children}
-      {icon ? <span className="ms-auto ps-5">{mark}</span> : null}
+      <span className="ms-auto ps-5">{mark}</span>
     </MenuRadioItemPrimitive>
   )
 }
@@ -282,11 +285,61 @@ export function DropdownMenuSubTrigger({
     <MenuSubTriggerPrimitive {...props} className={cn(itemBase, "data-open:bg-hover", className)}>
       {icon ? <MenuItemIcon>{icon}</MenuItemIcon> : null}
       {children}
-      <ChevronRightIcon
+      <svg
         aria-hidden="true"
-        className="ms-auto -me-1 text-icon rtl:-scale-x-100"
-      />
+        className="ms-auto -me-1 size-3! text-fg-faint group-data-open/item:text-ink group-data-highlighted/item:text-ink rtl:-scale-x-100"
+        viewBox="0 0 12 12"
+        fill="currentColor"
+      >
+        <path d="M4 3.9q0-.95.8-.5l3.6 2.1q.8.5 0 1L4.8 8.6q-.8.45-.8-.5Z" />
+      </svg>
     </MenuSubTriggerPrimitive>
+  )
+}
+
+function focusMenuSearch(input: HTMLInputElement | null) {
+  if (!input) return
+  const frame = requestAnimationFrame(() => {
+    const menu = input.closest("[role=\"menu\"]")
+    if (menu?.isConnected && !matchMedia("(pointer: coarse)").matches) {
+      input.focus({ preventScroll: true })
+    }
+  })
+  return () => cancelAnimationFrame(frame)
+}
+
+/** Search a menu without sending text input to the menu typeahead. */
+export function DropdownMenuSearch({ value, onChange, placeholder, shortcut }: {
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  shortcut?: string
+}) {
+  return (
+    <label className="sticky -top-1.5 z-10 -mx-1.5 -mt-1.5 mb-1.5 flex h-9 items-center gap-2 border-b-[0.5px] border-hairline bg-popover px-3.5 text-[13px] font-[450] tracking-normal">
+      <input
+        ref={focusMenuSearch}
+        aria-label={placeholder}
+        placeholder={placeholder}
+        value={value}
+        className="min-w-0 flex-1 outline-none placeholder:text-fg-muted"
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" || event.key === "Tab") return
+          event.stopPropagation()
+          if (["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) {
+            event.preventDefault()
+            const items = event.currentTarget.closest("[role=\"menu\"]")?.querySelectorAll<HTMLElement>(
+              "[role^=\"menuitem\"]:not([aria-disabled=true])"
+            )
+            const item = items?.[event.key === "ArrowUp" ? items.length - 1 : 0]
+            if (event.key === "Enter") item?.click()
+            else item?.focus()
+          }
+        }}
+      />
+      {shortcut && <kbd className="rounded border border-hairline px-1 text-xs text-fg-muted">{shortcut}</kbd>}
+    </label>
   )
 }
 

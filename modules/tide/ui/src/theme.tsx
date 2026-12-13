@@ -12,7 +12,21 @@ const DARK_QUERY = "(prefers-color-scheme: dark)"
 
 const listeners = new Set<() => void>()
 
+let accountTheme = false
+let binding: { value: ThemePreference; change: (value: string) => void } | undefined
+
+/** @stability unstable */
+export function bindTheme(value: string, change: (value: string) => void) {
+  binding = { value: value === "dark" || value === "light" ? value : "system", change }
+  notify()
+  return () => {
+    binding = undefined
+  }
+}
+
 function readPreference(): ThemePreference {
+  if (binding) return binding.value
+  if (accountTheme) return "system"
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     return stored === "light" || stored === "dark" ? stored : "system"
@@ -66,6 +80,11 @@ export function useTheme(): {
   const snapshot = useSyncExternalStore(subscribe, resolvedSnapshot, () => "system:light")
   const [preference, resolved] = snapshot.split(":") as [ThemePreference, "light" | "dark"]
   const setPreference = useCallback((next: ThemePreference) => {
+    if (binding) {
+      binding.change(next)
+      return
+    }
+    if (accountTheme) return
     try {
       if (next === "system") localStorage.removeItem(STORAGE_KEY)
       else localStorage.setItem(STORAGE_KEY, next)
@@ -112,8 +131,10 @@ export function ThemeSwitch({ className, labels = false }: { readonly className?
   )
 }
 
-export function initializeTheme() {
+export function initializeTheme(source: "account" | "local" = "local") {
+  accountTheme = source === "account"
   applyTheme(readPreference())
+  if (accountTheme) return
   try {
     document.documentElement.dataset.accent = localStorage.getItem("tide-accent") || "blue"
   } catch {

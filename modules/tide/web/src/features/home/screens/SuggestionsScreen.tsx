@@ -1,4 +1,5 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
+import { usePreference } from "@envoyos/react/Preferences"
 import type { Account } from "@envoyos/tide-domain/accounts/Account"
 import { AccountId, SuggestionId } from "@envoyos/tide-domain/Ids"
 import { Suggestion } from "@envoyos/tide-domain/suggestions/Suggestion"
@@ -107,16 +108,19 @@ export function SuggestionsScreen({ search, onSearch }: SuggestionsScreenProps) 
   )
 
   const tab: HomeTab = search.show ?? "all"
-  const order = search.order ?? "priority"
+  const [savedOrder, rememberOrder] = usePreference("suggestions.order", "priority")
+  const order = search.order ?? (savedOrder === "newest" || savedOrder === "oldest" ? savedOrder : "priority")
   const setTab = useCallback(
     (next: HomeTab) =>
       onSearch({ ...(next === "all" ? {} : { show: next }), ...(order === "priority" ? {} : { order }) }),
     [onSearch, order]
   )
   const setOrder = useCallback(
-    (next: HomeOrder) =>
-      onSearch({ ...(tab === "all" ? {} : { show: tab }), ...(next === "priority" ? {} : { order: next }) }),
-    [onSearch, tab]
+    (next: HomeOrder) => {
+      rememberOrder(next)
+      onSearch({ ...(tab === "all" ? {} : { show: tab }), ...(next === "priority" ? {} : { order: next }) })
+    },
+    [onSearch, tab, rememberOrder]
   )
   const actions = useMemo(() => (
     <>

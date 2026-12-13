@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { useState } from "react"
-import { useLocalStorage } from "usehooks-ts"
+export { usePreference } from "./Preferences.tsx"
 
 /**
  * Show these fields before sending confirmation to the server.
@@ -34,20 +34,4 @@ export function useChoice(options: ReadonlyArray<Choice>) {
   const current = () => options.find((entry) => entry.id === id && !entry.revoked && entry.expires > Date.now())
 
   return { select, selected: current(), confirm: current }
-}
-
-/**
- * Persist presentation choices on the current origin only.
- * @stability unstable
- * @category hooks
- * @since 0.0.1
- */
-export function usePreference(key: string, fallback: string) {
-  const [value, set] = useLocalStorage("envoyos.preference." + key, fallback, {
-    serializer: (text) => text,
-    deserializer: (text) => text,
-    initializeWithValue: false
-  })
-
-  return [value, set] as const
 }

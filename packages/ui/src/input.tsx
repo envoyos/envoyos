@@ -6,19 +6,19 @@ import {
   InputGroup as InputGroupPrimitive
 } from "@ui-sdk/react/input"
 import { cva, type VariantProps } from "class-variance-authority"
-import { XIcon } from "./icons.tsx"
+import { SearchIcon, XIcon } from "./icons.tsx"
 
 import { cn } from "./lib/cn.ts"
 
 /**
- * The Family field: a soft grey well that turns white with a focus ring (in dark it keeps its fill,
+ * A text field uses a soft grey well that turns white with a focus ring (in dark it keeps its fill,
  * since the page colour would read as a hole). The ring follows the text control's
  * `:focus-visible`, so a focused clear or reveal button inside a group keeps its own ring instead.
  * `aria-invalid` on the control, or on a control inside the group, tints it red.
  */
 export const fieldSurface = cva(
   [
-    "w-full min-w-0 bg-panel shadow-hairline text-fg outline-none",
+    "field-surface w-full min-w-0 bg-panel shadow-hairline text-fg outline-none",
     "transition-[background-color,box-shadow,opacity] duration-150 ease-out",
     "hover:bg-[color-mix(in_srgb,var(--color-field),var(--color-ink)_3%)]",
     "focus-visible:bg-bg has-[:is(input,textarea):focus-visible]:bg-bg",
@@ -41,7 +41,7 @@ export const fieldSurface = cva(
     variants: {
       size: {
         sm: "h-6 rounded-sm text-xs",
-        md: "h-[30px] rounded-md text-[13px] pointer-coarse:h-11 pointer-coarse:text-base",
+        md: "h-8 rounded-md text-[13px] pointer-coarse:h-11 pointer-coarse:text-base",
         lg: "h-11 rounded-lg text-base"
       }
     },
@@ -161,5 +161,19 @@ export function InputClear({
     >
       <XIcon aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
     </InputClearPrimitive>
+  )
+}
+
+/** Keep the clear affordance and leading icon inside the field's focus ring. */
+export function SearchField({ className, leading, trailing, ...props }: ComponentProps<typeof InputGroupInput> & {
+  leading?: ReactNode
+  trailing?: ReactNode
+}) {
+  return (
+    <InputGroup className={cn("gap-1", className)}>
+      <InputIcon className="ps-0 [&_svg]:size-4">{leading ?? <SearchIcon />}</InputIcon>
+      <InputGroupInput {...props} type="search" className="[&::-webkit-search-cancel-button]:hidden" />
+      {props.value ? <InputClear aria-label="Clear search" className="size-5" /> : trailing}
+    </InputGroup>
   )
 }

@@ -1,4 +1,4 @@
-import { ProviderMark } from "../../../components/ProviderMark.tsx"
+import { AppLabel } from "@envoyos/ui/app-label"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display, type Entry, keyOf, title } from "../../../lib/records.ts"
@@ -52,8 +52,7 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
                 {title(row)}
               </a>
               <span className="flex items-center gap-2 truncate text-fg-muted">
-                {row.app === "tide" && <ProviderMark provider="tide" />}
-                {display("app", row.app)}
+                {row.app ? <AppLabel app={String(row.app)} /> : display("app", row.app)}
               </span>
               {traces
                 ? (

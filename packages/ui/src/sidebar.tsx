@@ -62,7 +62,7 @@ export function SidebarProvider({
   open: openProp,
   defaultOpen = true,
   onOpenChange,
-  storageKey = "envoyos-sidebar",
+  storageKey = null,
   shortcut = true,
   width = "244px",
   railWidth = "64px",

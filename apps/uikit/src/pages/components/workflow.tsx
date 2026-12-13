@@ -1,3 +1,4 @@
+import { ViewMenu } from "@envoyos/ui/filter-menu"
 /**
  * A local retry rehearsal with no connection to the workflow service.
  * @stability unstable
@@ -54,16 +55,13 @@ export default function Workflow() {
         <span className="flex items-center gap-2 font-medium">
           <WorkflowIcon size={16} /> Workflows <span className="text-fg-subtle">/</span> Archive
         </span>
-        <label className="flex items-center gap-3 text-sm">
-          <span className="sr-only">Example state</span>
-          <select
-            className="rounded-sm bg-field p-2 focus-ring"
-            value={state}
-            onChange={(event) => setState(event.currentTarget.value as keyof typeof states)}
-          >
-            {Object.keys(states).map((name) => <option key={name}>{name}</option>)}
-          </select>
-        </label>
+        <ViewMenu
+          raised
+          label="Example state"
+          value={state}
+          options={Object.keys(states)}
+          change={(value) => setState(value as keyof typeof states)}
+        />
       </header>
       <div className="grid min-w-0 gap-5 p-5 sm:p-8">
         <h2 className="flex items-center gap-3 text-xl font-medium tracking-tight">

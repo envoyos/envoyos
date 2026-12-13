@@ -37,6 +37,11 @@ function Reminder() {
   )
 }
 
+function availability(minutes: number) {
+  if (outsideHours(minutes)) return 0
+  return minutes < 12 * 60 ? 0.75 : minutes < 14 * 60 ? 0.25 : 1
+}
+
 function OfficeHours() {
   const [time, setTime] = useState<number | null>(null)
   const change = useCallback((minutes: number) => setTime(minutes), [])
@@ -46,6 +51,7 @@ function OfficeHours() {
         value={time}
         onValueChange={change}
         isDisabled={outsideHours}
+        shading={availability}
         placeholder="Pick a time"
         aria-label="Call time"
         className="w-full"
@@ -64,6 +70,11 @@ const PROPS = [
     type: "(minutes) => boolean",
     description: "Times that can't be chosen. They stay in the list, dimmed, so the day keeps its shape."
   },
+  {
+    name: "shading",
+    type: "(minutes) => number",
+    description: "Returns a value from 0 to 1 for the bar beside each time."
+  },
   { name: "placeholder", type: "string", default: "\"Time\"", description: "Shown before a time is chosen." },
   { name: "size", type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "The field's height." }
 ] as const
@@ -80,13 +91,13 @@ export default function TimePickerPage() {
       <Section title="Times that can't be chosen">
         <Preview
           height="lg"
-          code={`<TimePicker value={minutes} onValueChange={setMinutes} isDisabled={(m) => m < 540 || m >= 1080} />`}
+          code={`<TimePicker value={minutes} onValueChange={setMinutes} isDisabled={outsideHours} shading={availability} />`}
         >
           <OfficeHours />
         </Preview>
         <Note>
-          The schedule dialog dims the times already past and, for a reply, those after it expires. A popover on
-          desktop, a sheet on small touch screens.
+          Longer bars indicate more people are available. Times outside office hours stay visible but cannot be
+          selected.
         </Note>
       </Section>
 

@@ -283,6 +283,12 @@ export type DataTableProps<TData extends RowData> = {
   readonly virtualHeight?: number
   readonly pageSize?: number
   readonly loading?: boolean
+  readonly preferences?: {
+    readonly sorting: ReadonlyArray<{ readonly id: string; readonly desc: boolean }> | undefined
+    readonly hidden: ReadonlyArray<string> | undefined
+    readonly sort: (next: SortingState) => void
+    readonly hide: (next: ReadonlyArray<string>) => void
+  }
   readonly initialSorting?: ReadonlyArray<{ readonly id: string; readonly desc: boolean }>
   readonly initialHidden?: ReadonlyArray<string>
   readonly toolbar?: ReactNode
@@ -305,6 +311,7 @@ export function DataTable<TData extends RowData>({
   virtualHeight,
   pageSize = 8,
   loading = false,
+  preferences,
   initialSorting,
   initialHidden,
   toolbar,
@@ -318,12 +325,20 @@ export function DataTable<TData extends RowData>({
   const [debounced, debouncer] = useDebouncedValue(query, { wait: 180 }, (state) => ({
     isPending: state.isPending
   }))
-  const [sorting, setSorting] = useState<SortingState>(() =>
+  const [localSorting, setSorting] = useState<SortingState>(() =>
     (initialSorting ?? []).map((sort) => ({ id: sort.id, desc: sort.desc }))
   )
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
-  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(() =>
+  const [localVisibility, setColumnVisibility] = useState<ColumnVisibilityState>(() =>
     Object.fromEntries((initialHidden ?? []).map((id) => [id, false]))
+  )
+  const sorting = useMemo(() => preferences?.sorting?.map((item) => ({ ...item })) ?? localSorting, [
+    preferences?.sorting,
+    localSorting
+  ])
+  const columnVisibility = useMemo(
+    () => preferences?.hidden ? Object.fromEntries(preferences.hidden.map((id) => [id, false])) : localVisibility,
+    [preferences?.hidden, localVisibility]
   )
   const [page, setPage] = useState<PaginationState>({ pageIndex: 0, pageSize })
   const [focused, setFocused] = useState(-1)
@@ -351,9 +366,16 @@ export function DataTable<TData extends RowData>({
     data: rows,
     getRowId,
     state,
-    onSortingChange: setSorting,
+    onSortingChange: preferences
+      ? (next) => preferences.sort(typeof next === "function" ? next(sorting) : next)
+      : setSorting,
     onRowSelectionChange: setRowSelection,
-    onColumnVisibilityChange: setColumnVisibility,
+    onColumnVisibilityChange: preferences ?
+      (next) => {
+        const visibility = typeof next === "function" ? next(columnVisibility) : next
+        preferences.hide(Object.keys(visibility).filter((id) => visibility[id] === false))
+      } :
+      setColumnVisibility,
     onPaginationChange: setPage,
     globalFilterFn: "includesString",
     enableRowSelection: selectable

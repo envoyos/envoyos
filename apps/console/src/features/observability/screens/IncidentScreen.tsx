@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Status } from "@envoyos/ui/status"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display } from "../../../lib/records.ts"
 
@@ -28,14 +29,9 @@ export function IncidentScreen() {
       {milestones.map(([label, time]) => (
         <li key={label}>
           <h3 className="flex items-center gap-2">
-            <span
-              className={typeof time === "number"
-                ? "size-2 rounded-full bg-accent-solid"
-                : "size-2 rounded-full border border-icon-muted"}
-            />
-            {label}
+            <Status kind={typeof time === "number" ? "success" : "waiting"}>{label}</Status>
           </h3>
-          <p className="ml-4 mt-1 text-xs tabular-nums text-fg-muted">{display("at", time)}</p>
+          <p className="ml-5 mt-1 text-xs tabular-nums text-fg-muted">{display("at", time)}</p>
         </li>
       ))}
     </ol>

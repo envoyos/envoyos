@@ -1,25 +1,25 @@
-import type { Page } from "./pages.ts"
+import { groups, pages } from "./pages.ts"
+
+export const defaults = pages.map(([key]) => key)
+
+/** Ignore retired keys and append new destinations in registry order. */
+function ordered<T>(entries: ReadonlyArray<T>, keys: ReadonlyArray<string>, identify: (entry: T) => string) {
+  const positions = new Map(keys.map((key, index) => [key, index]))
+  const rank = (item: T) => positions.get(identify(item)) ?? keys.length
+  return [...entries].sort((a, b) => rank(a) - rank(b))
+}
 
 /**
- * Start with daily destinations. All other pages remain searchable.
  * @stability unstable
- * @category navigation
  * @since 0.0.1
  */
-export const defaults: ReadonlyArray<Page> = [
-  "overview",
-  "inbox",
-  "activity",
-  "applications",
-  "deployments",
-  "workflows",
-  "runs",
-  "queues",
-  "storage",
-  "agents",
-  "usage",
-  "accounts",
-  "logs",
-  "traces",
-  "incidents"
-]
+export function sidebarLayout(sections: string, items: string, favorites: ReadonlyArray<string>) {
+  const ids = items.split(",")
+  const layout = groups.map(([name, entries]) => ({
+    name: String(name),
+    entries: ordered<typeof pages[number]>(entries, ids, ([key]) => key)
+  }))
+  const pinned = pages.filter(([key]) => favorites.includes(key))
+  if (pinned.length) layout.unshift({ name: "Favorites", entries: ordered(pinned, favorites, ([key]) => key) })
+  return ordered(layout, sections.split(","), (group) => group.name)
+}

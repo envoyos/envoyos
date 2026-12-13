@@ -13,13 +13,14 @@ import { ease } from "./lib/motion.ts"
 export const cardVariants = cva("relative flex flex-col rounded-xl text-fg", {
   variants: {
     variant: {
-      elevated: "bg-panel shadow-card [--surface:var(--color-panel)]",
+      elevated: "panel-surface bg-panel shadow-card [--surface:var(--color-panel)]",
       outline: "bg-bg shadow-hairline [--surface:var(--color-bg)]",
       flat: "bg-beige [--surface:var(--color-beige)]",
       field: "bg-field [--surface:var(--color-field)]"
     },
     interactive: {
-      true: "cursor-pointer outline-none transition-shadow duration-200 ease-snappy hover:shadow-raised focus-ring",
+      true:
+        "cursor-pointer outline-none transition-[background-color,box-shadow] duration-150 hover:bg-[color-mix(in_srgb,var(--surface),var(--color-ink)_4%)] active:bg-[color-mix(in_srgb,var(--surface),var(--color-ink)_7%)] hover:shadow-raised focus-ring",
       false: ""
     }
   },

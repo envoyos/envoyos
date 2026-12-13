@@ -30,6 +30,7 @@ import { session } from "../identity/BrowserSession.ts"
 import { searchPolicy } from "../workspace/http.ts"
 import { providers as searchProviders } from "../workspace/Providers.ts"
 import { catalogPrices } from "./Catalog.ts"
+import { suggestFilters } from "./Filters.ts"
 
 const authorize = (apps: ReadonlyArray<string>, app: string) =>
   session(apps, app, (call) =>
@@ -93,10 +94,12 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
       )
 
       return handlers.handleAll({
+        filters: ({ payload }) => owner((actor) => suggestFilters(actor, payload)),
         catalog: () => owner(() => read),
         providers: () => owner(() => Effect.succeed(providers.literals)),
         connect: ({ payload }) => owner((actor) => Models.connect(actor, payload)),
-        install: ({ payload }) => owner((actor) => Models.install(actor, payload)),
+        install: ({ payload }) =>
+          owner((actor) => Models.install({ ...actor, apps: [...actor.apps, "system"] }, payload)),
         profiles: () => owner(Models.list),
         models: () =>
           owner((actor) =>
@@ -108,7 +111,8 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
               )
             )
           ),
-        configure: ({ payload }) => owner((actor) => Models.configure(actor, payload)),
+        configure: ({ payload }) =>
+          owner((actor) => Models.configure({ ...actor, apps: [...actor.apps, "system"] }, payload)),
 
         budgets: () => owner((actor) => json(Budgets.list(actor))),
         budget: ({ payload }) => owner((actor) => json(Budgets.configure(actor, payload))),

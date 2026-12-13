@@ -23,6 +23,7 @@ import { TestClock } from "effect/testing"
 import { randomBytes, randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
+import { suggestFilters } from "../../src/modules/ai/Filters.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const profile = {
@@ -92,7 +93,13 @@ const receiver = Effect.gen(function*() {
         return
       }
 
-      const content = response_format ? JSON.stringify({ count: 7 }) : "Done"
+      const content = response_format
+        ? JSON.stringify(
+          model === "filter"
+            ? { any: false, rules: [{ field: "status", exclude: false, values: ["failed"] }] }
+            : { count: 7 }
+        )
+        : "Done"
 
       response.end(
         JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 6, completion_tokens: 2 } })
@@ -264,6 +271,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
         assert.strictEqual((yield* Effect.flip(generate(actor, "alpha", prompt()))).reason, "Budget")
         assert.strictEqual(calls.length, 1)
+      }).pipe(Effect.provide([runtime, services]))
+    }))
+
+  it.effect("constrains Console suggestions to the requested fields through the system model", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services } = yield* receiver
+      yield* Effect.gen(function*() {
+        yield* Models.configure(
+          { ...actor, apps: ["system"] },
+          { ...profile, apps: ["system"], aliases: ["console-filter"], model: "filter", maxTokens: 600 }
+        )
+        const request = { key: randomUUID(), question: "failed runs", fields: ["status"], dates: [] }
+        const result = yield* suggestFilters(actor, request)
+        assert.deepStrictEqual(result.rules, [{ field: "status", exclude: false, values: ["failed"] }])
+        const invalid = yield* Effect.flip(suggestFilters(actor, { ...request, key: randomUUID(), fields: ["app"] }))
+        assert.strictEqual(invalid._tag === "AIError" && invalid.reason, "Malformed")
       }).pipe(Effect.provide([runtime, services]))
     }))
 

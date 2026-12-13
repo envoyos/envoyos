@@ -15,9 +15,8 @@ import { fieldSurface } from "./input.tsx"
 import { cn } from "./lib/cn.ts"
 
 const STEP = [
-  "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-xs bg-bg text-fg shadow-hairline",
+  "grid size-6 pointer-coarse:size-9 shrink-0 place-items-center rounded-sm surface-control text-fg",
   "transition-[background-color,scale,opacity] duration-150 hover:bg-bg-2 focus-ring",
-  "dark:bg-field-2 dark:shadow-none dark:hover:bg-[color-mix(in_srgb,var(--color-field-2),var(--color-ink)_8%)]",
   "data-disabled:pointer-events-none data-disabled:opacity-35",
   // A disabled field already dims as a whole; its steppers must not fade a second time.
   "group-has-[input:disabled]/number:opacity-100!"
@@ -63,11 +62,11 @@ export function NumberInput({
           {...(id === undefined ? {} : { id })}
           {...(placeholder === undefined ? {} : { placeholder })}
           {...(ariaLabel === undefined ? {} : { "aria-label": ariaLabel })}
-          className="h-full min-w-0 flex-1 bg-transparent text-center text-ellipsis text-sm pointer-coarse:text-base font-medium tabular-nums tracking-[-0.02em] outline-none placeholder:font-normal placeholder:text-fg-subtle"
+          className="h-full min-w-0 flex-1 bg-transparent text-center text-ellipsis text-[13px] pointer-coarse:text-base font-medium tabular-nums tracking-[-0.02em] outline-none placeholder:font-normal placeholder:text-fg-subtle"
         />
         {unit ?
           (
-            <NumberInputScrubArea className="cursor-ew-resize rounded-sm px-1 text-[15px] font-medium text-fg-subtle select-none hover:text-fg-muted">
+            <NumberInputScrubArea className="cursor-ew-resize rounded-sm px-1 text-[13px] font-medium text-fg-subtle select-none hover:text-fg-muted">
               {unit}
             </NumberInputScrubArea>
           ) :

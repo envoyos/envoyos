@@ -3,6 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppLabel } from "@envoyos/ui/app-label"
+import { Progress } from "@envoyos/ui/progress"
 import { Status } from "../../../components/Status.tsx"
 import { type Entry, keyOf, state, title } from "../../../lib/records.ts"
 
@@ -41,16 +43,17 @@ export function Queues({ rows, link }: { rows: ReadonlyArray<Entry>; link: (id: 
                 className="mb-2 grid gap-2 rounded-lg border border-hairline bg-panel/50 p-3 hover:bg-hover"
               >
                 <div className="flex items-center justify-between gap-2 text-xs text-fg-muted">
-                  <span className="truncate">{String(row.app ?? keyOf(row))}</span>
+                  <span className="truncate">{row.app ? <AppLabel app={String(row.app)} /> : keyOf(row)}</span>
                   <Status row={row} />
                 </div>
                 <span className="truncate font-medium">{title(row)}</span>
                 {typeof row.progress === "number" && row.progress >= 0 && row.progress <= 100 && (
-                  <progress
+                  <Progress
                     aria-label={title(row)}
                     max={100}
                     value={row.progress}
-                    className="h-1 w-full overflow-hidden rounded-full accent-accent-solid"
+                    className="w-full"
+                    size="sm"
                   />
                 )}
               </a>

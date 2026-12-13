@@ -27,6 +27,41 @@ const call = (tx: Transaction, actor: Actor) => ({
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
+  it.effect("shares versioned preferences across devices without crossing app or owner boundaries", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const user = owner()
+        const value = {
+          version: 1,
+          values: { "sidebar.order": ["events", "runs"], "display": { "layout": "Board" }, "theme": "dark" }
+        }
+        const get = (actor: Actor, app: string, key: string) =>
+          db.transaction((tx) => read(call(tx, actor), app, "desktop", key))
+        const set = (version: number, revision: number) =>
+          db.transaction((tx) =>
+            write(call(tx, user), "alpha", "mobile", "ui.alpha", {
+              scope: "application",
+              value: { ...value, version },
+              revision
+            })
+          )
+        yield* set(1, 0)
+        assert.deepStrictEqual((yield* get(user, "alpha", "ui.alpha")).value, value)
+        assert.deepStrictEqual((yield* get(owner(), "alpha", "ui.alpha")).value, { version: 1, values: {} })
+        assert.strictEqual((yield* Effect.flip(get(user, "beta", "ui.alpha")))._tag, "SettingsError")
+        assert.strictEqual((yield* Effect.flip(set(2, 1)))._tag, "SettingsError")
+        const stale = yield* Effect.flip(set(1, 0))
+        assert.strictEqual(stale._tag === "SettingsError" && stale.reason, "Conflict")
+        yield* db.transaction((tx) =>
+          write(call(tx, user), "system", "desktop", "ui.console", { scope: "owner", revision: 0, value })
+        )
+        assert.deepStrictEqual((yield* get(user, "system", "ui.console")).value, value)
+        assert.deepStrictEqual((yield* get(user, "system", "ui.home")).value, { version: 1, values: {} })
+      }).pipe(Effect.provide([runtime, local]))
+    }))
+
   it.effect("resolves the narrowest timezone and retains revisions across resets and cache restarts", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

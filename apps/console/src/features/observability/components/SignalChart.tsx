@@ -60,7 +60,12 @@ export function SignalChart({ rows, traces, range, select }: {
             : "Returned records over time"}
         </span>
         {range && (
-          <button className="shrink-0 text-fg hover:underline" onClick={() => select(undefined)}>Clear range</button>
+          <button
+            className="focus-ring rounded-md px-1.5 py-1 shrink-0 text-fg hover:bg-hover active:bg-pressed"
+            onClick={() => select(undefined)}
+          >
+            Clear range
+          </button>
         )}
       </div>
       <div
@@ -80,7 +85,7 @@ export function SignalChart({ rows, traces, range, select }: {
               onBlur={() => setHover(undefined)}
               onMouseEnter={() => setHover(index)}
               onClick={() => select(selected ? undefined : [start, start + width])}
-              className={"flex flex-1 flex-col justify-end items-center enabled:hover:bg-hover aria-pressed:bg-selected " +
+              className={"focus-ring rounded-t-sm flex flex-1 flex-col justify-end items-center enabled:hover:bg-hover enabled:active:bg-pressed aria-pressed:bg-selected " +
                 (range && !selected ? "opacity-40" : "")}
             >
               <span

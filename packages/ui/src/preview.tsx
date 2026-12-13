@@ -84,7 +84,7 @@ export function PreviewPanel({ app, scenarios, state }: { app: string; scenarios
       <dialog
         ref={panel}
         aria-label={app + " preview"}
-        className="fixed inset-y-0 mr-2 ml-auto h-[calc(100dvh-1rem)] max-h-none w-[min(20rem,94vw)] rounded-xl border border-hairline bg-popover p-4 text-left text-sm text-fg shadow-overlay backdrop:bg-black/25"
+        className="popup-surface fixed inset-y-0 mr-2 ml-auto h-[calc(100dvh-1rem)] max-h-none w-[min(20rem,94vw)] rounded-xl border border-hairline bg-popover p-4 text-left text-sm text-fg shadow-overlay backdrop:bg-black/25"
         onClick={(event) => {
           if (
             event.target === event.currentTarget && event.clientX < event.currentTarget.getBoundingClientRect().left
@@ -96,7 +96,7 @@ export function PreviewPanel({ app, scenarios, state }: { app: string; scenarios
           <button
             type="button"
             aria-label="Close preview controls"
-            className="rounded-md p-2 hover:bg-hover focus-ring"
+            className="rounded-md p-2 hover:bg-hover active:bg-pressed focus-ring"
             onClick={() => panel.current?.close()}
           >
             <XIcon size={16} />
@@ -111,7 +111,7 @@ export function PreviewPanel({ app, scenarios, state }: { app: string; scenarios
             key={key}
             href={"?preview=" + key}
             aria-current={key === state ? "page" : undefined}
-            className="flex items-center justify-between rounded-md px-2.5 py-2 hover:bg-hover aria-current:bg-selected focus-ring"
+            className="flex items-center justify-between rounded-md px-2.5 py-2 hover:bg-hover active:bg-pressed aria-current:bg-selected aria-current:text-ink focus-ring"
           >
             {label}
             {key === state && <CheckIcon size={15} />}

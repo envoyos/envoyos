@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react/Hooks"
+import { usePreference } from "@envoyos/react/Preferences"
 import { useTheme } from "@envoyos/tide-ui/theme"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type ChangeEvent, useCallback, useEffect } from "react"
-import { useLocalStorage } from "usehooks-ts"
 import { currentUserAtom } from "../../../atoms/session.ts"
 import { ProfileAvatar } from "../../../components/ProfileAvatar.tsx"
 
@@ -11,10 +11,7 @@ const themes = [["light", "Light"], ["dark", "Dark"], ["system", "Use system set
 
 export function Appearance() {
   const { preference, setPreference } = useTheme()
-  const [accent, setAccent] = useLocalStorage("tide-accent", "blue", {
-    serializer: (value) => value,
-    deserializer: (value) => value
-  })
+  const [accent, setAccent] = usePreference("accent", "blue")
   const chooseAccent = useCallback((event: ChangeEvent<HTMLInputElement>) => setAccent(event.currentTarget.value), [
     setAccent
   ])
@@ -36,7 +33,7 @@ export function Appearance() {
           <p className="truncate font-bold">{name}</p>
           <p className="text-sm text-fg-muted">
             Your theme and <span className="font-medium text-accent-700">accent color</span>{" "}
-            apply to all accounts on this browser.
+            apply to all your Tide accounts across devices.
           </p>
         </div>
       </div>

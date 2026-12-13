@@ -69,6 +69,13 @@ export function bind(principal: string, grantRevision: string, source: Source) {
     ).pipe(Atom.setIdleTTL(0))
   })
 
+  // Opening another message must not interrupt the preceding read receipt.
+  const readReceipt = Atom.family((id: string) =>
+    Atom.fn<void>()((_, get) =>
+      protect(source.write("read")({ row: { id }, params: { id }, key: crypto.randomUUID(), value: "" }, get))
+    ).pipe(Atom.setIdleTTL("30 seconds"))
+  )
+
   function command(action: Change["action"]) {
     return { registry, atom: commandAtom(action) }
   }
@@ -76,6 +83,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
   return {
     runtime,
     command,
+    readReceipt: (id: string) => ({ registry, atom: readReceipt(id) }),
     preview: !source.connection,
     list: collection("pages", source.list),
     detail: collection("details", source.detail)

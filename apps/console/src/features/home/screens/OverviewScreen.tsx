@@ -47,8 +47,10 @@ function Samples({ rows, href }: { rows: ReadonlyArray<Entry>; href: (page: Page
               )}
             <MetricTrend row={row} />
             <footer className="flex flex-wrap items-center justify-between gap-1 mt-auto pt-3 text-[11px]">
-              <Status row={row} />
-              {typeof row.collectedAt === "number" && <time>{new Date(row.collectedAt).toLocaleTimeString()}</time>}
+              {row.freshness === "unavailable" && <Status row={row} />}
+              {typeof row.collectedAt === "number" && (
+                <time className="ml-auto">{new Date(row.collectedAt).toLocaleTimeString()}</time>
+              )}
             </footer>
           </a>
         )

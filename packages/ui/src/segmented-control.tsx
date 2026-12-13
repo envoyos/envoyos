@@ -61,7 +61,7 @@ export function SegmentedControl({
     >
       <SegmentedControlIndicator
         className={cn(
-          "absolute -z-10 rounded-(--seg-inner) bg-bg opacity-0 shadow-(--shadow-knob) dark:bg-field-2",
+          "absolute -z-10 rounded-(--seg-inner) bg-panel opacity-0 shadow-(--shadow-control) dark:bg-field-2 dark:ring-[0.5px] dark:ring-white/15",
           "top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width)",
           "transition-[left,top,width,height,opacity] duration-150 ease-swift data-visible:opacity-100 motion-reduce:transition-opacity"
         )}

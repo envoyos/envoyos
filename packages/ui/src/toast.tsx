@@ -116,7 +116,7 @@ function ToastView({ data }: { readonly data: ToastData<ReactNode> }) {
   return (
     <Toast
       className={cn(
-        "pointer-events-auto absolute inset-x-0 bottom-0 mx-auto w-full max-w-full group-data-[align=start]/toasts:ms-0 group-data-[align=end]/toasts:me-0 overflow-hidden rounded-xl py-[0.5px] bg-popover text-fg shadow-popover outline-none select-none focus-visible:shadow-focus",
+        "pointer-events-auto absolute inset-x-0 bottom-0 mx-auto w-full max-w-full group-data-[align=start]/toasts:ms-0 group-data-[align=end]/toasts:me-0 popup-surface overflow-hidden rounded-xl py-[0.5px] bg-popover text-fg shadow-popover outline-none select-none focus-visible:shadow-focus",
         "h-(--toast-height) [--y:calc(var(--toast-index)*-10px)] [scale:calc(1-var(--toast-index)*0.05)] [translate:var(--toast-swipe-x,0px)_calc(var(--y)+var(--toast-swipe-y,0px))] [z-index:calc(100-var(--toast-index))]",
         "transition-[translate,scale,opacity,height] duration-200 ease-snappy",
         "not-data-front:not-data-expanded:h-(--toast-front-height) data-expanded:[--y:calc(-1*(var(--toast-offset)+var(--toast-index)*10px))] data-expanded:[scale:1]",

@@ -26,7 +26,7 @@ export interface View {
   readonly before: string
   readonly level?: "error" | "warning" | "info"
   readonly app?: string
-  readonly mode: "all" | "slow" | "failures"
+  readonly mode: "all" | "slow" | "failures" | "slow,failures"
 }
 
 /**
@@ -73,6 +73,23 @@ export function state(row: Entry) {
   )
 }
 
+const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
+const calendar = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
+const fullDate = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
+
+function readableTime(value: number) {
+  const date = new Date(value)
+  const now = new Date()
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  const day = date.toDateString() === now.toDateString() ?
+    "Today" :
+    date.toDateString() === yesterday.toDateString() ?
+    "Yesterday" :
+    (date.getFullYear() === now.getFullYear() ? calendar : fullDate).format(date)
+  return day + " at " + clock.format(date)
+}
+
 /**
  * Display milliseconds in the operator's local time zone.
  * @stability unstable
@@ -84,10 +101,10 @@ export function display(key: string, value: unknown): string {
   if (typeof value === "boolean") return value ? "Yes" : "No"
   if (typeof value === "number") {
     if (
-      value > 1e11 &&
+      value > 1e11 && value <= 8.64e15 &&
       /at$|created|updated|started|finished|deadline|heartbeat|expires|checked|verified|due|lastuse|occurred|detected|acknowledged|resolved|^to$|^from$/i
         .test(key)
-    ) return new Date(value).toLocaleString()
+    ) return readableTime(value)
     if (key === "bytes") return value.toLocaleString() + " B"
     if (key.endsWith("Ms")) return value.toLocaleString() + " ms"
     return value.toLocaleString()

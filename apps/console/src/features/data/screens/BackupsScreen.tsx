@@ -40,7 +40,7 @@ export function BackupsScreen() {
         </div>
       )}
     >
-      <section className="m-5 rounded-lg border border-hairline bg-panel/40 p-5">
+      <section data-surface="card" className="m-5 rounded-lg bg-panel p-5">
         <h3 className="text-xs text-fg-muted">Latest verified recovery point</h3>
         <p className="mt-1 text-lg font-medium">
           {verified ? display("started", verified.started) : "No verified backups"}

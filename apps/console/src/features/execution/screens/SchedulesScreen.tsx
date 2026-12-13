@@ -1,3 +1,4 @@
+import { AppLabel } from "@envoyos/ui/app-label"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -33,7 +34,7 @@ export function SchedulesScreen() {
                     >
                       <div>
                         <strong className="font-medium">{title(row)}</strong>
-                        <p className="text-xs text-fg-muted">{String(row.app)}</p>
+                        <p className="text-xs text-fg-muted">{row.app != null && <AppLabel app={String(row.app)} />}</p>
                       </div>
                       <div>
                         <code className="text-xs">

@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 
+import { Progress } from "@envoyos/ui/progress"
 import { useScreen } from "../../../hooks/useScreen.ts"
 
 /**
@@ -30,7 +31,7 @@ export function AgentRunScreen() {
       {used !== undefined && (
         <label className="mt-4 block text-xs text-fg-muted">
           Budget used {(used * 100).toFixed(1)}%
-          <progress className="mt-2 block h-1.5 w-full accent-accent-solid" max={1} value={Math.min(1, used)} />
+          <Progress className="mt-2 w-full" aria-label="Progress" max={1} value={Math.min(1, used)} />
         </label>
       )}
     </section>

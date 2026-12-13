@@ -48,7 +48,7 @@ export const dayClass = [
   "data-outside:text-fg-subtle data-disabled:pointer-events-none data-disabled:text-fg-faint",
   "data-unavailable:text-fg-faint data-unavailable:line-through data-unavailable:hover:bg-transparent",
   "data-range-middle:rounded-none data-range-middle:bg-pressed data-preview:bg-pressed",
-  "data-selected:not-data-range-middle:bg-ink data-selected:not-data-range-middle:text-on-ink",
+  "data-selected:not-data-range-middle:bg-accent-solid data-selected:not-data-range-middle:text-white",
   "data-range-start:not-data-range-end:rounded-e-none data-range-end:not-data-range-start:rounded-s-none",
   // The band rounds off where a week wraps, so each row reads as its own segment.
   "data-range-middle:first:rounded-s-full data-range-middle:last:rounded-e-full data-range-start:last:rounded-e-full data-range-end:first:rounded-s-full"
@@ -121,7 +121,7 @@ export function Calendar({
       onValueChange={changeValue}
       className={cn(
         "inline-grid grid-cols-[auto_1fr_auto] items-center gap-y-3 text-fg",
-        !bare && "rounded-lg bg-panel p-2.5 shadow-card",
+        !bare && "panel-surface rounded-xl bg-panel p-2.5 shadow-card",
         className
       )}
     >

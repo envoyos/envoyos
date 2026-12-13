@@ -1,3 +1,5 @@
+import { FilterChoices } from "@envoyos/ui/filter-menu"
+import { ViewIcon } from "@envoyos/ui/view-icon"
 /**
  * The data table page's invoices: rows, columns, and the live demo where row menus, the status filter and
  * the bulk bar change the rows they act on.
@@ -16,11 +18,8 @@ import {
 } from "@envoyos/ui/data-table"
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@envoyos/ui/dropdown-menu"
@@ -32,7 +31,6 @@ import {
   DownloadIcon,
   EllipsisIcon,
   EyeIcon,
-  FilterIcon,
   SendIcon,
   type SystemIcon,
   WalletIcon,
@@ -268,7 +266,7 @@ export function InvoicesTable({
   readonly initialHidden?: ReadonlyArray<string>
 }) {
   const [invoices, setInvoices] = useState(initial)
-  const [shown, setShown] = useState<ReadonlySet<string>>(() => new Set(STATUSES))
+  const [shown, setShown] = useState<ReadonlyArray<string>>(STATUSES)
 
   const change = useCallback((ids: ReadonlyArray<string>, next: Change) => {
     const targets = new Set(ids)
@@ -297,42 +295,30 @@ export function InvoicesTable({
     (rows: ReadonlyArray<DataTableRow<InvoiceRow>>) => <BulkActions rows={rows} onChange={change} />,
     [change]
   )
-  const toggleStatus = useCallback(
-    (checked: boolean, details: { readonly value: string }) =>
-      setShown((current) => {
-        const next = new Set(current)
-        if (checked) {
-          next.add(details.value)
-        } else {
-          next.delete(details.value)
-        }
-        return next
-      }),
-    []
-  )
-  const visible = useMemo(() => invoices.filter((invoice) => shown.has(invoice.status)), [invoices, shown])
-  const filtered = shown.size < STATUSES.length
-
+  const visible = useMemo(() => invoices.filter((invoice) => shown.includes(invoice.status)), [invoices, shown])
+  const filtered = shown.length < STATUSES.length
   const toolbar = useMemo(
     () => (
-      <DropdownMenu onCheckedChange={toggleStatus}>
+      <DropdownMenu>
         <DropdownMenuTrigger variant={filtered ? "soft" : "secondary"}>
-          <FilterIcon aria-hidden="true" />
-          {filtered ? `Status, ${shown.size} of ${STATUSES.length}` : "Status"}
+          <ViewIcon name="filter" />
+          {filtered ? `Status, ${shown.length} of ${STATUSES.length}` : "Status"}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Show invoices</DropdownMenuLabel>
-            {STATUSES.map((status) => (
-              <DropdownMenuCheckboxItem key={status} value={status} checked={shown.has(status)}>
-                {STATUS[status].label}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuGroup>
+          <FilterChoices
+            label="Show invoices"
+            options={STATUSES}
+            value={shown}
+            change={setShown}
+            renderValue={(_, value) => {
+              const status = STATUS[value as Payment["status"]]
+              return <Badge tone={status.tone}>{status.label}</Badge>
+            }}
+          />
         </DropdownMenuContent>
       </DropdownMenu>
     ),
-    [filtered, shown, toggleStatus]
+    [filtered, shown]
   )
 
   return (

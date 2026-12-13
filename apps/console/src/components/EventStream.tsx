@@ -1,6 +1,6 @@
+import { AppMark, appName } from "@envoyos/ui/app-label"
 import { useScreen } from "../hooks/useScreen.ts"
 import { display, type Entry, keyOf, title } from "../lib/records.ts"
-import { ProviderMark } from "./ProviderMark.tsx"
 
 /**
  * Show a human activity timeline and a technical event stream from the same records.
@@ -48,7 +48,7 @@ export function EventStream({ rows }: { rows: ReadonlyArray<Entry> }) {
               className="relative flex items-center gap-3 rounded-md px-2 py-3 hover:bg-hover focus-within:bg-selected"
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-hairline bg-panel text-xs uppercase">
-                {row.app === "tide" ? <ProviderMark provider="tide" /> : String(row.app ?? "system").slice(0, 2)}
+                <AppMark app={String(row.app ?? "system")} />
               </span>
               <div className="min-w-0 flex-1">
                 <a
@@ -61,7 +61,7 @@ export function EventStream({ rows }: { rows: ReadonlyArray<Entry> }) {
                 </a>
                 <p className="truncate text-xs text-fg-muted">
                   {[
-                    row.app,
+                    appName(String(row.app ?? "system")),
                     row.resource,
                     row.resourceId,
                     row.revision != null ? "Revision " + String(row.revision) : null

@@ -80,7 +80,7 @@ export function Checkbox({ className, onCheckedChange, ...props }: CheckboxProps
       className={cn(
         "grid size-3.5 relative before:absolute before:inset-[-5px] pointer-coarse:size-5 shrink-0 place-items-center rounded-[3px] border border-icon bg-bg text-white dark:bg-transparent",
         "transition-[background-color,border-color,box-shadow,scale] duration-[80ms] ease-out focus-ring",
-        "hover:border-[color-mix(in_srgb,var(--color-icon),var(--color-icon-strong)_35%)] active:duration-75",
+        "hover:not-data-checked:not-data-indeterminate:border-accent-solid active:duration-75",
         // The solid accent keeps the white tick readable in dark, where `accent` itself turns light.
         "data-checked:border-accent-solid data-checked:bg-accent-solid data-indeterminate:border-accent-solid data-indeterminate:bg-accent-solid",
         "aria-invalid:border-danger",

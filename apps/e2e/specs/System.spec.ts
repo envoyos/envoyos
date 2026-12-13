@@ -159,10 +159,10 @@ test("reviewing event deliveries does not replay the event until confirmed", asy
   await dialog.getByRole("button", { name: "Review deliveries" }).click()
 
   await expect(dialog.getByText("Retry deliveries for Search index")).toBeVisible()
-  await expect(page.getByText("Preview updated")).toHaveCount(0)
+  await expect(page.getByText("Change saved")).toHaveCount(0)
 
   await dialog.getByRole("button", { name: "Replay event" }).click()
-  await expect(page.getByText("Preview updated")).toBeVisible()
+  await expect(page.getByText("Change saved")).toBeVisible()
 })
 
 test("Console keeps empty artwork bounded and filters inbox messages in place", async ({ page }) => {
@@ -179,7 +179,12 @@ test("Console keeps empty artwork bounded and filters inbox messages in place", 
   await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible()
   await page.getByRole("button", { name: "Add filter" }).click()
   await page.getByRole("menuitem", { name: "Status" }).hover()
-  await page.getByRole("menuitemradio", { name: "Read", exact: true }).click()
+  await page.getByRole("menuitemcheckbox", { name: "Read", exact: true }).click()
+  await page.getByRole("menuitemcheckbox", { name: "Unread", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Edit Status filter" })).toHaveText("2 statuses")
+  await page.getByRole("menuitemcheckbox", { name: "Unread", exact: true }).click()
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
   await expect(page.locator("[data-record]").filter({ hasText: "Account sync failed" })).toBeHidden()
   await page.getByRole("button", { name: "Remove Status filter" }).click()
   await expect(page.locator("[data-record]").filter({ hasText: "Account sync failed" })).toBeVisible()

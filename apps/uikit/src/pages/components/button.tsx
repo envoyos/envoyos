@@ -2,6 +2,7 @@ import { Effect } from "effect"
 import { type ReactNode, useCallback, useState } from "react"
 
 import { Button } from "@envoyos/ui/button"
+import { Card } from "@envoyos/ui/card"
 import {
   ArrowRightIcon,
   CopyIcon,
@@ -203,13 +204,13 @@ export default function ButtonPage() {
 
       <Section title="On a card">
         <Preview className="p-4 sm:p-6">
-          <div className="flex w-full flex-wrap items-center justify-center gap-3 rounded-[14px] bg-bg-2 p-5 shadow-card">
+          <Card className="w-full flex-row flex-wrap items-center justify-center gap-3 p-5">
             {VARIANTS.map((variant) => (
               <Button key={variant} variant={variant}>
                 {variant}
               </Button>
             ))}
-          </div>
+          </Card>
         </Preview>
       </Section>
 

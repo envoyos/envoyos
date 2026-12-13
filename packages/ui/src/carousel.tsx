@@ -74,7 +74,7 @@ export function CarouselItem({
  * so nothing in the row moves.
  */
 const ARROW =
-  "relative grid size-8 shrink-0 place-items-center rounded-md bg-panel shadow-control text-fg-muted outline-none transition-[opacity,background-color] duration-180 ease-snappy hover:duration-0 hover:bg-control-hover hover:text-fg active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-35  pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5"
+  "relative grid size-8 shrink-0 place-items-center surface-control rounded-md text-fg-muted outline-none transition-[opacity,background-color] duration-180 ease-snappy hover:duration-0 hover:bg-control-hover hover:text-fg active:bg-pressed focus-ring data-disabled:pointer-events-none data-disabled:opacity-35  pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5"
 
 export function CarouselPrevious({
   className,

@@ -3,12 +3,14 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppLabel } from "@envoyos/ui/app-label"
 import { ChevronRight } from "@envoyos/ui/icons"
+import { Progress } from "@envoyos/ui/progress"
 
+import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { type Page, pages } from "../features/shell/model/pages.ts"
 import { display, type Entry, keyOf, title } from "../lib/records.ts"
 import { MetricTrend } from "./MetricTrend.tsx"
-import { ProviderMark } from "./ProviderMark.tsx"
 import { Status } from "./Status.tsx"
 
 interface Props {
@@ -38,7 +40,7 @@ export function ResourceViews({ page, rows, href, layout, caption: describe }: P
   return (
     <section className="px-3 @min-[640px]:px-6 pb-16 pt-2">
       {layout === "volume" && total > 0 && (
-        <div className="mb-5 rounded-lg border border-hairline bg-panel/40 p-5">
+        <div data-surface="card" className="mb-5 rounded-lg bg-panel p-5">
           <div className="text-xs text-fg-muted">
             {metric === "bytes" ? "Size of listed items" : "Listed " + metric}
           </div>
@@ -72,8 +74,10 @@ export function ResourceViews({ page, rows, href, layout, caption: describe }: P
             row.checked ?? row.detected ?? row.heartbeat ?? row.created ?? row.at
           const measurements = Object.entries(row.values ?? {})
           const caption = [
-            ...new Set(describe(row).filter((value) => typeof value === "string" && value !== title(row)))
-          ].join(" ")
+            ...new Set(
+              describe(row).filter((value): value is string => typeof value === "string" && value !== title(row))
+            )
+          ]
           const headline = title(row)
           return (
             <a
@@ -81,7 +85,7 @@ export function ResourceViews({ page, rows, href, layout, caption: describe }: P
               href={href(page, keyOf(row))}
               key={keyOf(row) + index}
               className={"group/record block min-w-0 wrap-anywhere " + (cards
-                ? "rounded-lg border border-hairline bg-panel/35 hover:border-icon-muted/50"
+                ? "rounded-lg bg-panel hover:border-icon-muted/50"
                 : timeline
                 ? "relative mb-2 rounded-lg hover:bg-hover"
                 : "hover:bg-hover")}
@@ -111,7 +115,9 @@ export function ResourceViews({ page, rows, href, layout, caption: describe }: P
                     ? <span className="flex-1" />
                     : (
                       <span className="min-w-0 flex-1 font-medium">
-                        {headline.replace(/([a-z])([A-Z])/g, "$1 $2")}
+                        {headline === row.app
+                          ? <AppLabel app={headline} />
+                          : headline.replace(/([a-z])([A-Z])/g, "$1 $2")}
                       </span>
                     )}
                   <Status row={row} />
@@ -145,8 +151,9 @@ export function ResourceViews({ page, rows, href, layout, caption: describe }: P
                   </div>
                 )}
                 {typeof row.progress === "number" && (
-                  <progress
-                    className="mt-2 block h-1 w-full accent-accent-solid"
+                  <Progress
+                    className="mt-2 w-full"
+                    size="sm"
                     aria-label="Progress"
                     value={row.progress}
                     max={100}
@@ -176,7 +183,9 @@ export function ResourceViews({ page, rows, href, layout, caption: describe }: P
                   </div>
                 )}
                 <div className="flex flex-wrap justify-between gap-x-2 text-xs text-fg-muted empty:hidden [&>*]:mt-1.5">
-                  {caption && <span>{caption}</span>}
+                  {caption.map((value) =>
+                    value === row.app ? <AppLabel key={value} app={value} /> : <span key={value}>{value}</span>
+                  )}
                   {typeof time === "number" && <time>{display("at", time)}</time>}
                   {typeof row.capacity === "number" && <span>{row.capacity} slots</span>}
                   {typeof row.preference === "string" && <span>{row.preference}</span>}

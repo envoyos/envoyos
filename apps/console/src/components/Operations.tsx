@@ -1,3 +1,5 @@
+import { useTablePreferences } from "@envoyos/react/TablePreferences"
+import { useScreen } from "../hooks/useScreen.ts"
 /**
  * Search and virtualize long operation catalogs and audit histories.
  * @stability unstable
@@ -5,8 +7,8 @@
  */
 import { DataTable, dataTableColumns } from "@envoyos/ui/data-table"
 
+import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { display, type Entry, keyOf, state, title } from "../lib/records.ts"
-import { ProviderMark } from "./ProviderMark.tsx"
 import { Status } from "./Status.tsx"
 
 const column = dataTableColumns<Entry>()
@@ -20,6 +22,7 @@ const column = dataTableColumns<Entry>()
 export default function Operations(
   { rows, name, link }: { rows: ReadonlyArray<Entry>; name: string; link: (id: string) => string }
 ) {
+  const preferences = useTablePreferences(useScreen().view.page)
   const columns = column.columns([
     column.accessor(title, {
       id: "title",
@@ -54,7 +57,9 @@ export default function Operations(
   return (
     <div className="px-5 py-4 overflow-x-auto [&_a:hover]:underline">
       <DataTable
+        preferences={preferences}
         label={name}
+        searchable={false}
         columns={columns}
         data={rows}
         getRowId={keyOf}

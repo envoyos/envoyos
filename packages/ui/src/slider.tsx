@@ -69,14 +69,14 @@ export function Slider({
     >
       <SliderControl className="flex h-8 items-center">
         <SliderTrack className="relative h-1.5 w-full rounded-full bg-field-2">
-          <SliderIndicator className="absolute h-full rounded-full bg-accent" />
+          <SliderIndicator className="absolute h-full rounded-full bg-accent-solid" />
           {thumbs.map((index) => (
             <SliderThumb
               key={index}
               index={index}
               aria-label={thumbLabels[index] ?? `Thumb ${String(index + 1)}`}
               className={cn(
-                "group/thumb size-5 rounded-full bg-white shadow-(--shadow-knob)",
+                "group/thumb size-4 pointer-coarse:size-5 rounded-full bg-white shadow-(--shadow-knob)",
                 "transition-[scale,box-shadow] duration-200 ease-swift hover:scale-110 data-dragging:scale-[1.25] motion-reduce:transition-none",
                 "has-[:focus-visible]:shadow-[var(--shadow-knob),var(--shadow-focus)]"
               )}

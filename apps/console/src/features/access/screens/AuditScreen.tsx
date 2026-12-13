@@ -10,6 +10,9 @@ import { useScreen } from "../../../hooks/useScreen.ts"
  */
 export function AuditScreen() {
   const screen = useScreen()
-  if (!screen.rows.length) return <Collection {...screen} />
-  return <Operations rows={screen.rows} name={screen.name} link={(id) => screen.href("audit", id)} />
+  return (
+    <Collection {...screen}>
+      {(rows) => <Operations rows={rows} name={screen.name} link={(id) => screen.href("audit", id)} />}
+    </Collection>
+  )
 }

@@ -54,8 +54,6 @@ export function NotificationsScreen() {
                     </a>
                   </div>
                 ) :
-                result._tag === "Success" ?
-                <p>Pairing is unavailable in preview.</p> :
                 (
                   <>
                     <Button
@@ -64,6 +62,9 @@ export function NotificationsScreen() {
                     >
                       {result.waiting ? "Creating link…" : "Create private link"}
                     </Button>
+                    {result._tag === "Success" && !result.waiting && (
+                      <p role="alert">No pairing link returned. Try again.</p>
+                    )}
                     {result._tag === "Failure" && (
                       <p role="alert">Check the bot configuration and sign in again to create a link.</p>
                     )}

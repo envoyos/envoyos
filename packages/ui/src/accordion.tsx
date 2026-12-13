@@ -19,8 +19,7 @@ export const accordionVariants = cva("flex w-full flex-col", {
       /** FAQ style: each item a beige pill that warms when open. */
       cards: "gap-2.5",
       /** Settings style: one card, rows divided; a step above the page in dark. */
-      grouped:
-        "overflow-hidden rounded-xl bg-bg shadow-card [--surface:var(--color-bg)] dark:bg-bg-2 dark:[--surface:var(--color-bg-2)]",
+      grouped: "overflow-hidden rounded-xl panel-surface bg-panel shadow-card [--surface:var(--color-panel)]",
       plain: ""
     }
   },
@@ -83,7 +82,7 @@ export function AccordionTrigger({ className, children, icon, ...props }: Accord
         {children}
         <span
           aria-hidden="true"
-          className="grid size-7 shrink-0 place-items-center rounded-full bg-bg text-fg transition-[rotate,background-color] duration-[350ms] ease-swift group-data-open/trigger:rotate-45 motion-reduce:transition-none group-data-[variant=cards]/accordion:dark:bg-field-2 group-data-[variant=grouped]/accordion:bg-transparent group-data-[variant=grouped]/accordion:text-icon group-data-[variant=plain]/accordion:bg-transparent group-data-[variant=plain]/accordion:text-icon"
+          className="grid size-7 shrink-0 place-items-center rounded-full bg-action text-fg transition-[rotate,background-color] duration-[350ms] ease-swift group-data-open/trigger:rotate-45 motion-reduce:transition-none group-data-[variant=cards]/accordion:dark:bg-field-2 group-data-[variant=grouped]/accordion:bg-transparent group-data-[variant=grouped]/accordion:text-icon group-data-[variant=plain]/accordion:bg-transparent group-data-[variant=plain]/accordion:text-icon"
         >
           {icon ?? <PlusIcon className="size-3.5" strokeWidth={2.4} />}
         </span>

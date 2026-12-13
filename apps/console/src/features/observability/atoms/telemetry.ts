@@ -13,7 +13,8 @@ import { sampleAtom } from "../../../atoms/samples.ts"
 import { type Projection, rows } from "../../../atoms/context.ts"
 import type { View } from "../../../lib/records.ts"
 
-class TraceFilter extends Data.Class<Pick<View, "since" | "mode" | "app">> {}
+type TraceMode = Exclude<View["mode"], "slow,failures">
+class TraceFilter extends Data.Class<Pick<View, "since" | "app"> & { mode: TraceMode }> {}
 
 class TraceSelection extends Data.Class<Pick<View, "since" | "id">> {}
 
@@ -42,16 +43,29 @@ const tracesAtom = Atom.family((query: TraceFilter) =>
 )
 
 const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, page, mode, level, app }, get) {
-  const response = page === "logs"
-    ? yield* get.result(logsAtom(new LogFilter({ since, ...(level ? { level } : {}), ...(app ? { app } : {}) })))
-    : id
-    ? yield* get.result(traceAtom(new TraceSelection({ id, since })))
-    : yield* get.result(tracesAtom(new TraceFilter(app ? { since, mode, app } : { since, mode })))
+  const detail = page === "traces" && id
+  const scopes = app?.split(",") ?? [undefined]
+  const modes: ReadonlyArray<TraceMode> = mode === "slow,failures" ? ["slow", "failures"] : [mode]
+  const queries = scopes.flatMap((scope) => {
+    const query = scope ? { since, app: scope } : { since }
+    if (page === "logs") return [logsAtom(new LogFilter({ ...query, ...(level ? { level } : {}) }))]
+    return modes.map((type) => tracesAtom(new TraceFilter({ ...query, mode: type })))
+  })
+  const responses = detail
+    ? [yield* get.result(traceAtom(new TraceSelection({ id, since })))]
+    : yield* Effect.forEach(queries, (query) => get.result(query), { concurrency: 4 })
 
-  return response.rows.map((item, index) => ({
+  const seen = new Set<string>()
+  const items = responses.flatMap(({ rows, source }) => rows.map((item) => ({ ...item, source })))
+  if (responses.length > 1) items.sort((a, b) => b.at - a.at)
+  return items.filter(({ trace }) => {
+    if (detail || page === "logs" || !trace || responses.length === 1) return true
+    if (seen.has(trace)) return false
+    seen.add(trace)
+    return true
+  }).map((item, index) => ({
     ...item,
-    id: page === "logs" ? [item.at, item.span ?? "log", index].join("-") : item.span ?? item.trace ?? String(index),
-    source: response.source
+    id: page === "logs" ? [item.at, item.span ?? "log", index].join("-") : item.span ?? item.trace ?? String(index)
   }))
 })
 

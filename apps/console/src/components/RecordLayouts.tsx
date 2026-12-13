@@ -1,0 +1,195 @@
+import { AppLabel } from "@envoyos/ui/app-label"
+import { ClockIcon } from "@envoyos/ui/icons"
+import { Progress } from "@envoyos/ui/progress"
+import { Fragment } from "react"
+import { caption, type Column, raw } from "../lib/collection.ts"
+import { type Entry, keyOf, title } from "../lib/records.ts"
+import type { Screen } from "../providers/ScreenContext.tsx"
+import type { Settings } from "./DisplayOptions.tsx"
+import { FilterValue } from "./ViewMenu.tsx"
+
+const day = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
+
+function groupRecords(rows: ReadonlyArray<Entry>, keyOfRow: (row: Entry) => string, empty: ReadonlyArray<string> = []) {
+  const groups = new Map<string, Array<Entry>>()
+  for (const option of empty) groups.set(option, [])
+  for (const row of rows) {
+    const key = keyOfRow(row)
+    const items = groups.get(key)
+    if (items) items.push(row)
+    else groups.set(key, [row])
+  }
+  return groups
+}
+
+function Property({ row, column }: { row: Entry; column: Column }) {
+  const value = caption(row, column.field)
+  if (column.field === "progress" && typeof row.progress === "number") {
+    return (
+      <span className="inline-flex items-center gap-2">
+        <Progress className="w-16" aria-label="Progress" size="sm" value={row.progress} />
+        {value}
+      </span>
+    )
+  }
+  if (column.field === "version" && value !== "—") {
+    return <span className="font-mono text-[11px]">v{value.replace(/^v/, "")}</span>
+  }
+  if (value === "—") return <span>—</span>
+  return (
+    <span className="inline-flex min-w-0 max-w-48 items-center gap-1.5 truncate" title={value}>
+      <FilterValue label={column.label} value={value} />
+    </span>
+  )
+}
+
+/** @stability unstable */
+export function RecordLayouts(
+  { rows, columns, settings, view, href }: Pick<Screen, "rows" | "view" | "href"> & {
+    columns: Array<Column>
+    settings: Settings
+  }
+) {
+  const { layout, group, hidden } = settings
+  const board = layout === "Board"
+  const timeline = layout === "Timeline"
+  const dimension = columns.find((c) => c.field === group)
+  const lane = board
+    ? columns.find((c) => c.groupable && c.field === settings.rowGroup && c.field !== group)
+    : undefined
+  const properties = columns.filter((c) =>
+    !hidden.includes(c.field) && c.field !== group && c.field !== lane?.field &&
+    !rows.every((row) => raw(row, c.field) === title(row))
+  )
+  const target = view.page === "overview" || view.page === "queues" ? "runs" : view.page
+  const link = (row: Entry) =>
+    target === "traces"
+      ? typeof row.trace === "string" ? href("traces", row.trace) : undefined
+      : href(target, keyOf(row))
+  function label(row: Entry) {
+    return view.page === "applications" ? <AppLabel app={keyOf(row)} /> : title(row)
+  }
+  const groups = groupRecords(rows, (row) => {
+    const value = raw(row, group)
+    return timeline && typeof value === "number" ? day.format(value) : String(value)
+  }, board && settings.emptyColumns !== false ? dimension?.options : [])
+  return (
+    <div className={board ? "flex items-stretch gap-0 overflow-x-auto px-2 pb-6" : "px-3 pb-4 @min-[720px]:px-[22px]"}>
+      {(board && settings.reverseColumns ? [...groups].reverse() : [...groups]).map(([key, items]) => (
+        <section
+          key={key}
+          className={board
+            ? "w-[354px] max-w-[90%] shrink-0 rounded-lg bg-black/[.025] dark:bg-black/15 px-[13px] pb-3"
+            : "mb-4 min-w-0"}
+        >
+          {dimension && (
+            <h3 className="flex h-12 items-center gap-2 px-1.5 text-[13px] font-medium tracking-normal">
+              {timeline ? <ClockIcon size={14} className="text-icon" /> : null}
+              {key
+                ? <FilterValue label={dimension.label} value={key} />
+                : timeline
+                ? "No date"
+                : "No " + dimension.label.toLowerCase()}
+              <span className="text-fg-muted tabular-nums">{items.length}</span>
+            </h3>
+          )}
+          {layout === "Table" ?
+            (
+              <div className="overflow-auto rounded-lg border border-hairline">
+                <table className="w-full whitespace-nowrap text-left text-xs [&_th]:bg-panel [&_th]:font-medium [&_th]:text-fg-muted [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2.5">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      {properties.map((c) => <th key={c.field}>{c.label}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((row, i) => (
+                      <tr
+                        key={keyOf(row) + i}
+                        className="relative border-t border-hairline hover:bg-hover focus-within:bg-hover"
+                      >
+                        <td>
+                          <a
+                            data-record=""
+                            className="block max-w-80 truncate text-[13px] font-medium after:absolute after:inset-0"
+                            href={link(row)}
+                          >
+                            {label(row)}
+                          </a>
+                        </td>
+                        {properties.map((c) => (
+                          <td className="text-fg-muted" key={c.field}>
+                            <Property row={row} column={c} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) :
+            (
+              <div
+                className={board
+                  ? "grid gap-2"
+                  : timeline
+                  ? "ml-2 border-l border-hairline pl-4"
+                  : "divide-y divide-hairline border-y border-hairline"}
+              >
+                {(lane ? [...groupRecords(items, (row) => String(raw(row, lane.field)))] : [["", items] as const]).map((
+                  [groupName, members]
+                ) => (
+                  <Fragment key={groupName}>
+                    {lane && (
+                      <h4 className="flex gap-2 items-center px-1 pt-2 text-xs text-fg-muted">
+                        <FilterValue label={lane.label} value={groupName || "No " + lane.label.toLowerCase()} />
+                        {members.length}
+                      </h4>
+                    )}
+                    {members.map((row, i) => (
+                      <a
+                        key={keyOf(row) + i}
+                        data-record=""
+                        data-surface={board ? "card" : undefined}
+                        href={link(row)}
+                        className={board
+                          ? "block min-w-0 min-h-[66px] rounded-md bg-panel px-3 py-2.5 tracking-normal text-fg hover:bg-selected"
+                          : "relative flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-3 hover:bg-hover"}
+                      >
+                        {timeline && (
+                          <span className="w-20 shrink-0 text-xs tabular-nums text-fg-muted before:absolute before:-left-[20px] before:mt-1 before:size-2 before:rounded-full before:border-2 before:border-icon-muted before:bg-bg">
+                            {typeof row[group] === "number" ? time.format(row[group]) : "—"}
+                          </span>
+                        )}
+                        <span className="block min-w-0 flex-1 basis-40 truncate font-medium" title={title(row)}>
+                          {label(row)}
+                        </span>
+                        {board && typeof row.summary === "string" && (
+                          <p className="mt-1 line-clamp-2 text-xs text-fg-muted">{row.summary}</p>
+                        )}
+                        <span
+                          className={"flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted " +
+                            (board ? "mt-3" : "")}
+                        >
+                          {properties.filter((c) => raw(row, c.field) !== "").map((c) => (
+                            <Property key={c.field} column={c} row={row} />
+                          ))}
+                        </span>
+                      </a>
+                    ))}
+                  </Fragment>
+                ))}
+                {!items.length && (
+                  <p className="rounded-lg border border-dashed border-hairline py-5 text-center text-xs text-fg-muted">
+                    No items
+                  </p>
+                )}
+              </div>
+            )}
+        </section>
+      ))}
+    </div>
+  )
+}

@@ -65,6 +65,32 @@ export function register(definitions: ReadonlyArray<Definition>): ReadonlyMap<st
   return registry
 }
 
+/** Versioned browser preferences are isolated by the authenticated application.
+ * @stability unstable
+ */
+export function preferenceDefinition(app: string, key: string): Definition | undefined {
+  if (app === "console" || app === "home") return
+  if (app === "system" ? key !== "ui.console" && key !== "ui.home" : key !== "ui." + app) return
+  return {
+    key,
+    application: app,
+    kind: "preference",
+    version: 1,
+    scopes: app === "system" ? ["owner"] : ["application"],
+    fallback: { version: 1, values: {} },
+    schema: Schema.Struct({
+      version: Schema.Literal(1),
+      values: Schema.Record(Schema.String, Schema.Json)
+    }).check(
+      Schema.makeFilter(({ values }) =>
+        Object.keys(values).every((k) =>
+          /^[a-zA-Z][a-zA-Z0-9._-]{0,127}$/.test(k) && k !== "constructor" && k !== "prototype"
+        ) && JSON.stringify(values).length <= 262144
+      )
+    )
+  }
+}
+
 const timezone = Schema.NonEmptyString.check(
   Schema.isMaxLength(128),
   Schema.makeFilter((value) => Option.isSome(DateTime.zoneMakeNamed(value)))

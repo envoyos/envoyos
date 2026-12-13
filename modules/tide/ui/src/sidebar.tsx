@@ -62,7 +62,7 @@ export function SidebarProvider({
   open: openProp,
   defaultOpen = true,
   onOpenChange,
-  storageKey = "tide-sidebar",
+  storageKey = null,
   shortcut = true,
   width = "272px",
   railWidth = "64px",

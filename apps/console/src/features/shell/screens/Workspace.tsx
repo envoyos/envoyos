@@ -6,7 +6,16 @@
 import { usePreference } from "@envoyos/react/Access"
 import { useQuery } from "@envoyos/react/Requests"
 import { useLive } from "@envoyos/react/Runtime"
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator
+} from "@envoyos/ui/breadcrumb"
 import { Button } from "@envoyos/ui/button"
+import { IconButton } from "@envoyos/ui/icon-button"
 import { MenuIcon, PanelLeftIcon, RefreshCwIcon, Search } from "@envoyos/ui/icons"
 import { Illustration } from "@envoyos/ui/illustration"
 import { Launcher } from "@envoyos/ui/Launcher"
@@ -15,9 +24,9 @@ import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
 import { Predicate } from "effect"
 import { useEffect, useRef, useState } from "react"
 
+import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { Confirm } from "../../../components/Confirm.tsx"
 import { Inspector } from "../../../components/Inspector.tsx"
-import { ViewMenu } from "../../../components/ViewMenu.tsx"
 import type { Change } from "../../../lib/actions.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
 import { type Entry, keyOf, title } from "../../../lib/records.ts"
@@ -25,7 +34,7 @@ import { ScreenContext } from "../../../providers/ScreenContext.tsx"
 import { TraceFilters } from "../../observability/components/TraceFilters.tsx"
 import { Navigation } from "../components/Navigation.tsx"
 import { descriptions } from "../model/descriptions.ts"
-import { groups, inSettings, type Page, pages } from "../model/pages.ts"
+import { groups, type Page, pages } from "../model/pages.ts"
 
 import { listView, parseRoute, windows } from "../../../lib/view.ts"
 
@@ -114,9 +123,8 @@ export function Workspace(
 
   const application = page === "applications" ? selected : undefined
   const fullPage = !!selected && !!route?.detailPage
-  const heading = selected && (application || fullPage) ? title(selected) : page === "traces" && id ? "Trace" : name
-  const siblings =
-    groups.find(([, items]) => items.some(([key]) => key === page))?.[1].filter(([key]) => !inSettings(key)) ?? []
+  const heading = selected ? title(selected) : page === "traces" && id ? id : undefined
+  const siblings = groups.find(([, items]) => items.some(([key]) => key === page))?.[1] ?? []
 
   useEffect(() => {
     document.title = (page === "traces" && id ? "Trace" : name) + " | envoyos"
@@ -173,31 +181,45 @@ export function Workspace(
       />
       <main
         data-collapsed={collapsed}
-        className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg md:data-[collapsed=true]:ml-2 md:my-2 md:mr-2 md:rounded-xl md:border md:border-hairline md:shadow-sm"
+        className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg md:my-2 md:mr-2 md:rounded-xl md:border md:border-hairline md:shadow-sm"
         inert={mobile}
       >
-        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline pl-[22px] pr-4 max-md:px-2 max-md:[&>svg]:hidden [&>svg]:text-fg-muted [&_h1]:font-[520] [&_h1]:truncate [&_a]:text-fg-muted [&_a]:text-xs">
-          <button
-            className="grid size-7 place-items-center rounded-[7px] text-fg-muted hover:bg-hover hover:text-ink md:hidden"
+        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline pl-[22px] pr-4 max-md:px-2 max-md:[&>svg]:hidden [&>svg]:text-fg-muted [&_h1]:font-[520] [&_h1]:truncate">
+          <IconButton
+            className="md:hidden"
             aria-label="Open navigation"
             onClick={() => setMobile(true)}
           >
             <MenuIcon size={17} />
-          </button>
-          <button
-            className="hidden md:grid place-items-center size-7 rounded-md text-fg-muted hover:bg-hover hover:text-fg"
+          </IconButton>
+          <IconButton
+            className="hidden md:grid"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
             onClick={() => setRail(collapsed ? "open" : "closed")}
           >
             <PanelLeftIcon size={16} />
-          </button>
+          </IconButton>
           <Icon size={16} />
-          {(application || fullPage) && <a href={href(page)} className="shrink-0 max-sm:hidden">{name}</a>}
-          <h1>{heading}</h1>
-          {page === "traces" && id && <a href={href("traces")}>All traces</a>}
+          {heading ?
+            (
+              <Breadcrumb className="min-w-0">
+                <BreadcrumbList className="flex-nowrap text-[13px]">
+                  <BreadcrumbItem className="shrink-0">
+                    <BreadcrumbLink href={href(page)}>{name}</BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem>
+                    <h1>
+                      <BreadcrumbPage className="block max-w-none">{heading}</BreadcrumbPage>
+                    </h1>
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
+            ) :
+            <h1>{name}</h1>}
           <div className="ml-auto flex items-center gap-1 text-xs">
-            {page === "inbox" && rows.some((row) => row.status === "Unread") && (
+            {page === "inbox" && !selected && rows.some((row) => row.status === "Unread") && (
               <Button size="sm" variant="ghost" onClick={() => act("readAll", { name: "Inbox" })}>
                 Mark all as read
               </Button>
@@ -225,8 +247,7 @@ export function Workspace(
             {["overview", "metrics", "logs", "errors", "database", "traces", "infrastructure"].includes(page) && (
               <ViewMenu label="Time range" value={since} options={windows} change={(value) => update("since", value)} />
             )}
-            <button
-              className="grid size-7 place-items-center rounded-[7px] text-fg-muted hover:bg-hover hover:text-ink"
+            <IconButton
               aria-label="Refresh"
               onClick={() => {
                 refresh()
@@ -234,21 +255,20 @@ export function Workspace(
               }}
             >
               <RefreshCwIcon size={14} />
-            </button>
-            <button
-              className={"grid size-7 place-items-center rounded-[7px] text-fg-muted hover:bg-hover hover:text-ink " +
-                (collapsed ? "" : "md:hidden")}
+            </IconButton>
+            <IconButton
+              className={collapsed ? "" : "md:hidden"}
               aria-label="Find page"
               onClick={search}
             >
               <Search size={16} />
-            </button>
+            </IconButton>
           </div>
         </header>
-        {!inSettings(page) && siblings.length > 1 && !selected && !id && (
+        {siblings.length > 1 && !selected && !id && (
           <nav
             aria-label="Related pages"
-            className="flex shrink-0 items-center gap-4 overflow-x-auto whitespace-nowrap border-b border-hairline px-4 text-xs [scrollbar-width:thin]"
+            className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-hairline px-3 py-1.5 text-xs [scrollbar-width:thin]"
           >
             {siblings.map(([key, label]) => (
               <a
@@ -258,7 +278,7 @@ export function Workspace(
                 ref={(node) => {
                   if (node && key === page) node.scrollIntoView({ inline: "nearest", block: "nearest" })
                 }}
-                className="border-b-2 border-transparent py-2.5 font-medium text-fg-muted hover:text-fg aria-[current]:border-accent-solid aria-[current]:text-fg"
+                className="inline-flex h-7 items-center rounded-full px-2.5 font-medium text-fg-muted hover:bg-hover hover:text-fg active:bg-pressed aria-[current]:bg-selected aria-[current]:text-ink"
               >
                 {label}
               </a>
@@ -346,7 +366,6 @@ export function Workspace(
         <Confirm
           operator={operator}
           change={change}
-          preview={!!scenario}
           cancel={() => setChange(null)}
           complete={(receipt) => {
             setChange(null)
@@ -362,7 +381,7 @@ export function Workspace(
               refresh()
               if (selected) operator.detail(view).invalidate()
             }
-            setMessage(scenario ? "Preview updated" : "Change saved")
+            setMessage("Change saved")
             if (change.action === "retry" && Predicate.isObject(receipt) && typeof receipt.id === "string") {
               router.history.push(href("runs", receipt.id))
             }
@@ -370,7 +389,10 @@ export function Workspace(
         />
       )}
       {message && (
-        <div className="fixed bottom-16 right-4 rounded-xl bg-popover px-4 py-3 shadow-menu" role="status">
+        <div
+          className="popup-surface fixed bottom-16 right-4 rounded-xl bg-popover px-4 py-3 shadow-menu"
+          role="status"
+        >
           {message}
         </div>
       )}

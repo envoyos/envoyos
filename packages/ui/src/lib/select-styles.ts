@@ -22,7 +22,7 @@ export const listPopup = [
  * shows on the row itself rather than gliding between rows.
  */
 export const listItem = [
-  "relative flex min-h-8 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-[13px] leading-5 font-normal outline-none select-none pointer-coarse:min-h-11",
+  "relative flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] leading-5 font-[450] tracking-normal outline-none select-none pointer-coarse:min-h-11",
   "data-selected:bg-pressed data-highlighted:bg-[linear-gradient(var(--color-hover),var(--color-hover))]",
   "data-disabled:opacity-40 [&_svg]:shrink-0"
 ].join(" ")
@@ -49,6 +49,7 @@ export const fieldHover = "hover:not-focus-within:bg-[color-mix(in_srgb,var(--co
 
 /** For a shell wrapping an input. */
 export const fieldFocusWithin = [
+  "field-surface",
   "focus-within:bg-bg dark:focus-within:bg-field",
   "focus-within:shadow-[inset_0_0_0_1px_var(--color-hairline),var(--shadow-focus)]",
   "has-[[aria-invalid=true]]:bg-danger-tint/70",
@@ -59,10 +60,9 @@ export const fieldFocusWithin = [
 
 export const fieldTrigger = cva(
   [
-    "group/trigger relative inline-flex w-full min-w-0 items-center gap-2 bg-panel shadow-hairline text-start text-fg outline-none",
+    "group/trigger relative inline-flex w-full min-w-0 items-center gap-2 surface-control font-[450] text-start text-fg outline-none",
     "transition-[background-color,box-shadow] duration-150",
-    fieldHover,
-    "focus-ring data-open:bg-bg dark:data-open:bg-field data-open:not-focus-visible:shadow-[inset_0_0_0_1px_var(--color-border-strong)]",
+    "focus-ring",
     "aria-invalid:bg-danger-tint/70 aria-invalid:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-danger)_32%,transparent)]",
     "aria-invalid:focus-visible:shadow-[0_0_0_2px_var(--color-bg),0_0_0_4px_var(--color-danger)] aria-invalid:data-open:shadow-[0_0_0_2px_var(--color-bg),0_0_0_4px_var(--color-danger)]",
     "data-disabled:pointer-events-none data-disabled:opacity-50 data-placeholder:text-fg-subtle"

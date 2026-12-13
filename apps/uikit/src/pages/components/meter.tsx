@@ -35,7 +35,7 @@ function StorageUsage() {
   return (
     <div className="flex w-full max-w-[400px] flex-col gap-5">
       <Meter value={used} max={40} label="Storage used" format={GIGABYTES} />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button onClick={upload} disabled={used >= 40}>
           <UploadIcon aria-hidden="true" />
           Upload 4 GB

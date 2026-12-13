@@ -1,6 +1,8 @@
-# Resend and Anthropic
+# Connect Resend or Anthropic
 
-Use a separate API key for each connection. The platform verifies access by listing domains or models. It identifies these connections by a SHA-256 fingerprint of the key. To rotate a key, connect its replacement, review and rebind the affected slots, then disconnect the old key and revoke it at the provider.
+Create a separate key for each account. The server checks the key by listing domains or models and identifies the connection by the key's SHA-256 fingerprint. To rotate a key, connect its replacement, review and rebind affected slots, then disconnect the old key and revoke it at the provider.
+
+For platform email delivery, see [infrastructure providers](../platform/infrastructure.md). For model access, [add a gateway connection](../intelligence/ai.md).
 
 ## Resend
 

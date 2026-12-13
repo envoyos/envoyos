@@ -1,6 +1,8 @@
 # Schedule a job
 
-Use the API host with an owner session for `system`. Include the trusted origin and `X-CSRF` header on POST requests. The scheduler runs in the `all` and `scheduler` roles. At first startup it installs a daily `system` job for `search.repair` at 03:00 UTC. You can edit, pause or delete that schedule. Restarts preserve those changes.
+Run a server with the `all` or `scheduler` role. On the first start it schedules `system` to run `search.repair` daily at 03:00 UTC. You can edit, pause or remove that schedule. Restarts preserve the change.
+
+Use the owner's `system` session on the API host. Include the trusted origin and `X-CSRF` header on POST requests.
 
 ## Preview and create
 

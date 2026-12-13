@@ -1,6 +1,14 @@
 # Read a request waterfall
 
-Copy `X-Trace-Id` from the API response. In the configured owner environment run `pnpm traces inspect <trace-id> --tree`. In the server container use `node apps/server/dist/Operator.js traces inspect <trace-id> --tree`. Omit `--tree` for JSON. The default window is 24 hours. The operator needs a configured Tempo or Axiom reader.
+Copy the response's `X-Trace-Id`. Open **Traces** in Console or run one command below with a configured Tempo or Axiom reader. Replace `TRACE_ID` with the copied ID. The default window covers 24 hours. Omit `--tree` for JSON.
+
+```sh
+# From an operator checkout
+pnpm traces inspect TRACE_ID --tree
+
+# Inside the server container
+node apps/server/dist/Operator.js traces inspect TRACE_ID --tree
+```
 
 This local request used PostgreSQL and a fixture model provider.
 
@@ -20,4 +28,4 @@ Routine transaction and driver spans stay out of the tree. Sampled HTTP traces i
 
 Workflow attempts, event deliveries and agent runs link to their originating spans. Open the link in the trace backend to follow a retry. Missing parents appear as roots in the CLI. Sampling or retention can remove a linked trace.
 
-`TRACE_SAMPLE` defaults to 1 (100%) in both Dokploy profiles. Sampling applies to failed traces too. Metrics are collected independently. Each export queue holds up to 512 records. Check dropped records and freshness after an outage. A shutdown flush cannot restore lost records.
+`TRACE_SAMPLE` defaults to 1 (100%) on the server. Sampling applies to failed traces too. Metrics are collected independently. Each export queue holds up to 512 records. Check dropped records and freshness after an outage. A shutdown flush cannot restore lost records.

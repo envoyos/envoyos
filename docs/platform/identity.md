@@ -1,17 +1,19 @@
-# Identity and sharing
+# Enroll the owner and manage access
 
-One owner controls an installation. Guests need invitations. Passkeys belong to the Home hostname. Changing that hostname requires a recovery plan.
+Each installation has one owner. Guests join by invitation. Choose a permanent Home hostname before enrollment because passkeys depend on it.
+
+Use [osctl](../operations/osctl.md#first-install) for a signed installation. For a development checkout, follow the steps below. Both use the `/auth` route in Home. Keep the edge and API available until enrollment finishes.
 
 ## Enroll the owner
 
 1. Run `pnpm dev`. Use the project name and HTTPS port printed by the command. Use a browser that trusts the local development certificate and supports WebAuthn JSON methods.
 2. Set `project` to the printed project name. In a private terminal run `docker exec -it "${project}-server-1" node apps/server/dist/Bootstrap.js`. With a standalone migrated runtime database, set `DATABASE_URL` through your secret provider and run `pnpm identity:bootstrap` instead.
-3. At `/auth` on the printed Home URL, expand **Set up or recover access**. Enter the secret. Add an optional public name and photo, then select **Enroll owner**. Finish user verification. The secret expires in 15 minutes. Issuing another replaces it. Enrollment disables bootstrap permanently.
+3. At `/auth` on the printed Home URL, choose **More options**, then **Set up or recover access**. Enter the secret. Add an optional public name and photo, then select **Enroll owner**. Finish user verification. The secret expires in 15 minutes. Issuing another replaces it. Enrollment disables bootstrap permanently.
 4. Save the eight recovery codes offline. Select **Continue**. Open **Manage owner access** and add a passkey on a second authenticator.
 
-Home and Console expose the name and photo at `/public/owner.json` and `/public/owner.png`. The browser crops a JPEG, PNG or WebP up to 10 MB locally. The server saves a 256 px PNG with the owner record. Sites use it for the favicon and link previews. If you configure a CDN, route the public PNG path to Home. Leave both fields blank to keep the defaults.
+Home and Console expose the name and photo at `/public/owner.json` and `/public/owner.png`. The browser crops a JPEG, PNG or WebP up to 10 MB locally. The server saves a 256 px PNG with the owner record. The browser uses the photo when no custom icon is configured. Explicit SEO images take precedence for link previews. If you configure a CDN, route the public PNG path to Home. Leave both fields blank to keep the defaults.
 
-On the VPS use the server container's bootstrap command and `https://example.com/auth`. Keep secrets out of URLs, command arguments, shell history, CI output and support tickets.
+On a signed installation use `./osctl bootstrap` and `https://example.com/auth`. Keep secrets out of URLs, command arguments, shell history, CI output and support tickets.
 
 ## Use an app session
 
@@ -51,7 +53,7 @@ Send JSON to `POST /identity/<operation>` from the Home origin. Send `{}` for li
 
 ### Pair a client
 
-For an execute-only credential, follow [worker pairing](workers.md). Approve workloads separately after pairing.
+For an execute-only credential, follow [worker pairing](../execution/workers.md). Approve workloads separately after pairing.
 
 Call `pair` with `label`, `kind` of `device`, `service` or `agent`, `app`, an `actions` array containing `read` or `create`, and an optional `resource` UUID. Show the returned code to the owner. Keep the separate `poll` secret on the client. At `/auth`, review the code, app, resource and requested actions before approving.
 
@@ -75,7 +77,7 @@ The viewer supports [files, collections and upload drops](storage.md). Text rema
 
 On a clean browser enter an offline code and select **Recover account**. Register a new passkey and replace the offline codes. Recovery removes old owner keys, clears session families, revokes devices and shares, disables guests and suspends stored credentials. Review the audit history. Pair devices again and issue new invitations and shares individually.
 
-The vault reads `VAULT_FILE`. The [host instructions](operations/host.md) encrypt the key ring with SOPS and mount it separately from PostgreSQL. Keep the offline age key separate from database backups. Passkey recovery cannot restore a lost encryption key.
+The vault reads `VAULT_FILE`. The [host instructions](../operations/host.md) encrypt the key ring with SOPS and mount it separately from PostgreSQL. Keep the offline age key separate from database backups. Passkey recovery cannot restore a lost encryption key.
 
 1. Add a fresh 32-byte random key as 64 lowercase hex characters under a new key ID in `keys`. Set `current` to that ID. Preserve old versions. Encrypt the updated file and verify offline decryption before replacing the deployed secret.
 2. Remount the updated file and recreate the server container. Call `vault-rotate` repeatedly. Each request commits one record. Resume after interruption until `complete` is true.

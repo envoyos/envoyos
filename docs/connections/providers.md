@@ -1,6 +1,8 @@
-# Provider operations
+# Call a provider operation
 
-The platform keeps credentials on the server. An app calls a named operation on a binding. The binding selects an account and a resource. The operation fixes the HTTP method, provider host and route.
+Choose an operation, then bind it to an account and resource. Apps supply the binding and operation name. The server holds the credentials and fixes the HTTP method, host and route.
+
+See [developer accounts](developer-providers.md) for GitHub, Cloudflare and Vercel. See [Resend and Anthropic](communication-providers.md) for their account checks.
 
 ## Find an operation
 

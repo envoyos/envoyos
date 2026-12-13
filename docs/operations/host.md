@@ -1,6 +1,8 @@
-# Prepare a private Personal OS host
+# Prepare a private Linux host
 
-Use a dedicated Linux machine with systemd, a local Docker daemon and SSD storage. Rehearse this on a disposable host first. The host service starts PostgreSQL 19, prepares `workspace` and `engine` and verifies their logins. Use a dedicated cluster. Provisioning restricts public access to the default databases and schemas. Keep production records off this host until the backup and recovery rehearsal passes.
+Use this guide for a manual deployment with systemd, a local Docker daemon and SSD storage. For a signed installation, use [osctl](osctl.md).
+
+Rehearse on a disposable machine first. The host service starts PostgreSQL 19, prepares `workspace` and `engine` and verifies both logins. Use a dedicated cluster because provisioning restricts public access to default databases and schemas. Complete a [recovery drill](recovery.md#rehearse-on-another-machine) before loading production records.
 
 ## Establish access
 
@@ -69,7 +71,7 @@ sudo docker compose -f /etc/personal-os/compose.yaml ps
 sudo docker compose -f /etc/personal-os/compose.yaml exec -T postgres psql -U postgres -d workspace -c 'SELECT version()'
 ```
 
-Expect one healthy database with no published ports. The one-shot provisioner joins the private database network, installs `vector` and `pg_trgm` in `workspace` and verifies logins as `migrator`, `runtime` and `engine`. Check `journalctl -u personal-os.service` for all three results before [running migrations](../database.md). Confirm the database volume mounts at `/var/lib/postgresql`. Inspect the pinned upstream image with `docker image history --no-trunc` before accepting it. This phase requires no custom database build.
+Expect one healthy database with no published ports. The one-shot provisioner joins the private database network, installs `vector` and `pg_trgm` in `workspace` and verifies logins as `migrator`, `runtime` and `engine`. Check `journalctl -u personal-os.service` for all three results before [running migrations](../platform/database.md). Confirm the database volume mounts at `/var/lib/postgresql`. Inspect the pinned upstream image with `docker image history --no-trunc` before accepting it. This phase requires no custom database build.
 
 Run provisioning again. Confirm the same volume and records. On a disposable installation, write a sentinel row, reboot the machine, reconnect through private administration and read the same row. Test independent console access and verify that the service restarted. Inspect `journalctl -u personal-os.service` if startup failed.
 

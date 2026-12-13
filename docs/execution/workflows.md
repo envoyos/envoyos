@@ -1,6 +1,6 @@
 # Run and inspect jobs
 
-Start with `pnpm dev`. The default `ROLE=all` runs the API, scheduler and workers together. PostgreSQL stores accepted requests before dispatch. See [engine operations](engine.md) to split roles or replace a runner.
+Run `pnpm dev` for a local server. The default `ROLE=all` combines the API, scheduler and workers. PostgreSQL saves each accepted request before dispatch. If a job stalls, [check its runner](engine.md#recover-a-stalled-run) before submitting another request.
 
 ## Submit work
 
@@ -9,7 +9,7 @@ Use the API origin with the application's session. Send its trusted browser orig
 | Job               | Who can submit             | Input                                                                                                                |
 | ----------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `search.repair`   | System owner               | Use `{}` for the current model or specify `model` as `fixture-v1` or `fixture-v2`.                                   |
-| `report.generate` | App owner                  | Supply a `resourceId` UUID and optionally a [connected account](integrations.md) `bindingId`.                        |
+| `report.generate` | App owner                  | Supply a `resourceId` UUID and optionally a [connected account](../connections/integrations.md) `bindingId`.         |
 | `demo.echo`       | Owner or authorized tester | Supply a `message` of 1–40 ASCII letters or spaces. Set `wait` to true to exercise signals.                          |
 | `image.checksum`  | App owner                  | Supply the `objectId` of a live image in the app. A [paired machine](workers.md) must have permission to process it. |
 
@@ -60,4 +60,4 @@ The [scheduler](scheduling.md) installs a daily search repair at 03:00 UTC. A re
 
 ## Register another job
 
-Define the browser-safe input in [Workflows.ts](../packages/protocol/src/Workflows.ts). Register a version, scope and execution policy in [Jobs.ts](../core/workflows/src/Jobs.ts). Check authorization on submission and again before side effects. Implement execution in the [dispatcher](../apps/server/src/modules/workflows/Dispatcher.ts). Keep previous versions available until their runs finish. Test a duplicate request, a crash after a side effect and revoked access before enabling retries.
+Define the browser-safe input in [Workflows.ts](../../packages/protocol/src/Workflows.ts). Register a version, scope and execution policy in [Jobs.ts](../../core/workflows/src/Jobs.ts). Check authorization on submission and again before side effects. Implement execution in the [dispatcher](../../apps/server/src/modules/workflows/Dispatcher.ts). Keep previous versions available until their runs finish. Test a duplicate request, a crash after a side effect and revoked access before enabling retries.

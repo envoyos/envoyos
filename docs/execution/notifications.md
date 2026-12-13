@@ -1,6 +1,6 @@
-# Notifications
+# Read and route notifications
 
-In Console, select a notification to mark it as read. Select the application name to open the app. Enable ID under Columns to copy notification IDs or follow them to related records. In Activity, enable Trace under Display options to open a related trace. Search accepts both readable labels and original event names.
+In Console, open **Inbox** and select a notification to mark it read. Select the application to open it. Enable **ID** in Display options to copy an ID or follow a linked record. In **Activity**, enable **Trace** to inspect a request. Search accepts labels and original event names.
 
 The owner inbox works without provider credentials. Workflow failures, execution failures and approval requests enter it through the transactional event outbox. An application can call `send(tx, owner, notification)` from `@envoyos/notifications/Inbox` inside its own transaction. Reusing a deduplication key in the same application returns the original item. A new occurrence with the same group and category reopens the item.
 
@@ -16,13 +16,13 @@ Use the owner session on the API host. Send the session's `x-csrf` header on wri
 
 ## Pair destinations
 
-Set `VAULT_FILE` as described in [Identity](identity.md). Configure only the providers in use on the API and worker hosts. Keep private keys and tokens in the deployment secret store.
+Set `VAULT_FILE` as described in [Identity](../platform/identity.md). Configure only the providers in use on the API and worker hosts. Keep private keys and tokens in the deployment secret store.
 
-| Channel                                                           | Configuration                                                                                           |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| [Resend](https://resend.com/docs/api-reference/emails/send-email) | `RESEND_API_KEY` and a verified sender in `EMAIL_FROM`                                                  |
-| [Telegram](https://core.telegram.org/bots/api#sendmessage)        | `TELEGRAM_BOT_TOKEN`. Set the bot username and follow the pairing steps below.                          |
-| [Web Push](https://github.com/web-push-libs/web-push)             | A stable VAPID pair in `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and a contact URI in `VAPID_SUBJECT` |
+| Channel                                                    | Configuration                                                                                           |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [Email](../platform/infrastructure.md#email-and-sms)       | Select a provider, supply its credentials and verify `EMAIL_FROM`                                       |
+| [Telegram](https://core.telegram.org/bots/api#sendmessage) | `TELEGRAM_BOT_TOKEN`. Set the bot username and follow the pairing steps below.                          |
+| [Web Push](https://github.com/web-push-libs/web-push)      | A stable VAPID pair in `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and a contact URI in `VAPID_SUBJECT` |
 
 With a fresh owner session, post this email address to `/system/notifications/channels`.
 
@@ -34,7 +34,7 @@ Post `{"code":"12345678"}` with the received eight digits to `/system/notificati
 
 ### Telegram
 
-Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` in `.env.dev.local` for development or [Dokploy Environment](operations/dokploy.md) in production. Set `ENVIRONMENT=development` to poll on the scheduler. Production is the default. A single bot can move from development to production. For simultaneous use, give development a separate bot. Development leaves existing webhooks alone. Production requires `TELEGRAM_WEBHOOK_SECRET` (32 to 256 URL-safe letters, digits, underscores or hyphens). The API registers `https://api.<domain>/integrations/telegram/updates` and checks Telegram's secret header before reading each update.
+Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` in `.env.dev.local` for development or the [private provider environment](../platform/infrastructure.md) in production. Set `ENVIRONMENT=development` to poll on the scheduler. Production is the default. A single bot can move from development to production. For simultaneous use, give development a separate bot. Development leaves existing webhooks alone. Production requires `TELEGRAM_WEBHOOK_SECRET` (32 to 256 URL-safe letters, digits, underscores or hyphens). The API registers `https://api.<domain>/integrations/telegram/updates` and checks Telegram's secret header before reading each update.
 
 In Console, open Notifications and choose Connect Telegram. Open the private link and press Start within 15 minutes. Tide Settings connects the same bot. Pairing again replaces the previous chat. Disabling the channel or sending /unlink disconnects all apps.
 

@@ -1,6 +1,8 @@
-# Recover Personal OS after losing a host
+# Recover after losing a host
 
-A signed joint checkpoint identifies a PostgreSQL restore time, a verified encrypted object inventory and an encrypted configuration bundle. It also records the database timeline, archived segment, LSN, image digest, migration, revision and key identifier. Keep the database and object archives independent of the VPS. A later database-only point can include files that never reached the backup.
+For a live outage, start at [Restore for real](#restore-for-real). Keep the database and object archives independent of the original host.
+
+A signed joint checkpoint ties a PostgreSQL restore time to a verified encrypted file inventory and configuration bundle. It records the timeline, archived segment, LSN, image digest, migration, revision and key identifier. A later database backup can reference files missing from the archive.
 
 ## Prepare off-site recovery
 
@@ -17,24 +19,36 @@ docker build --build-arg IMAGE="$IMAGE" \
   -f infrastructure/backup/Dockerfile -t workspace-recovery:local infrastructure/backup
 ```
 
-Set `RECOVERY_IMAGE` to its verified registry digest. Keep the production release digest in `IMAGE` and bake its revision into the image. Use [the backup-enabled Dokploy project](../../infrastructure/compose.backup.dokploy.yaml) with the same project name and volume. It includes storage, Valkey and Axiom. Configure the [monitoring profile](monitoring.md) first. Use the base Compose overlays separately if you run another monitoring destination.
+Set `RECOVERY_IMAGE` to its verified registry digest. Keep the production release digest in `IMAGE` and bake its revision into the image. Use [the backup recipe](../../infrastructure/compose.backup.yaml) with the same project name and volume. It includes storage and Valkey. For a custom stack, set `BACKUP_COMPOSE` to the absolute path of your own recipe. Put any [telemetry overlay](monitoring.md) last in its include list. Validate the full list together. For example, use this command for Axiom.
+
+```sh
+docker compose -f infrastructure/compose.yaml \
+  -f infrastructure/compose.runtime.yaml \
+  -f infrastructure/portable/valkey.yaml \
+  -f infrastructure/storage/remote.yaml \
+  -f infrastructure/backup/postgres.yaml \
+  -f infrastructure/backup/recovery.yaml \
+  -f infrastructure/telemetry/axiom.yaml config --quiet
+```
+
+Use either the preset or your custom recipe. Combining both defines services twice.
 
 ## Choose the object archive
 
-Use a `recovery` entry in the job’s storage file, or omit that entry and set `BACKUP_PROVIDER` on the recovery jobs. This selects storage for objects, manifests and configuration kits. Give pgBackRest separate credentials for the database archive.
+Use a `recovery` entry in the job's storage file, or omit that entry and set `BACKUP_PROVIDER` on the recovery jobs. This selects storage for objects, manifests and configuration kits. Give pgBackRest separate credentials for the database archive.
 
-- For `r2` or `s3`, use the [storage settings](../storage.md) with the `BACKUP_` prefix. Use separate credentials and an independent bucket. Only capture and restore need live storage settings.
+- For `r2` or `s3`, use the [storage settings](../platform/storage.md) with the `BACKUP_` prefix. Use separate credentials and an independent bucket. Only capture and restore need live storage settings.
 - For `filesystem`, set `BACKUP_DIRECTORY` to an existing absolute directory on a private, encrypted POSIX mount. Give the writer permission to create files and hard links. Mount the directory read-only for verification and restore. Payloads use hashed filenames. Kits and signed records use the checkpoint ID. To keep evidence on a separate mount, set `RECOVERY_REPOSITORY` to its absolute path. Protect the mount with independent snapshots and retention. A local disk alone cannot survive host loss.
 
 Compose and the drill accept optional raw environment files. Set `BACKUP_ENV_FILE` for the writer and `RESTORE_ENV_FILE` for the reader. They default to `/run/personal-os/backup.env` and `/run/personal-os/restore.env`. Use one unquoted assignment per line. Keep archive credentials out of the server environment. The stock profile uses remote storage. For local jobs, mount the archive in each job and set the directory to its container path.
 
-New checkpoints include every application object under the primary location’s `products/` prefix, including Tide captures and media. Allow listing and reading this prefix. The writer compares keys, sizes, modification times and ETags across the checkpoint. Pause product writes and retry if the listing changes. This check cannot detect a reference whose object was already missing before capture. Older checkpoints cover managed files only.
+New checkpoints include every application object under the primary location's `products/` prefix, including Tide captures and media. Allow listing and reading this prefix. The writer compares keys, sizes, modification times and ETags across the checkpoint. Pause product writes and retry if the listing changes. This check cannot detect a reference whose object was already missing before capture. Older checkpoints cover managed files only.
 
 Keep `product-content/` for the lifetime of every referencing checkpoint. Recovery verifies SHA-256 and byte length before restoring, then checks the replacement bytes and media type. A conflicting destination stops the restore. Keep replacement buckets isolated and empty before the first run.
 
 ## Run and monitor backups
 
-From the source checkout, load the protected project environment and set `COMPOSE_PROJECT` to the exact Dokploy Compose name. Keep an absolute path in `BACKUP_COMPOSE` for a custom project. Initialize the stanza and complete a full backup before the first checkpoint.
+From the source checkout, load the protected project environment and set `COMPOSE_PROJECT` to the existing Compose project name. Keep an absolute path in `BACKUP_COMPOSE` for a custom project. Initialize the stanza and complete a full backup before the first checkpoint.
 
 ```sh
 sh infrastructure/backup/checks/operator.sh observe
@@ -84,7 +98,7 @@ recovery_compose() {
   docker compose -p workspace-isolated \
     -f infrastructure/backup/restore/compose.yaml \
     -f infrastructure/backup/restore/operator.yaml \
-    -f infrastructure/backup/restore/client.yaml "$@"
+    -f infrastructure/backup/restore/enrollment.yaml "$@"
 }
 recovery_compose up -d --wait postgres
 recovery_compose run --rm --no-deps -T operator recovery prepare "$POINT"
@@ -92,7 +106,7 @@ recovery_compose run --rm --no-deps -T operator recovery report
 ```
 
 4. Keep the cluster isolated if preparation fails. A retry can resume after quarantine without reissuing old credentials. Follow [account and workflow review](quarantine.md). Use `recovery review <connection-id>` for one approved account. For a held workflow use `recovery reconcile <run-id> --key <submission-key> --outcome accepted --receipt-file <private-path>` inside the operator. Supply only the decision evidence file through a read-only mount. Use `absent` only with proof. Unknown results stay held.
-5. Open the temporary owner enrollment route. Route only the owner's private browser to `https://example.com/auth` through a trusted local TLS proxy forwarding to loopback port 18080. Preserve the Host header. Do not change public DNS. The private edge serves the static sign-in page and forwards only enrollment and login requests.
+5. Open the temporary owner enrollment route. Route only the owner's private browser to `https://example.com/auth` through a trusted local TLS proxy forwarding to loopback port 18080. Preserve the Host header. Do not change public DNS. The private edge serves Home at `/auth` and forwards only enrollment and login requests.
 
 ```sh
 recovery_compose up -d --no-deps enrollment enrollment_proxy
@@ -106,4 +120,4 @@ recovery_compose stop enrollment_proxy enrollment
 recovery_compose run --rm --no-deps -T operator recovery release "$POINT" --acknowledge-held "$HELD"
 ```
 
-7. After confirming the released point, remove the persistent replay boundary with `recovery_compose exec -u postgres postgres psql -d workspace -c 'ALTER DATABASE workspace RESET workspace.restored_from'`. Stop the inspection cluster. Keep its recovered volume. Never attach it to two running clusters. Mount it as the Personal OS PostgreSQL volume of a new private project. Restore credentials, a new cache, the recovery storage locations and the verified release. Remove the inspection-only PostgreSQL settings. Initialize a separate archive prefix and start a new full backup. Verify normal startup, owner sign-in, file hashes and one reviewed workflow before reconnecting DNS, Traefik, tunnels and trusted machines. Keep the previous recovery chain until the new backup has passed a restore.
+7. After confirming the released point, remove the persistent replay boundary with `recovery_compose exec -u postgres postgres psql -d workspace -c 'ALTER DATABASE workspace RESET workspace.restored_from'`. Stop the inspection cluster. Keep its recovered volume. Never attach it to two running clusters. Mount it as the Personal OS PostgreSQL volume of a new private project. Restore credentials, a new cache, the recovery storage locations and the verified release. Remove the inspection-only PostgreSQL settings. Initialize a separate archive prefix and start a new full backup. Verify normal startup, owner sign-in, file hashes and one reviewed workflow before reconnecting DNS, proxies, tunnels and trusted machines. Keep the previous recovery chain until the new backup has passed a restore.

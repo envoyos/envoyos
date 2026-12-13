@@ -1,12 +1,14 @@
-# Recover files from a joint checkpoint
+# Restore files at a database checkpoint
 
-A checkpoint pairs the PostgreSQL timestamp with a private file inventory. Keep the original microseconds when restoring the cluster. A more recent database can refer to files that never reached the archive.
+Choose the signed checkpoint that covers both PostgreSQL and the file inventory. Use its exact timestamp, including microseconds. Restoring the database to a later point can leave references to missing files.
+
+Use the [host recovery procedure](recovery.md) for the complete restore order.
 
 ## Separate the buckets
 
 Use a private S3-compatible bucket in an independent account. Enable encryption at rest, versioning and retention protection before the first copy. Confirm the provider prevents routine credentials from deleting protected versions. Keep the decryption identity and the retention administrator credentials outside the VPS.
 
-Use the [storage location format](../storage.md) in a separate `STORAGE_FILE` for each job.
+Use the [storage location format](../platform/storage.md) in a separate `STORAGE_FILE` for each job.
 
 | Process     | Locations and minimum access                                                                                                                                            |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

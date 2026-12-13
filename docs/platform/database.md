@@ -1,4 +1,6 @@
-# Personal OS database
+# Manage PostgreSQL and schema changes
+
+Use the runtime role for application traffic. Run migrations separately with the migrator credentials. For host loss, [use the recovery guide](../operations/recovery.md).
 
 ## Run locally
 
@@ -20,9 +22,9 @@ Without `--local`, provide `DATABASE_MIGRATION_URL` through the environment. Use
 
 ## Ownership
 
-One PostgreSQL 19 instance hosts two logical databases. Privileged provisioning installs vector and pg_trgm in `workspace`. The `migrator` role owns application schemas. The API uses `runtime` with explicit object grants. The engine has its own login and database, both named `engine`. The [workflow engine](engine.md) manages its own tables and connection pool.
+One PostgreSQL 19 instance hosts two logical databases. Privileged provisioning installs vector and pg_trgm in `workspace`. The `migrator` role owns application schemas. The API uses `runtime` with explicit object grants. The engine has its own login and database, both named `engine`. The [workflow engine](../execution/engine.md) manages its own tables and connection pool.
 
-Register module schema files explicitly in [drizzle.config.ts](../drizzle.config.ts). Use a stable schema identifier independent of the display name and hostname. Review generated SQL and add schema usage, table grants and any sequence privileges to the migration. Disabling a module preserves its rows. A shared runtime role trusts first-party code and cannot isolate malicious extensions.
+Register module schema files explicitly in [drizzle.config.ts](../../drizzle.config.ts). Use a stable schema identifier independent of the display name and hostname. Review generated SQL and add schema usage, table grants and any sequence privileges to the migration. Disabling a module preserves its rows. A shared runtime role trusts first-party code and cannot isolate malicious extensions.
 
 The server constructs one `@envoyos/database` Layer. Use `yield* Database`, Drizzle relational queries and typed builders. Register relational tables in the database relation map for `db.query`. Pass the transaction handle to every participating write. The current adapter can rank by vector distance but cannot decode binary vector columns reliably. Select IDs or computed distances.
 
@@ -73,6 +75,6 @@ Run this command at the repository root with Docker and Compose available.
 node --conditions=workspace-source scripts/bin.ts rehearse-upgrade
 ```
 
-The command starts a disposable PostgreSQL container with no external network or host mounts. It uses the image in `infrastructure/compose.yaml`. The [example migration](../scripts/database/upgrade/ItemMigration.ts) stays outside the application migration history.
+The command starts a disposable PostgreSQL container with no external network or host mounts. It uses the image in `infrastructure/compose.yaml`. The [example migration](../../scripts/database/upgrade/ItemMigration.ts) stays outside the application migration history.
 
 The first batch commits three rows through ID 9. The next session disconnects at ID 18 before it commits. After PostgreSQL restarts, expect `Restored cursor and converted rows 9|3`. A writer adds ID 5 behind the cursor. The rehearsal checks both readers, resumes the backfill, and verifies all eight values. It compares schema dumps for the upgraded and clean databases. Success ends with `Clean and upgraded schema dumps match.`

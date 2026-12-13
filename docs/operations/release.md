@@ -1,6 +1,8 @@
-# Rehearse a static release
+# Rehearse a static fixture release
 
-Use a clean checkout with Docker and pnpm. Pick a new immutable revision for every change. Build the backend and the static fixtures from that revision. Each fixture must include its HTML entry, Vite manifest, JS and CSS files and `revision.txt`. Keep the release directory on one local filesystem with hard links, symlinks and atomic rename. Use a single writer and give Caddy read-only access.
+This rehearsal exercises Alpha and Beta in a clean checkout with Docker and pnpm. For production images, follow [Publish a signed release](publishing.md).
+
+Use one immutable revision for the backend and both fixtures. Each fixture needs its HTML entry, Vite manifest, JavaScript, CSS and `revision.txt`. Choose a single local filesystem with hard links, symlinks and atomic rename. Give Caddy read-only access and allow only one writer.
 
 ## Stage the candidate
 
@@ -24,7 +26,7 @@ Staging reads every declared chunk, including dynamic imports, before installing
 
 ## Activate and verify
 
-For the isolated rehearsal only, set `FIXTURES=true`. Apply both migration streams to a disposable database and give each backend its runtime URL as described in [database operations](../database.md). Start the candidate backend by its recorded digest with the same revision, `DOMAIN`, HTTPS port and disabled applications as the edge. Verify readiness and compare the image ID with the manifest. Check that the routing map matches Caddy and that the server remains compatible with already open clients. Keep the previous compatible backend available. The release command switches only the static site.
+For the isolated rehearsal only, set `FIXTURES=true`. Apply both migration streams to a disposable database and give each backend its runtime URL as described in [database operations](../platform/database.md). Start the candidate backend by its recorded digest with the same revision, `DOMAIN`, HTTPS port and disabled applications as the edge. Verify readiness and compare the image ID with the manifest. Check that the routing map matches Caddy and that the server remains compatible with already open clients. Keep the previous compatible backend available. The release command switches only the static site.
 
 Mount the whole release directory in Caddy. Resolve each app under `current/<id>`. A mount of the resolved `current` directory alone would stay on the old revision.
 
@@ -41,13 +43,18 @@ Select a known good revision and verify its backend image, schema compatibility 
 
 ## Private runtime
 
-Combine `infrastructure/compose.yaml` with `infrastructure/compose.runtime.yaml`. Set `IMAGE` to the verified image reference pinned by digest. Validate with `docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --quiet`. The runtime publishes no host ports. It mounts the runtime password and the credential vault key ring and excludes fixture routes and migrations. After [host provisioning](host.md), run the migration container from the same release before starting the API. Use the same Compose project and volume as the provisioned database.
+Use this procedure for a manual installation. The fixture symlink above only stages test applications. Production Caddy reads static files from `/srv/personal-os/products` on the host.
+
+1. Run `pnpm build` for the same revision as the server. Copy the contents of `apps/home/dist/web`, `apps/console/dist/web` and `apps/share/dist/web` to the `home/`, `console/` and `share/` directories under that mount. Home includes `/auth`. Copy each enabled web product from `dist/products/<id>` to its matching directory.
+2. Set `DOMAIN` to the permanent Home hostname. Set `DISABLED` to the comma-separated IDs of products to omit. Match the enabled hosts in the [edge configuration](../../infrastructure/caddy/production.Caddyfile). If uploads go directly to object storage, set `SHARE_STORAGE_ORIGIN` to the HTTPS origin in signed upload URLs.
+3. Keep provider settings in `/run/personal-os/providers.env`, telemetry settings in `/run/personal-os/telemetry.env` and Tide settings in `/run/personal-os/tide.env`. The runtime also reads optional `intelligence.env` and `integrations.env` in the same directory. Use a stable random `TIDE_AUDIT_IP_SALT` and check `TIDE_EXTENSION_ORIGIN` against the installed extension ID. Keep the files private. The server needs a network path to any selected external providers.
+4. Combine `infrastructure/compose.yaml` with `infrastructure/compose.runtime.yaml`. Set `IMAGE` to the verified image reference pinned by digest. Validate with `docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --quiet`. The runtime publishes no host ports. It mounts the runtime password and the credential vault key ring and excludes fixture routes and migrations. After [host provisioning](host.md), run the migration container from the same release before starting the API. Use the same Compose project and volume as the provisioned database.
 
 ```sh
 docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml run --rm -T migrate
 docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml up -d --wait server edge
 ```
 
-Attach the tunnel connector to the edge network and preserve the incoming Host. The example in `infrastructure/cloudflared/config.example.yaml` allows `example.com` and the `api`, `console`, `share` and `mcp` subdomains. Configure DNS and credentials separately.
+Attach the tunnel connector to the edge network and preserve the incoming Host. The example in `infrastructure/cloudflared/config.example.yaml` allows `example.com` and the `api`, `console`, `share` and `mcp` subdomains. Add a route for each enabled product. Configure DNS and credentials separately. After startup, check `https://api.example.com/health/ready` and [enroll the owner](../platform/identity.md#enroll-the-owner).
 
 Before rolling back a database-backed release, check the previous server can read and write the current schema. Stop if compatibility is unknown. The startup check rejects a different migration history. Rehearse a rollback build with matching migration files and compatible readers.

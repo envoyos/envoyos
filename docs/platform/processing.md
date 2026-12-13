@@ -1,13 +1,15 @@
-# File processing
+# Scan and process files
+
+Decide which providers may receive private files before enabling scanning, previews or text extraction. For size limits and retention, see [object storage](storage.md).
 
 ## Automatic processing
 
-Set these on the server. All are opt-in. Remote providers receive private content, including files submitted through drops when scanning is enabled.
+Enable each operation on the server. Remote scanners also receive files submitted through drops.
 
 - Set `SCAN_PROVIDER=managed` or `clamav` to require clearance before publishing shared uploads or writing native application objects. Infected, empty or oversized transfers return `Rejected`. Scanner outages leave transfers pending for retry. The scanner accepts up to 16 MiB.
-- Set `UPLOAD_PREVIEWS=true` to generate a PNG for supported images, the first PDF page or a video frame with FFmpeg. Set `UPLOAD_OCR=true` to extract text from images and the first PDF page. Intelligence uses the app’s `ocr` profile unless `UPLOAD_OCR_PROFILE` overrides it.
+- Set `UPLOAD_PREVIEWS=true` to generate a PNG for supported images, the first PDF page or a video frame with FFmpeg. Set `UPLOAD_OCR=true` to extract text from images and the first PDF page. Intelligence uses the app's `ocr` profile unless `UPLOAD_OCR_PROFILE` overrides it.
 - Conversion runs on owner uploads up to 16 MiB. Drops and existing derivatives skip conversion. The server publishes the original and outputs together within the app quota. Generated files expire and delete with their source. Sharing a collection does not share the outputs automatically.
-- `CDN_PROVIDER` applies to public icons and social images on the sign-in and sharing pages. Serve the same `/assets/` paths at the configured origin. Private files and signed URLs stay on their original hosts.
+- Use `CDN_PROVIDER` with `public-url` for unsigned public paths. For static page icons and social images, set [branding URLs](../operations/osctl.md#configure-the-installation). Keep private files and signed URLs on their original hosts.
 
 ## Operator commands
 

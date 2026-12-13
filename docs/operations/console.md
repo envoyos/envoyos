@@ -1,6 +1,6 @@
-# Operate workspace
+# Use Console
 
-Open `https://console.os.localhost` on the development stack. Sign in as the owner. Use Cmd+K or Ctrl+K to find a page or a record in the current list. Pin pages with the star. Select a run to inspect its attempts and trace. Review deliveries before replaying an event.
+Sign in as the owner on the Console host. For development, use the HTTPS address printed by `pnpm dev`, including the port. Press Cmd+K or Ctrl+K to search pages and loaded records. Pin frequently used pages with the star.
 
 Open Settings at the bottom of the sidebar for Data, Connections, Access and Settings. Select Console to go back. Drag the sidebar edge left to hide it or drag from the left edge to reopen it. The header button also toggles the sidebar.
 
@@ -8,9 +8,7 @@ Collections open in Table unless you saved a different layout. In Display option
 
 For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.
 
-Console and Home each use their own `vite.config.ts` for development and production. Run `pnpm --filter @envoyos/console build` or `pnpm --filter @envoyos/home build` for one app. The workspace build checks gzipped entry HTML, JavaScript and linked styles. Home and Auth each have a 250 KiB budget. Console, Share and the UI kit each have 350 kB. Each Console page has a file under `apps/console/src/routes/_app`. Nested routes live beside their parent page. The shared layout owns navigation and the signed-in session. Add the destination to `features/shell/model/pages.ts` for navigation and command search. Vite regenerates `routeTree.gen.ts` during development and builds. Commit the generated file so a clean checkout can type-check before Vite runs.
-
-Home reads a personal summary from `/system/home`. Use Customize to reorder or hide sections. Preferences stay in the current browser. Returning to Home refreshes the summary.
+Home reads a personal summary from `/system/home`. Use Customize to reorder or hide sections. Signed-in preferences follow the owner account. Returning to Home refreshes the summary.
 
 Serve the Console build only on the private operator host. The development edge config does not provision production DNS or private access.
 
@@ -96,21 +94,22 @@ Use `recoveryClient(baseUrl, csrf)` for the owner-only [recovery endpoints](reco
 
 ## Explore Console
 
-Collapse the sidebar from the page header. Filter the loaded records by status, application or provider. Select multiple values to match any of them within a filter. Different filters apply together. Press F to search fields and values. In the row below search, select the operator to exclude matches or select a value to edit it. Save stores one set of filters per page in your account. Reopen it from Saved filters. Display options remember the layout, grouping, order and properties. Table is the default layout. Boards group records into columns. Reverse column order, hide empty columns or group cards within columns by a second field. Use the calendar under Dates to apply a custom range. Timelines use a date field. Reset to default restores the original view. Logs and Traces keep application selections in the URL. Traces can show slow and failed requests together. Select a linked record to open its details. Escape returns to the collection. Workflows show matching runs and schedules.
+Use the controls available on each collection.
+
+- Press **F** to search fields and values. Select several values in a filter to match any of them. A record must match every active filter.
+- Choose an operator to exclude matches. Select a value to edit it. **Save** keeps one filter set per page in your account. Reopen it from **Saved filters**.
+- Use **Display options** to choose properties, grouping and order. Boards support nested groups, reversed columns and hidden empty columns. Timelines use a date field. Select **Dates** for a custom range.
+- Logs and Traces keep selected applications in the URL. Traces can include both failed and slow requests. Press Escape to leave record details.
 
 Opening an unread Inbox notification marks only that notification as read. Select the application to open it. Enable ID in Display options to open the linked record or copy the notification ID.
 
 Use Customize sidebar beside the theme switch to show, hide or pin pages. Drag a handle or focus it and press Up or Down to reorder sections and pages. Restore defaults resets order, visibility and expanded sections while keeping favorites. Your account remembers open sections, pins, order, visibility, theme and whether the sidebar is open across devices. Preview changes last only in the preview tab.
 
-Use **AI filter** to describe a filter. Review the proposed rules before replacing your current filters. The model receives your question and available field names. Calls use the system budget. In **Model access**, assign a structured output profile with at least 600 output tokens to the system’s `console-filter` role.
+Use **AI filter** to describe a filter. Review the proposed rules before replacing your current filters. The model receives your question and available field names. Calls use the system budget. In **Model access**, assign a structured output profile with at least 600 output tokens to the system's `console-filter` role.
 
-## Application preferences
-
-Mount `Preferences` inside the authenticated runtime boundary and use `usePreference` for durable UI choices. Use the list format for ordered IDs and JSON for structured options. Each surface stores one versioned JSON document (`version` and `values`) in `core.setting_overrides` under `ui.<surface>`. Console and Home use owner scope. Product apps use application scope. Writes check the revision and merge changed keys after conflicts. Keep credentials and temporary navigation state out of preferences.
+## Inspect activity and resource use
 
 Select a time bar to narrow the returned records. Median and P95 describe the returned sample. The Logs page supports a minimum severity. Select a trace to compare span timings. A link to `/traces/<id>?span=<span>` opens the selected span. Zoom in and select an operation for its timing and database summary. Filtering keeps the original time scale. Overview trends use successive readings for the active time window while the view stays mounted. Preview history is simulated.
-
-Provider artwork comes from [theSVG](https://thesvg.org/). Console serves local copies from `apps/console/public/providers`.
 
 Open an application at `/applications/<id>` to see its registration, recent runs, schedules and events. These panels filter the latest records available to the owner. Select a run or event to inspect it. The Queues page groups active work by execution stage. Use Cmd+K or Ctrl+K to search pages and loaded records.
 
@@ -118,6 +117,16 @@ Machine inspection returns the latest 30 attempts scoped to the owner, applicati
 
 Open a worker at `/machines/<id>` to compare approved and reported slots. Eligible slots show the dispatch ceiling before active work and shared limits. Select an attempt to open `/runs/<id>`, including runs outside recent history. The workflow link shows other recent runs and schedules. Schedule history lists the runs submitted by that schedule.
 
-Resources shows metric cards with trends and update times. Use the row menu in Agents to see recent runs and in MCP to close sessions or revoke clients. Usage shows daily activity grouped by application, agent, role, model or provider. Set daily, weekly and monthly [budgets](../ai.md) in USD with up to six decimal places.
+Resources shows metric cards with trends and update times. Use the row menu in Agents to see recent runs and in MCP to close sessions or revoke clients. Usage shows daily activity grouped by application, agent, role, model or provider. Set daily, weekly and monthly [budgets](../intelligence/ai.md) in USD with up to six decimal places.
 
 Agent runs, app storage, accounts, app access, devices, incidents and webhooks have direct links. Keep the full URL when sharing a link to a paginated list. Preview links include the scenario. Status counts reflect the loaded records matching the current search and application or provider filters.
+
+## Build and extend Console
+
+Console and Home each use their own `vite.config.ts` for development and production. Run `pnpm --filter @envoyos/console build` or `pnpm --filter @envoyos/home build` for one app. The workspace build checks gzipped entry HTML, JavaScript and linked styles. The Home build includes the `/auth` route. See [the build checks](../../scripts/web/System.ts) for the compressed size limits. Each Console page has a file under `apps/console/src/routes/_app`. Nested routes live beside their parent page. The shared layout owns navigation and the signed-in session. Add the destination to `features/shell/model/pages.ts` for navigation and command search. Vite regenerates `routeTree.gen.ts` during development and builds. Commit the generated file so a clean checkout can type-check before Vite runs.
+
+Provider artwork comes from [theSVG](https://thesvg.org/). Console serves local copies from `packages/ui/src/providers`.
+
+## Application preferences
+
+Mount `Preferences` inside the authenticated runtime boundary and use `usePreference` for durable UI choices. Use the list format for ordered IDs and JSON for structured options. Each surface stores one versioned JSON document (`version` and `values`) in `core.setting_overrides` under `ui.<surface>`. Console and Home use owner scope. Product apps use application scope. Writes check the revision and merge changed keys after conflicts. Keep credentials and temporary navigation state out of preferences.

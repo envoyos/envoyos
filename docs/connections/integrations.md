@@ -1,6 +1,6 @@
-# Connected accounts
+# Connect an external account
 
-Use a [workspace connection](intelligence.md#delegate-tools) to grant an app, agent or MCP client access to selected Personal OS operations.
+Use an account binding to let an app call specific [provider operations](providers.md). To grant an app, agent or MCP client access to selected Personal OS operations, use a [workspace connection](../intelligence/README.md#delegate-tools).
 
 A **connection** holds one encrypted credential and the identity verified by its provider. A **binding** gives an app a named slot for one account, target and environment. Each **grant** permits one operation on that binding. Labels can repeat. Save the binding ID and revision with queued work.
 
@@ -8,7 +8,7 @@ This follows [Executor's account model](https://executor.sh/docs/concepts/provid
 
 ## Configure a host
 
-Use the [vault](identity.md) on every API and scheduler process. [Dokploy](operations/dokploy.md) reads the project environment and writes the vault key ring to a private memory filesystem. Development Compose reads `.env.dev.local`. Keep these files private. Set `ENVIRONMENT` consistently on every process and in the operator shell. It defaults to `production`. Local Compose uses `development`.
+Use the [vault](../platform/identity.md) on every API and scheduler process. The installer creates a private key ring. For a [manual host](../operations/host.md), supply the encrypted ring before starting the services. Development Compose reads `.env.dev.local`. Keep these files private. Set `ENVIRONMENT` consistently on every process and in the operator shell. It defaults to `production`. Local Compose uses `development`.
 
 Open `/docs` on the central API host. Use a system owner session, a recent passkey verification for changes, and the session's `x-csrf` proof on POST requests. Use `connectionClient` from `@envoyos/client/Client` with the API origin for typed access.
 
@@ -76,4 +76,4 @@ pnpm webhooks list
 pnpm notifications unread
 ```
 
-The operator uses trusted database access. Keep credentials out of command arguments. See [webhooks](webhooks.md) for signed relays and [notifications](notifications.md) for inbox routing, guest verification and channel setup.
+The operator uses trusted database access. Keep credentials out of command arguments. See [webhooks](webhooks.md) for signed relays and [notifications](../execution/notifications.md) for inbox routing, guest verification and channel setup.

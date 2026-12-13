@@ -1,6 +1,6 @@
-# Agents
+# Define and run an agent
 
-An agent runs a task with a versioned policy, a spending limit and an explicit list of permitted tools. It can wait for review across a server restart. Configure a [model profile](ai.md) with structured output, provision the [vault](identity.md) and sign in as the owner before creating an agent.
+Sign in as the owner. Start with a [model profile](ai.md) that supports structured output. Provision the [credential vault](../platform/identity.md) before granting tools. Each run uses a versioned policy, a spending limit and a list of allowed tools. A pending review survives a server restart.
 
 The workflow cluster receives only the run ID and step generation. Workers load encrypted task state from the application database and recheck permissions before each step.
 
@@ -47,7 +47,7 @@ The system session can read `/system/agents`, `/system/agents/runs` and `/system
 
 ## Grant and review a tool
 
-Choose an active [binding](integrations.md) from the same application. Each grant specifies its ID in `binding`, its exact `revision`, the discovered `target` and one permitted `operation`. Bindings, model proposals and MCP sessions share the same execution registry.
+Choose an active [binding](../connections/integrations.md) from the same application. Each grant specifies its ID in `binding`, its exact `revision`, the discovered `target` and one permitted `operation`. Bindings, model proposals and MCP sessions share the same execution registry.
 
 A worker encrypts the proposed arguments before dispatch. A sensitive operation pauses at `waiting_approval`. Use its receipt ID to review the exact arguments in `GET /system/executions/:id/review`. Submit the reviewed digest and your decision to `POST /system/executions/:id/decision`. The worker resumes an approved request itself. If the remote outcome is unknown, verify it before recording `confirmed` or `absent` in the execution ledger.
 
@@ -57,4 +57,4 @@ Cancel with `POST /<app>/agents/runs/:id/cancel`, the equivalent system route or
 
 Add `children` to the policy for a fixed sequence of up to eight approved child definitions. Each entry needs `agent`, `revision` and `task`. Set `parallelism` between one and four. One executes children sequentially. Larger values allow independent work in parallel. The parent receives answers in declaration order. Children cannot delegate further, enable memory the parent lacks, change privacy or acquire more tools. Their maximum costs come out of the parent's budget before any call starts. A failed child stops the tree.
 
-For automatic runs, include `automaticTask` and a `schedule` or `event`. Schedules accept the [workflow](workflows.md) recurrence rules. A missed interval produces one catch-up run. Events use a registered name in the storage, fixture, application, webhook, workflow report or sync families. Each run receives the event's resource reference, never the entire event payload. The trigger runs with the original app permissions and no interactive verification.
+For automatic runs, include `automaticTask` and a `schedule` or `event`. Schedules accept the [workflow](../execution/workflows.md) recurrence rules. A missed interval produces one catch-up run. Events use a registered name in the storage, fixture, application, webhook, workflow report or sync families. Each run receives the event's resource reference, never the entire event payload. The trigger runs with the original app permissions and no interactive verification.

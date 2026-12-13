@@ -1,6 +1,6 @@
-# Settings, cache and search
+# Manage settings, cache and search
 
-Use the API host with the application session. For example, Alpha calls `/alpha/search` directly. An app with a configured reverse proxy can call `/api/search` on its own host. Send the trusted browser origin and `X-CSRF` proof on authenticated POST requests. Use a system owner session for `/system` operations.
+Send requests with the application's session. Alpha uses `/alpha/search` on the API host. Beta uses `/api/search` through its same-origin proxy. Include the trusted browser origin and `X-CSRF` proof on authenticated POST requests. Use the owner session for `/system`.
 
 ## Change a setting
 
@@ -31,7 +31,7 @@ Inspect `GET /system/cache` on each process. Compare loads, hits, waits, evictio
 
 For a standalone server, set `CACHE_PROVIDER` to `memory`, `redis` or `valkey`. Give each installation a distinct `CACHE_ENV`. For Valkey, set `VALKEY_HOST`, `VALKEY_PORT` and either `VALKEY_PASSWORD_FILE` or `VALKEY_PASSWORD`. The file takes precedence.
 
-On the host, encrypt a random password using the existing SOPS binary workflow as `/etc/personal-os/valkey.sops.json`. Use only letters, digits, underscores and hyphens. The host start script writes `/run/personal-os/valkey_password`. Include [the cache overlay](../infrastructure/compose.cache.yaml) after the base and runtime files. Valkey uses an internal network, a 64 MiB eviction threshold and a 128 MiB container limit. Both [Dokploy profiles](operations/dokploy.md) already include this overlay and double those two limits. Its contents are disposable.
+On the host, encrypt a random password using the existing SOPS binary workflow as `/etc/personal-os/valkey.sops.json`. Use only letters, digits, underscores and hyphens. The host start script writes `/run/personal-os/valkey_password`. Include [the cache overlay](../../infrastructure/portable/valkey.yaml) after the base and runtime files. Valkey uses an internal network, a 64 MiB eviction threshold and a 128 MiB container limit. For a signed installation, select Valkey with `--valkey` at initialization. Its contents are disposable.
 
 PostgreSQL counts sensitive attempts across processes. Login, pairing, polling, invitations, redemption and publication each have an installation-wide budget of 30 attempts per 60-second window. Local limits also apply. Respect `Retry-After` on HTTP 429. A database failure blocks these operations even if Valkey is healthy.
 
@@ -45,14 +45,14 @@ On the share host, POST to `/search` for public file names. Listing requires a s
 
 ## Build and inspect the index
 
-The [event dispatcher](events.md) indexes committed changes automatically. The [scheduler](scheduling.md) runs a repair at 03:00 UTC by default. Rebuild manually to repair a gap. If a provider changed during a rebuild, restart with `--restart`. Use the same runtime database, fixture and disabled-app settings as the server. In Docker, run `docker exec "$project-server-1" node apps/server/dist/Search.js status` with the Compose project name in `project`. Substitute the commands below after `Search.js` or run them from the repository with the server environment.
+The [event dispatcher](../execution/events.md) indexes committed changes automatically. The [scheduler](../execution/scheduling.md) runs a repair at 03:00 UTC by default. Rebuild manually to repair a gap. If a provider changed during a rebuild, restart with `--restart`. Use the same runtime database, fixture and disabled-app settings as the server. In Docker, run `docker exec "$project-server-1" node apps/server/dist/Search.js status` with the Compose project name in `project`. Substitute the commands below after `Search.js` or run them from the repository with the server environment.
 
 ```sh
-pnpm search rebuild --model fixture-v1
-pnpm search status
-pnpm search rebuild --model fixture-v2 --batch 1 --steps 1
-pnpm search rebuild --model fixture-v2
-pnpm search activate --model fixture-v2
+pnpm run search rebuild --model fixture-v1
+pnpm run search status
+pnpm run search rebuild --model fixture-v2 --batch 1 --steps 1
+pnpm run search rebuild --model fixture-v2
+pnpm run search activate --model fixture-v2
 ```
 
 Repeat a running rebuild with the same model to resume. Use `--restart` to discard its checkpoint if the provider registry changed. Check failed records, index age, active model and coverage. Activation requires a completed rebuild with coverage for every live indexed document. To switch back, rebuild the previous model and activate it.

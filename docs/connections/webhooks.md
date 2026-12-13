@@ -1,10 +1,12 @@
-# Webhooks
+# Receive and deliver webhooks
 
-Personal OS accepts signed relays and sends selected event references. A connected Google or PostHog account alone does not start a subscription. A trusted relay must verify the original provider notification and sign the Personal OS request. For example, [Google Calendar push notifications](https://developers.google.com/workspace/calendar/api/guides/push) need an adapter before they can reach this endpoint.
+A trusted relay must verify the provider's notification and sign a new request for Personal OS. For example, [Google Calendar push notifications](https://developers.google.com/workspace/calendar/api/guides/push) need an adapter. Connecting Google or PostHog alone creates no subscription.
+
+For outbound delivery, [choose which events to send](#deliver-and-recover).
 
 ## Register an endpoint
 
-Configure the [credential vault](identity.md). Generate a separate key per endpoint using 32 cryptographically random bytes. Encode the bytes as standard base64 and prefix the result with `whsec_`. Transfer it to the peer over a secure channel. Keep keys out of URLs, shell history and logs.
+Configure the [credential vault](../platform/identity.md). Generate a separate key per endpoint using 32 cryptographically random bytes. Encode the bytes as standard base64 and prefix the result with `whsec_`. Transfer it to the peer over a secure channel. Keep keys out of URLs, shell history and logs.
 
 Use a fresh owner session and the usual CSRF proof for writes. Send the following fields to `POST /system/webhooks`. Both directions require a label, key and between 1 and 100 distinct event names in `events`.
 

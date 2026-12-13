@@ -1,13 +1,15 @@
-# Protect the Personal OS PostgreSQL cluster
+# Back up PostgreSQL
 
-The backup image pins pgBackRest 2.60.1 and the same PostgreSQL 19 and pgvector image used by Personal OS. A physical backup covers both `workspace` and `engine`, including roles. Leave the existing PostgreSQL service for other applications untouched. Keep the backup image digest and CPU architecture with the recovery bundle. Restore onto compatible machines.
+A physical backup covers `workspace`, `engine` and their roles. Keep the backup image digest and CPU architecture with the recovery bundle. Restore on a compatible machine.
+
+The backup image pairs pgBackRest 2.60.1 with the same PostgreSQL 19 and pgvector image as the installation. Leave other applications' clusters untouched. For a restore that includes files and credentials, [prepare a joint checkpoint](recovery.md).
 
 ## Enable the archive
 
 1. Create a dedicated bucket or prefix in an independent account. Enable versioning and provider-enforced retention for previous versions. Keep an offline recovery path for overwritten repository metadata. Give the backup identity list, read and write access within its prefix. Withhold deletion of protected copies and changes to retention policy. Give the restore identity read and list access. Keep the cleanup identity on a separate administrative machine.
 2. Copy [repository.example.conf](../../infrastructure/backup/postgres/repository.example.conf) outside the checkout. Supply the S3 host without a scheme, region, bucket, unique cluster prefix, credentials and a random archive cipher passphrase. Encrypt each role's file with SOPS. Keep the passphrase separately recoverable offline. Use the same passphrase and prefix for all three roles. Verify cloud permissions with disposable backups first.
 3. Decrypt the writer configuration to `/run/personal-os/pgbackrest-writer.conf`. Restrict the parent directory and let container UID 999 read the file. Set `PGBACKREST_WRITER_FILE` to change the host path. Restore the file before each host restart. Never mount these credentials into the application server.
-4. Build `docker build -t workspace-postgres:backup infrastructure/backup/postgres` on the release builder. Preserve a verified copy and set `POSTGRES_BACKUP_IMAGE` to its immutable digest. Use [the Dokploy profile](../../infrastructure/compose.backup.dokploy.yaml) in the existing Personal OS project with the same PostgreSQL volume. This profile includes Axiom and the recovery operator. For plain Compose, append `-f infrastructure/compose.backup.yaml` to the base and runtime files. Plan for a PostgreSQL restart.
+4. Build `docker build -t workspace-postgres:backup infrastructure/backup/postgres` on the release builder. Preserve a verified copy and set `POSTGRES_BACKUP_IMAGE` to its immutable digest. Use [the backup recipe](../../infrastructure/compose.backup.yaml) in the existing Personal OS project with the same PostgreSQL volume. This recipe includes the recovery operator. Configure [telemetry](monitoring.md) separately. For plain Compose, append `-f infrastructure/backup/postgres.yaml` to the base and runtime files. Plan for a PostgreSQL restart.
 5. Initialize immediately. The archiver retries until the stanza exists. Run these commands with the matching Compose project and files.
 
 ```sh
@@ -23,7 +25,7 @@ Keep the previous backup until a restore passes. If the writer cannot finish a b
 
 Use a dedicated pgBackRest configuration for each role. Keep the cipher settings in every file.
 
-- S3 uses the example configuration with your bucket’s regional endpoint.
+- S3 uses the example configuration with your bucket's regional endpoint.
 - R2 uses the S3 driver with `repo1-s3-endpoint=<account>.r2.cloudflarestorage.com`, `repo1-s3-region=auto` and `repo1-s3-uri-style=path`.
 - For a local or network filesystem, set `repo1-type=posix`, remove the `repo1-s3-*` lines and set `repo1-path` to the archive mount. Mount it read-write on the PostgreSQL writer and retention job and read-only on the restore job. Keep it outside the database volume.
 

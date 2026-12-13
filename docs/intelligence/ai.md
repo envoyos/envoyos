@@ -1,15 +1,17 @@
-# Model gateway
+# Give apps access to AI
 
-The gateway sends requests only through profiles approved for the calling app and deployment. No profile ships enabled. Use a recent owner session and CSRF proof for configuration. Keep remote API keys in the [credential vault](identity.md).
+Open Console as the owner. Set up providers, grant roles and set limits there. The [vault](../platform/identity.md) keeps remote keys on the server. No profile starts enabled.
+
+For API changes, use a recently verified owner session and CSRF proof. Each request must match the calling app's grants and deployment.
 
 ## Give an application model access
 
-1. Open **Intelligence → Providers**. Add a named connection and enter its API key. **Test connection** requests the provider’s model inventory without sending a prompt.
+1. Open **Intelligence → Providers**. Add a named connection and enter its API key. **Test connection** requests the provider's model inventory without sending a prompt.
 2. In **Models**, choose a connection and search its model list. Review the suggested capabilities and token limits. Saving the profile records the current catalog rates.
 3. In **Budgets**, choose an application and enter the limit in dollars. For example, give Tide $10 per month. Add a separate $1 daily limit or a $3 monthly limit on classification. All three limits apply to classification. Both roles share the $10 monthly allowance.
 4. In **Model access**, select the app and assign a profile to each role. Several roles or applications can use one profile. Select **Unassigned** and **Revoke** to withdraw a grant. Check usage and assignments in the application's **Intelligence** tab.
 
-Tide resolves `drafting` and `classification` independently. Both require internal text and structured output. Drafting also requires vision, streaming and tools. Tide’s AI settings link to Console for setup and budgets. The owner can turn jobs off in Tide. All charges and limits come from the gateway. Assign the system’s `console-filter` role separately.
+Tide resolves `drafting` and `classification` independently. Both require internal text and structured output. Drafting also requires vision, streaming and tools. Tide's AI settings link to Console for setup and budgets. The owner can turn jobs off in Tide. All charges and limits come from the gateway. Assign the system's `console-filter` role separately.
 
 Other apps can use any agreed role name. The gateway derives the app from its authenticated route. For example, assign `summarize` to an application, then call it from an Effect program with the application API base URL.
 
@@ -37,9 +39,9 @@ The ledger applies published input, output, cache read, cache write, reasoning a
 
 ## Connect a provider
 
-Use the central API host. Send `provider` and `key` to `POST /system/ai/connections`. Save its returned ID in the profile's `connection` field. For Anthropic, an existing [connected account](integrations.md) ID in `integration` can replace the AI credential. Local Ollama can run without a key.
+Use the central API host. Send `provider` and `key` to `POST /system/ai/connections`. Save its returned ID in the profile's `connection` field. For Anthropic, an existing [connected account](../connections/integrations.md) ID in `integration` can replace the AI credential. Local Ollama can run without a key.
 
-Set optional operator configuration in `.env.dev.local` for development or [Dokploy Environment](operations/dokploy.md) for production. Protect these files. Apply the same settings on API and worker hosts.
+Set optional operator configuration in `.env.dev.local` for development or the [private provider environment](../platform/infrastructure.md) for production. Protect these files. Apply the same settings on API and worker hosts.
 
 | Provider     | Routing                                                                                                                                                                       |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

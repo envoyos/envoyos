@@ -1,6 +1,8 @@
-# Object storage
+# Store and share files
 
-An application owns its objects. Each object has an immutable ID, a SHA-256 digest and a reference to a private blob. Moving a blob preserves every object ID. Identical bytes share a blob only within one application and owner. Each version or derivative consumes its full logical size.
+Each object belongs to an application and points to a private blob. Its ID and SHA-256 digest stay the same if you move the blob. Only matching bytes under the same owner and application share storage. Quotas count the full size of each version and derivative.
+
+For a deployment, [choose a provider](#choose-a-provider) and [test recovery](../operations/object-backup.md) before storing irreplaceable files.
 
 ## Try it locally
 
@@ -16,7 +18,7 @@ Set `STORAGE_PROVIDER` for a single live location named `primary`. The existing 
 - `s3`, `r2` and `minio` require `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY`. Inject the credentials from the deployment secret store.
 - Set `STORAGE_ENDPOINT` to the browser-accessible HTTPS origin without a path or trailing slash. S3 defaults to its regional AWS endpoint. MinIO and R2 require an explicit endpoint. Set `STORAGE_REGION` for S3 or MinIO if it differs from `us-east-1`. R2 uses `auto`.
 
-The first live location also holds application objects such as Tide media under `products/tide/`. Configure the [independent object archive](operations/recovery.md) only for recovery jobs.
+The first live location also holds application objects such as Tide media under `products/tide/`. Configure the [independent object archive](../operations/recovery.md) only for recovery jobs.
 
 ## Use the API
 
@@ -65,8 +67,8 @@ Rerun the migration command after interruption. It resumes a recorded move and v
 
 Use a dedicated private bucket with bucket-scoped credentials. Keep backup credentials separate. Set `STORAGE_FILE` to a mounted file containing a JSON array. Each entry needs a stable `id`, `endpoint` (the HTTPS R2 S3 origin without a trailing slash), `bucket`, `region` set to `auto`, `forcePathStyle` set to true, `accessKeyId` and `secretAccessKey`. The first location receives new uploads. Never repoint an existing ID to a different bucket.
 
-Use the [CORS example](../infrastructure/storage/r2-dashboard.cors.example.json) with the exact deployed app and share origins. Follow Cloudflare's [CORS](https://developers.cloudflare.com/r2/buckets/cors/) and [presigned URL](https://developers.cloudflare.com/r2/api/s3/presigned-urls/) documentation. Keep the S3 endpoint separate from trusted application origins.
+Use the [CORS example](../../infrastructure/storage/r2-dashboard.cors.example.json) with the exact deployed app and share origins. Follow Cloudflare's [CORS](https://developers.cloudflare.com/r2/buckets/cors/) and [presigned URL](https://developers.cloudflare.com/r2/api/s3/presigned-urls/) documentation. Keep the S3 endpoint separate from trusted application origins.
 
-For the [Linux host](operations/host.md), encrypt the file as binary input to SOPS with the host and recovery recipients. Install it as `/etc/personal-os/storage.sops.json`. Host startup decrypts it into `/run/personal-os/storage`. Add `infrastructure/compose.storage.yaml` after the base and runtime Compose files to mount it and give the server outbound network access. No provider is enabled on a standalone server without a configuration file or local S3 secret.
+For the [Linux host](../operations/host.md), encrypt the file as binary input to SOPS with the host and recovery recipients. Install it as `/etc/personal-os/storage.sops.json`. Host startup decrypts it into `/run/personal-os/storage`. Add `infrastructure/storage/remote.yaml` after the base and runtime Compose files to mount it and give the server outbound network access. No provider is enabled on a standalone server without a configuration file or local S3 secret.
 
 Before launch, use an authorized disposable R2 bucket to repeat the local upload, resume, digest, range, denial, expiry, migration and cleanup checks. Offline signing and SeaweedFS tests do not establish live R2 compatibility.

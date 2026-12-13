@@ -1,6 +1,8 @@
-# Use intelligence from an app
+# Build AI into an app
 
-Start with an approved [model profile and budget](ai.md). The owner configures the installation through the system session. Each app uses its own session at the API host. Guest and public links confer no model access.
+[Configure a model and budget](ai.md) in Console first. The owner uses the system session for administration. An application uses its own session at the API host. Guests and public share recipients cannot call models.
+
+Use this guide to pass context, manage memory and delegate tools. For long-running tasks, [define an agent](agents.md). For an external tool client, [issue an MCP token](mcp.md).
 
 Use `intelligenceClient` with the app API base URL, including the app path. Use `intelligenceAdmin` with the API origin. Pass the corresponding CSRF proof to each client. Scalar lists the request schemas under `/docs`.
 
@@ -55,7 +57,7 @@ Memory is opt-in. Use `POST /system/memories` to save an entry. Mark suggestions
 
 ## Delegate tools
 
-Create a workspace connection with `POST /system/connections/workspace`. Discover targets with kind `workspace` and create an [app binding](integrations.md) for target `self`. Select only the required operations.
+Create a workspace connection with `POST /system/connections/workspace`. Discover targets with kind `workspace` and create an [app binding](../connections/integrations.md) for target `self`. Select only the required operations.
 
 - Reads include `workspace.applications.current`, `workspace.storage.list`, `workspace.search.find`, `workspace.settings.search`, `workspace.events.list` and `workspace.workflows.list`.
 - Writes include `workspace.storage.move`, `workspace.workflows.report` and `workspace.notifications.create`.

@@ -1,10 +1,10 @@
-# Browser and server errors
+# Investigate browser and server errors
 
-The API records browser timing histograms and event counts for signed-in applications. Error delivery is off until an operator configures a destination. Auth and public share pages do not install the application reporter.
+Signed-in apps send browser timing and event counts to the API. Auth and Share skip the reporter. External error delivery starts only after you choose a destination. [Check the reporting mode](monitoring.md#choose-error-reporting) before looking for a missing issue.
 
 ## Configure reporting
 
-Use a private project that accepts [Sentry envelopes](https://develop.sentry.dev/sdk/foundations/envelopes/). Set `ERROR_PROVIDER=sentry` and `ERROR_DSN` on the server, scheduler and workers through Dokploy secrets or a protected environment file. Use the public-key DSN for that project. The endpoint requires HTTPS except on loopback. The browser never receives this value.
+Use a private project that accepts [Sentry envelopes](https://develop.sentry.dev/sdk/foundations/envelopes/). Set `ERROR_PROVIDER=sentry` and `ERROR_DSN` on the server, scheduler and workers through a protected environment file. Use the public-key DSN for that project. The endpoint requires HTTPS except on loopback. The browser never receives this value.
 
 Set `REVISION` to the same immutable build identifier on each service and browser build. Set `ENVIRONMENT` to `development`, `staging` or `production`. Start Node with `--enable-source-maps` to use TypeScript coordinates in server stacks.
 
@@ -22,7 +22,7 @@ pnpm build:fixtures
 ERROR_MAPS=/mnt/private/workspace-maps pnpm --filter @envoyos/telemetry-browser upload-maps
 ```
 
-The build writes hidden maps without source text to `dist/telemetry-maps/<revision>/<app>/`. The upload command copies those maps to the mounted store with owner-only permissions. On Dokploy, mount the store read-only into the API service, check that its user can read the files and set `ERROR_MAPS` to the in-container path. Local servers default to `dist/telemetry-maps`.
+The build writes hidden maps without source text to `dist/telemetry-maps/<revision>/<app>/`. The upload command copies those maps to the mounted store with owner-only permissions. Mount the store read-only into the API service, check that its user can read the files and set `ERROR_MAPS` to the in-container path. Local servers default to `dist/telemetry-maps`.
 
 The server resolves browser coordinates locally. It sends a source basename, line and column to the error project. If the map is missing, invalid or larger than 8 MiB, the report omits the filename and increments the unmapped counter. Keep maps until their release has left the rollback window. Remove expired releases from the private store.
 

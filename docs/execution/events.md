@@ -1,8 +1,10 @@
 # Deliver events and update browsers
 
-Run `pnpm dev` for one server. The `all` and `scheduler` roles poll the application database for work. Each process can claim a batch. PostgreSQL enforces the shared subscriber limits. The workflow engine database holds no event data.
+Use an event to record a change for delivery after commit. Use a live update to tell a browser when to read again.
 
-For separate scheduler and API processes, use the same enabled applications, [Valkey profile and environment](workspace.md#choose-a-cache-profile) on every instance. Without Valkey, live hints stay in the publishing process. During an outage, PostgreSQL delivery continues. Connected browsers periodically refresh and the transport requests a refresh after recovery.
+Run `pnpm dev` for one server. Processes with the `all` or `scheduler` role poll the application database and claim batches. PostgreSQL enforces subscriber limits across processes. The engine database holds no events.
+
+For separate scheduler and API processes, use the same enabled applications, [Valkey profile and environment](../platform/workspace.md#choose-a-cache-profile) on every instance. Without Valkey, live hints stay in the publishing process. During an outage, PostgreSQL delivery continues. Connected browsers periodically refresh and the transport requests a refresh after recovery.
 
 ## Decide how to communicate
 
@@ -64,7 +66,7 @@ Run `pnpm events prune` to preview at most 100 completed events. The default win
 
 ## Connect a static app
 
-Subscribe through the central app API or the app's configured same-origin proxy. For a local example, sign into Alpha and open `/?live`. Beta demonstrates the proxy. The [fixture](../fixtures/apps/Live.ts) connects before loading its initial value.
+Subscribe through the central app API or the app's configured same-origin proxy. For a local example, sign into Alpha and open `/?live`. Beta demonstrates the proxy. The [fixture](../../fixtures/apps/Live.ts) connects before loading its initial value.
 
 ```ts
 import { subscribe } from "@envoyos/client/Live"
@@ -86,8 +88,8 @@ The server sends an initial refresh and five-second SSE heartbeats. A hint conta
 
 ## Extend the catalogue
 
-Register the name, version and target consumers in [the event registry](../core/events/src/Events.ts). Use [publish](../core/events/src/Outbox.ts) inside the transaction that owns the resource. Pass the parent envelope for a derived event. For rows already covered by a migration trigger, let the trigger publish once. Never pass credentials, file bodies or link secrets as identifiers.
+Register the name, version and target consumers in [the event registry](../../core/events/src/Events.ts). Use [publish](../../core/events/src/Outbox.ts) inside the transaction that owns the resource. Pass the parent envelope for a derived event. For rows already covered by a migration trigger, let the trigger publish once. Never pass credentials, file bodies or link secrets as identifiers.
 
-Register the subscriber's admission policy in a migration and its implementation in [the server dispatcher](../apps/server/src/modules/events/Dispatch.ts). Use the supplied idempotency key for remote writes. Return an unknown outcome if the provider may have accepted a write. Keep older decoders while retained envelopes use them. New consumers receive future publications. Plan an explicit backfill for historical data.
+Register the subscriber's admission policy in a migration and its implementation in [the server dispatcher](../../apps/server/src/modules/events/Dispatch.ts). Use the supplied idempotency key for remote writes. Return an unknown outcome if the provider may have accepted a write. Keep older decoders while retained envelopes use them. New consumers receive future publications. Plan an explicit backfill for historical data.
 
-Inspect metrics prefixed with `platform_events_` and `platform_live_` for backlog age, attempts, failures, replay, dropped hints, connections and transport health. Use the owner event record for the event ID. When a submitting span exists, the delivery trace links back to it. See the [waterfall guide](operations/tracing.md). Metric labels exclude resource and event IDs.
+Inspect metrics prefixed with `platform_events_` and `platform_live_` for backlog age, attempts, failures, replay, dropped hints, connections and transport health. Use the owner event record for the event ID. When a submitting span exists, the delivery trace links back to it. See the [waterfall guide](../operations/tracing.md). Metric labels exclude resource and event IDs.

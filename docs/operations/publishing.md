@@ -1,6 +1,8 @@
-# Publish a release
+# Publish a signed release
 
-The [release workflow](../../.github/workflows/release.yml) runs for version tags. It runs the full CI suite and builds native Linux images for AMD64 and ARM64. The server, web and recovery images share a version. Each signed release pins their multi-platform digests, the installer archive hash, the app catalog and the ordered migration checksums.
+Maintainers use the [release workflow](../../.github/workflows/release.yml) to publish version tags. If you are installing someone else's release, [verify the first download](#verify-the-first-download).
+
+The workflow runs CI and builds Linux images on AMD64 and ARM64. A signed manifest pins the multi-platform digests for the server, web and recovery images. It also records the installer hash, app catalog and ordered migration checksums.
 
 ## Configure the publisher once
 
@@ -17,7 +19,7 @@ openssl pkey -in publisher.key -pubout -out publisher.pem
 
 ## Cut a version
 
-Tag a reviewed commit with `v1.2.3-beta.1` for beta or `v1.2.3` for stable. Publish one tag at a time. Each channel must move forward. Beta must also be newer than stable. Append migrations without changing published SQL files or folder names.
+Tag a reviewed commit with `v0.0.1-beta.1` for beta or `v0.0.1` for stable. Publish one tag at a time. Each channel must move forward. Beta must also be newer than stable. Append migrations without changing published SQL files or folder names.
 
 After the first image build, make all three GHCR packages readable by the intended hosts. Verify pulls from an independent machine. Approve the release job after reviewing the revision. The job publishes the versioned assets first, then updates `https://github.com/OWNER/REPOSITORY/releases/download/channels/stable.json` or `beta.json`. If only the feed upload fails, verify the signed JSON from that version and upload that same file to `channels`. Do not rebuild the version.
 
@@ -47,4 +49,4 @@ tar -xzf personal-os.tar.gz
 node scripts/dist/osctl.mjs --help
 ```
 
-Follow [setup](../../SETUP.md) in a separate, empty installation directory. The feed base ends at `/channels`. Keep the trusted public key when updating. A new key requires a separately authenticated handoff to every owner.
+Follow [setup](../../SKILLS.md) in a separate, empty installation directory. The feed base ends at `/channels`. Keep the trusted public key when updating. A new key requires a separately authenticated handoff to every owner.

@@ -1,6 +1,8 @@
-# Run a personal OS on a VPS
+# Install and update with osctl
 
-Use a Linux AMD64 or ARM64 host with Docker Engine, Compose v2, tar and Node.js 26.15 or later. Run these commands as one private account with Docker access. The public edge needs HTTPS. Keep PostgreSQL, Valkey and Docker private.
+Use a Linux AMD64 or ARM64 host with Docker Engine, Compose v2, tar and Node.js 26.15 or later. Run the installer as one private account with Docker access. Terminate HTTPS at your proxy. Keep PostgreSQL, Valkey and the Docker daemon private.
+
+For an existing installation, [change the configuration](#configure-the-installation) or [review a release](#updates-and-apps). Run initialization only in a new directory.
 
 ## First install
 
@@ -27,11 +29,11 @@ node "$installer" deploy
 
 Deploy installs the current signed channel release. It creates the databases and installs the matching CLI. Run subsequent commands inside the private installation directory. Use `./osctl stop` and `./osctl start` for maintenance.
 
-Route Home, api, console, share, mcp and each enabled app subdomain to `127.0.0.1:8080` through your TLS proxy. Preserve the original Host header and streaming. Run `./osctl bootstrap` privately and [enroll the owner](../../SETUP.md#enroll-and-verify).
+Route Home, api, console, share, mcp and each enabled app subdomain to `127.0.0.1:8080` through your TLS proxy. Preserve the original Host header and streaming. Run `./osctl bootstrap` privately and [enroll the owner](../../SKILLS.md#enroll-and-verify).
 
 ## Configure the installation
 
-Use one setting per line. Quote values containing `#`. Keys must be unique across loaded files. Keep host settings in `.env`. Add [provider variables](../infrastructure.md) there or in `env/infrastructure.env`. Each enabled app can also read its own `env/<id>.env` file, which accepts only that app’s prefix. The host reads these files without shell expansion.
+Use one setting per line. Quote values containing `#`. Keys must be unique across loaded files. Keep host settings in `.env`. Add [provider variables](../platform/infrastructure.md) there or in `env/infrastructure.env`. Each enabled app can also read its own `env/<id>.env` file, which accepts only that app's prefix. The host reads these files without shell expansion.
 
 ```dotenv
 # .env
@@ -45,7 +47,7 @@ TIDE_SUBDOMAIN=social
 TIDE_NAME=Social
 ```
 
-Use `HOME_`, `AUTH_`, `CONSOLE_`, `SHARE_` or an enabled product prefix for overrides. Set `NAME` for the display name, `SEO_TITLE`, `SEO_DESCRIPTION` and `SEO_IMAGE` for link previews, and `ICON`, `LOGO` and `LOGO_DARK` for artwork. For example, `AUTH_TITLE` sets the sign-in heading and `AUTH_PASSKEY_NAME` sets the passkey label. Use HTTPS image URLs without credentials, queries or fragments, or local files up to 8 MiB. Home and Auth share a hostname and have separate static documents. Keep the web image available during recovery.
+Use `HOME_`, `AUTH_`, `CONSOLE_`, `SHARE_` or an enabled product prefix for overrides. Set `NAME` for the display name, `SEO_TITLE`, `SEO_DESCRIPTION` and `SEO_IMAGE` for link previews, and `ICON`, `LOGO` and `LOGO_DARK` for artwork. For example, `AUTH_TITLE` sets the sign-in heading and `AUTH_PASSKEY_NAME` sets the passkey label. Use HTTPS image URLs without credentials, queries or fragments, or local files up to 8 MiB. Home handles sign-in at `/auth`. Use `AUTH_` settings for the account screen. Keep the web image available during recovery.
 
 Use Console for AI connections, model profiles, role assignments, budgets and storage quotas. Tide runs without AI. Configure its drafting and classification roles independently.
 

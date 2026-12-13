@@ -1,12 +1,12 @@
-# Respond to an Personal OS incident
+# Respond to an incident
 
-Start with `pnpm telemetry doctor`. Record the affected service, app, revision, first failure and last healthy sample. Confirm that the dashboard time range includes both. A missing series can mean a stopped collector. Compare the external probe with internal health before restarting anything.
+Run `pnpm telemetry doctor`. Record the service, app, revision, first failure and last healthy sample. Set the dashboard range to include both samples. Check the external probe and internal health before restarting a service. Missing series can indicate a collector failure.
 
 Grafana groups matching alerts by rule and app. Acknowledge the incident once. Preserve the original fingerprint and use a time-limited silence for planned maintenance. Record the action and recovery time. Check the recovery message and a successful operation before closing. See [monitoring](../monitoring.md) for delivery and access.
 
 ## Heartbeat
 
-After a missing or old heartbeat, check external readiness and the telemetry dashboard. If the public probe fails, check the VPS, Dokploy, Traefik, edge routing, DNS and TLS. If requests succeed, check OTLP connectivity and the server role. Recover when the heartbeat remains younger than 90 seconds.
+After a missing or old heartbeat, check external readiness and the telemetry dashboard. If the public probe fails, check the VPS, the HTTPS proxy, edge routing, DNS and TLS. If requests succeed, check OTLP connectivity and the server role. Recover when the heartbeat remains younger than 90 seconds.
 
 ## Collection
 

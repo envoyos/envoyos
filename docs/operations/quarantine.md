@@ -1,6 +1,8 @@
 # Review a restored installation
 
-Keep the original cluster offline during cutover. Run the [recovery procedure](recovery.md) against a fresh, isolated volume. Use an empty cache namespace. Keep provider egress and public routes closed. The restore marker prevents accidental use of the recovery commands against a normal database. Restrict access to the migrator credentials and the recovery terminal.
+Follow the [restore procedure](recovery.md#restore-for-real) on a new, isolated volume. Keep the original cluster offline. Use an empty cache namespace and block provider traffic and public routes.
+
+Restrict the recovery terminal and migrator credentials to the operator. Recovery commands check the restore marker before changing a database.
 
 ## Verify the quarantine
 
@@ -9,7 +11,7 @@ Quarantine locks the installation row and moves it from `sealed` to `quarantined
 - Old passkeys, recovery codes, sessions and authorization challenges are invalid. The owner keeps the same record ID. Issue a new bootstrap secret privately on the restored server and enroll a passkey. Store the new recovery codes offline. Check `ownerEnrolled` and test sign-in before cutover.
 - Devices, machine grants, MCP clients, guest access and invitations remain revoked. Pair trusted devices again. Issue fresh invitations after reviewing recipients.
 - Shares lose their secrets and listing permissions. Reports lose publication status. Review each resource before issuing a new link.
-- Schedules and syncs are paused. Agent definitions are inactive and interrupted runs are cancelled. Inspect missed-run policies in the [scheduling guide](../scheduling.md) before resuming.
+- Schedules and syncs are paused. Agent definitions are inactive and interrupted runs are cancelled. Inspect missed-run policies in the [scheduling guide](../execution/scheduling.md) before resuming.
 - Notification channels and webhook endpoints are disabled. Rotate signing keys, revalidate destinations and check provider receipts before allowing delivery. Replace restored AI keys. Reconcile unresolved charges against the provider ledger.
 
 ## Check accounts and receipts
@@ -30,7 +32,7 @@ A timeout alone cannot establish absence. Expired or unauthorized work and parti
 
 ## Restore external delivery
 
-Review [subscriber state](../events.md) and outstanding delivery IDs. Quarantine pauses the inbox and webhook subscribers. Search and live projections can rebuild after startup. Use the approved capacity for each reviewed subscriber. For example, after verifying the destination and backlog, run these commands from the configured operator environment.
+Review [subscriber state](../execution/events.md) and outstanding delivery IDs. Quarantine pauses the inbox and webhook subscribers. Search and live projections can rebuild after startup. Use the approved capacity for each reviewed subscriber. For example, after verifying the destination and backlog, run these commands from the configured operator environment.
 
 ```sh
 pnpm events resume inbox --capacity 4 --reason "Reviewed restored notification policy"

@@ -1,6 +1,16 @@
 # Check a change
 
-Run `pnpm install --frozen-lockfile`, then `pnpm check` and `pnpm build`. Pull requests, merge groups and pushes to main run the same commands on Ubuntu. A new commit cancels the older run for that pull request. After the build, CI validates the provisioning script and the Compose definitions and runs the compiled CLI. It runs `pnpm test:database` and `pnpm db:rehearse` with disposable PostgreSQL containers. A parallel Chromium job starts Compose with Valkey. It checks routing, Scalar, owner recovery, file sharing, conflicting preference writes, search after revocation, duplicate job requests, approval replay, cancellation, automatic indexing, event permissions, live reconnects and guest stream revocation. A loopback model in the disposable server container exercises concurrent spending limits, streaming, prompt contracts and a durable agent run.
+Start in the repository root. The first three commands require no Docker services.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check
+pnpm build
+```
+
+Run `pnpm test:database`, `pnpm test:tide` and `pnpm db:rehearse` with Docker. Follow [CI](../../.github/workflows/ci.yml) for the disposable Chromium setup. It uses Valkey, a fresh owner bootstrap secret and a loopback model to test private links, recovery, event permissions, live updates, model spending and agent execution. Keep this stack separate from an enrolled workspace.
+
+Pull requests, merge groups and pushes to main run the checks on Ubuntu. A new commit cancels the older run for that pull request. CI also validates host scripts, Compose definitions and the compiled CLI.
 
 Only pushes to main can save the pnpm store. Every run can restore it. The key covers the runner OS and architecture, Node, pnpm, workspace manifests, lockfile, pnpm settings and patches. CI regenerates every build and test result from the checked out source.
 
@@ -18,8 +28,8 @@ Keep the median below 60 seconds and p95 below 120 seconds. The separate perform
 2. Check wait and setup before profiling work. Change one cause at a time. For cache changes compare the artifacts from cold and warm builds of the same commit.
 3. Verify the same checks run. Never hide failures with retries, quarantine, ignored steps or extra timeouts. If selecting PR tests later, run the full suite when configuration, dependencies, fixtures or generated inputs change. Keep the full main and merge queue checks.
 
-CI parses the compact Dokploy profiles, the private telemetry overlays and the independent uptime stack without secrets. These checks cover Compose structure. Live credentials, resource headroom and off-host alerts require a separate rehearsal.
+CI parses the deployment recipes, the private telemetry overlays and the independent uptime stack without secrets. These checks cover Compose structure. Live credentials, resource headroom and off-host alerts require a separate rehearsal.
 
-The Compose check covers the backup-enabled project, retention job and isolated recovery profiles. Run `sh infrastructure/backup/postgres/rehearse.sh` on a Docker host for the encrypted archive outage and point-in-time restore drill. The separate [joint recovery rehearsal](operations/recovery.md#rehearse-on-another-machine) needs the independent reader credentials.
+The Compose check covers the backup-enabled project, retention job and isolated recovery profiles. Run `sh infrastructure/backup/postgres/rehearse.sh` on a Docker host for the encrypted archive outage and point-in-time restore drill. The separate [joint recovery rehearsal](../operations/recovery.md#rehearse-on-another-machine) needs the independent reader credentials.
 
 The database suite limits concurrent test files to four or the available CPU count, whichever is lower. Each file owns a PostgreSQL cluster. Tests retain their normal timeouts.

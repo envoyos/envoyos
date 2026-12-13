@@ -1,6 +1,8 @@
-# Monitor Personal OS
+# Monitor an installation
 
-On a shared VPS with about 4 GB free, use [Dokploy](dokploy.md) with local structured logs or the Axiom collector. Run the full private stack on a larger machine. The server keeps serving requests during an exporter outage. Bounded queues can drop observations. Check the age of the last sample and the drop counters before interpreting a quiet dashboard.
+Start with local counters. To retain searchable logs and traces, configure Axiom or the private Grafana stack. Allow extra capacity for the private stack.
+
+The server continues to handle requests if the exporter fails. Check sample age and dropped observations before concluding that a quiet dashboard means no traffic. For an active alert, [open the incident guide](incidents/README.md).
 
 ## Choose an export destination
 
@@ -19,10 +21,10 @@ Both remote modes require `TELEMETRY_ENDPOINT`. Choose one matching Compose over
 1. Use [Axiom's OpenTelemetry setup](https://axiom.co/docs/send-data/opentelemetry) to create three datasets in one region. Use Events for logs and traces and Metrics for metrics. An ingestion token should write only to these datasets.
 2. Put the token alone in `/run/personal-os/axiom_token` on the host. Restrict the parent directory and grant the collector's UID 10001 read access to the file. Override the host path with `AXIOM_TOKEN_FILE` if needed.
 3. Set `AXIOM_DOMAIN` to the dataset edge hostname, such as `us-east-1.aws.edge.axiom.co` or `eu-central-1.aws.edge.axiom.co`. Verify it against the selected deployment before starting. Supply the dataset names in `AXIOM_LOGS`, `AXIOM_TRACES` and `AXIOM_METRICS`.
-4. Select `infrastructure/compose.dokploy.axiom.yaml` in Dokploy. For an existing Compose installation, append `-f infrastructure/telemetry/axiom.yaml` after the runtime file.
+4. For a manual Compose installation, append `-f infrastructure/telemetry/axiom.yaml` after the runtime file.
 5. Inspect ingestion in all three datasets. A read token for the operator's diagnostics is a separate credential. Keep it off the collector.
 
-The collector uses a 160 MiB memory limit and 0.35 CPU. The compact profile starts with 100% trace sampling. Use `TRACE_SAMPLE` between 0 and 1 and `SLOW_QUERY_MS` to tune collection. Check your [Axiom allowance](https://axiom.co/pricing) and actual ingest after a representative day. Sampling traces leaves log and metric volume unchanged.
+The collector uses a 160 MiB memory limit and 0.35 CPU. The server samples 100% of traces by default. Use `TRACE_SAMPLE` between 0 and 1 and `SLOW_QUERY_MS` to tune collection. Check your [Axiom allowance](https://axiom.co/pricing) and actual ingest after a representative day. Sampling traces leaves log and metric volume unchanged.
 
 Axiom owns retention, dashboards and notification rules in this mode. The local Grafana rules and host exporters below apply to the private stack. Configure independent availability checks in either mode.
 
@@ -30,7 +32,7 @@ Axiom owns retention, dashboards and notification rules in this mode. The local 
 
 Run `pnpm dev --telemetry` or `pnpm dev --full` with Valkey. Sign in to [Grafana](http://127.0.0.1:33000) as `admin` using the generated `GRAFANA_PASSWORD` from `.env.dev.local`. Change the host port with `GRAFANA_PORT`. The initial password applies when Grafana first creates its volume. Rotate an existing password through Grafana.
 
-For production Compose, append `-f infrastructure/compose.telemetry.yaml`. Set independent random values for `GRAFANA_PASSWORD` and `ALERT_TOKEN`. Restrict access to Compose settings and container inspection. Keep Grafana on loopback. Connect through a private tunnel, for example `ssh -N -L 33000:127.0.0.1:33000 owner@host`. Publish no collector, Prometheus, Loki or Tempo ports.
+For production Compose, append `-f infrastructure/telemetry/stack.yaml`. Set independent random values for `GRAFANA_PASSWORD` and `ALERT_TOKEN`. Restrict access to Compose settings and container inspection. Keep Grafana on loopback. Connect through a private tunnel, for example `ssh -N -L 33000:127.0.0.1:33000 owner@host`. Publish no collector, Prometheus, Loki or Tempo ports.
 
 Open the platform overview. Select an app and time range, compare revisions and check the integration and workflow dashboards. In Explore, select Loki and query `{service_name="workspace-server"}`. Open a trace from the log's trace ID. Tempo can link back to the matching logs. Check [error reporting](errors.md) separately for defects.
 

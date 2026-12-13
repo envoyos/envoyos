@@ -5,6 +5,12 @@ describe("captureRule", () => {
   it.each(
     [
       ["HomeTimeline", "parsed"],
+      ["followingQuery", "parsed"],
+      ["followersQuery", "parsed"],
+      ["verifiedFollowersQuery", "parsed"],
+      ["payUserGateAccessQuery", "refused"],
+      ["accountSwitchSlotUsersQuery", "refused"],
+      ["p2", "dropped"],
       ["TweetDetail", "parsed"],
       ["UserByScreenName", "parsed"],
       ["contentPageQuery", "parsed"],

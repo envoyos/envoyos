@@ -4,7 +4,7 @@ import { POST, postIdOf } from "../shared/PostDom.ts"
 
 export const X = {
   post: POST,
-  actions: "[role='group']:has([data-testid='reply'])",
+  actions: "[role='group']:has([data-testid='reply'], [data-testid='retweet'], [data-testid='unretweet'])",
   reply: "button[data-testid='reply'], [role='button'][data-testid='reply']",
   repost: "[data-testid='retweet'], [data-testid='unretweet']",
   quote:

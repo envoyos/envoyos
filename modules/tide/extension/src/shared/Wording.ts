@@ -66,25 +66,11 @@ export const stateOf = (
   }
 }
 
-/**
- * A warning when today's captures hint X changed something: responses tide couldn't read, or requests on pages tide
- * reads whose operation it doesn't know (X may have renamed one). `null` when neither happened.
- */
+/** Unrecognized operations remain in Settings. Only parser failures indicate unread data. */
 export const driftOf = (counts: { readonly failures: number; readonly unknown: number }): string | null => {
-  const parts = [
-    counts.failures === 0 ?
-      null :
-      `${counts.failures.toLocaleString()} ${
-        counts.failures === 1 ? "thing" : "things"
-      } in X's responses couldn't be read`,
-    counts.unknown === 0 ?
-      null :
-      `${counts.unknown.toLocaleString()} ${
-        counts.unknown === 1 ? "request" : "requests"
-      } on pages tide reads had a name it doesn't know`
-  ].filter((part) => part !== null)
-  if (parts.length === 0) return null
-  return `X may have changed something today: ${
-    parts.join(", and ")
-  }. tide keeps them and shows the details in Settings, Extension.`
+  if (counts.failures === 0) return null
+
+  return `tide couldn't read ${counts.failures.toLocaleString()} ${
+    counts.failures === 1 ? "item" : "items"
+  } today. See Settings, Extension for details.`
 }

@@ -6,10 +6,18 @@ import type { XPostId } from "@envoyos/tide-domain/Ids"
 /** A post in a timeline, a thread or a profile. */
 export const POST = "article[data-testid='tweet']"
 
-/** The id of the post an `article` shows: its timestamp links to it. */
-export const postIdOf = (article: Element): XPostId | undefined =>
-  article.querySelector("a[href*='/status/'] time")?.closest("a")?.getAttribute("href")?.match(/\/status\/(\d+)/)
-    ?.[1] as XPostId | undefined
+/** A post may have a text timestamp or just a link to its analytics. Ignore embedded quotes. */
+export const postIdOf = (article: Element): XPostId | undefined => {
+  for (const link of article.querySelectorAll<HTMLAnchorElement>("a[href*='/status/']")) {
+    if (link.closest(POST) !== article || link.parentElement?.closest("[data-testid='quoteTweet'], div[role='link']")) {
+      continue
+    }
+    if (link.origin !== location.origin) continue
+    const match = link.pathname.match(/^\/(?:\w+|i\/web)\/status\/(\d+)(?:\/analytics)?$/)
+    if (match) return match[1] as XPostId
+  }
+  return undefined
+}
 
 /** The handle of the post's author, from the profile link in its name. */
 export const authorOf = (article: Element): string | undefined =>

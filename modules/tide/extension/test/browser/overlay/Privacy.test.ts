@@ -1,5 +1,6 @@
-import { afterEach, assert, beforeEach, describe, it } from "@effect/vitest"
+import { afterEach, assert, beforeEach, describe, it, vi } from "@effect/vitest"
 import { mount } from "../../../src/overlay/Mount.tsx"
+import { postIdOf } from "../../../src/shared/PostDom.ts"
 import { DEFAULT_SETTINGS } from "../../../src/shared/Settings.ts"
 import home from "../../fixtures/x/home.html?raw"
 
@@ -22,6 +23,18 @@ describe("tide in X", () => {
     const before = page.innerHTML
     stop = mount(DEFAULT_SETTINGS.overlay)
     assert.strictEqual(page.innerHTML, before)
+  })
+
+  it("shows Ask before lookup on reposts without a timestamp element", async () => {
+    history.replaceState(null, "", "/home")
+    const article = page.querySelector("article")!
+    article.querySelector("time")!.remove()
+    article.querySelector("[data-testid='reply']")!.remove()
+    article.insertAdjacentHTML("afterbegin", "<div role=\"link\"><a href=\"/other/status/12\">Quote</a></div>")
+    assert.strictEqual(postIdOf(article), "42")
+
+    stop = mount(DEFAULT_SETTINGS.overlay)
+    await vi.waitFor(() => assert.isNotNull(article.querySelector("[role='group'] > span")))
   })
 
   it("skips the messages drawer and removes Check on private navigation", () => {

@@ -3,6 +3,7 @@ import { CAPTURE_HEALTH_DAYS, CaptureHealth, type OperationHealth } from "@envoy
 import { driftOf } from "@envoyos/tide-domain/capture/Drift"
 import { InvalidRequest } from "@envoyos/tide-domain/Errors"
 import { type AccountId, type DeviceId, RequestId, type UserId } from "@envoyos/tide-domain/Ids"
+import { captureRule, isBackground } from "@envoyos/tide-x/Operations"
 import { PARSER_VERSION } from "@envoyos/tide-x/ParserVersion"
 import { and, desc, eq, gte, inArray, isNotNull, lt } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -263,7 +264,10 @@ export class Captures extends Context.Service<Captures, {
           }))
         ).filter((each) => each.failed > 0 || each.streak > 0)
         const byOperation = new Map<string, Array<typeof unknown[number]>>()
-        for (const row of unknown) byOperation.set(row.operation, [...(byOperation.get(row.operation) ?? []), row])
+        for (const row of unknown) {
+          if (captureRule(row.operation) !== "dropped" || isBackground(row.operation)) continue
+          byOperation.set(row.operation, [...(byOperation.get(row.operation) ?? []), row])
+        }
 
         return new CaptureHealth({
           accounts: active.map((account) => {

@@ -7,12 +7,12 @@ import type { OverlaySettings } from "../shared/Settings.ts"
 
 export function Actions({ postId, view, settings, onOpen }: {
   readonly postId: XPostId
-  readonly view: View
+  readonly view: View | null
   readonly settings: OverlaySettings
   readonly onOpen: (id: XPostId) => void
 }) {
-  const post = view.posts.find((entry) => entry.postId === postId)
-  const account = view.accounts.find((a) => a.id === (post?.open ?? post?.posted)?.accountId)
+  const post = view?.posts.find((entry) => entry.postId === postId)
+  const account = view?.accounts.find((a) => a.id === (post?.open ?? post?.posted)?.accountId)
   const open = useCallback(() => {
     if (settings.ask) onOpen(postId)
   }, [onOpen, postId, settings.ask])

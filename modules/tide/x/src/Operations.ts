@@ -34,6 +34,9 @@ const PARSED: Readonly<Record<string, Surface>> = {
   UserMedia: "profile",
   UserHighlightsTweets: "profile",
   Likes: "profile",
+  followersQuery: "profile",
+  followingQuery: "profile",
+  verifiedFollowersQuery: "profile",
   Followers: "profile",
   Following: "profile",
   BlueVerifiedFollowers: "profile",
@@ -159,6 +162,8 @@ const NEVER = [
   "logout",
   "setting",
   "payment",
+  "payusergate",
+  "accountswitch",
   "subscription",
   "verify_credentials",
   "/account/"

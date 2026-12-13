@@ -57,12 +57,35 @@ export const mount = (settings: OverlaySettings) => {
     })
   }
   const open = (postId: XPostId) => {
-    if (!view || stopped || isPrivatePage(location.pathname)) return
+    if (stopped || isPrivatePage(location.pathname)) return
     close()
     controller = new AbortController()
     panel = hostAt(document.body)
     dock()
-    panel.root.render(createElement(AskPanel, { postId, view, close, signal: controller.signal }))
+    const { signal } = controller
+    const { root } = panel
+    const show = (result: View | null) => {
+      if (signal.aborted || isPrivatePage(location.pathname)) return
+      if (result) {
+        root.render(<AskPanel postId={postId} view={result} close={close} signal={signal} />)
+        return
+      }
+
+      root.render(
+        <div className="rounded-xl border border-border bg-bg p-4 text-sm text-fg shadow-menu">
+          <p role="alert">Couldn’t connect to tide. Check the extension connection.</p>
+          <div className="mt-3 flex gap-4">
+            <button type="button" onClick={() => open(postId)}>Try again</button>
+            <button type="button" onClick={close}>Close</button>
+          </div>
+        </div>
+      )
+    }
+
+    if (view) return show(view)
+
+    root.render(<p role="status" className="rounded-xl bg-bg p-4 text-sm text-fg">Connecting to tide…</p>)
+    void ask({ type: "overlayRead", postIds: [], handles: [] }).then(show, () => show(null))
   }
 
   const render = (anchor: Element, node: ReactNode, before = false) => {
@@ -112,7 +135,7 @@ export const mount = (settings: OverlaySettings) => {
         if (settings.dots) postIds.add(postId)
         const author = authorOf(element)
         if (settings.badges && author && /^[a-zA-Z0-9_]{1,15}$/.test(author)) handles.add(author.toLowerCase())
-        if (view) {
+        if (settings.ask || view) {
           active.add(actions)
           render(actions, createElement(Actions, { postId, view, settings, onOpen: open }))
         }
@@ -160,12 +183,10 @@ export const mount = (settings: OverlaySettings) => {
       void ask(request).then((answer) => {
         if (stopped || mine !== revision || isPrivatePage(location.pathname)) return
         view = answer
-        if (!view) close()
         schedule()
       }, () => {
         if (stopped || mine !== revision) return
         view = null
-        close()
         schedule()
       })
     }, 300)

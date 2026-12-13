@@ -95,17 +95,14 @@ describe("driftOf", () => {
     assert.strictEqual(driftOf({ failures: 0, unknown: 0 }), null)
   })
 
-  it("one failure: says so", () => {
-    assert.strictEqual(
-      driftOf({ failures: 1, unknown: 0 }),
-      "X may have changed something today: 1 thing in X's responses couldn't be read. tide keeps them and shows the details in Settings, Extension."
-    )
+  it("unrecognized names alone do not indicate a failed capture", () => {
+    assert.strictEqual(driftOf({ failures: 0, unknown: 10 }), null)
   })
 
-  it("unknown requests and failures: both, joined", () => {
+  it("counts only unread items", () => {
     assert.strictEqual(
       driftOf({ failures: 3, unknown: 2 }),
-      "X may have changed something today: 3 things in X's responses couldn't be read, and 2 requests on pages tide reads had a name it doesn't know. tide keeps them and shows the details in Settings, Extension."
+      "tide couldn't read 3 items today. See Settings, Extension for details."
     )
   })
 })

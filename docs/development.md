@@ -45,7 +45,7 @@ This permanently removes the selected development project's database and objects
 ```sh
 project='envoyos-<checkout-id>'
 docker volume ls --filter "label=com.docker.compose.project=$project"
-docker volume rm "${project}_postgres" "${project}_seaweedfs"
+docker volume rm "${project}_database" "${project}_objects"
 ```
 
 Start again with `pnpm dev` to initialize fresh volumes with the same local credentials.

@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${ENVOYOS_PG_PASSWORD:?run pnpm dev}
       POSTGRES_DB: envoyos
     volumes:
-      - postgres:/var/lib/postgresql
+      - database:/var/lib/postgresql
     healthcheck:
       test:
         - CMD-SHELL
@@ -42,7 +42,7 @@ services:
       AWS_ACCESS_KEY_ID: envoyos
       AWS_SECRET_ACCESS_KEY: ${ENVOYOS_S3_SECRET:?run pnpm dev}
     volumes:
-      - seaweedfs:/data
+      - objects:/data
     healthcheck:
       test:
         - CMD-SHELL
@@ -143,5 +143,5 @@ networks:
   api: {}
 volumes:
   certificates:
-  postgres:
-  seaweedfs:
+  database:
+  objects:

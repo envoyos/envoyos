@@ -2,7 +2,7 @@
 
 ## Run locally
 
-The development baseline replaces the earlier 18 application migrations. Start it on a fresh database. A pre-baseline volume has a different migration journal and will fail the history check. Preserve any data you need before recreating a development volume. Fixtures still have their own journal.
+Development uses fresh `database` and `objects` volumes for the single application baseline. The old `postgres` and `seaweedfs` volumes remain untouched. Their migration journal is incompatible. Fixtures have their own journal.
 
 Run `pnpm dev`. Compose verifies database roles and runs a one-shot migrator before the API starts. Keep `.env.dev.local` with its volume. Repeated starts preserve existing credentials and rows.
 

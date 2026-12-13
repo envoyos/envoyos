@@ -10,6 +10,7 @@ import { KeyRoundIcon, SparklesIcon } from "lucide-react"
 import { useCallback } from "react"
 import { modelsStatusAtom } from "../../../atoms/models.ts"
 import { settingsAtom } from "../../../atoms/settings.ts"
+import { modelsUrl } from "../../../lib/api/origins.ts"
 import { modelsSpendAtom } from "../atoms/settings.ts"
 import { AiBudget } from "../components/AiBudget.tsx"
 import { AiJobs } from "../components/AiJobs.tsx"
@@ -71,7 +72,9 @@ function AiSettings({ status, saved }: { readonly status: ModelsStatus; readonly
         <SettingsRow
           icon={SPARKLES}
           title="Enable AI"
-          description={`${status.draftModel} for writing, ${status.smallModel} for sorting.`}
+          description={status.keyPresent
+            ? `${status.draftModel} for writing, ${status.smallModel} for sorting.`
+            : "AI requires both model profiles and server access."}
         >
           <Switch
             aria-label="Enable AI"
@@ -80,18 +83,15 @@ function AiSettings({ status, saved }: { readonly status: ModelsStatus; readonly
             onCheckedChange={setOn}
           />
         </SettingsRow>
-        {status.keyPresent ? null : (
-          <SettingsRow
-            icon={KEY}
-            title="No Anthropic key on this server"
-            description={
-              <>
-                Add <code className="font-mono text-[12px] text-fg">ANTHROPIC_API_KEY</code> to the server's{" "}
-                <code className="font-mono text-[12px] text-fg">.env.local</code>.
-              </>
-            }
-          />
-        )}
+        <SettingsRow
+          icon={KEY}
+          title="Provider keys"
+          description="Configure writing and sorting models in the envoyos console."
+        >
+          <a className="text-sm font-medium hover:underline" href={modelsUrl} target="_blank" rel="noreferrer">
+            Manage models
+          </a>
+        </SettingsRow>
       </SettingsSection>
       <AiBudget status={status} settings={settings} onChange={change} />
       <AiJobs status={status} settings={settings} onChange={change} />

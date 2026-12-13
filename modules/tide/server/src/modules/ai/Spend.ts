@@ -70,7 +70,7 @@ export class Spend extends Context.Service<Spend, {
       const db = yield* Database
       const settings = yield* UserSettings
       const notifications = yield* Notifications
-      const models = yield* Models
+      const routing = yield* Models
       const { ai } = yield* AppConfig
       const owner = (userId: UserId) => userId as `user_${string}`
 
@@ -93,11 +93,11 @@ export class Spend extends Context.Service<Spend, {
 
       const today = Effect.map(DateTime.now, DateTime.formatIsoDateUtc)
 
-      const checkWith = (user: Settings, job: ModelJob, spent: SpendTotals): SpendCheck => {
+      const checkWith = (user: Settings, job: ModelJob, spent: SpendTotals, available = routing.on): SpendCheck => {
         const caps = capsOf(user)
         return checkSpend({
           job,
-          on: models.on && user.models.on && !user.models.off.includes(job),
+          on: available && user.models.on && !user.models.off.includes(job),
           day: { spent: spent.day, cap: caps.day },
           month: { spent: spent.month, cap: caps.month }
         })
@@ -159,6 +159,8 @@ export class Spend extends Context.Service<Spend, {
         const user = yield* settings.get(userId)
         const spent = yield* totals(userId, yield* today)
         const caps = capsOf(user)
+        const models = routing.current ? yield* routing.current : routing
+
         return new ModelsStatus({
           on: models.on && user.models.on,
           keyPresent: models.on,
@@ -169,7 +171,7 @@ export class Spend extends Context.Service<Spend, {
           jobs: ModelJob.literals.map((job) => ({
             job,
             on: !user.models.off.includes(job),
-            check: checkWith(user, job, spent)
+            check: checkWith(user, job, spent, models.on)
           }))
         })
       })

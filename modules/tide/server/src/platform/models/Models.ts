@@ -7,7 +7,7 @@ import { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { ModelsOff } from "@envoyos/tide-domain/Errors"
-import type { ModelPrice } from "@envoyos/tide-domain/models/Prices"
+import { type ModelPrice, PRICES } from "@envoyos/tide-domain/models/Prices"
 import type * as AiError from "effect/ai/AiError"
 import type * as LanguageModel from "effect/ai/LanguageModel"
 import * as Config from "effect/Config"
@@ -183,16 +183,31 @@ export class Models
 
     const current = Effect.gen(function*() {
       const [identity] = yield* db.select({ id: owner.id }).from(owner).limit(1)
-      if (!identity) return defaults
+      if (!identity) return { ...defaults, on: false }
 
       const profiles = yield* list({ owner: identity.id, apps: ["tide"], fresh: false, trace: crypto.randomUUID() })
-      const route = Effect.fnUntraced(
-        function*(name: string, fallback: string, client: AnthropicClient.Service, tokens: number, effort: Effort) {
-          const profile = profiles.find((row) => row.name === name && row.enabled && row.apps.includes("tide"))
-          const id = profile?.model ?? fallback
-          const limit = Math.min(tokens, profile?.maxTokens ?? tokens)
+      const enabled = profiles.filter((row) =>
+        row.enabled && row.apps.includes("tide") && (row.provider === "anthropic" || row.provider === "openai")
+      )
+      const writing = enabled.find((row) => row.name === "tide-draft")
+      const sorting = enabled.find((row) => row.name === "tide-small")
 
-          if (profile?.provider === "openai") {
+      if (!writing || !sorting) return { ...defaults, on: false }
+
+      const route = Effect.fnUntraced(
+        function*(profile: typeof enabled[number], client: AnthropicClient.Service, tokens: number, effort: Effort) {
+          const { name, model: id, pricing: rate } = profile
+          const limit = Math.min(tokens, profile.maxTokens)
+          const catalog = profile.provider === "anthropic" ? PRICES[id] : undefined
+          const price = rate &&
+            {
+              ...catalog,
+              input: rate.input,
+              output: rate.output,
+              cacheRead: rate.cached ?? catalog?.cacheRead ?? rate.input
+            }
+
+          if (profile.provider === "openai") {
             const service = yield* openAiClient(identity.id, profile)
             const layer = OpenAiLanguageModel.layer({
               model: id,
@@ -201,11 +216,10 @@ export class Models
               Layer.provide(Layer.succeed(OpenAiClient.OpenAiClient, service)),
               Layer.orDie
             )
-            const rate = profile.pricing
             return {
               id,
               layer,
-              price: rate && { input: rate.input, output: rate.output, cacheRead: rate.cached ?? rate.input }
+              price
             }
           }
 
@@ -216,14 +230,14 @@ export class Models
               output_config: { effort },
               cache_control: name === "tide-small" ? { type: "ephemeral" } : { type: "ephemeral", ttl: "1h" }
             }),
-            price: undefined
+            price
           }
         }
       )
 
-      const primary = yield* route("tide-draft", draft, draftClient, 8000, "medium")
-      const draftLow = yield* route("tide-draft", draft, draftClient, 4000, "low")
-      const secondary = yield* route("tide-small", small, smallClient, 2000, "low")
+      const primary = yield* route(writing, draftClient, 8000, "medium")
+      const draftLow = yield* route(writing, draftClient, 4000, "low")
+      const secondary = yield* route(sorting, smallClient, 2000, "low")
 
       return {
         ...Models.make({ draft: primary, draftLow, small: secondary }),

@@ -1,12 +1,33 @@
 import { assert, describe, layer } from "@effect/vitest"
 import * as ChatTest from "effect/chat/ChatTest"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as TestClock from "effect/testing/TestClock"
 import { Spend } from "../../../../src/modules/ai/Spend.ts"
 import { UserSettings } from "../../../../src/modules/settings/UserSettings.ts"
+import { Models } from "../../../../src/platform/models/Models.ts"
 import { linkedUser } from "../../../fixtures/Telegram.ts"
 import { ownerFixture } from "../../../fixtures/Users.ts"
-import { TestFeatures } from "../../../utils/TestFeatures.ts"
+import { TestFeatures, testFeatures } from "../../../utils/TestFeatures.ts"
+
+const configured = Layer.effect(
+  Models,
+  Effect.gen(function*() {
+    const defaults = yield* Models
+    return Models.of({
+      ...defaults,
+      current: Effect.succeed({ ...defaults, on: true, draftModel: "writer", smallModel: "sorter" })
+    })
+  })
+).pipe(Layer.provide(Models.layerOff))
+
+layer(testFeatures(configured))("Model configuration", (it) => {
+  it.effect("reports current profiles even when the startup models were disabled", () => Effect.gen(function*() {
+    const { user } = yield* ownerFixture
+    const status = yield* (yield* Spend).status(user.id)
+    assert.deepStrictEqual([status.keyPresent, status.draftModel, status.smallModel], [true, "writer", "sorter"])
+  }))
+})
 
 // A Sonnet call of 1,000 tokens in and 100 out: $0.003.
 const CALL = { inputTokens: 1000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0 }

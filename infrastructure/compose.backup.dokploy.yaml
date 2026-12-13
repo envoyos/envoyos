@@ -5,6 +5,6 @@ include:
       - compose.cache.yaml
       - compose.storage.yaml
       - dokploy/compact.yaml
-      - compose.telemetry.axiom.yaml
+      - telemetry/axiom.yaml
       - compose.backup.yaml
       - compose.recovery.yaml

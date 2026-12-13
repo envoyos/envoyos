@@ -33,6 +33,7 @@ services:
       ENVOYOS_ENGINE_PASSWORD: ${ENVOYOS_ENGINE_PASSWORD:?run pnpm dev}
 
   seaweedfs:
+    networks: [default, storage]
     image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
     command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-bucket=envoyos", "-admin.ui=false", "-webdav=false"]
     ports:
@@ -70,6 +71,77 @@ services:
       timeout: 3s
       retries: 30
 
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME}-server
+    pull_policy: never
+    command: ["node", "apps/server/dist/Migrate.js"]
+    depends_on:
+      provision:
+        condition: service_completed_successfully
+    environment:
+      ENVOYOS_FIXTURES: "true"
+      ENVOYOS_DATABASE_MIGRATION_URL: postgresql://envoyos_migrator:${ENVOYOS_MIGRATOR_PASSWORD:?run pnpm dev}@postgres:5432/envoyos
+
+  server:
+    extends: { file: providers.yaml, service: server }
+    image: ${COMPOSE_PROJECT_NAME}-server
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    build:
+      context: ..
+      dockerfile: infrastructure/server.Dockerfile
+    environment:
+      ENVOYOS_FIXTURES: "true"
+      ENVOYOS_ENVIRONMENT: development
+      ENVOYOS_CACHE_PROVIDER: ${ENVOYOS_CACHE_PROVIDER:-memory}
+      ENVOYOS_VALKEY_HOST: valkey
+      ENVOYOS_VALKEY_PORT: "6379"
+      ENVOYOS_VALKEY_PASSWORD: ${ENVOYOS_VALKEY_PASSWORD:?run pnpm dev}
+      ENVOYOS_AI_FIXTURE_ORIGIN:
+      ENVOYOS_PROVIDER_FIXTURE_ORIGIN:
+      ENVOYOS_DEV_VAULT_KEY: ${ENVOYOS_DEV_VAULT_KEY:-}
+      ENVOYOS_HTTPS_PORT: ${ENVOYOS_HTTPS_PORT:?missing HTTPS port}
+      ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}
+      ENVOYOS_S3_SECRET: ${ENVOYOS_S3_SECRET:?run pnpm dev}
+      ENVOYOS_DATABASE_URL: postgresql://envoyos_runtime:${ENVOYOS_RUNTIME_PASSWORD:?run pnpm dev}@postgres:5432/envoyos
+      ENVOYOS_ENGINE_DATABASE_URL: postgresql://envoyos_engine:${ENVOYOS_ENGINE_PASSWORD:?run pnpm dev}@postgres:5432/envoyos_engine
+      ENVOYOS_REVISION: ${ENVOYOS_REVISION:-development}
+    healthcheck:
+      test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+    networks: [api, default]
+  edge:
+    labels:
+      xyz.envoyos.config: ${ENVOYOS_EDGE_REVISION:-development}
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    depends_on:
+      server:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ENVOYOS_HTTPS_PORT:?missing HTTPS port}:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../.envoyos:/etc/envoyos:ro
+      - ../dist/products:/srv/current/products:ro
+      - ../apps/console/dist/web:/srv/current/console:ro
+      - ../apps/home/dist/web:/srv/current/home:ro
+      - ../apps/uikit/dist/web:/srv/current/uikit:ro
+      - ../fixtures/apps/alpha/dist:/srv/current/alpha:ro
+      - ../fixtures/apps/beta/dist:/srv/current/beta:ro
+      - certificates:/data
+    environment:
+      ENVOYOS_DISABLED: ${ENVOYOS_DISABLED:-}
+      ENVOYOS_HTTPS_PORT: ${ENVOYOS_HTTPS_PORT:?missing HTTPS port}
+    networks: [api, storage]
+networks:
+  storage: {}
+  api: {}
 volumes:
+  certificates:
   postgres:
   seaweedfs:

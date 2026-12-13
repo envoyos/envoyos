@@ -93,9 +93,6 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
     project,
     "-f",
     "infrastructure/compose.dev.yaml",
-    "-f",
-    "infrastructure/compose.edge.yaml",
-    ...(valkey ? ["-f", "infrastructure/compose.valkey.dev.yaml"] : []),
     ...(telemetry || action === "down" ? ["-f", "infrastructure/compose.telemetry.yaml"] : []),
     "--env-file",
     config,
@@ -108,7 +105,7 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
     stdin: "inherit",
     stdout: "inherit",
     stderr: "inherit",
-    env: { ...settings, ENVOYOS_EDGE_REVISION: revision },
+    env: { ...settings, ...valkey && { ENVOYOS_CACHE_PROVIDER: "valkey" }, ENVOYOS_EDGE_REVISION: revision },
     extendEnv: true
   }))
 

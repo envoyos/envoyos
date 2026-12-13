@@ -15,6 +15,7 @@ const start = Effect.fnUntraced(function*(storage: boolean) {
   const project = "envoyos-test-" + randomUUID()
   const env = {
     ENVOYOS_PG_PORT: "0",
+    ENVOYOS_HTTPS_PORT: "0",
     ENVOYOS_S3_PORT: "0",
     ENVOYOS_VALKEY_PORT: "0",
     ENVOYOS_PG_PASSWORD: password(),

@@ -4,4 +4,4 @@ include:
       - compose.runtime.yaml
       - compose.cache.yaml
       - dokploy/compact.yaml
-      - compose.telemetry.axiom.yaml
+      - telemetry/axiom.yaml

@@ -21,7 +21,7 @@ services:
 
   server:
     environment:
-      ENVOYOS_CACHE_PROFILE: valkey
+      ENVOYOS_CACHE_PROVIDER: valkey
       ENVOYOS_CACHE_ENV: production
       ENVOYOS_VALKEY_HOST: valkey
       ENVOYOS_VALKEY_PASSWORD_FILE: /run/secrets/valkey_password

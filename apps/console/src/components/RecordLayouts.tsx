@@ -2,6 +2,8 @@ import { AppLabel } from "@envoyos/ui/app-label"
 import { ClockIcon } from "@envoyos/ui/icons"
 import { Progress } from "@envoyos/ui/progress"
 import { Fragment } from "react"
+import { Notification } from "../features/activity/components/Notification.tsx"
+import { useScreen } from "../hooks/useScreen.ts"
 import { caption, type Column, raw } from "../lib/collection.ts"
 import { type Entry, keyOf, title } from "../lib/records.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
@@ -24,7 +26,19 @@ function groupRecords(rows: ReadonlyArray<Entry>, keyOfRow: (row: Entry) => stri
 }
 
 function Property({ row, column }: { row: Entry; column: Column }) {
+  const { href } = useScreen()
   const value = caption(row, column.field)
+  if (column.field === "trace" && typeof row.trace === "string" && row.trace) {
+    return (
+      <a
+        className="inline-block align-middle max-w-40 truncate font-mono text-xs hover:text-fg hover:underline"
+        title={row.trace}
+        href={href("traces", row.trace)}
+      >
+        {row.trace}
+      </a>
+    )
+  }
   if (column.field === "progress" && typeof row.progress === "number") {
     return (
       <span className="inline-flex items-center gap-2">
@@ -68,8 +82,14 @@ export function RecordLayouts(
       ? typeof row.trace === "string" ? href("traces", row.trace) : undefined
       : href(target, keyOf(row))
   function label(row: Entry) {
+    if (view.page === "inbox") return <Notification item={row} />
+    if (view.page === "activity") {
+      return <span data-record="" className="block max-w-80 truncate" title={String(row.name)}>{title(row)}</span>
+    }
     return view.page === "applications" ? <AppLabel app={keyOf(row)} /> : title(row)
   }
+  const inline = view.page === "inbox" || view.page === "activity"
+  const Container = inline ? "div" : "a"
   const groups = groupRecords(rows, (row) => {
     const value = raw(row, group)
     return timeline && typeof value === "number" ? day.format(value) : String(value)
@@ -100,7 +120,7 @@ export function RecordLayouts(
                 <table className="w-full whitespace-nowrap text-left text-xs [&_th]:bg-panel [&_th]:font-medium [&_th]:text-fg-muted [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2.5">
                   <thead>
                     <tr>
-                      <th>Name</th>
+                      <th>{view.page === "activity" ? "Event" : view.page === "inbox" ? "Notification" : "Name"}</th>
                       {properties.map((c) => <th key={c.field}>{c.label}</th>)}
                     </tr>
                   </thead>
@@ -111,13 +131,15 @@ export function RecordLayouts(
                         className="relative border-t border-hairline hover:bg-hover focus-within:bg-hover"
                       >
                         <td>
-                          <a
-                            data-record=""
-                            className="block max-w-80 truncate text-[13px] font-medium after:absolute after:inset-0"
-                            href={link(row)}
-                          >
-                            {label(row)}
-                          </a>
+                          {inline ? label(row) : (
+                            <a
+                              data-record=""
+                              className="block max-w-80 truncate text-[13px] font-medium after:absolute after:inset-0"
+                              href={link(row)}
+                            >
+                              {label(row)}
+                            </a>
+                          )}
                         </td>
                         {properties.map((c) => (
                           <td className="text-fg-muted" key={c.field}>
@@ -149,11 +171,11 @@ export function RecordLayouts(
                       </h4>
                     )}
                     {members.map((row, i) => (
-                      <a
+                      <Container
                         key={keyOf(row) + i}
-                        data-record=""
+                        data-record={inline ? undefined : ""}
                         data-surface={board ? "card" : undefined}
-                        href={link(row)}
+                        href={inline ? undefined : link(row)}
                         className={board
                           ? "block min-w-0 min-h-[66px] rounded-md bg-panel px-3 py-2.5 tracking-normal text-fg hover:bg-selected"
                           : "relative flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-3 hover:bg-hover"}
@@ -163,10 +185,13 @@ export function RecordLayouts(
                             {typeof row[group] === "number" ? time.format(row[group]) : "—"}
                           </span>
                         )}
-                        <span className="block min-w-0 flex-1 basis-40 truncate font-medium" title={title(row)}>
+                        <div
+                          className="block min-w-0 flex-1 basis-40 truncate font-medium"
+                          title={inline ? undefined : title(row)}
+                        >
                           {label(row)}
-                        </span>
-                        {board && typeof row.summary === "string" && (
+                        </div>
+                        {board && view.page !== "inbox" && typeof row.summary === "string" && (
                           <p className="mt-1 line-clamp-2 text-xs text-fg-muted">{row.summary}</p>
                         )}
                         <span
@@ -177,7 +202,7 @@ export function RecordLayouts(
                             <Property key={c.field} column={c} row={row} />
                           ))}
                         </span>
-                      </a>
+                      </Container>
                     ))}
                   </Fragment>
                 ))}

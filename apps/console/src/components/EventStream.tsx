@@ -51,14 +51,17 @@ export function EventStream({ rows }: { rows: ReadonlyArray<Entry> }) {
                 <AppMark app={String(row.app ?? "system")} />
               </span>
               <div className="min-w-0 flex-1">
-                <a
-                  href={href(view.page, keyOf(row))}
-                  data-record
-                  className={"block truncate text-[13px] after:absolute after:inset-0 " +
-                    (activity ? "first-letter:uppercase" : "font-mono")}
-                >
-                  {activity ? title(row).replace(/[._-]/g, " ") : title(row)}
-                </a>
+                {activity ?
+                  <span className="block truncate" data-record="" title={String(row.name)}>{title(row)}</span> :
+                  (
+                    <a
+                      href={href(view.page, keyOf(row))}
+                      data-record
+                      className="block truncate text-[13px] after:absolute after:inset-0 font-mono"
+                    >
+                      {title(row)}
+                    </a>
+                  )}
                 <p className="truncate text-xs text-fg-muted">
                   {[
                     appName(String(row.app ?? "system")),
@@ -73,7 +76,7 @@ export function EventStream({ rows }: { rows: ReadonlyArray<Entry> }) {
                   ? new Date(Number(row.occurred)).toLocaleTimeString()
                   : display("occurred", row.occurred)}
               </time>
-              {typeof row.trace === "string" && (
+              {!activity && typeof row.trace === "string" && (
                 <a href={href("traces", row.trace)} className="relative text-xs hover:underline">Trace</a>
               )}
             </div>

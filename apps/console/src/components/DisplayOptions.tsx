@@ -13,10 +13,17 @@ export const displaySettings = Schema.Struct({
   rowGroup: Schema.optionalKey(Schema.String),
   emptyColumns: Schema.optionalKey(Schema.Boolean),
   reverseColumns: Schema.optionalKey(Schema.Boolean),
+  activityFields: Schema.optionalKey(Schema.Boolean),
   hidden: Schema.Array(Schema.String)
 })
 export type Settings = typeof displaySettings.Type
-export const defaults: Settings = { layout: "Default", order: "", descending: false, group: "", hidden: ["id"] }
+export const defaults: Settings = {
+  layout: "Default",
+  order: "",
+  descending: false,
+  group: "",
+  hidden: ["id"]
+}
 export function DisplayOptions(
   { settings, columns, change }: { settings: Settings; columns: Array<Column>; change: (next: Settings) => void }
 ) {

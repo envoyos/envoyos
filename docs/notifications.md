@@ -1,5 +1,7 @@
 # Notifications
 
+In Console, expand an Inbox notification to mark it as read and see its links. Enable ID under Columns to see notification IDs. In Activity, enable Trace under Display options to open a related trace. Search accepts both readable labels and original event names.
+
 The owner inbox works without provider credentials. Workflow failures, execution failures and approval requests enter it through the transactional event outbox. An application can call `send(tx, owner, notification)` from `@envoyos/notifications/Inbox` inside its own transaction. Reusing a deduplication key in the same application returns the original item. A new occurrence with the same group and category reopens the item.
 
 ## Read and acknowledge

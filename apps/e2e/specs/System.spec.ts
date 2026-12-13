@@ -187,7 +187,12 @@ test("Console keeps empty artwork bounded and filters inbox messages in place", 
   await page.keyboard.press("Escape")
   await expect(page.locator("[data-record]").filter({ hasText: "Account sync failed" })).toBeHidden()
   await page.getByRole("button", { name: "Remove Status filter" }).click()
-  await expect(page.locator("[data-record]").filter({ hasText: "Account sync failed" })).toBeVisible()
+  const notice = page.locator("[data-record]").filter({ hasText: "Account sync failed" })
+  await notice.click()
+  const row = page.getByRole("row").filter({ has: notice })
+  await expect(row.getByText("Read", { exact: true })).toBeVisible()
+  await expect(row.getByRole("link", { name: "View run" })).toBeVisible()
+  await expect(page).not.toHaveURL(/id=notice/)
 })
 
 test("a trace keeps span details available when zoomed", async ({ page }) => {

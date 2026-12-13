@@ -17,15 +17,8 @@ const notificationsListAtom = Atom.family((before: string) =>
   })
 )
 
-const notificationsInspectAtom = Atom.family((id: string) =>
-  EnvoyosApiClient.query("notifications", "inspect", {
-    params: { id },
-    reactivityKeys: queryKeys.notifications.detail(id)
-  })
-)
-
 /**
- * Read the inbox and its delivery history.
+ * Read the inbox.
  * @stability unstable
  * @category queries
  * @since 0.0.1
@@ -40,17 +33,4 @@ export const inboxQueries = {
       status: read === null ? "Unread" : "Read"
     }))
   })
-} satisfies Record<string, Projection>
-
-/**
- * Show notification delivery history.
- * @stability unstable
- * @category queries
- * @since 0.0.1
- */
-export const inboxDetails = {
-  inbox: ({ id }, get) =>
-    get.result(notificationsInspectAtom(id)).pipe(
-      Effect.map(({ history }) => history.map(({ content, ...item }) => ({ ...item, title: content.title })))
-    )
 } satisfies Record<string, Projection>

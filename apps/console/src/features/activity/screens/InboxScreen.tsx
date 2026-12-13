@@ -5,8 +5,15 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, keyOf, state, title } from "../../../lib/records.ts"
+import { Notification } from "../components/Notification.tsx"
 
 const column = dataTableColumns<Entry>()
+const notification = column.accessor(title, {
+  id: "notification",
+  header: "Notification",
+  enableHiding: false,
+  cell: ({ row }) => <Notification item={row.original} />
+})
 const received = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
@@ -20,29 +27,14 @@ const received = new Intl.DateTimeFormat(undefined, {
  * @since 0.0.1
  */
 export function InboxScreen() {
-  const { href, rows } = useScreen()
+  const { rows } = useScreen()
   const preferences = useTablePreferences("inbox")
   const columns = column.columns([
-    column.accessor(title, {
-      id: "notification",
-      header: "Notification",
-      enableHiding: false,
-      cell: ({ row, getValue }) => {
-        const item = row.original
-        const unread = state(item).toLowerCase() === "unread"
-        return (
-          <a
-            data-record=""
-            className="block truncate after:absolute after:inset-0 focus-ring"
-            href={href("inbox", keyOf(item))}
-          >
-            <span className={unread ? "font-semibold text-ink" : "font-medium text-fg-muted"}>{getValue()}</span>
-            {typeof item.summary === "string" && (
-              <span className="block truncate text-xs text-fg-muted">{item.summary}</span>
-            )}
-          </a>
-        )
-      }
+    notification,
+    column.accessor(keyOf, {
+      id: "id",
+      header: "ID",
+      cell: ({ getValue }) => <code className="select-all text-xs text-fg-muted">{getValue()}</code>
     }),
     column.accessor((item) => String(item.app ?? "system"), {
       id: "app",
@@ -82,6 +74,7 @@ export function InboxScreen() {
         <div className="px-3 pb-16 @min-[720px]:px-[22px]">
           <DataTable
             preferences={preferences}
+            initialHidden={["id"]}
             label="Inbox"
             searchable={false}
             columns={columns}

@@ -8,7 +8,7 @@ import { preloadView } from "../../lib/view.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/inbox")({
-  staticData: { page: "inbox", detailPage: true },
+  staticData: { page: "inbox" },
   loader: preloadView("inbox"),
   component: InboxScreen
 })

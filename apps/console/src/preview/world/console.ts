@@ -137,7 +137,18 @@ export function createWorld(scenario: string) {
     events: ["account.expired", "document.indexed", "object.created", "backup.verified", "report.ready"].map((
       name,
       i
-    ) => ({ name, id: "event-" + i, app: apps[i], occurred: now - (2 + i * 4) * minute, trace })),
+    ) => ({
+      name,
+      id: "event-" + i,
+      app: apps[i],
+      occurred: now - (2 + i * 4) * minute,
+      trace,
+      resource: name.split(".")[0],
+      resourceId: name.split(".")[0] + "-" + i,
+      revision: i + 1,
+      correlation: "correlation-" + i,
+      causation: i === 0 ? null : "event-" + (i - 1)
+    })),
     approvals: [{
       id: "approval-1",
       job: "Export project report",

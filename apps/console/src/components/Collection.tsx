@@ -15,7 +15,7 @@ import { AppLabel } from "@envoyos/ui/app-label"
 import { Option, Schema } from "effect"
 import { type Page, pages } from "../features/shell/model/pages.ts"
 import { useScreen } from "../hooks/useScreen.ts"
-import { columns, type Conditions, empty, matchesRules, orderRows, ruleSet } from "../lib/collection.ts"
+import { activityFields, columns, type Conditions, empty, matchesRules, orderRows, ruleSet } from "../lib/collection.ts"
 import { display, type Entry, keyOf, title, type View } from "../lib/records.ts"
 import { AiFilter } from "./AiFilter.tsx"
 import { FilterBar, FilterButton } from "./CollectionFilters.tsx"
@@ -113,11 +113,23 @@ export function Collection(
   const [saved, setSaved] = usePreference(prefix + ".filters", "", "json")
   const [displayState, setDisplayState] = usePreference(prefix + ".display", "", "json")
   const [conditions, change] = useState<Conditions>(empty)
-  const matches = rows.filter((row) => !overview || row.section === "Runs")
-  const filters = columns(matches)
+  const matches = page === "activity" ?
+    rows.map((row) => {
+      const words = title(row).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._-]+/g, " ")
+      return { ...row, title: words.charAt(0).toUpperCase() + words.slice(1) }
+    }) :
+    rows.filter((row) => !overview || row.section === "Runs")
+  const filters = columns(matches, page === "activity")
   const available = filters.filter((column) => column.field !== "text")
   const dates = new Set(available.filter((c) => c.date).map((c) => c.field))
-  const settings = Option.getOrElse(decodeSettings(displayState), () => defaults)
+  const savedSettings = Option.getOrElse(decodeSettings(displayState), () => defaults)
+  const settings = page === "activity" && !savedSettings.activityFields
+    ? {
+      ...savedSettings,
+      hidden: [...new Set([...savedSettings.hidden, ...activityFields.map(([field]) => field)])],
+      activityFields: true
+    }
+    : savedSettings
   const active = settings.group &&
       !available.some((c) => c.field === settings.group && (settings.layout === "Timeline" ? c.date : c.groupable))
     ? defaults
@@ -138,6 +150,7 @@ export function Collection(
       matchesRules(row, conditions, dates, now) &&
       [
         title(row),
+        row.name,
         row.app,
         row.id,
         row.trace,

@@ -5,7 +5,6 @@
  */
 import { Effect } from "effect"
 
-import { inboxDetails } from "../features/activity/atoms/inbox.ts"
 import { connectionsDetails } from "../features/connections/atoms/connections.ts"
 import { executionDetails } from "../features/execution/atoms/execution.ts"
 import { intelligenceDetails } from "../features/intelligence/atoms/intelligence.ts"
@@ -19,7 +18,6 @@ const details: Partial<Record<Page, Projection>> = {
   alerts: incidentNotes,
   incidents: incidentNotes,
   ...executionDetails,
-  ...inboxDetails,
   ...connectionsDetails,
   ...intelligenceDetails
 }

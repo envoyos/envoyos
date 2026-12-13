@@ -9,7 +9,6 @@ import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowLeftIcon, X } from "@envoyos/ui/icons"
 import { useEffect, useRef } from "react"
-import { ReadReceipt } from "../features/activity/components/ReadReceipt.tsx"
 import { RecordProperties } from "./RecordProperties.tsx"
 
 import { ProviderMark } from "@envoyos/ui/provider-mark"
@@ -76,10 +75,9 @@ export function Inspector(
         <h2 className="min-w-0 text-lg font-[550] tracking-tight">
           {title(row) === row.app ? <AppLabel app={title(row)} /> : title(row)}
         </h2>
-        {view.page !== "inbox" && <Status row={row} />}
+        <Status row={row} />
       </div>
       {row.failure != null && <p className="text-fg-muted my-2.5 leading-relaxed">{String(row.failure)}</p>}
-      {view.page === "inbox" && row.status === "Unread" && <ReadReceipt operator={operator} view={view} />}
       {typeof row.summary === "string" && (
         <p className="my-3 max-w-prose whitespace-pre-line leading-relaxed text-fg-muted">{row.summary}</p>
       )}

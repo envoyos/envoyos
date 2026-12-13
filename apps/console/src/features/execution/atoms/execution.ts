@@ -112,6 +112,5 @@ export const executionDetails = {
   runs: runDetails,
   queues: runDetails,
   events: eventDetails,
-  activity: eventDetails,
   schedules: ({ id }, get) => get.result(schedulesHistoryAtom(id))
 } satisfies Record<string, Projection>

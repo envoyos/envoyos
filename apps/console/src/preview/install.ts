@@ -53,7 +53,7 @@ export function preview(scenario: string) {
       if (page === "agent-runs") return [{ kind: "Tool call", operation: "Search documents", created: now - minute }]
       if (page === "accounts") return fixtures.bindings.filter((item) => item.connection === id)
       if (page === "webhooks") return [{ id: "delivery-1", state: "failed", name: "Issue updated" }]
-      if (page === "events" || page === "activity") return [{ subscriber: "Search index", state: "Delivered" }]
+      if (page === "events") return [{ subscriber: "Search index", state: "Delivered" }]
       if (page === "runs" || page === "queues") {
         return [
           { name: "Started", at: now - 4 * minute, trace },

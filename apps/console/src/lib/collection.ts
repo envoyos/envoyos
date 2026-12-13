@@ -45,7 +45,7 @@ const fields = [
 
 /** @stability unstable */
 export function raw(row: Entry, field: string) {
-  if (field === "text") return [title(row), row.summary].join(" ").trim()
+  if (field === "text") return [title(row), row.name, row.summary].join(" ").trim()
   if (field === "status") return state(row)
   if (field === "name") return title(row)
   if (field === "id") return keyOf(row)
@@ -53,9 +53,19 @@ export function raw(row: Entry, field: string) {
   return typeof value === "string" || typeof value === "number" ? value : ""
 }
 
+export const activityFields = [
+  ["trace", "Trace"],
+  ["resource", "Resource"],
+  ["resourceId", "Resource ID"],
+  ["revision", "Revision"],
+  ["correlation", "Correlation ID"],
+  ["causation", "Causation ID"]
+] as const
+
 /** @stability unstable */
-export function columns(rows: ReadonlyArray<Entry>) {
-  return fields.flatMap(([field, label]) => {
+export function columns(rows: ReadonlyArray<Entry>, activity = false) {
+  const available = activity ? [...fields, ...activityFields] : fields
+  return available.flatMap(([field, label]) => {
     const values = rows.map((row) => raw(row, field)).filter((v) => v !== "")
     if (!values.length) return []
     const date = values.some((value) => typeof value === "number" && value > 1e11 && value < 8.64e15)
@@ -65,7 +75,9 @@ export function columns(rows: ReadonlyArray<Entry>) {
       label,
       date,
       options,
-      groupable: !date && !["text", "id", "durationMs", "progress"].includes(field) && options.length <= 30
+      groupable: !date &&
+        !["text", "id", "durationMs", "progress", "trace", "resourceId", "correlation", "causation"].includes(field) &&
+        options.length <= 30
     }]
   })
 }

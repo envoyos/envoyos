@@ -7,7 +7,7 @@ import { type Page, pages } from "../features/shell/model/pages.ts"
 import { display, type Entry, fields, state, title } from "../lib/records.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 
-const destinations = new Map<string, Page>([
+export const destinations = new Map<string, Page>([
   ["app", "applications"],
   ["run", "runs"],
   ["approval", "approvals"],

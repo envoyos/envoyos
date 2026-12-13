@@ -1,4 +1,6 @@
 import { assert, it } from "@effect/vitest"
+import { resolveBranding } from "@envoyos/protocol/Branding"
+import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
 import { Layer } from "effect"
 import { applications } from "../../src/config/Applications.ts"
 import { enabledModules, validateModules } from "../../src/modules/Applications.ts"
@@ -31,4 +33,30 @@ it("limits native registrations to enabled apps and rejects ambiguous tool names
   assert.throws(() => validateModules([module("alpha"), module("beta")]), /Invalid MCP registration/)
   assert.throws(() => validateModules([module("alpha"), module("alpha")]), /Duplicate server module/)
   assert.throws(() => validateModules([{ ...module("alpha"), id: "beta" }]), /Invalid MCP registration/)
+})
+
+it("keeps public documents and manifests scoped to enabled applications", () => {
+  const products = [{ id: "tide", name: "Tide" }]
+  const values = {
+    OS_DOMAIN: "example.org",
+    TIDE_NAME: "Social",
+    TIDE_SUBDOMAIN: "social",
+    TIDE_AUDIT_IP_SALT: "private-value"
+  }
+  const core = resolveBranding({ ...values, OS_APPS: "" }, products)
+  assert.isUndefined(core.apps.tide)
+  assert.throws(() => resolveBranding({ ...values, TIDE_SUBDOMAIN: "api" }, products))
+  const installation = resolveBranding(
+    { ...values, AUTH_SEO_TITLE: "</script>Sign in", OS_ICON: "/branding/logo.png" },
+    products
+  )
+  assert.strictEqual(installation.apps.tide?.origin, "https://social.example.org")
+  const html = documentFor("<head><title>Account</title></head>", installation, "auth")
+  assert.include(html, "https://example.org/auth")
+  assert.include(html, "&lt;/script&gt;Sign in")
+  assert.notInclude(html, "</script>Sign in")
+  assert.notInclude(html, "private-value")
+  const manifest = JSON.parse(manifestFor("{\"start_url\":\"/auth\"}", installation.apps.auth!))
+  assert.strictEqual(manifest.start_url, "/auth")
+  assert.include(manifest.icons[0].src, "/public/branding/logo.png")
 })

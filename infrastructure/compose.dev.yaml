@@ -129,6 +129,7 @@ services:
       - ../.personal-os:/etc/personal-os:ro
       - ../dist/products:/srv/current/products:ro
       - ../apps/console/dist/web:/srv/current/console:ro
+      - ../apps/share/dist/web:/srv/current/share:ro
       - ../apps/home/dist/web:/srv/current/home:ro
       - ../apps/uikit/dist/web:/srv/current/uikit:ro
       - ../fixtures/apps/alpha/dist:/srv/current/alpha:ro

@@ -15,7 +15,6 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { extensions } from "../../modules/Applications.ts"
 import { admissionLayer } from "../ratelimit/Admission.ts"
 import { acceptsBody } from "./Body.ts"
-import { identityAssets } from "./IdentityAssets.ts"
 import { origins } from "./Origin.ts"
 import { RequestId } from "./RequestId.ts"
 
@@ -61,7 +60,7 @@ export const ingress = (config: ServerConfig) =>
 
           if (config.role === "recovery") {
             const allowedPath = request.method === "GET"
-              ? path === "/auth" || path === "/auth/" || path === "/auth/browser.js" || identityAssets.has(path ?? "")
+              ? path?.startsWith("/public/branding/")
               : request.method === "POST" && (path === "/identity/begin" || path === "/identity/finish")
 
             if (!allowedPath || request.headers.host !== config.domain + config.suffix) {

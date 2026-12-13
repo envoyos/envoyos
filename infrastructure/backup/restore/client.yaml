@@ -36,8 +36,12 @@ services:
 
   enrollment_proxy:
     profiles: [enroll]
-    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-    command: ["caddy", "reverse-proxy", "--from", ":8080", "--to", "http://enrollment:8080"]
+    image: ${WEB_IMAGE:?provide the matching static web image}
+    entrypoint: ["caddy", "run", "--config", "/etc/caddy/recovery.caddy", "--adapter", "caddyfile"]
+    environment:
+      DOMAIN: ${DOMAIN:?use the original installation domain}
+    volumes:
+      - ./Caddyfile:/etc/caddy/recovery.caddy:ro
     networks: [enrollment_link, recovery]
     depends_on: [enrollment]
     ports: ["127.0.0.1:${ENROLLMENT_PORT:-18080}:8080"]

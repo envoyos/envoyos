@@ -21,7 +21,7 @@ const credential = <A>(read: () => A) => Effect.try({ try: read, catch: () => "O
  * @since 0.0.1
  */
 export const remote = Effect.gen(function*() {
-  const domain = yield* Config.String("DOMAIN")
+  const domain = yield* Config.String("OS_DOMAIN").pipe(Config.orElse(() => Config.String("DOMAIN")))
   const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
 
   if (!/^[a-z0-9.-]+$/.test(domain)) return yield* Effect.fail("Invalid DOMAIN.")

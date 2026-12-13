@@ -31,11 +31,6 @@ RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.jso
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --filter @envoyos/server... --prod --frozen-lockfile --ignore-scripts
 
 FROM dependencies AS build
-COPY packages/ui/package.json packages/ui/
-COPY packages/react/package.json packages/react/
-COPY apps/home/package.json apps/home/
-COPY apps/share/package.json apps/share/
-COPY scripts/package.json scripts/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --ignore-scripts
 COPY tsconfig.base.json ./
 COPY packages/api packages/api
@@ -63,12 +58,7 @@ COPY modules/tide/x modules/tide/x
 COPY modules/tide/server modules/tide/server
 COPY modules/tide/skills modules/tide/skills
 COPY apps/server apps/server
-COPY packages/ui packages/ui
-COPY packages/react packages/react
-COPY apps/home apps/home
-COPY apps/share apps/share
-COPY scripts/identity/Build.ts scripts/identity/Vite.ts scripts/identity/
-RUN pnpm exec tsc -b apps/server && node scripts/identity/Build.ts
+RUN pnpm exec tsc -b apps/server
 
 FROM base
 COPY --from=dependencies /workspace/ ./

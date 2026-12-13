@@ -8,7 +8,8 @@ import { Clock, Config, Console, Effect, FileSystem, Schema } from "effect"
 
 import { post, WorkerError } from "./Transport.ts"
 
-const domain = Config.schema(Schema.String.check(Schema.isPattern(/^[a-z0-9.-]+$/)), "DOMAIN")
+const hostname = Schema.String.check(Schema.isPattern(/^[a-z0-9.-]+$/))
+const domain = Config.schema(hostname, "OS_DOMAIN").pipe(Config.orElse(() => Config.schema(hostname, "DOMAIN")))
 const path = Config.NonEmptyString("WORKER_FILE")
 const credential = Schema.fromJsonString(Schema.Struct({
   server: Schema.String,

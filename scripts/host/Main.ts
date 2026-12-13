@@ -7,6 +7,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { ConfigProvider, Console, Effect, FileSystem, Schedule } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
+import { example } from "./Configuration.ts"
 import { initialize, installation } from "./Installation.ts"
 import { type Action, operate, tick } from "./Lifecycle.ts"
 
@@ -19,7 +20,7 @@ const init = Command.make("init", {
   channel: Flag.Literals("channel", ["stable", "beta"]).pipe(Flag.withDefault("stable" as const)),
   mode: Flag.Literals("mode", ["notify", "auto"]).pipe(Flag.withDefault("notify" as const)),
   port: Flag.Int("port").pipe(Flag.withDefault(8080)),
-  valkey: Flag.Boolean("valkey")
+  valkey: Flag.Boolean("valkey").pipe(Flag.withDefault(false))
 }, initialize)
 
 const exclusive = <A, E, R>(job: Effect.Effect<A, E, R>) => Effect.scoped(Effect.gen(function*() {
@@ -47,9 +48,18 @@ const update = Command.make("update").pipe(Command.withSubcommands([
   Command.make("plan", {}, () => execute({ action: "plan" })),
   Command.make("apply", { version: Argument.String("version") }, ({ version }) => execute({ action: "apply", version }))
 ]))
+const config = Command.make("config").pipe(Command.withSubcommands([
+  ...(["validate", "plan", "apply"] as const).map((mode) =>
+    Command.make(mode, {}, () => execute({ action: "config", mode }))
+  ),
+  Command.make("example", {
+    full: Flag.Boolean("full").pipe(Flag.withDefault(false)),
+    app: Flag.String("app").pipe(Flag.withDefault(""))
+  }, ({ full, app }) => example(full, app))
+]))
 const restore = Command.make(
   "restore",
-  { id: Argument.String("backup"), confirm: Flag.Boolean("confirm") },
+  { id: Argument.String("backup"), confirm: Flag.Boolean("confirm").pipe(Flag.withDefault(false)) },
   ({ id, confirm }) =>
     confirm
       ? execute({ action: "restore", id })
@@ -57,7 +67,7 @@ const restore = Command.make(
 )
 const service = Command.make(
   "service",
-  { once: Flag.Boolean("once") },
+  { once: Flag.Boolean("once").pipe(Flag.withDefault(false)) },
   ({ once }) =>
     once ? exclusive(tick) : exclusive(tick).pipe(
       Effect.catch((error) => Console.error(error).pipe(Effect.delay("1 minute"))),
@@ -67,6 +77,7 @@ const service = Command.make(
 Command.make("osctl").pipe(
   Command.withSubcommands([
     init,
+    config,
     simple("deploy"),
     simple("doctor"),
     simple("start"),

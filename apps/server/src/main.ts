@@ -7,6 +7,7 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
+import { deploymentProvider } from "@envoyos/protocol/InstallationConfig"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
 import { telemetry } from "@envoyos/telemetry/Telemetry"
@@ -35,7 +36,7 @@ serverConfig.pipe(
   Layer.launch,
   Effect.provide([
     NodeServices.layer,
-    ConfigProvider.layer(ConfigProvider.fromEnv())
+    ConfigProvider.layer(deploymentProvider())
   ]),
   NodeRuntime.runMain
 )

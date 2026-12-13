@@ -29,8 +29,8 @@ it.effect("restricts the isolated enrollment server to the owner ceremony", () =
   const auth = { host: domain }
 
   assert.strictEqual((yield* client.get("/health/ready", { headers })).status, 200)
-  assert.strictEqual((yield* client.get("/auth", { headers: auth })).status, 200)
-  assert.strictEqual((yield* client.get("/auth/browser.js", { headers: auth })).status, 200)
+  assert.strictEqual((yield* client.get("/auth", { headers: auth })).status, 404)
+  assert.strictEqual((yield* client.get("/auth/browser.js", { headers: auth })).status, 404)
   assert.strictEqual(
     (yield* client.post("/identity/begin", {
       headers: { host: domain, origin: "https://console." + domain }

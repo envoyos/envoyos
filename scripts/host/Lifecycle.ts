@@ -3,16 +3,30 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { resolveBranding } from "@envoyos/protocol/Branding"
 import { releaseAction, releaseStatus } from "@envoyos/protocol/Installation"
-import { Clock, Console, Effect, FileSystem, Schema } from "effect"
-
+import { Clock, Console, Effect, FileSystem, Redacted, Schema } from "effect"
 import { constants, open } from "node:fs/promises"
+import { get } from "node:http"
 
+import type { Release } from "../distribution/Manifest.ts"
+import { configure, prepared, saveEnvironment } from "./Configuration.ts"
 import { candidate, type Host, installation, type Slot, upgradeProblem, write } from "./Installation.ts"
 import { capacity, freshVolume, restored, restorePoint, snapshot } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
 
 type Request = typeof releaseAction.Type
+
+const installedApps = (host: Host, catalog: Release["apps"]) => {
+  // Display active aliases even when the proposed catalog adds or removes products.
+  const apps = host.active ? resolveBranding(Redacted.value(host.source), host.active.apps).apps : {}
+
+  return catalog.map(({ id, name }) => ({
+    id,
+    name: apps[id]?.name ?? name,
+    enabled: host.enabled.includes(id)
+  }))
+}
 
 const publish = Effect.fnUntraced(function*(message: string) {
   const host = yield* installation
@@ -30,7 +44,6 @@ const publish = Effect.fnUntraced(function*(message: string) {
       !upgradeProblem(host.active, next)
     ? next
     : null
-  const enabled = host.state.current.enabled
   const status = yield* Schema.decodeUnknownEffect(releaseStatus)({
     channel: host.config.channel,
     mode: host.config.mode,
@@ -39,8 +52,8 @@ const publish = Effect.fnUntraced(function*(message: string) {
     checkedAt: last?.at ?? null,
     result: message,
     migrations: available ? available.migrations.length - host.active.migrations.length : 0,
-    notes: available ? "Included apps: " + available.apps.map((a) => a.name).join(", ") : "",
-    apps: host.active.apps.map((app) => ({ ...app, enabled: enabled.includes(app.id) }))
+    notes: available ? "Included apps: " + installedApps(host, available.apps).map((a) => a.name).join(", ") : "",
+    apps: installedApps(host, host.active.apps)
   })
   yield* write("control/status.json", status, 0o644)
   const link = ".osctl-next"
@@ -59,7 +72,7 @@ const check = Effect.fnUntraced(function*(host: Host) {
       version: release.version,
       channel: release.channel,
       migrations: release.migrations.slice(host.active?.migrations.length ?? 0),
-      apps: release.apps.map((a) => ({ ...a, enabled: host.state?.current.enabled.includes(a.id) ?? false })),
+      apps: installedApps(host, release.apps),
       revision: release.revision,
       images: release.images
     },
@@ -70,7 +83,11 @@ const check = Effect.fnUntraced(function*(host: Host) {
   return next
 })
 
-const launch = Effect.fnUntraced(function*(host: Host, target: Slot, restoreId?: string) {
+const launch = Effect.fnUntraced(function*(original: Host, target: Slot, restoreId?: string) {
+  const release = yield* original.validate(target)
+  const host = original.state ? original : yield* prepared(original, release.apps)
+  if (!host.state) yield* saveEnvironment(host)
+
   const db = yield* runtime(host, target)
   yield* db.prepare
   if (!host.state) {
@@ -106,39 +123,26 @@ const deploy = Effect.fnUntraced(function*(host: Host, expected?: string) {
     return yield* Effect.fail("Channel changed. Review the new release before applying.")
   }
   if (host.active?.version === next.release.version) return
-  const enabled = host.state?.current.enabled ?? []
+  const enabled = host.enabled
   if (enabled.some((id) => !next.release.apps.some((a) => a.id === id))) {
     return yield* Effect.fail("Disable removed applications before upgrading.")
   }
-  yield* launch(host, { signed: next.signed, enabled, volume: freshVolume(host) })
+  yield* launch(host, { signed: next.signed, volume: freshVolume(host) })
   yield* publish("Installed " + next.release.version + ".")
 })
 
-const select = Effect.fnUntraced(function*(host: Host, app: string, enable: boolean) {
-  if (!host.state || !host.active?.apps.some((entry) => entry.id === app)) {
-    return yield* Effect.fail("Unknown application.")
-  }
-  const state = host.state
-  const enabled = new Set(state.current.enabled)
-  if (enable === enabled.has(app)) return yield* Effect.fail("Application already in requested state.")
-  if (enable) enabled.add(app)
-  else enabled.delete(app)
-  const current = { ...state.current, enabled: Array.from(enabled) }
-  const before = yield* runtime(host, state.current)
-  const after = yield* runtime(host, current)
-  yield* after.start.pipe(Effect.onError(() => before.start.pipe(Effect.orDie)))
-  yield* write("state.json", { ...state, current })
-  yield* publish(app + (enable ? " enabled." : " disabled."))
-})
-
 /** @internal */
-export type Action = Request | {
+export type Action = Request | { action: "config"; mode: "validate" | "plan" | "apply" } | {
   action: "plan" | "deploy" | "doctor" | "backup" | "rollback" | "list" | "stop" | "start" | "bootstrap"
 } | { action: "restore"; id: string }
 
 /** @internal */
 export const operate = Effect.fnUntraced(function*(host: Host, request: Action) {
   switch (request.action) {
+    case "config":
+      yield* configure(host, request.mode)
+      if (request.mode === "apply") yield* publish("Configuration applied.")
+      return
     case "check":
       yield* check(host)
       return
@@ -157,17 +161,18 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       return yield* deploy(host, request.version)
     case "enable":
     case "disable":
-      return yield* select(host, request.app, request.action === "enable")
+      yield* configure(host, "apply", { app: request.app, enable: request.action === "enable" })
+      return yield* publish(request.app + (request.action === "enable" ? " enabled." : " disabled."))
     case "list":
-      return yield* Console.table(host.active.apps.map((a) => ({ ...a, enabled: current.enabled.includes(a.id) })))
+      return yield* Console.table(installedApps(host, host.active.apps))
   }
   const db = yield* runtime(host, current)
   switch (request.action) {
     case "plan": {
       const next = yield* check(host)
-      yield* capacity(db)
-      const removed = current.enabled.filter((id) => !next.release.apps.some((a) => a.id === id))
+      const removed = host.enabled.filter((id) => !next.release.apps.some((a) => a.id === id))
       if (removed.length) return yield* Effect.fail("Disable before upgrading: " + removed.join(", "))
+      yield* capacity(db)
       return yield* Console.log("Migration history and disk capacity verified. New applications stay disabled.")
     }
     case "rollback": {
@@ -178,8 +183,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       }
       const target = {
         ...state.previous,
-        volume: current.volume,
-        enabled: current.enabled.filter((id) => prior.apps.some((a) => a.id === id))
+        volume: current.volume
       }
       const old = yield* runtime(host, target)
       yield* old.start.pipe(Effect.onError(() => db.start.pipe(Effect.orDie)))
@@ -201,18 +205,24 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       yield* db.compose("config", "--quiet")
       yield* db.compose("ps")
       yield* db.compose("exec", "-T", "server", "node", "apps/server/dist/Healthcheck.js")
-      yield* db.compose(
-        "exec",
-        "-T",
-        "edge",
-        "wget",
-        "-q",
-        "-O",
-        "/dev/null",
-        "--header",
-        "Host: " + host.config.domain,
-        "http://127.0.0.1:8080/auth"
-      )
+      // Exercise the real loopback mapping, including older releases with a different edge image.
+      const status = yield* Effect.callback<number, string>((resume, signal) => {
+        const request = get({
+          hostname: "127.0.0.1",
+          port: host.config.port,
+          path: "/auth",
+          headers: { host: host.config.domain },
+          signal
+        }, (response) => {
+          response.resume()
+          resume(Effect.succeed(response.statusCode ?? 0))
+        })
+
+        request.setTimeout(5000, () => request.destroy(new Error("Timeout")))
+        request.on("error", () => resume(Effect.fail("Cannot reach /auth through the local edge.")))
+      })
+      if (status !== 200) return yield* Effect.fail("Local edge returned " + status + " for /auth.")
+
       return yield* Console.log("Healthy", host.active.version, host.config.domain)
     }
   }

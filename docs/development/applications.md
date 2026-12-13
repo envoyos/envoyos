@@ -8,7 +8,7 @@ After creating an app, run `pnpm install` and `pnpm dev`. Open the app on its re
 
 Each web app owns `vite.config.ts`, `src/client.tsx` and the `dev` and `build` scripts. Both web templates use React and Tailwind. Keep preview scenarios in `src/preview`, feature screens under `src/features/<domain>/screens` and shared atoms in `src/atoms`. Add the TanStack Router plugin before the React plugin for file-based routes. Console shows the route tree and shared registry setup.
 
-Run `pnpm preview:share`, `pnpm preview:home`, `pnpm preview:console` or `pnpm preview:uikit`. Open the printed URL with `?preview` for sample data. The UI kit opens directly. Home includes [account access](http://localhost:4001/auth?preview). Run `node scripts/identity/Build.ts` to build its sign-in page and Share under `apps/server/dist/browser`. The server serves these bundles during recovery even when the static sites are down. Other system apps build to their own `dist/web` directory. The workspace stages registered product bundles in `dist/products/<id>`.
+Run `pnpm preview:share`, `pnpm preview:home`, `pnpm preview:console` or `pnpm preview:uikit`. Open the printed URL with `?preview` for sample data. The UI kit opens directly. Home includes [account access](http://localhost:4001/auth?preview). Home builds separate static documents for `/` and `/auth`. Share has its own static site. Keep the edge running for recovery. Caddy forwards sign-in and share operations to the API. Each system app builds to `dist/web`. The workspace stages registered product bundles in `dist/products/<id>`.
 
 ## Browser boundary
 

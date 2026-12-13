@@ -71,11 +71,12 @@ services:
         condition: service_healthy
     networks: [application, database, providers]
     env_file:
-      - path: ./providers.env
-        required: false
+      - path: ${SERVER_ENV:?provide private environment}
         format: raw
     environment:
       DOMAIN: ${DOMAIN:?set installation domain}
+      OS_DOMAIN: ${DOMAIN:?set installation domain}
+      OS_APPS: ${OS_APPS:-}
       ENVIRONMENT: production
       ROLE: all
       DISABLED: ${DISABLED:-}
@@ -85,6 +86,12 @@ services:
       VAULT_FILE: /run/secrets/vault
       OS_CONTROL_DIR: /run/control
     volumes:
+      - type: bind
+        source: ./branding
+        target: /branding
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ./control
         target: /run/control
@@ -107,13 +114,29 @@ services:
       server:
         condition: service_healthy
     networks: [edge, application]
+    env_file:
+      - path: ${EDGE_ENV:?provide public environment}
+        format: raw
+    volumes:
+      - type: bind
+        source: ./branding
+        target: /branding
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "127.0.0.1:${EDGE_PORT:-8080}:8080"
     environment:
       DOMAIN: ${DOMAIN:?set installation domain}
+      OS_DOMAIN: ${DOMAIN:?set installation domain}
+      OS_APPS: ${OS_APPS:-}
       DISABLED: ${DISABLED:-}
     healthcheck:
-      test: ["CMD-SHELL", 'wget -q -O /dev/null --header "Host: $$DOMAIN" http://127.0.0.1:8080/index.html']
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "require('node:http').get('http://127.0.0.1:8080/index.html',
+          {headers:{host:process.argv[1]}},r=>{r.resume();process.exitCode=r.statusCode===200?0:1})" "$$DOMAIN"
       interval: 5s
       timeout: 3s
       retries: 6

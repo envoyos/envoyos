@@ -1,9 +1,10 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
-import { Effect, FileSystem, Path, PlatformError } from "effect"
+import { Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
 import { generateKeyPairSync } from "node:crypto"
 
 import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
+import { composeEnvironment, readEnvironment, withApps } from "../host/Environment.ts"
 import { upgradeProblem } from "../host/Installation.ts"
 import { activate, stage } from "../release/Site.ts"
 
@@ -109,3 +110,31 @@ it("orders update candidates numerically across beta and final versions", () => 
 
   assert.deepStrictEqual([...versions].reverse().sort(compareVersions), versions)
 })
+
+it.effect("keeps provider credentials and inactive app files out of the edge configuration", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const directory = "research/scratchpad"
+    yield* fs.makeDirectory(directory, { recursive: true })
+    const root = yield* fs.makeTempDirectoryScoped({ directory, prefix: "host-" })
+    const input = "OS_DOMAIN=test.example.org\nOS_APPS= # optional\nOS_NAME='Studio 42'\n"
+    const apps = [{ id: "tide", name: "Tide" }]
+
+    yield* fs.makeDirectory(path.join(root, "env"))
+    yield* fs.writeFileString(path.join(root, ".env"), input)
+    yield* fs.writeFileString(path.join(root, "env/infrastructure.env"), "AXIOM_TOKEN=private\n")
+    yield* fs.writeFileString(path.join(root, "env/tide.env"), "TIDE_NAME=Social\nTIDE_AUDIT_IP_SALT=internal\n")
+
+    const initial = composeEnvironment(yield* readEnvironment(root), apps)
+    const edited = withApps(input, ["tide"])
+    const selected = composeEnvironment(yield* readEnvironment(root, edited), apps)
+
+    assert.strictEqual(edited, "OS_DOMAIN=test.example.org\nOS_APPS=tide # optional\nOS_NAME='Studio 42'\n")
+    assert.strictEqual(initial.edge, "OS_DOMAIN=test.example.org\nOS_APPS=\nOS_NAME=Studio 42\n")
+    assert.notInclude(Redacted.value(initial.server), "TIDE_AUDIT_IP_SALT")
+    assert.strictEqual(selected.edge, "OS_DOMAIN=test.example.org\nOS_APPS=tide\nOS_NAME=Studio 42\nTIDE_NAME=Social\n")
+    assert.include(Redacted.value(selected.server), "AXIOM_TOKEN=private")
+    assert.include(Redacted.value(selected.server), "TIDE_AUDIT_IP_SALT=internal")
+    assert.isTrue(yield* Effect.isFailure(readEnvironment(root, edited + "TIDE_NAME=Duplicate\n")))
+  }).pipe(Effect.provide(NodeServices.layer)))

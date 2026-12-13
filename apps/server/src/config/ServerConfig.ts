@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { fixtureApplications, registeredApplications } from "@envoyos/protocol/Application"
+import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { Config, Effect, Schema } from "effect"
 
 import { applications } from "./Applications.ts"
@@ -17,7 +18,8 @@ import { applications } from "./Applications.ts"
  * @since 0.0.1
  */
 export const serverConfig = Effect.gen(function*() {
-  const domain = yield* Config.String("DOMAIN").pipe(Config.withDefault("os.localhost"))
+  const branding = yield* installationConfig
+  const { domain } = branding
   const https = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
 
   const revision = yield* Config.schema(
@@ -37,14 +39,21 @@ export const serverConfig = Effect.gen(function*() {
   const apps = yield* Effect.try(() =>
     applications(
       domain,
-      [...registeredApplications(domain), ...(fixtures ? fixtureApplications(domain) : [])],
-      disabled.split(",").filter(Boolean)
+      [
+        ...registeredApplications(domain).flatMap((app) => {
+          const brand = branding.apps[app.id]
+          return brand ? [{ ...app, name: brand.name, host: new URL(brand.origin).hostname }] : []
+        }),
+        ...(fixtures ? fixtureApplications(domain) : [])
+      ],
+      disabled.split(",").filter((id) => id && !registeredApplications(domain).some((p) => p.id === id))
     )
   )
 
   return {
     role,
     bind,
+    branding,
     revision,
     domain,
     port,

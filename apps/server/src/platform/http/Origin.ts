@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { identityAssets } from "./IdentityAssets.ts"
 
 /**
  * The proxy preserves the browser Host. Forwarded headers never select a tenant.
@@ -21,6 +20,16 @@ export function origins(config: ServerConfig) {
   const endpoints = new Map(config.apps.map((app) => [app.id, { host: app.host + config.suffix, proxy: app.proxy }]))
 
   return (host: string | undefined, path: string, origin: string | undefined, extensionAllowed = false) => {
+    if (path === "/public/installation.json") {
+      return host === api &&
+        (origin === undefined || origin === "https://" + api || origin.startsWith("chrome-extension://"))
+    }
+    if (path.startsWith("/public/branding/")) {
+      return (host === api || host === home || host === "console." + home || host === "share." + home ||
+        Array.from(endpoints.values()).some((entry) => entry.host === host)) &&
+        (origin === undefined || origin === "https://" + host)
+    }
+
     if (path === "/system/telemetry/webhook") {
       return host === "server:" + config.port && origin === undefined
     }
@@ -35,11 +44,11 @@ export function origins(config: ServerConfig) {
 
     if (host === home || host === "share." + home) {
       if (origin !== undefined && origin !== "https://" + host) return false
-      if (identityAssets.has(path) || path.startsWith("/identity/")) return true
+      if (path.startsWith("/identity/")) return true
 
       return host === home
-        ? path === "/auth" || path === "/auth/" || path === "/auth/browser.js" || path === "/auth/authorize"
-        : path === "/" || path === "/browser.js" || path === "/search" || path.startsWith("/storage/") ||
+        ? path === "/auth/authorize"
+        : path === "/search" || path.startsWith("/storage/") ||
           path === "/login" || path === "/callback"
     }
 

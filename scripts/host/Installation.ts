@@ -3,35 +3,20 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect, FileSystem, Schema } from "effect"
+import { Effect, FileSystem, Redacted, Schema } from "effect"
 import { createPublicKey, randomBytes, randomUUID } from "node:crypto"
 
 import { compareVersions, decodeRelease, type Release } from "../distribution/Manifest.ts"
+import { initialEnvironment, readEnvironment, resolveEnvironment, type Settings, settings } from "./Environment.ts"
 
-const settings = Schema.Struct({
-  domain: Schema.String.check(
-    Schema.isMaxLength(245),
-    Schema.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/)
-  ),
-  feed: Schema.String.check(Schema.makeFilter((text) => {
-    const url = URL.parse(text)
-    if (!url || url.username || url.password || url.search || url.hash) return false
-    return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))
-  })),
-  project: Schema.String.check(Schema.isPattern(/^os-[a-f0-9]{16}$/)),
-  port: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 })),
-  channel: Schema.Literals(["stable", "beta"]),
-  mode: Schema.Literals(["notify", "auto"]),
-  valkey: Schema.Boolean
+const installationState = Schema.Struct({
+  project: settings.fields.project,
+  values: Schema.Record(Schema.String, Schema.String)
 })
-
-/** @internal */
-export type Settings = typeof settings.Type
 
 const slot = Schema.Struct({
   signed: Schema.String,
-  volume: Schema.String.check(Schema.isPattern(/^os-[a-f0-9]{16}-[a-f0-9]{16}$/)),
-  enabled: Schema.Array(Schema.String)
+  volume: Schema.String.check(Schema.isPattern(/^os-[a-f0-9]{16}-[a-f0-9]{16}$/))
 })
 
 /** @internal */
@@ -43,13 +28,17 @@ const journal = Schema.Struct({ current: slot, previous: Schema.NullOr(slot) })
 export type State = typeof journal.Type
 
 /** @internal */
-export const write = Effect.fnUntraced(function*(file: string, value: unknown, mode = 0o600) {
+export const writeText = Effect.fnUntraced(function*(file: string, value: string, mode = 0o600) {
   const fs = yield* FileSystem.FileSystem
   const tmp = ".pending-" + randomUUID()
-  yield* fs.writeFileString(tmp, JSON.stringify(value, null, 2) + "\n", { mode, flag: "wx" })
+  yield* fs.writeFileString(tmp, value, { mode, flag: "wx" })
   yield* fs.chmod(tmp, mode)
   yield* fs.rename(tmp, file)
 })
+
+/** @internal */
+export const write = (file: string, value: unknown, mode = 0o600) =>
+  writeText(file, JSON.stringify(value, null, 2) + "\n", mode)
 
 /** @internal */
 export const initialize = Effect.fnUntraced(function*(input: Omit<Settings, "project"> & { key: string }) {
@@ -81,19 +70,24 @@ export const initialize = Effect.fnUntraced(function*(input: Omit<Settings, "pro
   }
   yield* write("secrets/vault", { current: "v1", keys: { v1: randomBytes(32).toString("hex") } })
   yield* fs.chmod("secrets/vault", 0o444)
-  yield* fs.writeFileString("providers.env", "TIDE_AUDIT_IP_SALT=" + randomBytes(32).toString("hex") + "\n", {
+  yield* fs.makeDirectory("env", { mode: 0o700 })
+  yield* fs.makeDirectory("state", { mode: 0o700 })
+  yield* fs.makeDirectory("branding", { mode: 0o755 })
+  yield* fs.chmod("branding", 0o755)
+  yield* fs.writeFileString("env/tide.env", "TIDE_AUDIT_IP_SALT=" + randomBytes(32).toString("hex") + "\n", {
     mode: 0o600,
     flag: "wx"
   })
   yield* fs.writeFileString("publisher.pem", pem, { flag: "wx" })
-  yield* write("installation.json", config)
+  yield* writeText(".env", initialEnvironment(config))
+  yield* write("state/installation.json", { project: config.project, values: {} })
 })
 
 /** @internal */
 export const installation = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  const config = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(settings))(
-    yield* fs.readFileString("installation.json")
+  const { project, values } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(installationState))(
+    yield* fs.readFileString("state/installation.json")
   )
   const key = yield* fs.readFileString("publisher.pem")
   const verify = (raw: string) =>
@@ -101,16 +95,16 @@ export const installation = Effect.gen(function*() {
   const read = (file: string) =>
     fs.readFileString(file).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(journal))))
   const state = (yield* fs.exists("state.json")) ? yield* read("state.json") : null
+  const deployment = yield* resolveEnvironment(project, state ? Redacted.make(values) : yield* readEnvironment("."))
   const validate = Effect.fnUntraced(function*(target: Slot) {
     const release = yield* verify(target.signed)
-    const apps = new Set(release.apps.map((a) => a.id))
-    if (!target.volume.startsWith(config.project + "-") || target.enabled.some((id) => !apps.has(id))) {
-      return yield* Effect.fail("Invalid volume or app selection.")
+    if (!target.volume.startsWith(project + "-")) {
+      return yield* Effect.fail("Invalid database volume.")
     }
     return release
   })
   const active = state ? yield* validate(state.current) : null
-  return { config, verify, read, state, validate, active }
+  return { ...deployment, verify, read, state, validate, active }
 })
 
 /** @internal */

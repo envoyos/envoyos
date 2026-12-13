@@ -64,7 +64,7 @@ Record the actual outage and any unresolved actions during a separate human rehe
 
 ## Restore for real
 
-1. Fence the old host and all runners. Disable public routes and outgoing delivery. Preserve the original volumes. Keep the owner terminal private and disable command tracing. Choose an empty recovery project. Set `DOMAIN` to the original hostname so enrolled passkeys still work. Use the same verified image versions as the selected point.
+1. Fence the old host and all runners. Disable public routes and outgoing delivery. Preserve the original volumes. Keep the owner terminal private and disable command tracing. Choose an empty recovery project. Set `WEB_IMAGE` to the matching web image digest and `DOMAIN` to the original hostname so enrolled passkeys still work. Use the same verified image versions as the selected point.
 2. Run the offline commands from a matching checkout with age, Node and dependencies available. A recovery image can also run the same commands without pnpm. Locate the point and matching keys using the independent repository. Check the signature and all bytes before cutover.
 
 ```sh
@@ -92,7 +92,7 @@ recovery_compose run --rm --no-deps -T operator recovery report
 ```
 
 4. Keep the cluster isolated if preparation fails. A retry can resume after quarantine without reissuing old credentials. Follow [account and workflow review](quarantine.md). Use `recovery review <connection-id>` for one approved account. For a held workflow use `recovery reconcile <run-id> --key <submission-key> --outcome accepted --receipt-file <private-path>` inside the operator. Supply only the decision evidence file through a read-only mount. Use `absent` only with proof. Unknown results stay held.
-5. Open the temporary owner enrollment route. Route only the owner's private browser to `https://example.com/auth` through a trusted local TLS proxy forwarding to loopback port 18080. Preserve the Host header. Do not change public DNS. The recovery server admits only the authentication shell, bootstrap, login and health endpoints.
+5. Open the temporary owner enrollment route. Route only the owner's private browser to `https://example.com/auth` through a trusted local TLS proxy forwarding to loopback port 18080. Preserve the Host header. Do not change public DNS. The private edge serves the static sign-in page and forwards only enrollment and login requests.
 
 ```sh
 recovery_compose up -d --no-deps enrollment enrollment_proxy

@@ -47,7 +47,15 @@ export const edgeConfig = Effect.gen(function*() {
   import static console
 }`,
     `os.localhost {
-  @account path /auth /auth/* /identity/* /public/owner.png /public/owner.json
+  @signin path /auth /auth/ /auth.html
+  handle @signin {
+    header Cache-Control "no-store"
+    header Referrer-Policy no-referrer
+    header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self'; manifest-src 'self'; media-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    rewrite * /auth.html
+    file_server
+  }
+  @account path /auth/authorize /identity/* /public/owner.png /public/owner.json
   handle @account {
     reverse_proxy server:8080
   }

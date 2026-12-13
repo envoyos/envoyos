@@ -36,7 +36,7 @@ export const tideAccess = (config: ServerConfig) =>
       Effect.gen(function*() {
         const db = yield* Database
         const apps = config.apps.map((app) => app.id)
-        const origin = "https://tide." + config.domain + config.suffix
+        const origin = config.branding.apps.tide?.origin
 
         return TideAccess.of({
           owner: (request) =>

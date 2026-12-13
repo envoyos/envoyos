@@ -98,7 +98,9 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
 
     if (!current) return { outcome: "rejected", status: null } as const
 
-    const domain = yield* Config.String("DOMAIN").pipe(Config.withDefault("os.localhost"))
+    const domain = yield* Config.String("OS_DOMAIN").pipe(Config.orElse(() => Config.String("DOMAIN"))).pipe(
+      Config.withDefault("os.localhost")
+    )
     const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
     const host = "https://api." + domain + (port === 443 ? "" : ":" + port)
     const actor = { kind: "owner", id: current.owner, fresh: false } as const

@@ -11,7 +11,7 @@ import {
   verifyRegistrationResponse
 } from "@simplewebauthn/server"
 import { eq } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Config, Effect, Schema } from "effect"
 
 import { type Call, denied } from "../Contract.ts"
 import { credentials } from "./Schema.ts"
@@ -64,13 +64,18 @@ export const optionsFor = Effect.fnUntraced(
       )
     }
 
+    const installation = yield* Config.NonEmptyString("OS_NAME").pipe(Config.withDefault(rpID), Effect.orDie)
+    const rpName = yield* Config.NonEmptyString("AUTH_PASSKEY_NAME").pipe(
+      Config.withDefault(installation),
+      Effect.orDie
+    )
     const excludeCredentials = yield* call.tx.select({ id: credentials.id }).from(credentials)
       .where(eq(credentials.subject, subject))
 
     return yield* Effect.tryPromise(() =>
       generateRegistrationOptions({
         rpID,
-        rpName: rpID,
+        rpName,
         userName: guest ? "Guest " + subject.slice(0, 8) : name,
         userID: new TextEncoder().encode(subject),
         authenticatorSelection: { residentKey: "required", userVerification: "required" },

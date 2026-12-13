@@ -3,10 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Console, Effect, FileSystem, Path } from "effect"
+import { Console, Effect, FileSystem, Path, Redacted } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHash } from "node:crypto"
 
+import { composeEnvironment } from "./Environment.ts"
 import { download, type Host, type Slot } from "./Installation.ts"
 
 const run = Effect.fnUntraced(
@@ -25,6 +26,9 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const path = yield* Path.Path
   const { config } = host
   const release = yield* host.validate(target)
+  const missing = host.enabled.filter((id) => !release.apps.some((app) => app.id === id))
+  if (missing.length) return yield* Effect.fail("Release lacks enabled applications: " + missing.join(", "))
+
   const { installer } = release
   const root = path.resolve(".")
   const directory = path.join(root, "releases", installer.sha256)
@@ -43,9 +47,20 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   }
   const infra = path.join(directory, "infrastructure")
   const recipe = path.join(infra, "portable")
-  const disabled = release.apps.filter((a) => !target.enabled.includes(a.id)).map((a) => a.id)
+  const disabled = release.apps.filter((a) => !host.enabled.includes(a.id)).map((a) => a.id)
+  const files = yield* fs.makeTempDirectoryScoped({ directory: path.join(root, "state") })
+  const server = path.join(files, "server.env")
+  const edge = path.join(files, "edge.env")
+  const values = composeEnvironment(host.source, release.apps)
+
+  yield* fs.writeFileString(server, Redacted.value(values.server), { mode: 0o600 })
+  yield* fs.writeFileString(edge, values.edge, { mode: 0o600 })
+
   const env = {
     SERVER_IMAGE: release.images.server,
+    SERVER_ENV: server,
+    EDGE_ENV: edge,
+    OS_APPS: host.enabled.join(","),
     WEB_IMAGE: release.images.web,
     DOMAIN: config.domain,
     EDGE_PORT: String(config.port),

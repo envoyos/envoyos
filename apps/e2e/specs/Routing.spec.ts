@@ -30,6 +30,18 @@ for (
 }
 
 test("the static host has no API proxy or fallback for missing assets", async ({ request }) => {
+  const home = origins.api.replace("api.", "")
+  for (
+    const [host, page, id] of [[home, "/auth", "auth"], [origins.api.replace("api.", "share."), "/", "share"]] as const
+  ) {
+    const response = await request.get(host + page)
+    expect(response.status()).toBe(200)
+    expect(response.headers()["content-security-policy"]).toContain("frame-ancestors 'none'")
+    expect(response.headers()["x-request-id"]).toBeUndefined()
+    const manifest = await request.get(host + "/assets/" + id + ".webmanifest")
+    expect(manifest.headers()["content-type"]).toContain("application/manifest+json")
+    expect((await manifest.json()).start_url).toBe(page)
+  }
   expect((await request.get(origins.alpha + "/api/example")).status()).toBe(404)
   expect((await request.get(origins.alpha + "/assets/absent.js")).status()).toBe(404)
 })

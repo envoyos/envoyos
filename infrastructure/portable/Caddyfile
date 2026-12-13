@@ -8,7 +8,7 @@ http://mcp.{$DOMAIN}:8080 {
 	reverse_proxy /mcp server:8080
 }
 
-http://api.{$DOMAIN}:8080, http://share.{$DOMAIN}:8080 {
+http://api.{$DOMAIN}:8080 {
 	@buffered {
 		not path /*/live /tide/events /tide/ask/run
 	}
@@ -19,7 +19,19 @@ http://api.{$DOMAIN}:8080, http://share.{$DOMAIN}:8080 {
 (site) {
 	root * /srv/{args[0]}
 	header X-Content-Type-Options nosniff
-	handle /assets/* {
+	handle /public/branding/* {
+		reverse_proxy server:8080
+	}
+	@manifest path /assets/app.webmanifest /assets/auth.webmanifest /assets/share.webmanifest
+	handle @manifest {
+		header Content-Type application/manifest+json
+		header Cache-Control "no-cache"
+		file_server {
+			root /tmp/{args[0]}
+		}
+	}
+	@assets path /assets/*
+	handle @assets {
 		header Cache-Control "public, max-age=31536000, immutable"
 		file_server
 	}
@@ -31,11 +43,15 @@ http://api.{$DOMAIN}:8080, http://share.{$DOMAIN}:8080 {
 	handle @navigation {
 		header Cache-Control "no-cache"
 		rewrite * /index.html
-		file_server
+		file_server {
+			root /tmp/{args[0]}
+		}
 	}
 	handle /index.html {
 		header Cache-Control "no-cache"
-		file_server
+		file_server {
+			root /tmp/{args[0]}
+		}
 	}
 	handle {
 		file_server
@@ -43,7 +59,17 @@ http://api.{$DOMAIN}:8080, http://share.{$DOMAIN}:8080 {
 }
 
 http://{$DOMAIN}:8080 {
-	@account path /auth /auth/* /identity/* /public/owner.png /public/owner.json
+	@signin path /auth /auth/ /auth.html
+	handle @signin {
+		header Cache-Control "no-store"
+		header Referrer-Policy no-referrer
+		header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self'; manifest-src 'self'; media-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+		rewrite * /auth.html
+		file_server {
+			root /tmp/sites/home
+		}
+	}
+	@account path /auth/authorize /identity/* /public/owner.png /public/owner.json
 	handle @account {
 		reverse_proxy server:8080
 	}
@@ -60,4 +86,14 @@ http://console.{$DOMAIN}:8080 {
 
 http://:8080 {
 	respond 404
+}
+
+http://share.{$DOMAIN}:8080 {
+	@services path /identity/* /login /callback /storage/* /search
+	handle @services {
+		reverse_proxy server:8080
+	}
+	header Referrer-Policy no-referrer
+	header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self' {$SHARE_STORAGE_ORIGIN}; manifest-src 'self'; media-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+	import site sites/share
 }

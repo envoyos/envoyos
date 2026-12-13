@@ -188,3 +188,17 @@ export const pendingBatch = Effect.gen(function*() {
  * @since 0.0.1
  */
 export const syncExternal = () => deliver(true)
+
+/** @internal */
+export const externalStatus = Effect.gen(function*() {
+  const backend = yield* settings
+  const db = yield* Database
+  const [{ total }] = yield* db.select({ total: sql<number>`count(*)::int` }).from(documents).where(
+    backend ? sql`${documents.deliveredTo} is distinct from ${digest([backend.url])}` : eq(documents.deleted, false)
+  )
+  if (!backend) return total + " indexed documents"
+  const { meili, url, execute } = backend
+  const response = yield* execute(HttpClientRequest.get(url + (meili ? "/stats" : "")))
+  yield* response.text
+  return total + " changes pending"
+})

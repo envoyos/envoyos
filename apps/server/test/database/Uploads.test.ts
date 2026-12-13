@@ -20,6 +20,7 @@ import { createHash, randomUUID } from "node:crypto"
 import sharp from "sharp"
 
 import { applicationStorage, prepareUpload } from "../../src/modules/processing/Uploads.ts"
+import { infrastructure } from "../../src/modules/workspace/Infrastructure.ts"
 import { providers } from "../../src/modules/workspace/Providers.ts"
 import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { providerContract } from "../fixtures/Provider.ts"
@@ -42,6 +43,29 @@ const send = Effect.fnUntraced(function*(url: string, bytes: Uint8Array) {
 }, Effect.provide(NodeHttpClient.layerNodeHttp))
 
 layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
+  it.effect("reports storage reachability and missing provider options without disclosing configuration", () =>
+    Effect.gen(function*() {
+      const { runtime, connection } = yield* Postgres
+      const marker = randomUUID()
+      const rows = yield* infrastructure.pipe(
+        Effect.provide([
+          runtime,
+          NodeServices.layer,
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({
+              ...connection,
+              ENVOYOS_EMAIL_PROVIDER: "postmark",
+              ENVOYOS_EMAIL_FROM: marker,
+              ENVOYOS_SMS_PROVIDER: marker
+            })
+          )
+        ])
+      )
+      assert.strictEqual(rows.find((row) => row.name === "Object storage")?.status, "Connected")
+      assert.strictEqual(rows.find((row) => row.name === "Email")?.detail, "Missing POSTMARK_TOKEN")
+      assert.strictEqual(rows.find((row) => row.name === "SMS")?.status, "Invalid")
+      assert.notInclude(JSON.stringify(rows), marker)
+    }))
   it.effect("binds every storage capability to a method, key and length", () => providerContract)
 
   it.effect("requires clean uploads and publishes protected derivatives exactly once within quota", () =>

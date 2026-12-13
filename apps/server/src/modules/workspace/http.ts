@@ -19,6 +19,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { context, cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
+import { infrastructure } from "./Infrastructure.ts"
 import { currentGrant, providers } from "./Providers.ts"
 import { publicFiles } from "./PublicFiles.ts"
 import { changeCapability, changeQuota, changeSchedule, QuotaConflict, workloads } from "./Workloads.ts"
@@ -150,6 +151,7 @@ export const operations = (apps: ReadonlyArray<string>) => {
     HttpApi.make("envoyos").add(maintenance),
     "workspaceMaintenance",
     (h) => h.handleAll({
+      infrastructure: () => owner(infrastructure),
       workloads: () => session(apps, "system", workloads).pipe(Effect.catch(failure)),
       capability: ({ payload }) =>
         session(apps, "system", (call) => changeCapability(call, payload)).pipe(Effect.catch(failure)),

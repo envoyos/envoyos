@@ -9,6 +9,10 @@ import { Effect } from "effect"
 
 import type { Projection } from "../../../atoms/context.ts"
 
+const infrastructure = EnvoyosApiClient.query("workspaceMaintenance", "infrastructure", {
+  reactivityKeys: queryKeys.platform.list
+})
+
 const notificationsChannelsAtom = EnvoyosApiClient.query("notifications", "channels", {
   reactivityKeys: queryKeys.notifications.list
 })
@@ -24,6 +28,7 @@ const notificationsPreferencesAtom = EnvoyosApiClient.query("notifications", "pr
  * @since 0.0.1
  */
 export const settingsQueries = {
+  "services": (_view, get) => get.result(infrastructure),
   "notifications": (_view, get) => get.result(notificationsChannelsAtom),
   "settings": Effect.fnUntraced(function*(_view, get) {
     return (yield* get.result(notificationsPreferencesAtom)).map((item) => ({

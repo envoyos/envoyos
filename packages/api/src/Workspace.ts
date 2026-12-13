@@ -113,6 +113,12 @@ const model = Schema.Literals(["fixture-v1", "fixture-v2"])
  * @since 0.0.1
  */
 export const maintenance = HttpApiGroup.make("workspaceMaintenance").add(
+  HttpApiEndpoint.get("infrastructure", "/system/infrastructure/providers", {
+    error,
+    success: Schema.Array(
+      Schema.Struct({ name: Schema.String, provider: Schema.String, status: Schema.String, detail: Schema.String })
+    )
+  }),
   HttpApiEndpoint.get("workloads", "/system/workloads", {
     error,
     success: Schema.Array(Schema.Struct({

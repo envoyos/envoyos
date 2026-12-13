@@ -16,3 +16,5 @@ Set these variables on the server. Dev and Dokploy inherit the names in [provide
 External search copies document titles and bodies to the configured service. Use a dedicated private index. Make scope filterable. Typesense needs string fields scope, title, body, record and digest plus an int64 revision. The scheduler publishes up to 50 pending changes every two seconds and retries failed batches. Give Meilisearch credentials task read access. Run the operator's `search sync` to replay all records after recreating the destination. PostgreSQL and live permissions still validate results.
 
 See [processing](processing.md), [monitoring](operations/monitoring.md), [storage](storage.md) and [recovery](operations/recovery.md).
+
+Console → Settings → Infrastructure shows the active API configuration. Connected means a read check succeeded. Configured checks required variables without sending mail, SMS or files. Recovery credentials stay on the backup jobs.

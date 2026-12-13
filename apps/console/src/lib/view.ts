@@ -32,6 +32,7 @@ export const collectionOnly = new Set<Page>([
   "credentials",
   "notifications",
   "settings",
+  "services",
   "providers",
   "ai-access",
   "models",

@@ -46,6 +46,7 @@ import { Route as AppProvidersRouteImport } from "./routes/_app/providers"
 import { Route as AppQueuesRouteImport } from "./routes/_app/queues"
 import { Route as AppSchedulesRouteImport } from "./routes/_app/schedules"
 import { Route as AppSearchRouteImport } from "./routes/_app/search"
+import { Route as AppServicesRouteImport } from "./routes/_app/services"
 import { Route as AppSessionsRouteImport } from "./routes/_app/sessions"
 import { Route as AppSettingsRouteImport } from "./routes/_app/settings"
 import { Route as AppSharesRouteImport } from "./routes/_app/shares"
@@ -256,6 +257,11 @@ const AppSearchRoute = AppSearchRouteImport.update({
   path: "/search",
   getParentRoute: () => AppRoute,
 } as any)
+const AppServicesRoute = AppServicesRouteImport.update({
+  id: "/services",
+  path: "/services",
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSessionsRoute = AppSessionsRouteImport.update({
   id: "/sessions",
   path: "/sessions",
@@ -420,6 +426,7 @@ export interface FileRoutesByFullPath {
   "/queues": typeof AppQueuesRoute
   "/schedules": typeof AppSchedulesRouteWithChildren
   "/search": typeof AppSearchRoute
+  "/services": typeof AppServicesRoute
   "/sessions": typeof AppSessionsRoute
   "/settings": typeof AppSettingsRoute
   "/shares": typeof AppSharesRoute
@@ -482,6 +489,7 @@ export interface FileRoutesByTo {
   "/queues": typeof AppQueuesRoute
   "/schedules": typeof AppSchedulesRouteWithChildren
   "/search": typeof AppSearchRoute
+  "/services": typeof AppServicesRoute
   "/sessions": typeof AppSessionsRoute
   "/settings": typeof AppSettingsRoute
   "/shares": typeof AppSharesRoute
@@ -547,6 +555,7 @@ export interface FileRoutesById {
   "/_app/queues": typeof AppQueuesRoute
   "/_app/schedules": typeof AppSchedulesRouteWithChildren
   "/_app/search": typeof AppSearchRoute
+  "/_app/services": typeof AppServicesRoute
   "/_app/sessions": typeof AppSessionsRoute
   "/_app/settings": typeof AppSettingsRoute
   "/_app/shares": typeof AppSharesRoute
@@ -613,6 +622,7 @@ export interface FileRouteTypes {
     | "/queues"
     | "/schedules"
     | "/search"
+    | "/services"
     | "/sessions"
     | "/settings"
     | "/shares"
@@ -675,6 +685,7 @@ export interface FileRouteTypes {
     | "/queues"
     | "/schedules"
     | "/search"
+    | "/services"
     | "/sessions"
     | "/settings"
     | "/shares"
@@ -739,6 +750,7 @@ export interface FileRouteTypes {
     | "/_app/queues"
     | "/_app/schedules"
     | "/_app/search"
+    | "/_app/services"
     | "/_app/sessions"
     | "/_app/settings"
     | "/_app/shares"
@@ -1030,6 +1042,13 @@ declare module "@tanstack/react-router" {
       path: "/search"
       fullPath: "/search"
       preLoaderRoute: typeof AppSearchRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/services": {
+      id: "/_app/services"
+      path: "/services"
+      fullPath: "/services"
+      preLoaderRoute: typeof AppServicesRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/sessions": {
@@ -1378,6 +1397,7 @@ interface AppRouteChildren {
   AppQueuesRoute: typeof AppQueuesRoute
   AppSchedulesRoute: typeof AppSchedulesRouteWithChildren
   AppSearchRoute: typeof AppSearchRoute
+  AppServicesRoute: typeof AppServicesRoute
   AppSessionsRoute: typeof AppSessionsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppSharesRoute: typeof AppSharesRoute
@@ -1431,6 +1451,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppQueuesRoute: AppQueuesRoute,
   AppSchedulesRoute: AppSchedulesRouteWithChildren,
   AppSearchRoute: AppSearchRoute,
+  AppServicesRoute: AppServicesRoute,
   AppSessionsRoute: AppSessionsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppSharesRoute: AppSharesRoute,

@@ -359,6 +359,26 @@ export function createWorld(scenario: string) {
     ],
     credentials: [{ service: "Google", purpose: "OAuth", version: "2" }],
     audit: [{ action: "device.approve", decision: "Allowed", at: now - 33 * minute, trace }],
+    services: [
+      ["Observability", "axiom", "Connected", "Logs and traces readable"],
+      ["Object storage", "r2", "Connected", "Bucket reachable"],
+      ["Email", "resend", "Configured", "Configuration only"],
+      ["Cache", "valkey", "Connected", "Broker reachable"],
+      ["Backups", "isolated", "Reported", "3h since last backup"],
+      ["Embeddings", "gateway", "Configured", "Configuration only"],
+      ["Search", "postgres", "Connected", "8,429 indexed documents"],
+      ["Realtime", "valkey", "Connected", "Broker reachable"],
+      ["Credentials", "database", "Configured", "Configuration only"],
+      ["Rate limits", "postgres", "Configured", "Configuration only"],
+      ["Media", "sharp", "Configured", "Configuration only"],
+      ["Error reports", "sentry", "Incomplete", "Missing ERROR_DSN"],
+      ["PDF", "local", "Configured", "Configuration only"],
+      ["OCR", "tesseract", "Configured", "Configuration only"],
+      ["Geocoding", "off", "Off", "Not enabled"],
+      ["SMS", "off", "Off", "Not enabled"],
+      ["Upload scanning", "clamav", "Configured", "Configuration only"],
+      ["Public assets", "direct", "Configured", "Configuration only"]
+    ].map(([name, provider, status, detail]) => ({ name, provider, status, detail })),
     settings: [{ name: "Default delivery", preference: "Immediate" }]
   }
 

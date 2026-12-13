@@ -123,7 +123,7 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
             {initial ? "Edit budget" : "New budget"}
           </DialogTitle>
           <DialogDescription>
-            All matching budgets apply. Periods begin at midnight UTC. Weeks start on Monday.
+            All matching limits apply. Periods reset at midnight UTC. Weeks start on Monday.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -133,7 +133,7 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
             void form.handleSubmit()
           }}
         >
-          <DialogBody className="grid gap-4 text-[13px]">
+          <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
             {[apps, agents, models].some((result) => result._tag === "Failure") && (
               <p role="alert" className="text-xs text-danger">
                 Some scope options could not be loaded. Check the scope before saving.
@@ -159,7 +159,7 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                           if (v !== null) field.handleChange(v)
                         }}
                       >
-                        <SelectTrigger className="w-full" aria-label={label}>
+                        <SelectTrigger className="h-8 w-full data-disabled:opacity-75" aria-label={label}>
                           {scopeValue(name, field.state.value)}
                         </SelectTrigger>
                         <SelectContent>
@@ -174,7 +174,7 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                 </form.Field>
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-3 rounded-lg bg-field/50 p-3">
+            <div className="grid grid-cols-2 gap-3">
               <form.Field name="limit" validators={{ onChange: Schema.toStandardSchemaV1(money) }}>
                 {(field) => (
                   <label className="grid gap-1.5">
@@ -218,12 +218,12 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
               <summary className="flex cursor-pointer list-none items-center gap-1.5 text-fg-muted hover:text-fg">
                 <ChevronRightIcon size={14} className="group-open:rotate-90" />Advanced limits
               </summary>
-              <div className="mt-3 grid grid-cols-2 gap-3">
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {(["requests", "tokens"] as const).map((name) => (
                   <form.Field key={name} name={name}>
                     {(field) => (
-                      <label className="grid gap-1.5">
-                        {name === "requests" ? "Requests" : "Tokens"} per period
+                      <label className="grid min-w-0 gap-1.5">
+                        <span className="text-xs">{name === "requests" ? "Requests" : "Tokens"} per period</span>
                         <Input
                           type="number"
                           min="0"
@@ -238,8 +238,8 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                 ))}
                 <form.Field name="perRequest" validators={{ onChange: Schema.toStandardSchemaV1(optionalMoney) }}>
                   {(field) => (
-                    <label className="grid gap-1.5">
-                      Per request (USD)
+                    <label className="col-span-full grid min-w-0 gap-1.5 sm:col-span-1">
+                      <span className="text-xs">Per request (USD)</span>
                       <Input
                         inputMode="decimal"
                         placeholder="Unlimited"
@@ -263,7 +263,7 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                       checked={field.state.value}
                       onCheckedChange={(checked) => field.handleChange(checked === true)}
                     />
-                    {name === "paused" ? "Pause all matching requests" : "Allow requests over the limit and notify me"}
+                    {name === "paused" ? "Pause all matching requests" : "Notify me instead of blocking overages"}
                   </label>
                 )}
               </form.Field>
@@ -273,8 +273,8 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
               <p role="alert" className="text-danger">Couldn’t save the budget. Check your access and try again.</p>
             )}
           </DialogBody>
-          <DialogFooter>
-            <DialogClose disabled={result.waiting}>Cancel</DialogClose>
+          <DialogFooter className="flex-row justify-end border-t border-hairline pt-3 pb-4 max-sm:[&_button]:h-9">
+            <DialogClose size="md" disabled={result.waiting}>Cancel</DialogClose>
             <Button type="submit" disabled={result.waiting}>Save budget</Button>
           </DialogFooter>
         </form>

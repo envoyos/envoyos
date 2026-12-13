@@ -73,11 +73,13 @@ export function Inspector(
       </header>
       {typeof row.provider === "string" && <ProviderMark provider={row.provider} />}
       <div className="flex flex-wrap items-center justify-between gap-3 mt-3 mb-4">
-        <h2 className="flex items-center gap-2 min-w-0 text-lg font-[550] tracking-tight">
-          {view.page === "machines" && <MachineIcon row={row} size={20} />}
-          {title(row) === row.app ? <AppLabel app={title(row)} /> : title(row)}
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="flex items-center gap-2 min-w-0 text-lg font-[550] tracking-tight wrap-anywhere">
+            {view.page === "machines" && <MachineIcon row={row} size={20} />}
+            {title(row) === row.app ? <AppLabel app={title(row)} /> : title(row)}
+          </h2>
           {view.page === "machines" && <MachineIdentity row={row} preview={operator.preview} />}
-        </h2>
+        </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
           {buttons.map((action) => (
             <Button

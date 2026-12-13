@@ -48,7 +48,7 @@ export function ProviderPicker(
           if (id) change(id)
         }}
       >
-        <SelectTrigger className="w-full" aria-label={label}>
+        <SelectTrigger className="h-8 w-full" aria-label={label}>
           {selected ? identity(selected) : <span className="text-fg-subtle">Select a connection</span>}
         </SelectTrigger>
         <SelectContent>
@@ -85,7 +85,7 @@ export function ModelPicker(
           if (id) change(id)
         }}
       >
-        <SelectTrigger className="w-full" aria-label="Model ID">
+        <SelectTrigger className="h-8 w-full" aria-label="Model ID">
           <span className="truncate">{value || placeholder}</span>
         </SelectTrigger>
         <SelectContent>

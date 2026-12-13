@@ -233,7 +233,7 @@ export function RecordLayouts(
                           </td>
                         ))}
                         {menu && (
-                          <td className="sticky right-0 bg-bg text-right shadow-[-1px_0_var(--color-hairline)]">
+                          <td className="sticky right-0 bg-bg whitespace-normal text-[13px] shadow-[-1px_0_var(--color-hairline)]">
                             <RowActions row={row} />
                           </td>
                         )}
@@ -302,7 +302,7 @@ export function RecordLayouts(
                             <Property key={c.field} column={c} row={row} />
                           ))}
                           {menu && (
-                            <span className="ml-auto">
+                            <span className="ml-auto text-[13px] text-fg">
                               <RowActions row={row} />
                             </span>
                           )}

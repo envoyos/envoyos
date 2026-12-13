@@ -83,6 +83,7 @@ export function MachineIdentity({ row, preview }: { row: Entry; preview: boolean
           <DialogTitle>Edit machine</DialogTitle>
         </DialogHeader>
         <form
+          className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
             if (!name.trim()) return
@@ -120,7 +121,7 @@ export function MachineIdentity({ row, preview }: { row: Entry; preview: boolean
             </fieldset>
           </DialogBody>
           <DialogFooter>
-            <DialogClose variant="ghost">Cancel</DialogClose>
+            <DialogClose size="md" variant="ghost">Cancel</DialogClose>
             <Button type="submit" disabled={!name.trim()}>Save</Button>
           </DialogFooter>
         </form>

@@ -1,5 +1,6 @@
 import { registration } from "@envoyos/protocol/Mcp"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
+import { AppLabel } from "@envoyos/ui/app-label"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import {
@@ -112,7 +113,7 @@ export function McpClientDialog() {
       }}
     >
       <DialogTrigger size="sm">New MCP client</DialogTrigger>
-      <DialogContent showClose={!result.waiting}>
+      <DialogContent className="sm:w-[460px]" showClose={!result.waiting}>
         <DialogHeader>
           <DialogTitle>{issued ? "Connect your client" : "New MCP client"}</DialogTitle>
           <DialogDescription>
@@ -124,7 +125,7 @@ export function McpClientDialog() {
         {issued ?
           (
             <>
-              <DialogBody className="grid gap-3 text-sm">
+              <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
                 <label className="grid gap-1.5">
                   Endpoint
                   <Input
@@ -138,7 +139,7 @@ export function McpClientDialog() {
                   <Input readOnly value={issued.token} onFocus={(event) => event.currentTarget.select()} />
                 </label>
               </DialogBody>
-              <DialogFooter>
+              <DialogFooter className="flex-row justify-end border-t border-hairline pt-3 pb-4 max-sm:[&_button]:h-9">
                 <DialogClose>Done</DialogClose>
               </DialogFooter>
             </>
@@ -150,7 +151,7 @@ export function McpClientDialog() {
                 void form.handleSubmit()
               }}
             >
-              <DialogBody className="grid gap-3 text-sm">
+              <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
                 <form.Field name="name" validators={{ onChange: Schema.toStandardSchemaV1(registration.fields.name) }}>
                   {(field) => (
                     <label className="grid gap-1.5">
@@ -173,10 +174,10 @@ export function McpClientDialog() {
                       const names = choices.map((t) => String(t.name))
                       const rest = field.state.value.filter((n) => !names.includes(n))
                       return (
-                        <div className="grid gap-2">
-                          <div className="flex items-center justify-between">
-                            <strong>{app}</strong>
-                            <div className="flex gap-2">
+                        <div className="grid gap-2 rounded-lg border border-hairline p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <AppLabel app={app} />
+                            <div className="flex gap-0.5 rounded-md bg-field p-0.5">
                               {["None", "Read only", "All"].map((label) => (
                                 <Button
                                   type="button"
@@ -197,9 +198,9 @@ export function McpClientDialog() {
                             </div>
                           </div>
                           <details>
-                            <summary className="cursor-pointer text-fg-muted">
+                            <summary className="cursor-pointer text-xs text-fg-muted">
                               {names.filter((n) => field.state.value.includes(n)).length} of {names.length}{" "}
-                              tools selected
+                              {names.length === 1 ? "tool" : "tools"} selected
                             </summary>
                             <div className="mt-2 grid max-h-44 gap-2 overflow-auto">
                               {choices.map((t) => {
@@ -215,7 +216,7 @@ export function McpClientDialog() {
                                             : field.state.value.filter((n) => n !== name)
                                         )}
                                     />
-                                    {name}
+                                    <span className="min-w-0 truncate">{name}</span>
                                     <span className="ml-auto text-xs text-fg-muted">{String(t.access)}</span>
                                   </label>
                                 )
@@ -230,7 +231,7 @@ export function McpClientDialog() {
                 {operations.length > 0 && (
                   <form.Field name="selected">
                     {(field) => (
-                      <fieldset className="grid max-h-44 gap-2 overflow-auto">
+                      <fieldset className="grid min-w-0 max-h-44 gap-2 overflow-auto">
                         <legend className="mb-2 font-medium">Connected tools</legend>
                         {operations.map((g) => {
                           const key = g.binding + "/" + g.operation
@@ -302,8 +303,8 @@ export function McpClientDialog() {
                   </p>
                 )}
               </DialogBody>
-              <DialogFooter>
-                <DialogClose type="button" variant="ghost" disabled={result.waiting}>Cancel</DialogClose>
+              <DialogFooter className="flex-row justify-end border-t border-hairline pt-3 pb-4 max-sm:[&_button]:h-9">
+                <DialogClose size="md" type="button" variant="ghost" disabled={result.waiting}>Cancel</DialogClose>
                 <form.Subscribe selector={(state) => state.values}>
                   {(values) => (
                     <Button

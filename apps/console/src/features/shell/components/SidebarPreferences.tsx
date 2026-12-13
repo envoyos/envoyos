@@ -39,7 +39,7 @@ export function SidebarPreferences({ open, setOpen, sidebar }: {
       }}
     >
       <DialogContent showClose={false} morph={false} className="w-[min(480px,calc(100%-2rem))]">
-        <div className="flex flex-col min-h-0 h-[min(680px,85dvh)]">
+        <div className="flex flex-col min-h-0 h-[min(560px,85dvh)]">
           <header className="flex items-center justify-between px-5 pt-4 pb-2">
             <DialogTitle className="text-[15px] font-semibold">Customize sidebar</DialogTitle>
             <IconButton

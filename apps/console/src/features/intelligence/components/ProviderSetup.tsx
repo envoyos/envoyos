@@ -100,7 +100,7 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
         if (!next && !result.waiting) dismiss()
       }}
     >
-      <DialogContent showClose={!result.waiting}>
+      <DialogContent showClose={!result.waiting} className="sm:w-[440px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound size={16} className="text-icon" />
@@ -152,7 +152,7 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
                 submit({ key: crypto.randomUUID(), value: "", row: payload })
               }}
             >
-              <DialogBody className="grid gap-4">
+              <DialogBody className="grid grid-cols-1 gap-4">
                 {action === "add" && (
                   <>
                     <ProviderPicker
@@ -187,12 +187,11 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
                   </label>
                 )}
                 {needsKey && (
-                  <div className="flex items-center gap-2 rounded-md bg-field px-3 py-2.5 text-xs text-fg-muted">
-                    <ShieldCheck size={16} className="shrink-0" />Keys stay encrypted in the vault. Apps only receive
-                    model access.
+                  <div className="flex items-start gap-2 rounded-md bg-field px-3 py-2.5 text-xs text-fg-muted">
+                    <ShieldCheck size={16} className="shrink-0" />Keys are encrypted. Apps only receive model access.
                   </div>
                 )}
-                {action === "rotate" && <p>All linked profiles will use this key for future requests.</p>}
+                {action === "rotate" && <p>Linked profiles will use the new key on their next request.</p>}
                 {action === "test" && <p>Request the model inventory without sending a prompt.</p>}
                 {action === "disable" && <p>Linked profiles will stop accepting new requests.</p>}
                 {action === "enable" && <p>Linked profiles will be able to use this connection again.</p>}
@@ -206,7 +205,7 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
                 )}
               </DialogBody>
               <DialogFooter>
-                <DialogClose>Cancel</DialogClose>
+                <DialogClose size="md">Cancel</DialogClose>
                 <Button type="submit" disabled={result.waiting}>{result.waiting ? "Working…" : actions[action]}</Button>
               </DialogFooter>
             </form>

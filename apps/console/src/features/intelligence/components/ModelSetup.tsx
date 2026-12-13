@@ -122,7 +122,7 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
           <DialogDescription>
             {current
               ? "Changes apply to all applications using this profile."
-              : "Choose a connection and model, then grant access to applications separately."}
+              : "Choose a model. Assign it to apps in Model access."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -166,13 +166,15 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
             submit({ key: crypto.randomUUID(), value: "", row: payload })
           }}
         >
-          <DialogBody className="grid gap-4 text-[13px]">
+          <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
             <div className="grid gap-3 sm:grid-cols-[2fr_3fr]">
               <label className="grid min-w-0 gap-1.5">
                 Profile name<Input
                   name="name"
                   required
                   readOnly={!!current}
+                  tabIndex={current ? -1 : 0}
+                  className="read-only:text-fg-muted"
                   defaultValue={current?.name ?? ""}
                   placeholder="quick-replies"
                   maxLength={128}
@@ -256,7 +258,7 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
             </div>
             <fieldset
               key={"modes:" + (custom ? selected : selected + model)}
-              className="grid min-w-0 grid-cols-2 gap-1.5 sm:grid-cols-3"
+              className="flex min-w-0 flex-wrap gap-1.5 [&>label]:grow [&>label]:basis-[45%] sm:[&>label]:basis-[30%]"
             >
               <legend className="mb-2">Capabilities</legend>
               {mode.literals.filter((item) =>
@@ -303,8 +305,8 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
               </p>
             )}
           </DialogBody>
-          <DialogFooter>
-            <DialogClose>Cancel</DialogClose>
+          <DialogFooter className="flex-row justify-end border-t border-hairline pt-3 pb-4 max-sm:[&_button]:h-9">
+            <DialogClose size="md">Cancel</DialogClose>
             <Button type="submit" disabled={result.waiting || !provider || !model.trim()}>
               {result.waiting ? "Saving…" : "Save profile"}
             </Button>

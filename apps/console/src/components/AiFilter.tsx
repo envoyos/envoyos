@@ -141,7 +141,7 @@ export function AiFilter(
             )}
           </DialogBody>
           <DialogFooter>
-            <DialogClose>Cancel</DialogClose>
+            <DialogClose size="md">Cancel</DialogClose>
             <Button type="submit" disabled={!question.trim() || result.waiting}>
               {result.waiting ? "Generating…" : next ? "Apply filters" : "Generate filters"}
             </Button>

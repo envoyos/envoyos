@@ -294,6 +294,21 @@ test("Console accepts decimal USD budgets and preserves precision", async ({ pag
   await expect(page.getByRole("table")).toContainText("$25.00")
 })
 
+test("Console keeps the key rotation form readable in a narrow provider table", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 })
+  await page.goto(origins.api.replace("api.", "console.") + "/providers?preview=workspace")
+  await page.getByRole("button", { name: "Actions for Production" }).click()
+  await page.getByRole("menuitem", { name: "Rotate key" }).click()
+  const dialog = page.getByRole("dialog")
+  const field = dialog.getByLabel("New API key")
+  await expect(field).toBeVisible()
+  await expect.poll(() => field.evaluate((input) => {
+    const bounds = input.closest("[role=\"dialog\"]")!.getBoundingClientRect()
+    const rect = input.getBoundingClientRect()
+    return rect.left >= bounds.left && rect.right <= bounds.right
+  })).toBe(true)
+})
+
 test("Console selects models from the connection catalog and saves without pricing fields", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/models?preview=workspace")
   await page.getByRole("button", { name: "Add profile" }).click()

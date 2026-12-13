@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogTitle } from "@envoyos/ui/dialog"
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@envoyos/ui/dropdown-menu"
 import { EllipsisIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
@@ -47,9 +47,13 @@ export function RowActions({ row }: { row: Entry }) {
       )}
       {open && agent && (
         <Dialog open onOpenChange={setOpen}>
-          <DialogContent className="grid gap-4 p-5">
-            <DialogTitle>{title(row)}</DialogTitle>
-            <RelatedActivity {...screen} page="agent-runs" match={(run) => run.agent === row.id} />
+          <DialogContent className="sm:w-[480px]">
+            <DialogHeader>
+              <DialogTitle className="wrap-anywhere">{title(row)}</DialogTitle>
+            </DialogHeader>
+            <DialogBody>
+              <RelatedActivity {...screen} page="agent-runs" match={(run) => run.agent === row.id} />
+            </DialogBody>
           </DialogContent>
         </Dialog>
       )}

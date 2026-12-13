@@ -37,7 +37,7 @@ the overlay and stops uploads.
 
 - **Dots** mark posts with an open suggestion or a match. Hover for the account and angle. With Ask enabled,
   press the dot to ask about that post.
-- **Ask** adds a drop at the end of each post’s action bar. It opens a panel beside the timeline.
+- **Ask** adds a drop at the end of each post’s action bar. On a post page, look for **Ask tide** above the action bar or near the bottom of the window. If the extension reloads, save any draft before choosing **Reload X to reconnect tide**.
   If the connection fails, use **Try again**. After reloading the unpacked extension, refresh open X tabs.
   Choose the account, then ask a question. The background attempts
   an upload first. It sends the post ID, account and your question to tide. **Keep** saves an angle on Home.

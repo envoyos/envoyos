@@ -37,6 +37,20 @@ describe("tide in X", () => {
     await vi.waitFor(() => assert.isNotNull(article.querySelector("[role='group'] > span")))
   })
 
+  it("places Ask before a clipped action row on a post and follows replacements", async () => {
+    history.replaceState(null, "", "/sam/status/42")
+    const group = page.querySelector<HTMLElement>("[role=group]")!
+    group.style.overflow = "hidden"
+    stop = mount(DEFAULT_SETTINGS.overlay)
+    assert.equal(group.previousElementSibling?.tagName, "SPAN")
+    const replacement = group.cloneNode(true) as HTMLElement
+    group.replaceWith(replacement)
+    await vi.waitFor(() => {
+      assert.equal(replacement.previousElementSibling?.tagName, "SPAN")
+      assert.lengthOf(page.querySelectorAll("article > span"), 1)
+    })
+  })
+
   it("offers Ask on post detail without a timestamp or action group", () => {
     history.replaceState(null, "", "/sam/status/42")
     page.querySelector("article")!.remove()

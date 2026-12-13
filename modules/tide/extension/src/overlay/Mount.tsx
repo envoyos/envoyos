@@ -93,7 +93,7 @@ export const mount = (settings: OverlaySettings) => {
     const parent = before ? anchor.parentElement : anchor
     if (!parent) return
     let target = hosts.get(anchor)
-    if (target && !target.host.isConnected) {
+    if (target && (!target.host.isConnected || target.host.parentElement !== parent)) {
       target.remove()
       target = undefined
     }
@@ -111,10 +111,16 @@ export const mount = (settings: OverlaySettings) => {
     const active = new Set<Element>()
     const currentId = location.pathname.match(/^\/(?:\w+|i\/web)\/status\/(\d+)\/?$/)?.[1] as XPostId | undefined
 
+    const primary = document.querySelector(X.primary)
+    const detail = settings.ask && currentId && primary ?
+      [...primary.querySelectorAll(X.post)].find((article) => allowed(article) && postIdOf(article) === currentId) :
+      undefined
+    const group = detail?.querySelector(X.actions)
     if (settings.ask && currentId) {
-      active.add(document.body)
+      const anchor = group ?? detail ?? document.body
+      active.add(anchor)
       render(
-        document.body,
+        anchor,
         (
           <button
             type="button"
@@ -123,14 +129,25 @@ export const mount = (settings: OverlaySettings) => {
           >
             <DropMark size={18} /> Ask tide
           </button>
-        )
+        ),
+        !!group
       )
-      Object.assign(hosts.get(document.body)?.host.style ?? {}, {
-        position: "fixed",
-        right: "16px",
-        bottom: "80px",
-        zIndex: "2147483645"
-      })
+      const style = hosts.get(anchor)?.host.style
+      if (style) {
+        if (detail) {
+          style.alignSelf = "flex-start"
+          style.marginBlock = "8px"
+        } else {
+          const center = primary?.getBoundingClientRect()
+          Object.assign(style, {
+            position: "fixed",
+            left: center && center.width ? (center.left + center.width / 2) + "px" : "50%",
+            transform: "translateX(-50%)",
+            bottom: "80px",
+            zIndex: "2147483645"
+          })
+        }
+      }
     }
 
     const postIds = new Set<XPostId>()
@@ -160,7 +177,7 @@ export const mount = (settings: OverlaySettings) => {
         if (settings.dots) postIds.add(postId)
         const author = authorOf(element)
         if (settings.badges && author && /^[a-zA-Z0-9_]{1,15}$/.test(author)) handles.add(author.toLowerCase())
-        if (settings.ask || view) {
+        if (element !== detail && (settings.ask || view)) {
           active.add(actions)
           render(actions, createElement(Actions, { postId, view, settings, onOpen: open }))
         }

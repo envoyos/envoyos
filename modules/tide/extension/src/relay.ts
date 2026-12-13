@@ -13,17 +13,19 @@ const lifetime = new AbortController()
 
 const pending: Array<PageRecord> = []
 
+const stop = () => {
+  lifetime.abort()
+  channel.port1.close()
+  pending.length = 0
+}
+
 const send = (records: ReadonlyArray<PageRecord>) => {
-  if (records.length === 0) return
+  if (records.length === 0 || lifetime.signal.aborted) return
+  if (!chrome.runtime?.id) return stop()
   const message: Captured = { type: "captured", records, viewerHandle: viewerHandleOf(document) }
   // A background restarting (an update, a reload) can drop a message: capturing never interrupts X for it.
   void ask(message).catch(() => {
-    if (!chrome.runtime?.id) {
-      lifetime.abort()
-      channel.port1.close()
-      pending.length = 0
-      return
-    }
+    if (!chrome.runtime?.id) return stop()
 
     window.console.warn("tide could not deliver a capture to the extension")
   })
@@ -42,6 +44,7 @@ const start = () => {
   watchInterface(document, (record) => pending.push(record), signal)
 
   const flush = () => {
+    if (!chrome.runtime?.id) return stop()
     const posts = seen.take()
     if (posts.length > 0) pending.push({ kind: "seen", posts })
     send(pending.splice(0))

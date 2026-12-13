@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useQuery } from "@envoyos/react/Requests"
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { ProviderSetup } from "../components/ProviderSetup.tsx"
@@ -15,6 +16,13 @@ import { ProviderSetup } from "../components/ProviderSetup.tsx"
  */
 export function ProvidersScreen() {
   const screen = useScreen()
+  const { result } = useQuery(screen.operator.list({ ...screen.view, page: "models", before: "", id: "" }))
+  const rows = screen.rows.map((row) => {
+    const profiles = result._tag === "Success"
+      ? result.value.filter((profile) => profile.connection === row.id).map((profile) => String(profile.name))
+      : undefined
+    return { ...row, linkedProfiles: profiles?.join(", ") || (profiles ? "No profiles" : "—") }
+  })
 
   return (
     <>
@@ -22,7 +30,7 @@ export function ProvidersScreen() {
         <h2 className="font-semibold">Provider connections</h2>
         <ProviderSetup />
       </div>
-      <Collection {...screen} />
+      <Collection {...screen} rows={rows} />
     </>
   )
 }

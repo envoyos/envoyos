@@ -121,7 +121,9 @@ export function Collection(
   )
   const available = filters.filter((column) => column.field !== "text")
   const dates = new Set(available.filter((c) => c.date).map((c) => c.field))
-  const extraHidden = page === "activity" ?
+  const extraHidden = page === "models" ?
+    ["revision", ...(matches.some((row) => Array.isArray(row.apps) && row.apps.length) ? [] : ["apps"])] :
+    page === "activity" ?
     ["revision", ...activityFields.map(([field]) => field)] :
     page === "events"
     ? ["causation", "correlation"]

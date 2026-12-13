@@ -9,7 +9,7 @@ export function Notification({ item }: { item: Entry }) {
   const [open, setOpen] = useState(false)
   const unread = state(item).toLowerCase() === "unread"
   return (
-    <div className="min-w-0 whitespace-normal">
+    <div className="min-w-40 whitespace-normal">
       <button
         type="button"
         data-record=""

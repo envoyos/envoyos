@@ -4,8 +4,8 @@ The gateway sends requests only through profiles approved for the calling app an
 
 ## Give an application model access
 
-1. Open **Intelligence → Providers**. Add a named connection and enter its API key. **Test connection** requests the provider’s model inventory without sending a prompt. You can also enter a model ID manually.
-2. In **Models**, choose the connection, model ID, capabilities, context size and rates in USD per million tokens. Verify suggested prices against your contract. Prices stay fixed until you save a new revision.
+1. Open **Intelligence → Providers**. Add a named connection and enter its API key. **Test connection** requests the provider’s model inventory without sending a prompt.
+2. In **Models**, choose a connection and search its model list. Review the suggested capabilities and token limits. Saving the profile records the current catalog rates.
 3. In **Budgets**, choose an application and enter the limit in dollars. For example, give Tide $10 per month. Add a separate $1 daily limit or a $3 monthly limit on classification. All three limits apply to classification. Both roles share the $10 monthly allowance.
 4. In **Model access**, select the app and assign a profile to each role. Several roles or applications can use one profile. Select **Unassigned** and **Revoke** to withdraw a grant. Check usage and assignments in the application's **Intelligence** tab.
 
@@ -15,14 +15,25 @@ Other apps can use any agreed role name. The gateway derives the app from its au
 
 ```ts
 import { applicationModels } from "@envoyos/client/Client"
+import { Effect } from "effect"
 
-const models = yield * applicationModels(baseUrl, csrf)
-const answer = yield * models.generate({ role: "summarize", input: documentText })
+const summarize = Effect.gen(function*() {
+  const models = yield* applicationModels(baseUrl, csrf)
+  return yield* models.generate({ role: "summarize", input: documentText })
+})
 ```
 
 The SDK sends the role in the existing `profile` field and generates a request key unless you supply one. Use `models.stream` for streaming. Agent policies use the same field. Each agent turn checks the grant and keeps the selected revision pinned. External MCP clients pay for their own inference. Only calls through this gateway count against its budgets.
 
 To assign via the owner API, post `{"app":"alpha","role":"summarize","previous":null,"profile":"desktop"}` to `/system/ai/roles`. Supply the current profile as `previous` to change it, and set `profile` to null to revoke. A stale assignment fails with a conflict.
+
+## Model selection and pricing
+
+The server reads the public models.dev catalog for Anthropic, OpenAI, Google Gemini, OpenRouter and Cloudflare Workers AI. It caches successful responses for six hours. The picker lists text models with published rates. Your key may have access to a subset. **Test connection** checks the provider inventory separately.
+
+Ollama lists installed models and uses a zero token charge. Only custom OpenAI-compatible connections accept a typed ID. An exact, unique catalog match supplies the rates. Otherwise save the profile disabled until the owner supplies verified pricing through the profiles API.
+
+The ledger applies published input, output, cache read, cache write, reasoning and context tier rates when available. Actual charges depend on the usage fields the provider returns. Discounts, special cache durations and media surcharges can differ from the published rates. The API still accepts explicit pricing for negotiated contracts.
 
 ## Connect a provider
 

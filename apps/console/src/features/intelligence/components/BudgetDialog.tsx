@@ -1,7 +1,7 @@
 import { budget, providers, workloads } from "@envoyos/protocol/AI"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
+import { AppMark } from "@envoyos/ui/app-label"
 import { Button } from "@envoyos/ui/button"
-import { Checkbox } from "@envoyos/ui/checkbox"
 import {
   Dialog,
   DialogBody,
@@ -12,15 +12,35 @@ import {
   DialogHeader,
   DialogTitle
 } from "@envoyos/ui/dialog"
+import { ChevronRightIcon, WalletIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
+import { Switch } from "@envoyos/ui/switch"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { useEffect, useState } from "react"
+import { providerName } from "../model/providerName.ts"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, keyOf } from "../../../lib/records.ts"
 import { dimensions, microdollars, money, samePolicy } from "../model/spend.ts"
+
+function scopeValue(name: string, value: string) {
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
+      {value && name === "app" && <AppMark app={value} />}
+      {value && name === "provider" && (
+        <span className="[&>*]:size-3.5">
+          <ProviderMark provider={value} />
+        </span>
+      )}
+      <span className={["provider", "app", "period"].includes(name) ? "truncate capitalize" : "truncate"}>
+        {name === "provider" && value ? providerName(value) : value || "All"}
+      </span>
+    </span>
+  )
+}
 
 function amount(value: unknown) {
   return typeof value === "number" ? String(value / 1_000_000) : ""
@@ -99,9 +119,12 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
         if (!open && !result.waiting) close()
       }}
     >
-      <DialogContent showClose={!result.waiting}>
+      <DialogContent className="sm:w-[480px]" showClose={!result.waiting}>
         <DialogHeader>
-          <DialogTitle>{initial ? "Edit budget" : "New budget"}</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <WalletIcon size={16} className="text-icon" />
+            {initial ? "Edit budget" : "New budget"}
+          </DialogTitle>
           <DialogDescription>
             All matching budgets apply. Periods begin at midnight UTC. Weeks start on Monday.
           </DialogDescription>
@@ -113,7 +136,7 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
             void form.handleSubmit()
           }}
         >
-          <DialogBody className="grid gap-4 text-sm">
+          <DialogBody className="grid gap-4 text-[13px]">
             {[apps, agents, models].some((result) => result._tag === "Failure") && (
               <p role="alert" className="text-xs text-danger">
                 Some scope options could not be loaded. Check the scope before saving.
@@ -140,12 +163,12 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                         }}
                       >
                         <SelectTrigger className="w-full" aria-label={label}>
-                          <span className="flex-1 truncate text-left">{field.state.value || "All"}</span>
+                          {scopeValue(name, field.state.value)}
                         </SelectTrigger>
                         <SelectContent>
                           {name !== "period" && <SelectItem value="">All</SelectItem>}
                           {[...new Set(options)].map((option) => (
-                            <SelectItem key={option} value={option}>{option}</SelectItem>
+                            <SelectItem key={option} value={option}>{scopeValue(name, option)}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -154,7 +177,7 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                 </form.Field>
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 rounded-lg bg-field/50 p-3">
               <form.Field name="limit" validators={{ onChange: Schema.toStandardSchemaV1(money) }}>
                 {(field) => (
                   <label className="grid gap-1.5">
@@ -191,10 +214,13 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
               </form.Field>
             </div>
             <details
+              className="group border-y border-hairline py-3"
               open={initial?.requests !== undefined || initial?.tokens !== undefined ||
                 initial?.perRequest !== undefined}
             >
-              <summary className="cursor-pointer text-fg-muted">Advanced limits</summary>
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-fg-muted hover:text-fg">
+                <ChevronRightIcon size={14} className="group-open:rotate-90" />Advanced limits
+              </summary>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 {(["requests", "tokens"] as const).map((name) => (
                   <form.Field key={name} name={name}>
@@ -235,8 +261,8 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
             {(["notifyOnly", "paused"] as const).map((name) => (
               <form.Field key={name} name={name}>
                 {(field) => (
-                  <label className="flex items-center gap-2">
-                    <Checkbox
+                  <label className="flex cursor-pointer flex-row-reverse items-center justify-between gap-2">
+                    <Switch
                       checked={field.state.value}
                       onCheckedChange={(checked) => field.handleChange(checked === true)}
                     />

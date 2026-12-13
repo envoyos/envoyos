@@ -16,6 +16,7 @@ const fields = [
   ["status", "Status"],
   ["app", "Application"],
   ["provider", "Provider"],
+  ["linkedProfiles", "Model profiles"],
   ["urgency", "Priority"],
   ["category", "Category"],
   ["kind", "Kind"],

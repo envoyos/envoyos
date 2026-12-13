@@ -1,5 +1,6 @@
 import { useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
+import { PlusIcon } from "@envoyos/ui/icons"
 import { useState } from "react"
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
@@ -26,6 +27,7 @@ export function BudgetsScreen() {
       period: row.period,
       limit: row.limit,
       status: row.paused ? "Paused" : row.notifyOnly ? "Notify only" : "Enforced",
+      utilization: usage && Number(row.limit) > 0 ? Math.min(100, usage.used / Number(row.limit) * 100) : undefined,
       used: usage ? usd(usage.used) : "—",
       remaining: usage ? usd(usage.remaining) : "—",
       alert: row.notifyAt ? String(row.notifyAt) + "%" : "Off",
@@ -48,7 +50,9 @@ export function BudgetsScreen() {
             ? "Usage unavailable."
             : "Usage includes reserved funds. All periods reset in UTC."}
         </p>
-        <Button size="sm" onClick={() => setOpen(true)}>New budget</Button>
+        <Button size="sm" onClick={() => setOpen(true)}>
+          <PlusIcon size={14} />New budget
+        </Button>
       </header>
       {open && <BudgetDialog close={() => setOpen(false)} />}
       <Collection {...screen} rows={items} />

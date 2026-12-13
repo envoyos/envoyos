@@ -61,10 +61,10 @@ export function UsageChart(
                 type="button"
                 aria-pressed={metric === key}
                 onClick={() => setMetric(key)}
-                className="focus-ring grid min-w-0 gap-1 rounded-md p-2 text-left hover:bg-hover aria-pressed:bg-selected"
+                className="focus-ring grid min-w-0 gap-1 rounded-md p-2 text-left hover:bg-hover border border-transparent aria-pressed:border-accent-solid/25 aria-pressed:bg-accent-solid/10 aria-pressed:text-accent"
               >
                 <span className="text-xs text-fg-muted">{name}</span>
-                <strong className="truncate text-base font-medium tabular-nums">
+                <strong className="truncate text-lg font-medium tracking-tight tabular-nums">
                   {key === "cost" ? usd(total) : total.toLocaleString()}
                 </strong>
               </button>
@@ -72,7 +72,7 @@ export function UsageChart(
           })}
         </div>
         <Chart
-          type="bar"
+          type={metric === "requests" ? "bar" : "area"}
           label={"Daily " + label}
           height={178}
           labels={values.map((_, i) => date.format(start + i * day))}

@@ -12,23 +12,16 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@envoyos/ui/dropdown-menu"
-import { EllipsisIcon } from "@envoyos/ui/icons"
+import { EllipsisIcon, KeyRound, PlusIcon, ShieldCheck } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { Redacted } from "effect"
 import { Atom } from "effect/reactivity"
 import { type ReactNode, useState } from "react"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, title } from "../../../lib/records.ts"
+import { ProviderPicker } from "./ModelPicker.tsx"
 
-const labels = {
-  anthropic: "Anthropic",
-  google: "Google Gemini",
-  openai: "OpenAI",
-  openrouter: "OpenRouter",
-  cloudflare: "Cloudflare Workers AI",
-  compatible: "OpenAI-compatible",
-  ollama: "Ollama"
-} satisfies Record<typeof providers.Type, string>
+import { providerName } from "../model/providerName.ts"
 
 const actions = {
   add: "Add provider",
@@ -74,7 +67,11 @@ export function ProviderSetup({ row }: { row?: Entry }) {
             </DropdownMenuItem>
           </SetupMenu>
         ) :
-        <Button size="sm" onClick={() => setAction("add")}>Add provider</Button>}
+        (
+          <Button size="sm" onClick={() => setAction("add")}>
+            <PlusIcon size={14} />Add provider
+          </Button>
+        )}
       {action && <ProviderDialog action={action} row={row ?? {}} close={() => setAction(undefined)} />}
     </>
   )
@@ -88,6 +85,7 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
   const { result, submit } = useMutation(command)
   const needsKey = action === "add" || action === "rotate"
   const success = result._tag === "Success"
+  const [selection, setSelection] = useState<string>("anthropic")
   const [invalid, setInvalid] = useState(false)
   return (
     <Dialog
@@ -101,11 +99,14 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{actions[action]}</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">
+            <KeyRound size={16} className="text-icon" />
+            {actions[action]}
+          </DialogTitle>
           <DialogDescription>
             {action === "add"
-              ? "Store a named API key in the encrypted vault."
-              : title(row) + " · " + String(row.provider)}
+              ? "Choose a provider and name this connection."
+              : title(row) + " · " + providerName(String(row.provider))}
           </DialogDescription>
         </DialogHeader>
         {success ?
@@ -119,7 +120,7 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
                         {operator.preview ? "Preview inventory" : "Connection verified"} · {result.value.length}{" "}
                         models returned
                       </p>
-                      <ul className="mt-3 max-h-60 overflow-auto break-all font-mono text-xs text-fg-muted">
+                      <ul className="mt-3 max-h-60 overflow-auto overscroll-contain divide-y divide-hairline rounded-lg border border-hairline break-all font-mono text-xs text-fg-muted [&_li]:px-3 [&_li]:py-2">
                         {result.value.map((model) => <li key={model}>{model}</li>)}
                       </ul>
                     </>
@@ -137,7 +138,7 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
               onSubmit={(event) => {
                 event.preventDefault()
                 const form = new FormData(event.currentTarget)
-                const provider = row.provider ?? form.get("provider")
+                const provider = row.provider ?? selection
                 const name = String(form.get("name") ?? "").trim()
                 const secret = operator.preview ? "preview" : String(form.get("secret") ?? "").trim()
                 if ((needsKey && !secret) || (action === "add" && !name)) return setInvalid(true)
@@ -157,16 +158,17 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
               <DialogBody className="grid gap-4">
                 {action === "add" && (
                   <>
-                    <label className="grid min-w-0 gap-1.5">
-                      Provider<select
-                        name="provider"
-                        className="min-w-0 w-full rounded-md border border-hairline bg-bg px-2 py-2"
-                      >
-                        {providers.literals.filter((id) => id !== "ollama").map((id) => (
-                          <option key={id} value={id}>{labels[id]}</option>
-                        ))}
-                      </select>
-                    </label>
+                    <ProviderPicker
+                      label="Provider"
+                      value={selection}
+                      change={setSelection}
+                      options={providers.literals.filter((id) => id !== "ollama").map((id) => ({
+                        id,
+                        name: providerName(id),
+                        provider: id,
+                        enabled: true
+                      }))}
+                    />
                     <label className="grid min-w-0 gap-1.5">
                       Connection name<Input name="name" required maxLength={80} placeholder="Production" />
                     </label>
@@ -186,6 +188,12 @@ function ProviderDialog({ action, row, close }: { action: Action; row: Entry; cl
                       placeholder={operator.preview ? "Preview uses a simulated key" : "Paste an API key"}
                     />
                   </label>
+                )}
+                {needsKey && (
+                  <div className="flex items-center gap-2 rounded-md bg-field px-3 py-2.5 text-xs text-fg-muted">
+                    <ShieldCheck size={16} className="shrink-0" />Keys stay encrypted in the vault. Apps only receive
+                    model access.
+                  </div>
                 )}
                 {action === "rotate" && <p>All linked profiles will use this key for future requests.</p>}
                 {action === "test" && <p>Request the model inventory without sending a prompt.</p>}

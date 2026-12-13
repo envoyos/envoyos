@@ -2,6 +2,7 @@ import { AppLabel } from "@envoyos/ui/app-label"
 import { ClockIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { Progress } from "@envoyos/ui/progress"
+import { Schema } from "effect"
 import { Fragment } from "react"
 import { Notification } from "../features/activity/components/Notification.tsx"
 import { RowActions } from "../features/intelligence/components/RowActions.tsx"
@@ -45,9 +46,51 @@ function Property({ row, column }: { row: Entry; column: Column }) {
       </span>
     )
   }
-  if (column.field === "apps" && Array.isArray(row.apps)) {
+  if (column.field === "linkedProfiles" && value !== "—") {
+    return (
+      <a className="relative inline-flex max-w-72 flex-wrap gap-1 hover:text-fg" href={href("models")}>
+        {value.split(", ").map((name) => <span className="rounded-md bg-field px-1.5 py-0.5" key={name}>{name}</span>)}
+      </a>
+    )
+  }
+  if (column.field === "used" && typeof row.utilization === "number") {
+    return (
+      <span className="flex items-center gap-2 tabular-nums">
+        <Progress size="sm" className="w-20" value={row.utilization} aria-label="Budget used" />
+        {value}
+      </span>
+    )
+  }
+  if (column.field === "roles" && Array.isArray(row.roles) && row.roles.length) {
+    return (
+      <span className="grid gap-1">
+        {row.roles.filter(Schema.is(Schema.Struct({ app: Schema.String, role: Schema.String }))).map((
+          { app, role }
+        ) => (
+          <span key={app + "/" + role} className="flex items-center gap-1.5">
+            <AppLink app={app} />
+            <span className="text-fg-subtle">/</span>
+            {role}
+          </span>
+        ))}
+      </span>
+    )
+  }
+  if (column.field === "modes" && Array.isArray(row.modes)) {
+    return (
+      <span className="flex flex-wrap gap-1">
+        {row.modes.map((mode) => (
+          <span key={String(mode)} className="rounded-md bg-field px-1.5 py-0.5 text-[11px] capitalize">
+            {String(mode)}
+          </span>
+        ))}
+      </span>
+    )
+  }
+  if (column.field === "apps" && Array.isArray(row.apps) && row.apps.length) {
     return <span className="flex gap-2">{row.apps.map((app) => <AppLink key={app} app={String(app)} />)}</span>
   }
+
   if (column.field === "id") return <RecordId row={row} />
   if (column.field === "app" && typeof row.app === "string") return <AppLink app={row.app} />
   if (column.field === "trace" && typeof row.trace === "string" && row.trace) {
@@ -161,7 +204,7 @@ export function RecordLayouts(
                       </th>
                       {properties.map((c) => <th key={c.field}>{c.label}</th>)}
                       {menu && (
-                        <th className="w-10">
+                        <th className="sticky right-0 w-10">
                           <span className="sr-only">Actions</span>
                         </th>
                       )}
@@ -190,7 +233,7 @@ export function RecordLayouts(
                           </td>
                         ))}
                         {menu && (
-                          <td className="text-right">
+                          <td className="sticky right-0 bg-bg text-right shadow-[-1px_0_var(--color-hairline)]">
                             <RowActions row={row} />
                           </td>
                         )}

@@ -1,6 +1,7 @@
 import { AppLabel } from "@envoyos/ui/app-label"
 import { CircleAlertIcon } from "@envoyos/ui/icons"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
+import { providerName } from "../features/intelligence/model/providerName.ts"
 import { StatusValue } from "./Status.tsx"
 
 export function FilterValue({ label, value }: { label: string; value: string }) {
@@ -13,7 +14,7 @@ export function FilterValue({ label, value }: { label: string; value: string }) 
         <span className="shrink-0 [&>*]:size-3.5">
           <ProviderMark provider={value} />
         </span>
-        <span className="capitalize">{value}</span>
+        <span className="capitalize">{providerName(value)}</span>
       </>
     )
   }

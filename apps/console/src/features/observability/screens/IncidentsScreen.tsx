@@ -13,7 +13,7 @@ export function IncidentsScreen() {
   const acknowledged = rows.filter((row) => !row.resolved && row.acknowledged).length
 
   return (
-    <ResourceList layout="timeline" caption={(row) => [row.app, row.severity]}>
+    <ResourceList>
       <Breakdown
         label="Incident response"
         groups={[

@@ -13,7 +13,7 @@ export function SearchScreen() {
   const { documents, covered } = counters
 
   return (
-    <ResourceList layout="metrics" caption={(row) => [row.source]}>
+    <ResourceList>
       <Breakdown label="Embedding coverage" groups={[["Indexed", covered], ["Remaining", documents - covered]]} />
     </ResourceList>
   )

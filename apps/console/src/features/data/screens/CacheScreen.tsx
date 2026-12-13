@@ -14,7 +14,7 @@ export function CacheScreen() {
   const rate = (hits + remoteHits) / (hits + misses)
 
   return (
-    <ResourceList layout="metrics" caption={(row) => [row.source]}>
+    <ResourceList>
       <Breakdown
         label={rate.toLocaleString(undefined, { style: "percent", maximumFractionDigits: 1 }) + " cache hit rate"}
         groups={[["Local hits", hits], ["Remote hits", remoteHits], ["Misses", misses - remoteHits]]}

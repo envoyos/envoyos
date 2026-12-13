@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { ChevronRight } from "@envoyos/ui/icons"
 
 import { AppMark } from "@envoyos/ui/app-label"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
@@ -14,7 +13,8 @@ import type { Page } from "../../shell/model/pages.ts"
 
 type Link = (page: Page, id?: string) => string
 
-function Identity({ app, detail }: { app: Entry; detail?: string }) {
+/** @stability unstable */
+export function ApplicationIdentity({ app, detail }: { app: Entry; detail?: string }) {
   const host = typeof app.host === "string" ? app.host : ""
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -58,36 +58,6 @@ function Capabilities({ app }: { app: Entry }) {
   )
 }
 
-/**
- * Link directly to each registered application.
- * @stability unstable
- * @category components
- * @since 0.0.1
- */
-export function ApplicationGrid({ rows, href }: { rows: ReadonlyArray<Entry>; href: Link }) {
-  return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-3 p-3 @min-[640px]:px-6">
-      {rows.map((app) => (
-        <article
-          key={keyOf(app)}
-          data-surface="card"
-          className="relative grid gap-5 rounded-xl bg-panel p-4 transition-colors hover:bg-hover"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <Identity app={app} detail={href("applications", keyOf(app))} />
-            <ChevronRight size={16} className="shrink-0 text-fg-muted" />
-          </div>
-          <Capabilities app={app} />
-          <div className="flex justify-between gap-2 text-xs text-fg-muted">
-            <Status row={app} />
-            <span>{String(app.version ?? keyOf(app))}</span>
-          </div>
-        </article>
-      ))}
-    </div>
-  )
-}
-
 interface Props {
   app: Entry
   view: View
@@ -106,7 +76,7 @@ export function ApplicationScreen(props: Props) {
   return (
     <article className="mx-auto grid max-w-5xl gap-5 px-4 pt-7 pb-20 @min-[640px]:px-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <Identity app={app} />
+        <ApplicationIdentity app={app} />
         <div className="ml-auto flex items-center gap-4">
           <nav className="flex gap-4 text-xs font-medium text-fg-muted [&_a:hover]:text-fg">
             {(["logs", "traces"] as const).map((page) => (

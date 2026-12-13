@@ -6,5 +6,5 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
  * @since 0.0.1
  */
 export function WorkflowsScreen() {
-  return <ResourceList layout="catalog" caption={(row) => [row.app, row.scope, row.group]} />
+  return <ResourceList />
 }

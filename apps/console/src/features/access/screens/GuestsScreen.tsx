@@ -16,7 +16,7 @@ export function GuestsScreen() {
   const confirmed = statuses.filter((status) => status === "Active").length
 
   return (
-    <ResourceList layout="messages" caption={(row) => [row.role, row.app]}>
+    <ResourceList>
       <Breakdown
         label="Listed invitations"
         groups={[

@@ -1,4 +1,5 @@
 import { ResourceList } from "../../../components/ResourceList.tsx"
+import { VolumeSummary } from "../../../components/VolumeSummary.tsx"
 
 /**
  * @stability unstable
@@ -6,5 +7,9 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
  * @since 0.0.1
  */
 export function StorageScreen() {
-  return <ResourceList layout="volume" caption={(row) => [row.app]} />
+  return (
+    <ResourceList>
+      <VolumeSummary />
+    </ResourceList>
+  )
 }

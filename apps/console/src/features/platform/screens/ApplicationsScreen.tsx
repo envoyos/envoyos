@@ -5,7 +5,7 @@
  */
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { ApplicationGrid, ApplicationScreen } from "../components/Applications.tsx"
+import { ApplicationScreen } from "../components/Applications.tsx"
 
 /**
  * Resolve both the inventory and a registered application.
@@ -16,5 +16,5 @@ import { ApplicationGrid, ApplicationScreen } from "../components/Applications.t
 export function ApplicationsScreen() {
   const screen = useScreen()
   if (screen.selected) return <ApplicationScreen {...screen} app={screen.selected} />
-  return <Collection {...screen}>{(rows) => <ApplicationGrid rows={rows} href={screen.href} />}</Collection>
+  return <Collection {...screen} />
 }

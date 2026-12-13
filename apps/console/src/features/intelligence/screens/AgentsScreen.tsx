@@ -6,5 +6,5 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
  * @since 0.0.1
  */
 export function AgentsScreen() {
-  return <ResourceList layout="catalog" caption={(row) => [row.app]} />
+  return <ResourceList />
 }

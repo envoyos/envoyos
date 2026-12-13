@@ -4,12 +4,14 @@ import { Identifier } from "@envoyos/ui/identifier"
 import { Progress } from "@envoyos/ui/progress"
 import { Fragment } from "react"
 import { Notification } from "../features/activity/components/Notification.tsx"
+import { ApplicationIdentity } from "../features/platform/components/Applications.tsx"
 import { MachineIcon } from "../features/platform/components/MachineIdentity.tsx"
 import { useScreen } from "../hooks/useScreen.ts"
 import { caption, type Column, raw } from "../lib/collection.ts"
 import { type Entry, keyOf, title } from "../lib/records.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import type { Settings } from "./DisplayOptions.tsx"
+import { MetricTrend } from "./MetricTrend.tsx"
 import { AppLink, RecordId, SampleStatus } from "./RecordLinks.tsx"
 import { FilterValue } from "./ViewMenu.tsx"
 
@@ -31,7 +33,19 @@ function groupRecords(rows: ReadonlyArray<Entry>, keyOfRow: (row: Entry) => stri
 function Property({ row, column }: { row: Entry; column: Column }) {
   const { href, view } = useScreen()
   const value = caption(row, column.field)
-  if (column.field === "measurement") return <span className="tabular-nums">{value}</span>
+  if (column.field === "measurement") {
+    return (
+      <span className="flex items-center gap-4 tabular-nums">
+        {value}
+        <span className="w-28 [&_svg]:mt-0">
+          <MetricTrend row={row} />
+        </span>
+      </span>
+    )
+  }
+  if (column.field === "apps" && Array.isArray(row.apps)) {
+    return <span className="flex gap-2">{row.apps.map((app) => <AppLink key={app} app={String(app)} />)}</span>
+  }
   if (column.field === "id") return <RecordId row={row} />
   if (column.field === "app" && typeof row.app === "string") return <AppLink app={row.app} />
   if (column.field === "trace" && typeof row.trace === "string" && row.trace) {
@@ -75,7 +89,8 @@ export function RecordLayouts(
     ? columns.find((c) => c.groupable && c.field === settings.rowGroup && c.field !== group)
     : undefined
   const properties = columns.filter((c) =>
-    !hidden.includes(c.field) && c.field !== group && c.field !== lane?.field &&
+    !hidden.includes(c.field) && c.field !== group &&
+    c.field !== lane?.field &&
     !rows.every((row) => raw(row, c.field) === title(row))
   )
   const target = view.page === "overview" || view.page === "queues" ? "runs" : view.page
@@ -97,9 +112,11 @@ export function RecordLayouts(
     if (view.page === "activity") {
       return <span data-record="" className="block max-w-80 truncate" title={String(row.name)}>{title(row)}</span>
     }
-    return view.page === "applications" ? <AppLabel app={keyOf(row)} /> : title(row)
+    if (view.page === "applications") return <ApplicationIdentity app={row} detail={href("applications", keyOf(row))} />
+    return row.app === title(row) ? <AppLabel app={title(row)} /> : title(row)
   }
-  const inline = view.page === "inbox" || view.page === "activity" || view.page === "infrastructure"
+  const inline = view.page === "applications" || view.page === "inbox" || view.page === "activity" ||
+    view.page === "infrastructure"
   const groups = groupRecords(rows, (row) => {
     const value = raw(row, group)
     return timeline && typeof value === "number" ? day.format(value) : String(value)
@@ -134,7 +151,13 @@ export function RecordLayouts(
                 <table className="w-full whitespace-nowrap text-left text-xs [&_th]:bg-panel [&_th]:font-medium [&_th]:text-fg-muted [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2.5">
                   <thead>
                     <tr>
-                      <th>{view.page === "activity" ? "Event" : view.page === "inbox" ? "Notification" : "Name"}</th>
+                      <th>
+                        {view.page === "activity" || view.page === "events"
+                          ? "Event"
+                          : view.page === "inbox"
+                          ? "Notification"
+                          : "Name"}
+                      </th>
                       {properties.map((c) => <th key={c.field}>{c.label}</th>)}
                     </tr>
                   </thead>

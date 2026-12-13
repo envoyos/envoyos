@@ -2,6 +2,8 @@
 
 Open `https://console.envoyos.localhost` on the development stack. Sign in as the owner. Use Cmd+K or Ctrl+K to find a page or a record in the current list. Pin pages with the star. Select a run to inspect its attempts and trace. Review deliveries before replaying an event.
 
+Collections open in Table unless you saved a different layout. In Display options, choose Board or Timeline where available, or reset to Table. On Runs and Queues, select a status in the chart legend to filter the table. Counts reflect all records loaded for the chart.
+
 For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.
 
 Console and Home each use their own `vite.config.ts` for development and production. Run `pnpm --filter @envoyos/console build` or `pnpm --filter @envoyos/home build` for one app. The workspace build also checks compressed bundle sizes. Each Console page has a file under `apps/console/src/routes/_app`. Nested routes live beside their parent page. The shared layout owns navigation and the signed-in session. Add the destination to `features/shell/model/pages.ts` for navigation and command search. Vite regenerates `routeTree.gen.ts` during development and builds. Commit the generated file so a clean checkout can type-check before Vite runs.

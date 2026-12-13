@@ -74,7 +74,7 @@ export function NotificationsScreen() {
           </DialogContent>
         </Dialog>
       </div>
-      <ResourceList layout="catalog" caption={(row) => [row.kind]} />
+      <ResourceList />
     </div>
   )
 }

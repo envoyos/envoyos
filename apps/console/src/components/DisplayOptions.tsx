@@ -17,38 +17,40 @@ export const displaySettings = Schema.Struct({
   hidden: Schema.Array(Schema.String)
 })
 export type Settings = typeof displaySettings.Type
-export const defaults: Settings = {
-  layout: "Default",
+export const tableDefaults: Settings = {
+  layout: "Table",
   order: "",
   descending: false,
   group: "",
   hidden: ["id", "trace"]
 }
 export function DisplayOptions(
-  { settings, columns, change, defaultTable }: {
-    defaultTable: boolean
+  { settings, columns, change, defaults }: {
+    defaults: Settings
     settings: Settings
     columns: Array<Column>
     change: (next: Settings) => void
   }
 ) {
   const { layout, order, descending, group, hidden } = settings
-  const selected = defaultTable && layout === "Default" ? "Table" : layout
   const groups = columns.filter((c) => c.groupable)
   const dates = columns.filter((c) => c.date)
   const ordering = [{ field: "name", label: "Name" }, ...columns]
   const options = layout === "Timeline" ? dates : groups
   return (
-    <DisplayMenu changed={layout !== "Default" || !!order} reset={() => change(defaults)}>
+    <DisplayMenu
+      changed={layout !== "Table" || !!order || !!group || !Equal.equals(hidden, defaults.hidden)}
+      reset={() => change(defaults)}
+    >
       <div className="space-y-5 px-4 pt-4 pb-3">
         <LayoutPicker
-          value={selected}
+          value={layout}
           board={!!groups.length}
           timeline={!!dates.length}
           change={(name) =>
             change({
               ...settings,
-              layout: defaultTable && name === "Table" && Equal.equals(hidden, defaults.hidden) ? "Default" : name,
+              layout: name,
               rowGroup: "",
               group: name === "Timeline" ? dates[0]!.field : name === "Board" ? groups[0]!.field : ""
             })}
@@ -80,7 +82,6 @@ export function DisplayOptions(
                   change={(value) =>
                     change({
                       ...settings,
-                      layout: layout === "Default" ? "Table" : layout,
                       rowGroup: "",
                       group: options.find((c) => c.label === value)?.field ?? ""
                     })}
@@ -132,7 +133,7 @@ export function DisplayOptions(
         </div>
       </div>
       <DisplayProperties>
-        <div className="mb-2 font-medium">{selected === "Default" ? "Display" : selected} options</div>
+        <div className="mb-2 font-medium">{layout} options</div>
         {layout === "Board" && (
           <label className="flex justify-between items-center mb-4 text-fg-muted font-medium">
             Show empty columns<Switch
@@ -146,7 +147,7 @@ export function DisplayOptions(
         <PropertyPicker
           options={columns.filter((c) => c.field !== group && (layout !== "Board" || c.field !== settings.rowGroup))}
           hidden={hidden}
-          change={(hidden) => change({ ...settings, layout: layout === "Default" ? "Table" : layout, hidden })}
+          change={(hidden) => change({ ...settings, hidden })}
         />
       </DisplayProperties>
     </DisplayMenu>

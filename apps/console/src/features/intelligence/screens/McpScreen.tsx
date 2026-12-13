@@ -18,12 +18,7 @@ export function McpScreen() {
         </div>
       )}
       <div className="min-h-0 flex-1">
-        <ResourceList
-          layout="catalog"
-          caption={(row) => {
-            return [row.section, row.app, row.access ?? row.clientName]
-          }}
-        />
+        <ResourceList />
       </div>
     </div>
   )

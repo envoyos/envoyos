@@ -15,7 +15,7 @@ export function SharesScreen() {
   const expired = statuses.filter((status) => status === "Expired").length
 
   return (
-    <ResourceList layout="messages" caption={(row) => [row.audience, row.app]}>
+    <ResourceList>
       <Breakdown
         label="Listed shares"
         groups={[["Current", rows.length - revoked - expired], ["Expired", expired], ["Revoked", revoked]]}

@@ -6,5 +6,5 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
  * @since 0.0.1
  */
 export function BindingsScreen() {
-  return <ResourceList layout="messages" caption={(row) => [row.app, row.provider]} />
+  return <ResourceList />
 }

@@ -6,5 +6,5 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
  * @since 0.0.1
  */
 export function BudgetsScreen() {
-  return <ResourceList layout="metrics" caption={(row) => [row.period, row.app]} />
+  return <ResourceList />
 }

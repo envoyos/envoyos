@@ -21,66 +21,80 @@ export function SignalRows({ rows }: { rows: ReadonlyArray<Entry> }) {
   const { view, href } = useScreen()
   const traces = view.page === "traces"
   const peak = Math.max(1, ...rows.map((row) => Number(row.durationMs ?? 0)))
-  const grid = "grid grid-cols-[110px_100px_minmax(190px,1fr)_120px_164px] items-center gap-3 px-5"
-
   return (
-    <div className="overflow-x-auto">
-      <div className="min-w-[774px] text-xs tabular-nums">
-        <div className={grid + " h-8 bg-panel text-fg-muted"}>
-          <span>Local time</span>
-          <span>{traces ? "Outcome" : "Level"}</span>
-          <span>Operation</span>
-          <span>Application</span>
-          <span>{traces ? "Duration" : "Trace"}</span>
-        </div>
-        {rows.map((row, index) => {
-          const trace = typeof row.trace === "string" ? href("traces", row.trace) : undefined
-          const at = Number(row.at)
-          return (
-            <div
-              key={keyOf(row) + index}
-              className={grid + " relative border-b border-hairline/60 py-3 hover:bg-hover focus-within:bg-selected"}
-            >
-              <time className="font-mono text-fg-muted" title={display("at", at)}>{at ? clock.format(at) : "—"}</time>
-              <Status row={{ status: row.outcome ?? "Unknown" }} />
-              <a
-                data-record
-                className="truncate font-mono text-[13px] after:absolute after:inset-0"
-                title={title(row)}
-                href={traces ? trace : href("logs", keyOf(row))}
+    <div className="mx-3 @min-[720px]:mx-[22px] overflow-auto rounded-lg border border-hairline">
+      <table className="min-w-[774px] w-full text-left text-xs tabular-nums [&_th]:bg-panel [&_th]:font-medium [&_th]:text-fg-muted [&_th]:px-3 [&_th]:py-2 [&_td]:px-3 [&_td]:py-2.5">
+        <thead>
+          <tr>
+            <th>Local time</th>
+            <th>{traces ? "Outcome" : "Level"}</th>
+            <th>Operation</th>
+            <th>Application</th>
+            <th>{traces ? "Duration" : "Trace"}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => {
+            const trace = typeof row.trace === "string" ? href("traces", row.trace) : undefined
+            const at = Number(row.at)
+            return (
+              <tr
+                key={keyOf(row) + index}
+                className="relative border-t border-hairline hover:bg-hover focus-within:bg-selected"
               >
-                {title(row)}
-              </a>
-              <span className="flex items-center gap-2 truncate text-fg-muted">
-                {row.app ? <AppLink app={String(row.app)} /> : display("app", row.app)}
-              </span>
-              {traces
-                ? (
-                  <span className="flex items-center gap-2">
-                    <span className="h-1.5 flex-1 rounded bg-field">
-                      <span
-                        className="block h-full rounded bg-accent-solid"
-                        style={{ width: Number(row.durationMs) / peak * 100 + "%" }}
-                      />
-                    </span>
-                    {display("durationMs", row.durationMs)}
-                  </span>
-                )
-                : trace
-                ? (
+                <td>
+                  <time className="font-mono text-fg-muted" title={display("at", at)}>
+                    {at ? clock.format(at) : "—"}
+                  </time>
+                </td>
+                <td>
+                  <Status row={{ status: row.outcome ?? "Unknown" }} />
+                </td>
+                <td>
                   <a
-                    className="relative truncate font-mono text-fg-muted hover:text-fg hover:underline"
-                    href={trace}
-                    title="Open trace"
+                    data-record
+                    className="block max-w-96 truncate font-mono text-[13px] after:absolute after:inset-0"
+                    title={title(row)}
+                    href={traces ? trace : href("logs", keyOf(row))}
                   >
-                    {String(row.trace)}
+                    {title(row)}
                   </a>
-                )
-                : <span>—</span>}
-            </div>
-          )
-        })}
-      </div>
+                </td>
+                <td>
+                  <span className="flex items-center gap-2 truncate text-fg-muted">
+                    {row.app ? <AppLink app={String(row.app)} /> : display("app", row.app)}
+                  </span>
+                </td>
+                <td className="w-44">
+                  {traces
+                    ? (
+                      <span className="flex items-center gap-2">
+                        <span className="h-1.5 flex-1 rounded bg-field">
+                          <span
+                            className="block h-full rounded bg-accent-solid"
+                            style={{ width: Number(row.durationMs) / peak * 100 + "%" }}
+                          />
+                        </span>
+                        {display("durationMs", row.durationMs)}
+                      </span>
+                    )
+                    : trace
+                    ? (
+                      <a
+                        className="relative truncate font-mono text-fg-muted hover:text-fg hover:underline"
+                        href={trace}
+                        title="Open trace"
+                      >
+                        {String(row.trace)}
+                      </a>
+                    )
+                    : <span>—</span>}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
     </div>
   )
 }

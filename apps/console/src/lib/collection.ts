@@ -46,12 +46,44 @@ const fields = [
   ["collectedAt", "Last updated"],
   ["nextAt", "Next run"],
   ["trace", "Trace"],
+  ["scope", "Scope"],
+  ["group", "Group"],
+  ["period", "Period"],
+  ["audience", "Audience"],
+  ["purpose", "Purpose"],
+  ["access", "Access"],
+  ["clientName", "Client"],
+  ["preference", "Preference"],
+  ["capacity", "Slots"],
+  ["bytes", "Size"],
+  ["requests", "Requests"],
+  ["tokens", "Tokens"],
+  ["limit", "Limit"],
+  ["count", "Count"],
+  ["revision", "Revision"],
+  ["model", "Model"],
+  ["context", "Context"],
+  ["maxTokens", "Output"],
+  ["apps", "Applications"],
+  ["modes", "Modes"],
+  ["schedule", "Schedule"],
+  ["checked", "Checked"],
+  ["lastUse", "Last used"],
+  ["target", "Target"],
   ["id", "ID"]
 ] as const
 
 /** @stability unstable */
 export function raw(row: Entry, field: string) {
-  if (field === "measurement" && row.freshness) {
+  if (field === "schedule" && typeof row.rule === "object" && row.rule) {
+    const rule = row.rule as { expression?: string; timezone?: string; everyMs?: number; kind?: string }
+    return [
+      rule.expression ?? (rule.everyMs ? "Every " + display("everyMs", rule.everyMs) : rule.kind),
+      rule.timezone ?? row.timezone
+    ].filter(Boolean).join(" ")
+  }
+  if ((field === "apps" || field === "modes") && Array.isArray(row[field])) return row[field].join(", ")
+  if (field === "measurement" && (row.freshness || typeof row.value === "number" || row.values)) {
     if (row.freshness === "unavailable") return "—"
     if (row.values) {
       return Object.entries(row.values).map(([name, value]) => display(name, value) + " " + name).join(", ")
@@ -59,7 +91,14 @@ export function raw(row: Entry, field: string) {
     return row.value == null ? "" : display("value", row.value)
   }
   if (field === "text") return [title(row), row.name, row.summary].join(" ").trim()
-  if (field === "status") return state(row)
+  if (field === "status") {
+    return state(row) ||
+      (typeof row.enabled === "boolean"
+        ? row.enabled ? "Enabled" : "Disabled"
+        : typeof row.ready === "boolean"
+        ? row.ready ? "Ready" : "Unavailable"
+        : "")
+  }
   if (field === "name") return title(row)
   if (field === "id") return keyOf(row)
   const value = row[field]
@@ -69,7 +108,6 @@ export function raw(row: Entry, field: string) {
 export const activityFields = [
   ["resource", "Resource"],
   ["resourceId", "Resource ID"],
-  ["revision", "Revision"],
   ["correlation", "Correlation ID"],
   ["causation", "Causation ID"]
 ] as const
@@ -160,5 +198,14 @@ export function orderRows(rows: Array<Entry>, field: string, descending: boolean
 /** @stability unstable */
 export function caption(row: Entry, field: string) {
   const value = raw(row, field)
+  if (field === "bytes" && typeof value === "number") return bytes(value)
   return value === "" ? "—" : field === "progress" ? value + "%" : display(field, value)
+}
+
+/** @stability unstable */
+export function bytes(value: number) {
+  const unit = value >= 1e9 ? 3 : value >= 1e6 ? 2 : value >= 1000 ? 1 : 0
+
+  return (value / 1000 ** unit).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " +
+    ["B", "KB", "MB", "GB"][unit]
 }

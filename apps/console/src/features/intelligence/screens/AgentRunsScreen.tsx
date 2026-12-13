@@ -6,5 +6,5 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
  * @since 0.0.1
  */
 export function AgentRunsScreen() {
-  return <ResourceList layout="timeline" caption={(row) => [row.app]} />
+  return <ResourceList />
 }

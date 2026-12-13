@@ -1,4 +1,3 @@
-import { EventStream } from "../../../components/EventStream.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
 
 /**
@@ -7,5 +6,5 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
  * @since 0.0.1
  */
 export function EventsScreen() {
-  return <ResourceList render={(rows) => <EventStream rows={rows} />} />
+  return <ResourceList />
 }

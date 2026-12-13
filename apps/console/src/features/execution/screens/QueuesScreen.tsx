@@ -5,15 +5,14 @@
  */
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { Queues } from "../components/Queues.tsx"
 
 /**
- * Group waiting and active runs by execution stage.
+ * Show waiting and active runs.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
 export function QueuesScreen() {
   const screen = useScreen()
-  return <Collection {...screen}>{(rows) => <Queues rows={rows} link={(id) => screen.href("runs", id)} />}</Collection>
+  return <Collection {...screen} />
 }

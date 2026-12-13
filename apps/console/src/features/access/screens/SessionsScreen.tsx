@@ -6,5 +6,5 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
  * @since 0.0.1
  */
 export function SessionsScreen() {
-  return <ResourceList layout="messages" caption={(row) => [row.kind]} />
+  return <ResourceList />
 }

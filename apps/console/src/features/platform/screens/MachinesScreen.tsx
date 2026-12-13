@@ -13,7 +13,7 @@ export function MachinesScreen() {
   const draining = online.filter((row) => row.draining).length
 
   return (
-    <ResourceList layout="catalog" caption={(row) => [row.app]}>
+    <ResourceList>
       <Breakdown
         label="Worker availability"
         groups={[

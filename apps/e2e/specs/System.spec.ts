@@ -136,7 +136,10 @@ test("Console preview retries a failed run locally and keeps the mobile inspecto
   })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(origins.api.replace("api.", "console.") + "/runs?preview")
-  await page.locator("main [data-status=failed]").first().locator("..").locator("[data-record]").click()
+  const chart = page.getByRole("region", { name: "Runs by status" })
+  await chart.getByRole("button", { name: /failed/i }).click()
+  await expect(page.locator("main tbody tr")).toHaveCount(1)
+  await page.locator("main tbody tr [data-record]").first().click()
   const properties = page.getByLabel("Properties", { exact: true })
   await properties.getByRole("button", { name: "Retry run" }).click()
   await page.getByRole("dialog").getByRole("button", { name: "Retry run" }).click()
@@ -154,7 +157,15 @@ test("run cards let you copy an ID and follow a trace independently", async ({ p
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto(origins.api.replace("api.", "console.") + "/runs?preview")
   await page.getByRole("button", { name: "Display options" }).click()
-  await page.getByRole("group", { name: "Layout" }).getByRole("button", { name: "Board" }).click()
+  const layouts = page.getByRole("group", { name: "Layout" })
+  await expect(layouts.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "true")
+  await layouts.getByRole("button", { name: "Timeline" }).click()
+  await page.reload()
+  await page.getByRole("button", { name: "Display options" }).click()
+  await expect(layouts.getByRole("button", { name: "Timeline" })).toHaveAttribute("aria-pressed", "true")
+  await page.getByRole("button", { name: "Reset to default" }).click()
+  await expect(page.locator("main table")).toBeVisible()
+  await layouts.getByRole("button", { name: "Board" }).click()
   const properties = page.getByRole("group", { name: "Display properties" })
   for (const name of ["ID", "Trace"]) {
     await properties.getByRole("button", { name, exact: true }).click()
@@ -170,7 +181,7 @@ test("run cards let you copy an ID and follow a trace independently", async ({ p
 
 test("reviewing event deliveries does not replay the event until confirmed", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/events?preview")
-  await page.locator("[data-record]").first().click()
+  await page.locator("tbody [data-record]").first().click()
   await page.getByRole("button", { name: "Replay event" }).click()
 
   const dialog = page.getByRole("dialog")

@@ -6,5 +6,5 @@ import { ResourceList } from "../../../components/ResourceList.tsx"
  * @since 0.0.1
  */
 export function CredentialsScreen() {
-  return <ResourceList layout="messages" caption={(row) => [row.service, row.purpose, row.version]} />
+  return <ResourceList />
 }

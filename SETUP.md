@@ -1,59 +1,49 @@
-# Set up a personal OS on a VPS
+# Set up my personal OS
 
-Give your agent this file and the repository. This guide assumes a fresh installation on a VPS running Dokploy. The owner creates the passkey privately.
+Give this file and the repository to your agent. The agent prepares the deployment, verifies it and leaves you a repeatable update procedure. You create the passkey privately.
 
-## Confirm the target
+## Interview the owner
 
-1. Get the owner's domain, VPS, Dokploy project, and approved Git revision. Use the permanent domain for enrollment. Passkeys depend on it.
-2. Check that Docker Compose and Dokploy are running. Verify the `dokploy-network` network and the Traefik settings in [the deployment guide](docs/operations/dokploy.md).
-3. Check for existing deployments and volumes. If any belong to this installation, stop and locate their original configuration. Never replace keys or delete volumes during setup.
-4. Point the domain and its `api`, `console`, `mcp`, `share`, `storage`, and `tide` subdomains at the VPS. Home serves sign-in at `/auth`.
+Inspect the target and existing configuration with permission. Ask only what you cannot determine. Offer a recommendation when the owner has no preference.
 
-## Create the installation
+- Is this a fresh install, an update or a restore? Which domain, DNS provider and server or hosting account should I use? Who manages HTTPS? What may I provision and spend?
+- Which apps do you want? Home includes sign-in at `/auth`. Console administers the installation. Tide is optional and keeps its own logo.
+- Do you want a public display name and a photo or logo on Home and Console? The default is a neutral mark. Both fields are optional. The image is cropped square during enrollment. Use a public CDN only if requested.
+- Where should I store files and backups? Which providers may receive logs, traces, email, search content and AI requests? What retention, region and monthly limits apply?
+- How much downtime is acceptable? How should I notify you of new releases? Who approves updates and new apps?
 
-In a private Bash shell at the checkout root, set `DOMAIN` to the lowercase hostname without a scheme, path, or port. Run this block once. It refuses to overwrite an existing file.
+Summarize the choices, expected costs, data leaving the host and any changes to existing services. Obtain approval for changes outside the owner's authorization. Use a private secret store or secure input. Never request keys, enrollment secrets or recovery codes in chat.
 
-```bash
-(
-  set -euo pipefail
-  set +x
-  set -C
-  umask 077
-  : "${DOMAIN:?Set DOMAIN first}"
-  label='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
-  if [[ ! $DOMAIN =~ ^$label(\.$label)+$ || ${#DOMAIN} -gt 245 ]]; then
-    echo "Use a lowercase domain such as cloud.example.com." >&2
-    exit 1
-  fi
-  if [[ -e .env.production.local || -L .env.production.local ]]; then
-    echo "Existing configuration. Stop and check the installation." >&2
-    exit 1
-  fi
-  {
-    printf 'DOMAIN=%s\n' "$DOMAIN"
-    for key in PG_PASSWORD RUNTIME_PASSWORD MIGRATOR_PASSWORD ENGINE_PASSWORD VALKEY_PASSWORD S3_SECRET TIDE_AUDIT_IP_SALT; do
-      value=$(openssl rand -hex 24)
-      printf '%s=%s\n' "$key" "$value"
-    done
-    vault=$(openssl rand -hex 32)
-    printf 'VAULT={"current":"v1","keys":{"v1":"%s"}}\n' "$vault"
-  } > .env.production.local
-  docker compose --env-file .env.production.local -f infrastructure/compose.dokploy.yaml config --quiet
-)
-```
+## Build the installation
 
-1. Create a Git-backed **Docker Compose** project for the approved revision. Select `infrastructure/compose.dokploy.yaml`. Keep its project name stable.
-2. Transfer the file contents privately to **Environment**. Store an encrypted copy off the VPS. Never print the file or rendered Compose configuration in chat or logs.
-3. Deploy with builds enabled. Check that `provision` and `migrate` exit successfully and `server` becomes healthy. Run `curl -fsS "https://api.$DOMAIN/health/live"`. Visit `/auth` on the main domain over trusted HTTPS.
+Keep a private deployment directory outside the checkout. Save the chosen revision, domain, enabled apps, provider names, secret references, persistent volume names, routes, backup policy and update commands there. Keep the checkout clean. If an installation exists, identify its credentials and volumes before proceeding. Use [recovery](docs/operations/recovery.md) for a restore.
 
-## Hand enrollment to the owner
+1. Choose an approved release or commit. Build the [server](infrastructure/server.Dockerfile) with `REVISION` set to the commit SHA. Run `pnpm install --frozen-lockfile` and `pnpm build` with the [pinned tools](README.md#install) on a clean builder. Keep the server image and static files together by revision. Use verified prebuilt artifacts when the release supplies them.
+2. Generate the files for the owner's platform. On a VPS start with [PostgreSQL and provisioning](infrastructure/compose.yaml) and the [private runtime](infrastructure/compose.runtime.yaml). Put overrides in the private directory. For another orchestrator translate the services, secret mounts, health checks and startup order. [Linux host setup](docs/operations/host.md) and [Dokploy](docs/operations/dokploy.md) are optional recipes.
+3. Use a dedicated PostgreSQL cluster with pgvector and persistent storage. Create independent passwords for PostgreSQL, runtime, migrations and the engine, and a separate vault key ring. Follow the [secret format](docs/operations/host.md#prepare-encrypted-configuration). Preserve these values through upgrades. Back them up encrypted off the host.
+4. Set `DOMAIN` to the permanent hostname without a scheme or port. Set `IMAGE` to the verified server reference. Keep `FIXTURES=false`. Set `DISABLED` to the comma-separated IDs of unwanted apps. Omit their public routes too. Copy the contents of `apps/home/dist/web`, `apps/console/dist/web` and enabled `modules/<app>/web/dist/web` to the matching `/srv/products/<id>` directories inside the edge container. The default host mount is `/srv/personal-os/products`.
+5. Follow [the route map](infrastructure/caddy/production.Caddyfile). Terminate HTTPS at the owner's proxy or tunnel and preserve the Host header to the private edge on port 8080. Route the main domain, `api`, `console`, `share`, `mcp` and enabled app hosts. Preserve streaming. Keep the database, cache and server private. The base runtime publishes no ports and isolates the server. Add the ingress connection and outbound access needed for selected providers.
+6. Validate the rendered configuration privately. With Compose, use the same project name, environment and ordered file list for every command. Run `config --quiet`, start PostgreSQL, run `run --rm provision` for initial setup, then `run --rm migrate` and `up -d --wait server edge`. Start any selected dependencies first. Stop on failed provisioning or migration.
 
-1. Have the owner open the **server** container terminal privately and run `node apps/server/dist/Bootstrap.js`. The secret expires in 15 minutes. Keep it out of chat.
-2. On `/auth`, open **More options** and select **Set up or recover access**. Enter the secret, optionally add a public display name and photo, and select **Enroll owner**. Create the passkey on the owner's device.
-3. Save the recovery codes offline. Add a second authenticator under **Manage owner access**. Test sign-in in a private window.
+## Connect the chosen services
 
-## Verify and hand off
+Use the [provider settings](docs/infrastructure.md) for exact keys. Keep optional services unconfigured until chosen. Check the effective server environment because explicit Compose settings override env files.
 
-1. Open Home, Console, and Tide. Check the owner identity and favicon. Review **Settings → Infrastructure** in Console. A configuration check alone does not prove a service works.
-2. Report the URLs, revision, health results, and any failed checks. Leave optional [providers](docs/infrastructure.md) disabled until the owner chooses them.
-3. Before storing important files, arrange [off-site recovery](docs/operations/recovery.md) and test a restore. The default project keeps PostgreSQL and object storage on the same VPS.
+- [Telemetry](docs/operations/monitoring.md) defaults to local memory. For Axiom configure ingestion and separate read access for Console. For Grafana connect the selected logs, traces and metrics endpoints.
+- [Storage](docs/storage.md) supports R2, S3 and MinIO. Configure browser access and test a signed upload and download. Use separate [backup and recovery credentials](docs/operations/recovery.md). Verify a restore before relying on backups.
+- Start with in-memory cache and PostgreSQL search on a single server. Add [Valkey](infrastructure/compose.cache.yaml) or other providers when needed. Configure mail, integrations and [file processing](docs/processing.md) only for requested features.
+- For AI, help the owner connect providers in Console, assign model profiles to app roles and set spending limits. Keep provider keys out of browser builds.
+
+## Enroll and verify
+
+Check `https://api.<domain>/health/ready` and open `https://<domain>/auth`. Have the owner run `node apps/server/dist/Bootstrap.js` privately in the server container. The secret expires in 15 minutes. Under **More options**, select **Set up or recover access**. Enter the secret and optional name and image. Select **Enroll owner**, save recovery codes offline and add a second passkey.
+
+Verify sign-in in a private window, Home, Console, branding and each enabled app. Review **Settings → Infrastructure**. Exercise the selected providers with permitted sample data. Restart the services and verify persistence. Record the URLs, release, checks, failures, backup location and exact start, stop, update and recovery commands. Leave secret values out of the report.
+
+## Update an existing installation
+
+Compare the installed revision with the owner's approved release. Read migration and configuration changes. List new apps and their permissions, hosts, costs and external services. Keep new apps disabled unless approved. Preserve the domain, keys, volumes and existing app choices.
+
+Take a verified recovery point. Stage matching server and web artifacts alongside the previous release. Rehearse migrations against a restored copy. Apply the candidate migration once, start the matching server and switch the web files and routes. Repeat the checks above without enrolling again. Record the new revision only after they pass.
+
+On failure, stop writes. Roll back the server and web files together only if the previous server accepts the migrated schema and history. Otherwise use the [recovery procedure](docs/operations/recovery.md). The [release rehearsal](docs/operations/release.md) demonstrates static activation with fixtures. It does not upgrade the backend.

@@ -2,7 +2,7 @@
 
 Host your own apps under one domain. Home includes passkey sign-in at `/auth`. Console manages applications, storage and access.
 
-For a fresh VPS, give your agent [SETUP.md](SETUP.md). Keep the bootstrap secret and recovery codes private.
+Give your agent [SETUP.md](SETUP.md) to plan, deploy or update an installation on your own infrastructure. Keep the bootstrap secret and recovery codes private.
 
 [Tide](modules/tide/README.md) runs on the shared server and ships as a static web app and a Chromium extension.
 

@@ -1,7 +1,17 @@
 {
   "name": "@envoyos/testing",
   "version": "0.0.1",
-  "private": true,
+  "private": false,
+  "description": "Effect test fixtures for EnvoyOS identities, capabilities and application services.",
+  "homepage": "https://github.com/envoyos/envoyos/tree/main/packages/testing#readme",
+  "bugs": {
+    "url": "https://github.com/envoyos/envoyos/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/envoyos/envoyos.git",
+    "directory": "packages/testing"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -28,5 +38,9 @@
   },
   "peerDependencies": {
     "effect": "4.2.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

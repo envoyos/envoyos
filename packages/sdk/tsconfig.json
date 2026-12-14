@@ -11,6 +11,8 @@
   "references": [],
   "compilerOptions": {
     "types": [],
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "sourceMap": false,
+    "declarationMap": false
   }
 }

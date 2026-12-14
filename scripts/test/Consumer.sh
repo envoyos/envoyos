@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-pnpm exec tsc -b packages/runtime packages/testing packages/react
 node --conditions=workspace-source scripts/distribution/Bundle.ts
 mkdir -p research/scratchpad
 stage=$(mktemp -d "$PWD/research/scratchpad/consumer.XXXXXXXX")
@@ -14,14 +13,19 @@ cleanup() {
   rm -rf "$stage"
 }
 trap 'cleanup "${1:-}"' EXIT
+case "${1:-}" in
+  ""|--registry) archives="$stage"; bash scripts/distribution/Pack.sh "$archives" ;;
+  --input) archives=${2:?Missing input directory} ;;
+  --output) archives=${2:?Missing output directory}; bash scripts/distribution/Pack.sh "$archives" ;;
+  *) echo "Usage: Consumer.sh [--registry | --input DIR | --output DIR]" >&2; exit 2 ;;
+esac
+version=$(jq -er .version apps/cli/package.json)
 mkdir "$stage/input"
 for id in sdk runtime testing react ui; do
-  (cd "packages/$id" && pnpm pack --pack-destination "$stage" > /dev/null)
-  tar -xzf "$stage"/envoyos-"$id"-*.tgz -C "$stage"
-  (cd "$stage/package" && node "$root/scripts/test/consumer/Pack.mjs")
+  cp "$archives/envoyos-$id-$version.tgz" "$stage/input/$id.tgz"
+  tar -xzf "$stage/input/$id.tgz" -C "$stage"
+  (cd "$stage/package" && node "$root/scripts/test/consumer/Pack.mjs" "$id" "$version")
   cp "$stage/package/package.json" "$stage/input/$id.json"
-  (cd "$stage/package" && npm pack --silent --ignore-scripts --pack-destination "$stage/input" >/dev/null)
-  mv "$stage/input"/envoyos-"$id"-*.tgz "$stage/input/$id.tgz"
   rm -rf "$stage/package"
 done
 cp scripts/dist/envoyos.mjs scripts/test/consumer/{Registry.mjs,Exports.mjs,Install.sh,Smoke.mjs,Boundary.txt} "$stage/input/"

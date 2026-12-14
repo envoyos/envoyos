@@ -1,7 +1,17 @@
 {
   "name": "@envoyos/sdk",
   "version": "0.0.1",
-  "private": true,
+  "private": false,
+  "description": "Effect contracts for EnvoyOS applications, capabilities and platform services.",
+  "homepage": "https://github.com/envoyos/envoyos/tree/main/packages/sdk#readme",
+  "bugs": {
+    "url": "https://github.com/envoyos/envoyos/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/envoyos/envoyos.git",
+    "directory": "packages/sdk"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -145,5 +155,9 @@
   },
   "peerDependencies": {
     "effect": "4.2.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

@@ -17,6 +17,8 @@
     "types": [
       "node"
     ],
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "sourceMap": false,
+    "declarationMap": false
   }
 }

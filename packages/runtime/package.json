@@ -1,7 +1,17 @@
 {
   "name": "@envoyos/runtime",
   "version": "0.0.1",
-  "private": true,
+  "private": false,
+  "description": "Node.js services for running independent EnvoyOS applications with Effect and PostgreSQL.",
+  "homepage": "https://github.com/envoyos/envoyos/tree/main/packages/runtime#readme",
+  "bugs": {
+    "url": "https://github.com/envoyos/envoyos/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/envoyos/envoyos.git",
+    "directory": "packages/runtime"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -112,5 +122,9 @@
   },
   "peerDependencies": {
     "effect": "4.2.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

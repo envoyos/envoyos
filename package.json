@@ -67,7 +67,7 @@
     "approvals": "node --conditions=workspace-source apps/server/src/Operator.ts approvals",
     "preview:uikit": "pnpm --filter @envoyos/uikit dev",
     "release:check": "node scripts/distribution/Record.ts",
-    "release:version": "pnpm_config_verify_deps_before_run=false changeset version && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts && node scripts/distribution/Record.ts --write && dprint fmt"
+    "release:version": "pnpm release:check && pnpm_config_verify_deps_before_run=false changeset version && pnpm install --no-frozen-lockfile --ignore-scripts && node scripts/distribution/Record.ts --write && dprint fmt"
   },
   "devDependencies": {
     "@changesets/cli": "3.2.0",

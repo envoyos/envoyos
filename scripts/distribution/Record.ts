@@ -20,8 +20,16 @@ Effect.gen(function*() {
   const anchor = yield* manifest("apps/cli")
   const version = anchor.version
   const write = argv.includes("--write")
-  const released = write || (yield* fs.exists("release.json"))
+  const released = write || (yield* fs.exists("release.json")) || (yield* fs.exists("apps/cli/CHANGELOG.md"))
   const notes = new Set<string>()
+
+  // Reusing an archived filename overwrites the earlier beta note when Changesets stages the next build.
+  if (yield* fs.exists(".changeset/pre")) {
+    const archived = new Set(yield* fs.readDirectory(".changeset/pre"))
+    const duplicate = (yield* fs.readDirectory(".changeset")).find((name) => archived.has(name))
+
+    if (duplicate) return yield* Effect.fail("Rename changeset already in prerelease history: " + duplicate)
+  }
 
   const names = ["cli", "sdk", "runtime", "testing", "react", "ui"]
   const config = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Struct({
@@ -38,7 +46,7 @@ Effect.gen(function*() {
   for (const name of names) {
     const path = name === "cli" ? "apps/cli" : "packages/" + name
     const pkg = yield* manifest(path)
-    if (pkg.name !== "@envoyos/" + name || pkg.version !== version || !pkg.private) {
+    if (pkg.name !== "@envoyos/" + name || pkg.version !== version || pkg.private !== (name === "cli")) {
       return yield* Effect.fail("Unexpected release package, version or visibility in " + path)
     }
 
@@ -47,8 +55,13 @@ Effect.gen(function*() {
     const [heading, body] = changelog.split(/^## /m)[1]?.split(/\n([\s\S]*)/) ?? []
     if (heading !== version) return yield* Effect.fail("Missing current changelog in " + path)
 
-    const entry = body.trim()
-    if (entry && entry !== "No changes in this release.") notes.add(entry)
+    // Changesets repeats a shared entry in every affected package and appends dependency bookkeeping.
+    for (const entry of body.split(/^(?=- |### )/m)) {
+      if (!entry.startsWith("- ")) continue
+      if (entry.startsWith("- Updated dependencies") || entry.startsWith("- @envoyos/")) continue
+
+      notes.add(entry.trimEnd())
+    }
   }
 
   const source =
@@ -60,7 +73,7 @@ Effect.gen(function*() {
   if (!released) return
   if (!notes.size) return yield* Effect.fail("Missing release notes")
 
-  const record = JSON.stringify({ version, notes: [...notes].join("\n\n") }, null, 2) + "\n"
+  const record = JSON.stringify({ version, notes: [...notes].join("\n") }, null, 2) + "\n"
   if (write) yield* fs.writeFileString("release.json", record)
   if ((yield* fs.readFileString("release.json")) !== record) return yield* Effect.fail("Stale release record")
 }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain)

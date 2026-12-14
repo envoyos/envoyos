@@ -10,7 +10,9 @@
       "DOM",
       "DOM.Iterable"
     ],
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "sourceMap": false,
+    "declarationMap": false
   },
   "references": [
     {

@@ -11,28 +11,10 @@ import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
-import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
 
+import { migratorConnection } from "../DatabaseConfig.ts"
 import { MigrationError, runMigrations } from "./Runner.ts"
-
-/**
- * Shared connection for offline operations against the migration journal.
- *
- * @stability unstable
- * @category configuration
- * @since 0.0.1
- */
-export const migratorConnection = Effect.gen(function*() {
-  const file = yield* Config.option(Config.String("MIGRATOR_PASSWORD_FILE"))
-  if (Option.isNone(file)) return { url: yield* Config.Redacted("DATABASE_MIGRATION_URL") }
-
-  const fs = yield* FileSystem.FileSystem
-  const password = Redacted.make((yield* fs.readFileString(file.value)).trimEnd())
-
-  return { host: "postgres", port: 5432, database: "workspace", username: "migrator", password }
-})
 
 /**
  * Runs the selected migration operation with the migrator role and reports the affected batches.

@@ -9,8 +9,7 @@ import { defineRelations } from "drizzle-orm"
 import * as PgDrizzle from "drizzle-orm/effect-postgres"
 import { Context, Effect, Layer } from "effect"
 
-import { databaseConfig } from "./DatabaseConfig.ts"
-import { migratorConnection } from "./migrations/Command.ts"
+import { databaseConfig, migratorConnection } from "./DatabaseConfig.ts"
 import { idempotency } from "./schema/Idempotency.ts"
 
 const relations = defineRelations({ idempotency })

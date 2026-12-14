@@ -14,15 +14,29 @@ const boundedDuration = Schema.DurationFromString.check(Schema.makeFilter((durat
 const timeout = (name: string, seconds: number) =>
   Config.schema(boundedDuration, name).pipe(Config.withDefault(Duration.seconds(seconds)))
 
-const connection = Effect.gen(function*() {
-  const file = yield* Config.option(Config.String("RUNTIME_PASSWORD_FILE"))
-  if (Option.isNone(file)) return { url: yield* Config.Redacted("DATABASE_URL") }
+const connection = Effect.fnUntraced(function*(role: "runtime" | "migrator") {
+  const file = yield* Config.option(
+    Config.String(role === "runtime" ? "RUNTIME_PASSWORD_FILE" : "MIGRATOR_PASSWORD_FILE")
+  )
+
+  if (Option.isNone(file)) {
+    return { url: yield* Config.Redacted(role === "runtime" ? "DATABASE_URL" : "DATABASE_MIGRATION_URL") }
+  }
 
   const fs = yield* FileSystem.FileSystem
   const password = Redacted.make((yield* fs.readFileString(file.value)).trimEnd())
 
-  return { host: "postgres", port: 5432, database: "workspace", username: "runtime", password }
+  return { host: "postgres", port: 5432, database: "workspace", username: role, password }
 })
+
+/**
+ * Offline recovery and schema changes use the migrator credentials exclusively.
+ *
+ * @category configuration
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const migratorConnection = connection("migrator")
 
 /**
  * Pool limits and runtime credentials. A mounted password file takes precedence over the connection URL.
@@ -32,7 +46,7 @@ const connection = Effect.gen(function*() {
  * @since 0.0.1
  */
 export const databaseConfig = Effect.gen(function*() {
-  const credentials = yield* connection
+  const credentials = yield* connection("runtime")
   const maxConnections = yield* Config.schema(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 })),
     "DATABASE_POOL_MAX"

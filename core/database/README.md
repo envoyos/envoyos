@@ -20,7 +20,7 @@ Review the generated SQL before applying it. For a development fixture, use `pnp
 
 ## Where to make changes
 
-[Database.ts](src/Database.ts) provides a scoped PostgreSQL pool and Drizzle transactions. [DatabaseConfig.ts](src/DatabaseConfig.ts) reads the runtime credentials. [The migration runner](src/migrations/Runner.ts) checks schema compatibility before the server accepts work.
+[Database.ts](src/Database.ts) provides a scoped PostgreSQL pool and Drizzle transactions. [DatabaseConfig.ts](src/DatabaseConfig.ts) reads credentials for each role. The runtime uses `RUNTIME_PASSWORD_FILE` or `DATABASE_URL`. Migrations and offline recovery use `MIGRATOR_PASSWORD_FILE` or `DATABASE_MIGRATION_URL`. A configured file takes precedence. An unreadable file fails startup for that role. [The migration runner](src/migrations/Runner.ts) checks schema compatibility before the server accepts work.
 
 Keep generated SQL in [the server migration history](../../apps/server/drizzle). Fixture tables have a [separate history](../../apps/server/drizzle-fixtures). Run `pnpm test:database` at the repository root to exercise the schema in Docker.
 

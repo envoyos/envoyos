@@ -1,0 +1,224 @@
+/**
+ * Server-only authorization for independently hosted applications.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { AccessDenied } from "@envoyos/sdk/Access"
+import type { Manifest } from "@envoyos/sdk/Application"
+import { type BrowserSession, Exchange, Reply } from "@envoyos/sdk/Installation"
+import { Clock, Config, Context, Effect, Layer, Redacted, Schema, Stream } from "effect"
+import {
+  FetchHttpClient,
+  HttpBody,
+  HttpClient,
+  HttpClientRequest,
+  HttpRouter,
+  HttpServerRequest,
+  HttpServerResponse
+} from "effect/http"
+import { createHash, randomBytes } from "node:crypto"
+
+/**
+ * The configured issuer did not return a trustworthy response.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class IssuerUnavailable extends Schema.TaggedError<IssuerUnavailable>()("IssuerUnavailable", {}) {}
+
+type Decision = Extract<typeof Reply.Type, { _tag: "Check" }>
+
+/**
+ * The authenticated request and an online operation check bound to that request's app token.
+ * Authorize only on an explicit allow. Repeat the check before each privileged operation.
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
+export class InstalledSession extends Context.Service<
+  InstalledSession,
+  typeof BrowserSession.Type & {
+    readonly check: (operation: string, resource: string) => Effect.Effect<Decision, AccessDenied | IssuerUnavailable>
+  }
+>()("@envoyos/runtime/InstalledSession") {}
+
+const originSchema = Schema.NonEmptyString.check(
+  Schema.makeFilter((value) => URL.canParse(value) && value.startsWith("https://") && new URL(value).origin === value)
+)
+
+const cookie = (name: string, value: string, maxAge: "5 minutes" | "7 days" | 0) =>
+  HttpServerResponse.setCookieUnsafe(name, value, { path: "/", secure: true, httpOnly: true, sameSite: "lax", maxAge })
+
+const privateResponse = HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
+const failure = (error: AccessDenied | IssuerUnavailable) =>
+  HttpServerResponse.empty({ status: error instanceof AccessDenied ? 401 : 503 }).pipe(privateResponse)
+
+/**
+ * Acquire once with FetchHttpClient.layer. Mount routes next to the API and provide protect to private routes.
+ * Guests require explicit opt-in and an active invitation. Keep app credentials outside the browser.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const installed = Effect.fn("App.installed")(function*(manifest: Manifest, options?: { allowGuests?: boolean }) {
+  const client = yield* HttpClient.HttpClient
+  const clock = yield* Clock.Clock
+  const issuer = yield* Config.schema(originSchema, "ENVOYOS_ISSUER")
+  const origin = yield* Config.schema(originSchema, "ENVOYOS_ORIGIN")
+  const installation = yield* Config.schema(Schema.String.check(Schema.isUUID()), "ENVOYOS_INSTALLATION")
+  const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
+  if (!issuer.startsWith("https://api.") || issuer === origin || !/^[\w.-]{32,256}$/.test(Redacted.value(credential))) {
+    return yield* new AccessDenied()
+  }
+  const binding = { issuer, origin, installation, application: manifest.id }
+  const home = issuer.replace("https://api.", "https://")
+  const request = Effect.fnUntraced(
+    function*(input: typeof Exchange.Type) {
+      if (!Schema.is(Exchange)(input)) return yield* new AccessDenied()
+      const response = yield* client.execute(
+        HttpClientRequest.post(issuer + "/installed/session").pipe(
+          HttpClientRequest.bearerToken(credential),
+          HttpClientRequest.bodyJsonUnsafe(input)
+        )
+      ).pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+        Effect.mapError(() => new IssuerUnavailable())
+      )
+      if (response.status === 401 || response.status === 403) return yield* new AccessDenied()
+      if (response.status !== 200) return yield* new IssuerUnavailable()
+      const result = yield* response.json.pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Reply)),
+        Effect.mapError(() => new IssuerUnavailable())
+      )
+      if (
+        result.installation !== installation || result.origin !== origin || result.issuer !== issuer ||
+        result.application !== manifest.id || result._tag !== input._tag
+      ) return yield* new IssuerUnavailable()
+      return result
+    },
+    (effect) =>
+      effect.pipe(
+        Effect.timeout("5 seconds"),
+        Effect.catchTag("TimeoutError", () => Effect.fail(new IssuerUnavailable()))
+      )
+  )
+
+  const browser = Effect.gen(function*() {
+    const req = yield* HttpServerRequest.HttpServerRequest
+    if (
+      "https://" + req.headers.host !== origin || req.headers.authorization !== undefined ||
+      (req.headers.origin !== undefined && req.headers.origin !== origin)
+    ) return yield* new AccessDenied()
+    return req
+  })
+
+  const login = Effect.gen(function*() {
+    yield* browser
+    const verifier = randomBytes(32).toString("base64url")
+    const challenge = createHash("sha256").update(verifier).digest("base64url")
+    const result = yield* request({ ...binding, _tag: "Begin", challenge })
+    if (result._tag !== "Begin" || result.home !== home) return yield* new IssuerUnavailable()
+    return HttpServerResponse.redirect(home + "/auth/authorize?state=" + result.state).pipe(
+      cookie("__Host-flow", result.state + "." + verifier, "5 minutes"),
+      privateResponse
+    )
+  })
+
+  const callback = Effect.gen(function*() {
+    const req = yield* browser
+    const query = new URL(req.url, origin).searchParams
+    const [state, verifier, extra] = (req.cookies["__Host-flow"] ?? "").split(".")
+    if (!state || !verifier || extra !== undefined || state !== query.get("state") || query.size !== 2) {
+      return yield* new AccessDenied()
+    }
+    const result = yield* request({ ...binding, _tag: "Exchange", state, code: query.get("code") ?? "", verifier })
+    if (result._tag !== "Exchange") return yield* new IssuerUnavailable()
+    return HttpServerResponse.redirect(manifest.surfaces?.includes("web") ? "/" : "/auth/session").pipe(
+      cookie("__Host-flow", "", 0),
+      cookie("__Host-installed", result.token, "7 days"),
+      privateResponse
+    )
+  })
+
+  const authenticate = Effect.gen(function*() {
+    const req = yield* browser
+    const token = req.cookies["__Host-installed"]
+    if (!token) return yield* new AccessDenied()
+    const result = yield* request({ ...binding, _tag: "Session", token })
+    if (result._tag !== "Session") return yield* new IssuerUnavailable()
+    const { actor, csrf, revision, name, icon } = result
+    if (
+      req.method !== "GET" && req.method !== "HEAD" && (req.headers.origin !== origin || req.headers["x-csrf"] !== csrf)
+    ) {
+      return yield* new AccessDenied()
+    }
+    const check = Effect.fnUntraced(function*(operation: string, resource: string) {
+      const { required, optional } = manifest.capabilities
+      if (!required.includes(operation) && !optional.includes(operation)) return yield* new AccessDenied()
+      const decision = yield* request({ ...binding, _tag: "Check", operation, resource, token })
+      if (decision._tag !== "Check") return yield* new IssuerUnavailable()
+      return decision
+    })
+    const revoked = request({ ...binding, _tag: "Session", token }).pipe(
+      Effect.delay("5 seconds"),
+      Effect.forever,
+      Effect.flip,
+      Effect.provideService(Clock.Clock, clock)
+    )
+    return { actor, csrf, revision, name, ...(icon ? { icon } : {}), check, revoked }
+  })
+
+  const protectWith = (
+    scope?: (
+      request: HttpServerRequest.HttpServerRequest,
+      actor: typeof BrowserSession.Type.actor
+    ) => { operation: string; resource: string } | undefined
+  ) =>
+    HttpRouter.middleware<{ provides: InstalledSession }>()((route) => Effect.gen(function*() {
+      const current = yield* Effect.result(authenticate)
+      if (current._tag === "Failure") return failure(current.failure)
+      if (!options?.allowGuests && current.success.actor.kind === "guest") {
+        return HttpServerResponse.empty({ status: 403 }).pipe(privateResponse)
+      }
+      if (scope) {
+        const action = scope(yield* HttpServerRequest.HttpServerRequest, current.success.actor)
+        if (!action) return HttpServerResponse.empty({ status: 403 }).pipe(privateResponse)
+        const result = yield* Effect.result(current.success.check(action.operation, action.resource))
+        if (result._tag === "Failure") return failure(result.failure)
+        if (result.success.decision !== "allow") return HttpServerResponse.empty({ status: 403 }).pipe(privateResponse)
+      }
+      const response = yield* route.pipe(
+        Effect.provideService(InstalledSession, current.success),
+        Effect.map(privateResponse)
+      )
+      const { body } = response
+      if (body._tag !== "Stream") return response
+      const stream = body.stream.pipe(Stream.interruptWhen(current.success.revoked))
+      return HttpServerResponse.setBody(response, HttpBody.stream(stream, body.contentType, body.contentLength))
+    })).layer
+
+  const protect = protectWith()
+  const session = HttpRouter.add(
+    "GET",
+    "/auth/session",
+    Effect.gen(function*() {
+      const { actor, csrf, revision, name, icon } = yield* InstalledSession
+      return HttpServerResponse.jsonUnsafe({ actor, csrf, revision, name, icon })
+    })
+  ).pipe(Layer.provide(protect))
+
+  const routes = Layer.mergeAll(
+    HttpRouter.add(
+      "GET",
+      "/auth/login",
+      Effect.match(login, { onFailure: failure, onSuccess: (response) => response })
+    ),
+    HttpRouter.add(
+      "GET",
+      "/auth/callback",
+      Effect.match(callback, { onFailure: failure, onSuccess: (response) => response })
+    ),
+    session
+  )
+  return { routes, protect, protectWith }
+})

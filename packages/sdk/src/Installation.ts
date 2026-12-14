@@ -1,0 +1,68 @@
+/**
+ * Server-to-server exchange bound to a single registered HTTPS origin.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Schema } from "effect"
+
+import { displayName, Manifest } from "./Application.ts"
+import { capability } from "./Capability.ts"
+import { applicationId } from "./Identifiers.ts"
+import { Session } from "./Session.ts"
+
+const token = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/))
+const binding = {
+  installation: Schema.String.check(Schema.isUUID()),
+  application: applicationId,
+  issuer: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
+  origin: Schema.NonEmptyString.check(Schema.isMaxLength(512))
+}
+
+/**
+ * The app presents its credential separately in Authorization. Only the backend may send requests.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Exchange = Schema.Union([
+  Schema.TaggedStruct("Begin", { ...binding, challenge: token }),
+  Schema.TaggedStruct("Exchange", { ...binding, state: token, code: token, verifier: token }),
+  Schema.TaggedStruct("Session", { ...binding, token }),
+  Schema.TaggedStruct("Check", {
+    ...binding,
+    token,
+    operation: capability,
+    resource: Schema.NonEmptyString.check(Schema.isMaxLength(512))
+  })
+])
+
+/**
+ * Public identity and presentation for the signed-in application shell.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const BrowserSession = Schema.Struct({
+  ...Session.fields,
+  revision: Schema.Int,
+  name: displayName,
+  icon: Manifest.fields.icon
+})
+
+/**
+ * The issuer echoes the installation and origin so the client can reject a response for another app.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Reply = Schema.Union([
+  Schema.TaggedStruct("Begin", { ...binding, state: token, home: Schema.NonEmptyString }),
+  Schema.TaggedStruct("Exchange", { ...binding, token }),
+  Schema.TaggedStruct("Session", { ...binding, ...BrowserSession.fields }),
+  Schema.TaggedStruct("Check", {
+    ...binding,
+    decision: Schema.Literals(["allow", "deny", "approval", "limit"]),
+    reason: Schema.String,
+    source: Schema.String
+  })
+])

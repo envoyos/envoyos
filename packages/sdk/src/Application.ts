@@ -8,7 +8,13 @@ import { Effect, Schema } from "effect"
 import { capability, Discovery } from "./Capability.ts"
 import { applicationId } from "./Identifiers.ts"
 
-const label = Schema.NonEmptyString.check(Schema.isMaxLength(128), Schema.isPattern(/\S/))
+/**
+ * Safe public name shared by release defaults, owner overrides and operator locks.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const displayName = Schema.NonEmptyString.check(Schema.isMaxLength(128), Schema.isPattern(/\S/))
 const names = Schema.Array(capability)
 
 /**
@@ -20,7 +26,7 @@ const names = Schema.Array(capability)
 export const Manifest = Schema.Struct({
   format: Schema.Literal(1),
   id: applicationId,
-  name: label,
+  name: displayName,
   description: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
   version: Schema.String.check(
     Schema.isPattern(/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}(?:-[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?$/)
@@ -28,7 +34,9 @@ export const Manifest = Schema.Struct({
   icon: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/))),
   surfaces: Schema.optionalKey(Schema.Array(Schema.Literals(["web", "worker", "api"]))),
   resources: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ name: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)), label }))
+    Schema.Array(
+      Schema.Struct({ name: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)), label: displayName })
+    )
   ),
   capabilities: Schema.Struct({ required: names, optional: names })
 }).check(Schema.makeFilter(({ capabilities, resources, surfaces }) => {

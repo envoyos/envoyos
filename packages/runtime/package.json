@@ -24,6 +24,11 @@
       "workspace-source": "./src/Session.ts",
       "types": "./dist/Session.d.ts",
       "default": "./dist/Session.js"
+    },
+    "./Installed": {
+      "workspace-source": "./src/Installed.ts",
+      "types": "./dist/Installed.d.ts",
+      "default": "./dist/Installed.js"
     }
   },
   "files": [

@@ -44,6 +44,11 @@
       "workspace-source": "./src/Live.ts",
       "types": "./dist/Live.d.ts",
       "default": "./dist/Live.js"
+    },
+    "./Installation": {
+      "workspace-source": "./src/Installation.ts",
+      "types": "./dist/Installation.d.ts",
+      "default": "./dist/Installation.js"
     }
   },
   "files": [

@@ -1,0 +1,154 @@
+import { assert, it } from "@effect/vitest"
+import { Application } from "@envoyos/sdk/Application"
+import { ConfigProvider, Effect, Layer, Stream } from "effect"
+import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
+import { TestClock } from "effect/testing"
+import { createHash, randomBytes, randomUUID } from "node:crypto"
+
+import { installed, InstalledSession } from "../src/Installed.ts"
+
+it.effect(
+  "exchanges a browser-bound verifier and checks online authorization on every request",
+  () =>
+    Effect.gen(function*() {
+      const app = Application.make({
+        id: "journal",
+        name: "Journal",
+        description: "Private journal",
+        version: "1.0.0",
+        surfaces: ["web"],
+        capabilities: { required: [], optional: ["ai.generate"] }
+      })
+      const origin = "https://journal.example.org"
+      const issuer = "https://api.example.org"
+      const installation = randomUUID()
+      const secret = randomBytes(32).toString("base64url")
+      const state = randomBytes(32).toString("base64url")
+      const code = randomBytes(32).toString("base64url")
+      const token = randomBytes(32).toString("base64url")
+      let challenge = ""
+      let mode = "active"
+
+      const fetch: typeof globalThis.fetch = (url, init) => {
+        const req = new Request(url, init)
+        assert.strictEqual(req.url, issuer + "/installed/session")
+        assert.strictEqual(req.headers.get("authorization"), "Bearer " + secret)
+        assert.strictEqual(req.redirect, "error")
+        assert.isFalse(req.headers.has("cookie"))
+        return req.json().then((input) => {
+          const binding = { application: app.id, origin, issuer, installation, _tag: input._tag }
+          assert.containsSubset(input, binding)
+          if (input._tag === "Begin") {
+            challenge = input.challenge
+            return Response.json({ ...binding, state, home: "https://example.org" })
+          }
+          if (input._tag === "Exchange") {
+            assert.strictEqual(createHash("sha256").update(input.verifier).digest("base64url"), challenge)
+            assert.strictEqual(input.state, state)
+            assert.strictEqual(input.code, code)
+            return Response.json({ ...binding, token })
+          }
+          assert.strictEqual(input.token, token)
+          if (mode === "revoked") return new Response(null, { status: 401 })
+          if (mode === "outage") return new Response(null, { status: 503 })
+          if (input._tag === "Check") {
+            assert.strictEqual(input.operation, "ai.generate")
+            assert.strictEqual(input.resource, "entry/1")
+            return Response.json({
+              ...binding,
+              decision: mode === "limit" ? "limit" : "allow",
+              source: "grant",
+              reason: "granted"
+            })
+          }
+          return Response.json({
+            ...binding,
+            installation: mode === "swapped" ? randomUUID() : installation,
+            actor: { id: "alice", kind: mode === "guest" ? "guest" : "owner", fresh: true },
+            name: "My journal",
+            csrf: "proof",
+            revision: 1
+          })
+        })
+      }
+      const client = HttpClient.transformResponse(
+        yield* HttpClient.HttpClient,
+        (response) => Effect.provideService(response, FetchHttpClient.Fetch, fetch)
+      )
+      const auth = yield* installed(app).pipe(
+        Effect.provideService(HttpClient.HttpClient, client),
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+          ENVOYOS_ISSUER: issuer,
+          ENVOYOS_ORIGIN: origin,
+          ENVOYOS_INSTALLATION: installation,
+          ENVOYOS_CREDENTIAL: secret
+        })))
+      )
+      const generate = HttpRouter.add(
+        "POST",
+        "/generate",
+        Effect.gen(function*() {
+          const current = yield* InstalledSession
+          assert.strictEqual((yield* Effect.flip(current.check("billing.create", "entry/1")))._tag, "AccessDenied")
+          return HttpServerResponse.text("allow")
+        }).pipe(Effect.orDie)
+      ).pipe(Layer.provide(auth.protectWith(() => ({ operation: "ai.generate", resource: "entry/1" }))))
+      const live = HttpRouter.add(
+        "GET",
+        "/live",
+        HttpServerResponse.stream(
+          Stream.concat(Stream.make(new TextEncoder().encode("open")), Stream.never)
+        )
+      ).pipe(Layer.provide(auth.protect))
+      const { handler, dispose } = HttpRouter.toWebHandler(Layer.mergeAll(auth.routes, generate, live), {
+        disableLogger: true
+      })
+      yield* Effect.addFinalizer(() => Effect.promise(dispose))
+      const request = (path: string, headers: Record<string, string> = {}) =>
+        Effect.promise(() =>
+          handler(
+            new Request(origin + path, {
+              method: path === "/generate" ? "POST" : "GET",
+              headers: { host: "journal.example.org", ...headers }
+            })
+          )
+        )
+      const login = yield* request("/auth/login")
+      assert.strictEqual(login.headers.get("location"), "https://example.org/auth/authorize?state=" + state)
+      const flow = login.headers.get("set-cookie")!
+      assert.match(flow, /HttpOnly/i)
+      assert.match(flow, /Secure/i)
+      const callback = "/auth/callback?code=" + code + "&state=" + state
+      assert.strictEqual((yield* request(callback)).status, 401)
+      const completed = yield* request(callback, { cookie: flow.split(";")[0] })
+      assert.strictEqual(completed.headers.get("location"), "/")
+      const cookie = "__Host-installed=" + token
+      assert.include(completed.headers.get("set-cookie")!, cookie)
+      assert.strictEqual((yield* request("/auth/session", { cookie, host: "other.example.org" })).status, 401)
+      const session = yield* request("/auth/session", { cookie })
+      assert.strictEqual(session.status, 200)
+      assert.notInclude(yield* Effect.promise(() => session.text()), token)
+      assert.strictEqual((yield* request("/generate", { cookie, origin })).status, 401)
+      const headers = { cookie, origin, "x-csrf": "proof" }
+      const reply = yield* request("/generate", headers)
+      assert.strictEqual(yield* Effect.promise(() => reply.text()), "allow")
+      const stream = yield* request("/live", { cookie })
+      assert.strictEqual(stream.status, 200)
+      const reader = stream.body!.getReader()
+      assert.strictEqual(new TextDecoder().decode((yield* Effect.promise(() => reader.read())).value), "open")
+      for (
+        const [reason, status] of [
+          ["limit", 403],
+          ["guest", 403],
+          ["swapped", 503],
+          ["outage", 503],
+          ["revoked", 401]
+        ] as const
+      ) {
+        mode = reason
+        assert.strictEqual((yield* request("/generate", headers)).status, status)
+      }
+      yield* TestClock.adjust("5 seconds")
+      assert.isTrue((yield* Effect.promise(() => reader.read())).done)
+    }).pipe(Effect.provide(FetchHttpClient.layer))
+)

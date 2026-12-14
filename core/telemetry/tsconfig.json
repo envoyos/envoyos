@@ -34,16 +34,7 @@
       "path": "../../core/notifications"
     },
     {
-      "path": "../../core/search"
-    },
-    {
       "path": "../../core/storage"
-    },
-    {
-      "path": "../../core/settings"
-    },
-    {
-      "path": "../../core/cache"
     },
     {
       "path": "../../core/agents"

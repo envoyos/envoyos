@@ -58,10 +58,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
           )
         )
         const item = { app, owner: account, key: "example" }
-        const write = charge(db, item, { bytes: 50, pending: false }, Effect.void)
+        const write = charge(db, item, { bytes: 50 }, Effect.void)
 
         yield* write
         assert.strictEqual((yield* Effect.flip(toggle(true, false)))._tag, "Unauthorized")
+        yield* Effect.flip(charge(db, item, { bytes: 1 }, Effect.fail("interrupted")))
         yield* toggle(true)
         const [installation] = yield* db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
         assert.deepStrictEqual(installation.blocked, ["storage"])

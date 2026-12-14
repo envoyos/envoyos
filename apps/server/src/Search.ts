@@ -11,11 +11,11 @@ import { ConfigProvider, Effect } from "effect"
 import { Command } from "effect/cli"
 
 import { serverConfig } from "./config/ServerConfig.ts"
-import { providers } from "./modules/workspace/Providers.ts"
+import { rebuildSources } from "./modules/workspace/InstalledSearch.ts"
 
 serverConfig.pipe(
   Effect.flatMap((config) =>
-    searchCommand(providers(config.apps.map((a) => a.id))).pipe(Command.run({ version: platformVersion }))
+    searchCommand(rebuildSources(config.apps.map((a) => a.id))).pipe(Command.run({ version: platformVersion }))
   ),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
   NodeRuntime.runMain

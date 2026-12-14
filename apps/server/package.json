@@ -20,6 +20,7 @@
     "@envoyos/notifications": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/recovery": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
     "@envoyos/search": "workspace:*",
     "@envoyos/settings": "workspace:*",
     "@envoyos/sharing": "workspace:*",

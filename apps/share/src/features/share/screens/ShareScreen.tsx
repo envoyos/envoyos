@@ -50,6 +50,7 @@ export function ShareScreen() {
             </a>
           </header>
           <div id="media"></div>
+          <p>Access can end at any time. Files you download stay on your device.</p>
         </div>
         <pre id="preview"></pre>
         <form id="drop" hidden>

@@ -152,7 +152,20 @@ export const mutate = Effect.fnUntraced(
           eq(objects.app, app),
           eq(objects.owner, owner),
           isNull(objects.deletedAt),
-          or(eq(objects.id, id), and(eq(objects.sourceId, id), inArray(objects.variant, ["auto-preview", "auto-ocr"])))
+          or(
+            eq(objects.id, id),
+            and(
+              eq(objects.sourceId, id),
+              inArray(objects.variant, [
+                "auto-preview",
+                "auto-ocr",
+                "job-thumbnail",
+                "job-pdf",
+                "job-ocr",
+                "job-derivative"
+              ])
+            )
+          )
         )).returning({ id: objects.id, blobId: objects.blobId })
 
         for (const file of retired) {

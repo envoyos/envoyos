@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto"
 
 import { type Access, event, UploadError } from "../Contract.ts"
 import { ProviderError, StorageProvider } from "../provider/StorageProvider.ts"
+import { checkCollection } from "./Collections.ts"
 import { ancestry } from "./Publication.ts"
 import { lockQuota, usage } from "./Quota.ts"
 import { type Upload, uploads } from "./Schema.ts"
@@ -130,6 +131,7 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
       cleanedAt: null
     }
 
+    yield* checkCollection(tx, row, mediaType, bytes)
     yield* ancestry(tx, row, now)
     yield* tx.insert(uploads).values(row)
     yield* event(tx, app, owner, "storage.upload.reserved", id, now)

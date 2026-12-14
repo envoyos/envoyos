@@ -196,6 +196,7 @@ CREATE TABLE "core"."share_uploads" (
 );
 --> statement-breakpoint
 CREATE TABLE "core"."shares" (
+	"live" boolean DEFAULT false NOT NULL,
 	"id" uuid PRIMARY KEY,
 	"app" text NOT NULL,
 	"index_public" boolean DEFAULT false NOT NULL,
@@ -236,6 +237,8 @@ CREATE TABLE "core"."setting_revisions" (
 );
 --> statement-breakpoint
 CREATE TABLE "search"."documents" (
+	"local_path" text,
+	"semantic" boolean DEFAULT true NOT NULL,
 	"app" text,
 	"kind" text,
 	"id" text,
@@ -1030,7 +1033,6 @@ CREATE TABLE "storage"."native_objects" (
 	"owner" text,
 	"key" text,
 	"bytes" bigint NOT NULL,
-	"pending" boolean NOT NULL,
 	CONSTRAINT "native_objects_pkey" PRIMARY KEY("app","owner","key")
 );
 --> statement-breakpoint
@@ -1518,3 +1520,108 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON core.paused_schedules, core.workload_att
 
 --> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON core.blocked_capabilities TO runtime;
+--> statement-breakpoint
+CREATE TABLE "core"."installation_history" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"installation" uuid NOT NULL,
+	"at" bigint NOT NULL,
+	"actor" text NOT NULL,
+	"action" text NOT NULL,
+	"target" text NOT NULL,
+	"reason" text NOT NULL,
+	"outcome" text NOT NULL,
+	"request_id" text NOT NULL,
+	"previous_revision" integer NOT NULL,
+	"revision" integer NOT NULL,
+	"digest" text NOT NULL,
+	"grants" jsonb NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "core"."installations" (
+	"id" uuid PRIMARY KEY,
+	"slug" text NOT NULL UNIQUE,
+	"origin" text NOT NULL UNIQUE,
+	"publisher" text NOT NULL,
+	"digest" text NOT NULL,
+	"release" jsonb NOT NULL,
+	"name" text,
+	"locked_name" text,
+	"credential" text,
+	"revision" integer NOT NULL,
+	"status" text NOT NULL,
+	"grants" jsonb NOT NULL,
+	"healthy" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "core"."installation_operations" (
+	"operation" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"installation" uuid NOT NULL UNIQUE,
+	"hash" text NOT NULL,
+	"step" integer DEFAULT 0 NOT NULL,
+	"revision" integer NOT NULL,
+	"origin" text NOT NULL UNIQUE,
+	"digest" text NOT NULL,
+	"release" jsonb NOT NULL,
+	"grants" jsonb NOT NULL,
+	"token" text NOT NULL,
+	"credential" text
+);
+--> statement-breakpoint
+CREATE INDEX "installation_history_lookup" ON "core"."installation_history" ("installation","at");--> statement-breakpoint
+ALTER TABLE "core"."installation_operations" ADD CONSTRAINT "installation_operations_installation_installations_id_fkey" FOREIGN KEY ("installation") REFERENCES "core"."installations"("id") ON DELETE CASCADE;--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON core.installations, core.installation_operations TO runtime;
+--> statement-breakpoint
+GRANT SELECT, INSERT ON core.installation_history TO runtime;
+--> statement-breakpoint
+CREATE TABLE "storage"."collections" (
+	"app" text,
+	"owner" text,
+	"id" uuid,
+	"media_types" text[] NOT NULL,
+	"limit_bytes" bigint NOT NULL,
+	"retention_ms" bigint NOT NULL,
+	CONSTRAINT "collections_pkey" PRIMARY KEY("app","owner","id")
+);
+--> statement-breakpoint
+CREATE TABLE "storage"."processing_jobs" (
+	"app" text NOT NULL,
+	"owner" text NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	"object_id" uuid NOT NULL,
+	"version" integer NOT NULL,
+	"kind" text NOT NULL,
+	"implementation" text NOT NULL,
+	"units" bigint NOT NULL,
+	"consent" boolean NOT NULL,
+	"attempts" integer DEFAULT 1 NOT NULL,
+	"state" text NOT NULL,
+	"output" text,
+	"updated_at" bigint NOT NULL
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX "processing_input" ON "storage"."processing_jobs" ("object_id","kind","implementation");
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON storage.collections, storage.processing_jobs TO runtime;
+--> statement-breakpoint
+CREATE FUNCTION core.withdraw_projection() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    DELETE FROM search.documents WHERE app = OLD.id::text;
+    RETURN OLD;
+  END IF;
+  IF NEW.status <> 'removed'
+    AND (OLD.grants ? 'search.index') = (NEW.grants ? 'search.index')
+    AND (OLD.grants ? 'search.content') = (NEW.grants ? 'search.content')
+    AND (OLD.grants ? 'search.semantic') = (NEW.grants ? 'search.semantic')
+    AND OLD.release->'manifest'->'resources' IS NOT DISTINCT FROM NEW.release->'manifest'->'resources'
+  THEN RETURN NEW;
+  END IF;
+  -- A grant change can reproject the same revision. An actual deletion must remain final.
+  UPDATE search.documents SET deleted=true, title='', body='', digest='', local_path='withdrawn'
+    WHERE app=NEW.id::text AND NOT deleted;
+  DELETE FROM search.embeddings WHERE app=NEW.id::text;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER withdraw_projection AFTER UPDATE OR DELETE ON core.installations
+  FOR EACH ROW EXECUTE FUNCTION core.withdraw_projection();

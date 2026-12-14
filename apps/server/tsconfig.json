@@ -71,6 +71,9 @@
     },
     {
       "path": "../../core/applications"
+    },
+    {
+      "path": "../../packages/sdk"
     }
   ],
   "compilerOptions": {

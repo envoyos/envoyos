@@ -123,6 +123,14 @@ const readers = {
   database: Effect.fnUntraced(function*() {
     const db = yield* Database
     const [row] = yield* db.select({
+      database_size_bytes: sql`pg_database_size(current_database())`.mapWith(Number),
+      database_connections: sql`count(*)`.mapWith(Number),
+      database_connection_limit: sql`current_setting('max_connections')::int`.mapWith(Number),
+      database_migrations_applied: sql`(select count(*) from metadata.migrations)`.mapWith(Number),
+      database_runtime_owned_tables:
+        sql`(select count(*) from pg_tables where tableowner=current_user and schemaname not like 'pg_%')`.mapWith(
+          Number
+        ),
       database_pool_utilization_percent: sql`100.0 * count(*) / current_setting('max_connections')::int`.mapWith(
         Number
       ),

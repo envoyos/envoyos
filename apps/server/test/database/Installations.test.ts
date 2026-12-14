@@ -21,7 +21,8 @@ function publisher(slug: string) {
       description: "Test application",
       version,
       surfaces: ["web", "api"],
-      capabilities: { required: ["entries.read"], optional: ["entries.write"] }
+      resources: [{ name: "entry", label: "Entry" }],
+      capabilities: { required: ["entries.read"], optional: ["entries.write", "search.index"] }
     }
     const descriptor = JSON.stringify({
       manifest,
@@ -39,7 +40,7 @@ function publisher(slug: string) {
         signature: sign(null, signingBytes(descriptor), privateKey).toString("base64url")
       },
       origin: "https://" + slug + ".os.localhost",
-      grants: ["entries.read"]
+      grants: ["entries.read", "search.index"]
     }
   }
 }

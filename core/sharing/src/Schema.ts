@@ -25,6 +25,7 @@ export const shares = core.table("shares", {
   maxFiles: integer("max_files").default(10).notNull(),
   resourceId: uuid("resource_id").notNull(),
   version: text().notNull(),
+  live: boolean().notNull().default(false),
   audience: text().$type<typeof ShareAudience.Type>().notNull(),
   guestId: text("guest_id"),
   actions: text().$type<typeof ShareAction.Type>().array().notNull(),

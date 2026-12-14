@@ -20,7 +20,19 @@ Set `STORAGE_PROVIDER` for a single live location named `primary`. The existing 
 
 The first live location also holds application objects such as Studio media under `products/studio/`. Configure the [independent object archive](../operations/recovery.md) only for recovery jobs.
 
-## Use the API
+## Installed applications
+
+Use `@envoyos/runtime/Storage` from an authenticated backend. Declare a resource kind and request only the grants your app uses. The host derives the namespace from the installation and the collection from that kind. The caller must be the owner.
+
+- `storage.objects.configure` sets the accepted media types, aggregate byte limit and retention in milliseconds for an empty collection. Zero retention disables automatic expiry.
+- `storage.objects.reserve`, `storage.objects.write` and `storage.objects.publish` allow `upload(kind, { key, name, mediaType, body })` up to 1 MiB. Larger files use `reserve`, then `sign` for each missing part and `publish`. Reuse the key and digest to resume. Set `previousId` to publish a new version.
+- `storage.objects.read` covers `capacity`, `read` and `readPart`. Fetch larger files one MiB at a time and verify the full SHA-256 digest before use. `storage.objects.delete` retires a version and its generated outputs.
+- `storage.objects.share` covers `share` and `revoke`. Put the returned token in the Share URL fragment. Restrict actions, set an expiry and optionally limit redemptions. Choose a named guest or a link with an optional passphrase.
+- `storage.processing.run` and read access allow `@envoyos/runtime/Processing.run(kind, { id, kind: "scan", consent: false })`. Metadata and scans return receipts. Thumbnail, PDF, OCR and derivative jobs also require all three upload grants and return an output object ID. Retry the same request after an outage. Only set consent after permission to send bytes off host, including managed scanning at publication.
+
+Console shows used and reserved quota separately from retired physical bytes awaiting cleanup. Uploads lists pending transfers and recent processing attempts. For storage commands use the installation UUID as `--app`.
+
+## Built-in application API
 
 Start with Scalar at `/docs` on the API host. Use `/<app>/storage` on that host or `/api/storage` on an app with the proxy enabled. Send credentials and the app session's `X-CSRF` proof on browser writes. Only the owner can manage objects. A guest demo session grants no library access.
 
@@ -38,7 +50,7 @@ Start with Scalar at `/docs` on the API host. Use `/<app>/storage` on that host 
 
 Use [share-create](identity.md) at `/auth` on Home. Choose a guest, an unlisted link or an explicitly confirmed public grant. Public files require separate [search listing consent](workspace.md#find-records). The bucket stays private. Redeem on the share host. The viewer uses a 15-minute session. Revocation blocks the next request, including a new range. It cannot recall a download or interrupt a response already in progress.
 
-- For `resourceType: "file"`, use the object ID and grant preview, download or both. A link stays pinned to that version. A preview delivers bytes that a recipient can save.
+- For `resourceType: "file"`, use the object ID and grant preview, download or both. A link stays pinned to that version by default. Set `live: true` to follow replacements. Deleting the latest version blocks access. Live links cannot be publicly indexed. A preview delivers bytes that a recipient can save.
 - For `collection`, choose a UUID and assign it through `collectionId` during upload or POST `/objects/:id/collection`. Set it to null to remove the file. A collection grant follows current membership, including later additions.
 - For `drop`, use a fresh UUID and only the upload action. Set `maxFiles` and `maxBytes`. Defaults are 10 files and 1 GiB total per grant. Pending and completed files count. Each uploader needs the same browser cookie to resume. The drop grants no listing or read access. Completion checks the grant again.
 

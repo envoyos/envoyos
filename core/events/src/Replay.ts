@@ -8,7 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import { control, replay } from "@envoyos/protocol/Events"
 import { and, eq, inArray, lt, ne, notExists, or, sql } from "drizzle-orm"
 import { Clock, Effect, Metric, Schema } from "effect"
-import { EventError, supports } from "./Events.ts"
+import { deliveryPolicy, EventError, supports } from "./Events.ts"
 import { audit, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
 
 /**
@@ -30,8 +30,8 @@ export const recover = Effect.fn("Events.recover")(
       const { action, reason, preview } = request
       const selected: Array<string> = []
       if (action === "rebuild") {
-        const subscriber = "search.rebuild"
-        if (!supports(fact, subscriber) || request.subscriber && request.subscriber !== subscriber) {
+        const subscriber = request.subscriber ?? "search.rebuild"
+        if (!supports(fact, subscriber) || !deliveryPolicy(subscriber)?.rebuild) {
           return yield* new EventError({ reason: "Invalid" })
         }
         const previous = rows.find((row) => row.subscriber === subscriber)

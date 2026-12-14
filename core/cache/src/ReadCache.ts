@@ -54,7 +54,14 @@ const make = Effect.gen(function*() {
     "workspace:" + environment + ":" + encodeURIComponent(app) + ":" + operation + ":v1:"
   const stats = Effect.gen(function*() {
     const size = (yield* Cache.size(caches.settings)) + (yield* Cache.size(caches.search))
-    return { profile, ...counts, size }
+    return {
+      profile,
+      ...counts,
+      size,
+      settingsTtlMs: policies.settings.ttl,
+      searchTtlMs: policies.search.ttl,
+      capacity: policies.search.capacity + policies.settings.capacity
+    }
   })
 
   const invalidate = Effect.fnUntraced(function*(operation: Operation, app: string) {

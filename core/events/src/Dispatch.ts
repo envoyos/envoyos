@@ -8,7 +8,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { and, count, eq, gt, inArray, lte, min } from "drizzle-orm"
 import { Clock, Effect, Metric, Random } from "effect"
-import { type Envelope, supports } from "./Events.ts"
+import { deliveryPolicy, type Envelope, supports } from "./Events.ts"
 import { attempts, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
 
 const key = (event: string, subscriber: string) =>
@@ -29,7 +29,6 @@ export interface Claim {
   readonly retries: number
   readonly started: number
 }
-const replaySafe = new Set(["search", "search.rebuild", "live", "webhooks", "inbox"])
 
 const active = (claim: Claim, now: number) =>
   and(
@@ -77,14 +76,16 @@ export const reserve = Effect.fn("Events.reserve")(function*(subscriber: string)
     for (const { event, item } of rows) {
       const generation = item.generation + 1
       if (item.state === "claimed") {
-        yield* tx.update(attempts).set({ outcome: replaySafe.has(subscriber) ? "expired" : "unknown" }).where(
+        yield* tx.update(attempts).set({
+          outcome: deliveryPolicy(subscriber)?.onInterruption === "retry" ? "expired" : "unknown"
+        }).where(
           and(
             eq(attempts.event, event.id),
             eq(attempts.subscriber, subscriber),
             eq(attempts.generation, item.generation)
           )
         )
-        if (!replaySafe.has(subscriber)) {
+        if (deliveryPolicy(subscriber)?.onInterruption !== "retry") {
           yield* tx.update(deliveries).set({ state: "unknown", error: "VerifyProviderOutcome" }).where(
             key(event.id, subscriber)
           )
@@ -213,7 +214,7 @@ export const dispatch = Effect.fn("Events.dispatch")(function*(consumers: Readon
         const result = supports(claim.event, id)
           ? yield* consume(claim, id + ":" + claim.event.id).pipe(
             Effect.timeout("20 seconds"),
-            Effect.catch(() => Effect.succeed<Result>(replaySafe.has(id) ? "retry" : "unknown"))
+            Effect.catch(() => Effect.succeed<Result>(deliveryPolicy(id)?.onInterruption ?? "unknown"))
           )
           : "quarantined"
         yield* Effect.annotateCurrentSpan({ subscriber: id, outcome: result })

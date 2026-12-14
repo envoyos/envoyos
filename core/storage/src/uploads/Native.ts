@@ -21,7 +21,7 @@ import { nativeObjects } from "./Schema.ts"
 export class NativeQuotaExceeded extends Schema.TaggedError<NativeQuotaExceeded>()("NativeQuotaExceeded", {}) {}
 
 /**
- * Serialize writes, replacements, presigned reservations and deletes with managed uploads.
+ * Serialize writes, replacements and deletes with managed uploads.
  * Hold the owner's lock until storage acknowledges the mutation so a failed write rolls back its charge.
  *
  * @category operations
@@ -31,7 +31,7 @@ export class NativeQuotaExceeded extends Schema.TaggedError<NativeQuotaExceeded>
 export const charge = Effect.fnUntraced(function*<A, E>(
   db: Database["Service"],
   target: { readonly app: string; readonly owner: string; readonly key: string },
-  next: { readonly bytes: number; readonly pending: boolean } | null,
+  next: { readonly bytes: number } | null,
   write: Effect.Effect<A, E>
 ) {
   return yield* db.transaction((tx) => Effect.gen(function*() {

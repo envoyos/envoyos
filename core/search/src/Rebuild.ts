@@ -22,7 +22,13 @@ const progress = ({ model, phase, processed, failed, updatedAt }: Job) => ({
   updatedAt
 })
 const coverage = Effect.fnUntraced(function*(tx: Transaction, model: string) {
-  const [result] = yield* tx.select({ documents: count(), covered: count(embeddings.id), at: max(documents.indexedAt) })
+  const [result] = yield* tx.select({
+    documents: count(),
+    covered: sql<number>`count(*) filter (where ${embeddings.id} is not null or not ${documents.semantic})`.mapWith(
+      Number
+    ),
+    at: max(documents.indexedAt)
+  })
     .from(documents).leftJoin(
       embeddings,
       and(

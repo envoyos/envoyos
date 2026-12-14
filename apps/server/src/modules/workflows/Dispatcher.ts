@@ -21,7 +21,7 @@ import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { providers } from "../workspace/Providers.ts"
+import { rebuildSources } from "../workspace/InstalledSearch.ts"
 
 const repair = Schema.is(repairInput)
 const echo = Schema.is(echoInput)
@@ -50,7 +50,7 @@ const step = Effect.fnUntraced(
     if (row.job === "search.repair" && repair(row.input)) {
       const db = yield* Database
       const [current] = yield* db.select({ model: state.active }).from(state).where(eq(state.id, 1))
-      const progress = yield* rebuild(providers(apps), row.input.model ?? current?.model, 50, 5)
+      const progress = yield* rebuild(yield* rebuildSources(apps), row.input.model ?? current?.model, 50, 5)
       return progress.phase === "complete"
         ? { kind: "complete", output: progress }
         : { kind: "batch", checkpoint: progress }

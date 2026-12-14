@@ -45,6 +45,8 @@ export const documents = searchSchema.table("documents", {
   revision: bigint({ mode: "number" }).notNull(),
   title: text().notNull(),
   body: text().notNull(),
+  localPath: text("local_path"),
+  semantic: boolean().default(true).notNull(),
   digest: text().notNull(),
   deleted: boolean().notNull(),
   deliveredTo: text("delivered_to"),

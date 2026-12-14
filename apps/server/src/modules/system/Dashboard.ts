@@ -14,15 +14,15 @@ import { events, families, vault } from "@envoyos/identity/Schema"
 import { inbox } from "@envoyos/notifications/Schema"
 import { shares } from "@envoyos/sharing/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
-import { objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { machines } from "@envoyos/workflows/machines/Schema"
 import { approvals, runs } from "@envoyos/workflows/Schema"
-import { and, count, desc, eq, gt, isNull, lt, sql, sum } from "drizzle-orm"
+import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { session } from "../identity/BrowserSession.ts"
+import { storageInventory } from "../storage/Inventory.ts"
 import { failure } from "./Access.ts"
 
 /**
@@ -191,17 +191,8 @@ export function dashboardRoutes(config: ServerConfig) {
                 trace: events.trace
               }).from(events).orderBy(desc(events.at)).limit(100)
             case "storage":
-              return yield* tx.select({ app: objects.app, objects: count(), bytes: sum(objects.bytes).mapWith(Number) })
-                .from(objects).where(isNull(objects.deletedAt)).groupBy(objects.app).limit(100)
             case "uploads":
-              return yield* tx.select({
-                id: uploads.id,
-                app: uploads.app,
-                bytes: uploads.bytes,
-                state: uploads.state,
-                created: uploads.createdAt,
-                expires: uploads.expiresAt
-              }).from(uploads).where(eq(uploads.state, "pending")).orderBy(desc(uploads.createdAt)).limit(100)
+              return yield* storageInventory(call, params.section)
           }
         })).pipe(Effect.catch(failure)),
 

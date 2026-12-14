@@ -53,16 +53,16 @@ export const usage = Effect.fnUntraced(function*(tx: Transaction, app: string, o
     eq(uploads.state, "pending")
   ))
 
-  const native = yield* tx.select({ pending: nativeObjects.pending, bytes: sum(nativeObjects.bytes) }).from(
+  const [native] = yield* tx.select({ bytes: sum(nativeObjects.bytes) }).from(
     nativeObjects
   ).where(and(
     eq(nativeObjects.app, app),
     eq(nativeObjects.owner, owner)
-  )).groupBy(nativeObjects.pending)
+  ))
 
   return {
-    stored: Number(stored.bytes) + Number(native.find((row) => !row.pending)?.bytes ?? 0),
-    reserved: Number(reserved.bytes) + Number(native.find((row) => row.pending)?.bytes ?? 0)
+    stored: Number(stored.bytes) + Number(native.bytes),
+    reserved: Number(reserved.bytes)
   }
 })
 
@@ -88,14 +88,12 @@ export const inventory = Effect.fnUntraced(function*(tx: Transaction, apps: Read
   const pending = new Map((yield* reserved).map((row) => [row.app, Number(row.bytes)]))
   const native = yield* tx.select({
     app: nativeObjects.app,
-    pending: nativeObjects.pending,
     bytes: sum(nativeObjects.bytes)
   })
     .from(nativeObjects).where(and(eq(nativeObjects.owner, owner), inArray(nativeObjects.app, apps)))
-    .groupBy(nativeObjects.app, nativeObjects.pending)
+    .groupBy(nativeObjects.app)
   for (const row of native) {
-    const totals = row.pending ? pending : committed
-    totals.set(row.app, (totals.get(row.app) ?? 0) + Number(row.bytes))
+    committed.set(row.app, (committed.get(row.app) ?? 0) + Number(row.bytes))
   }
   return (app: string) => ({
     limit: maximum.get(app) ?? fallback,

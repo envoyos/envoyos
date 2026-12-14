@@ -161,6 +161,30 @@ export type Upload = typeof uploads.$inferSelect
 export const nativeObjects = storage.table("native_objects", {
   ...scope(),
   key: text().notNull(),
-  bytes: byteCount().notNull(),
-  pending: boolean().notNull()
+  bytes: byteCount().notNull()
 }, (r) => [primaryKey({ columns: [r.app, r.owner, r.key] })])
+
+/** Limits on the collection shared by an installation's resource kind. @internal */
+export const collections = storage.table("collections", {
+  ...scope(),
+  id: uuid().notNull(),
+  mediaTypes: text("media_types").array().notNull(),
+  limitBytes: byteCount("limit_bytes").notNull(),
+  retentionMs: epochMillis("retention_ms").notNull()
+}, (row) => [primaryKey({ columns: [row.app, row.owner, row.id] })])
+
+/** Immutable input identity and last attempt for each idempotent processing job. @internal */
+export const processingJobs = storage.table("processing_jobs", {
+  ...scope(),
+  id: uuid().defaultRandom().primaryKey(),
+  objectId: uuid("object_id").notNull(),
+  version: integer().notNull(),
+  kind: text().notNull(),
+  implementation: text().notNull(),
+  units: byteCount().notNull(),
+  consent: boolean().notNull(),
+  attempts: integer().notNull().default(1),
+  state: text({ enum: ["running", "completed", "retry", "rejected"] }).notNull(),
+  output: text(),
+  updatedAt: epochMillis("updated_at").notNull()
+}, (row) => [uniqueIndex("processing_input").on(row.objectId, row.kind, row.implementation)])

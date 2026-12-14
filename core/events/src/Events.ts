@@ -108,7 +108,21 @@ export const catalogue = [
   ]
 }))
 
-const contracts = register(catalogue, ["live", "search", "search.rebuild", "webhooks", "inbox"])
+// Only the search projection can be rebuilt. Retry means the consumer deduplicates by event ID.
+const consumers = new Map<string, { source: string; onInterruption: "retry" | "unknown"; rebuild: boolean }>(
+  [
+    ["live", { source: "live", onInterruption: "retry", rebuild: false }],
+    ["search", { source: "search", onInterruption: "retry", rebuild: false }],
+    ["search.rebuild", { source: "search", onInterruption: "retry", rebuild: true }],
+    ["webhooks", { source: "webhooks", onInterruption: "retry", rebuild: false }],
+    ["inbox", { source: "inbox", onInterruption: "retry", rebuild: false }]
+  ] as const
+)
+
+/** @internal */
+export const deliveryPolicy = (id: string) => consumers.get(id)
+
+const contracts = register(catalogue, Array.from(consumers.keys()))
 
 /**
  * Resolves the requested wire contract without upgrading a retained event.
@@ -127,9 +141,11 @@ export const definition = (name: string, version: number) => contracts.get(name 
  * @since 0.0.1
  */
 export function supports(event: Envelope, subscriber: string) {
+  const policy = deliveryPolicy(subscriber)
+  if (!policy) return false
   const contract = definition(event.name, event.version)
   return contract?.resource === event.resource && allowsEvent(event.app, event.name, event.version) &&
-    contract.subscribers.includes(subscriber === "search.rebuild" ? "search" : subscriber) &&
+    contract.subscribers.includes(policy.source) &&
     Schema.is(reference)(event.payload) && event.payload.id === event.resourceId &&
     Object.keys(event.payload).length === 1
 }

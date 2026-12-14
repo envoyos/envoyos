@@ -35,7 +35,8 @@ type Resolve = (
   app: string,
   resourceId: string,
   actions: ReadonlyArray<typeof ShareAction.Type>,
-  resourceType: Share["resourceType"]
+  resourceType: Share["resourceType"],
+  live: boolean
 ) => Effect.Effect<string | undefined, EffectDrizzleQueryError>
 
 const hashPassword = (message: string, nonce: string) =>
@@ -58,6 +59,7 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
   if (guestId && !(yield* guestActive(call, guestId))) return yield* denied
 
   const resourceType = input.resourceType ?? "text"
+  if (input.live && (resourceType !== "file" || input.indexPublic)) return yield* denied
   if (
     input.indexPublic &&
     (audience !== "public" || resourceType !== "file" || !actions.includes("preview") || limit !== undefined)
@@ -66,7 +68,7 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
   if (resourceType !== "drop" && (input.maxFiles !== undefined || input.maxBytes !== undefined)) return yield* denied
   if ((resourceType === "file" || resourceType === "collection") && actions.includes("upload")) return yield* denied
 
-  const message = yield* resolve(app, resourceId, actions, resourceType)
+  const message = yield* resolve(app, resourceId, actions, resourceType, input.live ?? false)
   if (message === undefined) return yield* denied
 
   const id = randomUUID()
@@ -78,6 +80,7 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
     app,
     resourceId,
     resourceType,
+    live: input.live ?? false,
     indexPublic: input.indexPublic,
     maxBytes: input.maxBytes,
     maxFiles: input.maxFiles,
@@ -110,7 +113,12 @@ const revoke = Effect.fnUntraced(function*(call: Call, input: unknown) {
 const active = Effect.fnUntraced(function*(call: Call, id: string) {
   const [row] = yield* call.tx.select().from(shares)
     .where(and(eq(shares.id, id), isNull(shares.revokedAt), gt(shares.expiresAt, call.now))).for("update")
-  if (!row || !call.apps.includes(row.app)) return yield* denied
+  if (
+    !row ||
+    !(call.apps.includes(row.app) ||
+      (row.resourceType === "file" &&
+        call.installed?.some((client) => client.id === row.app && client.grants.includes("storage.objects.share"))))
+  ) return yield* denied
 
   if (row.audience === "guest") {
     if (call.actor?.kind !== "guest" || call.actor.id !== row.guestId || !(yield* guestActive(call, call.actor.id))) {
@@ -121,8 +129,8 @@ const active = Effect.fnUntraced(function*(call: Call, id: string) {
 })
 
 const resource = Effect.fnUntraced(function*(row: Share, resolve: Resolve) {
-  const message = yield* resolve(row.app, row.resourceId, row.actions, row.resourceType)
-  if (message === undefined || sha256Base64Url(message) !== row.version) return yield* denied
+  const message = yield* resolve(row.app, row.resourceId, row.actions, row.resourceType, row.live)
+  if (message === undefined || (!row.live && sha256Base64Url(message) !== row.version)) return yield* denied
   return message
 })
 

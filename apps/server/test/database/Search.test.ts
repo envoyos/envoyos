@@ -63,6 +63,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
         assert.deepStrictEqual(yield* titles("book"), ["Novel"])
         assert.deepStrictEqual((yield* search([corpus], viewer, "book", { semanticApps: [] })).items, [])
         assert.deepStrictEqual(yield* titles("Invoice"), ["Invoice", "Bill"])
+        assert.strictEqual((yield* activate("fixture-v1")).activeModel, "fixture-v1")
+        const stale = Array.from({ length: 45 }, (_, index) => file(String(100 + index), "Archived"))
+        const source = provider("archive", stale)
+        yield* rebuild([source])
+        stale.splice(0, 44)
+        assert.strictEqual((yield* search([source], viewer, "Archived", { limit: 1 })).items[0]?.id, "144")
       }).pipe(Effect.provide([runtime, local]))
     }))
 

@@ -107,16 +107,6 @@ export const productObjects = (resolve: Resolve, location: string, app: string, 
     download: Effect.fn("Product.download")(function*(key: string, seconds: number) {
       const { signer, input } = yield* address(key)
       return yield* send(() => getSignedUrl(signer, new GetObjectCommand(input), { expiresIn: seconds }))
-    }),
-    upload: Effect.fn("Product.upload")(function*(key: string, contentType: string, seconds: number, bytes: number) {
-      const { signer, input } = yield* address(key)
-      const command = new PutObjectCommand({ ...input, ContentType: contentType, ContentLength: bytes })
-      return yield* send(() =>
-        getSignedUrl(signer, command, {
-          expiresIn: seconds,
-          signableHeaders: new Set(["content-type", "content-length"])
-        })
-      )
     })
   }
 }

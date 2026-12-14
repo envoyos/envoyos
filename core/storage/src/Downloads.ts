@@ -65,6 +65,7 @@ export const download = Effect.fn("Storage.download")(
         "content-disposition": (inline ? "inline" : "attachment") + "; filename=\"" + filename + "\"",
         "content-security-policy": "default-src 'none'; sandbox",
         "accept-ranges": "bytes",
+        "cache-control": "private, no-store",
         "content-length": String(range ? range.end - range.start + 1 : bytes),
         ...(range ? { "content-range": "bytes " + range.start + "-" + range.end + "/" + bytes } : {})
       }

@@ -143,64 +143,67 @@ export const search = Effect.fn("Search.query")(
     const active = options.vector?.model ?? current?.active ?? initialModel
     const semantic = options.semantic !== false && (options.vector || dimension(active))
     const window = offset + limit + 20
+    for (let size = window;; size = Math.min(4096, size * 2)) {
+      const selections = yield* Effect.forEach(
+        providers,
+        Effect.fnUntraced(function*(provider) {
+          const model = semantic && (options.semanticApps === undefined || options.semanticApps.includes(provider.app))
+            ? active
+            : undefined
+          const rank = rankCandidates(provider, viewer, query, words, model, size, options.vector)
 
-    const selections = yield* Effect.forEach(
-      providers,
-      Effect.fnUntraced(function*(provider) {
-        const model = semantic && (options.semanticApps === undefined || options.semanticApps.includes(provider.app))
-          ? active
-          : undefined
-        const rank = rankCandidates(provider, viewer, query, words, model, window, options.vector)
+          const rows = options.vector ? yield* rank : yield* cache.read(
+            {
+              operation: "search",
+              app: provider.app,
+              audience: JSON.stringify([
+                viewer.environment,
+                viewer.audience,
+                viewer.owner,
+                viewer.grantRevision,
+                viewer.connectionId,
+                viewer.targetId
+              ]),
+              revision: current?.generation ?? 0,
+              args: [provider.kind, model, query, size]
+            },
+            candidates,
+            rank
+          )
+          return rows.map((row) => ({ ...row, provider }))
+        }),
+        { concurrency: 4 }
+      )
 
-        const rows = options.vector ? yield* rank : yield* cache.read(
-          {
-            operation: "search",
-            app: provider.app,
-            audience: JSON.stringify([
-              viewer.environment,
-              viewer.audience,
-              viewer.owner,
-              viewer.grantRevision,
-              viewer.connectionId,
-              viewer.targetId
-            ]),
-            revision: current?.generation ?? 0,
-            args: [provider.kind, model, query, window]
-          },
-          candidates,
-          rank
-        )
-        return rows.map((row) => ({ ...row, provider }))
-      }),
-      { concurrency: 4 }
-    )
-
-    const ordered = selections.flat().sort((a, b) =>
-      b.rank - a.rank || compare(a.provider.app, b.provider.app) || compare(a.provider.kind, b.provider.kind) ||
-      compare(a.id, b.id)
-    )
-    const items = []
-    let allowed = 0
-    for (const candidate of ordered) {
-      const { provider, id } = candidate
-      const current = yield* provider.resolve(viewer, id)
-      if (
-        !current || current.deleted || current.id !== id || current.owner !== viewer.owner ||
-        current.revision !== candidate.revision || fingerprint(current) !== candidate.digest
-      ) continue
-      if (allowed++ < offset) continue
-      items.push({
-        app: provider.app,
-        kind: provider.kind,
-        id,
-        title: current.title,
-        snippet: current.text.slice(0, 220),
-        link: provider.listOnly
-          ? provider.route
-          : provider.route + "/" + encodeURIComponent(id) + (provider.suffix ?? "")
-      })
-      if (items.length === limit) break
+      const ordered = selections.flat().sort((a, b) =>
+        b.rank - a.rank || compare(a.provider.app, b.provider.app) || compare(a.provider.kind, b.provider.kind) ||
+        compare(a.id, b.id)
+      )
+      const items = []
+      let allowed = 0
+      for (const candidate of ordered) {
+        const { provider, id } = candidate
+        const current = yield* provider.resolve(viewer, id)
+        if (
+          !current || current.deleted || current.id !== id || current.owner !== viewer.owner ||
+          current.revision !== candidate.revision || fingerprint(current) !== candidate.digest
+        ) continue
+        if (allowed++ < offset) continue
+        items.push({
+          app: provider.app,
+          kind: provider.kind,
+          id,
+          title: current.title,
+          snippet: current.text.slice(0, 220),
+          link: current.link ?? (provider.listOnly
+            ? provider.route
+            : provider.route + "/" + encodeURIComponent(id) + (provider.suffix ?? ""))
+        })
+        if (items.length === limit) break
+      }
+      if (items.length === limit || size >= 4096 || selections.every((rows) => rows.length < size)) {
+        return { items, count: items.length }
+      }
     }
-    return { items, count: items.length }
   }
 )

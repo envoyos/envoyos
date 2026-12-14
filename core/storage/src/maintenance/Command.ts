@@ -12,7 +12,14 @@ import { StorageProvider } from "../provider/StorageProvider.ts"
 import { history, migrate, switchLocation } from "./Migration.ts"
 import { reconcile } from "./Reconciliation.ts"
 
-const app = Flag.String("app").pipe(Flag.withSchema(Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,62}$/))))
+const app = Flag.String("app").pipe(
+  Flag.withSchema(
+    Schema.Union([
+      Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,62}$/)),
+      Schema.String.check(Schema.isUUID())
+    ])
+  )
+)
 const apply = Flag.Boolean("apply").pipe(Flag.withDefault(false))
 const days = Flag.Int("older-than-days").pipe(
   Flag.withDefault(0),

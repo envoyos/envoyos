@@ -44,12 +44,21 @@ export const advance = Effect.fnUntraced(function*(tx: Transaction, active: stri
  * @since 0.0.1
  */
 export const write = Effect.fnUntraced(
-  function*(tx: Transaction, provider: Provider, row: RecordInput, active: string, target?: string) {
+  function*(
+    tx: Transaction,
+    provider: Pick<Provider, "app" | "kind">,
+    row: RecordInput,
+    active: string,
+    target?: string,
+    local?: { path: string; semantic: boolean }
+  ) {
     if (!Schema.is(RecordInput)(row)) return yield* new SearchError({ reason: "InvalidRecord" })
     const key = { app: provider.app, kind: provider.kind, id: row.id }
     const deleted = row.deleted ?? false
     const incoming = {
       ...key,
+      localPath: local?.path ?? null,
+      semantic: local?.semantic ?? true,
       owner: row.owner,
       revision: row.revision,
       title: deleted ? "" : row.title,
@@ -63,7 +72,10 @@ export const write = Effect.fnUntraced(
       and(eq(documents.app, key.app), eq(documents.kind, key.kind), eq(documents.id, key.id))
     )
     const changed = !stored || incoming.revision > stored.revision ||
-      (deleted && !stored.deleted && incoming.revision === stored.revision)
+      (incoming.revision === stored.revision && (
+        (deleted && !stored.deleted) ||
+        (local !== undefined && stored.localPath === "withdrawn")
+      ))
     if (!changed && !target) return false
     const current = changed ? incoming : stored
 
@@ -76,7 +88,7 @@ export const write = Effect.fnUntraced(
         and(eq(embeddings.app, key.app), eq(embeddings.kind, key.kind), eq(embeddings.id, key.id))
       )
     }
-    if (!current.deleted) {
+    if (!current.deleted && current.semantic) {
       for (const model of new Set([active, target ?? active])) {
         const embedding = embed(model, current.title + " " + current.body)
         const values = { ...key, model, digest: current.digest, dimension: embedding.length, embedding }

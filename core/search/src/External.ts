@@ -50,6 +50,7 @@ const hit = Schema.Struct({ record: RecordInput.fields.id, revision: Schema.Int,
  */
 export const externalCandidates = Effect.fnUntraced(
   function*(source: Provider, viewer: Viewer, q: string, limit: number) {
+    if (source.localOnly) return
     const backend = yield* settings
     if (!backend) return
     const { meili, url, execute } = backend
@@ -117,7 +118,9 @@ const deliver = Effect.fnUntraced(function*(replay: boolean) {
           hidden,
           title: documents.title,
           body: documents.body
-        }).from(documents).where(sql`${documents.deliveredTo} is distinct from ${target}`).orderBy(
+        }).from(documents).where(
+          sql`${documents.localPath} is null and ${documents.deliveredTo} is distinct from ${target}`
+        ).orderBy(
           documents.indexedAt,
           documents.app,
           documents.kind,
@@ -194,7 +197,9 @@ export const externalStatus = Effect.gen(function*() {
   const backend = yield* settings
   const db = yield* Database
   const [{ total }] = yield* db.select({ total: sql<number>`count(*)::int` }).from(documents).where(
-    backend ? sql`${documents.deliveredTo} is distinct from ${digest([backend.url])}` : eq(documents.deleted, false)
+    backend
+      ? sql`${documents.localPath} is null and ${documents.deliveredTo} is distinct from ${digest([backend.url])}`
+      : eq(documents.deleted, false)
   )
   if (!backend) return total + " indexed documents"
   const { meili, url, execute } = backend

@@ -26,6 +26,7 @@ export const ShareOptions = Schema.Struct({
   app: Schema.NonEmptyString,
   resourceId: id,
   resourceType: Schema.optional(ShareResource),
+  live: Schema.optionalKey(Schema.Boolean),
   maxBytes: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1099511627776 }))),
   maxFiles: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000 }))),
   audience: ShareAudience,

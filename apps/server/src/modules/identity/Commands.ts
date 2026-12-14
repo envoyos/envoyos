@@ -104,9 +104,10 @@ export const commands = (config: ServerConfig) =>
             }
 
             const session = share ? yield* resolve(base, previous, "share", host) : yield* resolve(base, previous)
-            const installed = ["begin", "finish", "invite", "claim", "email-invite", "invitations"].includes(op)
-              ? (yield* listActive(base)).map(({ id, slug, grants }) => ({ id, slug, grants }))
-              : []
+            const installed =
+              ["begin", "finish", "invite", "claim", "email-invite", "invitations", "share-redeem"].includes(op)
+                ? (yield* listActive(base)).map(({ id, slug, grants }) => ({ id, slug, grants }))
+                : []
             const call = { ...base, actor: session?.actor, installed }
 
             if (op === "begin" || op === "finish" || op === "codes") {
@@ -152,8 +153,8 @@ export const commands = (config: ServerConfig) =>
                 call,
                 op,
                 payload,
-                Effect.fnUntraced(function*(app, id, _actions, type) {
-                  if (type !== "text") return yield* resourceVersion(tx, app, id, type, call.now)
+                Effect.fnUntraced(function*(app, id, _actions, type, live) {
+                  if (type !== "text") return yield* resourceVersion(tx, app, id, type, call.now, live)
                   const table = app === "alpha" ? alphaItems : app === "beta" ? betaItems : undefined
                   if (!table || !apps.includes(app)) return undefined
                   const [row] = yield* tx.select({ message: table.message }).from(table).where(eq(table.id, id)).for(

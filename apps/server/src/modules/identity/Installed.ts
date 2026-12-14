@@ -9,9 +9,12 @@ import { Database } from "@envoyos/database/Database"
 import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
 import { Effect, Schema } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import * as ByteSize from "effect/ByteSize"
+import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
+import { storageOperation } from "../storage/Installed.ts"
+import { project } from "../workspace/InstalledSearch.ts"
 import { context } from "./BrowserSession.ts"
 
 const authorize = Effect.fnUntraced(
@@ -67,6 +70,15 @@ const authorize = Effect.fnUntraced(
       operation: request.operation,
       resource: request.resource
     })
+    if (request._tag === "Data") {
+      if (decision !== "allow") return { ...binding, _tag: request._tag, allowed: false, value: null }
+      const value = request.operation === "search.index"
+        ? yield* project(current, client, request.resource, request.payload)
+        : request.operation.startsWith("storage.")
+        ? yield* storageOperation(current, client, request.operation, request.resource, request.payload)
+        : yield* denied
+      return { ...binding, _tag: request._tag, allowed: true, value }
+    }
     return { ...binding, _tag: request._tag, decision, reason, source }
   }
 )
@@ -91,6 +103,7 @@ export const installedRoutes = (config: Pick<ServerConfig, "domain" | "suffix">)
       ) return yield* denied
 
       const input = yield* request.json.pipe(
+        Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(2097152)),
         Effect.flatMap(Schema.decodeUnknownEffect(Exchange, { onExcessProperty: "error" })),
         Effect.catch(() => denied)
       )

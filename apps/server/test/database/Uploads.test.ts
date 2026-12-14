@@ -27,6 +27,7 @@ import { providers } from "../../src/modules/workspace/Providers.ts"
 import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { providerContract } from "../fixtures/Provider.ts"
 import { Postgres } from "../setup/Postgres.ts"
+import { installedStorage } from "./InstalledStorage.ts"
 
 const owner = (): Access => ({ app: "alpha", owner: randomUUID(), principal: randomUUID(), check: () => Effect.void })
 const proposal = (bytes: Uint8Array) => ({
@@ -45,6 +46,14 @@ const send = Effect.fnUntraced(function*(url: string, bytes: Uint8Array) {
 }, Effect.provide(NodeHttpClient.layerNodeHttp))
 
 layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
+  it.effect("scopes installed transfers, follows live shares and quarantines rejected versions", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* installedStorage.pipe(
+        Effect.provide([runtime, Credentials.optionalLayer]),
+        Effect.provide(NodeServices.layer)
+      )
+    }))
   it.effect("reports storage reachability and missing provider options without disclosing configuration", () =>
     Effect.gen(function*() {
       const { runtime, connection } = yield* Postgres

@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto"
 
 import { type Access, event, UploadError } from "../Contract.ts"
 import { StorageProvider } from "../provider/StorageProvider.ts"
+import { checkCollection } from "./Collections.ts"
 import { lockQuota, usage } from "./Quota.ts"
 import { blobs, objects, type Upload, uploads } from "./Schema.ts"
 
@@ -125,7 +126,9 @@ export const publish = Effect.fnUntraced(
         }
       }
 
-      const expiresAt = row.temporary ? now + (yield* temporaryTtl) : null
+      const retention = yield* checkCollection(tx, row, row.mediaType, 0)
+      const lifetime = Math.min(row.temporary ? yield* temporaryTtl : Infinity, retention || Infinity)
+      const expiresAt = Number.isFinite(lifetime) ? now + lifetime : null
       const insert = Effect.fnUntraced(function*(file: File, path: string, version: typeof lineage) {
         const { bytes, sha256, objectId, name, mediaType, sourceId, previousId, variant, collectionId } = file
         const [existing] = yield* tx.select().from(blobs).where(and(

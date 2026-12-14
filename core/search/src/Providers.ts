@@ -66,6 +66,7 @@ export interface Provider {
   readonly kind: string
   readonly route: string
   readonly suffix?: string
+  readonly localOnly?: boolean
   readonly listOnly?: boolean
   readonly load?: (id: string) => Effect.Effect<ReadonlyArray<RecordInput>, EffectDrizzleQueryError, Database>
   readonly enumerate: (
@@ -75,7 +76,7 @@ export interface Provider {
   readonly resolve: (
     viewer: Viewer,
     id: string
-  ) => Effect.Effect<RecordInput | undefined, EffectDrizzleQueryError, Database>
+  ) => Effect.Effect<(RecordInput & { link?: string }) | undefined, EffectDrizzleQueryError, Database>
 }
 
 /**

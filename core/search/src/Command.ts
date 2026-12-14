@@ -27,18 +27,27 @@ const show = <A, E>(effect: Effect.Effect<A, E, Database>) =>
  * @category configuration
  * @since 0.0.1
  */
-export const searchCommand = (providers: ReadonlyArray<Provider>) =>
+export const searchCommand = <E>(sources: Effect.Effect<ReadonlyArray<Provider>, E, Database>) =>
   Command.make("search").pipe(Command.withSubcommands([
     Command.make("sync", {}, () => show(syncExternal())),
     Command.make("status", {}, () => show(diagnostics())),
-    Command.make("rebuild", {
-      model: Flag.String("model").pipe(Flag.withDefault(initialModel)),
-      batch: Flag.Int("batch").pipe(Flag.withDefault(50)),
-      restart: Flag.Boolean("restart").pipe(
-        Flag.withDefault(false),
-        Flag.withDescription("Discard the model cursor and rebuild from the first provider")
-      ),
-      steps: Flag.Int("steps").pipe(Flag.withDefault(100))
-    }, (input) => show(rebuild(providers, input.model, input.batch, input.steps, input.restart))),
+    Command.make(
+      "rebuild",
+      {
+        model: Flag.String("model").pipe(Flag.withDefault(initialModel)),
+        batch: Flag.Int("batch").pipe(Flag.withDefault(50)),
+        restart: Flag.Boolean("restart").pipe(
+          Flag.withDefault(false),
+          Flag.withDescription("Discard the model cursor and rebuild from the first provider")
+        ),
+        steps: Flag.Int("steps").pipe(Flag.withDefault(100))
+      },
+      (input) =>
+        show(
+          sources.pipe(
+            Effect.flatMap((providers) => rebuild(providers, input.model, input.batch, input.steps, input.restart))
+          )
+        )
+    ),
     Command.make("activate", { model: Flag.String("model") }, (input) => show(activate(input.model)))
   ]))

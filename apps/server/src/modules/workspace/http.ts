@@ -22,6 +22,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { context, cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
 import { infrastructure } from "./Infrastructure.ts"
 import { InstallationConflict, installationStatus, requestInstallationChange } from "./Installation.ts"
+import { installedProviders, rebuildSources, searchGrants } from "./InstalledSearch.ts"
 import { currentGrant, providers } from "./Providers.ts"
 import { publicFiles } from "./PublicFiles.ts"
 import { changeCapability, changeQuota, changeSchedule, QuotaConflict, workloads } from "./Workloads.ts"
@@ -73,6 +74,7 @@ export const searchPolicy = Effect.fnUntraced(function*(apps: ReadonlyArray<stri
       }
       return {
         enabled,
+        installed: app === "system" && actor.kind === "owner" ? yield* searchGrants(call) : [],
         semanticApps,
         viewer: {
           audience: actor.kind,
@@ -116,14 +118,14 @@ export const workspace = (apps: ReadonlyArray<string>, app: string) => {
       setting((call, device) => Settings.reset(call, app, device, params.key, payload), true),
     find: Effect.fnUntraced(function*({ payload, request }) {
       const before = yield* searchPolicy(apps, app)
-      if (!before.enabled.length) return { items: [], count: 0 }
+      const installed = before.installed.length ? yield* installedProviders : []
 
       const sources = providers(before.enabled).filter((p) =>
         before.viewer.audience === "guest" ? p.kind === "demo" : p.kind !== "demo" && p.kind !== "public-file"
       )
-      const results = yield* search(sources, before.viewer, payload.query, {
+      const results = yield* search([...sources, ...installed], before.viewer, payload.query, {
         ...payload,
-        semanticApps: before.semanticApps
+        semanticApps: [...before.semanticApps, ...installed.map((source) => source.app)]
       })
       const after = yield* searchPolicy(apps, app)
       if (JSON.stringify(before) !== JSON.stringify(after)) return yield* denied
@@ -165,7 +167,11 @@ export const operations = (apps: ReadonlyArray<string>) => {
       cache: () => owner(Effect.flatMap(ReadCache, (c) => c.stats)),
       status: () => owner(diagnostics()),
       rebuild: ({ payload }) =>
-        owner(rebuild(providers(apps), payload.model, payload.batch, payload.steps, payload.restart)),
+        owner(
+          rebuildSources(apps).pipe(
+            Effect.flatMap((sources) => rebuild(sources, payload.model, payload.batch, payload.steps, payload.restart))
+          )
+        ),
       activate: ({ payload }) => owner(activate(payload.model))
     })
   )

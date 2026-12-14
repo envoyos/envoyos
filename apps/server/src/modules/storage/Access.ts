@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { listActive } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
@@ -12,8 +13,8 @@ import { appCookie, resolve } from "@envoyos/identity/Sessions"
 import { sessionShare } from "@envoyos/sharing/Shares"
 import type { Access } from "@envoyos/storage/Contract"
 import { fingerprint, lookup } from "@envoyos/storage/Objects"
-import { uploads } from "@envoyos/storage/uploads/Schema"
-import { and, count, eq, inArray, sum } from "drizzle-orm"
+import { objects, uploads } from "@envoyos/storage/uploads/Schema"
+import { and, count, desc, eq, inArray, sum } from "drizzle-orm"
 import { Effect } from "effect"
 import type { HttpServerRequest } from "effect/http"
 
@@ -46,10 +47,22 @@ type Request = HttpServerRequest.HttpServerRequest
  * @since 0.0.1
  */
 export const resourceVersion = Effect.fnUntraced(
-  function*(tx: Transaction, app: string, id: string, type: string, now: number) {
+  function*(tx: Transaction, app: string, id: string, type: string, now: number, live = false) {
     if (type === "drop" || type === "collection") return id
     const [account] = yield* tx.select({ id: owner.id }).from(owner)
     if (!account) return undefined
+    if (live) {
+      const [anchor] = yield* tx.select({ root: objects.rootId }).from(objects).where(
+        and(eq(objects.id, id), eq(objects.app, app), eq(objects.owner, account.id))
+      )
+      if (!anchor) return undefined
+      // Never resurrect an older version after deleting the head.
+      const [head] = yield* tx.select({ id: objects.id }).from(objects).where(
+        and(eq(objects.rootId, anchor.root), eq(objects.app, app), eq(objects.owner, account.id))
+      ).orderBy(desc(objects.version)).limit(1)
+      if (!head) return undefined
+      id = head.id
+    }
     const row = yield* lookup(tx, { app, owner: account.id }, id, now)
     return row ? fingerprint(row) : undefined
   }
@@ -85,7 +98,7 @@ export const authorize = Effect.fnUntraced(
       const token = request.headers["x-share"] ?? request.cookies[grantCookie]
       if (!token) return yield* denied
       const session = yield* resolve(call, request.cookies[appCookie("share")], "share", request.headers.host)
-      const grant = yield* sessionShare({ ...call, actor: session?.actor }, token)
+      const grant = yield* sessionShare({ ...call, actor: session?.actor, installed: yield* listActive(call) }, token)
       const [account] = yield* tx.select({ id: owner.id }).from(owner)
       if (!account) return yield* denied
       const scope = { app: grant.app, owner: account.id }
@@ -103,8 +116,11 @@ export const authorize = Effect.fnUntraced(
         if (
           grant.resourceType === "collection"
             ? file.collectionId !== grant.resourceId
-            : grant.resourceType !== "file" || target !== grant.resourceId ||
-              sha256Base64Url(fingerprint(file)) !== grant.version
+            : grant.resourceType !== "file" ||
+              (grant.live
+                ? (yield* resourceVersion(tx, grant.app, grant.resourceId, "file", call.now, true)) !==
+                  fingerprint(file)
+                : target !== grant.resourceId || sha256Base64Url(fingerprint(file)) !== grant.version)
         ) return yield* denied
       }
       return { ...scope, grant, principal: grant.id }

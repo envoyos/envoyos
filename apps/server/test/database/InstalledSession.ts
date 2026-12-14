@@ -5,11 +5,14 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { issueCode, login, resolve } from "@envoyos/identity/Sessions"
-import { Clock, Effect, Layer, Schema } from "effect"
+import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { Clock, Effect, FileSystem, Layer, Schema } from "effect"
 import { HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
+import { installedProviders } from "../../src/modules/workspace/InstalledSearch.ts"
 
 import { installedRoutes } from "../../src/modules/identity/Installed.ts"
 
@@ -24,7 +27,11 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     issuer: "https://" + host
   }
   const routes = installedRoutes({ domain: "os.localhost", suffix: "" }).pipe(
-    Layer.provideMerge(Layer.succeed(Database, db))
+    Layer.provideMerge([
+      Layer.succeed(Database, db),
+      Layer.succeed(StorageProvider, yield* StorageProvider),
+      Credentials.optionalLayer.pipe(Layer.provide(FileSystem.layerNoop({})))
+    ])
   )
   const api = HttpRouter.toWebHandler(routes, { disableLogger: true })
   yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))
@@ -73,6 +80,29 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   if (session._tag !== "Session") return assert.fail("Expected an app session")
   assert.strictEqual(session.actor.id, actor.id)
   const read = { _tag: "Check", token: result.token, operation: "entries.read", resource: "entry" }
+  const projection = {
+    kind: "entry",
+    id: "private",
+    revision: 2,
+    title: "First",
+    text: "private content",
+    path: "/?entry=private",
+    deleted: false
+  }
+  const index = { ...read, _tag: "Data", operation: "search.index", payload: projection }
+  assert.containsSubset(yield* post(index), { allowed: true, value: true })
+  const source = (yield* installedProviders).find((item) => item.app === journal.id)!
+  const viewer = { owner: actor.id, audience: "owner" as const, grantRevision: "1", environment: "private" }
+  assert.containsSubset(yield* source.resolve(viewer, "private"), {
+    title: "First",
+    text: "",
+    link: binding.origin + projection.path
+  })
+  assert.isUndefined(yield* source.resolve({ ...viewer, audience: "guest" }, "private"))
+  assert.strictEqual((yield* send({ ...index, payload: { ...projection, path: "//example.org" } })).status, 401)
+  yield* post({ ...index, payload: { ...projection, deleted: true } })
+  yield* post(index)
+  assert.isUndefined(yield* source.resolve(viewer, "private"))
   assert.containsSubset(yield* post(read), { decision: "allow" })
   assert.containsSubset(yield* post({ ...read, operation: "entries.write" }), { decision: "deny" })
   assert.strictEqual(

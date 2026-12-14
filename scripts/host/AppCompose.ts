@@ -165,3 +165,38 @@ export const checkOrigin = Effect.fn("Applications.checkOrigin")(function*(app: 
     return yield* Effect.fail("Unexpected identity or version at the application origin.")
   }
 })
+
+/** @internal */
+export const migrate = Effect.fn("Applications.migrate")(
+  function*(postgres: string, path: string, app: Deployment, password: string) {
+    const fs = yield* FileSystem.FileSystem
+    const name = databaseName(app.id)
+    const file = path + "/migration.env"
+    yield* writeText(file, "DATABASE_URL=postgresql://" + name + "_m:" + password + "@postgres:5432/" + name + "\n")
+    yield* docker([
+      "run",
+      "--rm",
+      "--network",
+      name + "_private",
+      "--user",
+      "1000:1000",
+      "--cap-drop=ALL",
+      "--security-opt=no-new-privileges:true",
+      "--read-only",
+      "--memory=512m",
+      "--pids-limit=128",
+      "--tmpfs",
+      "/tmp:nosuid,nodev,noexec,size=64m",
+      "--env-file",
+      file,
+      "--entrypoint",
+      "node",
+      app.image,
+      "dist/server/Migrate.js"
+    ]).pipe(Effect.ensuring(fs.remove(file, { force: true }).pipe(Effect.orDie)))
+    yield* docker(
+      ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", name],
+      `REVOKE INSERT, UPDATE, DELETE ON public.app_migrations FROM ${name};\n`
+    )
+  }
+)

@@ -7,7 +7,7 @@ import { fingerprint } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken, secretHex } from "@envoyos/crypto/Random"
 import { Console, Effect, FileSystem, Schema } from "effect"
-import { attach, checkOrigin, Deployment, detach, render, runCompose } from "./AppCompose.ts"
+import { attach, checkOrigin, Deployment, detach, migrate, render, runCompose } from "./AppCompose.ts"
 import { cleanupEmpty, dropDatabase, type OperatorHost, provision } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { write, writeText } from "./Installation.ts"
@@ -222,7 +222,13 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   if (step < 1) {
     if (!app.manual) {
       if (!(yield* fs.exists(path + "/postgres"))) yield* writeText(path + "/postgres", secretHex())
-      yield* provision(yield* host.postgres, id, yield* fs.readFileString(path + "/postgres"))
+      if (!(yield* fs.exists(path + "/migrator"))) yield* writeText(path + "/migrator", secretHex())
+      yield* provision(
+        yield* host.postgres,
+        id,
+        yield* fs.readFileString(path + "/postgres"),
+        yield* fs.readFileString(path + "/migrator")
+      )
     }
     yield* progress(1)
   }
@@ -240,13 +246,18 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     )
     yield* writeText(path + "/pending", input.apply)
     if (!app.manual) {
-      yield* start(host, dir, app).pipe(Effect.tapError(() => rollback))
+      const postgres = yield* host.postgres
+      yield* attach(postgres, id)
+      yield* migrate(postgres, dir, app, yield* fs.readFileString(path + "/migrator")).pipe(
+        Effect.andThen(start(host, dir, app)),
+        Effect.tapError(() => rollback)
+      )
     }
     yield* progress(2)
     if (app.manual) {
       return yield* Console.log(
         "Deploy " + dir +
-          "/compose.json with the private app.env and a dedicated DATABASE_URL. Configure TLS, then repeat with --finish."
+          "/compose.json with the private app.env and a dedicated DATABASE_URL. Run node dist/server/Migrate.js with a separate migration login before startup. Configure TLS, then repeat with --finish."
       )
     }
   }

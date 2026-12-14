@@ -67,49 +67,68 @@ export function databaseName(id: string) {
 }
 
 /** @internal */
-export const provision = Effect.fn("Applications.provision")(function*(postgres: string, id: string, password: string) {
+export function applicationPrivileges(id: string) {
   const name = databaseName(id)
-  if (!/^[a-f0-9]{64}$/.test(password)) return yield* Effect.fail("Invalid local database secret.")
-  const psql = ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"]
+  return `REVOKE ALL ON SCHEMA public FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM ${name};
+GRANT USAGE ON SCHEMA public TO ${name};
+GRANT CREATE,USAGE ON SCHEMA public TO ${name}_m;
+ALTER DEFAULT PRIVILEGES FOR ROLE ${name}_m REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE ${name}_m IN SCHEMA public GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO ${name};
+ALTER DEFAULT PRIVILEGES FOR ROLE ${name}_m IN SCHEMA public GRANT USAGE,SELECT ON SEQUENCES TO ${name};
+`
+}
 
-  // CREATE DATABASE cannot run in a transaction. Keep new databases closed until PUBLIC has no rights.
-  yield* docker(
-    psql,
-    `SELECT 'CREATE DATABASE ${name} ALLOW_CONNECTIONS false' WHERE NOT EXISTS
+/** @internal */
+export const provision = Effect.fn("Applications.provision")(
+  function*(postgres: string, id: string, password: string, migrator: string) {
+    const name = databaseName(id)
+    if (![password, migrator].every((value) => /^[a-f0-9]{64}$/.test(value))) {
+      return yield* Effect.fail("Invalid local database secret.")
+    }
+    const psql = ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"]
+
+    // CREATE DATABASE cannot run in a transaction. Keep new databases closed until PUBLIC has no rights.
+    yield* docker(
+      psql,
+      `SELECT 'CREATE DATABASE ${name} ALLOW_CONNECTIONS false' WHERE NOT EXISTS
     (SELECT FROM pg_database WHERE datname='${name}')\n\\gexec
 SELECT 'CREATE ROLE ${name} NOLOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='${name}')\n\\gexec
+SELECT 'CREATE ROLE ${name}_m NOLOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='${name}_m')\n\\gexec
 REVOKE ALL ON DATABASE ${name} FROM PUBLIC;
-GRANT CONNECT ON DATABASE ${name} TO ${name};
+GRANT CONNECT ON DATABASE ${name} TO ${name}, ${name}_m;
 ALTER DATABASE ${name} ALLOW_CONNECTIONS true;
 \\connect ${name}
-REVOKE ALL ON SCHEMA public FROM PUBLIC;
-GRANT CREATE,USAGE ON SCHEMA public TO ${name};
+${applicationPrivileges(id)}
 ALTER ROLE ${name} IN DATABASE ${name} SET search_path = public;
 `
-  )
-  const accessible = yield* docker(
-    psql,
-    `SELECT 1 FROM pg_database WHERE datallowconn AND datname <> '${name}' AND has_database_privilege('${name}',oid,'CONNECT') LIMIT 1;
+    )
+    const accessible = yield* docker(
+      psql,
+      `SELECT 1 FROM pg_database WHERE datallowconn AND datname <> '${name}' AND (has_database_privilege('${name}',oid,'CONNECT') OR has_database_privilege('${name}_m',oid,'CONNECT')) LIMIT 1;
 `
-  )
-  if (accessible) {
-    return yield* Effect.fail(
-      "The application role can connect to another database. Restrict public access before retrying."
+    )
+    if (accessible) {
+      return yield* Effect.fail(
+        "The application role can connect to another database. Restrict public access before retrying."
+      )
+    }
+    yield* docker([...psql, "-c", "\\password " + name + "_m"], migrator + "\n" + migrator + "\n")
+    yield* docker([...psql, "-c", "\\password " + name], password + "\n" + password + "\n")
+    yield* docker(
+      psql,
+      `ALTER ROLE ${name} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 12;
+ALTER ROLE ${name}_m LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2;\n`
     )
   }
-  yield* docker([...psql, "-c", "\\password " + name], password + "\n" + password + "\n")
-  yield* docker(
-    psql,
-    `ALTER ROLE ${name} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 20;\n`
-  )
-})
+)
 
 /** @internal */
 export const dropDatabase = (postgres: string, id: string) => {
   const name = databaseName(id)
   return docker(
     ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"],
-    `DROP DATABASE IF EXISTS ${name} WITH (FORCE);\nDROP ROLE IF EXISTS ${name};\n`
+    `DROP DATABASE IF EXISTS ${name} WITH (FORCE);\nDROP ROLE IF EXISTS ${name};\nDROP ROLE IF EXISTS ${name}_m;\n`
   )
 }
 
@@ -120,7 +139,7 @@ export const cleanupEmpty = Effect.fn("Applications.cleanupEmpty")(function*(pos
   const owns = yield* docker(
     ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"],
     `SELECT 1 FROM pg_shdepend d JOIN pg_roles r ON r.oid=d.refobjid WHERE d.refclassid='pg_authid'::regclass
-    AND d.deptype='o' AND r.rolname='${name}' LIMIT 1;\n`
+    AND d.deptype='o' AND d.classid <> 'pg_default_acl'::regclass AND r.rolname IN ('${name}','${name}_m') LIMIT 1;\n`
   )
   if (!owns) yield* dropDatabase(postgres, id)
 })

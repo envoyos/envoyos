@@ -4,7 +4,7 @@ Use the runtime role for application traffic. Run migrations separately with the
 
 ## Run locally
 
-Development uses fresh `database` and `objects` volumes for the single application baseline. The old `postgres` and `seaweedfs` volumes remain untouched. Their migration journal is incompatible. Fixtures have their own journal.
+The pre-release baseline replaces the separate installation migration. Use a fresh project or back up and reset incompatible development volumes. Development uses fresh `database` and `objects` volumes for the single application baseline. The old `postgres` and `seaweedfs` volumes remain untouched. Their migration journal is incompatible. Fixtures have their own journal.
 
 Run `pnpm dev`. Compose verifies database roles and runs a one-shot migrator before the API starts. Keep `.env.dev.local` with its volume. Repeated starts preserve existing credentials and rows.
 
@@ -22,7 +22,7 @@ Without `--local`, provide `DATABASE_MIGRATION_URL` through the environment. Use
 
 ## Ownership
 
-One PostgreSQL 19 instance hosts two logical databases. Privileged provisioning installs vector and pg_trgm in `workspace`. The `migrator` role owns application schemas. The API uses `runtime` with explicit object grants. The engine has its own login and database, both named `engine`. The [workflow engine](../execution/engine.md) manages its own tables and connection pool.
+PostgreSQL 19 starts with separate workspace and engine databases. Each managed installation adds a dedicated database and two restricted logins. See [installed app ownership](../operations/applications.md). Privileged provisioning installs vector and pg_trgm in `workspace`. The `migrator` role owns application schemas. The API uses `runtime` with explicit object grants. The engine has its own login and database, both named `engine`. The [workflow engine](../execution/engine.md) manages its own tables and connection pool.
 
 Register module schema files explicitly in [drizzle.config.ts](../../drizzle.config.ts). Use a stable schema identifier independent of the display name and hostname. Review generated SQL and add schema usage, table grants and any sequence privileges to the migration. Disabling a module preserves its rows. A shared runtime role trusts first-party code and cannot isolate malicious extensions.
 

@@ -30,7 +30,7 @@ Review the required grants, previous grants, database, image and route. Optional
 
 Before applying, route HTTPS for the printed origin to the selected loopback port. Use a different port per application. The default hostname is the app ID under the installation domain. To change it, supply `--origin https://journal.example.org` during planning. Use a single unused subdomain. The host verifies the public health response before activation.
 
-Managed Compose creates a private database network and a PostgreSQL role with access to one database. The app runs migrations at startup. Keep the cluster dedicated to EnvoyOS. The host refuses to provision roles that could connect to another database. Back up before updates.
+Managed Compose creates a private network and two logins for a dedicated database. It starts the pinned image once with only the migration URL on that network, then launches the API with a separate runtime URL. The migrator has two connections and the runtime has twelve. Budget for the core, engine and recovery connections before installing more apps. The generated API checks every migration checksum before reporting ready. Keep the cluster dedicated to EnvoyOS. The host refuses to provision roles that could connect to another database. Back up before updates.
 
 ## Manual Compose or Dokploy
 
@@ -38,8 +38,9 @@ On a separately managed core stack, use one private working directory and append
 
 1. Add `--manual` to the plan. Apply the approval as above.
 2. Use the printed `compose.json` as the app's Compose definition. Supply the private `ENVOYOS_CREDENTIAL` from the adjacent `app.env` and a dedicated `DATABASE_URL`. Provision and back up this database separately. Never give the app the core database credentials.
-3. Route the approved HTTPS origin to service `app` on port 4100. The adjacent Caddyfile shows the upstream. Keep forwarded host and origin intact.
-4. Repeat the apply command with `--finish`. The operator checks the app ID, format, readiness and version.
+3. Run `node dist/server/Migrate.js` in the pinned image with a separate migrator URL. Give this login schema creation rights on its own database. Grant the runtime login schema usage, table reads and writes, and sequence usage. Revoke writes on `public.app_migrations`. Run the server with the runtime login. Repeat this step before upgrades.
+4. Route the approved HTTPS origin to service `app` on port 4100. The adjacent Caddyfile shows the upstream. Keep forwarded host and origin intact.
+5. Repeat the apply command with `--finish`. The operator checks the app ID, format, readiness and version.
 
 ## Operate and recover
 

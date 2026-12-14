@@ -4,8 +4,6 @@ Browse the components used by Home, Share, and Console. Run `pnpm preview:uikit`
 
 [registry.ts](src/registry.ts) discovers `src/pages/<section>/<slug>.tsx`. Export a `PageMeta` value named `meta` and a default component. Check keyboard focus and both themes in the catalog before using a new [shared component](../../packages/ui/README.md) in an app.
 
-For Tide components, use the [Tide catalog](../../modules/tide/uikit/README.md).
-
 ## Try a control
 
 Open the [button examples](http://localhost:4000/components/button). Use **Preview** to isolate an example. Switch between the card, dialog, and popover to check spacing, clipping, and focus. Press Escape to close an overlay and confirm focus returns to its trigger.

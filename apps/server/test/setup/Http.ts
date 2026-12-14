@@ -24,7 +24,6 @@ export const http = Effect.fnUntraced(
       DOMAIN: domain,
       ROLE: role,
       FIXTURES: "true",
-      TIDE_EXTENSION_ORIGIN: "chrome-extension://" + "a".repeat(32),
       REVISION: "test-release",
       DISABLED: disabled
     }))

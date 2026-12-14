@@ -14,7 +14,7 @@ Read the [operator guide](docs/operations/installation.md). Inspect the target w
 Ask only for missing decisions. Group them in one short message.
 
 - **Host** — Which permanent domain, server and DNS account should I use? Who terminates HTTPS? Which changes and costs have you approved?
-- **Apps** — Start with Home, Auth, Console and Share. Do you want Tide for X? What name and subdomain should it use?
+- **Apps** — Check which apps the build contains. Ask which ones to enable and confirm their names and subdomains.
 - **Identity** — Which public name, icon, logo, theme, language, time zone and support links should I use? Do you want separate names or preview images per app?
 - **Services** — Where should files and backups live? May logs, traces, email, AI prompts or search content leave this host? Ask about region, retention and spending limits before selecting paid services.
 - **Operations** — Who approves upgrades, new apps and downtime? Where should backup failures and update notices go?
@@ -55,10 +55,8 @@ For the portable installer, use one value per key across `.env`, `env/infrastruc
 
 ```dotenv
 OS_NAME="My workspace"
-OS_APPS=tide
+OS_APPS=
 OS_DEFAULT_TIMEZONE=Asia/Kolkata
-TIDE_NAME=Social
-TIDE_SUBDOMAIN=social
 ```
 
 Use `config example --app home` or another app ID for supported fields. Place public artwork in `branding/`. Never put secrets in artwork, client bundles or branding fields.
@@ -66,7 +64,7 @@ Use `config example --app home` or another app ID for supported fields. Place pu
 - Follow [provider configuration](docs/platform/infrastructure.md). A single server can use memory cache and PostgreSQL search. Keep optional integrations off until approved.
 - For [object storage](docs/platform/storage.md), verify signed uploads and downloads from each permitted browser origin. With the manual edge, set `SHARE_STORAGE_ORIGIN` to the HTTPS origin used in signed URLs. Use independent backup credentials.
 - For [telemetry](docs/operations/monitoring.md), verify both ingestion and Console queries. Check that sample logs omit credentials.
-- Configure [AI](docs/intelligence/ai.md) in Console. Connect the provider, create a model profile, grant each requested role and set budgets. Tide can run without AI. Do not duplicate these settings in deployment files.
+- Configure [AI](docs/intelligence/ai.md) in Console. Connect the provider, create a model profile, grant each requested role and set budgets. Do not duplicate these settings in deployment files.
 
 ## Enroll and verify
 

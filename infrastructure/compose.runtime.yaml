@@ -23,8 +23,6 @@ services:
         required: false
       - path: /run/personal-os/integrations.env
         required: false
-      - path: /run/personal-os/tide.env
-        required: false
     depends_on:
       postgres:
         condition: service_healthy

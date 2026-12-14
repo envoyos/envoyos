@@ -52,6 +52,11 @@ export interface ApplicationModule {
   }
 }
 
+/** An empty registry contributes no layer requirements. @internal */
+export interface EmptyRegistration extends ApplicationModule {
+  readonly runtime: (config: ServerConfig) => Record<keyof ReturnType<ApplicationModule["runtime"]>, Layer.Layer<never>>
+}
+
 const modules = installed satisfies ReadonlyArray<ApplicationModule>
 
 /**

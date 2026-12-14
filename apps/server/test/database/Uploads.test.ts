@@ -15,6 +15,7 @@ import { abort, complete, expire, sign, start, status } from "@envoyos/storage/u
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpBody, HttpClient } from "effect/http"
+import { scheduler } from "../fixtures/Scheduler.ts"
 
 import { createHash, randomUUID } from "node:crypto"
 import sharp from "sharp"
@@ -258,18 +259,18 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
 
         const operator = {
           actor: { kind: "owner" as const, id, fresh: true },
-          apps: [app, "tide"],
+          apps: [app, "sample"],
           now: 0,
           traceId: randomUUID(),
           origin: "https://api.os.localhost"
         }
-        const inspect = db.transaction((tx) => workloads({ ...operator, tx }))
-        const [current, tide] = yield* inspect
+        const inspect = db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
+        const [current, sample] = yield* inspect
         assert.deepStrictEqual(current.storage, { stored: 0, reserved: body.length, limit: body.length })
-        assert.include(tide.capabilities, "mcp")
-        assert.isTrue(tide.schedules.some((row) => row.name === "tide.capture.resume" && row.nextRun === 120000))
+        assert.include(sample.capabilities, "mcp")
+        assert.isTrue(sample.schedules.some((row) => row.name === "sample.capture.resume" && row.nextRun === 120000))
         const [, paused] = yield* inspect.pipe(Effect.provide(ConfigProvider.layer(
-          ConfigProvider.fromUnknown({ TIDE_SCHEDULES_ENABLED: "false" })
+          ConfigProvider.fromUnknown({ SAMPLE_SCHEDULES_ENABLED: "false" })
         )))
         assert.isTrue(paused.schedules.every((row) => !row.enabled && row.nextRun === null))
         const resize = (limit: number, previous: number, fresh = true) =>

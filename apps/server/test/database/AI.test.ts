@@ -3,7 +3,6 @@ import { assert, layer } from "@effect/vitest"
 import * as Library from "@envoyos/agents/library/Context"
 import * as Memory from "@envoyos/agents/library/Memory"
 import * as Budgets from "@envoyos/ai/Budgets"
-import * as Connections from "@envoyos/ai/Connections"
 import * as Indexing from "@envoyos/ai/context/Indexing"
 import { retrieve } from "@envoyos/ai/context/Retrieval"
 import * as Compare from "@envoyos/ai/evaluations/Compare"
@@ -13,13 +12,10 @@ import { costs } from "@envoyos/ai/Reports"
 import { languageModel } from "@envoyos/ai/Runtime"
 import { openAiClient } from "@envoyos/ai/runtime/OpenAI"
 import { ReadCache } from "@envoyos/cache/ReadCache"
-import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
-import { owner as identityOwner } from "@envoyos/identity/passkeys/Schema"
 import type * as AI from "@envoyos/protocol/AI"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
-import { Models as TideModels } from "@envoyos/tide-server/platform/models/Models"
 import { ConfigProvider, Effect, FileSystem, Layer, Redacted, Stream } from "effect"
 import { LanguageModel } from "effect/ai"
 import { HttpClient, HttpClientResponse } from "effect/http"
@@ -136,90 +132,6 @@ const receiver = Effect.gen(function*() {
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
-  it.effect("authorizes every Tide model request and settles the shared reservation", () =>
-    Effect.gen(function*() {
-      const { runtime } = yield* Postgres
-      const { actor, services, token } = yield* receiver
-      const principal = { ...actor, apps: ["tide"] }
-      let calls = 0
-      const client = HttpClient.make((request) => {
-        calls++
-        assert.isTrue(request.headers["x-api-key"] === token)
-        return Effect.succeed(HttpClientResponse.fromWeb(
-          request,
-          Response.json({
-            id: "msg_test",
-            type: "message",
-            model: "test",
-            role: "assistant",
-            content: [{ type: "text", text: "Done", citations: null }],
-            stop_reason: "end_turn",
-            stop_sequence: null,
-            usage: { input_tokens: 7, output_tokens: 4 }
-          })
-        ))
-      })
-
-      yield* Effect.gen(function*() {
-        const db = yield* Database
-        yield* db.insert(identityOwner).values({ id: principal.owner })
-        const input = { name: "Production", provider: "anthropic", key: Redacted.make(randomUUID()) } as const
-        const { id } = yield* Connections.add(principal, input)
-        assert.isTrue(yield* Effect.isFailure(Connections.add(principal, input)))
-        assert.deepStrictEqual(yield* Connections.list(principal), [{
-          id,
-          provider: "anthropic",
-          name: "Production",
-          enabled: true
-        }])
-        assert.isTrue(
-          yield* Effect.isFailure(
-            Connections.update({ ...principal, fresh: false }, id, { provider: "anthropic", enabled: false })
-          )
-        )
-        assert.isTrue(
-          yield* Effect.isFailure(Connections.update(principal, id, { provider: "google", enabled: false }))
-        )
-        yield* Connections.update(principal, id, { provider: "anthropic", key: Redacted.make(token) })
-        const selected = {
-          ...profile,
-          name: "tide-small",
-          provider: "anthropic",
-          apps: ["tide"],
-          modes: ["text", "structured"],
-          privacy: ["internal"],
-          connection: id
-        } as const
-        const tide = yield* TideModels
-        const send = tide.small(LanguageModel.generateText({ prompt: "hi" }))
-
-        assert.isTrue(yield* Effect.isFailure(send))
-        assert.strictEqual(calls, 0)
-
-        yield* Models.configure(principal, selected)
-        yield* Models.configure(principal, {
-          ...selected,
-          name: "writer",
-          apps: [],
-          roles: [{ app: "tide", role: "drafting" }],
-          modes: ["text", "structured", "vision"]
-        })
-        yield* Budgets.configure(principal, { period: "day", limit: 4096 })
-        yield* Connections.update(principal, id, { provider: "anthropic", enabled: false })
-        assert.isTrue(yield* Effect.isFailure(send))
-        assert.strictEqual(calls, 0)
-        yield* Connections.update(principal, id, { provider: "anthropic", enabled: true })
-        assert.strictEqual((yield* send).text, "Done")
-        const [row] = yield* Budgets.usage(principal)
-        assert.strictEqual(row.cost, 11)
-        assert.isTrue(yield* Effect.isFailure(send))
-        assert.strictEqual(calls, 1)
-      }).pipe(
-        Effect.provide(TideModels.layerNoDeps),
-        Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)])
-      )
-    }))
-
   it.effect("installs paired profiles atomically without returning a key or overwriting stale revisions", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
@@ -240,11 +152,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
       }).pipe(Effect.provide([runtime, services]))
     }))
 
-  it.effect("routes Tide to OpenAI through the vault and settles Responses API usage", () =>
+  it.effect("routes Alpha to OpenAI through the vault and settles Responses API usage", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       const { actor, services, token } = yield* receiver
-      const principal = { ...actor, apps: ["tide"] }
+      const principal = { ...actor, apps: ["alpha"] }
       const client = HttpClient.make((request) => {
         assert.isTrue(request.headers.authorization === "Bearer " + token)
         assert.isTrue(request.url.endsWith("/responses"))
@@ -264,10 +176,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
       yield* Effect.gen(function*() {
         yield* Models.install(principal, {
           secret: { provider: "openai", key: Redacted.make(token) },
-          profiles: [{ ...profile, name: "tide-small", provider: "openai", apps: ["tide"], privacy: ["internal"] }]
+          profiles: [{
+            ...profile,
+            roles: [{ app: "alpha", role: "classification" }],
+            name: "alpha-small",
+            provider: "openai",
+            apps: ["alpha"],
+            privacy: ["internal"]
+          }]
         })
         const [selected] = yield* Models.list(principal)
-        const service = yield* openAiClient({ principal, app: "tide", role: "classification", selected })
+        const service = yield* openAiClient({ principal, app: "alpha", role: "classification", selected })
 
         yield* service.createResponse({ model: "test", input: "hello", max_output_tokens: 80 })
 

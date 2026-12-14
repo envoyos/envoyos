@@ -8,7 +8,7 @@ pnpm check
 pnpm build
 ```
 
-Run `pnpm test:database`, `pnpm test:tide` and `pnpm db:rehearse` with Docker. Follow [CI](../../.github/workflows/ci.yml) for the disposable Chromium setup. It uses Valkey, a fresh owner bootstrap secret and a loopback model to test private links, recovery, event permissions, live updates, model spending and agent execution. Keep this stack separate from an enrolled workspace.
+Run `pnpm test:database` and `pnpm db:rehearse` with Docker. Follow [CI](../../.github/workflows/ci.yml) for the disposable Chromium setup. It uses Valkey, a fresh owner bootstrap secret and a loopback model to test private links, recovery, event permissions, live updates, model spending and agent execution. Keep this stack separate from an enrolled workspace.
 
 Pull requests, merge groups and pushes to main run the checks on Ubuntu. A new commit cancels the older run for that pull request. CI also validates host scripts, Compose definitions and the compiled CLI.
 

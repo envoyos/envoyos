@@ -10,7 +10,7 @@ http://mcp.{$DOMAIN}:8080 {
 
 http://api.{$DOMAIN}:8080 {
 	@buffered {
-		not path /*/live /tide/events /tide/ask/run
+		not path /*/live
 	}
 	encode @buffered gzip
 	reverse_proxy server:8080

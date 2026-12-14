@@ -196,16 +196,15 @@ it.effect("initializes an empty host only after validating app selection and pre
       apps
     ], { cwd, stdin: "ignore" }))
 
-    assert.notStrictEqual(yield* init("tide,tide"), 0)
+    assert.notStrictEqual(yield* init("sample,sample"), 0)
     assert.deepStrictEqual(yield* fs.readDirectory(cwd), [])
-    assert.strictEqual(yield* init("tide"), 0)
+    assert.strictEqual(yield* init(""), 0)
 
     const values = Redacted.value(yield* readEnvironment(cwd))
     assert.strictEqual(values.OS_UPDATE_CHANNEL, "rc")
-    assert.strictEqual(values.OS_APPS, "tide")
+    assert.strictEqual(values.OS_APPS, "")
     assert.strictEqual(values.OS_NAME, "Studio #1")
-    assert.isNotEmpty(values.TIDE_AUDIT_IP_SALT)
     assert.strictEqual(yield* fs.readFileString(path.join(cwd, "publisher.pem")), pem)
-    assert.notStrictEqual(yield* init("tide"), 0)
+    assert.notStrictEqual(yield* init(""), 0)
     assert.deepStrictEqual(Redacted.value(yield* readEnvironment(cwd)), values)
   }).pipe(Effect.provide(NodeServices.layer)))

@@ -71,11 +71,7 @@ export const list = Effect.fn("AI.profiles")(function*(principal: Principal) {
     const config = row.config
     const roles = [...config.roles ?? []]
 
-    // Translate the original paired installation until the owner changes these grants.
     if (!config.roles) {
-      if (config.apps.includes("tide") && ["tide-small", "tide-draft"].includes(config.name)) {
-        roles.push({ app: "tide", role: config.name === "tide-draft" ? "drafting" : "classification" })
-      }
       if (config.apps.includes("system") && config.aliases.includes("console-filter")) {
         roles.push({ app: "system", role: "console-filter" })
       }

@@ -16,6 +16,7 @@ import { eq } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
+import { scheduler } from "../fixtures/Scheduler.ts"
 
 import { changeCapability, changeSchedule, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -42,7 +43,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         const db = yield* enrollment
-        const app = "tide"
+        const app = "sample"
         const operator = {
           actor: { kind: "owner" as const, id: account, fresh: true },
           apps: [app],
@@ -62,7 +63,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         yield* write
         assert.strictEqual((yield* Effect.flip(toggle(true, false)))._tag, "Unauthorized")
         yield* toggle(true)
-        const [installation] = yield* db.transaction((tx) => workloads({ ...operator, tx }))
+        const [installation] = yield* db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
         assert.deepStrictEqual(installation.blocked, ["storage"])
         assert.strictEqual(installation.storage.stored, 50)
         assert.strictEqual((yield* Effect.flip(write))._tag, "Unauthorized")
@@ -77,8 +78,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       const { runtime } = yield* Postgres
       yield* Effect.gen(function*() {
         const db = yield* enrollment
-        const app = "tide"
-        const name = "tide.capture.resume"
+        const app = "sample"
+        const name = "sample.capture.resume"
         const operator = {
           actor: { kind: "owner" as const, id: account, fresh: true },
           apps: [app],
@@ -89,10 +90,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         const pause = (paused: boolean, fresh = true) => db.transaction((tx) =>
           changeSchedule(
             { ...operator, actor: { ...operator.actor, fresh }, tx },
-            { app, name, paused }
+            { app, name, paused },
+            [scheduler]
           )
         )
-        const inspect = db.transaction((tx) => workloads({ ...operator, tx }))
+        const inspect = db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
         assert.strictEqual((yield* Effect.flip(pause(true, false)))._tag, "Unauthorized")
 
         yield* pause(true)
@@ -104,11 +106,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         yield* pause(false)
         yield* scheduled(app, name, Effect.void)
         yield* TestClock.adjust("1 second")
-        yield* Effect.flip(recordAttempt(app, "tide.ParseCapture", "workflow", Effect.fail("private failure")))
+        yield* Effect.flip(recordAttempt(app, "sample.ParseCapture", "workflow", Effect.fail("private failure")))
         const [resumed] = yield* inspect
         assert.deepStrictEqual(resumed.runs.map(({ name, status, kind }) => [name, status, kind]), [
-          ["tide.ParseCapture", "failed", "workflow"],
-          ["tide.capture.resume", "completed", "schedule"]
+          ["sample.ParseCapture", "failed", "workflow"],
+          ["sample.capture.resume", "completed", "schedule"]
         ])
         assert.notInclude(JSON.stringify(resumed), "private failure")
 

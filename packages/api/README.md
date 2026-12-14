@@ -12,7 +12,7 @@ These contracts define the routes, payloads and errors that a browser and server
 
 The server and [browser client](../client/README.md) share these Effect HTTP contracts. [Api.ts](src/Api.ts) defines the system endpoints and [Contract.ts](src/Contract.ts) defines common identifiers and errors.
 
-For an endpoint change, update the domain group and its server implementation together. Check the [OpenAPI and access tests](../../apps/server/test/integration/Api.test.ts) with `pnpm test:integration` at the repository root. Tide defines its [own endpoint groups](../../modules/tide/domain/README.md).
+For an endpoint change, update the domain group and its server implementation together. Check the [OpenAPI and access tests](../../apps/server/test/integration/Api.test.ts) with `pnpm test:integration` at the repository root.
 
 ## Check the result
 

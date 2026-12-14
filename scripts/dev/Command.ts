@@ -61,8 +61,7 @@ const configure = Effect.gen(function*() {
       ...databaseRoles.map((role) => `${role}_PASSWORD=${randomBytes(24).toString("hex")}`),
       `ALERT_TOKEN=${randomBytes(24).toString("hex")}`,
       `GRAFANA_PASSWORD=${randomBytes(24).toString("hex")}`,
-      `DEV_VAULT_KEY=${randomBytes(32).toString("hex")}`,
-      `TIDE_AUDIT_IP_SALT=${randomBytes(24).toString("hex")}`
+      `DEV_VAULT_KEY=${randomBytes(32).toString("hex")}`
     ]
     yield* fs.writeFileString(config, contents.join("\n") + "\n", { flag: "wx", mode: 0o600 })
   }

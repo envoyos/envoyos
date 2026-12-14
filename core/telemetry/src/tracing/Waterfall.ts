@@ -115,7 +115,6 @@ const domains = new Set([
   "TelegramActions",
   "TelegramLinks",
   "Telemetry",
-  "Tide",
   "Titles",
   "Tools",
   "Topics",

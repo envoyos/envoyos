@@ -1,4 +1,4 @@
-import { NodeHttpServer, NodeServices } from "@effect/platform-node"
+import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
@@ -9,19 +9,13 @@ import { review } from "@envoyos/integrations/Review"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Clients from "@envoyos/mcp/Clients"
 import { server } from "@envoyos/mcp/Server"
-import { TOOL_NAMES, WRITE_TOOLS } from "@envoyos/tide-domain/tools/Toolkit"
 import { eq } from "drizzle-orm"
-import { ConfigProvider, Effect, Layer, Redacted, Schema } from "effect"
+import { Effect, Layer, Redacted, Schema } from "effect"
 import { McpClient, McpProtocol, McpSchema } from "effect/ai"
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
-import { WorkflowEngine } from "effect/workflow"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
-import { serverConfig } from "../../src/config/ServerConfig.ts"
-import { endpoint } from "../../src/modules/mcp/Http.ts"
-import { TideMcpLive } from "../../src/modules/mcp/Tide.ts"
-import { tideServices } from "../../src/modules/tide/Runtime.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -205,93 +199,6 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         assert.isTrue(yield* Effect.isFailure(client.callTool(request)))
         assert.strictEqual((yield* Executions.history(owner.owner, receipt.id))[0]?.attempts, 0)
       }).pipe(Effect.provide(modern))
-    }).pipe(Effect.provide(api))
-  }))
-
-  it.effect("enforces Tide access at discovery and invocation on the same MCP transport", () => Effect.gen(function*() {
-    const { runtime } = yield* Postgres
-    const { owner, services } = yield* providerReceiver("unused")
-    const config = yield* serverConfig.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))))
-    const actor = { ...owner, apps: ["tide"] }
-    const api = HttpRouter.serve(endpoint(config), { disableListenLog: true, disableLogger: true }).pipe(
-      Layer.provide(TideMcpLive),
-      Layer.provide(tideServices(config)),
-      Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })),
-      Layer.provideMerge([runtime, services, NodeServices.layer, WorkflowEngine.layerMemory])
-    )
-
-    yield* Effect.gen(function*() {
-      const url = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address + "/mcp"))
-      const scope = { app: "tide", resources: false, prompts: false }
-      const request = { name: "Editor", discovery: "direct" as const, scopes: [scope], grants: [], lifetime: 3600 }
-
-      assert.isTrue(yield* Effect.isFailure(Clients.issue(actor, audience, request, ["tide"])))
-      assert.isTrue(
-        yield* Effect.isFailure(
-          Clients.issue(owner, audience, { ...request, scopes: [{ ...scope, native: "write" }] }, ["tide"])
-        )
-      )
-
-      for (const native of ["read", "write"] as const) {
-        const write = native === "write"
-        const issued = yield* Clients.issue(actor, audience, {
-          ...request,
-          scopes: [{ app: "tide", native, prompts: write, resources: write }]
-        }, ["tide"])
-
-        assert.strictEqual(issued.client.scopes[0]?.native, native)
-
-        const transport = McpClient.layerHttp({
-          protocol: McpProtocol.v2025_11_25,
-          name: "editor",
-          version: "0.0.1",
-          url,
-          headers: { authorization: "Bearer " + issued.token }
-        }).pipe(Layer.provide(FetchHttpClient.layer))
-
-        yield* Effect.gen(function*() {
-          const client = yield* McpClient.McpClient
-          const tools = yield* client.listTools()
-          const names = TOOL_NAMES.filter((name) => write || !WRITE_TOOLS.includes(name))
-
-          assert.sameMembers(tools.map(({ name }) => name), [...names])
-          assert.lengthOf(yield* client.listPrompts(), write ? 3 : 0)
-          assert.lengthOf(yield* client.listResources(), write ? 6 : 0)
-
-          if (write) {
-            const skill = yield* client.readResource({ uri: "tide://skills/tide-chat" })
-            assert.include(JSON.stringify(skill.contents), "tide_cycle_start")
-          }
-          const memory = tools.find((tool) => tool.name === "tide_memory_list")
-          if (!memory) return yield* Effect.die("Missing Tide memory read")
-
-          const entries = yield* client.callTool({ tool: memory, arguments: {} })
-          assert.include(JSON.stringify(entries.content), "items")
-
-          const start = client.callTool({
-            tool: new McpSchema.Tool({ name: "tide_cycle_start", inputSchema: { type: "object" } }),
-            arguments: { trigger: "manual" }
-          })
-
-          if (write) {
-            const result = yield* start
-            assert.include(JSON.stringify(result.content), "cycle_")
-            const resource = yield* client.readResource({ uri: "tide://rules/safety" })
-            assert.include(JSON.stringify(resource.contents), "tide")
-          } else {
-            assert.isTrue(yield* Effect.isFailure(start))
-          }
-          const history = yield* Clients.history(actor.owner)
-          assert.isTrue(
-            history.some((item) =>
-              item.client === issued.client.id && item.operation === "tide_cycle_start" &&
-              item.state === (write ? "returned" : "denied")
-            )
-          )
-          yield* Clients.revoke(actor, issued.client.id, "client")
-          assert.isTrue(yield* Effect.isFailure(client.listTools()))
-        }).pipe(Effect.provide(transport))
-      }
     }).pipe(Effect.provide(api))
   }))
 })

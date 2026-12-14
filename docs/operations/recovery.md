@@ -42,7 +42,7 @@ Use a `recovery` entry in the job's storage file, or omit that entry and set `BA
 
 Compose and the drill accept optional raw environment files. Set `BACKUP_ENV_FILE` for the writer and `RESTORE_ENV_FILE` for the reader. They default to `/run/personal-os/backup.env` and `/run/personal-os/restore.env`. Use one unquoted assignment per line. Keep archive credentials out of the server environment. The stock profile uses remote storage. For local jobs, mount the archive in each job and set the directory to its container path.
 
-New checkpoints include every application object under the primary location's `products/` prefix, including Tide captures and media. Allow listing and reading this prefix. The writer compares keys, sizes, modification times and ETags across the checkpoint. Pause product writes and retry if the listing changes. This check cannot detect a reference whose object was already missing before capture. Older checkpoints cover managed files only.
+New checkpoints include every application object under the primary location's `products/` prefix, including app media. Allow listing and reading this prefix. The writer compares keys, sizes, modification times and ETags across the checkpoint. Pause product writes and retry if the listing changes. This check cannot detect a reference whose object was already missing before capture. Older checkpoints cover managed files only.
 
 Keep `product-content/` for the lifetime of every referencing checkpoint. Recovery verifies SHA-256 and byte length before restoring, then checks the replacement bytes and media type. A conflicting destination stops the restore. Keep replacement buckets isolated and empty before the first run.
 

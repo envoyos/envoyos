@@ -97,10 +97,6 @@ export const initialize = Effect.fnUntraced(
     yield* fs.makeDirectory("state", { mode: 0o700 })
     yield* fs.makeDirectory("branding", { mode: 0o755 })
     yield* fs.chmod("branding", 0o755)
-    yield* fs.writeFileString("env/tide.env", "TIDE_AUDIT_IP_SALT=" + randomBytes(32).toString("hex") + "\n", {
-      mode: 0o600,
-      flag: "wx"
-    })
     yield* fs.writeFileString("publisher.pem", pem, { flag: "wx" })
     yield* writeText(".env", environment)
     yield* write("state/installation.json", { project: config.project, values: {} })

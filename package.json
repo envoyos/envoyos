@@ -7,8 +7,8 @@
   "type": "module",
   "scripts": {
     "personal-os": "node --conditions=workspace-source apps/cli/src/Main.ts",
-    "build": "tsc -b && node scripts/distribution/Bundle.ts && node scripts/web/Build.ts && pnpm --filter @envoyos/tide-extension build",
-    "typecheck": "effect-tsgo tsrs -b tsconfig.json && pnpm --filter \"@envoyos/tide-*\" --parallel run typecheck",
+    "build": "tsc -b && node scripts/distribution/Bundle.ts && node scripts/web/Build.ts",
+    "typecheck": "effect-tsgo tsrs -b tsconfig.json",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm circular && pnpm test",
     "circular": "node --conditions=workspace-source scripts/bin.ts circular",
     "format": "dprint fmt",
@@ -64,11 +64,7 @@
     "machines": "node --conditions=workspace-source apps/server/src/Operator.ts machines",
     "schedules": "node --conditions=workspace-source apps/server/src/Operator.ts schedules",
     "approvals": "node --conditions=workspace-source apps/server/src/Operator.ts approvals",
-    "preview:uikit": "pnpm --filter @envoyos/uikit dev",
-    "preview:tide": "pnpm --filter @envoyos/tide-web dev",
-    "preview:tide-uikit": "pnpm --filter @envoyos/tide-uikit dev",
-    "test:tide": "vitest run --config vitest.tide.config.ts",
-    "test:tide:browser": "pnpm --filter @envoyos/tide-ui --filter @envoyos/tide-extension --parallel test --project browser"
+    "preview:uikit": "pnpm --filter @envoyos/uikit dev"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

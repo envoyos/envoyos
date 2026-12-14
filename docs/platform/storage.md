@@ -18,7 +18,7 @@ Set `STORAGE_PROVIDER` for a single live location named `primary`. The existing 
 - `s3`, `r2` and `minio` require `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID` and `STORAGE_SECRET_ACCESS_KEY`. Inject the credentials from the deployment secret store.
 - Set `STORAGE_ENDPOINT` to the browser-accessible HTTPS origin without a path or trailing slash. S3 defaults to its regional AWS endpoint. MinIO and R2 require an explicit endpoint. Set `STORAGE_REGION` for S3 or MinIO if it differs from `us-east-1`. R2 uses `auto`.
 
-The first live location also holds application objects such as Tide media under `products/tide/`. Configure the [independent object archive](../operations/recovery.md) only for recovery jobs.
+The first live location also holds application objects such as Studio media under `products/studio/`. Configure the [independent object archive](../operations/recovery.md) only for recovery jobs.
 
 ## Use the API
 

@@ -59,7 +59,7 @@ Start again with `pnpm dev` to initialize fresh volumes with the same local cred
 
 ## Open the local sites
 
-Run `pnpm dev` after changes. It builds the sites and the server, then prints the HTTPS URLs. Caddy listens on the PostgreSQL port plus three. Set `HTTPS_PORT` in the shell to override it. If local DNS needs help, map `tide.os.localhost`, `ui.os.localhost`, `mcp.os.localhost`, `alpha.os.localhost`, `beta.os.localhost`, `api.os.localhost`, `os.localhost`, `console.os.localhost`, `share.os.localhost` and `storage.os.localhost` to `127.0.0.1`.
+Run `pnpm dev` after changes. It builds the sites and the server, then prints the HTTPS URLs. Caddy listens on the PostgreSQL port plus three. Set `HTTPS_PORT` in the shell to override it. If local DNS needs help, map `ui.os.localhost`, `mcp.os.localhost`, `alpha.os.localhost`, `beta.os.localhost`, `api.os.localhost`, `os.localhost`, `console.os.localhost`, `share.os.localhost` and `storage.os.localhost` to `127.0.0.1`.
 
 Caddy issues local certificates. The CLI leaves system trust unchanged. To inspect a site with curl, copy the public development CA from your checkout's edge container. Use the project name printed by the CLI.
 
@@ -92,7 +92,7 @@ Keep optional server overrides in the same `.env.dev.local` file. Leave external
 
 Run `pnpm personal-os create app studio --preview` to inspect the files. Omit `--preview` to generate an independent frontend. Choose `--system` for system styling or `--headless` for a domain package. Run `pnpm install` and `pnpm dev` after registration. Use `pnpm personal-os dev studio` to rebuild one existing frontend. Each app stores local notes in its own research folder.
 
-Add `--server` to generate an adapter at `apps/server/src/modules/studio/Runtime.ts` and register it in `apps/server/src/modules/Installed.ts`. The adapter starts empty. Return Effect layers for HTTP routes, workers, scheduling and native MCP services. Share a single services layer between them. See the Tide adapter for an example. `DISABLED` excludes disabled apps from startup, search and native MCP grants. Recovery skips product startup.
+Add `--server` to generate an adapter at `apps/server/src/modules/studio/Runtime.ts` and register it in `apps/server/src/modules/Installed.ts`. The adapter starts empty. Return Effect layers for HTTP routes, workers, scheduling and native MCP services. Share a single services layer between them. `DISABLED` excludes disabled apps from startup, search and native MCP grants. Recovery skips product startup.
 
 Declare native MCP tools, resources and prompts in the adapter's `mcp` catalogue and registrations. Enforce grants in the registration middleware. Only one app can own the Telegram receiver.
 
@@ -102,9 +102,9 @@ The owner can inspect capabilities, storage, schedules and the last 50 attempts 
 
 The following changes require fresh owner verification and create audit records.
 
-- `POST /system/workloads/schedule` with `app`, `name` and `paused` controls future runs. A paused or disabled schedule has no next run. Set `TIDE_SCHEDULES_ENABLED` consistently on the scheduler and API.
+- `POST /system/workloads/schedule` with `app`, `name` and `paused` controls future runs. A paused or disabled schedule has no next run.
 - `POST /system/workloads/capability` with `app`, `capability` and `blocked` controls storage writes, MCP or search visibility. Use `storage`, `mcp` or `search`. Blocking MCP suspends clients with that app in scope, including multi-app clients. Storage cleanup remains available.
-- `POST /system/storage/quota` with `app`, `previous` and `limit` in bytes covers managed uploads and Tide objects. A stale limit or a limit below stored and pending bytes returns 409. Use `charge` from `@envoyos/storage/uploads/Native` for product-owned keys.
+- `POST /system/storage/quota` with `app`, `previous` and `limit` in bytes covers managed uploads and native app objects. A stale limit or a limit below stored and pending bytes returns 409. Use `charge` from `@envoyos/storage/uploads/Native` for product-owned keys.
 
 Use `pnpm personal-os create widget studio recent` for a widget descriptor. The same syntax accepts command, job and integration. These are declarations. Scheduling, provider grants and execution need explicit implementation. The central registry is under packages/protocol/src/products.json. Generation writes it last. If interrupted, inspect the reported paths and pending registry before retrying.
 
@@ -130,14 +130,12 @@ Choose **Preview** on a [component page](http://localhost:4000/components/button
 
 Run each standalone app in a separate terminal.
 
-| Command                   | Local previews                                                                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm preview:home`       | [Workspace](http://localhost:4001/?preview) and [launcher](http://localhost:4001/?preview=launcher)                                                                 |
-| `pnpm preview:home`       | [Sign in](http://localhost:4001/auth?preview), [recovery codes](http://localhost:4001/auth?preview=codes) and [pairing](http://localhost:4001/auth?preview=pairing) |
-| `pnpm preview:share`      | [Recipient](http://localhost:4003/?preview), [file](http://localhost:4003/?preview=file) and [upload](http://localhost:4003/?preview=uploading)                     |
-| `pnpm preview:console`    | [Overview](http://localhost:4004/?preview) and [runs](http://localhost:4004/runs?preview)                                                                           |
-| `pnpm preview:tide`       | [Tide](http://localhost:4005/?preview)                                                                                                                              |
-| `pnpm preview:tide-uikit` | [Tide UI kit](http://localhost:4006/)                                                                                                                               |
+| Command                | Local previews                                                                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm preview:home`    | [Workspace](http://localhost:4001/?preview) and [launcher](http://localhost:4001/?preview=launcher)                                                                 |
+| `pnpm preview:home`    | [Sign in](http://localhost:4001/auth?preview), [recovery codes](http://localhost:4001/auth?preview=codes) and [pairing](http://localhost:4001/auth?preview=pairing) |
+| `pnpm preview:share`   | [Recipient](http://localhost:4003/?preview), [file](http://localhost:4003/?preview=file) and [upload](http://localhost:4003/?preview=uploading)                     |
+| `pnpm preview:console` | [Overview](http://localhost:4004/?preview) and [runs](http://localhost:4004/runs?preview)                                                                           |
 
 Home links to the UI kit and Account. The API reference appears under Resources on the deployed workspace. Share opens from a recipient link or its own preview.
 

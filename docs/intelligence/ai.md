@@ -8,10 +8,10 @@ For API changes, use a recently verified owner session and CSRF proof. Each requ
 
 1. Open **Intelligence → Providers**. Add a named connection and enter its API key. **Test connection** requests the provider's model inventory without sending a prompt.
 2. In **Models**, choose a connection and search its model list. Review the suggested capabilities and token limits. Saving the profile records the current catalog rates.
-3. In **Budgets**, choose an application and enter the limit in dollars. For example, give Tide $10 per month. Add a separate $1 daily limit or a $3 monthly limit on classification. All three limits apply to classification. Both roles share the $10 monthly allowance.
+3. In **Budgets**, choose an application and enter the limit in dollars. For example, give Studio $10 per month. Add a separate $1 daily limit or a $3 monthly limit on classification. All three limits apply to classification. Both roles share the $10 monthly allowance.
 4. In **Model access**, select the app and assign a profile to each role. Several roles or applications can use one profile. Select **Unassigned** and **Revoke** to withdraw a grant. Check usage and assignments in the application's **Intelligence** tab.
 
-Tide resolves `drafting` and `classification` independently. Both require internal text and structured output. Drafting also requires vision, streaming and tools. Tide's AI settings link to Console for setup and budgets. The owner can turn jobs off in Tide. All charges and limits come from the gateway. Assign the system's `console-filter` role separately.
+A role identifies a workload within one application. Grant each role separately. Roles in the same app share its budget.
 
 Other apps can use any agreed role name. The gateway derives the app from its authenticated route. For example, assign `summarize` to an application, then call it from an Effect program with the application API base URL.
 

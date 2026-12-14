@@ -1,6 +1,6 @@
 # Telegram
 
-One bot can send platform alerts and accept Tide commands. Each installation links the owner to a private chat. Reconnecting the bot replaces the previous chat across apps.
+One bot can send platform alerts. Each installation links the owner to a private chat. Reconnecting the bot replaces the previous chat across apps.
 
 ## Pair a chat
 
@@ -12,7 +12,7 @@ One bot can send platform alerts and accept Tide commands. Each installation lin
 
 [TelegramConfig.ts](src/TelegramConfig.ts) reads `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME`. [Delivery.ts](src/Delivery.ts) builds the outbound message request. Keep the token on the server.
 
-The [notifications package](../notifications/README.md) owns chat linking and delivery preferences. Tide uses the same bot configuration for its commands.
+The [notifications package](../notifications/README.md) owns chat linking and delivery preferences.
 
 ## Check the result
 

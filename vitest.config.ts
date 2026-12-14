@@ -9,9 +9,7 @@ const project = (name: string, include: Array<string>) => ({
     exclude: [
       "**/node_modules/**",
       "**/dist/**",
-      "**/research/**",
-      "modules/tide/{ui,extension}/test/browser/**",
-      "modules/tide/server/test/integration/**"
+      "**/research/**"
     ]
   }
 })

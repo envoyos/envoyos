@@ -9,7 +9,7 @@ http://mcp.{$DOMAIN}:8080 {
 
 http://api.{$DOMAIN}:8080 {
   @buffered {
-    not path /*/live /tide/events /tide/ask/run
+    not path /*/live
   }
   encode @buffered gzip
   reverse_proxy server:8080
@@ -72,9 +72,6 @@ http://console.{$DOMAIN}:8080 {
   import site console
 }
 
-http://tide.{$DOMAIN}:8080 {
-  import site tide
-}
 
 http://share.{$DOMAIN}:8080 {
   @services path /identity/* /login /callback /storage/* /search

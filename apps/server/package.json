@@ -24,8 +24,6 @@
     "@envoyos/storage": "workspace:*",
     "@envoyos/telegram": "workspace:*",
     "@envoyos/telemetry": "workspace:*",
-    "@envoyos/tide-domain": "workspace:*",
-    "@envoyos/tide-server": "workspace:*",
     "@envoyos/workflows": "workspace:*",
     "@nats-io/transport-node": "3.5.0",
     "@types/node": "catalog:",

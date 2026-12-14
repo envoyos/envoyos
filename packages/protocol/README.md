@@ -4,14 +4,14 @@ The protocol gives every process the same application IDs, hostnames and public 
 
 ## Configure a product
 
-For example, enable Tide and change its display name without changing its ID. Apply the settings to the installation environment and restart the processes that load it.
+For example, enable Studio and change its display name without changing its ID. Apply the settings to the installation environment and restart the processes that load it.
 
 ```dotenv
-OS_APPS=tide
-TIDE_NAME=Social
+OS_APPS=studio
+STUDIO_NAME=Social
 ```
 
-Use `tide` in authorization rules and persisted references. Read the configured display name for navigation. Set `OS_APPS=` explicitly for a core-only installation.
+Use `studio` in authorization rules and persisted references. Read the configured display name for navigation. Set `OS_APPS=` explicitly for a core-only installation.
 
 ## Where to make changes
 

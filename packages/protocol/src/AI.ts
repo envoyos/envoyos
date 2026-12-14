@@ -154,7 +154,7 @@ export const newConnection = Schema.Struct({
 export const changeConnection = Schema.Union([secret, Schema.Struct({ provider: providers, enabled: Schema.Boolean })])
 
 /**
- * A single vault write can bind both Tide roles without returning key material.
+ * A single vault write can bind multiple roles without returning key material.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -172,8 +172,6 @@ export const installation = Schema.Struct({
  * @since 0.0.1
  */
 export const workloads = [
-  { app: "tide", role: "drafting", modes: ["text", "structured", "vision"], streaming: true, tools: true },
-  { app: "tide", role: "classification", modes: ["text", "structured"], streaming: false, tools: false },
   { app: "system", role: "console-filter", modes: ["structured"], streaming: false, tools: false }
 ] as const
 
@@ -189,7 +187,6 @@ export function supports(config: typeof profile.Type, app: string, role: string)
 
   if (!required) return true
   if (!config.privacy.includes("internal")) return false
-  if (app === "tide" && !["anthropic", "openai", "google"].includes(config.provider)) return false
   if (app === "system" && config.maxTokens < 600) return false
 
   return (!required.streaming || config.streaming) && (!required.tools || config.tools) &&

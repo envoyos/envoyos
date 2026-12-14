@@ -15,14 +15,14 @@ Enable each operation on the server. Remote scanners also receive files submitte
 
 Run `node --conditions=workspace-source apps/server/src/Operator.ts processing --help` from the repository root. The same commands work with the compiled operator. The functions in `apps/server/src/modules/processing` accept bytes from a worker after it checks access.
 
-| Command arguments                    | Environment          | Behavior                                                                                                                                                                          |
-| ------------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `thumbnail input output.png`         | `MEDIA_PROVIDER`     | `sharp` by default, `ffmpeg` for video frames, `remote` or `cloudflare`. Fits a PNG inside 512 px.                                                                                |
-| `pdf input.pdf output.png`           | `PDF_PROVIDER`       | `local` uses pdftoppm. `external` uses a worker. Fits page one inside 1600 px.                                                                                                    |
-| `scan input`                         | `SCAN_PROVIDER`      | `clamav` uses clamscan. `managed` requires a worker verdict. Treat any failure as unavailable for publication.                                                                    |
-| `ocr input --app tide --profile ocr` | `OCR_PROVIDER`       | `tesseract` by default, `google` with `GOOGLE_VISION_KEY`, or `intelligence` with a vision profile authorized for confidential content. This command uses the installation owner. |
-| `public-url URL`                     | `CDN_PROVIDER`       | `direct` keeps the original URL. `cloudflare` and `self-hosted` use an HTTPS `CDN_ORIGIN` that serves the same paths. Only pass published assets.                                 |
-| `geocode ADDRESS`                    | `GEOCODING_PROVIDER` | Choose `google` with `GOOGLE_MAPS_KEY`, `mapbox` with `MAPBOX_TOKEN`, or `nominatim` with `NOMINATIM_URL` and `NOMINATIM_USER_AGENT`.                                             |
+| Command arguments                      | Environment          | Behavior                                                                                                                                                                          |
+| -------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `thumbnail input output.png`           | `MEDIA_PROVIDER`     | `sharp` by default, `ffmpeg` for video frames, `remote` or `cloudflare`. Fits a PNG inside 512 px.                                                                                |
+| `pdf input.pdf output.png`             | `PDF_PROVIDER`       | `local` uses pdftoppm. `external` uses a worker. Fits page one inside 1600 px.                                                                                                    |
+| `scan input`                           | `SCAN_PROVIDER`      | `clamav` uses clamscan. `managed` requires a worker verdict. Treat any failure as unavailable for publication.                                                                    |
+| `ocr input --app studio --profile ocr` | `OCR_PROVIDER`       | `tesseract` by default, `google` with `GOOGLE_VISION_KEY`, or `intelligence` with a vision profile authorized for confidential content. This command uses the installation owner. |
+| `public-url URL`                       | `CDN_PROVIDER`       | `direct` keeps the original URL. `cloudflare` and `self-hosted` use an HTTPS `CDN_ORIGIN` that serves the same paths. Only pass published assets.                                 |
+| `geocode ADDRESS`                      | `GEOCODING_PROVIDER` | Choose `google` with `GOOGLE_MAPS_KEY`, `mapbox` with `MAPBOX_TOKEN`, or `nominatim` with `NOMINATIM_URL` and `NOMINATIM_USER_AGENT`.                                             |
 
 Install the binaries for your local providers and keep ClamAV definitions current. Run untrusted files in an isolated worker with resource limits. Input and worker responses are bounded at 16 MiB. Run `scan` separately when processing local files through the CLI.
 

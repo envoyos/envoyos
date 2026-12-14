@@ -19,8 +19,6 @@ it("rejects conflicting ownership even if one app is disabled", () => {
 
 it("limits native registrations to enabled apps and rejects ambiguous tool names", () => {
   assert.deepStrictEqual(enabledModules(["alpha"]), [])
-  const [tide] = enabledModules(["tide"])
-  assert.strictEqual(tide.id, "tide")
   const module = (id: string) => ({
     id,
     mcp: {

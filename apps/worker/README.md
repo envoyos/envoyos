@@ -17,7 +17,7 @@ Choose an enabled app ID and a label you can recognize when approving the device
 ```sh
 export OS_DOMAIN=example.org
 export WORKER_FILE="$HOME/.personal-os-worker"
-pnpm worker pair --app tide --label studio
+pnpm worker pair --app studio --label studio
 pnpm worker status
 pnpm worker start
 ```

@@ -2,7 +2,7 @@
 
 Run a private workspace on your own domain. Home lists the apps you enable. Sign in with a passkey at `/auth`, manage access and services in Console, and send private links through Share.
 
-[Tide](modules/tide/README.md) is the first optional app. It helps you organize posts and replies on X. Enable it at installation or add it later. You can connect AI providers and set budgets in Console when you need them.
+The base installation includes Home, Auth, Console and Share. Products have independent release cycles. Only enable applications included in your build.
 
 ## Install
 
@@ -28,15 +28,14 @@ From the first stable release, use `brew install envoy1084/tap/personal-os` or r
 
 Install Node.js 26.15.0 and pnpm 12.29.0. From the repository root, run `pnpm install --frozen-lockfile`. Pick one command and open its URL. These previews use sample records.
 
-| Site            | Command                   | URL                                                    |
-| --------------- | ------------------------- | ------------------------------------------------------ |
-| Home            | `pnpm preview:home`       | [Launcher](http://localhost:4001/?preview=home)        |
-| Auth            | Same Home process         | [Enrollment](http://localhost:4001/auth?preview=setup) |
-| Share           | `pnpm preview:share`      | [Shared file](http://localhost:4003/?preview=file)     |
-| Console         | `pnpm preview:console`    | [Workspace](http://localhost:4004/?preview=workspace)  |
-| Tide            | `pnpm preview:tide`       | [Home](http://localhost:4005/home?preview=heavy)       |
-| Platform UI kit | `pnpm preview:uikit`      | [Components](http://localhost:4000/)                   |
-| Tide UI kit     | `pnpm preview:tide-uikit` | [Components](http://localhost:4006/)                   |
+| Site    | Command                | URL                                                    |
+| ------- | ---------------------- | ------------------------------------------------------ |
+| Home    | `pnpm preview:home`    | [Launcher](http://localhost:4001/?preview=home)        |
+| Auth    | Same Home process      | [Enrollment](http://localhost:4001/auth?preview=setup) |
+| Share   | `pnpm preview:share`   | [Shared file](http://localhost:4003/?preview=file)     |
+| Console | `pnpm preview:console` | [Workspace](http://localhost:4004/?preview=workspace)  |
+
+| Platform UI kit | `pnpm preview:uikit` | [Components](http://localhost:4000/) |
 
 For a local installation with PostgreSQL and object storage, start Docker and follow [local development](docs/development/README.md). Use `pnpm dev:stop` to stop the services and keep their volumes.
 
@@ -50,4 +49,4 @@ For a local installation with PostgreSQL and object storage, start Docker and fo
 | Change code or documentation           | [Contributing](CONTRIBUTING.md)                          |
 | Report a vulnerability privately       | [Security](SECURITY.md)                                  |
 
-Personal OS and Tide share the [Apache License 2.0](LICENSE).
+Personal OS uses the [Apache License 2.0](LICENSE).

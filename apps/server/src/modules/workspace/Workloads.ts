@@ -19,47 +19,54 @@ import { extensions } from "../Applications.ts"
 export class QuotaConflict extends Schema.TaggedError<QuotaConflict>()("QuotaConflict", {}) {}
 
 /** @internal */
-export const workloads = Effect.fnUntraced(function*({ actor, apps, now, tx }: Call) {
-  if (actor?.kind !== "owner") return yield* denied
+export const workloads = Effect.fnUntraced(
+  function*({ actor, apps, now, tx }: Call, modules: ReturnType<typeof extensions> = extensions(apps)) {
+    if (actor?.kind !== "owner") return yield* denied
 
-  const storage = yield* inventory(tx, apps, actor.id)
-  const blocked = yield* tx.select().from(blockedCapabilities).where(inArray(blockedCapabilities.app, apps))
-  const paused = yield* tx.select().from(pausedSchedules).where(inArray(pausedSchedules.app, apps))
+    const storage = yield* inventory(tx, apps, actor.id)
+    const blocked = yield* tx.select().from(blockedCapabilities).where(inArray(blockedCapabilities.app, apps))
+    const paused = yield* tx.select().from(pausedSchedules).where(inArray(pausedSchedules.app, apps))
 
-  return yield* Effect.forEach(apps, (app) => Effect.gen(function*() {
-    const [entry] = extensions([app])
-    const product = registeredProducts.find((item) => item.id === app)
-    const enabled = entry?.scheduler ? yield* entry.scheduler.enabled : false
-    const capabilities = new Set(product?.capabilities)
-    capabilities.add("storage")
-    capabilities.add("mcp")
-    if (entry?.scheduler) capabilities.add("schedules")
-    capabilities.add("search")
-    if (product?.events?.length) capabilities.add("events")
+    return yield* Effect.forEach(apps, (app) => Effect.gen(function*() {
+      const entry = modules.find((item) => item.id === app)
+      const product = registeredProducts.find((item) => item.id === app)
+      const enabled = entry?.scheduler ? yield* entry.scheduler.enabled : false
+      const capabilities = new Set(product?.capabilities)
+      capabilities.add("storage")
+      capabilities.add("mcp")
+      if (entry?.scheduler) capabilities.add("schedules")
+      capabilities.add("search")
+      if (product?.events?.length) capabilities.add("events")
 
-    const runs = yield* tx.select({
-      id: attempts.id,
-      name: attempts.name,
-      kind: attempts.kind,
-      status: attempts.status,
-      startedAt: attempts.startedAt,
-      finishedAt: attempts.finishedAt,
-      trace: attempts.trace
-    }).from(attempts).where(eq(attempts.app, app)).orderBy(desc(attempts.startedAt), desc(attempts.id)).limit(50)
+      const runs = yield* tx.select({
+        id: attempts.id,
+        name: attempts.name,
+        kind: attempts.kind,
+        status: attempts.status,
+        startedAt: attempts.startedAt,
+        finishedAt: attempts.finishedAt,
+        trace: attempts.trace
+      }).from(attempts).where(eq(attempts.app, app)).orderBy(desc(attempts.startedAt), desc(attempts.id)).limit(50)
 
-    return {
-      app,
-      runs,
-      capabilities: [...capabilities],
-      blocked: blocked.filter((row) => row.app === app).map((row) => row.capability),
-      storage: storage(app),
-      schedules: (entry?.scheduler?.schedules ?? []).map(({ name, cron }) => {
-        const stopped = paused.some((row) => row.app === app && row.name === name)
-        return { name, enabled, paused: stopped, nextRun: enabled && !stopped ? Cron.next(cron, now).getTime() : null }
-      })
-    }
-  }))
-})
+      return {
+        app,
+        runs,
+        capabilities: [...capabilities],
+        blocked: blocked.filter((row) => row.app === app).map((row) => row.capability),
+        storage: storage(app),
+        schedules: (entry?.scheduler?.schedules ?? []).map(({ name, cron }) => {
+          const stopped = paused.some((row) => row.app === app && row.name === name)
+          return {
+            name,
+            enabled,
+            paused: stopped,
+            nextRun: enabled && !stopped ? Cron.next(cron, now).getTime() : null
+          }
+        })
+      }
+    }))
+  }
+)
 
 /** @internal */
 export const changeQuota = Effect.fnUntraced(function*(
@@ -82,13 +89,14 @@ export const changeQuota = Effect.fnUntraced(function*(
 /** @internal */
 export const changeSchedule = Effect.fnUntraced(function*(
   call: Call,
-  input: { app: string; name: string; paused: boolean }
+  input: { app: string; name: string; paused: boolean },
+  modules: ReturnType<typeof extensions> = extensions(call.apps)
 ) {
   const { actor, tx } = call
   const { app, name, paused } = input
   if (actor?.kind !== "owner" || !actor.fresh || !call.apps.includes(app)) return yield* denied
 
-  const [entry] = extensions([app])
+  const entry = modules.find((item) => item.id === app)
   if (!entry?.scheduler?.schedules.some((item) => item.name === name)) return yield* denied
 
   if (paused) yield* tx.insert(pausedSchedules).values({ app, name }).onConflictDoNothing()

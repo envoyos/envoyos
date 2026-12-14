@@ -36,7 +36,7 @@ Check `scope`, `from`, `to`, `collectedAt` and `freshness` before displaying a v
 
 1. Read `GET /system/telemetry/logs?app=alpha&level=error&since=1h`. Omit the app to see all applications. Levels are `info`, `warning` and `error`. The response contains metadata only.
 2. Follow a trace ID with `GET /system/telemetry/traces/:id`. Each row includes the span ID, parent ID, operation, duration and outcome. The optional `database` object reports the query count, total and longest time in milliseconds, and failure count.
-3. Console shows recent traces by default and skips unmatched browser preflight requests. Filter by application with `GET /system/telemetry/traces?mode=all&app=tide`. To find other affected operations, use `GET /system/telemetry/traces?mode=failures` or `mode=slow`. A slow span takes at least one second.
+3. Console shows recent traces by default and skips unmatched browser preflight requests. Filter by application with `GET /system/telemetry/traces?mode=all&app=studio`. To find other affected operations, use `GET /system/telemetry/traces?mode=failures` or `mode=slow`. A slow span takes at least one second.
 
 Search returns up to 100 results. A trace lookup covers up to 24 hours and 500 spans. Each backend response has a 2 MiB limit and a three-second request deadline.
 

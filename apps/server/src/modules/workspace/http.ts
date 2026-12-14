@@ -155,7 +155,7 @@ export const operations = (apps: ReadonlyArray<string>) => {
       installation: () => owner(installationStatus),
       requestChange: ({ payload }) => owner(requestInstallationChange(payload)),
       infrastructure: () => owner(infrastructure),
-      workloads: () => session(apps, "system", workloads).pipe(Effect.catch(failure)),
+      workloads: () => session(apps, "system", (call) => workloads(call)).pipe(Effect.catch(failure)),
       capability: ({ payload }) =>
         session(apps, "system", (call) => changeCapability(call, payload)).pipe(Effect.catch(failure)),
       schedule: ({ payload }) =>

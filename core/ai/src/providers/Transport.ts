@@ -6,7 +6,7 @@
  */
 import * as AI from "@envoyos/protocol/AI"
 import { Config, Effect, Redacted, Schema, Stream } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 
 import { AIError, reject } from "../Errors.ts"
 import { collector } from "../generation/Response.ts"
@@ -67,6 +67,26 @@ export const prepare = Effect.fnUntraced(
   Effect.mapError((error) => error instanceof AIError ? error : reject("Unavailable"))
 )
 
+// Each code means the socket never connected, so the provider cannot have received the prompt.
+const unconnected = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT"
+])
+
+const unsent = (error: unknown) => {
+  if (!HttpClientError.isHttpClientError(error) || error.reason._tag !== "TransportError") return false
+
+  // Fetch wraps the socket error in a TypeError.
+  const socket = error.reason.cause instanceof Error ? error.reason.cause.cause : undefined
+  const code = socket instanceof Error && "code" in socket ? socket.code : undefined
+
+  return typeof code === "string" && unconnected.has(code)
+}
+
 function bounded<E>(stream: Stream.Stream<Uint8Array, E>) {
   let size = 0
   return stream.pipe(Stream.tap((chunk) => {
@@ -77,6 +97,7 @@ function bounded<E>(stream: Stream.Stream<Uint8Array, E>) {
 
 /**
  * Consume one complete JSON response or one ordered stream of SSE records.
+ * Fails with `Unavailable` only when the provider provably did no work, so a fallback cannot duplicate a charge.
  *
  * @stability unstable
  * @category operations
@@ -93,6 +114,8 @@ export const dispatch = Effect.fnUntraced(
     const response = yield* client.execute(request)
 
     if (response.status === 429) return yield* reject("Limited")
+    // 503 and Anthropic's 529 refuse the request before work starts. 502 and 504 can hide a completed upstream call.
+    if (response.status === 503 || response.status === 529) return yield* reject("Unavailable")
     if (response.status === 401 || response.status === 403) return yield* reject("Denied")
     if (response.status < 200 || response.status >= 300) {
       return yield* reject(response.status >= 500 ? "Unknown" : "Invalid")
@@ -126,7 +149,7 @@ export const dispatch = Effect.fnUntraced(
   Effect.provideService(HttpClient.TracerPropagationEnabled, false),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
   Effect.provide(FetchHttpClient.layer),
-  Effect.mapError((error) => error instanceof AIError ? error : reject("Unknown"))
+  Effect.mapError((error) => error instanceof AIError ? error : reject(unsent(error) ? "Unavailable" : "Unknown"))
 )
 
 /**

@@ -12,6 +12,7 @@ import { costs, usage } from "@envoyos/ai/Reports"
 import { languageModel } from "@envoyos/ai/Runtime"
 import { openAiClient } from "@envoyos/ai/runtime/OpenAI"
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import * as Inbox from "@envoyos/notifications/Inbox"
 import type * as AI from "@envoyos/protocol/AI"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
@@ -317,7 +318,43 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         yield* Budgets.configure(actor, { period: "week", app: "alpha", limit: 4000 })
 
         assert.strictEqual((yield* Effect.flip(generate(actor, "alpha", prompt()))).reason, "Budget")
+        assert.strictEqual((yield* Effect.flip(generate(actor, "alpha", prompt()))).reason, "Budget")
         assert.strictEqual(calls.length, 1)
+
+        // The concurrent loser hit the day limit. Both later denials share one weekly alert.
+        const blocked = (yield* Inbox.list(actor.owner)).map((item) => item.content.summary)
+          .filter((summary) => summary.includes("blocked by the spending limit"))
+          .map((summary) => summary.split(" · ")[0])
+
+        assert.sameMembers(blocked, ["All applications", "alpha"])
+      }).pipe(Effect.provide([runtime, services]))
+    }))
+
+  it.effect("falls back past an outage without holding the failed reservation", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services, calls } = yield* receiver
+
+      yield* Effect.gen(function*() {
+        yield* Models.configure(actor, { ...profile, model: "down", priority: 1 })
+        yield* Models.configure(actor, { ...profile, name: "backup", priority: 2 })
+
+        const served = yield* generate(actor, "alpha", prompt())
+
+        assert.strictEqual(served.profile, "backup")
+        assert.deepEqual(calls, ["down", "test"])
+
+        yield* Models.configure(actor, { ...profile, name: "backup", revision: 1, enabled: false })
+
+        assert.strictEqual((yield* Effect.flip(generate(actor, "alpha", prompt()))).reason, "Unavailable")
+        assert.deepEqual(calls, ["down", "test", "down"])
+
+        const outages = (yield* Budgets.usage(actor)).filter((row) => row.model === "down")
+
+        assert.deepEqual(outages.map(({ state, reason, cost }) => ({ state, reason, cost })), [
+          { state: "failed", reason: "Unavailable", cost: 0 },
+          { state: "failed", reason: "Unavailable", cost: 0 }
+        ])
       }).pipe(Effect.provide([runtime, services]))
     }))
 

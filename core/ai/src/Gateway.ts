@@ -11,7 +11,7 @@ import * as AI from "@envoyos/protocol/AI"
 import { Cause, Clock, Effect, Exit, Option, Queue, Schema, Stream } from "effect"
 
 import type { Attribution } from "./Budgets.ts"
-import { finish, reserve } from "./budgets/Ledger.ts"
+import { finish, reserve, uncharged } from "./budgets/Ledger.ts"
 import { estimate as price } from "./budgets/Price.ts"
 import { AIError, reject } from "./Errors.ts"
 import { validators } from "./generation/Structured.ts"
@@ -19,6 +19,10 @@ import { access, resolve } from "./Models.ts"
 import { dispatch, prepare } from "./providers/Transport.ts"
 
 type Emit = (chunk: typeof AI.chunk.Type) => Effect.Effect<void>
+
+// The provider may already have billed, so a ledger failure here must never read as a safe `Unavailable`.
+const settle = (...input: Parameters<typeof finish>) =>
+  finish(...input).pipe(Effect.mapError((error) => error instanceof AIError ? error : reject("Unknown")))
 
 const run = Effect.fn("AI.generate")(function*(
   principal: Principal,
@@ -50,7 +54,18 @@ const run = Effect.fn("AI.generate")(function*(
     }
 
     const outcome = yield* Effect.uninterruptibleMask((restore) => Effect.gen(function*() {
-      const row = yield* reserve(principal, app, input, profile, attempt, source, Boolean(emit))
+      const reservation = yield* Effect.result(reserve(principal, app, input, profile, attempt, source, Boolean(emit)))
+
+      if (reservation._tag === "Failure") {
+        const error = reservation.failure
+
+        // A full profile reserves nothing. The next candidate has its own concurrency limit.
+        if (error instanceof AIError && error.reason === "Limited") return { retry: error } as const
+
+        return yield* Effect.fail(error)
+      }
+
+      const row = reservation.success
       const metadata = {
         id: row.id,
         profile: row.profile,
@@ -86,17 +101,17 @@ const run = Effect.fn("AI.generate")(function*(
 
       if (Exit.isFailure(response)) {
         const error = Option.getOrElse(Cause.findErrorOption(response.cause), () => reject("Interrupted"))
-        const rejected = error.reason === "Limited" || error.reason === "Denied" || error.reason === "Invalid"
 
-        yield* finish(
+        yield* settle(
           row.id,
           profile,
           first,
-          rejected ? { input: 0, output: 0, cached: 0, tools: 0, reasoning: 0 } : undefined,
+          uncharged(error.reason) ? { input: 0, output: 0, cached: 0, tools: 0, reasoning: 0 } : undefined,
           error.reason
         )
 
-        if (first === null && error.reason === "Limited") {
+        // Only failures the provider provably did not bill move on. Others could charge twice.
+        if (first === null && (error.reason === "Limited" || error.reason === "Unavailable")) {
           return { retry: error } as const
         }
 
@@ -104,7 +119,7 @@ const run = Effect.fn("AI.generate")(function*(
       }
 
       const { counts, payload } = response.value
-      const cost = yield* finish(row.id, profile, first ?? (yield* Clock.currentTimeMillis), counts)
+      const cost = yield* settle(row.id, profile, first ?? (yield* Clock.currentTimeMillis), counts)
 
       return {
         result: { ...metadata, ...payload, ...(counts ? { usage: counts } : {}), cost },

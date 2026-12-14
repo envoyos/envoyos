@@ -17,8 +17,8 @@ export const receiver = Effect.gen(function*() {
       const { model, stream, response_format, input } = JSON.parse(Buffer.concat(chunks).toString())
       calls.push(model)
 
-      if (model === "busy") {
-        response.writeHead(429)
+      if (model === "busy" || model === "down") {
+        response.writeHead(model === "busy" ? 429 : 503)
         response.end()
         return
       }

@@ -137,6 +137,17 @@ export const reserve = Effect.fn("AI.reserve")(
 )
 
 /**
+ * Failures that prove the provider did no billable work: an explicit rejection, or an outage before it accepted the
+ * request. Every other failure may have been charged.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.1
+ */
+export const uncharged = (reason: AIError["reason"]) =>
+  reason === "Limited" || reason === "Denied" || reason === "Invalid" || reason === "Unavailable"
+
+/**
  * A provider timeout or interrupted request retains its full reservation until owner review.
  *
  * @stability unstable
@@ -147,8 +158,11 @@ export const finish = Effect.fn("AI.settle")(
   function*(id: string, profile: Profile, first: number | null, counts?: Counts, error?: AIError["reason"]) {
     const db = yield* Database
     const finished = yield* Clock.currentTimeMillis
-    const rejected = error === "Limited" || error === "Denied" || error === "Invalid"
-    const cost = rejected ? 0 : counts && profile.pricing ? yield* charge(profile.pricing, counts) : null
+    const cost = error && uncharged(error)
+      ? 0
+      : counts && profile.pricing
+      ? yield* charge(profile.pricing, counts)
+      : null
     const state = error === "Interrupted" ? "cancelled" : error ? "failed" : cost === null ? "unresolved" : "completed"
 
     return yield* db.transaction((tx) => Effect.gen(function*() {

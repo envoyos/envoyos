@@ -201,8 +201,17 @@ export const usage = Effect.fn("AI.usage")(function*(principal: Principal) {
   )).orderBy(desc(requests.started), desc(requests.id)).limit(500)
 })
 
+const labels = {
+  paused: "paused",
+  perRequest: "per-request",
+  spend: "spending",
+  requests: "request count",
+  tokens: "token"
+} as const
+
 /**
- * Checks all applicable limits while holding the caller's reservation lock.
+ * Checks all applicable limits while holding the caller's reservation lock. A denial still writes its inbox alerts,
+ * so the caller must commit the transaction when this fails with `Budget`.
  *
  * @stability unstable
  * @category operations
@@ -234,17 +243,18 @@ export const check = Effect.fnUntraced(function*(tx: Transaction, attempt: typeo
       "tokens"
       : undefined
 
-    if (constraint && (config.paused || usage.enforcement === "enforced")) {
-      return yield* new AIError({
-        reason: "Budget",
-        constraint: { id, kind: constraint, period: config.period, resetsAt: usage.resetsAt }
-      })
-    }
-
+    const blocked = constraint !== undefined && (config.paused || usage.enforcement === "enforced")
     const threshold = config.notifyAt ?? 100
-    if (constraint || config.notifyAt && usage.warning) {
+
+    // Pausing is the owner's own decision, so it raises no alert.
+    if (!config.paused && (constraint || config.notifyAt && usage.warning)) {
       const dollars = (micros: number) => "$" + (micros / 1_000_000).toFixed(6)
-      const held = usage.held + reserved
+      const held = usage.held + (blocked ? 0 : reserved)
+      const status = blocked ?
+        `Requests are blocked by the ${labels[constraint]} limit` :
+        constraint ?
+        "Limit exceeded" :
+        threshold + "% alert"
 
       alerts.push({
         app: config.app ?? "system",
@@ -256,9 +266,19 @@ export const check = Effect.fnUntraced(function*(tx: Transaction, attempt: typeo
         summary: `${
           [config.app, config.agent, config.role, config.provider, config.model].filter(Boolean).join(" / ") ||
           "All applications"
-        } · ${constraint ? "Limit exceeded" : threshold + "% alert"}. ${dollars(usage.settled)} was charged and ${
-          dollars(held)
-        } reserved against the ${dollars(config.limit)} limit per ${config.period}. Reservations are not final charges.`
+        } · ${status}. ${dollars(usage.settled)} was charged and ${dollars(held)} reserved against the ${
+          dollars(config.limit)
+        } limit per ${config.period}. Reservations are not final charges.`
+      })
+    }
+
+    if (blocked) {
+      // The caller commits this transaction after a denial, so the owner learns why work stopped.
+      for (const alert of alerts) yield* send(tx, owner, alert)
+
+      return yield* new AIError({
+        reason: "Budget",
+        constraint: { id, kind: constraint, period: config.period, resetsAt: usage.resetsAt }
       })
     }
   }

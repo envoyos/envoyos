@@ -11,7 +11,6 @@
     }
   },
   "dependencies": {
-    "@effect/platform-node": "catalog:",
     "@envoyos/agents": "workspace:*",
     "@envoyos/ai": "workspace:*",
     "@envoyos/crypto": "workspace:*",

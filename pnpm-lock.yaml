@@ -1146,9 +1146,6 @@ importers:
 
   core/telemetry:
     dependencies:
-      '@effect/platform-node':
-        specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
       '@envoyos/agents':
         specifier: workspace:*
         version: link:../agents

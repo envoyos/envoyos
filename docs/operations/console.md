@@ -6,6 +6,8 @@ Open Settings at the bottom of the sidebar for Data, Connections, Access and Set
 
 On Overview, expand **Setup checklist**. Check provider failures, the latest verified checkpoint, the archive and the most recent restore test. Open Applications to review a disabled or unhealthy installation. The checklist opens automatically when no independent apps are installed. You can use the core without installing an app.
 
+Access lists and the audit log open with the newest 50 records. Select **Next page** to see older entries. The inventory API accepts the last record’s ID as `before` and uses it to resolve ties at the same millisecond.
+
 Collections open in Table unless you saved a different layout. In Display options, choose Board or Timeline where available, or reset to Table. On Runs and Queues, select a status in the chart legend to filter the table. Counts reflect all records loaded for the chart.
 
 For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.

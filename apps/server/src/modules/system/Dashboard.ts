@@ -5,26 +5,23 @@
  */
 import { dashboard } from "@envoyos/api/Dashboard"
 import { listActive, visible } from "@envoyos/applications/Registry"
-import { installations } from "@envoyos/applications/Schema"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { invitationAccess } from "@envoyos/identity/access/Invitations"
-import { devices, invitations } from "@envoyos/identity/access/Schema"
+import { devices } from "@envoyos/identity/access/Schema"
 import { type Call, denied } from "@envoyos/identity/Contract"
-import { events, families, vault } from "@envoyos/identity/Schema"
 import { inbox } from "@envoyos/notifications/Schema"
-import { shares } from "@envoyos/sharing/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
 import { machines } from "@envoyos/workflows/machines/Schema"
 import { approvals, runs } from "@envoyos/workflows/Schema"
-import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm"
+import { and, desc, eq, gt, isNull } from "drizzle-orm"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { session } from "../identity/BrowserSession.ts"
-import { credentialFields } from "../identity/CredentialInventory.ts"
 import { storageInventory } from "../storage/Inventory.ts"
 import { failure } from "./Access.ts"
+import { accessInventory } from "./AccessInventory.ts"
 
 /** @internal */
 export const homeApps = Effect.fnUntraced(function*(call: Call) {
@@ -123,82 +120,11 @@ export function dashboardRoutes(config: ServerConfig) {
 
       inventory: ({ params, query }) =>
         session(apps, "system", (call) => Effect.gen(function*() {
-          if (!call.actor) return yield* denied
-
-          const { tx, actor } = call
-          const cursor = query.before
-          switch (params.section) {
-            case "sessions":
-              return yield* tx.select({
-                id: families.id,
-                kind: families.kind,
-                verified: families.verified,
-                expires: families.expires
-              }).from(families)
-                .where(
-                  and(
-                    eq(families.subject, actor.id),
-                    gt(families.expires, call.now),
-                    cursor ? lt(families.id, cursor) : undefined
-                  )
-                ).orderBy(desc(families.id)).limit(50)
-            case "devices":
-              return yield* tx.select({
-                id: devices.id,
-                name: devices.label,
-                kind: devices.kind,
-                app: devices.app,
-                actions: devices.actions,
-                expires: devices.expires,
-                lastUse: devices.lastUse,
-                revoked: devices.revoked
-              })
-                .from(devices).where(and(eq(devices.owner, actor.id), cursor ? lt(devices.id, cursor) : undefined))
-                .orderBy(desc(devices.id)).limit(50)
-            case "guests":
-              return yield* tx.select({
-                id: invitations.id,
-                name: invitations.label,
-                app: sql<string>`coalesce(${installations.slug}, ${invitations.app})`,
-                demo: sql<boolean>`${invitations.app} in ('alpha', 'beta')`,
-                role: invitations.role,
-                guest: invitations.guestId,
-                expires: invitations.expires,
-                confirmed: invitations.confirmed,
-                revoked: invitations.revoked
-              })
-                .from(invitations).leftJoin(installations, sql`${installations.id}::text = ${invitations.app}`).where(
-                  and(eq(invitations.owner, actor.id), cursor ? lt(invitations.id, cursor) : undefined)
-                ).orderBy(desc(invitations.id)).limit(50)
-            case "credentials":
-              return yield* tx.select(credentialFields).from(vault)
-                .where(and(eq(vault.owner, actor.id), cursor ? lt(vault.id, cursor) : undefined)).orderBy(
-                  desc(vault.id)
-                ).limit(50)
-            case "shares":
-              return yield* tx.select({
-                id: shares.id,
-                app: shares.app,
-                audience: shares.audience,
-                resource: shares.resourceType,
-                actions: shares.actions,
-                uses: shares.uses,
-                expires: shares.expiresAt,
-                revoked: shares.revokedAt
-              })
-                .from(shares).where(cursor ? lt(shares.id, cursor) : undefined).orderBy(desc(shares.id)).limit(50)
-            case "audit":
-              return yield* tx.select({
-                id: events.id,
-                action: events.action,
-                decision: events.decision,
-                at: events.at,
-                trace: events.trace
-              }).from(events).orderBy(desc(events.at)).limit(100)
-            case "storage":
-            case "uploads":
-              return yield* storageInventory(call, params.section)
+          if (params.section === "storage" || params.section === "uploads") {
+            return yield* storageInventory(call, params.section)
           }
+
+          return yield* accessInventory(call, params.section, query.before)
         })).pipe(Effect.catch(failure)),
 
       changeAccess: ({ params, payload }) =>

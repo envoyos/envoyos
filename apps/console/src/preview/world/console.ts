@@ -1,6 +1,6 @@
 import { platformVersion } from "@envoyos/protocol/Version"
 import type { Page } from "../../features/shell/model/pages.ts"
-import type { Entry, View } from "../../lib/records.ts"
+import { type Entry, pageSizes, type View } from "../../lib/records.ts"
 import { automationWorld } from "./automations.ts"
 import { previewInstallations } from "./installed.ts"
 import { traceSpans } from "./traceSpans.ts"
@@ -667,7 +667,7 @@ export function createWorld(scenario: string) {
     ]
   }
 
-  const records = ({ page, id, mode, level, since, app, trace: filterTrace }: View) => {
+  const records = ({ page, id, before, mode, level, since, app, trace: filterTrace }: View) => {
     if (page === "logs" && (level || app || filterTrace)) {
       return fixtures.logs.filter((row) =>
         (!filterTrace || row.trace === filterTrace) &&
@@ -710,8 +710,12 @@ export function createWorld(scenario: string) {
     if (page === "ai-access") return fixtures.models
     if (page === "queues") return runs.filter((run) => ["queued", "running"].includes(run.status))
     if (page === "alerts") return fixtures.incidents
-    if (page === "activity") return fixtures.events
-    return fixtures[page]
+    const rows = fixtures[page === "activity" ? "events" : page]
+    const size = pageSizes[page]
+    if (scenario !== "large" || !size) return rows
+
+    const start = before ? rows.findIndex((row) => row.id === before) + 1 : 0
+    return rows.slice(start, start + size)
   }
 
   if (scenario === "large") {

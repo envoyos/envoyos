@@ -61,6 +61,7 @@ export const invitations = core.table("invitations", {
   role: text().notNull(),
   digest: text().unique(),
   guestId: text("guest_id").references(() => guests.id),
+  createdAt: epochMillis("created_at"),
   redeemUntil: epochMillis("redeem_until").notNull(),
   expires: epochMillis().notNull(),
   confirmed: boolean().default(false).notNull(),

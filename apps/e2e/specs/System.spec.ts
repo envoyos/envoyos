@@ -258,6 +258,26 @@ test("run cards let you copy an ID and follow a trace independently", async ({ p
   await expect(page).toHaveURL(/\/traces\//)
 })
 
+test("Console reaches older audit records and events after local expansion", async ({ page }) => {
+  const consoleOrigin = origins.api.replace("api.", "console.")
+  const next = page.getByRole("link", { name: "Next page" })
+
+  await page.goto(consoleOrigin + "/audit?preview=large")
+  await next.click()
+  await expect(page).toHaveURL(/before=audit-49/)
+  await next.click()
+  await expect(page).toHaveURL(/before=audit-99/)
+  await expect(page.locator("[data-record]")).toHaveCount(20)
+  await expect(next).toBeHidden()
+
+  await page.goto(consoleOrigin + "/activity?preview=large")
+  await page.getByRole("button", { name: "Show more" }).click()
+  await next.click()
+  await expect(page).toHaveURL(/before=events-99/)
+  await expect(page.locator("[data-record]")).toHaveCount(20)
+  await expect(next).toBeHidden()
+})
+
 test("reviewing event deliveries does not replay the event until confirmed", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/activity?preview&before=event-previous")
   await page.getByRole("button", { name: "Display options" }).click()

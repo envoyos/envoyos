@@ -30,6 +30,19 @@ export interface View {
   readonly mode: "all" | "slow" | "failures" | "slow,failures"
 }
 
+/** @internal */
+export const pageSizes: Partial<Record<Page, number>> = {
+  activity: 100,
+  events: 100,
+  audit: 50,
+  inbox: 50,
+  devices: 50,
+  guests: 50,
+  credentials: 50,
+  shares: 50,
+  sessions: 50
+}
+
 /**
  * Stable IDs for navigation, including trace spans and named definitions.
  * @stability unstable

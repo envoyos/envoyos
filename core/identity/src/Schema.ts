@@ -71,7 +71,7 @@ export const events = core.table("identity_audit", {
   decision: text().notNull(),
   at: epochMillis().notNull(),
   trace: text().notNull()
-}, (t) => [index("credential_activity").on(t.target, t.action, t.at)])
+}, (t) => [index("credential_activity").on(t.target, t.action, t.at), index("identity_audit_page").on(t.at, t.id)])
 
 /**
  * Encrypted credentials with owner, service, purpose and key version.

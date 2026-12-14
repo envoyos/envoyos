@@ -16,7 +16,7 @@ import { usd } from "../features/intelligence/model/spend.ts"
 import type { Page } from "../features/shell/model/pages.ts"
 import { useScreen } from "../hooks/useScreen.ts"
 import { activityFields, columns, type Conditions, empty, matchesRules, orderRows, ruleSet } from "../lib/collection.ts"
-import { type Entry, keyOf, title, type View } from "../lib/records.ts"
+import { type Entry, keyOf, pageSizes, title, type View } from "../lib/records.ts"
 import { AiFilter } from "./AiFilter.tsx"
 import { FilterBar, FilterButton } from "./CollectionFilters.tsx"
 import { DisplayOptions, displaySettings, tableDefaults } from "./DisplayOptions.tsx"
@@ -222,7 +222,7 @@ export function Collection(
     "alerts"
   ].includes(page)
   const guidance = !filtered && !view.before ? emptyGuidance[page] : undefined
-  const more = ["inbox", "events", "activity", "devices", "guests", "credentials", "shares", "sessions"].includes(page)
+  const more = rows.length === pageSizes[page]
 
   return (
     <>
@@ -311,7 +311,7 @@ export function Collection(
               )}
             {!spans && records.length > limit
               ? <Button variant="ghost" onClick={() => setLimit(limit + 50)}>Show more</Button>
-              : more && rows.length === 50 && (
+              : more && (
                 <a
                   className="block text-xs py-3 px-[22px] wrap-anywhere text-fg-muted"
                   href={href(page, "", keyOf(rows[rows.length - 1]!))}

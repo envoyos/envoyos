@@ -34,6 +34,7 @@ export const shares = core.table("shares", {
   failures: integer().default(0).notNull(),
   retryAt: epochMillis("retry_at").default(0).notNull(),
   limit: integer(),
+  createdAt: epochMillis("created_at"),
   uses: integer().default(0).notNull(),
   expiresAt: epochMillis("expires_at").notNull(),
   revokedAt: epochMillis("revoked_at")

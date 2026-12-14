@@ -1,0 +1,101 @@
+import { assert, layer } from "@effect/vitest"
+import { Database } from "@envoyos/database/Database"
+import { devices, invitations } from "@envoyos/identity/access/Schema"
+import { events, families, vault } from "@envoyos/identity/Schema"
+import { shares } from "@envoyos/sharing/Schema"
+import { Effect } from "effect"
+import { randomUUID } from "node:crypto"
+
+import { accessInventory } from "../../src/modules/system/AccessInventory.ts"
+import { Postgres } from "../setup/Postgres.ts"
+
+layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
+  it.effect("pages newest first without dropping tied timestamps across page boundaries", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const owner = randomUUID()
+        const rows = Array.from({ length: 101 }, (_, index) => ({
+          id: randomUUID(),
+          createdAt: Math.floor(index / 3) + 1
+        }))
+        const expected = rows.toSorted((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id)).map((row) =>
+          row.id
+        )
+
+        yield* db.transaction((tx) => Effect.gen(function*() {
+          const call = {
+            tx,
+            actor: { id: owner, kind: "owner", fresh: true } as const,
+            now: 100,
+            apps: ["alpha"],
+            traceId: randomUUID(),
+            origin: "https://os.localhost"
+          }
+          yield* tx.insert(events).values(rows.map(({ id, createdAt }) => ({
+            id,
+            actor: owner,
+            action: "test",
+            target: id,
+            decision: "allow",
+            trace: call.traceId,
+            at: createdAt
+          })))
+          yield* tx.insert(families).values(rows.map(({ id, createdAt }) => ({
+            id,
+            digest: id,
+            kind: "owner" as const,
+            subject: owner,
+            verified: createdAt,
+            expires: 200
+          })))
+          yield* tx.insert(devices).values(rows.map(({ id, createdAt }) => ({
+            id,
+            owner,
+            label: id,
+            kind: "worker",
+            app: "alpha",
+            actions: [],
+            nextPoll: 0,
+            pairUntil: createdAt + 600000
+          })))
+          yield* tx.insert(invitations).values(rows.map((row) => ({
+            ...row,
+            owner,
+            label: row.id,
+            app: "alpha",
+            role: "reader",
+            redeemUntil: 100,
+            expires: 200
+          })))
+          yield* tx.insert(vault).values(rows.map((row) => ({
+            ...row,
+            owner,
+            service: "test",
+            purpose: "test",
+            version: "1",
+            ciphertext: "test"
+          })))
+          yield* tx.insert(shares).values(rows.map((row) => ({
+            ...row,
+            app: "alpha",
+            resourceId: row.id,
+            version: "1",
+            audience: "link" as const,
+            actions: [],
+            expiresAt: 200
+          })))
+
+          for (const section of ["sessions", "devices", "guests", "credentials", "shares", "audit"] as const) {
+            const first = yield* accessInventory(call, section)
+            const second = yield* accessInventory(call, section, first.at(-1)?.id)
+            const last = yield* accessInventory(call, section, second.at(-1)?.id)
+
+            assert.deepStrictEqual([first.length, second.length, last.length], [50, 50, 1], section)
+            assert.deepStrictEqual([...first, ...second, ...last].map((item) => item.id), expected, section)
+          }
+        }))
+      }).pipe(Effect.provide(runtime))
+    }))
+})

@@ -77,6 +77,7 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
 
   yield* call.tx.insert(shares).values({
     id,
+    createdAt: call.now,
     app,
     resourceId,
     resourceType,

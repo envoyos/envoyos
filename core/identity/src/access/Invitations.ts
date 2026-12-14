@@ -177,6 +177,7 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
     app: installed?.id ?? input.app,
     role: input.role,
     digest: sha256Base64Url(invitation),
+    createdAt: call.now,
     redeemUntil,
     expires
   })

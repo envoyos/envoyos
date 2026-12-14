@@ -4,7 +4,7 @@ Home uses one TanStack Router app for the [desktop](src/features/home) at `/` an
 
 ## Use the desktop
 
-Double-click a shortcut or tap it on a phone. Right-click the wallpaper to add a folder or link. Drag shortcuts onto folders to group them. Select a shortcut and press F2 to rename it or Alt and an arrow key to move it.
+Double-click a shortcut or tap it on a phone. Right-click the wallpaper to add a folder or link. Drag shortcuts onto folders to group them. To create a shortcut in a folder, open that folder and choose **New shortcut**. If you delete the folder while editing, Home saves the shortcut on the desktop. Select a shortcut and press F2 to rename it or Alt and an arrow key to move it.
 
 Press Ctrl+K or Cmd+K to search apps and commands. Press Ctrl+, or Cmd+, to open Personalization. Choose a [wallpaper](WALLPAPERS.md), adjust the dock and select widgets. Uploaded icons and wallpapers stay in this browser. Home restores open panels when you reload the tab.
 

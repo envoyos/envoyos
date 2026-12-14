@@ -6,7 +6,7 @@ Console lets the owner inspect workloads, manage access, and configure services.
 
 Open the [empty overview](http://localhost:4004/overview?preview=empty). The setup checklist opens automatically when no independent apps are installed. Check provider configuration and recovery evidence before putting data on the installation. An app is optional.
 
-Press Ctrl+B or Cmd+B to toggle navigation. Ctrl+K or Cmd+K opens search. In **Settings**, review **Notifications** for verified destinations before adding delivery rules. Inbox receives alerts even when no channel is connected.
+Press Ctrl+B or Cmd+B to toggle navigation. Ctrl+K or Cmd+K opens search. In **Settings**, review **Notifications** for verified destinations before adding delivery rules. Inbox receives alerts even when no channel is connected. Select a message in Home to expand it in Inbox and see its delivery history.
 
 ## Change a page
 

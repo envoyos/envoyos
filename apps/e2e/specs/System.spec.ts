@@ -74,6 +74,21 @@ test("Home restores desktop preferences and launches registered actions", async 
   await page.getByRole("textbox").fill("Write an entry")
   await expect(page.getByRole("dialog", { name: "Open", exact: true }).getByRole("link", { name: /Write an entry/ }))
     .toHaveAttribute("href", "https://journal.example.com/new")
+  await page.keyboard.press("Escape")
+
+  const library = page.getByRole("dialog", { name: "Applications", exact: true })
+  await library.getByRole("button", { name: /Reading Folder/ }).click()
+  await page.getByRole("dialog", { name: "Reading" }).getByRole("button", { name: "New shortcut" }).click()
+  const shortcut = page.getByRole("dialog", { name: "New shortcut" })
+  await shortcut.getByLabel("Name").fill("Chapter one")
+  await shortcut.getByLabel("Address").fill("https://example.com/chapter")
+  await library.getByRole("button", { name: "Actions for Reading" }).focus()
+  await page.keyboard.press("Enter")
+  await page.getByRole("menuitem", { name: "Delete folder" }).click()
+  await library.getByRole("button", { name: "Delete", exact: true }).click()
+  await shortcut.getByRole("button", { name: "Create" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("navigation", { name: "Desktop shortcuts" }).getByText("Chapter one")).toBeVisible()
 })
 
 test("catalog keeps the selected theme across deep links and reloads", async ({ page }) => {
@@ -244,8 +259,12 @@ test("run cards let you copy an ID and follow a trace independently", async ({ p
 })
 
 test("reviewing event deliveries does not replay the event until confirmed", async ({ page }) => {
-  await page.goto(origins.api.replace("api.", "console.") + "/events?preview")
-  await page.locator("tbody [data-record]").first().click()
+  await page.goto(origins.api.replace("api.", "console.") + "/activity?preview&before=event-previous")
+  await page.getByRole("button", { name: "Display options" }).click()
+  await page.getByRole("button", { name: "ID", exact: true }).click()
+  await page.keyboard.press("Escape")
+  await page.getByRole("link", { name: "event-0", exact: true }).click()
+  await expect(page).toHaveURL(/before=event-previous/)
   await page.getByRole("button", { name: "Replay event" }).click()
 
   const dialog = page.getByRole("dialog")
@@ -308,6 +327,15 @@ test("Console keeps empty artwork bounded and filters inbox messages in place", 
   await expect(row.getByRole("link", { name: "notice-0" })).toHaveAttribute("href", /runs\/run-8241/)
   await expect(row.getByRole("button", { name: "Copy ID" })).toBeVisible()
   await expect(page).not.toHaveURL(/id=notice/)
+
+  await page.goto(consoleOrigin + "/inbox?preview&id=notice-1")
+  await expect(page.getByRole("button", { name: /Review Drive access/ })).toHaveAttribute("aria-expanded", "true")
+  await expect(page.getByRole("list", { name: "Delivery history" })).toBeVisible()
+
+  await page.goto(consoleOrigin + "/inbox?preview&id=missing")
+  await expect(page.getByText("This message is outside the current page.", { exact: false })).toBeVisible()
+  await page.getByRole("link", { name: "Clear selection" }).click()
+  await expect(page).not.toHaveURL(/id=missing/)
 })
 
 test("Console manages agents and MCP sessions from their rows", async ({ page }) => {

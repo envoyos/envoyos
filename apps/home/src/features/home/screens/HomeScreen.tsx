@@ -99,8 +99,6 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   ]
 
   const personal = usePersonalization(preview)
-  const panels = usePanels(scenario)
-  const { show, visible, close } = panels
   const desktop = useDesktop(
     preview,
     apps.map(({ id, name, href }) => {
@@ -116,6 +114,10 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
       }
     })
   )
+  const folders = new Set(desktop.apps.filter((app) => app.folder).map((app) => app.id))
+  const panels = usePanels(scenario, folders)
+  const { show, visible, close, editing } = panels
+
   const summary = dashboard._tag === "Success" ? dashboard.value : null
   const unread = summary?.inbox.filter((n) => n.status.toLowerCase() === "unread").length ?? 0
   const links = [...identities.values()].flatMap((app) =>
@@ -135,7 +137,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     title: w.id === "folder"
       ? desktop.apps.find((app) => app.id === panels.folder)?.name ?? w.title
       : w.id === "shortcuts"
-      ? panels.editing === "new:folder" ? "New folder" : panels.editing === "new:link" ? "New shortcut" : "Rename"
+      ? editing.id === "new:folder" ? "New folder" : editing.id === "new:link" ? "New shortcut" : "Rename"
       : w.title
   }))
   return (
@@ -227,10 +229,10 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             )}
             {id === "shortcuts" && (
               <EditShortcut
-                key={panels.editing}
+                key={editing.id}
                 desktop={desktop}
-                id={panels.editing}
-                folder={visible.some((w) => w.id === "folder") ? panels.folder : null}
+                id={editing.id}
+                folder={editing.parent && folders.has(editing.parent) ? editing.parent : null}
                 done={() => close(id)}
               />
             )}

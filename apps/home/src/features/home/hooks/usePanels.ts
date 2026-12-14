@@ -12,7 +12,7 @@ const titles = new Map([
 ])
 
 /** @internal */
-export function usePanels(scenario: string | null) {
+export function usePanels(scenario: string | null, folders: ReadonlySet<string>) {
   const scope = useHomeScope()
   const key = scenario ? "home.preview.windows." + scenario : "home.windows." + scope
   const [order, set] = useState<Array<string>>(() => {
@@ -25,8 +25,9 @@ export function usePanels(scenario: string | null) {
   })
   const [hidden, minimize] = useState<Array<string>>([])
   const [folder, openFolder] = useState<string | null>(null)
-  const [editing, edit] = useState("")
-  const windows = order.map((id) => ({ id, title: titles.get(id) ?? id }))
+  const [editing, edit] = useState<{ id: string; parent: string | null }>({ id: "", parent: null })
+  const windows = order.filter((id) => id !== "folder" || folder && folders.has(folder))
+    .map((id) => ({ id, title: titles.get(id) ?? id }))
   const visible = windows.filter((w) => !hidden.includes(w.id))
   useEffect(() => {
     try {
@@ -47,8 +48,8 @@ export function usePanels(scenario: string | null) {
   function close(id: string) {
     set((current) => current.filter((w) => w !== id))
   }
-  function editItem(id: string) {
-    edit(id)
+  function editItem(id: string, parent: string | null = null) {
+    edit({ id, parent })
     show("shortcuts")
   }
   return {

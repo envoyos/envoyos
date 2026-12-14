@@ -1,5 +1,7 @@
 import { useQuery } from "@envoyos/react/Requests"
+import { useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
+
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, keyOf, state, title } from "../../../lib/records.ts"
 import { ReadReceipt } from "./ReadReceipt.tsx"
@@ -7,12 +9,16 @@ import { ReadReceipt } from "./ReadReceipt.tsx"
 /** @stability unstable */
 export function Notification({ item }: { item: Entry }) {
   const { view, operator } = useScreen()
-  const [open, setOpen] = useState(false)
+  const id = keyOf(item)
+  const linked = useRouterState({ select: (state) => state.location.search.id === id })
+  const [open, setOpen] = useState(linked)
+
   const unread = state(item).toLowerCase() === "unread"
   return (
     <div className="min-w-40 whitespace-normal">
       <button
         type="button"
+        autoFocus={linked}
         data-record=""
         className="block w-full text-[13px] text-left focus-ring"
         aria-expanded={open}
@@ -25,8 +31,8 @@ export function Notification({ item }: { item: Entry }) {
           </span>
         )}
       </button>
-      {open && <DeliveryHistory id={keyOf(item)} />}
-      {open && unread && <ReadReceipt operator={operator} view={{ ...view, id: keyOf(item) }} />}
+      {open && <DeliveryHistory id={id} />}
+      {open && unread && <ReadReceipt operator={operator} view={{ ...view, id }} />}
     </div>
   )
 }

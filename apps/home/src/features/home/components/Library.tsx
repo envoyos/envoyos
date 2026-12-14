@@ -43,7 +43,7 @@ interface LibraryProps {
   preview: boolean
   folder: string | null
   openFolder: (id: string) => void
-  edit: (id: string) => void
+  edit: (id: string, parent?: string | null) => void
   links: ReadonlyArray<{ name: string; href: string }>
 }
 
@@ -122,7 +122,7 @@ export function Library({ desktop, preview, folder, openFolder, edit, links }: L
               <FolderIcon />New folder
             </Button>
           )}
-        <Button className="ml-auto" variant="primary" onClick={() => edit("new:link")}>
+        <Button className="ml-auto" variant="primary" onClick={() => edit("new:link", folder)}>
           <PlusIcon />New shortcut
         </Button>
       </div>

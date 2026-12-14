@@ -34,7 +34,7 @@ export function RecordId({ row }: { row: Entry }) {
   const link = view.page === "inbox" ?
     target && Predicate.isObject(resource) ? href(target, String(resource.id)) : undefined :
     view.page === "activity" ?
-    href("events", id) :
+    href("events", id, view.before) :
     collectionOnly.has(view.page) ?
     undefined :
     view.page === "traces" ?

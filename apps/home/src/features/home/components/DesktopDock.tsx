@@ -4,7 +4,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Search } from "@envoyos/ui/icons"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@envoyos/ui/tooltip"
 import { useState } from "react"
 
@@ -57,11 +56,9 @@ export function DesktopDock({ apps, show, search, active, autoHide, position, re
           data-window={id}
           onClick={() => id === "search" ? search() : show(id)}
         >
-          {id === "search" ? <Search size={23} /> : (
-            <span className={artwork}>
-              <DesktopIcon id={id} name={name} />
-            </span>
-          )}
+          <span className={artwork}>
+            <DesktopIcon id={id} name={name} />
+          </span>
           {active.includes(id) && (
             <span
               className={"absolute size-1 rounded-full bg-accent-solid " +

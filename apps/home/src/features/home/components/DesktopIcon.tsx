@@ -1,223 +1,188 @@
 /**
- * Application artwork for Home shortcuts and the taskbar.
+ * Application artwork for Home shortcuts and the dock.
  * @stability unstable
  * @since 0.0.1
  */
 import { installation } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
-import { useId, useState } from "react"
+import { type ReactNode, useId, useState } from "react"
+
+function Tile({ colors, children }: {
+  colors: readonly [string, string, string]
+  children: ReactNode
+}) {
+  const paint = useId()
+  const outline =
+    "M32 3C44.5 3 50.8 3 55.9 8.1S61 19.5 61 32 61 50.8 55.9 55.9 44.5 61 32 61 13.2 61 8.1 55.9 3 44.5 3 32 3 13.2 8.1 8.1 19.5 3 32 3Z"
+  return (
+    <>
+      <defs>
+        <linearGradient id={paint} x1=".35" y1="0" x2=".65" y2="1">
+          <stop stopColor={colors[0]} />
+          <stop offset=".6" stopColor={colors[1]} />
+          <stop offset="1" stopColor={colors[2]} />
+        </linearGradient>
+        <linearGradient id={paint + "-rim"} x2="0" y2="1">
+          <stop stopColor="white" stopOpacity=".55" />
+          <stop offset=".45" stopColor="white" stopOpacity=".08" />
+          <stop offset="1" stopColor="#070e28" stopOpacity=".18" />
+        </linearGradient>
+      </defs>
+      <path d={outline} fill="none" stroke="#0e1935" strokeOpacity=".16" strokeWidth="2" transform="translate(0 .65)" />
+      <path d={outline} fill={"url(#" + paint + ")"} stroke={"url(#" + paint + "-rim)"} strokeWidth="1.4" />
+      {children}
+    </>
+  )
+}
 
 function DatePage() {
   const now = useNow(30000)
   const timeZone = installation?.timeZone
   return (
-    <>
-      <rect x="6" y="8" width="52" height="52" rx="10" fill="#c5ccd9" />
-      <rect x="6" y="6" width="52" height="51" rx="10" fill="#fff" />
-      <path d="M6 23v-7Q6 6 16 6h32q10 0 10 10v7Z" fill="#ee5148" />
-      <path d="M18 5v7M46 5v7" stroke="#78342c" strokeWidth="6" strokeLinecap="round" />
-      <path d="M18 4v7M46 4v7" stroke="#e7eaf0" strokeWidth="4" strokeLinecap="round" />
-      <text x="32" y="50" textAnchor="middle" fontWeight="650" fontSize="29" fill="#252738">
+    <Tile colors={["#fff", "#fff", "#ebeef6"]}>
+      <path d="M3.2 21C3.5 7 8.2 3 22.5 3h19C55.8 3 60.5 7 60.8 21Z" fill="#f34c49" />
+      <path d="M20 12h24" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+      <text x="32" y="51" textAnchor="middle" fontWeight="650" fontSize="31" letterSpacing="-1.6" fill="#242531">
         {now.toLocaleDateString(installation?.locale, { day: "numeric", timeZone })}
       </text>
-    </>
+    </Tile>
   )
 }
 
 function Illustration({ id, name }: { id: string; name: string }) {
-  const paint = useId()
-  const fill = "url(#" + paint + ")"
   switch (id) {
     case "calendar":
       return <DatePage />
     case "console":
       return (
-        <>
-          <linearGradient id={paint} x2="0" y2="1">
-            <stop stopColor="#f8fafc" />
-            <stop offset=".8" stopColor="#c0c6cc" />
-            <stop offset="1" stopColor="#939daa" />
-          </linearGradient>
-          <path d="M17 59q-1-3 6-4l2-10h14l2 10q7 1 6 4Z" fill="#969fad" />
-          <rect x="16" y="55" width="32" height="4" rx="2" fill={fill} />
-          <rect x="2" y="6" width="60" height="44" rx="8" fill="#6a7280" />
-          <rect x="2" y="4" width="60" height="44" rx="8" fill={fill} />
-          <rect x="5" y="7" width="54" height="36" rx="5" fill="#1d2330" />
-          <path d="M5 12q0-5 5-5h34L8 43q-3-1-3-5Z" fill="#ffffff" opacity=".06" />
+        <Tile colors={["#515868", "#252734", "#14141e"]}>
           <path
-            d="m15 17 9 8-9 8"
-            stroke="#77f9bd"
+            d="m17 21 11 11-11 11"
+            stroke="white"
+            strokeWidth="5"
             strokeLinecap="round"
             strokeLinejoin="round"
-            strokeWidth="4"
             fill="none"
           />
-          <path d="M30 33h12" stroke="#fafafa" strokeWidth="4" strokeLinecap="round" />
-          <circle cx="53" cy="45.5" r="1.15" fill="#288d5c" />
-        </>
+          <path d="M33 43h14" stroke="#abbcff" strokeWidth="5" strokeLinecap="round" />
+        </Tile>
       )
     case "journal":
     case "notes":
       return (
-        <>
-          <linearGradient id={paint} x2="1" y2=".6">
-            <stop stopColor="#ffca55" />
-            <stop offset=".3" stopColor="#ffda70" />
-            <stop offset="1" stopColor="#efa428" />
-          </linearGradient>
-          <rect x="8" y="6" width="48" height="54" rx="6" fill="#ae6014" />
-          <rect x="12" y="43" width="42" height="15" rx="4" fill="#fff8e4" />
-          <path d="M14 55h40" stroke="#ddd0af" strokeWidth="1.5" />
-          <path d="M38 49h9v14l-4.5-3-4.5 3Z" fill="#d83742" />
-          <path d="M8 54V10a7 7 0 0 1 7-7h36q5 0 5 5v39q0 5-5 5H15q-5 0-7 4Z" fill={fill} />
-          <path d="M15 4v47" stroke="#c36c0d" opacity=".5" strokeWidth="3" />
-          <path d="M18 4v47" stroke="#fff" opacity=".45" />
-          <rect x="23" y="14" width="26" height="15" rx="2" fill="#fffaf0" />
-          <path d="M27 19h18M27 24h12" stroke="#bda879" strokeWidth="1.8" strokeLinecap="round" />
-        </>
+        <Tile colors={["#ffbf5c", "#ff7d25", "#e9461a"]}>
+          <g transform="rotate(42 32 32)">
+            <path d="M22 15q0-3 3-3h14q3 0 3 3v4H22Z" fill="#fff" opacity=".65" />
+            <path d="M22 22h20l2 13-11 17V37a4 4 0 1 0-2 0v15L20 35Z" />
+          </g>
+        </Tile>
       )
     case "ui":
       return (
-        <>
-          {["#8240ef", "#4385ff", "#2ed3c3"].map((color, index) => (
-            <g key={color} transform={"translate(0 " + (2 - index) * 12 + ")"}>
-              <path d="M3 16h58v5q0 2-3 4L35 38q-3 2-6 0L6 25q-3-2-3-4Z" fill={color} />
-              <path d="M3 16h58v5q0 2-3 4L35 38q-3 2-6 0L6 25q-3-2-3-4Z" opacity=".23" />
-              <path d="M29 2q3-1.6 6 0l23 12q6 3 0 6L35 33q-3 2-6 0L6 20q-6-3 0-6Z" fill={color} />
-            </g>
+        <Tile colors={["#ac9cff", "#7752f7", "#5332cd"]}>
+          {[.45, .72, 1].map((opacity, i) => (
+            <path
+              key={i}
+              opacity={opacity}
+              transform={"translate(0 " + (2 - i) * 9 + ")"}
+              d="M30 13.5q2-1 4 0l16 8q2.7 1.5 0 3l-16 8q-2 1-4 0l-16-8q-2.7-1.5 0-3Z"
+            />
           ))}
-          <path d="m16 17 16-8 16 8-16 9Z" fill="#e6fffc" />
-          <path d="m26 17 6-3 6 3-6 3Z" fill="#0d9789" />
-        </>
+        </Tile>
       )
     case "account":
     case "auth":
     case "contacts":
       return (
-        <>
-          <linearGradient id={paint} x2=".8" y2="1">
-            <stop stopColor="#def1ff" />
-            <stop offset="1" stopColor="#9ec0ff" />
-          </linearGradient>
-          <rect x="6" y="8" width="52" height="51" rx="9" fill="#49669a" />
-          <rect x="47" y="9" width="14" height="14" rx="3" fill="#ff7762" />
-          <rect x="47" y="26" width="14" height="14" rx="3" fill="#ffc853" />
-          <rect x="47" y="43" width="14" height="13" rx="3" fill="#2dce9c" />
-          <rect x="6" y="5" width="49" height="53" rx="8" fill={fill} />
-          <path d="M6 18h6M6 31h6M6 44h6" stroke="#485478" strokeWidth="4" strokeLinecap="round" />
-          <circle cx="33" cy="25" r="9" fill="#4559b8" />
-          <path d="M18 46q0-10 15-10t15 10q0 3-15 3t-15-3Z" fill="#4559b8" />
-        </>
+        <Tile colors={["#6fbeff", "#3979f7", "#214cc9"]}>
+          <circle cx="32" cy="24" r="9.5" />
+          <path d="M32 36c-9.8 0-16.8 5.7-17 12 3.7 2.2 9.4 3 17 3s13.3-.8 17-3c-.2-6.3-7.2-12-17-12Z" opacity=".87" />
+        </Tile>
       )
     case "drive":
     case "files":
     case "folder":
       return (
-        <>
-          <linearGradient id={paint} x2=".2" y2="1">
-            <stop stopColor="#7cd3ff" />
-            <stop offset="1" stopColor="#3286f2" />
-          </linearGradient>
-          <path d="M3 14q0-6 6-6h12q4 0 6 3l4 4h23q6 0 6 6v30q0 5-6 5H9q-6 0-6-6Z" fill="#1767c8" />
-          <rect x="8" y="19" width="48" height="30" rx="3" fill="#e2f1ff" />
-          <path d="M2 30q-.5-5 5-5h19l5-4h26q5 0 5 5l-2 25q0 5-6 5H10q-6 0-6-5Z" fill={fill} stroke="#93d3ff" />
-        </>
+        <Tile colors={["#7ad4ff", "#289cf8", "#1265db"]}>
+          <path d="M12 21q0-4 4-4h9q2 0 4 2l3 3h16q4 0 4 4v15H12Z" opacity=".58" />
+          <path d="M12 29h40v14q0 5-5 5H17q-5 0-5-5Z" />
+        </Tile>
       )
     case "launcher":
       return (
-        <>
-          {["#549afa", "#ffac37", "#fb6474", "#26c595", "#9f74ff", "#4bbffa", "#ff8450", "#65b053", "#4382ed"].map((
-            color,
-            i
-          ) => (
-            <rect
-              key={color}
-              x={5 + i % 3 * 19}
-              y={5 + Math.floor(i / 3) * 19}
-              width="16"
-              height="16"
-              rx="5"
-              fill={color}
-            />
-          ))}
-        </>
+        <Tile colors={["#56596d", "#303344", "#171923"]}>
+          <rect x="15" y="16" width="15" height="15" rx="4.5" />
+          <rect x="35" y="15" width="15" height="15" rx="4.5" transform="rotate(15 42.5 22.5)" fill="#b0baff" />
+          <rect x="15" y="35" width="15" height="15" rx="4.5" opacity=".92" />
+          <rect x="34" y="35" width="15" height="15" rx="4.5" opacity=".78" />
+        </Tile>
+      )
+    case "search":
+      return (
+        <Tile colors={["#fff", "#edf1f8", "#cbd0df"]}>
+          <path d="m39 39 10 10" stroke="#454961" strokeWidth="6" strokeLinecap="round" />
+          <circle cx="28" cy="28" r="13" stroke="#454961" strokeWidth="5" fill="#b9caff" fillOpacity=".46" />
+        </Tile>
       )
     case "activity":
       return (
-        <>
-          <rect x="3" y="5" width="58" height="54" rx="12" fill="#414a64" />
-          <rect x="6" y="8" width="52" height="48" rx="9" fill="#182134" />
-          <path d="M8 20h48M8 32h48M8 44h48M20 9v46M32 9v46M44 9v46" stroke="#31415b" />
+        <Tile colors={["#48d8be", "#00aa86", "#007659"]}>
           <path
-            d="M8 36h10l6-14 7 23 8-28 5 19h12"
-            stroke="#54e1bc"
-            strokeWidth="3.5"
-            strokeLinejoin="round"
+            d="M11 35h10l6-16 9 26 6-16 3 6h8"
             fill="none"
+            stroke="white"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
-        </>
+        </Tile>
       )
     case "settings":
       return (
-        <>
-          <linearGradient id={paint} x2=".1" y2="1">
-            <stop stopColor="#b6bfce" />
-            <stop offset="1" stopColor="#737d93" />
-          </linearGradient>
-          <circle cx="32" cy="32" r="23" fill={fill} />
-          {Array.from({ length: 10 }, (_, i) => (
-            <rect
-              key={i}
-              x="27"
-              y="3"
-              width="10"
-              height="15"
-              rx="2"
-              fill={fill}
-              transform={"rotate(" + i * 36 + " 32 32)"}
-            />
-          ))}
-          <circle cx="32" cy="32" r="17" stroke="#dbe3eb" strokeWidth="2" fill="#424f65" />
-          <circle cx="32" cy="32" r="10" stroke="#263245" strokeWidth="2" fill={fill} />
-        </>
+        <Tile colors={["#b7bece", "#7a8498", "#535a70"]}>
+          <g stroke="#fff" strokeWidth="6.5">
+            <circle cx="32" cy="32" r="12.5" fill="none" />
+            {Array.from({ length: 8 }, (_, i) => (
+              <path key={i} d="M32 18v-5" transform={"rotate(" + i * 45 + " 32 32)"} strokeLinecap="round" />
+            ))}
+          </g>
+        </Tile>
       )
     case "tide":
       return (
-        <g transform="scale(2.66667)">
-          <rect x="1" y="1" width="22" height="22" fill="#096fcc" rx="5" />
-          <path
-            d="M12 3.25S5.5 9.6 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 9.6 12 3.25 12 3.25Z"
-            stroke="#fff"
-            strokeWidth="1.75"
-            fill="none"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M7.75 14.75c1.42-1.4 2.83-1.4 4.25 0s2.83 1.4 4.25 0a4.25 4.25 0 0 1-8.5 0Z"
-            fill="#fff"
-            opacity=".55"
-          />
-        </g>
+        <Tile colors={["#3cb2ff", "#096fcc", "#0050a5"]}>
+          <g transform="scale(2.66667)">
+            <path
+              d="M12 3.25S5.5 9.6 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 9.6 12 3.25 12 3.25Z"
+              stroke="#fff"
+              strokeWidth="1.75"
+              fill="none"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M7.75 14.75c1.42-1.4 2.83-1.4 4.25 0s2.83 1.4 4.25 0a4.25 4.25 0 0 1-8.5 0Z"
+              opacity=".55"
+            />
+          </g>
+        </Tile>
       )
-    default:
+    default: {
+      const colors = [
+        ["#b594ff", "#745de4", "#5335ad"],
+        ["#66c1f7", "#2575cb", "#294cb4"],
+        ["#fc82a5", "#d84167", "#aa2c5c"],
+        ["#59cabd", "#0e9992", "#066974"]
+      ] as const
       return (
-        <>
-          <rect
-            x="4"
-            y="4"
-            width="56"
-            height="56"
-            rx="14"
-            fill={["#6050c5", "#2774bc", "#ad4264", "#087d70"][id.charCodeAt(0) % 4]}
-          />
-          <text x="32" y="44" textAnchor="middle" fontSize="35" fontWeight="650" fill="#fff">
+        <Tile colors={colors[id.charCodeAt(0) % colors.length] ?? colors[0]}>
+          <text x="32" y="44" textAnchor="middle" fontSize="34" fontWeight="650">
             {Array.from(name.trim())[0]?.toUpperCase()}
           </text>
-        </>
+        </Tile>
       )
+    }
   }
 }
-
 /** @internal */
 export function DesktopIcon({ id, name, src }: { id: string; name: string; src?: string | undefined }) {
   const [failed, setFailed] = useState("")
@@ -234,7 +199,7 @@ export function DesktopIcon({ id, name, src }: { id: string; name: string; src?:
     )
   }
   return (
-    <svg className="size-full" viewBox="0 0 64 64" aria-hidden="true">
+    <svg className="size-full" fill="white" viewBox="0 0 64 64" aria-hidden="true">
       <Illustration id={id} name={name} />
     </svg>
   )

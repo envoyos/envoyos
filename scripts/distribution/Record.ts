@@ -23,7 +23,7 @@ Effect.gen(function*() {
   const released = write || (yield* fs.exists("release.json"))
   const notes = new Set<string>()
 
-  const names = ["cli", "sdk", "runtime", "testing", "react", "ui"]
+  const names = ["cli", "sdk", "runtime", "testing", "react", "ui", "glass-ui"]
   const config = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Struct({
     fixed: Schema.Array(Schema.Array(Schema.String))
   })))(yield* fs.readFileString(".changeset/config.json"))

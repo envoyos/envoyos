@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@envoyos/client": "workspace:*",
+    "@envoyos/glass-ui": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/react": "workspace:*",
     "@envoyos/react-host": "workspace:*",

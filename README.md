@@ -50,6 +50,7 @@ For a local installation with PostgreSQL and object storage, start Docker and fo
 | -------------------------------------- | -------------------------------------------------------- |
 | Run, update or recover an installation | [Documentation](docs/README.md)                          |
 | Add an app                             | [Application contract](docs/development/applications.md) |
+| Add glass surfaces to a React app      | [Glass UI](packages/glass-ui/README.md)                  |
 | Configure AI                           | [Providers and budgets](docs/intelligence/ai.md)         |
 | Change code or documentation           | [Contributing](CONTRIBUTING.md)                          |
 | Report a vulnerability privately       | [Security](SECURITY.md)                                  |

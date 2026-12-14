@@ -4,9 +4,11 @@ Journal owns its PostgreSQL database. Local development runs on loopback without
 
 ## Try the current build
 
-The five libraries are private during development. From the platform checkout, run `pnpm build` and `pnpm test:consumer`. Docker receives the CLI, five archives and test scripts. A temporary registry serves the archives inside that container. Public dependencies still need network access. The check generates all three variants, installs from frozen locks and runs a release dry run. It also checks Journal against a disposable PostgreSQL instance.
+The six libraries are private during development. From the platform checkout, run `pnpm build` and `pnpm test:consumer`. Docker receives the CLI, six archives and test scripts. A temporary registry serves the archives inside that container. Public dependencies still need network access. The check generates all three variants, installs from frozen locks and runs a release dry run. It also checks Journal against a disposable PostgreSQL instance.
 
 For an interactive trial, run `bash scripts/test/Consumer.sh --registry` after the build. Leave it open. In a second terminal outside the workspace, use the printed Node command in place of `envoyos` below. After generation, put the printed registry line in the project’s local `.npmrc` before installing. Remove that line when the registry stops.
+
+[Glass UI](../../packages/glass-ui/README.md) is optional. In a React starter with the test registry configured, run `pnpm add --save-exact @envoyos/glass-ui` and import `Glass` from `@envoyos/glass-ui`. The consumer check installs it in Journal and checks its types, React peer and browser bundle.
 
 ## Create a project
 

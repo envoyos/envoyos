@@ -113,3 +113,10 @@ test("the focused table owns row shortcuts while another is hovered", async ({ p
   await expect(first.locator("tr[data-focused]")).toHaveCount(1)
   await expect(second.locator("tr[data-focused]")).toHaveCount(0)
 })
+
+test("a range slider names its thumbs Start and End by default", async ({ page }) => {
+  await page.goto(kit + "/controls.html")
+
+  await expect(page.getByRole("slider", { name: "Start" })).toHaveValue("20")
+  await expect(page.getByRole("slider", { name: "End" })).toHaveValue("80")
+})

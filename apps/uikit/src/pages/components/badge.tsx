@@ -80,7 +80,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "22, 26 or 32px tall."
+    description: "18, 20 or 24px tall."
   },
   {
     name: "dot",

@@ -41,7 +41,7 @@ const PROPS = [
   {
     name: "thumbLabels",
     type: "readonly string[]",
-    description: "Accessible names, one per thumb."
+    description: "Accessible names, one per thumb. Defaults to Value, or Start and End for a range."
   }
 ] as const
 

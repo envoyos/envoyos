@@ -30,9 +30,9 @@ export const meta: PageMeta = {
 const COLUMNS = ["Style", "Size / leading", "Weight", "Notes"] as const
 
 const ROWS = [
-  { name: "h1", type: "36/42, 44/50 from sm", default: "600", description: "Inter Tight, −3.2% tracking, balanced." },
-  { name: "h2", type: "28/34", default: "600", description: "Inter Tight, −2.6%." },
-  { name: "h3", type: "22/28", default: "600", description: "Inter Tight, −2%." },
+  { name: "h1", type: "36/42, 44/50 from sm", default: "600", description: "Inter, −3.2% tracking, balanced." },
+  { name: "h2", type: "28/34", default: "600", description: "Inter, −2.6%." },
+  { name: "h3", type: "22/28", default: "600", description: "Inter, −2%." },
   { name: "h4", type: "17/24", default: "600", description: "Inter, −1.4%." },
   { name: "lead", type: "19/29", default: "400", description: "Muted, for the line under a title." },
   { name: "p", type: "16/26", default: "400", description: "Body text; wraps without orphans." },

@@ -11,11 +11,11 @@ export const meta: PageMeta = {
 
 const RADII = [
   { token: "rounded-xs", px: "4", use: "Checkbox, kbd" },
-  { token: "rounded-sm", px: "6", use: "Menu items, 28px buttons" },
-  { token: "rounded-md", px: "8", use: "Fields, 40px buttons, nav items" },
-  { token: "rounded-lg", px: "10", use: "Cards, 48px buttons, menus" },
-  { token: "rounded-xl", px: "12", use: "Grouped lists, 52px buttons" },
-  { token: "rounded-2xl", px: "16", use: "Trays and dialogs" },
+  { token: "rounded-sm", px: "6", use: "Small fields, tooltips, close buttons" },
+  { token: "rounded-md", px: "8", use: "Fields, menu items, square buttons" },
+  { token: "rounded-lg", px: "10", use: "Large fields, segmented controls" },
+  { token: "rounded-xl", px: "12", use: "Cards, menus, popovers, drawers" },
+  { token: "rounded-2xl", px: "16", use: "Page panels. Dialogs use 21px" },
   { token: "rounded-3xl", px: "20", use: "Hero cards, marketing stages" },
   { token: "rounded-full", px: "∞", use: "Pills, avatars, switches" }
 ] as const
@@ -68,7 +68,7 @@ export default function RadiusPage() {
 
       <Section
         title="Focus"
-        lead="A 2px gap in the surface colour, then a 2px accent ring. Shown only for keyboard focus."
+        lead="A 2px gap in the surface colour, then a 1px accent ring. Shown only for keyboard focus."
       >
         <div className="flex flex-wrap gap-4 rounded-2xl bg-bg p-8 shadow-hairline">
           <span className="inline-flex h-12 items-center rounded-lg bg-ink px-5 font-[550] text-on-ink shadow-focus">

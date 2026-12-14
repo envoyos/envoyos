@@ -72,7 +72,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "On SelectTrigger: 36, 48 or 56px tall, matching Input."
+    description: "On SelectTrigger: 24, 30 or 44px tall. md grows to 44px on touch screens."
   },
   { name: "icon", type: "ReactNode", description: "On SelectItem: a leading icon or logo." },
   { name: "disabled", type: "boolean", description: "On Select or a SelectItem." }
@@ -257,13 +257,13 @@ export default function SelectPage() {
 
       <Section title="Sizes">
         <Preview height="lg">
-          <Specimen label="sm, 36">
+          <Specimen label="sm, 24">
             <ItemTypeSelect size="sm" />
           </Specimen>
-          <Specimen label="md, 48">
+          <Specimen label="md, 30">
             <ItemTypeSelect size="md" />
           </Specimen>
-          <Specimen label="lg, 56">
+          <Specimen label="lg, 44">
             <ItemTypeSelect size="lg" />
           </Specimen>
         </Preview>

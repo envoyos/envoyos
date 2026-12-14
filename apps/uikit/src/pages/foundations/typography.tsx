@@ -10,7 +10,8 @@ export const meta: PageMeta = {
   title: "Typography",
   group: "Basics",
   order: 2,
-  lead: "Inter for interface text and headings. JetBrains Mono for code and identifiers.",
+  lead:
+    "Inter for interface text and headings, bundled with the kit. JetBrains Mono for code and identifiers where installed, otherwise the system monospace.",
   uses: ["Inter", "JetBrains Mono"]
 }
 

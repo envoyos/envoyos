@@ -26,7 +26,7 @@ const WIDTHS = [
 const SIZES = [
   { name: "Control", value: "48px", use: "Fields and primary buttons in trays" },
   { name: "Row", value: "56px", use: "Grouped list rows" },
-  { name: "Menu item", value: "34px", use: "Dropdown and context menu items" },
+  { name: "Menu item", value: "32px", use: "Dropdown and context menu items, 44px on touch screens" },
   { name: "Icon button", value: "32px", use: "Close, back, copy" },
   { name: "Tray", value: "400px", use: "Dialog width; 24px side padding" },
   { name: "Content", value: "472px", use: "App column" },

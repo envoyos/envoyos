@@ -6,7 +6,7 @@ import { type DocPage, PAGES } from "../registry.ts"
 import { FADE_UP } from "./motion.ts"
 import { PageLink } from "./page-link.tsx"
 
-const FONTS = new Set(["Inter", "Inter Tight", "JetBrains Mono"])
+const FONTS = new Set(["Inter", "JetBrains Mono"])
 const SITES: Readonly<Record<string, string>> = { "easing.dev": "https://easing.dev" }
 
 /** Where a "built on" name is documented: ui-sdk's own docs, Google Fonts, or npm. */

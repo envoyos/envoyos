@@ -1,19 +1,37 @@
 /**
- * Sample data for the component pages: a team of real developers with their GitHub avatars, and the projects,
- * payments and activity a typical app shows.
+ * Sample data for the component pages: a team with generated avatars, and the projects, payments and activity a
+ * typical app shows.
  */
 
 export interface Member {
   readonly name: string
-  /** GitHub username; also the avatar. */
+  /** Handle; also seeds the avatar. */
   readonly username: string
   readonly role: string
   readonly email: string
   readonly status: "online" | "away" | "offline"
 }
 
-/** A GitHub avatar, small enough for lists. */
-export const avatar = (username: string): string => `https://github.com/${username}.png?size=96`
+/**
+ * A portrait drawn from the username, so the catalog makes no third-party requests and works offline.
+ */
+export const avatar = (username: string): string => {
+  let hash = 0
+
+  for (const character of username) {
+    hash = (hash * 31 + character.charCodeAt(0)) % 360
+  }
+
+  const svg = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">`,
+    `<rect width="96" height="96" fill="hsl(${hash} 55% 62%)"/>`,
+    `<circle cx="48" cy="38" r="17" fill="hsl(${hash} 45% 88%)"/>`,
+    `<ellipse cx="48" cy="92" rx="32" ry="28" fill="hsl(${hash} 45% 88%)"/>`,
+    `</svg>`
+  ].join("")
+
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
 
 export const TEAM: ReadonlyArray<Member> = [
   { name: "shadcn", username: "shadcn", role: "Design engineer", email: "shadcn@example.com", status: "online" },

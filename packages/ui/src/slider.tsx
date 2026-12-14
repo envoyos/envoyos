@@ -19,18 +19,19 @@ export type SliderProps = Omit<ComponentProps<typeof SliderRoot>, "className" | 
   readonly className?: string
   /** How the bubble above each thumb writes its value. */
   readonly formatValue?: (value: number) => string
-  /** One accessible name per thumb. */
+  /** One accessible name per thumb. Defaults to "Value" for one thumb and "Start" and "End" for a range. */
   readonly thumbLabels?: ReadonlyArray<string>
 }
 
-const DEFAULT_LABELS = ["Value", "End"] as const
+const SINGLE_LABELS = ["Value"] as const
+const RANGE_LABELS = ["Start", "End"] as const
 const plain = (value: number) => String(value)
 
 /** The thumb grows while dragged and a bubble with the value rides above it. */
 export function Slider({
   className,
   formatValue = plain,
-  thumbLabels = DEFAULT_LABELS,
+  thumbLabels,
   onValueCommit,
   value,
   defaultValue,
@@ -39,6 +40,7 @@ export function Slider({
   const trigger = useHaptics()
   const initial = value ?? defaultValue ?? 0
   const count = Array.isArray(initial) ? initial.length : 1
+  const labels = thumbLabels ?? (count === 1 ? SINGLE_LABELS : RANGE_LABELS)
   const thumbs = useMemo(() => Array.from({ length: count }, (_, index) => index), [count])
   const commit = useCallback<NonNullable<SliderProps["onValueCommit"]>>(
     (next, details) => {
@@ -74,7 +76,7 @@ export function Slider({
             <SliderThumb
               key={index}
               index={index}
-              aria-label={thumbLabels[index] ?? `Thumb ${String(index + 1)}`}
+              aria-label={labels[index] ?? `Thumb ${String(index + 1)}`}
               className={cn(
                 "group/thumb size-4 pointer-coarse:size-5 rounded-full bg-white shadow-(--shadow-knob)",
                 "transition-[scale,box-shadow] duration-200 ease-swift hover:scale-110 data-dragging:scale-[1.25] motion-reduce:transition-none",

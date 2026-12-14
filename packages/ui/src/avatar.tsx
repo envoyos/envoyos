@@ -61,7 +61,7 @@ export function Avatar({
           <AvatarImage
             src={src}
             alt={name}
-            // Profile images come from X's servers; no referrer leaves where tide is.
+            // Profile images often come from third-party hosts; withhold the page address.
             referrerPolicy="no-referrer"
             className="absolute inset-0 size-full object-cover opacity-0 data-[loading-status=loaded]:opacity-100"
           />

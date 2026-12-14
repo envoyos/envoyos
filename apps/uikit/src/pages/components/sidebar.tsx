@@ -35,7 +35,7 @@ const PROPS = [
   {
     name: "SidebarProvider width / railWidth",
     type: "string",
-    default: "\"272px\" / \"64px\"",
+    default: "\"244px\" / \"64px\"",
     description: "Expanded and rail widths."
   },
   {

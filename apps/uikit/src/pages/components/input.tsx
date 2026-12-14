@@ -76,7 +76,7 @@ const PROPS = [
     name: "size",
     type: "\"sm\" | \"md\" | \"lg\"",
     default: "\"md\"",
-    description: "36, 48 or 56px tall."
+    description: "24, 32 or 44px tall. md grows to 44px on touch screens."
   },
   { name: "value", type: "string", description: "The value, for a controlled field." },
   {
@@ -115,13 +115,13 @@ export default function InputPage() {
       <Section title="Sizes">
         <Preview code={`<Input size="sm" />\n<Input size="md" />\n<Input size="lg" />`}>
           <div className="flex w-full max-w-80 flex-col gap-4">
-            <Specimen label="sm, 36" className="items-stretch">
+            <Specimen label="sm, 24" className="items-stretch">
               <Input size="sm" placeholder="Search teammates" aria-label="Search teammates" />
             </Specimen>
-            <Specimen label="md, 48" className="items-stretch">
+            <Specimen label="md, 32" className="items-stretch">
               <Input placeholder="shadcn" aria-label="Username" />
             </Specimen>
-            <Specimen label="lg, 56" className="items-stretch">
+            <Specimen label="lg, 44" className="items-stretch">
               <Input size="lg" placeholder="Ask anything" aria-label="Question" />
             </Specimen>
           </div>

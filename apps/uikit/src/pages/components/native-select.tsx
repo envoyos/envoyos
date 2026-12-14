@@ -52,7 +52,12 @@ function PlanField() {
 }
 
 const PROPS = [
-  { name: "size", type: "\"sm\" | \"md\" | \"lg\"", default: "\"md\"", description: "36, 48 or 56px, like Input." },
+  {
+    name: "size",
+    type: "\"sm\" | \"md\" | \"lg\"",
+    default: "\"md\"",
+    description: "24, 32 or 44px, like Input. md grows to 44px on touch screens."
+  },
   {
     name: "aria-invalid",
     type: "boolean",

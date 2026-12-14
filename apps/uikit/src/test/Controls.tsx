@@ -7,6 +7,7 @@ import { Button } from "@envoyos/ui/button"
 import { DataTable } from "@envoyos/ui/data-table"
 import { Form, FormSubmit } from "@envoyos/ui/form"
 import { smoothPath } from "@envoyos/ui/lib/data-chart"
+import { Slider } from "@envoyos/ui/slider"
 import { ThemeSwitch } from "@envoyos/ui/theme"
 import { TimePicker } from "@envoyos/ui/time-picker"
 import { useState } from "react"
@@ -36,6 +37,7 @@ function Controls() {
       <svg width="100" height="100" aria-label="Samples">
         <path d={smoothPath([0, 1, 100].map((y, x) => ({ x, y })))} />
       </svg>
+      <Slider defaultValue={[20, 80]} />
       {[7, 0, 1441].map((step) => (
         <TimePicker key={step} aria-label={"Step " + step} step={step} value={time} onValueChange={setTime} />
       ))}

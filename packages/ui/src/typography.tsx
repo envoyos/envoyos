@@ -3,8 +3,8 @@ import type { ComponentProps } from "react"
 import { cn } from "./lib/cn.ts"
 
 /**
- * Text styles on tide's scale. Headings use Inter Tight with tighter tracking as they grow; body
- * text is Inter at 16/26. Each style is a class string too, so markup you don't render yourself,
+ * Text styles on tide's scale. Headings use Inter with tighter tracking as they grow; body text
+ * is Inter at 16/26. Each style is a class string too, so markup you don't render yourself,
  * like Markdown, can wear it through `Prose`.
  */
 export const typography = {

@@ -363,7 +363,7 @@ const PROPS = [
   {
     name: "side / align / sideOffset",
     type: "Side / Align / number",
-    default: "\"bottom\" / \"center\" / 6",
+    default: "\"bottom\" / \"center\" / 4",
     description: "On DropdownMenuContent."
   }
 ] as const

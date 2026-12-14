@@ -73,9 +73,11 @@ export const snapshot = Effect.fnUntraced(function*(db: Runtime, state: State) {
   return id
 })
 
-/** @internal */
-export const restored = Effect.fnUntraced(function*(host: Host, id: string, target: Slot) {
-  const current = { ...target, volume: freshVolume(host) }
+/**
+ * Restore an archive into the target's volume, which the caller allocates with freshVolume.
+ * @internal
+ */
+export const restored = Effect.fnUntraced(function*(host: Host, id: string, current: Slot) {
   const db = yield* runtime(host, current)
   yield* archive(db, id, true)
   yield* db.up("postgres")

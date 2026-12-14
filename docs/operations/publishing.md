@@ -84,7 +84,7 @@ Obtain `publisher.pem` independently and compare its SHA-256 fingerprint. In a f
 
 ```sh
 set -eu
-tag=v0.1.0-beta.0
+tag=v0.1.0-beta.1
 url="https://github.com/envoyos/envoyos/releases/download/$tag"
 for file in checksums.txt checksums.sig install.sh; do
   curl -fsSL "$url/$file" -o "$file"

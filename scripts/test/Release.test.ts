@@ -3,8 +3,9 @@ import { assert, it } from "@effect/vitest"
 import { verify } from "@envoyos/applications/Release"
 import { Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
-import { generateKeyPairSync } from "node:crypto"
+import { createHash, generateKeyPairSync } from "node:crypto"
 import { createServer } from "node:http"
+import process from "node:process"
 
 import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
 import { planRelease } from "../distribution/ReleasePlan.ts"
@@ -140,6 +141,112 @@ it.effect("reports a failed first scheduled update and waits before trying again
     assert.include(yield* fs.readFileString(path.join(cwd, "control/status.json")), "Scheduled update failed")
     assert.isFalse(yield* fs.exists(path.join(cwd, "checked.json")))
     assert.strictEqual(yield* run, 0)
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("tries a failing automatic update once and keeps checking while the server is stopped", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const { release, privateKey, publicKey, digest } = signedFixture()
+    const project = "os-0123456789abcdef"
+    const directory = "research/scratchpad"
+    yield* fs.makeDirectory(directory, { recursive: true })
+    const root = yield* fs.makeTempDirectoryScoped({ directory, prefix: "auto-update-" })
+    const cwd = path.join(root, "host")
+    const bin = path.resolve(root, "bin")
+    const calls = path.join(bin, "calls")
+
+    // No container is running and every migration fails, as with a release whose upgrade cannot succeed.
+    yield* fs.makeDirectory(bin)
+    yield* fs.writeFileString(
+      path.join(bin, "docker"),
+      "#!/bin/sh\necho \"$*\" >> \"$(dirname \"$0\")/calls\"\ncase \"$*\" in *\"-T migrate\") exit 1 ;; esac\n",
+      { mode: 0o755 }
+    )
+    yield* fs.makeDirectory(path.join(root, "installer/infrastructure/portable"), { recursive: true })
+    yield* fs.writeFileString(path.join(root, "installer/infrastructure/portable/compose.yaml"), "services: {}\n")
+    const archive = path.join(root, "installer.tgz")
+    assert.strictEqual(
+      yield* spawner.exitCode(ChildProcess.make("tar", ["-czf", archive, "-C", path.join(root, "installer"), "."])),
+      0
+    )
+    const installer = yield* fs.readFile(archive)
+
+    let next = ""
+    const feed = createServer((request, response) => {
+      if (request.url === "/installer.tgz") return response.writeHead(200).end(installer)
+      if (request.url === "/channels/stable.json") return response.writeHead(200).end(next)
+      response.writeHead(404).end()
+    })
+    yield* Effect.promise<void>(() => new Promise((ready) => feed.listen(0, "127.0.0.1", ready)))
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        feed.close()
+      })
+    )
+    const address = feed.address()
+    if (!address || typeof address === "string") return yield* Effect.die("Expected a local feed port")
+    const origin = "http://127.0.0.1:" + address.port
+
+    const local = {
+      ...release,
+      installer: { url: origin + "/installer.tgz", sha256: createHash("sha256").update(installer).digest("hex") }
+    }
+    next = encodeRelease({
+      ...local,
+      version: "1.1.0",
+      migrations: [...release.migrations, "20261214000000_next:" + digest]
+    }, privateKey)
+
+    for (const name of ["state/applications/" + project, "control", "backups", "releases"]) {
+      yield* fs.makeDirectory(path.join(cwd, name), { recursive: true })
+    }
+    yield* fs.writeFileString(path.join(cwd, "publisher.pem"), publicKey)
+    yield* fs.writeFileString(
+      path.join(cwd, "state/installation.json"),
+      JSON.stringify({
+        project,
+        values: {
+          OS_DOMAIN: "example.org",
+          OS_UPDATE_FEED: origin + "/channels",
+          OS_UPDATE_CHANNEL: "stable",
+          OS_UPDATE_MODE: "auto"
+        }
+      })
+    )
+    yield* fs.writeFileString(
+      path.join(cwd, "state.json"),
+      JSON.stringify({
+        current: { signed: encodeRelease(local, privateKey), volume: project + "-0123456789abcdef" },
+        previous: null
+      })
+    )
+
+    const run = spawner.exitCode(ChildProcess.make(process.execPath, [
+      "--conditions=workspace-source",
+      path.resolve("apps/cli/src/Main.ts"),
+      "service",
+      "--once"
+    ], { cwd, stdin: "ignore", env: { PATH: bin + ":" + process.env.PATH }, extendEnv: true }))
+    const status = fs.readFileString(path.join(cwd, "control/status.json"))
+
+    assert.notStrictEqual(yield* run, 0)
+    assert.include(yield* status, "Scheduled update failed")
+    assert.include(yield* fs.readFileString(path.join(cwd, "state/failed-update.json")), "\"1.1.0\"")
+    assert.include(yield* fs.readFileString(calls), "-T migrate")
+
+    // Simulate the next scheduled check six hours later.
+    yield* fs.remove(path.join(cwd, "checked.json"))
+    yield* fs.remove(path.join(cwd, "state/failed-check.json"))
+    yield* fs.remove(calls)
+
+    assert.strictEqual(yield* run, 0)
+    assert.include(yield* status, "Automatic update to 1.1.0 failed earlier")
+    const attempted = yield* fs.readFileString(calls)
+    assert.include(attempted, "ps --filter")
+    assert.notInclude(attempted, "stop")
+    assert.notInclude(attempted, "migrate")
   }).pipe(Effect.provide(NodeServices.layer)))
 
 it("accepts an authenticated release and rejects image substitution or a different publisher", () => {

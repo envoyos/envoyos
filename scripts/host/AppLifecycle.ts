@@ -76,7 +76,8 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   origin: string
   grant: string
   manual: boolean
-  port: number
+  /** Loopback port. Defaults to the previous deployment's port on update, otherwise 4201. */
+  port: number | undefined
   publisher: string
   plan: boolean
   apply: string
@@ -96,16 +97,6 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     const { hash, id, revision } = yield* Schema.decodeUnknownEffect(
       Schema.Struct({ hash: fingerprint, id: Deployment.fields.id, revision: Schema.Int })
     )(result)
-    const deployment = {
-      id,
-      slug,
-      origin,
-      version: release.version,
-      image: release.image,
-      issuer: host.issuer,
-      manual: input.manual,
-      port: input.port
-    }
     const previous = yield* active(root(host) + "/" + id)
     if (Boolean(previous) !== input.update) {
       return yield* Effect.fail(
@@ -114,6 +105,18 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     }
     if (previous && previous.app.manual !== input.manual) {
       return yield* Effect.fail("Keep the current database and deployment mode on update.")
+    }
+
+    // The owner's proxy already points at the previous port. Changing it requires an explicit flag.
+    const deployment = {
+      id,
+      slug,
+      origin,
+      version: release.version,
+      image: release.image,
+      issuer: host.issuer,
+      manual: input.manual,
+      port: input.port ?? previous?.app.port ?? 4201
     }
     const reviewed = yield* Schema.decodeUnknownEffect(plan)({
       deployment,
@@ -144,7 +147,8 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
               ? "Reuse existing database"
               : "Create dedicated PostgreSQL database and role"
           },
-          routing: "Configure TLS for " + origin + " to " + (input.manual ? "app:4100" : "127.0.0.1:" + input.port) +
+          routing: "Configure TLS for " + origin + " to " +
+            (input.manual ? "app:4100" : "127.0.0.1:" + deployment.port) +
             " before activation."
         },
         null,

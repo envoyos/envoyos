@@ -17,13 +17,24 @@ import { runtime } from "./Runtime.ts"
 
 type Request = typeof releaseAction.Type
 
+// A stopped server must not block update checks or turn a completed request into a failure.
+const reconcileApplications = Effect.fnUntraced(
+  function*(host: Host) {
+    const fs = yield* FileSystem.FileSystem
+    if (!(yield* fs.exists("state/applications/" + host.config.project))) return
+
+    yield* reconcile(yield* operatorHost(host.config.project, host.config.domain))
+  },
+  Effect.catch((error) => Console.error("Skipped application reconcile:", error))
+)
+
+const failedUpdate = Schema.fromJsonString(Schema.Struct({ version: Schema.String, at: Schema.Number }))
+
 const publish = Effect.fnUntraced(function*(message: string) {
   const host = yield* installation
   if (!host.active || !host.state) return
   const fs = yield* FileSystem.FileSystem
-  if (yield* fs.exists("state/applications/" + host.config.project)) {
-    yield* reconcile(yield* operatorHost(host.config.project, host.config.domain))
-  }
+  yield* reconcileApplications(host)
   const last = (yield* fs.exists("checked.json")) ?
     yield* fs.readFileString("checked.json").pipe(
       Effect.flatMap(
@@ -77,7 +88,7 @@ const launch = Effect.fnUntraced(function*(original: Host, target: Slot, restore
   yield* db.prepare
   if (!host.state) {
     if (restoreId) {
-      const copy = yield* restored(host, restoreId, target)
+      const copy = yield* restored(host, restoreId, { ...target, volume: freshVolume(host) })
       yield* copy.db.start
       yield* write("state.json", { current: copy.current, previous: null })
     } else {
@@ -91,15 +102,28 @@ const launch = Effect.fnUntraced(function*(original: Host, target: Slot, restore
   }
   const state = host.state
   const before = yield* runtime(host, state.current)
+  const volume = freshVolume(host)
   yield* capacity(before)
   yield* Effect.gen(function*() {
     yield* before.stop
     const backup = yield* snapshot(before, state)
-    const copy = yield* restored(host, restoreId ?? backup, target)
+    const copy = yield* restored(host, restoreId ?? backup, { ...target, volume })
     if (!restoreId) yield* copy.db.migrate
     yield* copy.db.start
     yield* write("state.json", { current: copy.current, previous: state.current })
-  }).pipe(Effect.onError(() => before.start.pipe(Effect.orDie)))
+  }).pipe(Effect.onError(() =>
+    // Keep the failed copy for diagnosis. The owner removes it after review.
+    Console.error("The new database volume " + volume + " was not activated. Remove it after review.").pipe(
+      Effect.andThen(before.start),
+      Effect.orDie
+    )
+  ))
+})
+
+const install = Effect.fnUntraced(function*(host: Host, next: Effect.Success<ReturnType<typeof candidate>>) {
+  if (host.active?.version === next.release.version) return
+  yield* launch(host, { signed: next.signed, volume: freshVolume(host) })
+  yield* publish("Installed " + next.release.version + ".")
 })
 
 const deploy = Effect.fnUntraced(function*(host: Host, expected?: string) {
@@ -107,9 +131,28 @@ const deploy = Effect.fnUntraced(function*(host: Host, expected?: string) {
   if (expected && expected !== next.release.version) {
     return yield* Effect.fail("Channel changed. Review the new release before applying.")
   }
-  if (host.active?.version === next.release.version) return
-  yield* launch(host, { signed: next.signed, volume: freshVolume(host) })
-  yield* publish("Installed " + next.release.version + ".")
+  yield* install(host, next)
+})
+
+// Each attempt stops the stack and copies the database, so automatic mode tries a version only once.
+const automatic = Effect.fnUntraced(function*(host: Host) {
+  const fs = yield* FileSystem.FileSystem
+  const next = yield* check(host)
+  const version = next.release.version
+  const file = "state/failed-update.json"
+  const failed = (yield* fs.exists(file))
+    ? yield* fs.readFileString(file).pipe(Effect.flatMap(Schema.decodeUnknownEffect(failedUpdate)))
+    : null
+
+  if (failed?.version === version) {
+    return yield* publish("Automatic update to " + version + " failed earlier. Apply it manually.")
+  }
+
+  yield* install(host, next).pipe(
+    Effect.tapError(() =>
+      Clock.currentTimeMillis.pipe(Effect.flatMap((at) => write(file, { version, at })), Effect.orDie)
+    )
+  )
 })
 
 /** @internal */
@@ -242,9 +285,7 @@ export const tick = Effect.gen(function*() {
     )
     return
   }
-  if (yield* fs.exists("state/applications/" + host.config.project)) {
-    yield* reconcile(yield* operatorHost(host.config.project, host.config.domain))
-  }
+  yield* reconcileApplications(host)
   const now = yield* Clock.currentTimeMillis
   for (const path of ["checked.json", "state/failed-check.json"]) {
     if (!(yield* fs.exists(path))) continue
@@ -258,7 +299,7 @@ export const tick = Effect.gen(function*() {
     yield* publish("Scheduled update failed. Check the host logs.")
   })
 
-  yield* (host.config.mode === "auto" ? deploy(host) : check(host)).pipe(
+  yield* (host.config.mode === "auto" ? automatic(host) : check(host)).pipe(
     Effect.onError(() => failed.pipe(Effect.orDie))
   )
 })

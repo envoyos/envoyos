@@ -27,6 +27,13 @@ const upgrade = Command.make("upgrade", {}, () => Effect.gen(function*() {
     return yield* Effect.fail("Use your source checkout to update this development build.")
   }
 
+  // Previews are not marked as the latest GitHub release, so the stable download link cannot serve them.
+  if (version.includes("-")) {
+    return yield* Effect.fail(
+      "Preview builds do not upgrade in place. Verify and install the next versioned download from GitHub Releases. See docs/operations/publishing.md#verify-the-first-download."
+    )
+  }
+
   if (process.execPath !== join(homedir(), ".local/bin/envoyos")) {
     return yield* Effect.fail("Use brew upgrade envoyos or replace this binary from a verified GitHub release.")
   }

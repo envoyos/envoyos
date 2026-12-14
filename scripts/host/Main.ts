@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Console, Effect, FileSystem, Schedule } from "effect"
+import { Console, Effect, FileSystem, Option, Schedule } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
 import { deployApplication, manageApplication, reconcile } from "./AppLifecycle.ts"
@@ -119,7 +119,7 @@ const deployApp = (action: "install" | "update") =>
       origin: Flag.String("origin").pipe(Flag.withDefault("")),
       manual: Flag.Boolean("manual").pipe(Flag.withDefault(false)),
       grant: Flag.String("grant").pipe(Flag.withDefault("")),
-      port: Flag.Int("port").pipe(Flag.withDefault(4201)),
+      port: Flag.Int("port").pipe(Flag.optional),
       publisher: Flag.String("publisher").pipe(Flag.withDefault("")),
       plan: Flag.Boolean("plan").pipe(Flag.withDefault(false)),
       apply: Flag.String("apply").pipe(Flag.withDefault("")),
@@ -129,7 +129,13 @@ const deployApp = (action: "install" | "update") =>
     (input) =>
       exclusive(
         operatorHost(input.project, input.domain).pipe(
-          Effect.flatMap((host) => deployApplication(host, { ...input, update: action === "update" }))
+          Effect.flatMap((host) =>
+            deployApplication(host, {
+              ...input,
+              port: Option.getOrUndefined(input.port),
+              update: action === "update"
+            })
+          )
         )
       )
   ).pipe(

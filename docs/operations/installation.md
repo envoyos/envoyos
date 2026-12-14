@@ -61,7 +61,7 @@ Schedule this command every minute under the installation account with envoyos a
 cd "$HOME/envoyos" && envoyos service --once
 ```
 
-Each run processes a pending Console request or checks the feed when six hours have elapsed. A failed scheduled check also waits six hours before retrying. Console shows the last result under Updates and lets you request an earlier check. The server has no Docker socket. Pause the schedule for manual maintenance. A continuous `envoyos service` process needs restarting after an upgrade to load the new CLI.
+Each run processes a pending Console request or checks the feed when six hours have elapsed. A stopped server pauses app reconciliation but not update checks. A failed scheduled check also waits six hours before retrying. Console shows the last result under Updates and lets you request an earlier check. The server has no Docker socket. Pause the schedule for manual maintenance. A continuous `envoyos service` process needs restarting after an upgrade to load the new CLI.
 
 ```sh
 envoyos update check
@@ -71,11 +71,11 @@ envoyos doctor
 envoyos app list
 ```
 
-Use the exact version from the plan without a leading v. Apply stops writes, archives PostgreSQL, restores into a fresh volume, migrates the copy and waits for healthy services. Allow downtime for the full copy. A failed migration or startup attempts to restart the previous stack. Verify public routes and sign-in after every change.
+Use the exact version from the plan without a leading v. Apply stops writes, archives PostgreSQL, restores into a fresh volume, migrates the copy and waits for healthy services. Allow downtime for the full copy. A failed migration or startup attempts to restart the previous stack and prints the unused volume ID. Remove that volume after review. Keep the archive until the update succeeds. Verify public routes and sign-in after every change.
 
 [Install and update signed apps](applications.md) separately. Review the publisher, grants, DNS and TLS for each app.
 
-To opt into automatic maintenance, set `OS_UPDATE_MODE=auto` in `.env` and run `envoyos config apply`. Leave it at `notify` if downtime requires approval. Use `OS_UPDATE_CHANNEL` to select `stable`, `rc` or `beta`. Switching feeds cannot downgrade an installation. Run `envoyos config apply` after changing channels. Wait until the target channel has a newer version. Update the CLI separately with `envoyos upgrade` for stable curl installs, `brew upgrade envoyos` for Homebrew or a verified versioned download for previews.
+To opt into automatic maintenance, set `OS_UPDATE_MODE=auto` in `.env` and run `envoyos config apply`. Leave it at `notify` if downtime requires approval. Automatic mode tries each version once. After a failure it skips that version until you run `envoyos update apply`. Use `OS_UPDATE_CHANNEL` to select `stable`, `rc` or `beta`. Switching feeds cannot downgrade an installation. Run `envoyos config apply` after changing channels. Wait until the target channel has a newer version. Update the CLI separately with `envoyos upgrade` for stable curl installs, `brew upgrade envoyos` for Homebrew or a verified versioned download for previews.
 
 ## Recovery
 

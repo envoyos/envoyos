@@ -45,7 +45,7 @@ On a separately managed core stack, use one private working directory and append
 
 ## Operate and recover
 
-Use `envoyos app list` to check revision and status. For updates, replace `install` with `update` in both commands and review the port, origin, mode and optional grants again. Repeat an interrupted apply to resume. A managed startup or public health failure cancels the operation and restores the previous deployment. Review a fresh plan before retrying. Append `--abort` to cancel a pending deployment. Managed deployments restart the previous version on abort. For manual deployments restore the previous image and private environment yourself. Neither path reverses a committed database migration.
+Use `envoyos app list` to check revision and status. For updates, replace `install` with `update` in both commands and review the origin, mode and optional grants again. An update keeps the current port unless you pass `--port`. Repeat an interrupted apply to resume. A managed startup or public health failure cancels the operation and restores the previous deployment. Review a fresh plan before retrying. Append `--abort` to cancel a pending deployment. Managed deployments restart the previous version on abort. For manual deployments restore the previous image and private environment yourself. Neither path reverses a committed database migration.
 
 ```sh
 envoyos app lock journal --name "My journal"
@@ -65,6 +65,6 @@ Open **Console → Applications**. Select the app to review grants, simulate acc
 
 Each confirmed invitation for an installed app expires independently. If a guest has several invitations, the host checks for one that covers the requested operation. Revoking a temporary grant leaves any other active grants in place.
 
-A change to the installation revision ends existing app sessions. Sign in again through Home. Protected streams recheck their session every five seconds. For sensitive downloads, serve the bytes through a protected route and check access on each read. A recipient can keep downloaded copies. Previously issued storage links remain usable until their own expiry.
+Health checks suspend access while the app is unavailable and preserve the installation revision. A change to the installation revision ends existing app sessions. Sign in again through Home. Protected streams recheck their session every five seconds. For sensitive downloads, serve the bytes through a protected route and check access on each read. A recipient can keep downloaded copies. Previously issued storage links remain usable until their own expiry.
 
 The history panel exports up to 1,000 recent events. The database retains older events and keeps them after purge. Export before purging if you need a copy accessible outside PostgreSQL.

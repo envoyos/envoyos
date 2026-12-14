@@ -7,6 +7,7 @@ import { Wallpaper } from "../components/Wallpaper.tsx"
 import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useOwner } from "@envoyos/react-host/Owner"
+import { useHomeScope } from "@envoyos/react-host/Preferences"
 
 import { installation, origins } from "@envoyos/react/Branding"
 
@@ -16,7 +17,8 @@ import { homeAtom } from "../../../atoms/home.ts"
 import { example } from "../../../preview/home.ts"
 
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { resumeHome } from "../../../lib/homeGrant.ts"
 import { DesktopBar } from "../components/DesktopBar.tsx"
 import { DesktopDock } from "../components/DesktopDock.tsx"
 import { DesktopWindow } from "../components/DesktopWindow.tsx"
@@ -41,6 +43,10 @@ const hosts = origins("home")
 export function Home({ scenario }: { readonly scenario: string | null }) {
   const [open, setOpen] = useState(scenario === "launcher")
   const preview = scenario !== null
+  const scope = useHomeScope()
+  useEffect(() => {
+    if (!preview) resumeHome(scope === "local")
+  }, [preview, scope])
   const owner = useOwner(preview, "home")
   const local = location.hostname === "localhost"
   const home = installation?.apps.home

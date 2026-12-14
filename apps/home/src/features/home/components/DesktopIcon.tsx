@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installation } from "@envoyos/react/Branding"
+import { brandImageAt, installation } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
 import { type ReactNode, useId, useState } from "react"
 
@@ -191,7 +191,7 @@ export function DesktopIcon({ id, name, src }: { id: string; name: string; src?:
       <img
         draggable={false}
         alt=""
-        src={src}
+        src={brandImageAt(src, 180)}
         referrerPolicy="no-referrer"
         className="size-full object-contain"
         onError={() => setFailed(src)}

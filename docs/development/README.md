@@ -70,7 +70,7 @@ curl --cacert .envoyos/root.crt "https://api.os.localhost:${port}/openapi.json"
 
 Alpha calls the central API at `/alpha/example`. Beta opts into a same-origin proxy at `/api/example`. Caddy rewrites it to `/beta/example`. The server checks the host and browser origin against the enabled app's prefix. Use `DISABLED=beta pnpm dev` to remove Beta and its API. Run `pnpm dev` again to restore it.
 
-Scalar runs at `/docs` on the API host. Follow [identity setup](../platform/identity.md) to sign in. Owner routes require a system session. Public liveness and readiness probes expose only `ok`. The server accepts up to 64 concurrent requests and 64 KiB per JSON body. Per minute, one process allows 600 reads, 120 ordinary writes, 30 passkey or pairing verification requests and 60 visits to Scalar.
+Scalar runs at `/docs` on the API host. Follow [identity setup](../platform/identity.md) to sign in. Owner routes require a system session. Public liveness and readiness probes expose only `ok`. The server defaults to 64 concurrent requests and a 64 KiB JSON body limit. UI preference writes allow 256 KiB of UTF-8 JSON values and 1 KiB for the request envelope. Per minute, one process allows 600 reads, 120 ordinary writes, 30 passkey or pairing verification requests and 60 visits to Scalar.
 
 ## Run the server and tests
 

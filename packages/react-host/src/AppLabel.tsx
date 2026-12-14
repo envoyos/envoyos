@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { brandImageAt } from "@envoyos/react/Branding"
 import { CameraIcon, ChartLineIcon, FolderIcon, LayoutGridIcon, ServerIcon } from "@envoyos/ui/icons"
 import { createContext, use, useState } from "react"
 import { identity } from "./IdentityMark.tsx"
@@ -41,7 +42,7 @@ export function AppMark({ app, large = false }: { app: string; large?: boolean }
   if (src && failed !== src) {
     return (
       <img
-        src={src}
+        src={brandImageAt(src, large ? 180 : 32)}
         referrerPolicy="no-referrer"
         onError={() => setFailed(src)}
         alt=""

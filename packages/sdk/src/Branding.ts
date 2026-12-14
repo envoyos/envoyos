@@ -101,3 +101,16 @@ export const Branding = Schema.Struct({
  * @since 0.0.1
  */
 export type Branding = typeof Branding.Type
+
+/**
+ * Request a raster size for local artwork. Leave remote and owner image URLs intact.
+ * @category configuration
+ * @stability unstable
+ * @since 0.0.1
+ */
+export function brandImageAt(icon: string, size: 32 | 180 | 192 | 512) {
+  if (!icon.startsWith("/public/branding/")) return icon
+  const url = new URL(icon, "https://localhost")
+  url.searchParams.set("size", String(size))
+  return url.pathname + url.search
+}

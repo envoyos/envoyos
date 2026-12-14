@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { installation as identity } from "@envoyos/react/Branding"
+import { brandImageAt, installation as identity } from "@envoyos/react/Branding"
 
 import { BrandMark } from "@envoyos/ui/logo"
 
@@ -23,18 +23,24 @@ export function IdentityMark(
   const src = brand?.logo ?? brand?.icon ?? fallback ?? brand?.logoDark
   if (!src) return <BrandMark size={size} />
 
-  const dark = brand?.logoDark
+  const dark = brand?.logoDark === src ? undefined : brand?.logoDark
   return (
     <span className="shrink-0">
       <img
         alt=""
         width={size}
         height={size}
-        src={src}
+        src={brandImageAt(src, 180)}
         className={dark ? "rounded-md object-contain dark:hidden" : "rounded-md object-contain"}
       />
       {dark && (
-        <img alt="" width={size} height={size} src={dark} className="hidden rounded-md object-contain dark:block" />
+        <img
+          alt=""
+          width={size}
+          height={size}
+          src={brandImageAt(dark, 180)}
+          className="hidden rounded-md object-contain dark:block"
+        />
       )}
     </span>
   )

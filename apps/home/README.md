@@ -8,6 +8,8 @@ Double-click a shortcut or tap it on a phone. Right-click the wallpaper to add a
 
 Press Ctrl+K or Cmd+K to search apps and commands. Press Ctrl+, or Cmd+, to open Personalization. Choose a [wallpaper](WALLPAPERS.md), adjust the dock and select widgets. Uploaded icons and wallpapers stay in this browser. Home restores open panels when you reload the tab.
 
+Sign in to sync shortcuts, folders, dock order, widgets and wallpaper choices across devices. Home keeps unsent edits in this browser until the server confirms them. Photos, icons and window sizes stay on this device, separate for each owner. With no session, edits stay on a separate desktop shared by anyone using this browser profile. Signing in opens your saved desktop without merging local changes.
+
 Activity shows your inbox, approvals and recent runs. Installed apps open on their own origins. They can contribute [shortcuts, commands and widgets](../../packages/sdk/README.md#desktop-links-and-widgets) through the application SDK.
 
 ## Personalize Home

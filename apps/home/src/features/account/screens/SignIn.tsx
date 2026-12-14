@@ -1,5 +1,5 @@
 import { previewState } from "@envoyos/react-host/Preview"
-import { installation } from "@envoyos/react/Branding"
+import { brandImageAt, installation } from "@envoyos/react/Branding"
 import { useLayoutEffect, useRef } from "react"
 
 import { Preview, scenarios } from "../../../preview/AccountPreview.tsx"
@@ -40,8 +40,10 @@ export function SignIn() {
       "Sign in with a passkey or recover account access."
     apply("link[rel=\"manifest\"]", "href", "/assets/auth.webmanifest")
     apply("link[rel=\"canonical\"]", "href", brand?.origin)
-    apply("link[rel=\"icon\"]", "href", brand?.icon)
-    apply("link[rel=\"apple-touch-icon\"]", "href", brand?.icon)
+    if (brand?.icon) {
+      apply("link[rel=\"icon\"]", "href", brandImageAt(brand.icon, 32))
+      apply("link[rel=\"apple-touch-icon\"]", "href", brandImageAt(brand.icon, 180))
+    }
     apply("meta[name=\"description\"]", "content", description)
     apply("meta[name=\"theme-color\"]", "content", brand?.themeColor)
     apply("meta[property=\"og:site_name\"]", "content", brand?.name)

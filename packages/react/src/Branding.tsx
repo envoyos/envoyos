@@ -6,6 +6,8 @@
 import { Branding } from "@envoyos/sdk/Branding"
 import { Schema } from "effect"
 
+export { brandImageAt } from "@envoyos/sdk/Branding"
+
 const embedded = typeof document === "undefined" ? undefined : document.getElementById("os-installation")?.textContent
 
 /**

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { DateTime, Option, Schema } from "effect"
+import { Buffer } from "node:buffer"
 
 /**
  * Schema for the override levels in descending order of precedence.
@@ -65,6 +66,15 @@ export function register(definitions: ReadonlyArray<Definition>): ReadonlyMap<st
   return registry
 }
 
+/** @internal */
+export const preferenceBytes = 256 * 1024
+
+/** @internal */
+export function isPreferenceKey(app: string, key: string) {
+  if (app === "console" || app === "home") return false
+  return app === "system" ? key === "ui.console" || key === "ui.home" : key === "ui." + app
+}
+
 /**
  * Returns the versioned browser preference contract for the authenticated application.
  *
@@ -73,8 +83,7 @@ export function register(definitions: ReadonlyArray<Definition>): ReadonlyMap<st
  * @since 0.0.1
  */
 export function preferenceDefinition(app: string, key: string): Definition | undefined {
-  if (app === "console" || app === "home") return
-  if (app === "system" ? key !== "ui.console" && key !== "ui.home" : key !== "ui." + app) return
+  if (!isPreferenceKey(app, key)) return
   return {
     key,
     application: app,
@@ -89,7 +98,7 @@ export function preferenceDefinition(app: string, key: string): Definition | und
       Schema.makeFilter(({ values }) =>
         Object.keys(values).every((k) =>
           /^[a-zA-Z][a-zA-Z0-9._-]{0,127}$/.test(k) && k !== "constructor" && k !== "prototype"
-        ) && JSON.stringify(values).length <= 262144
+        ) && Buffer.byteLength(JSON.stringify(values)) <= preferenceBytes
       )
     )
   }

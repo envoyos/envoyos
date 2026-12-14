@@ -40,7 +40,7 @@ Use `HOME_`, `AUTH_`, `CONSOLE_`, or `SHARE_` for overrides. Set `NAME` for the 
 
 Use Console for AI connections, model profiles, role assignments, budgets and storage quotas.
 
-Put local images in `branding/` under the installation directory. Use regular files readable by the containers. Set up DNS and TLS for any new hostname before applying. Keep credentials out of this directory and all branding fields.
+Put local images in `branding/` under the installation directory. Use regular files readable by the containers. The CLI hashes local artwork to version its URLs. For manual Compose installs, change `OS_ASSET_REVISION` on both server and web and recreate both containers after replacing images. Browsers can reuse versioned PNGs for one day. Unversioned images revalidate on each visit. Set up DNS and TLS for any new hostname before applying. Keep credentials out of this directory and all branding fields.
 
 ```sh
 envoyos config example --full

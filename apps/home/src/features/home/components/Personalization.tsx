@@ -1,3 +1,4 @@
+import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
@@ -20,8 +21,9 @@ const initialWallpaper = gallery.find((scene) => scene.id === defaults?.wallpape
 
 /** @internal */
 export function usePersonalization(preview: boolean) {
+  const scope = useHomeScope()
   const [wall, choose] = usePreference("home.background", initialWallpaper)
-  const [photo, setPhoto] = useState(() => picture("background", preview))
+  const [photo, setPhoto] = useState(() => picture("background", preview, scope))
   const [mode, setMode] = usePreference(
     "home.wallpaperMode",
     wallpaperModes.find((value) => value.toLowerCase() === defaults?.wallpaperMode) ?? "Fixed"

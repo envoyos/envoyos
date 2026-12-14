@@ -5,9 +5,16 @@ import { origins } from "../fixtures/Origins.ts"
 const home = origins.api.replace("api.", "")
 const kit = origins.api.replace("api.", "ui.")
 
-test("launcher supports keyboard navigation and app filtering", async ({ page }) => {
+test("signed-out Home restores browser preferences and supports keyboard app search", async ({ page }) => {
   await page.goto(home)
   await expect(page.locator("time")).toBeVisible()
+  await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Settings" }).click()
+  const settings = page.getByRole("dialog", { name: "Personalization" })
+  const garden = settings.getByRole("button", { name: "Moss garden" })
+  await garden.click()
+  await page.reload()
+  await expect(garden).toHaveAttribute("aria-pressed", "true")
+  await settings.getByRole("button", { name: "Close window" }).click()
   await page.getByRole("button", { name: "Open app search", exact: true }).click()
   await page.keyboard.press("ArrowDown")
   await expect(page.getByRole("dialog").getByRole("link", { name: "UI kit" })).toBeFocused()

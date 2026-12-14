@@ -1,17 +1,19 @@
+import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { Effect } from "effect"
 import { useState } from "react"
 import { picture, prepareImage } from "../model/artwork.ts"
 
 /** @internal */
 export function Picture({ id, preview, change }: { id: string; preview: boolean; change: (url: string) => void }) {
+  const scope = useHomeScope()
   const [error, fail] = useState("")
   const [busy, setBusy] = useState(false)
   const target = id === "background" ? "wallpaper" : "icon"
   function save(value: string) {
     try {
       const storage = preview ? sessionStorage : localStorage
-      if (value) storage.setItem("home.picture." + id, value)
-      else storage.removeItem("home.picture." + id)
+      if (value) storage.setItem("home.picture." + scope + "." + id, value)
+      else storage.removeItem("home.picture." + scope + "." + id)
       change(value)
       fail("")
     } catch {
@@ -47,7 +49,7 @@ export function Picture({ id, preview, change }: { id: string; preview: boolean;
           }}
         />
       </label>
-      {picture(id, preview) && <button disabled={busy} onClick={() => save("")}>Remove {target}</button>}
+      {picture(id, preview, scope) && <button disabled={busy} onClick={() => save("")}>Remove {target}</button>}
       {error && <p role="alert">{error}</p>}
     </div>
   )

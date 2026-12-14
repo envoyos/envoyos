@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { Option } from "effect"
 import { type PointerEvent, useLayoutEffect, useRef, useState } from "react"
 
@@ -30,7 +31,7 @@ export function useWindowPlacement(id: string, preview: boolean) {
   const grip = useRef<Grip | null>(null)
   const [area, setArea] = useState<WorkArea>({ width: 0, height: 0 })
   const [draft, setDraft] = useState<{ box: Bounds; target: WindowLayout } | undefined>()
-  const key = "home.window.v1." + id
+  const key = "home.window.v1." + useHomeScope() + "." + id
   const [placement, setPlacement] = useState(() => {
     try {
       const value = (preview ? sessionStorage : localStorage).getItem(key)

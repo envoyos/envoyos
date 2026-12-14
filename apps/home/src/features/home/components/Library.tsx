@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { Button } from "@envoyos/ui/button"
 import {
   DropdownMenu,
@@ -58,6 +59,7 @@ function add(desktop: Desktop, name: string, href: string, parent: string | null
 
 /** @internal */
 export function Library({ desktop, preview, folder, openFolder, edit, links }: LibraryProps) {
+  const scope = useHomeScope()
   const [customize, select] = useState("")
   const [deleting, confirm] = useState("")
   const [error, fail] = useState("")
@@ -76,7 +78,7 @@ export function Library({ desktop, preview, folder, openFolder, edit, links }: L
 
   function remove(id: string) {
     try {
-      ;(preview ? sessionStorage : localStorage).removeItem("home.picture.icon." + id)
+      ;(preview ? sessionStorage : localStorage).removeItem("home.picture." + scope + ".icon." + id)
       fail("")
     } catch {
       fail("The shortcut was deleted but its icon could not be cleared from this device.")

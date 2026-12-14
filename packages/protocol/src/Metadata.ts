@@ -3,14 +3,20 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { brandImageAt } from "@envoyos/sdk/Branding"
 import type { Brand, Branding } from "./Branding.ts"
 
 const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("\"", "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 const json = (value: unknown) => JSON.stringify(value).replaceAll("<", "\\u003c")
 
-const iconAt = (icon: string, size: number) =>
-  icon.startsWith("/public/branding/") ? icon + (icon.includes("?") ? "&" : "?") + "size=" + size : icon
+function startup(app: Brand, theme: Branding["theme"]) {
+  const src = (theme === "dark" ? app.logoDark : app.logo) ?? app.logo ?? app.icon ?? app.logoDark
+  const mark = src?.startsWith("/public/branding/")
+    ? `<img src="${escape(brandImageAt(src, 180))}" alt="" width="64" height="64" fetchpriority="high">`
+    : ""
+  return `<div data-launch role="status">${mark}<span>Opening ${escape(app.name)}…</span></div>`
+}
 
 /**
  * Render an application manifest without changing its installed scope or start route.
@@ -30,7 +36,11 @@ export function manifestFor(template: string, app: Brand) {
     background_color: app.backgroundColor ?? original.background_color,
     icons: icon
       ? icon.startsWith("/")
-        ? [192, 512].map((size) => ({ src: iconAt(icon, size), sizes: size + "x" + size, type: "image/png" }))
+        ? ([192, 512] as const).map((size) => ({
+          src: brandImageAt(icon, size),
+          sizes: size + "x" + size,
+          type: "image/png"
+        }))
         : [{ src: icon, sizes: "any" }]
       : original.icons
   })
@@ -74,7 +84,14 @@ export function documentFor(source: string, installation: Branding, id: string) 
     : ""
   const head = "<link rel=\"canonical\" href=\"" + escape(app.origin) + "\">" + accent +
     "<script type=\"application/json\" id=\"os-installation\">" + json(installation) + "</script>"
+  const scheme = installation.theme === "system" ? "light dark" : installation.theme
+  const paint = `<style>
+    [data-launch]{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;color-scheme:${scheme};background:light-dark(#fafafa,#101012);color:light-dark(#53535a,#b1b1b7);font:500 13px system-ui,sans-serif}
+    #root:not(:empty)+[data-launch]{display:none}
+  </style>`
   return source
+    .replace("<head>", () => "<head>" + paint)
+    .replace("<div id=\"root\"></div>", (root) => root + startup(app, installation.theme))
     .replace(
       /<html lang="[^"]*"/,
       () => "<html lang=\"" + escape(installation.locale) + "\" data-default-theme=\"" + installation.theme + "\""
@@ -95,7 +112,7 @@ export function documentFor(source: string, installation: Branding, id: string) 
       /<link rel="(icon|apple-touch-icon)"[^>]*>/g,
       (tag, rel: string) =>
         app.icon
-          ? "<link rel=\"" + rel + "\" href=\"" + escape(iconAt(app.icon, rel === "icon" ? 32 : 180)) + "\">"
+          ? "<link rel=\"" + rel + "\" href=\"" + escape(brandImageAt(app.icon, rel === "icon" ? 32 : 180)) + "\">"
           : tag
     )
     .replace("</head>", () => head + "</head>")

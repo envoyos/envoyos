@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { type Call, denied } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
@@ -13,6 +14,7 @@ import sharp from "sharp"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { publicAsset } from "../processing/Delivery.ts"
+import { publicPng } from "./BrandAssets.ts"
 
 const portrait = Schema.String.check(Schema.isMaxLength(48000), Schema.isPattern(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/))
 
@@ -52,9 +54,9 @@ export function publicProfile(config: ServerConfig) {
     if (request.url.split("?")[0] === "/public/owner.png") {
       const [row] = yield* db.select({ avatar: owner.avatar }).from(owner).where(isNull(owner.bootstrap))
 
-      return row?.avatar
-        ? HttpServerResponse.uint8Array(Buffer.from(row.avatar, "base64"), { contentType: "image/png" })
-        : HttpServerResponse.redirect("/assets/icon-512.png")
+      if (!row?.avatar) return HttpServerResponse.redirect("/assets/icon-512.png")
+      const png = Buffer.from(row.avatar, "base64")
+      return publicPng({ png, etag: "\"" + sha256Hex(png) + "\"" }, request.headers["if-none-match"], 300)
     }
 
     const [row] = yield* db.select({

@@ -59,6 +59,27 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         )
         assert.deepStrictEqual((yield* get(user, "system", "ui.console")).value, value)
         assert.deepStrictEqual((yield* get(user, "system", "ui.home")).value, { version: 1, values: {} })
+        const home = {
+          version: 1,
+          values: {
+            "home.v2.layout": {
+              items: [],
+              parents: {},
+              names: {},
+              cells: { console: 7 },
+              dock: ["console"],
+              hidden: []
+            },
+            "home.widgets.personal": [{ id: "note:1", text: "My desktop" }],
+            "home.background": "Far orbit"
+          }
+        }
+        yield* db.transaction((tx) =>
+          write(call(tx, user), "system", "mobile", "ui.home", { scope: "owner", revision: 0, value: home })
+        )
+        assert.deepStrictEqual((yield* get(user, "system", "ui.home")).value, home)
+        assert.deepStrictEqual((yield* get(owner(), "system", "ui.home")).value, { version: 1, values: {} })
+        assert.deepStrictEqual((yield* get(user, "system", "ui.console")).value, value)
       }).pipe(Effect.provide([runtime, local]))
     }))
 

@@ -1,3 +1,4 @@
+import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { Schema } from "effect"
@@ -34,6 +35,7 @@ export function safeLink(value: string) {
 
 /** @internal */
 export function useDesktop(preview: boolean, installed: Array<App>) {
+  const scope = useHomeScope()
   const [saved, write] = usePreference("home.v2.layout", "", "json")
   const [icons, refresh] = useState<Record<string, string>>({})
   const state = Schema.decodeUnknownOption(Schema.fromJsonString(layout))(saved)
@@ -46,7 +48,7 @@ export function useDesktop(preview: boolean, installed: Array<App>) {
   ) => ({
     ...item,
     name: current.names[item.id] || item.name,
-    src: (icons[item.id] ?? picture("icon." + item.id, preview)) || item.src
+    src: (icons[item.id] ?? picture("icon." + item.id, preview, scope)) || item.src
   }))
   const [favorite] = usePreference(
     preview ? "home.demo.v1.favorite" : "home.v1.favorite",

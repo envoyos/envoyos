@@ -6,8 +6,10 @@ import { PreferenceContext as Context, usePreference } from "@envoyos/react/Pref
 import { Cause, Effect, Option, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { Atom } from "effect/reactivity"
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
+import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react"
 import { useSessionStorage } from "usehooks-ts"
+
+import { homeChanges } from "./HomeChanges.ts"
 
 type Value = typeof Schema.Json.Type
 type Values = Readonly<Record<string, Value>>
@@ -47,11 +49,27 @@ export const preferenceRequest = Effect.fnUntraced(
   Effect.provide(FetchHttpClient.layer)
 )
 
-const preferences = Atom.family((surface: string) => {
-  const load = Atom.make((get) => preferenceRequest(surface, get(apiConnectionAtom))).pipe(Atom.refreshOnWindowFocus)
-  const write = Atom.fn<Values>()((patch, get) => preferenceRequest(surface, get(apiConnectionAtom), patch))
-  return { load, write }
-})
+const preferences = Atom.family((surface: string) =>
+  Atom.make((get) =>
+    Effect.gen(function*() {
+      const connection = get(apiConnectionAtom)
+      if (surface === "home" && connection) {
+        const session = yield* (yield* sessionClient(connection.origin + "/system")).session()
+        const values = yield* preferenceRequest(surface, { ...connection, csrf: session.csrf })
+        return { values, owner: session.actor.id, csrf: session.csrf }
+      }
+      const values = yield* preferenceRequest(surface, connection)
+      return { values, owner: undefined, csrf: undefined }
+    }).pipe(Effect.provide(FetchHttpClient.layer))
+  ).pipe(Atom.refreshOnWindowFocus)
+)
+
+const scope = createContext("preview")
+
+/** @internal */
+export function useHomeScope() {
+  return use(scope)
+}
 
 type ThemeBinding = (value: string, change: (value: string) => void) => () => void
 type Props = { surface: string; children: ReactNode; theme: ThemeBinding; preview: boolean }
@@ -77,19 +95,97 @@ function Preview({ children, surface, theme }: Props) {
   )
 }
 
-function Connected({ children, surface, theme }: Props) {
-  const { load, write } = preferences(surface)
+function LocalHome({ children, theme }: Props) {
+  const [storage] = useState(() => homeChanges("local"))
+  const [values, update] = useState(storage.read)
+  const [failed, fail] = useState(false)
+  const set = useMemo(() => (key: string, value: Value) => {
+    if (!storage.stage(key, value)) fail(true)
+    update((old) => ({ ...old, [key]: value }))
+  }, [storage])
+  return (
+    <scope.Provider value="local">
+      <Context value={{ values, set }}>
+        <Appearance theme={theme} />
+        {children}
+        {failed && (
+          <p
+            role="alert"
+            className="fixed bottom-4 left-4 z-50 rounded-xl bg-popover px-3 py-2 text-xs text-fg shadow-menu"
+          >
+            Couldn’t save this desktop. Free up space or allow browser storage.
+          </p>
+        )}
+      </Context>
+    </scope.Provider>
+  )
+}
+
+function Connected(props: Props) {
+  const load = preferences(props.surface)
   const result = useAtomValue(load)
   const refresh = useAtomRefresh(load)
+
+  if (props.surface === "home" && result._tag !== "Success") {
+    if (result._tag === "Initial") {
+      // The static shell remains on screen until React mounts the restored desktop.
+      return typeof document !== "undefined" && document.querySelector("[data-launch]") ?
+        null :
+        <main role="status" className="grid min-h-dvh place-items-center">Opening Home…</main>
+    }
+
+    const reason = Option.getOrUndefined(Cause.findErrorOption(result.cause))
+    if (typeof reason === "object" && "_tag" in reason && reason._tag === "Unauthorized") {
+      return <LocalHome {...props} />
+    }
+
+    return (
+      <main className="grid min-h-dvh place-content-center gap-3 text-center">
+        <p role="alert">Couldn’t load your desktop.</p>
+        <button className="underline" onClick={refresh}>Retry</button>
+      </main>
+    )
+  }
+  const loaded = result._tag === "Success" ? result.value : undefined
+  return (
+    <Editor
+      key={loaded?.owner ?? props.surface}
+      {...props}
+      loaded={loaded}
+      refreshing={result.waiting}
+      refresh={refresh}
+      error={result._tag === "Failure"}
+    />
+  )
+}
+
+type Loaded = { values: Values; owner: string | undefined; csrf: string | undefined }
+
+function Editor({ children, surface, theme, loaded, refresh, refreshing, error }: Props & {
+  loaded: Loaded | undefined
+  refreshing: boolean
+  refresh: () => void
+  error: boolean
+}) {
+  const [write] = useState(() => Atom.fn<{ patch: Values; csrf: string | undefined }>()(({ patch, csrf }, get) => {
+    const connection = get(apiConnectionAtom)
+    return preferenceRequest(surface, connection && csrf ? { ...connection, csrf } : connection, patch)
+  }))
   const [mutation, submit] = useAtom(write)
-  const [pending, queue] = useState<Values>({})
-  const [committed, commit] = useState<Values>()
+  const [journal] = useState(() => loaded?.owner ? homeChanges(loaded.owner) : undefined)
+  const [pending, queue] = useState<Values>(() => journal?.read() ?? {})
+  const [committed, commit] = useState<Values>(loaded?.values ?? {})
   const sending = useRef<Values | null>(null)
   const [failed, fail] = useState(false)
-  const set = useMemo(() => (key: string, value: Value) => queue((old) => ({ ...old, [key]: value })), [])
+  const [volatile, warn] = useState(false)
+  const set = useMemo(() => (key: string, value: Value) => {
+    if (journal && !journal.stage(key, value)) warn(true)
+    queue((old) => ({ ...old, [key]: value }))
+  }, [journal])
+
   useEffect(() => {
-    if (result._tag === "Success" && !result.waiting) commit(result.value)
-  }, [result])
+    if (loaded) commit(loaded.values)
+  }, [loaded])
   useEffect(() => {
     const patch = sending.current
     if (!patch || mutation.waiting || mutation._tag === "Initial") return
@@ -99,40 +195,47 @@ function Connected({ children, surface, theme }: Props) {
       return
     }
     commit(mutation.value)
+    journal?.acknowledge(patch)
     queue((old) => Object.fromEntries(Object.entries(old).filter(([key, value]) => patch[key] !== value)))
     refresh()
-  }, [mutation, refresh])
+  }, [mutation, refresh, journal])
   useEffect(() => {
-    if (sending.current || failed || !Object.keys(pending).length || result._tag !== "Success") return
+    if (sending.current || failed || refreshing || !Object.keys(pending).length || !loaded) return
     sending.current = pending
-    submit(() => pending)
-  }, [pending, failed, result, submit])
-  const error = failed || result._tag === "Failure"
-  const reason = result._tag === "Failure" ? Option.getOrUndefined(Cause.findErrorOption(result.cause)) : undefined
-  const anonymous = surface === "home" && typeof reason === "object" && "_tag" in reason &&
-    reason._tag === "Unauthorized"
+    submit({ patch: pending, csrf: loaded.csrf })
+  }, [pending, failed, loaded, refreshing, submit])
   return (
-    <Context value={{ values: { ...committed, ...pending }, set }}>
-      <Appearance theme={theme} />
-      {children}
-      {error && !anonymous && (
-        <div
-          role="alert"
-          className="fixed bottom-4 left-4 z-50 rounded-xl bg-popover px-4 py-3 text-sm text-fg shadow-menu"
-        >
-          {failed ? "Couldn’t save preferences." : "Couldn’t load preferences."}{" "}
-          <button
-            className="underline"
-            onClick={() => {
-              fail(false)
-              refresh()
-            }}
+    <scope.Provider value={loaded?.owner ?? surface}>
+      <Context value={{ values: { ...committed, ...pending }, set }}>
+        <Appearance theme={theme} />
+        {children}
+        {volatile && !!Object.keys(pending).length && !failed && (
+          <p
+            role="status"
+            className="fixed bottom-4 left-4 z-50 rounded-xl bg-popover px-4 py-3 text-sm text-fg shadow-menu"
           >
-            Retry
-          </button>
-        </div>
-      )}
-    </Context>
+            Saving changes. Keep this tab open.
+          </p>
+        )}
+        {(error || failed) && (
+          <div
+            role="alert"
+            className="fixed bottom-4 left-4 z-50 rounded-xl bg-popover px-4 py-3 text-sm text-fg shadow-menu"
+          >
+            {failed ? "Couldn’t save preferences." : "Couldn’t load preferences."}{" "}
+            <button
+              className="underline"
+              onClick={() => {
+                fail(false)
+                refresh()
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+      </Context>
+    </scope.Provider>
   )
 }
 

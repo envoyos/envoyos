@@ -129,7 +129,7 @@ export const ingress = (config: ServerConfig) =>
             }
 
             return yield* Effect.gen(function*() {
-              if (!(yield* acceptsBody(request))) {
+              if (!(yield* acceptsBody(request, app))) {
                 return reject(413, "PayloadTooLarge")
               }
               return yield* Effect.provideService(route, RequestId, requestId)
@@ -167,8 +167,9 @@ export const ingress = (config: ServerConfig) =>
           return HttpServerResponse.setHeaders(response, {
             "x-request-id": requestId,
             "x-trace-id": traceId,
-            "cache-control": path === "/public/owner.png" && response.status === 200
-              ? "public, max-age=300"
+            "cache-control": (path === "/public/owner.png" || path.startsWith("/public/branding/")) &&
+                (response.status === 200 || response.status === 304)
+              ? response.headers["cache-control"] ?? "no-store"
               : "no-store",
             "referrer-policy": "no-referrer",
             "x-content-type-options": "nosniff",

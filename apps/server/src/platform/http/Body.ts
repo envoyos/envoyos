@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { isPreferenceKey, preferenceBytes } from "@envoyos/settings/Definitions"
 import { ByteSize, Effect } from "effect"
 import { HttpIncomingMessage, type HttpServerRequest } from "effect/http"
 
@@ -17,9 +18,13 @@ const generation = /^\/[a-z][a-z0-9-]*\/ai\/(?:generate|structured|stream|prompt
  * @category operations
  * @since 0.0.1
  */
-export const acceptsBody = (request: HttpServerRequest.HttpServerRequest) => {
+export const acceptsBody = (request: HttpServerRequest.HttpServerRequest, app = "system") => {
   const path = request.url.split("?")[0]
-  const limit = generation.test(path)
+  const prefix = "/" + app + "/settings/"
+  // Allow room for the scope, revision and version around the preference values.
+  const limit = request.method === "POST" && path.startsWith(prefix) && isPreferenceKey(app, path.slice(prefix.length))
+    ? preferenceBytes + 1024
+    : generation.test(path)
     ? 13 * 1024 * 1024
     : path === "/system/telemetry/webhook"
     ? 128 * 1024

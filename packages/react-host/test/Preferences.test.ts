@@ -3,6 +3,7 @@ import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Effect } from "effect"
 import { FetchHttpClient, HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Reactivity } from "effect/reactivity"
+import { homeChanges } from "../src/HomeChanges.ts"
 import { preferenceRequest } from "../src/Preferences.tsx"
 
 it.effect("a schedule write refreshes its lists and detail, while reconnect refreshes every live resource", () =>
@@ -67,4 +68,55 @@ it.effect("a sidebar change preserves a concurrent appearance update after a rev
       requests,
       ["GET", "POST", "GET", "POST"].map((method) => method + " /system/settings/ui.console")
     )
+  }))
+
+it("restores unsent desktop changes only for their owner and preserves newer edits during a save", () => {
+  try {
+    const editor = homeChanges("alice", sessionStorage)
+    editor.stage("home.background", "Alpine glow")
+    editor.stage("home.v2.layout", { cells: { console: 4 }, dock: ["console"] })
+    const sent = editor.read()
+    assert.deepStrictEqual(homeChanges("bob", sessionStorage).read(), {})
+    assert.deepStrictEqual(homeChanges("local", sessionStorage).read(), {})
+    const restored = homeChanges("alice", sessionStorage)
+    assert.deepStrictEqual(restored.read(), sent)
+    restored.stage("home.background", "Moss garden")
+    editor.acknowledge(sent)
+    assert.deepStrictEqual(restored.read(), { "home.background": "Moss garden" })
+    restored.acknowledge(restored.read())
+    assert.deepStrictEqual(restored.read(), {})
+  } finally {
+    sessionStorage.removeItem("home.pending.alice")
+  }
+})
+
+it.effect("writes Home settings with a system session and reads the desktop back with a new grant", () =>
+  Effect.gen(function*() {
+    let value: unknown = { version: 1, values: {} }
+    let session = 0
+    const server = HttpEffect.toWebHandler(Effect.gen(function*() {
+      const request = yield* HttpServerRequest.HttpServerRequest
+      if (request.url === "/system/session") {
+        return HttpServerResponse.jsonUnsafe({
+          actor: { kind: "owner", id: "alice", fresh: true },
+          csrf: "proof-" + ++session
+        })
+      }
+      assert.strictEqual(request.url, "/system/settings/ui.home")
+      if (request.method === "POST") {
+        assert.strictEqual(request.headers["x-csrf"], "proof-1")
+        const body = yield* request.json.pipe(Effect.orDie)
+        assert.deepStrictEqual(body, { revision: 0, scope: "owner", value: { version: 1, values: desktop } })
+        value = { version: 1, values: desktop }
+      }
+      return HttpServerResponse.jsonUnsafe({ key: "ui.home", source: "owner", revision: 0, value })
+    }))
+    const desktop = { "home.v2.layout": { dock: ["console"], cells: { console: 4 } }, "home.widgets.order": ["clock"] }
+    const home = (patch?: typeof desktop) =>
+      preferenceRequest("home", { origin: "https://api.example.org" }, patch).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, (url, init) => server(new Request(url, init)))
+      )
+    yield* home(desktop)
+    assert.deepStrictEqual(yield* home(), desktop)
+    assert.strictEqual(session, 2)
   }))

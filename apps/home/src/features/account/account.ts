@@ -5,8 +5,10 @@
  * @since 0.0.1
  */
 import { invitation, post } from "@envoyos/protocol/Consent"
+import { origins } from "@envoyos/react/Branding"
 import { Effect, Fiber, Schema } from "effect"
 
+import { renewOnReturn } from "../../lib/homeGrant.ts"
 import { renderPairingReview } from "./components/PairingReview.ts"
 import { authenticate } from "./passkeys.ts"
 
@@ -28,7 +30,9 @@ export function bindAccount(root: HTMLElement) {
   const buttons = root.querySelectorAll("button")
   const state = new URLSearchParams(location.search).get("continue")
 
+  let openHome = false
   const enrollment = Schema.Struct({
+    kind: Schema.optionalKey(Schema.String),
     id: Schema.optionalKey(Schema.String),
     codes: Schema.optionalKey(Schema.Array(Schema.String))
   })
@@ -64,9 +68,10 @@ export function bindAccount(root: HTMLElement) {
   function resume() {
     clear()
     if (state) location.replace("/auth/authorize?state=" + encodeURIComponent(state))
+    else if (openHome) location.replace(origins("home").api + "/system/login?destination=home")
   }
 
-  const access = Effect.fnUntraced(function*(mode: string) {
+  const access = Effect.fnUntraced(function*(mode: string, primary: boolean) {
     const secret = field.value.trim()
     if (mode !== "codes") clear()
 
@@ -82,6 +87,9 @@ export function bindAccount(root: HTMLElement) {
 
     if (mode !== "guest") showAccount(true)
 
+    // Direct owner sign-in establishes the Home cookie first. Exchange it for the API grant too.
+    openHome = result.kind === "owner" && (primary || mode === "bootstrap" || mode === "recover")
+    if (result.kind) renewOnReturn(result.kind === "owner" && (!openHome || !!state))
     if (result.codes) {
       codes.textContent = result.codes.join("\n")
       backup.hidden = false
@@ -144,6 +152,7 @@ export function bindAccount(root: HTMLElement) {
   const logout = Effect.gen(function*() {
     clear()
     yield* post("logout", {})
+    renewOnReturn(false)
     showAccount(false)
     status.textContent = "Signed out."
   })
@@ -170,7 +179,7 @@ export function bindAccount(root: HTMLElement) {
         return
       }
 
-      run(access(mode))
+      run(access(mode, button.id === "login"))
     })
   }
 

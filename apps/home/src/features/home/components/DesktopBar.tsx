@@ -4,7 +4,8 @@
  * @since 0.0.1
  */
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
-import { installation } from "@envoyos/react/Branding"
+import { useHomeScope } from "@envoyos/react-host/Preferences"
+import { installation, origins } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
@@ -62,6 +63,7 @@ function Clock() {
 export function DesktopBar(
   { brand, image, show, search, windows, unread, hide, toggleIcons, toggleWidgets, icons, widgets }: DesktopBarProps
 ) {
+  const local = useHomeScope() === "local"
   const desktopItems = (
     <>
       <MenubarItem value="new:folder" icon={<FolderPlusIcon />}>New folder</MenubarItem>
@@ -136,6 +138,15 @@ export function DesktopBar(
         </MenubarMenu>
       </Menubar>
       <div className="flex shrink-0 items-center gap-0.5">
+        {local && (
+          <a
+            className="rounded-md px-2 py-1 text-xs hover:bg-hover"
+            href={origins("home").api + "/system/login?destination=home"}
+            title="This desktop stays on this browser. Sign in to open your synced desktop."
+          >
+            Sign in
+          </a>
+        )}
         <IconButton
           aria-label={unread ? "Activity, " + unread + " unread" : "Activity"}
           className="relative size-8 text-fg"

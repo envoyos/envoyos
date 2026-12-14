@@ -4,10 +4,12 @@ import { releaseAction } from "@envoyos/protocol/Installation"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
 import { Branding } from "@envoyos/sdk/Branding"
+import { preferenceDefinition } from "@envoyos/settings/Definitions"
 import { ConfigProvider, Effect, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 import { applications } from "../../src/config/Applications.ts"
+import { publicPng } from "../../src/modules/identity/BrandAssets.ts"
 import { acceptsBody } from "../../src/platform/http/Body.ts"
 
 import { alpha, beta, domain } from "../fixtures/Applications.ts"
@@ -37,7 +39,7 @@ it("keeps public documents and manifests scoped to enabled applications", () => 
     STUDIO_AUDIT_IP_SALT: "private-value"
   }
   const installation = resolveBranding(
-    { ...values, AUTH_SEO_TITLE: "</script>Sign in", OS_ICON: "/branding/logo.png" }
+    { ...values, AUTH_SEO_TITLE: "</script>Sign in", OS_ICON: "/branding/logo.png", OS_ASSET_REVISION: "first" }
   )
   const scoped = resolveBranding({ ...values, OS_HOME_SUBDOMAIN: "home" }, ":8443")
   assert.strictEqual(scoped.origins.home, "https://home.example.org:8443")
@@ -46,7 +48,13 @@ it("keeps public documents and manifests scoped to enabled applications", () => 
   assert.throws(() => resolveBranding({ OS_HOME_SUBDOMAIN: "console" }))
   assert.strictEqual(installation.defaultApp, "studio")
   assert.isUndefined(installation.apps.studio)
-  const html = documentFor("<head><title>Account</title></head>", installation, "auth")
+  const html = documentFor(
+    "<head><title>Account</title></head><body><div id=\"root\"></div></body>",
+    installation,
+    "auth"
+  )
+  assert.include(html, "data-launch role=\"status\"")
+  assert.include(html, "src=\"/public/branding/logo.png?v=first&amp;size=180\"")
   assert.include(html, "https://example.org/auth")
   assert.include(html, "&lt;/script&gt;Sign in")
   assert.notInclude(html, "</script>Sign in")
@@ -107,4 +115,45 @@ it.effect("admits image requests only on installed service endpoints and rejects
     assert.isTrue(yield* accepts("/installed/worker", limit))
     assert.isFalse(yield* accepts("/installed/worker", limit + 1))
     assert.isFalse(yield* accepts("/installed/worker/other", 65537))
+  }))
+
+it("revalidates old artwork and keeps conditional responses bodyless", () => {
+  const image = { png: new Uint8Array([1]), etag: "\"abc\"" }
+  const response = publicPng(image, "\"old\"", 86400)
+  assert.strictEqual(response.status, 200)
+  assert.strictEqual(response.headers["cache-control"], "public, max-age=86400")
+  assert.strictEqual(response.headers.etag, image.etag)
+  const same = publicPng(image, "\"old\", W/\"abc\"", 86400)
+  assert.strictEqual(same.status, 304)
+  assert.strictEqual(same.body._tag, "Empty")
+  assert.strictEqual(publicPng(image, undefined, 0).headers["cache-control"], "public, no-cache")
+})
+
+it.effect("admits full UTF-8 preference documents only at matching UI write endpoints", () =>
+  Effect.gen(function*() {
+    const schema = preferenceDefinition("system", "ui.home")!.schema
+    const capacity = 256 * 1024 - Buffer.byteLength(JSON.stringify({ note: "" }))
+    const text = "界".repeat(Math.floor(capacity / 3)) + "a".repeat(capacity % 3)
+    const value = { version: 1, values: { note: text } }
+    assert.strictEqual(Buffer.byteLength(JSON.stringify(value.values)), 256 * 1024)
+    assert.isTrue(Schema.is(schema)(value))
+    assert.isFalse(Schema.is(schema)({ ...value, values: { note: text + "b" } }))
+
+    const body = JSON.stringify({ scope: "owner", revision: 7, value })
+    const accepts = (path: string, app = "system", payload = body) =>
+      acceptsBody(
+        HttpServerRequest.fromWeb(new Request("https://api.example.org" + path, {
+          method: "POST",
+          body: payload
+        })),
+        app
+      )
+    assert.isTrue(yield* accepts("/system/settings/ui.home"))
+    assert.isTrue(yield* accepts("/system/settings/ui.console"))
+    assert.isTrue(yield* accepts("/alpha/settings/ui.alpha", "alpha"))
+    assert.isFalse(yield* accepts("/system/settings/ui.home/reset"))
+    assert.isFalse(yield* accepts("/system/settings/ui.home.extra"))
+    assert.isFalse(yield* accepts("/alpha/settings/ui.beta", "alpha"))
+    assert.isFalse(yield* accepts("/unregistered/settings/ui.unregistered"))
+    assert.isFalse(yield* accepts("/system/settings/ui.home", "system", "a".repeat(257 * 1024 + 1)))
   }))

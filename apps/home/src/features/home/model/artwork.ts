@@ -6,9 +6,9 @@
 import { Effect } from "effect"
 
 /** @internal */
-export function picture(key: string, preview: boolean) {
+export function picture(key: string, preview: boolean, scope: string) {
   try {
-    const value = (preview ? sessionStorage : localStorage).getItem("home.picture." + key)
+    const value = (preview ? sessionStorage : localStorage).getItem("home.picture." + scope + "." + key)
     return value?.startsWith("data:image/" + (key === "background" ? "jpeg" : "png") + ";base64,") ? value : undefined
   } catch {
     return undefined

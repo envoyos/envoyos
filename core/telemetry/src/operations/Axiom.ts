@@ -37,26 +37,32 @@ export const dataset = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,12
  */
 export const domain = Schema.Literals(["us-east-1.aws.edge.axiom.co", "eu-central-1.aws.edge.axiom.co"])
 
+// Native OTLP datasets store unmapped attributes in a map. Older datasets use flat columns.
+const custom = "extend custom=column_ifexists(\"attributes.custom\",dynamic({}))"
+
+const attribute = (key: string) => `column_ifexists("attributes.${key}",column_ifexists("${key}",custom["${key}"]))`
+
 const projection = (selection: Selection) => {
   const evidence = [...references, "service", "provider", "reason", "attempt", "measuredMs"].map((key) =>
-    key + "=column_ifexists('attributes." + key + "',column_ifexists('" + key + "',null))"
+    key + "=" + attribute(key)
   )
 
   if (selection.kind === "logs") {
     const severity = { info: 9, warning: 13, error: 17 }[selection.level ?? "info"]
 
     return [
-      "extend app=column_ifexists(\"attributes.app\", column_ifexists(\"app\", \"\"))",
-      ...(selection.app ? ["where app == \"" + selection.app + "\""] : []),
-      ...(selection.trace ? ["where trace_id == \"" + selection.trace + "\""] : []),
+      custom,
+      "extend app=" + attribute("app"),
+      ...(selection.app ? [`where app == "${selection.app}"`] : []),
+      ...(selection.trace ? [`where column_ifexists("trace_id", "") == "${selection.trace}"`] : []),
       ...(selection.level ? ["where column_ifexists(\"severity_number\", 0) >= " + severity] : []),
       [
         "project _time, app",
         ...evidence,
         "trace=column_ifexists(\"trace_id\", \"\")",
         "span=column_ifexists(\"span_id\", \"\")",
-        "durationMs=column_ifexists(\"attributes.durationMs\", column_ifexists(\"durationMs\", -1))",
-        "operation=column_ifexists(\"attributes.operation\", column_ifexists(\"operation\", \"\"))",
+        "durationMs=" + attribute("durationMs"),
+        "operation=" + attribute("operation"),
         "outcome=column_ifexists(\"severity_text\", \"\")"
       ].join(", "),
       "order by _time desc",
@@ -73,14 +79,28 @@ const projection = (selection: Selection) => {
     : "name != \"OPTIONS unmatched\""
 
   const counters = ["count", "total_ms", "max_ms", "failed"].map((key) =>
-    "['db.query." + key + "']=column_ifexists('attributes.db.query." + key + "',column_ifexists('db.query." + key +
-    "',0))"
+    `['db.query.${key}']=${attribute("db.query." + key)}`
   )
 
   return [
+    // A new dataset has no span columns until its first ingest.
+    [
+      "extend name=column_ifexists(\"name\",\"\")",
+      "trace_id=column_ifexists(\"trace_id\",\"\")",
+      "duration=column_ifexists(\"duration\",0ms)",
+      "error=column_ifexists(\"error\",false)"
+    ].join(", "),
     "where " + filter,
-    "project _time, app=column_ifexists(\"attributes.app\",column_ifexists(\"app\",\"\")), trace=trace_id, span=span_id, parent=parent_span_id, operation=name, durationMs=duration / 1ms, outcome=tostring(column_ifexists('attributes.outcome',column_ifexists('status.code','unknown'))), " +
-    [...counters, ...evidence].join(", "),
+    custom,
+    [
+      "project _time",
+      "app=" + attribute("app"),
+      "trace=trace_id, span=column_ifexists(\"span_id\",\"\"), parent=column_ifexists(\"parent_span_id\",\"\")",
+      "operation=name, durationMs=duration / 1ms",
+      `outcome=tostring(coalesce(${attribute("outcome")},column_ifexists("status.code","unknown")))`,
+      ...counters,
+      ...evidence
+    ].join(", "),
     ...(selection.kind === "search" && selection.app ? [`where app == "${selection.app}"`] : []),
     selection.kind === "trace" ? "order by _time asc" : "order by _time desc",
     selection.kind === "trace" ? "take 500" : "take 100"
@@ -154,11 +174,9 @@ export const requests = Effect.fnUntraced(function*(
   const token = yield* Config.Redacted("AXIOM_READ_TOKEN")
   const byApp = panel === "applications"
   const stages = [
-    ...["app", "operation", "method", "status", "durationMs"].map((key) =>
-      `extend ${key}=column_ifexists("attributes.${key}",column_ifexists("${key}",${
-        ["status", "durationMs"].includes(key) ? "-1" : "\"\""
-      }))`
-    ),
+    custom,
+    ...["app", "operation", "method"].map((key) => `extend ${key}=tostring(${attribute(key)})`),
+    `extend status=tolong(${attribute("status")}), durationMs=toreal(${attribute("durationMs")})`,
     "where method != \"\" and status >= 100 and durationMs >= 0",
     ...(panel === "authentication" ? ["where operation startswith \"/identity/\""] : []),
     "summarize requests=count(), errors=countif(status >= 500), p95=percentile(durationMs,95), latest=max(_time)" +

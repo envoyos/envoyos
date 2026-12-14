@@ -112,7 +112,7 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
   const spans = channel("traces")
   const metrics = Effect.gen(function*() {
     yield* Metric.update(
-      Metric.withAttributes(Metric.gauge("platform_heartbeat_timestamp_seconds"), { role: resourceFields.role }),
+      Metric.gauge("platform_heartbeat_timestamp_seconds"),
       (yield* Clock.currentTimeMillis) / 1000
     )
 

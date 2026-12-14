@@ -1,6 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { attemptSpan, submissionTrace } from "@envoyos/database/TraceContext"
+import { delivery } from "@envoyos/telemetry/export/Delivery"
 import { httpLog } from "@envoyos/telemetry/LogPolicy"
 import { requests } from "@envoyos/telemetry/operations/Axiom"
 import { read } from "@envoyos/telemetry/operations/Diagnostics"
@@ -166,6 +167,8 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
       assert.lengthOf(queries, 1)
       assert.include(queries[0], trace)
       assert.notInclude(queries[0], token)
+      assert.include(queries[0], "attributes.custom")
+      assert.notMatch(queries[0], /,\s*null\)/)
       assert.strictEqual(result.rows[0].database?.count, 3)
       assert.strictEqual(result.rows[0].database?.totalMs, 1.25)
       assert.notInclude(JSON.stringify(result), token)
@@ -228,6 +231,18 @@ it.effect("serves correlated local logs and traces even with stale remote settin
     assert.isEmpty((yield* read({ kind: "logs", trace: "f".repeat(32) })).rows)
     assert.isEmpty((yield* read({ kind: "logs", level: "error" })).rows)
     assert.isEmpty((yield* read({ kind: "search", mode: "failures" })).rows)
+
+    yield* Effect.void.pipe(Effect.withSpan("Workflows.tick"))
+    yield* Effect.void.pipe(Effect.withSpan("Notifications.deliver"), Effect.withSpan("Notifications.poll"))
+    const visible = (yield* read({ kind: "search", mode: "all" })).rows.map((row) => row.operation)
+    assert.notInclude(visible, "Workflows.tick")
+    assert.notInclude(visible, "Notifications.poll")
+    assert.include(visible, "Notifications.deliver")
+    yield* Effect.fail("poll failed").pipe(Effect.withSpan("Workflows.tick"), Effect.ignore)
+    assert.include(
+      (yield* read({ kind: "search", mode: "failures" })).rows.map((row) => row.operation),
+      "Workflows.tick"
+    )
 
     const runId = randomUUID()
     const parent = yield* submissionTrace.pipe(Effect.withSpan("Runs.submit"))
@@ -310,3 +325,28 @@ it.effect("keeps production failures and slow requests without logging ordinary 
       )
     )
   ))
+
+it.effect("exports the heartbeat role once across OTLP resource and point attributes", () =>
+  Effect.gen(function*() {
+    const payloads: Array<string> = []
+    const receiver = HttpRouter.serve(
+      HttpRouter.add(
+        "POST",
+        "/v1/metrics",
+        Effect.fnUntraced(function*(request) {
+          payloads.push(yield* request.text)
+          return HttpServerResponse.jsonUnsafe({})
+        })
+      ),
+      { disableLogger: true, disableListenLog: true }
+    ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
+
+    yield* HttpServer.addressFormattedWith((origin) => delivery(origin, { role: "server" })).pipe(
+      Effect.scoped,
+      Effect.provide([receiver, FetchHttpClient.layer])
+    )
+
+    assert.lengthOf(payloads, 1)
+    assert.include(payloads[0], "platform_heartbeat_timestamp_seconds")
+    assert.lengthOf(payloads[0].match(/"key":"role"/g) ?? [], 1)
+  }))

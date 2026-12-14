@@ -86,3 +86,7 @@ Pause scheduled checks and apply notify mode before recovery. Back up each indep
 - `envoyos restore "$BACKUP_ID" --confirm` replaces the current database with the selected snapshot and its matching release. Later writes will be absent. Restore the corresponding object versions separately. Test this on an isolated host before relying on it.
 
 Check `envoyos doctor`, sign in and read representative files. Previous volumes and local archives consume disk until you remove them. Check volume IDs in `state.json` and verify off-host recovery before retiring any copy. If the host crashed with an `.operation` lock, check for running jobs and reconcile the active containers against `state.json` before removing the stale lock.
+
+## Separate landing page
+
+For a new portable Compose installation, set `OS_HOME_SUBDOMAIN=home` on both server and edge before enrollment. Keep `OS_DOMAIN=example.org`. Route Home and `/auth` to `home.example.org`. The API, Console and Share stay on sibling hosts. The default remains the apex. Use a runtime that accepts the home subdomain in independent apps. Keep the original host for existing passkeys.

@@ -32,6 +32,7 @@ it.effect(
       const code = randomBytes(32).toString("base64url")
       const token = randomBytes(32).toString("base64url")
       const reports: Array<unknown> = []
+      let home = "https://example.org"
       let challenge = ""
       let mode = "active"
 
@@ -46,7 +47,7 @@ it.effect(
           assert.containsSubset(input, binding)
           if (input._tag === "Begin") {
             challenge = input.challenge
-            return Response.json({ ...binding, state, home: "https://example.org" })
+            return Response.json({ ...binding, state, home })
           }
           if (input._tag === "Exchange") {
             assert.strictEqual(createHash("sha256").update(input.verifier).digest("base64url"), challenge)
@@ -193,7 +194,15 @@ it.effect(
         )
       const login = yield* request("/auth/login")
       assert.strictEqual(login.headers.get("location"), "https://example.org/auth/authorize?state=" + state)
-      const flow = login.headers.get("set-cookie")!
+      home = "https://home.example.org"
+      assert.strictEqual(
+        (yield* request("/auth/login")).headers.get("location"),
+        home + "/auth/authorize?state=" + state
+      )
+      home = "https://other.example.org"
+      assert.isNull((yield* request("/auth/login")).headers.get("location"))
+      home = "https://example.org"
+      const flow = (yield* request("/auth/login")).headers.get("set-cookie")!
       assert.match(flow, /HttpOnly/i)
       assert.match(flow, /Secure/i)
       const callback = "/auth/callback?code=" + code + "&state=" + state

@@ -40,12 +40,12 @@ export const savePortrait = Effect.fnUntraced(function*(call: Call, subject: str
  * @since 0.0.1
  */
 export function publicProfile(config: ServerConfig) {
-  const root = config.domain + config.suffix
+  const { home, console: consoleOrigin } = config.branding.origins
   const read = Effect.gen(function*() {
     const request = yield* HttpServerRequest.HttpServerRequest
-    const host = request.headers.host
+    const origin = "https://" + request.headers.host
 
-    if (host !== root && host !== "console." + root) return HttpServerResponse.empty({ status: 404 })
+    if (origin !== home && origin !== consoleOrigin) return HttpServerResponse.empty({ status: 404 })
 
     const db = yield* Database
 
@@ -62,7 +62,7 @@ export function publicProfile(config: ServerConfig) {
       photo: isNotNull(owner.avatar)
     }).from(owner).where(isNull(owner.bootstrap))
 
-    const image = row?.photo ? yield* publicAsset("https://" + root + "/public/owner.png") : null
+    const image = row?.photo ? yield* publicAsset(home + "/public/owner.png") : null
 
     return HttpServerResponse.jsonUnsafe({ name: row?.displayName ?? null, image })
   }).pipe(Effect.orDie)

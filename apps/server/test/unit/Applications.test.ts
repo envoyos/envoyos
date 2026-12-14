@@ -37,6 +37,11 @@ it("keeps public documents and manifests scoped to enabled applications", () => 
   const installation = resolveBranding(
     { ...values, AUTH_SEO_TITLE: "</script>Sign in", OS_ICON: "/branding/logo.png" }
   )
+  const scoped = resolveBranding({ ...values, OS_HOME_SUBDOMAIN: "home" }, ":8443")
+  assert.strictEqual(scoped.origins.home, "https://home.example.org:8443")
+  assert.strictEqual(scoped.apps.auth!.origin, "https://home.example.org:8443/auth")
+  assert.strictEqual(scoped.origins.api, "https://api.example.org:8443")
+  assert.throws(() => resolveBranding({ OS_HOME_SUBDOMAIN: "console" }))
   assert.strictEqual(installation.defaultApp, "studio")
   assert.isUndefined(installation.apps.studio)
   const html = documentFor("<head><title>Account</title></head>", installation, "auth")

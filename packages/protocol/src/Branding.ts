@@ -36,6 +36,7 @@ const prefix = (id: string) => id.toUpperCase().replaceAll("-", "_")
 export function brandingKeys(): ReadonlyArray<string> {
   return [
     "OS_DOMAIN",
+    "OS_HOME_SUBDOMAIN",
     "OS_DEFAULT_LOCALE",
     "OS_DEFAULT_TIMEZONE",
     "OS_DEFAULT_THEME",
@@ -71,9 +72,11 @@ export function resolveBranding(values: Values, suffix = ""): Branding {
   const host = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
   if (domain.length > 245 || !domain.split(".").every((label) => host.test(label))) throw new Error("Invalid OS_DOMAIN")
   const origin = (sub: string) => "https://" + (sub ? sub + "." : "") + domain + suffix
+  const subdomain = text("OS_HOME_SUBDOMAIN") ?? ""
+  if (subdomain && subdomain !== "home") throw new Error("Invalid OS_HOME_SUBDOMAIN")
   const origins = {
-    home: origin(""),
-    account: origin("") + "/auth",
+    home: origin(subdomain),
+    account: origin(subdomain) + "/auth",
     console: origin("console"),
     api: origin("api"),
     share: origin("share"),

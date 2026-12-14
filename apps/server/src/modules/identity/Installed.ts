@@ -21,11 +21,11 @@ import { context } from "./BrowserSession.ts"
 import { serve } from "./Services.ts"
 
 const authorize = Effect.fnUntraced(
-  function*(call: Call, request: typeof Exchange.Type, secret: string, domain: string) {
+  function*(call: Call, request: typeof Exchange.Type, secret: string, origins: ServerConfig["branding"]["origins"]) {
     const client = yield* requireCredential(call, request.installation, secret)
     if (
       client.id !== request.installation || client.slug !== request.application ||
-      client.origin !== request.origin || request.issuer !== "https://api." + domain
+      client.origin !== request.origin || request.issuer !== origins.api
     ) return yield* denied
 
     const binding = { installation: client.id, application: client.slug, issuer: request.issuer, origin: client.origin }
@@ -34,7 +34,7 @@ const authorize = Effect.fnUntraced(
 
     if (request._tag === "Begin") {
       const { state } = yield* beginFlow(call, key, callback, request.challenge)
-      return { ...binding, _tag: request._tag, state, home: "https://" + domain }
+      return { ...binding, _tag: request._tag, state, home: origins.home }
     }
 
     if (request._tag === "Exchange") {
@@ -155,16 +155,16 @@ const authorize = Effect.fnUntraced(
  * @category layers
  * @since 0.0.1
  */
-export const installedRoutes = (config: Pick<ServerConfig, "domain" | "suffix">) =>
+export const installedRoutes = (config: Pick<ServerConfig, "branding">) =>
   HttpRouter.add(
     "POST",
     "/installed/session",
     Effect.gen(function*() {
       const request = yield* HttpServerRequest.HttpServerRequest
-      const domain = config.domain + config.suffix
+      const { origins } = config.branding
       const secret = /^Bearer ([\w.-]{32,256})$/.exec(request.headers.authorization ?? "")?.[1]
       if (
-        !secret || request.headers.host !== "api." + domain || request.headers.origin !== undefined ||
+        !secret || "https://" + request.headers.host !== origins.api || request.headers.origin !== undefined ||
         request.headers.cookie !== undefined || request.headers["content-type"]?.split(";")[0] !== "application/json"
       ) return yield* denied
 
@@ -176,7 +176,7 @@ export const installedRoutes = (config: Pick<ServerConfig, "domain" | "suffix">)
       const db = yield* Database
       const result = yield* db.transaction((tx) => Effect.gen(function*() {
         const call = yield* context(tx, request, [])
-        const response = yield* authorize(call, input, secret, domain)
+        const response = yield* authorize(call, input, secret, origins)
         if (Effect.isEffect(response)) return response
 
         const reply = yield* Schema.decodeUnknownEffect(Reply)(response)

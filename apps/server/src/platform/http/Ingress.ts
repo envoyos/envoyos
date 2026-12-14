@@ -28,6 +28,7 @@ export const ingress = (config: ServerConfig) =>
   HttpRouter.middleware(
     Effect.gen(function*() {
       const allowed = origins(config)
+      const home = new URL(config.branding.origins.home).host
       const permits = yield* Semaphore.make(64)
       const admit = yield* admissionLayer
       // Local demo traffic has its own budget so it cannot exhaust the owner’s write quota.
@@ -55,7 +56,7 @@ export const ingress = (config: ServerConfig) =>
               ? path?.startsWith("/public/branding/")
               : request.method === "POST" && (path === "/identity/begin" || path === "/identity/finish")
 
-            if (!allowedPath || request.headers.host !== config.domain + config.suffix) {
+            if (!allowedPath || request.headers.host !== home) {
               return HttpServerResponse.empty({ status: 404 })
             }
           }

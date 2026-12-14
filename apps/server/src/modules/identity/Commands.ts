@@ -71,13 +71,14 @@ export const commands = (config: ServerConfig) =>
 
           const request = yield* HttpServerRequest.HttpServerRequest
           const host = request.headers.host
-          const share = host === "share." + config.domain + config.suffix
+          const origin = "https://" + host
+          const share = origin === config.branding.origins.share
           const machine = !request.headers.origin && (op === "terminal" || op === "pair" || op === "poll")
           if (
-            (!machine && request.headers.origin !== "https://" + host) ||
+            (!machine && request.headers.origin !== origin) ||
             share !== (op === "share-access" || op === "share-redeem")
           ) return reject
-          if (!share && host !== config.domain + config.suffix) return reject
+          if (!share && origin !== config.branding.origins.home) return reject
           if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return reject
 
           const retry = yield* retryAfter(op).pipe(Effect.catch(() => Effect.succeed(-1)))

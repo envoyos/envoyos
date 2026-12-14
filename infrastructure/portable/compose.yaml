@@ -125,7 +125,7 @@ services:
         - CMD-SHELL
         - >-
           node -e "require('node:http').get('http://127.0.0.1:8080/index.html',
-          {headers:{host:process.argv[1]}},r=>{r.resume();process.exitCode=r.statusCode===200?0:1})" "$$DOMAIN"
+          {headers:{host:process.argv[1]}},r=>{r.resume();process.exitCode=r.statusCode===200?0:1})" "$${OS_HOME_SUBDOMAIN:+home.}$$DOMAIN"
       interval: 5s
       timeout: 3s
       retries: 6

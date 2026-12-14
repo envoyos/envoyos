@@ -76,7 +76,8 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     return yield* new AccessDenied()
   }
   const binding = { issuer, origin, installation, application: manifest.id }
-  const home = issuer.replace("https://api.", "https://")
+  const apex = issuer.replace("https://api.", "https://")
+  const home = issuer.replace("https://api.", "https://home.")
   const request = Effect.fnUntraced(
     function*(input: typeof Exchange.Type) {
       if (!Schema.is(Exchange)(input)) return yield* new AccessDenied()
@@ -133,8 +134,8 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     const verifier = randomBytes(32).toString("base64url")
     const challenge = createHash("sha256").update(verifier).digest("base64url")
     const result = yield* request({ ...binding, _tag: "Begin", challenge })
-    if (result._tag !== "Begin" || result.home !== home) return yield* new IssuerUnavailable()
-    return HttpServerResponse.redirect(home + "/auth/authorize?state=" + result.state).pipe(
+    if (result._tag !== "Begin" || (result.home !== apex && result.home !== home)) return yield* new IssuerUnavailable()
+    return HttpServerResponse.redirect(result.home + "/auth/authorize?state=" + result.state).pipe(
       cookie("__Host-flow", result.state + "." + verifier, "5 minutes"),
       privateResponse
     )

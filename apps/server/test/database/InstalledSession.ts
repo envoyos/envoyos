@@ -10,6 +10,7 @@ import { Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import { owner as ownerTable } from "@envoyos/identity/passkeys/Schema"
 import { issueCode, login, resolve } from "@envoyos/identity/Sessions"
+import { resolveBranding } from "@envoyos/protocol/Branding"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpRouter } from "effect/http"
@@ -32,7 +33,8 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     issuer: "https://" + host
   }
   const { services, calls } = yield* receiver
-  const routes = installedRoutes({ domain: "os.localhost", suffix: "" }).pipe(
+  const branding = resolveBranding({ OS_HOME_SUBDOMAIN: "home" })
+  const routes = installedRoutes({ branding }).pipe(
     Layer.provideMerge([
       Layer.succeed(Database, db),
       Layer.succeed(StorageProvider, yield* StorageProvider),
@@ -62,6 +64,8 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   assert.strictEqual((yield* send({ ...begin, origin: "https://tasks.os.localhost" })).status, 401)
   const flow = yield* post(begin)
   if (flow._tag !== "Begin") return assert.fail("Expected an authorization redirect")
+  assert.strictEqual(flow.home, "https://home.os.localhost")
+
   const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
   const code = yield* db.transaction((tx) => Effect.gen(function*() {
     const call = {

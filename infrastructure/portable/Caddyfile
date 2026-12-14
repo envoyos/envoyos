@@ -63,7 +63,7 @@ http://api.{$DOMAIN}:8080 {
 	}
 }
 
-http://{$DOMAIN}:8080 {
+http://{$HOME_HOST}:8080 {
 	@signin path /auth /auth/
 	handle @signin {
 		header Cache-Control "no-store"

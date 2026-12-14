@@ -27,6 +27,22 @@ it.effect("allows each browser origin only on its own prefix and proxies only op
     assert.strictEqual((yield* send("other." + domain, origin, "/alpha/example")).status, 403)
   }))
 
+it.effect("limits Home access to its configured origin and selected system routes", () => Effect.gen(function*() {
+  const client = yield* http("", undefined, "all", { OS_HOME_SUBDOMAIN: "home", HTTPS_PORT: "8443" })
+  const host = "api.os.localhost:8443"
+  const origin = "https://home.os.localhost:8443"
+  const preflight = (path: string, source: string) =>
+    client.execute(HttpClientRequest.options(path, { headers: { host, origin: source } }))
+
+  const allowed = yield* preflight("/system/home", origin)
+  assert.strictEqual(allowed.status, 204)
+  assert.strictEqual(allowed.headers["access-control-allow-origin"], origin)
+  assert.strictEqual((yield* preflight("/system/home", "https://os.localhost:8443")).status, 403)
+  assert.strictEqual((yield* preflight("/system/home", "https://home.os.localhost")).status, 403)
+  assert.strictEqual((yield* preflight("/system/applications", origin)).status, 403)
+  assert.strictEqual((yield* preflight("/system/applications", "https://console.os.localhost:8443")).status, 204)
+}))
+
 it.effect("admits a payload at the byte limit and rejects the next byte", () => Effect.gen(function*() {
   const client = yield* http()
   const post = (body: string) =>

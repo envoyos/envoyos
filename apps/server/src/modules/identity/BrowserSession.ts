@@ -121,8 +121,7 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
   const db = yield* Database
   const host = request.headers.host
   const base = "https://" + host
-  const domain = config.domain + config.suffix
-  const home = "https://" + domain
+  const { api, home, console: consoleOrigin, share: shareOrigin } = config.branding.origins
   const url = new URL(request.url, base)
   if (url.origin !== base) return yield* denied
   const query = url.searchParams
@@ -149,11 +148,11 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
         HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
       )
     }
-    const share = host === "share." + domain
+    const share = base === shareOrigin
     const [, prefix, route] = url.pathname.split("/")
     const app = share ? "share" : prefix
     const action = share ? prefix : route
-    const proxy = host !== "api." + domain && !share
+    const proxy = base !== api && !share
     const entry = config.apps.find((a) => a.id === app)
     if (!share && !entry && app !== "system") return yield* denied
     if (app === "system" && proxy) return yield* denied
@@ -180,7 +179,7 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
       const { token, actor } = yield* exchange(call, app, host, callback, state, query.get("code") ?? "", nonce)
       if (actor.kind === "guest" && !share && !(yield* demoAllowed(call, actor.id, app))) return yield* denied
       const destination = target
-        ? "https://" + (target[1] === "console" ? "console." : "") + domain + "/"
+        ? (target[1] === "console" ? consoleOrigin : home) + "/"
         : share
         ? base + "/"
         : entry

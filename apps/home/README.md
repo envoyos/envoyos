@@ -12,7 +12,9 @@ The edge forwards `/auth/authorize` and `/identity/*` to the [server](../server/
 
 Open Applications to launch any available app, pin a favorite first or replace an icon. The dock shows up to five app shortcuts. Open Activity for the personal summary. Drag a window by its title bar, double-click to zoom, or press Escape to close it. A dot in the dock marks the current or minimized panel.
 
-Right-click the wallpaper or open Appearance to pick a background, change the icon style, resize the dock or turn off magnification. Separate windows are optional for dock links and subject to browser popup settings. Use the Desktop menu to hide the clock and calendar.
+Right-click the wallpaper or open Appearance to pick a background, change the icon style, resize the dock or turn off magnification. Separate windows are optional for dock links and subject to browser popup settings. Use Home or View to hide the clock. Click the clock or open Calendar from the dock to browse months. Search apps opens the same launcher as Cmd+K or Ctrl+K.
+
+The dock, search button and windows use [Glass UI](../../packages/glass-ui/README.md). Home bundles three [stock photographs](WALLPAPERS.md) so the desktop works without an image service.
 
 Photos and custom icons stay in the browser. Choose a JPEG, PNG or WebP up to 20 MB. Home re-encodes it before saving locally. Choose a bundled wallpaper or Remove icon to clear an uploaded image. Preview uses tab storage. Signed-in favorites, widget visibility and launch behavior follow the owner account.
 

@@ -5,9 +5,9 @@
  */
 import { Effect } from "effect"
 
-import alpine from "../../../wallpapers/alpine.webp"
-import coast from "../../../wallpapers/coast.webp"
-import dusk from "../../../wallpapers/dusk.webp"
+import goldenGate from "../../../wallpapers/golden-gate.webp"
+import pacific from "../../../wallpapers/pacific.webp"
+import yosemite from "../../../wallpapers/yosemite.webp"
 
 /**
  * Store bundled wallpaper names so upgrades can change their asset hashes.
@@ -15,7 +15,7 @@ import dusk from "../../../wallpapers/dusk.webp"
  * @category models
  * @since 0.0.1
  */
-export const wallpapers = { Coast: coast, Dusk: dusk, Alpine: alpine }
+export const wallpapers = { "Golden Gate": goldenGate, Yosemite: yosemite, Pacific: pacific }
 
 type Appearance = {
   wallpaper: string
@@ -24,7 +24,7 @@ type Appearance = {
   magnify: boolean
 }
 
-const defaults: Appearance = { wallpaper: coast, style: "color", size: 58, magnify: true }
+const defaults: Appearance = { wallpaper: goldenGate, style: "color", size: 62, magnify: true }
 
 /**
  * Only accept bundled names and locally encoded pictures as desktop backgrounds.
@@ -40,7 +40,7 @@ export function readAppearance(preview: boolean) {
     const saved = storage.getItem("desktop.wallpaper") ?? ""
     const wallpaper = Object.entries(wallpapers).find(([name]) => name === saved)?.[1]
     const appearance: Appearance = {
-      wallpaper: wallpaper ?? (saved.startsWith("data:image/jpeg;base64,") ? saved : coast),
+      wallpaper: wallpaper ?? (saved.startsWith("data:image/jpeg;base64,") ? saved : goldenGate),
       style: style === "light" || style === "dark" ? style : "color",
       size: Number.isInteger(size) && size >= 44 && size <= 72 ? size : defaults.size,
       magnify: storage.getItem("desktop.magnify") !== "false"

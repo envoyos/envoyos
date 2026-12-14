@@ -10,7 +10,7 @@ import { type ReactNode, useRef } from "react"
 import { MenuTime } from "./Widgets.tsx"
 
 /** @internal */
-export type Panel = "Applications" | "Appearance" | "Activity" | "Resources"
+export type Panel = "Applications" | "Appearance" | "Activity" | "Resources" | "Calendar"
 
 function Menu({ name, children, icon }: { name: string; children: ReactNode; icon?: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null)
@@ -42,7 +42,8 @@ function Menu({ name, children, icon }: { name: string; children: ReactNode; ico
 }
 
 /** @internal */
-export function DesktopMenu({ brand, image, show, search, resources, toggleWidgets, widgets, hide, restore }: {
+export function DesktopMenu({ unread, brand, image, show, search, resources, toggleWidgets, widgets, hide, restore }: {
+  unread: boolean
   brand: string
   image?: string | null | undefined
   show: (panel: Panel) => void
@@ -55,20 +56,20 @@ export function DesktopMenu({ brand, image, show, search, resources, toggleWidge
 }) {
   return (
     <header className="desk-bar">
-      <Menu name="Desktop" icon={<IdentityMark app="home" size={19} fallback={image} />}>
+      <Menu name="Home" icon={<IdentityMark app="home" size={19} fallback={image} />}>
         <span className="block truncate px-3 py-2 font-semibold">{brand}</span>
         <button onClick={() => show("Applications")}>Applications</button>
         <button onClick={() => show("Activity")}>Activity</button>
         <button onClick={() => show("Appearance")}>Appearance…</button>
-        <button onClick={toggleWidgets}>{widgets ? "Hide" : "Show"} Widgets</button>
+        <button onClick={toggleWidgets}>{widgets ? "Hide" : "Show"} Clock</button>
         {resources && <button onClick={() => show("Resources")}>Resources</button>}
       </Menu>
       <Menu name="View">
-        <button onClick={toggleWidgets}>{widgets ? "Hide" : "Show"} Widgets</button>
+        <button onClick={toggleWidgets}>{widgets ? "Hide" : "Show"} Clock</button>
         <button onClick={() => show("Appearance")}>Change Wallpaper…</button>
         <button onClick={() => show("Applications")}>Customize App Icons…</button>
       </Menu>
-      <Menu name="Go">
+      <Menu name="Apps">
         <button onClick={search}>
           Find an App… <kbd>{/Mac/.test(navigator.platform) ? "⌘" : "Ctrl "}K</kbd>
         </button>
@@ -82,6 +83,27 @@ export function DesktopMenu({ brand, image, show, search, resources, toggleWidge
         <button onClick={() => show("Appearance")}>Appearance</button>
       </Menu>
       <div className="flex-1" />
+      <button
+        onClick={() => show("Activity")}
+        aria-label="Show Activity"
+        className="relative"
+        title={unread ? "Unread activity" : "Activity"}
+      >
+        {unread && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-red-400" />}
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 20 20"
+          aria-hidden
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M3 14c1-1.5 1.8-2 1.8-7a5.2 5.2 0 0 1 10.4 0c0 5 .8 5.5 1.8 7ZM8 17q2 2 4 0" />
+        </svg>
+      </button>
       <button onClick={search} aria-label="Open app search" title="Find an app">
         <Search size={16} />
       </button>
@@ -93,21 +115,9 @@ export function DesktopMenu({ brand, image, show, search, resources, toggleWidge
           />
         </svg>
       </button>
-      <button aria-label="Show activity" onClick={() => show("Activity")}>
+      <button aria-label="Calendar" onClick={() => show("Calendar")}>
         <MenuTime />
       </button>
     </header>
-  )
-}
-
-/** @internal */
-export function Folder({ name, show }: { name: Panel; show: (panel: Panel) => void }) {
-  return (
-    <button className="desk-folder" onClick={() => show(name)}>
-      <span className="folder-art">
-        <span />
-      </span>
-      <span>{name}</span>
-    </button>
   )
 }

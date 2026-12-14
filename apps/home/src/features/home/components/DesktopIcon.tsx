@@ -16,9 +16,9 @@ const shell = "M50 1C73 1 83 1 91 9S99 27 99 50 99 83 91 91 73 99 50 99 17 99 9 
 
 const palette = new Map([
   ["journal", ["#ffb340", "#db5213"]],
-  ["auth", ["#a6c3e9", "#4266ac"]],
+  ["auth", ["#53c9ff", "#1250e5"]],
   ["ui", ["#6746ff", "#2b157f"]],
-  ["launcher", ["#fbfcff", "#bac2cd"]],
+  ["launcher", ["#7ddcff", "#1863ea"]],
   ["appearance", ["#ebedf1", "#888e99"]]
 ])
 
@@ -103,18 +103,15 @@ function Artwork({ id, name, style, prefix }: Props & { prefix: string }) {
       )
     case "launcher":
       return (
-        <>
-          {["#ff584f", "#24abff", "#ffbb11", "#37d879", "#9682ff", "#ff4e92", "#50c9fa", "#ff8629", "#2bb6a5"].map((
-            color,
-            index
-          ) => (
-            <g key={color} transform={`translate(${14 + index % 3 * 26} ${14 + Math.floor(index / 3) * 26})`}>
-              <rect y="1.5" width="20" height="20" rx="6" fill="#0003" />
-              <rect width="20" height="20" rx="6" fill={color} />
-              <rect width="20" height="20" rx="6" fill={gleam} stroke="#fff6" />
+        <g stroke="#fff9" strokeWidth="1.5">
+          {["#fffc", "#ffffff90", "#fff9", "#fff"].map((fill, index) => (
+            <g key={fill} transform={`translate(${18 + index % 2 * 35} ${18 + Math.floor(index / 2) * 35})`}>
+              <rect y="3" width="29" height="29" rx="9" fill="#06278335" stroke="none" />
+              <rect width="29" height="29" rx="9" fill={fill} />
+              <rect width="29" height="29" rx="9" fill={gleam} />
             </g>
           ))}
-        </>
+        </g>
       )
     case "auth":
       return (

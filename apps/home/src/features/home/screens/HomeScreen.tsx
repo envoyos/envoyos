@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Glass } from "@envoyos/glass-ui"
 import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { usePreference } from "@envoyos/react/Access"
@@ -15,6 +16,7 @@ import {
   LayersIcon,
   LayoutGridIcon,
   MonitorIcon,
+  Search,
   StarIcon,
   UserRound
 } from "@envoyos/ui/icons"
@@ -27,10 +29,10 @@ import { homeAtom } from "../../../atoms/home.ts"
 import { example } from "../../../preview/home.ts"
 import { IconPicker, readIcon, useAppearance } from "../components/Appearance.tsx"
 import { DesktopIcon } from "../components/DesktopIcon.tsx"
-import { DesktopMenu, Folder, type Panel } from "../components/DesktopMenu.tsx"
+import { DesktopMenu, type Panel } from "../components/DesktopMenu.tsx"
 import { DesktopWindow } from "../components/DesktopWindow.tsx"
 import { Dock } from "../components/Dock.tsx"
-import { Widgets } from "../components/Widgets.tsx"
+import { Calendar, DesktopClock } from "../components/Widgets.tsx"
 
 const Personal = lazy(() => import("../components/Activity.tsx"))
 
@@ -119,7 +121,8 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     const registered = item?.origin && item.icon && /^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/.test(item.icon)
       ? new URL(item.icon, item.origin).href :
       customMark(app.id)
-    const src = (icons[app.id] ?? readIcon(app.id, preview)) || registered
+    const src = (icons[app.id] ?? readIcon(app.id, preview)) || registered ||
+      (app.id === "auth" ? owner?.image ?? undefined : undefined)
 
     return { ...app, src }
   }).toSorted((a, b) => Number(b.id === favorite) - Number(a.id === favorite))
@@ -140,6 +143,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   const dock = [
     { id: "launcher", name: "Applications", action: () => show("Applications") },
     ...shortcuts.slice(0, 5),
+    { id: "calendar", name: "Calendar", action: () => show("Calendar") },
     { id: "activity", name: "Activity", action: () => show("Activity") },
     { id: "appearance", name: "Appearance", action: () => show("Appearance") }
   ]
@@ -161,6 +165,8 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
         <img className="desk-wall" alt="" draggable={false} src={wallpaper} />
         <h1 className="sr-only">{home?.title ?? home?.name ?? "Home"}</h1>
         <DesktopMenu
+          unread={dashboard._tag === "Success" &&
+            dashboard.value.inbox.some((item) => item.status.toLowerCase() === "unread")}
           brand={brand}
           image={owner?.image}
           show={show}
@@ -179,14 +185,11 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             show("Appearance")
           }}
         >
-          {widgets !== "off" && <Widgets />}
-          <div className="desk-folders">
-            <Folder name="Applications" show={show} />
-            {resources.length > 0 && <Folder name="Resources" show={show} />}
-          </div>
+          {widgets !== "off" && !visible && <DesktopClock calendar={() => show("Calendar")} />}
         </div>
         {visible && visible !== "Activity" && (
           <DesktopWindow key={visible} title={visible} close={close} minimize={() => minimize(true)}>
+            {visible === "Calendar" && <Calendar />}
             {visible === "Appearance" && (
               <>
                 <div className="mb-5 flex items-center justify-between font-medium">
@@ -289,11 +292,25 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             />
           </Suspense>
         )}
+        {!visible && !open && (
+          <Glass
+            className="quick-find"
+            radius={23}
+            bevel={7}
+            blur={9}
+            tint="rgba(22,25,45,.28)"
+            style={{ position: "absolute" }}
+          >
+            <button onClick={() => setOpen(true)}>
+              <Search size={16} />Search apps
+              <kbd>{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
+            </button>
+          </Glass>
+        )}
         <Dock
           windows={launch === "window"}
           items={dock}
           active={active}
-          wallpaper={wallpaper}
           style={style}
           magnify={magnify}
         />

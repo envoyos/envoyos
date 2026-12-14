@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Glass } from "@envoyos/glass-ui"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 
 /** @internal */
@@ -38,6 +39,14 @@ export function DesktopWindow(
         className="desk-frame"
         style={large ? undefined : { translate: position.x + "px " + position.y + "px" }}
       >
+        <Glass
+          aria-hidden
+          style={{ position: "absolute", inset: 0, zIndex: -1 }}
+          tint="color-mix(in srgb,var(--color-popover) 75%,transparent)"
+          fallback="var(--color-popover)"
+          blur={22}
+          radius={26}
+        />
         <header
           className="desk-title"
           onPointerDown={(event) => {

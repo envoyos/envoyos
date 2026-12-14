@@ -1,5 +1,14 @@
 # @envoyos/sharing
 
+## 0.1.0-beta.2
+
+### Patch Changes
+
+- @envoyos/protocol@0.1.0-beta.2
+  - @envoyos/crypto@0.1.0-beta.2
+  - @envoyos/database@0.1.0-beta.2
+  - @envoyos/identity@0.1.0-beta.2
+
 ## 0.1.0-beta.1
 
 ### Patch Changes

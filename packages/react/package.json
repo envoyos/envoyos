@@ -1,6 +1,6 @@
 {
   "name": "@envoyos/react",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "private": false,
   "description": "React bindings for EnvoyOS sessions, live updates and preferences with Effect Atom.",
   "homepage": "https://github.com/envoyos/envoyos/tree/main/packages/react#readme",

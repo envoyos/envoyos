@@ -1,5 +1,24 @@
 # @envoyos/recovery
 
+## 0.1.0-beta.2
+
+### Patch Changes
+
+- @envoyos/applications@0.1.0-beta.2
+  - @envoyos/workflows@0.1.0-beta.2
+  - @envoyos/protocol@0.1.0-beta.2
+  - @envoyos/agents@0.1.0-beta.2
+  - @envoyos/ai@0.1.0-beta.2
+  - @envoyos/integrations@0.1.0-beta.2
+  - @envoyos/mcp@0.1.0-beta.2
+  - @envoyos/notifications@0.1.0-beta.2
+  - @envoyos/events@0.1.0-beta.2
+  - @envoyos/sharing@0.1.0-beta.2
+  - @envoyos/crypto@0.1.0-beta.2
+  - @envoyos/database@0.1.0-beta.2
+  - @envoyos/identity@0.1.0-beta.2
+  - @envoyos/storage@0.1.0-beta.2
+
 ## 0.1.0-beta.1
 
 ### Patch Changes

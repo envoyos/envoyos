@@ -9,3 +9,15 @@ import { createHash } from "node:crypto"
 export function sha256Hex(input: string | Uint8Array) {
   return createHash("sha256").update(input).digest("hex")
 }
+
+/**
+ * Unpadded URL-safe SHA-256 for stored token digests and protocol fingerprints.
+ * Callers own serialization and must hash exactly the bytes they send or store.
+ *
+ * @category encoding
+ * @stability unstable
+ * @since 0.0.1
+ */
+export function sha256Base64Url(input: string | Uint8Array) {
+  return createHash("sha256").update(input).digest("base64url")
+}

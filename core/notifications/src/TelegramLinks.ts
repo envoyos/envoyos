@@ -1,5 +1,5 @@
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { digest } from "@envoyos/identity/Contract"
 import { and, eq, gt, or } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomBytes } from "node:crypto"
@@ -15,7 +15,7 @@ export const invite = Effect.fn("Telegram.invite")(function*(owner: string) {
   const db = yield* Database
   const code = randomBytes(18).toString("base64url")
   const expires = (yield* Clock.currentTimeMillis) + 900000
-  const values = { hash: digest(code), expires }
+  const values = { hash: sha256Base64Url(code), expires }
   yield* db.insert(telegramCodes).values({ owner, ...values }).onConflictDoUpdate({
     target: telegramCodes.owner,
     set: values
@@ -30,7 +30,7 @@ export const redeem = Effect.fn("Telegram.redeem")(
     const now = yield* Clock.currentTimeMillis
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const [used] = yield* tx.delete(telegramCodes).where(
-        and(eq(telegramCodes.hash, digest(code)), gt(telegramCodes.expires, now))
+        and(eq(telegramCodes.hash, sha256Base64Url(code)), gt(telegramCodes.expires, now))
       ).returning()
       if (!used) return "refused" as const
 
@@ -46,7 +46,7 @@ export const redeem = Effect.fn("Telegram.redeem")(
         label: "Telegram",
         kind: "telegram",
         destination: link.id,
-        fingerprint: digest("telegram:" + link.id),
+        fingerprint: sha256Base64Url("telegram:" + link.id),
         verified: now,
         created: now
       })

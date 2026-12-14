@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { digest } from "@envoyos/identity/Contract"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { mailbox } from "@envoyos/protocol/Notifications"
 import { Effect, Redacted, Schema } from "effect"
 
@@ -71,7 +71,7 @@ const domains = Effect.fnUntraced(function*(credential: Credential, limit: numbe
 export const identify = Effect.fn("Resend.identify")(function*(credential: Credential) {
   yield* domains(credential, 1)
 
-  const subject = digest(Redacted.value(credential.token))
+  const subject = sha256Base64Url(Redacted.value(credential.token))
 
   return { subject, label: "Resend " + subject.slice(0, 8) }
 })

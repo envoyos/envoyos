@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
-import { type Call, denied, secret } from "@envoyos/identity/Contract"
+import { type Call, denied } from "@envoyos/identity/Contract"
 import { appCookie, beginFlow, exchange, familyCookie, issueCode, proof, resolve } from "@envoyos/identity/Sessions"
 import { sql } from "drizzle-orm"
 import { Clock, type Duration, Effect } from "effect"
@@ -178,7 +179,7 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
       )
       return share || request.cookies[deviceCookie]
         ? response
-        : response.pipe(cookie(deviceCookie, secret(), "365 days"))
+        : response.pipe(cookie(deviceCookie, opaqueToken(), "365 days"))
     }
     if (action !== "session") return yield* denied
     return HttpServerResponse.jsonUnsafe(yield* appSession(call, request, app))

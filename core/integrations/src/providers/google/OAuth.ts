@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
-import { digest, secret } from "@envoyos/identity/Contract"
 import type { authorize } from "@envoyos/protocol/Integrations"
 import { and, eq, gt, lt } from "drizzle-orm"
 import { ByteSize, Clock, Config, Effect, Option, Redacted, Schema } from "effect"
@@ -121,14 +122,14 @@ export const start = Effect.fn("Google.authorize")(
 
     if (request.reconnect && !previous) return yield* reject("Missing")
 
-    const state = secret()
-    const verifier = digest(session + "." + state)
+    const state = opaqueToken()
+    const verifier = sha256Base64Url(session + "." + state)
 
     yield* db.delete(authorizations).where(lt(authorizations.expires, now))
     yield* db.insert(authorizations).values({
-      state: digest(state),
+      state: sha256Base64Url(state),
       owner: principal.owner,
-      session: digest(session),
+      session: sha256Base64Url(session),
       callback,
       label: request.label,
       reconnect: previous?.id,
@@ -144,7 +145,7 @@ export const start = Effect.fn("Google.authorize")(
       scope: [...scopes].join(" "),
       prompt: "select_account consent",
       state,
-      code_challenge: digest(verifier),
+      code_challenge: sha256Base64Url(verifier),
       code_challenge_method: "S256"
     })
 
@@ -166,9 +167,9 @@ export const finish = Effect.fn("Google.callback")(
 
     const [flow] = yield* db.delete(authorizations).where(
       and(
-        eq(authorizations.state, digest(state)),
+        eq(authorizations.state, sha256Base64Url(state)),
         eq(authorizations.owner, principal.owner),
-        eq(authorizations.session, digest(session)),
+        eq(authorizations.session, sha256Base64Url(session)),
         eq(authorizations.callback, callback),
         gt(authorizations.expires, now)
       )
@@ -180,7 +181,7 @@ export const finish = Effect.fn("Google.callback")(
       code,
       redirect_uri: callback,
       grant_type: "authorization_code",
-      code_verifier: digest(session + "." + state)
+      code_verifier: sha256Base64Url(session + "." + state)
     })
 
     if (!token.refresh || !token.scopes?.length) return yield* reject("Reauthorize")

@@ -5,8 +5,8 @@
  * @since 0.0.1
  */
 import { uuid } from "@envoyos/api/Contract"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { digest } from "@envoyos/identity/Contract"
 import type { Provider } from "@envoyos/search/Providers"
 import { shares } from "@envoyos/sharing/Schema"
 import { fingerprint } from "@envoyos/storage/Objects"
@@ -51,7 +51,7 @@ export function publicFiles(app: string): Provider {
     )).orderBy(shares.id).limit(limit)
 
     return files.map((file) => {
-      const deleted = digest(fingerprint(file)) !== file.version
+      const deleted = sha256Base64Url(fingerprint(file)) !== file.version
       return { owner: "public", id: file.share, title: deleted ? "" : file.name, text: "", revision: 1, deleted }
     })
   })

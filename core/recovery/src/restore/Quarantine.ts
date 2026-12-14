@@ -5,8 +5,9 @@
  * @since 0.0.1
  */
 import { requests } from "@envoyos/ai/Schema"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { audit, type Call, digest } from "@envoyos/identity/Contract"
+import { audit, type Call } from "@envoyos/identity/Contract"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { connections, executions } from "@envoyos/integrations/Schema"
@@ -182,7 +183,7 @@ export const reconcile = Effect.fn("Recovery.reconcile")(
 
       if (run.key !== key) return yield* new QuarantineError({ reason: "Conflict" })
 
-      const detail = "recovery " + outcome + " " + digest(JSON.stringify([entry.point, key, evidence.trim()]))
+      const detail = "recovery " + outcome + " " + sha256Base64Url(JSON.stringify([entry.point, key, evidence.trim()]))
 
       if (run.status !== "reconciling" || run.failure !== recoveryHold) {
         const [decision] = yield* tx.select({ detail: history.detail }).from(history)

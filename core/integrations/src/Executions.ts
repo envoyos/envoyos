@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
-import { audit, digest } from "@envoyos/identity/Contract"
+import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import type { decision, invocation } from "@envoyos/protocol/Integrations"
@@ -56,7 +57,7 @@ const admit = Effect.fnUntraced(
 
 const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, request: Invocation, source: string) {
   const db = yield* Database
-  const key = digest(JSON.stringify([source, request.key]))
+  const key = sha256Base64Url(JSON.stringify([source, request.key]))
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const { owner } = principal
@@ -73,7 +74,7 @@ const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, r
       request.operation
     )
     const input = yield* validate(operation, request.input)
-    const hash = digest(
+    const hash = sha256Base64Url(
       JSON.stringify([
         owner,
         app,

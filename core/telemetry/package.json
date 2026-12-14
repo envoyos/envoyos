@@ -15,6 +15,7 @@
     "@envoyos/agents": "workspace:*",
     "@envoyos/ai": "workspace:*",
     "@envoyos/cache": "workspace:*",
+    "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",

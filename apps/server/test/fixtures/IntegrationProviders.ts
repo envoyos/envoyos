@@ -4,10 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { digest } from "@envoyos/identity/Contract"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { secretHex } from "@envoyos/crypto/Random"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
-import { randomBytes, randomUUID } from "node:crypto"
+import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
 /**
@@ -54,7 +55,7 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
 
         if (
           code && (fields.get("redirect_uri") !== callback ||
-            digest(fields.get("code_verifier") ?? "") !== challenges.get(code))
+            sha256Base64Url(fields.get("code_verifier") ?? "") !== challenges.get(code))
         ) return reply({}, 400)
 
         if (refresh) {
@@ -133,7 +134,7 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
   const origin = "http://127.0.0.1:" + address.port
   const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
     FIXTURES: "true",
-    DEV_VAULT_KEY: randomBytes(32).toString("hex"),
+    DEV_VAULT_KEY: secretHex(),
     GOOGLE_CLIENT_ID: randomUUID(),
     GOOGLE_CLIENT_SECRET: randomUUID(),
     PROVIDER_FIXTURE_ORIGIN: origin,

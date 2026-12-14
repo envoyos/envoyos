@@ -5,10 +5,11 @@
  * @since 0.0.1
  */
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { publish } from "@envoyos/events/Outbox"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
-import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
+import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { and, eq, or } from "drizzle-orm"
@@ -62,7 +63,7 @@ const subject = Effect.fnUntraced(function*(call: Call, app: string, device: str
 const target = ({ app, device }: Subject, scope: Scope) => {
   switch (scope) {
     case "device":
-      return digest(JSON.stringify([app, device]))
+      return sha256Base64Url(JSON.stringify([app, device]))
     case "application":
       return app
     case "owner":

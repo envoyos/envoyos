@@ -4,12 +4,14 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { eq, isNotNull } from "drizzle-orm"
 import { Clock, Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { audit, type Call, denied, digest, secret } from "../Contract.ts"
+import { audit, type Call, denied } from "../Contract.ts"
 import { credentials, owner, recoveryCodes } from "./Schema.ts"
 
 /**
@@ -22,8 +24,8 @@ import { credentials, owner, recoveryCodes } from "./Schema.ts"
 export const issueBootstrap = Effect.gen(function*() {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
-  const token = Redacted.make(secret())
-  const bootstrap = digest(Redacted.value(token))
+  const token = Redacted.make(opaqueToken())
+  const bootstrap = sha256Base64Url(Redacted.value(token))
   const expiresAt = now + 15 * 60_000
 
   const [issued] = yield* db.insert(owner).values({ id: randomUUID(), bootstrap, expiresAt }).onConflictDoUpdate({
@@ -44,10 +46,10 @@ export const issueBootstrap = Effect.gen(function*() {
  * @since 0.0.1
  */
 export const replaceCodes = Effect.fnUntraced(function*(call: Call, ownerId: string) {
-  const codes = Array.from({ length: 8 }, () => secret())
+  const codes = Array.from({ length: 8 }, () => opaqueToken())
 
   yield* call.tx.delete(recoveryCodes)
-  yield* call.tx.insert(recoveryCodes).values(codes.map((code) => ({ digest: digest(code) })))
+  yield* call.tx.insert(recoveryCodes).values(codes.map((code) => ({ digest: sha256Base64Url(code) })))
   yield* audit(call, "recovery.codes", ownerId)
 
   return codes

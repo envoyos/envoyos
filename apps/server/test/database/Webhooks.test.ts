@@ -1,5 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import { secretHex } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { inspect, list } from "@envoyos/events/History"
 import { publish } from "@envoyos/events/Outbox"
@@ -28,7 +29,7 @@ const secrets = Credentials.layer.pipe(Layer.provide([
   FileSystem.layerNoop({
     readFileString: () => Effect.succeed(JSON.stringify({
       current: "current",
-      keys: { current: randomBytes(32).toString("hex") }
+      keys: { current: secretHex() }
     }))
   })
 ]))

@@ -4,11 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { audit, type Call, denied, digest, secret } from "../Contract.ts"
+import { audit, type Call, denied } from "../Contract.ts"
 import { demoItems, guests, invitations } from "./Schema.ts"
 
 const Invite = Schema.Struct({
@@ -159,7 +161,7 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
   if (!Schema.is(Invite)(input) || "email" in input || !demoRegistered(call, input.app)) return yield* denied
 
   const id = randomUUID()
-  const invitation = secret()
+  const invitation = opaqueToken()
   const expires = call.now + input.days * 86_400_000
   const redeemUntil = Math.min(expires, call.now + input.redeemHours * 3_600_000)
 
@@ -169,7 +171,7 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
     label: input.label,
     app: input.app,
     role: input.role,
-    digest: digest(invitation),
+    digest: sha256Base64Url(invitation),
     redeemUntil,
     expires
   })
@@ -189,7 +191,7 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
   if (op === "demo") return yield* demo(call, input)
   if (op === "claim") {
     if (call.actor?.kind !== "guest" || !Schema.is(Claim)(input)) return yield* denied
-    return yield* claimInvitation(call, digest(input.invitation), call.actor.id)
+    return yield* claimInvitation(call, sha256Base64Url(input.invitation), call.actor.id)
   }
   if (call.actor?.kind !== "owner") return yield* denied
 

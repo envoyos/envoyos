@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
+    "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/identity": "workspace:*",
     "@envoyos/protocol": "workspace:*",

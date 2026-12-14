@@ -20,6 +20,9 @@
     },
     {
       "path": "../../core/cache"
+    },
+    {
+      "path": "../crypto"
     }
   ],
   "compilerOptions": {

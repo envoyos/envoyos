@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { digest } from "@envoyos/identity/Contract"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Effect, Redacted, Schema } from "effect"
 
 import { type Credential, empty, identifier, type Operation, operation, ProviderError } from "../Contract.ts"
@@ -50,7 +50,7 @@ const models = Effect.fnUntraced(function*(credential: Credential, limit: number
 export const identify = Effect.fn("Anthropic.identify")(function*(credential: Credential) {
   yield* models(credential, 1)
 
-  const subject = digest(Redacted.value(credential.token))
+  const subject = sha256Base64Url(Redacted.value(credential.token))
 
   return { subject, label: "Anthropic " + subject.slice(0, 8) }
 })

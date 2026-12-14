@@ -1,9 +1,10 @@
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { devices } from "@envoyos/identity/access/Schema"
-import { digest, secret } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { waterfall } from "@envoyos/telemetry/tracing/Waterfall"
 import { cosineDistance, eq } from "drizzle-orm"
@@ -21,12 +22,12 @@ import { Postgres } from "../setup/Postgres.ts"
 
 const grant = Effect.fnUntraced(function*(app: string) {
   const db = yield* Database
-  const token = secret()
+  const token = opaqueToken()
   const id = randomUUID()
   yield* db.insert(devices).values({
     id,
     app,
-    tokenDigest: digest(token),
+    tokenDigest: sha256Base64Url(token),
     label: "test",
     kind: "device",
     actions: ["create"],

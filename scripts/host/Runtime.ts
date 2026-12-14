@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Console, Effect, FileSystem, Path, Redacted } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
-import { createHash } from "node:crypto"
 
 import { composeEnvironment } from "./Environment.ts"
 import { download, type Host, type Slot } from "./Installation.ts"
@@ -34,7 +34,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const directory = path.join(root, "releases", installer.sha256)
   if (!(yield* fs.exists(directory))) {
     const bytes = yield* download(installer.url, 64 * 1024 * 1024)
-    if (createHash("sha256").update(bytes).digest("hex") !== installer.sha256) {
+    if (sha256Hex(bytes) !== installer.sha256) {
       return yield* Effect.fail("Invalid installation archive digest.")
     }
     const temp = yield* fs.makeTempDirectoryScoped({ directory: "releases" })

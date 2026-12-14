@@ -1,6 +1,7 @@
 import { assert, layer } from "@effect/vitest"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { digest, secret } from "@envoyos/identity/Contract"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { login, resolve } from "@envoyos/identity/Sessions"
@@ -41,20 +42,25 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Restored installation", (it) =
         const db = yield* Database
 
         yield* db.insert(owner).values({ id: account })
-        yield* db.insert(credentials).values({ subject: account, id: randomUUID(), publicKey: secret(), counter: 0 })
+        yield* db.insert(credentials).values({
+          subject: account,
+          id: randomUUID(),
+          publicKey: opaqueToken(),
+          counter: 0
+        })
 
         const cookie = yield* db.transaction((tx) => login(call(tx), actor, undefined))
         const link = randomUUID()
-        const token = secret()
+        const token = opaqueToken()
 
         yield* db.insert(shares).values({
           id: link,
           app: "alpha",
           resourceId: randomUUID(),
-          version: digest("sample"),
+          version: sha256Base64Url("sample"),
           audience: "link",
           actions: ["preview"],
-          tokenDigest: digest(token),
+          tokenDigest: sha256Base64Url(token),
           expiresAt: now + 60000
         })
 

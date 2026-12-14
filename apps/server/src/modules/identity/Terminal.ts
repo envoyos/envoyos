@@ -8,8 +8,9 @@ import * as Budgets from "@envoyos/ai/Budgets"
 import * as Connections from "@envoyos/ai/Connections"
 import * as Models from "@envoyos/ai/Models"
 import * as Reports from "@envoyos/ai/Reports"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
-import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
+import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { deployment } from "@envoyos/integrations/Authority"
 import { bindings, connections } from "@envoyos/integrations/Schema"
 import { clients } from "@envoyos/mcp/Schema"
@@ -56,7 +57,7 @@ export const terminal = Effect.fnUntraced(
 
     const { tx } = call
     const [device] = yield* tx.select().from(devices).where(and(
-      eq(devices.tokenDigest, digest(token)),
+      eq(devices.tokenDigest, sha256Base64Url(token)),
       eq(devices.kind, "terminal"),
       eq(devices.app, "system"),
       eq(devices.revoked, false),

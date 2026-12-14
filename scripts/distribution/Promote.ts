@@ -4,8 +4,9 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Config, Effect, FileSystem, Path, Schema } from "effect"
-import { createHash, verify } from "node:crypto"
+import { verify } from "node:crypto"
 
 import { decodeRelease } from "./Manifest.ts"
 import { History, planRelease } from "./ReleasePlan.ts"
@@ -32,7 +33,7 @@ Effect.gen(function*() {
   const text = yield* fs.readFileString(join(dir, "checksums.txt"))
   const signature = yield* fs.readFile(join(dir, "checksums.sig"))
   const formula = yield* fs.readFile(join(dir, "envoyos.rb"))
-  const digest = createHash("sha256").update(formula).digest("hex")
+  const digest = sha256Hex(formula)
 
   if (
     !verify(null, Buffer.from(text), key, signature) || !text.startsWith("# envoyos " + version + "\n") ||

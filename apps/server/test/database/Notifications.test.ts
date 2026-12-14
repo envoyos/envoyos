@@ -1,7 +1,8 @@
 import { assert, layer } from "@effect/vitest"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { secretHex } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { invitationAccess, invitationValid } from "@envoyos/identity/access/Invitations"
-import { digest } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { platformWebhook } from "@envoyos/notifications/Bot"
 import * as Channels from "@envoyos/notifications/Channels"
@@ -27,7 +28,7 @@ const secrets = Credentials.layer.pipe(Layer.provide([
   FileSystem.layerNoop({
     readFileString: () => Effect.succeed(JSON.stringify({
       current: "current",
-      keys: { current: randomBytes(32).toString("hex") }
+      keys: { current: secretHex() }
     }))
   })
 ]))
@@ -152,7 +153,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
     const db = yield* Database.pipe(Effect.provide(runtime))
     const origin = "https://api.example.com"
     const path = "/integrations/telegram/updates"
-    const secret = randomBytes(32).toString("hex")
+    const secret = secretHex()
     for (const environment of ["development", "production"]) {
       const { calls, forward } = yield* receiver
       const routes = platformWebhook(origin).pipe(
@@ -319,7 +320,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         const link = mail[1].match(/\/auth#invite=([\w-]{43})/)?.[1] ?? ""
 
         assert.lengthOf(link, 43)
-        assert.isFalse(yield* db.transaction((tx) => invitationValid(call(tx), digest(link))))
+        assert.isFalse(yield* db.transaction((tx) => invitationValid(call(tx), sha256Base64Url(link))))
 
         const verify = (secret?: string) =>
           db.transaction((tx) =>
@@ -338,12 +339,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
 
         if (!("invitation" in result) || !result.invitation) return yield* Effect.die("Missing enrollment token")
 
-        assert.isTrue(yield* db.transaction((tx) => invitationValid(call(tx), digest(result.invitation))))
+        assert.isTrue(yield* db.transaction((tx) => invitationValid(call(tx), sha256Base64Url(result.invitation))))
         assert.isTrue(yield* Effect.isFailure(verify(proof(mail[3]))))
 
         yield* db.transaction((tx) => invitationAccess(call(tx), "cancel", { id: invitation.id }))
 
-        assert.isFalse(yield* db.transaction((tx) => invitationValid(call(tx), digest(result.invitation))))
+        assert.isFalse(yield* db.transaction((tx) => invitationValid(call(tx), sha256Base64Url(result.invitation))))
 
         const revoked = yield* db.transaction((tx) => invite(call(tx), request))
         const revokedLink = mail[4].match(/#invite=([\w-]{43})/)?.[1] ?? ""

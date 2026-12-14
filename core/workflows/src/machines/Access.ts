@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { devices } from "@envoyos/identity/access/Schema"
-import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
+import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { and, desc, eq, gt } from "drizzle-orm"
 import { Effect } from "effect"
 
@@ -161,7 +162,7 @@ export const revoke = Effect.fnUntraced(function*(call: Call, id: string) {
 const authenticate = Effect.fnUntraced(function*(call: Call, token: string) {
   const [device] = yield* call.tx.select().from(devices).where(and(
     eq(devices.kind, "worker"),
-    eq(devices.tokenDigest, digest(token)),
+    eq(devices.tokenDigest, sha256Base64Url(token)),
     eq(devices.revoked, false),
     gt(devices.expires, call.now)
   )).for("update")

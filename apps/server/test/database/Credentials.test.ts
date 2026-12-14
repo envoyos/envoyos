@@ -1,10 +1,11 @@
 import { assert, layer } from "@effect/vitest"
+import { secretHex } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { events, vault } from "@envoyos/identity/Schema"
 import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, FileSystem, Layer, Redacted } from "effect"
-import { randomBytes, randomUUID } from "node:crypto"
+import { randomUUID } from "node:crypto"
 
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -27,8 +28,8 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
         traceId: randomUUID()
       })
       const marker = randomUUID()
-      const a = randomBytes(32).toString("hex")
-      const b = randomBytes(32).toString("hex")
+      const a = secretHex()
+      const b = secretHex()
 
       yield* Effect.gen(function*() {
         const db = yield* Database

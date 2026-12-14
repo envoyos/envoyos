@@ -4,8 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { guestActive } from "@envoyos/identity/access/index"
-import { audit, type Call, denied, digest, secret } from "@envoyos/identity/Contract"
+import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { ShareOptions } from "@envoyos/protocol/Sharing"
 import { and, eq, gt, isNull, lte } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
@@ -72,7 +74,7 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
   if (message === undefined) return yield* denied
 
   const id = randomUUID()
-  const token = audience === "link" ? secret() : undefined
+  const token = audience === "link" ? opaqueToken() : undefined
   const passwordHash = passphrase ? (yield* hashPassword(passphrase, id)).toString("hex") : null
 
   yield* call.tx.insert(shares).values({
@@ -86,10 +88,10 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
     audience,
     actions: [...actions],
     expiresAt,
-    version: digest(message),
+    version: sha256Base64Url(message),
     guestId: guestId ?? null,
     limit: limit ?? null,
-    tokenDigest: token ? digest(token) : null,
+    tokenDigest: token ? sha256Base64Url(token) : null,
     passwordHash
   })
   yield* audit(call, audience === "public" ? "share.publish" : "share.create", id)
@@ -124,7 +126,7 @@ const active = Effect.fnUntraced(function*(call: Call, id: string) {
 
 const resource = Effect.fnUntraced(function*(row: Share, resolve: Resolve) {
   const message = yield* resolve(row.app, row.resourceId, row.actions, row.resourceType)
-  if (message === undefined || digest(message) !== row.version) return yield* denied
+  if (message === undefined || sha256Base64Url(message) !== row.version) return yield* denied
   return message
 })
 
@@ -137,7 +139,11 @@ const redeem = Effect.fn("Sharing.redeem")(function*(call: Call, input: unknown,
 
   const row = yield* active(call, shareId)
   if (row.limit !== null && row.uses >= row.limit) return yield* denied
-  if (row.audience === "link" ? parts.length !== 2 || digest(parts[1]) !== row.tokenDigest : parts.length !== 1) {
+  if (
+    row.audience === "link"
+      ? parts.length !== 2 || sha256Base64Url(parts[1]) !== row.tokenDigest
+      : parts.length !== 1
+  ) {
     return yield* denied
   }
 
@@ -161,11 +167,11 @@ const redeem = Effect.fn("Sharing.redeem")(function*(call: Call, input: unknown,
   }
 
   const fingerprint = yield* resource(row, resolve)
-  const session = secret()
+  const session = opaqueToken()
   yield* call.tx.update(shares).set({ uses: row.uses + 1, failures: 0 }).where(eq(shares.id, row.id))
   yield* call.tx.delete(shareSessions).where(lte(shareSessions.expiresAt, call.now))
   yield* call.tx.insert(shareSessions).values({
-    digest: digest(session),
+    digest: sha256Base64Url(session),
     shareId: row.id,
     expiresAt: Math.min(row.expiresAt, call.now + 15 * 60_000)
   })
@@ -192,7 +198,7 @@ const redeem = Effect.fn("Sharing.redeem")(function*(call: Call, input: unknown,
  */
 export const sessionShare = Effect.fnUntraced(function*(call: Call, token: string) {
   const [session] = yield* call.tx.select().from(shareSessions)
-    .where(and(eq(shareSessions.digest, digest(token)), gt(shareSessions.expiresAt, call.now)))
+    .where(and(eq(shareSessions.digest, sha256Base64Url(token)), gt(shareSessions.expiresAt, call.now)))
   if (!session) return yield* denied
 
   return yield* active(call, session.shareId)

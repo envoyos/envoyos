@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { denied, digest } from "@envoyos/identity/Contract"
+import { denied } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { appCookie, resolve } from "@envoyos/identity/Sessions"
 import { sessionShare } from "@envoyos/sharing/Shares"
@@ -94,7 +95,7 @@ export const authorize = Effect.fnUntraced(
       else if (action === "upload") {
         const uploader = request.cookies[dropCookie]
         if (!uploader || grant.resourceType !== "drop" || !request.headers["x-share"]) return yield* denied
-        return { ...scope, grant, principal: digest(grant.id + ":" + uploader) }
+        return { ...scope, grant, principal: sha256Base64Url(grant.id + ":" + uploader) }
       } else {
         if (!target) return yield* denied
         const file = yield* lookup(tx, scope, target, call.now)
@@ -103,7 +104,7 @@ export const authorize = Effect.fnUntraced(
           grant.resourceType === "collection"
             ? file.collectionId !== grant.resourceId
             : grant.resourceType !== "file" || target !== grant.resourceId ||
-              digest(fingerprint(file)) !== grant.version
+              sha256Base64Url(fingerprint(file)) !== grant.version
         ) return yield* denied
       }
       return { ...scope, grant, principal: grant.id }

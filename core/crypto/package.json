@@ -8,6 +8,11 @@
       "workspace-source": "./src/Digest.ts",
       "types": "./dist/Digest.d.ts",
       "default": "./dist/Digest.js"
+    },
+    "./Random": {
+      "workspace-source": "./src/Random.ts",
+      "types": "./dist/Random.d.ts",
+      "default": "./dist/Random.js"
     }
   },
   "dependencies": {

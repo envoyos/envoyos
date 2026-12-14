@@ -4,9 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
-import { digest } from "@envoyos/identity/Contract"
 import { imageInput, reportInput } from "@envoyos/protocol/Workflows"
 import { and, asc, count, desc, eq, notInArray, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -44,8 +44,8 @@ const accept = Effect.fnUntraced(function*(tx: Transaction, request: Submission,
   const priority = request.priority ?? item.priority
   if (!Number.isInteger(priority) || priority < 0 || priority > 4) return yield* invalid
   if (request.guest && (job !== "demo.echo" || priority > 2)) return yield* denied
-  const key = digest(namespace + request.key)
-  const hash = digest(JSON.stringify([input, priority, parent]))
+  const key = sha256Base64Url(namespace + request.key)
+  const hash = sha256Base64Url(JSON.stringify([input, priority, parent]))
   const grant = request.guest ? yield* guestGrant(tx, app, principal) : null
   const binding = report(input) ? input.bindingId ?? null : null
   const target = report(input) ? input.resourceId : image(input) ? input.objectId : null

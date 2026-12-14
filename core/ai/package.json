@@ -16,6 +16,7 @@
     "@effect/ai-openai-compat": "4.2.1",
     "@effect/platform-node": "catalog:",
     "@envoyos/cache": "workspace:*",
+    "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",

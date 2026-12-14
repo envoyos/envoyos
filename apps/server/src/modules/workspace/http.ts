@@ -6,9 +6,10 @@
  */
 import { maintenance, publicSearch, workspaceGroup } from "@envoyos/api/Workspace"
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { invitations } from "@envoyos/identity/access/Schema"
-import { type Call, denied, secret, Unauthorized } from "@envoyos/identity/Contract"
+import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
 import { search } from "@envoyos/search/Documents"
 import { SearchError } from "@envoyos/search/Providers"
 import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
@@ -98,7 +99,7 @@ export const workspace = (apps: ReadonlyArray<string>, app: string) => {
   const setting = Effect.fnUntraced(
     function*<A, E, R>(work: (call: Call, device: string) => Effect.Effect<A, E, R>, mutation = false) {
       const request = yield* HttpServerRequest.HttpServerRequest
-      const device = request.cookies[deviceCookie] ?? secret()
+      const device = request.cookies[deviceCookie] ?? opaqueToken()
       const result = yield* session(apps, app, (call) => work(call, device))
       if (mutation) yield* Settings.invalidate(app)
       const response = HttpServerResponse.jsonUnsafe(result)

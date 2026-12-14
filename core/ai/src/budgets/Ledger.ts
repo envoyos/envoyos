@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { digest } from "@envoyos/identity/Contract"
 import type { Principal } from "@envoyos/integrations/Authority"
 import type * as AI from "@envoyos/protocol/AI"
 import { and, eq, gte, sql } from "drizzle-orm"
@@ -39,7 +39,7 @@ export const reserve = Effect.fn("AI.reserve")(
 
     const db = yield* Database
     const owner = principal.owner
-    const key = digest(input.key)
+    const key = sha256Base64Url(input.key)
     const price = yield* estimate(profile, input)
 
     return yield* db.transaction((tx) => Effect.gen(function*() {

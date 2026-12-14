@@ -4,8 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { suspendAccess } from "@envoyos/identity/access/index"
-import { type Call, digest, secret } from "@envoyos/identity/Contract"
+import type { Call } from "@envoyos/identity/Contract"
 import { challenges, credentials, owner, recoveryCodes } from "@envoyos/identity/passkeys/Schema"
 import { families, flows, vault } from "@envoyos/identity/Schema"
 import { authorizations, bindings, connections, grants } from "@envoyos/integrations/Schema"
@@ -35,7 +37,7 @@ export const revokeRestoredAccess = Effect.fnUntraced(function*(call: Call) {
   yield* tx.delete(credentials)
 
   // Only an unclaimed owner can request a new enrollment token from the local terminal.
-  yield* tx.update(owner).set({ bootstrap: digest(secret()), expiresAt: 0 })
+  yield* tx.update(owner).set({ bootstrap: sha256Base64Url(opaqueToken()), expiresAt: 0 })
 
   yield* suspendAccess(call)
   yield* suspendShares(call)

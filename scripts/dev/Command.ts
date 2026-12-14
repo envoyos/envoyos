@@ -4,10 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
+import { developmentPassword, secretHex } from "@envoyos/crypto/Random"
 import { Config, ConfigProvider, Console, Effect, FileSystem, Path, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
-import { createHash, randomBytes } from "node:crypto"
 
 import { buildFixtures } from "../fixtures/Build.ts"
 import { buildProducts } from "../web/Products.ts"
@@ -45,7 +46,7 @@ const configure = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
 
-  const workspace = createHash("sha256").update(path.resolve(".")).digest("hex")
+  const workspace = sha256Hex(path.resolve("."))
   // Each worktree owns its Compose resources, even if two checkouts share a directory name.
   const project = "workspace-" + workspace.slice(0, 12)
 
@@ -55,13 +56,13 @@ const configure = Effect.gen(function*() {
       `PG_PORT=${base}`,
       `S3_PORT=${base + 1}`,
       `VALKEY_PORT=${base + 2}`,
-      `PG_PASSWORD=${randomBytes(24).toString("hex")}`,
-      `S3_SECRET=${randomBytes(24).toString("hex")}`,
-      `VALKEY_PASSWORD=${randomBytes(24).toString("hex")}`,
-      ...databaseRoles.map((role) => `${role}_PASSWORD=${randomBytes(24).toString("hex")}`),
-      `ALERT_TOKEN=${randomBytes(24).toString("hex")}`,
-      `GRAFANA_PASSWORD=${randomBytes(24).toString("hex")}`,
-      `DEV_VAULT_KEY=${randomBytes(32).toString("hex")}`
+      `PG_PASSWORD=${developmentPassword()}`,
+      `S3_SECRET=${developmentPassword()}`,
+      `VALKEY_PASSWORD=${developmentPassword()}`,
+      ...databaseRoles.map((role) => `${role}_PASSWORD=${developmentPassword()}`),
+      `ALERT_TOKEN=${developmentPassword()}`,
+      `GRAFANA_PASSWORD=${developmentPassword()}`,
+      `DEV_VAULT_KEY=${secretHex()}`
     ]
     yield* fs.writeFileString(config, contents.join("\n") + "\n", { flag: "wx", mode: 0o600 })
   }

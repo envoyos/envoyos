@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { audit, denied, digest } from "@envoyos/identity/Contract"
+import { audit, denied } from "@envoyos/identity/Contract"
 import { context, deployment, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
 import { and, desc, eq, isNull, lte, or, sql } from "drizzle-orm"
@@ -38,7 +39,8 @@ export const receive = Effect.fn("Incidents.receive")(function*(
   const token = Redacted.value(secret.value)
 
   if (
-    token.length < 32 || !timingSafeEqual(Buffer.from(digest(authorization)), Buffer.from(digest("Bearer " + token)))
+    token.length < 32 ||
+    !timingSafeEqual(Buffer.from(sha256Base64Url(authorization)), Buffer.from(sha256Base64Url("Bearer " + token)))
   ) {
     return yield* denied
   }

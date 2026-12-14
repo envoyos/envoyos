@@ -1,11 +1,12 @@
 import { NodeServices } from "@effect/platform-node"
 import * as PgClient from "@effect/sql-pg/PgClient"
+import { developmentPassword } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { runMigrations } from "@envoyos/database/migrations/Runner"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ConfigProvider, Context, Effect, Layer, Redacted, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
-import { randomBytes, randomUUID } from "node:crypto"
+import { randomUUID } from "node:crypto"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
 
@@ -16,12 +17,12 @@ const start = Effect.fnUntraced(function*(storage: boolean) {
     HTTPS_PORT: "0",
     S3_PORT: "0",
     VALKEY_PORT: "0",
-    PG_PASSWORD: randomBytes(24).toString("hex"),
-    RUNTIME_PASSWORD: randomBytes(24).toString("hex"),
-    MIGRATOR_PASSWORD: randomBytes(24).toString("hex"),
-    ENGINE_PASSWORD: randomBytes(24).toString("hex"),
-    S3_SECRET: randomBytes(24).toString("hex"),
-    VALKEY_PASSWORD: randomBytes(24).toString("hex")
+    PG_PASSWORD: developmentPassword(),
+    RUNTIME_PASSWORD: developmentPassword(),
+    MIGRATOR_PASSWORD: developmentPassword(),
+    ENGINE_PASSWORD: developmentPassword(),
+    S3_SECRET: developmentPassword(),
+    VALKEY_PASSWORD: developmentPassword()
   }
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
 

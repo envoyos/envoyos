@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { audit, type Call, denied, digest } from "@envoyos/identity/Contract"
+import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { registration } from "@envoyos/protocol/Notifications"
@@ -63,7 +64,7 @@ export const register = Effect.fn("Notifications.register")(
     const owner = call.actor.id
     const target = input.destination
     const push = target.kind === "push"
-    const fingerprint = digest(JSON.stringify(push ? [origin, target.device] : target))
+    const fingerprint = sha256Base64Url(JSON.stringify(push ? [origin, target.device] : target))
 
     const [previous] = yield* call.tx.select().from(channels).where(
       and(eq(channels.owner, owner), eq(channels.fingerprint, fingerprint))
@@ -93,7 +94,7 @@ export const register = Effect.fn("Notifications.register")(
       created: call.now,
       verified: push ? call.now : null,
       disabled: null,
-      code: push ? null : digest(id + challenge),
+      code: push ? null : sha256Base64Url(id + challenge),
       expires: push ? null : call.now + 600000,
       attempts: 0
     }
@@ -139,7 +140,7 @@ export const verify = Effect.fn("Notifications.verify")(function*(call: Call, id
 
   if (!row) return yield* denied
 
-  const verified = digest(id + proof) === row.code
+  const verified = sha256Base64Url(id + proof) === row.code
 
   yield* call.tx.update(channels).set(verified ? { code: null, verified: call.now } : { attempts: row.attempts + 1 })
     .where(eq(channels.id, id))

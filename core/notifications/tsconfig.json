@@ -9,7 +9,9 @@
     "**/research"
   ],
   "references": [
-    { "path": "../../core/telegram" },
+    {
+      "path": "../../core/telegram"
+    },
     {
       "path": "../../core/database"
     },
@@ -21,6 +23,9 @@
     },
     {
       "path": "../../core/events"
+    },
+    {
+      "path": "../crypto"
     }
   ],
   "compilerOptions": {

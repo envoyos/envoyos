@@ -5,8 +5,9 @@
  * @since 0.0.1
  */
 import * as Tools from "@envoyos/agents/Tools"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import { denied, digest } from "@envoyos/identity/Contract"
+import { denied } from "@envoyos/identity/Contract"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { eq } from "drizzle-orm"
@@ -86,7 +87,7 @@ const execute = Effect.fnUntraced(
     const result = yield* Tools.invoke(client.principal, entry.app, [entry], {
       ...request,
       revision: entry.revision,
-      key: "mcp." + digest(JSON.stringify([client.id, request.key]))
+      key: "mcp." + sha256Base64Url(JSON.stringify([client.id, request.key]))
     })
 
     yield* recheck(client)

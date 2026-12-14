@@ -4,11 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { and, desc, eq, gt, isNotNull, isNull, lt } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomBytes, randomUUID } from "node:crypto"
 
-import { audit, type Call, denied, digest, secret } from "../Contract.ts"
+import { audit, type Call, denied } from "../Contract.ts"
 import { devices } from "./Schema.ts"
 
 const binding = {
@@ -60,7 +62,7 @@ const pair = Effect.fnUntraced(function*(call: Call, input: unknown) {
 
   const id = randomUUID()
   const code = randomBytes(8).toString("hex").toUpperCase().replace(/(.{4})(?=.)/g, "$1-")
-  const poll = secret()
+  const poll = opaqueToken()
   const pairUntil = call.now + 600_000
 
   yield* call.tx.delete(devices).where(and(isNull(devices.owner), lt(devices.pairUntil, call.now)))
@@ -72,8 +74,8 @@ const pair = Effect.fnUntraced(function*(call: Call, input: unknown) {
     actions: [...new Set(input.actions)],
     resource: input.resource ?? null,
     pairUntil,
-    codeDigest: digest(code),
-    pollDigest: digest(poll),
+    codeDigest: sha256Base64Url(code),
+    pollDigest: sha256Base64Url(poll),
     nextPoll: call.now
   })
 
@@ -84,7 +86,7 @@ const poll = Effect.fnUntraced(function*(call: Call, input: unknown) {
   if (!Schema.is(Poll)(input)) return yield* denied
 
   const [request] = yield* call.tx.select().from(devices).where(and(
-    eq(devices.pollDigest, digest(input.poll)),
+    eq(devices.pollDigest, sha256Base64Url(input.poll)),
     eq(devices.revoked, false),
     gt(devices.pairUntil, call.now),
     lt(devices.polls, 120)
@@ -100,10 +102,10 @@ const poll = Effect.fnUntraced(function*(call: Call, input: unknown) {
     return { status: "pending", id: request.id }
   }
 
-  const token = secret()
+  const token = opaqueToken()
   const expires = call.now + 30 * 86_400_000
 
-  yield* call.tx.update(devices).set({ pollDigest: null, tokenDigest: digest(token), expires }).where(match)
+  yield* call.tx.update(devices).set({ pollDigest: null, tokenDigest: sha256Base64Url(token), expires }).where(match)
   yield* audit(call, "device.issue", request.id)
 
   return { status: "approved", id: request.id, token, expires }
@@ -138,7 +140,7 @@ export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, 
     if (!Schema.is(Code)(input)) return yield* denied
 
     const [request] = yield* call.tx.select(details).from(devices).where(and(
-      eq(devices.codeDigest, digest(input.code)),
+      eq(devices.codeDigest, sha256Base64Url(input.code)),
       isNull(devices.owner),
       eq(devices.revoked, false),
       gt(devices.pairUntil, call.now),
@@ -157,8 +159,8 @@ export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, 
   if (!Schema.is(Identifier)(input)) return yield* denied
   const active = and(owned, eq(devices.id, input.id), eq(devices.revoked, false))
   if (op === "rotate") {
-    const token = secret()
-    const [row] = yield* call.tx.update(devices).set({ tokenDigest: digest(token) })
+    const token = opaqueToken()
+    const [row] = yield* call.tx.update(devices).set({ tokenDigest: sha256Base64Url(token) })
       .where(and(active, isNotNull(devices.tokenDigest), gt(devices.expires, call.now)))
       .returning({ id: devices.id, expires: devices.expires })
     if (!row) return yield* denied
@@ -199,7 +201,7 @@ export const authorize = Effect.fn("Access.authorize")(function*(
   }
 
   const [device] = yield* call.tx.select().from(devices).where(and(
-    eq(devices.tokenDigest, digest(token)),
+    eq(devices.tokenDigest, sha256Base64Url(token)),
     eq(devices.app, app),
     eq(devices.revoked, false),
     isNotNull(devices.owner),

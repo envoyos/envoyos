@@ -5,9 +5,11 @@
  * @since 0.0.1
  */
 import * as Tools from "@envoyos/agents/Tools"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
-import { audit, denied, digest, secret } from "@envoyos/identity/Contract"
+import { audit, denied } from "@envoyos/identity/Contract"
 import { context, fresh, type Principal } from "@envoyos/integrations/Authority"
 import { resolve } from "@envoyos/integrations/Bindings"
 import type { registration } from "@envoyos/protocol/Mcp"
@@ -46,7 +48,7 @@ export const issue = Effect.fn("Mcp.issue")(
     yield* fresh(principal)
 
     const db = yield* Database
-    const token = secret()
+    const token = opaqueToken()
     const { grants, lifetime, ...details } = input
     const unique = new Set(grants.map((item) => item.binding + "." + item.operation))
 
@@ -81,7 +83,7 @@ export const issue = Effect.fn("Mcp.issue")(
         ...details,
         audience,
         owner: principal.owner,
-        digest: digest(token),
+        digest: sha256Base64Url(token),
         created: call.now,
         expires: call.now + lifetime * 1000,
         window: call.now

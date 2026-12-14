@@ -4,11 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { and, eq, gt, isNull, lte } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { guestActive } from "./access/Invitations.ts"
-import { type Actor, audit, type Call, denied, digest, secret } from "./Contract.ts"
+import { type Actor, audit, type Call, denied } from "./Contract.ts"
 import { families, flows, sessions } from "./Schema.ts"
 
 /**
@@ -36,7 +38,7 @@ export const appCookie = (app: string) => "__Host-" + app
  * @category encoding
  * @since 0.0.1
  */
-export const proof = (token: string, app: string) => digest("csrf:" + app + ":" + token)
+export const proof = (token: string, app: string) => sha256Base64Url("csrf:" + app + ":" + token)
 
 type Family = typeof families.$inferSelect
 
@@ -48,11 +50,11 @@ type Family = typeof families.$inferSelect
  * @since 0.0.1
  */
 export const login = Effect.fn("Sessions.login")(function*(call: Call, actor: Actor, previous: string | undefined) {
-  const token = secret()
-  if (previous) yield* call.tx.delete(families).where(eq(families.digest, digest(previous)))
+  const token = opaqueToken()
+  if (previous) yield* call.tx.delete(families).where(eq(families.digest, sha256Base64Url(previous)))
   yield* call.tx.delete(families).where(lte(families.expires, call.now))
   yield* call.tx.insert(families).values({
-    digest: digest(token),
+    digest: sha256Base64Url(token),
     subject: actor.id,
     kind: actor.kind,
     verified: call.now,
@@ -78,7 +80,7 @@ export const resolve = Effect.fnUntraced(function*(call: Call, token: string | u
       families,
       eq(sessions.family, families.id)
     ).where(and(
-      eq(sessions.digest, digest(token)),
+      eq(sessions.digest, sha256Base64Url(token)),
       eq(sessions.host, host),
       eq(sessions.app, app),
       gt(families.expires, call.now)
@@ -86,7 +88,7 @@ export const resolve = Effect.fnUntraced(function*(call: Call, token: string | u
     family = row?.family
   } else {
     const [row] = yield* tx.select().from(families).where(
-      and(eq(families.digest, digest(token)), gt(families.expires, call.now))
+      and(eq(families.digest, sha256Base64Url(token)), gt(families.expires, call.now))
     ).for("share")
     family = row
   }
@@ -102,17 +104,17 @@ export const resolve = Effect.fnUntraced(function*(call: Call, token: string | u
  * @since 0.0.1
  */
 export const beginFlow = Effect.fn("Sessions.begin")(function*(call: Call, app: string, callback: string) {
-  const state = secret()
-  const nonce = secret()
-  const seed = secret()
-  const verifier = digest(seed + nonce)
+  const state = opaqueToken()
+  const nonce = opaqueToken()
+  const seed = opaqueToken()
+  const verifier = sha256Base64Url(seed + nonce)
   yield* call.tx.delete(flows).where(lte(flows.expires, call.now))
   yield* call.tx.insert(flows).values({
-    state: digest(state),
+    state: sha256Base64Url(state),
     app,
     callback,
     seed,
-    challenge: digest(verifier),
+    challenge: sha256Base64Url(verifier),
     expires: call.now + 300000
   })
   return { state, nonce }
@@ -126,12 +128,13 @@ export const beginFlow = Effect.fn("Sessions.begin")(function*(call: Call, app: 
  * @since 0.0.1
  */
 export const issueCode = Effect.fn("Sessions.authorize")(function*(call: Call, state: string, family: string) {
-  const code = secret()
-  const [row] = yield* call.tx.update(flows).set({ family, code: digest(code), expires: call.now + 60000 }).where(and(
-    eq(flows.state, digest(state)),
-    gt(flows.expires, call.now),
-    isNull(flows.code)
-  )).returning()
+  const code = opaqueToken()
+  const [row] = yield* call.tx.update(flows).set({ family, code: sha256Base64Url(code), expires: call.now + 60000 })
+    .where(and(
+      eq(flows.state, sha256Base64Url(state)),
+      gt(flows.expires, call.now),
+      isNull(flows.code)
+    )).returning()
   if (!row) return yield* denied
   return row.callback + "?code=" + code + "&state=" + state
 })
@@ -149,14 +152,14 @@ export const exchange = Effect.fn("Sessions.exchange")(
       and(
         eq(flows.app, app),
         eq(flows.callback, callback),
-        eq(flows.state, digest(state)),
-        eq(flows.code, digest(code)),
+        eq(flows.state, sha256Base64Url(state)),
+        eq(flows.code, sha256Base64Url(code)),
         gt(flows.expires, call.now)
       )
     ).returning()
-    if (!row?.family || row.challenge !== digest(digest(row.seed + nonce))) return yield* denied
-    const token = secret()
-    yield* call.tx.insert(sessions).values({ digest: digest(token), family: row.family, host, app })
+    if (!row?.family || row.challenge !== sha256Base64Url(sha256Base64Url(row.seed + nonce))) return yield* denied
+    const token = opaqueToken()
+    yield* call.tx.insert(sessions).values({ digest: sha256Base64Url(token), family: row.family, host, app })
     const session = yield* resolve(call, token, app, host)
     if (!session) return yield* denied
     return { token, actor: session.actor }

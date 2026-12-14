@@ -12,6 +12,7 @@ import { costs } from "@envoyos/ai/Reports"
 import { languageModel } from "@envoyos/ai/Runtime"
 import { openAiClient } from "@envoyos/ai/runtime/OpenAI"
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { secretHex } from "@envoyos/crypto/Random"
 import { Credentials } from "@envoyos/identity/Credentials"
 import type * as AI from "@envoyos/protocol/AI"
 import { upsert } from "@envoyos/search/Documents"
@@ -20,7 +21,7 @@ import { ConfigProvider, Effect, FileSystem, Layer, Redacted, Stream } from "eff
 import { LanguageModel } from "effect/ai"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
-import { randomBytes, randomUUID } from "node:crypto"
+import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
 import { suggestFilters } from "../../src/modules/ai/Filters.ts"
@@ -122,7 +123,7 @@ const receiver = Effect.gen(function*() {
   if (!address || typeof address === "string") return yield* Effect.die("Missing AI fixture address")
 
   const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
-    DEV_VAULT_KEY: randomBytes(32).toString("hex"),
+    DEV_VAULT_KEY: secretHex(),
     FIXTURES: "true",
     AI_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port
   }))

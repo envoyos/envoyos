@@ -4,10 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { fixtureApplications } from "@envoyos/protocol/Application"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect, FileSystem, Path, Schema } from "effect"
-import { createHash } from "node:crypto"
 
 const Digest = Schema.String.check(Schema.isPattern(/^sha256:[a-f0-9]{64}$/))
 const Revision = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/))
@@ -53,7 +53,7 @@ const routesFor = Effect.fn("Release.routesFor")(function*(candidate: typeof Can
   return apps.filter((app) => !candidate.disabled.includes(app.id))
 })
 
-const digest = (bytes: Uint8Array | string) => "sha256:" + createHash("sha256").update(bytes).digest("hex")
+const digest = (bytes: Uint8Array | string) => "sha256:" + sha256Hex(bytes)
 
 const readBuild = Effect.fn("Release.readBuild")(function*(directory: string, revision: string) {
   const fs = yield* FileSystem.FileSystem

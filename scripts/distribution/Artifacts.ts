@@ -4,8 +4,9 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Config, Effect, FileSystem, Path, Redacted } from "effect"
-import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto"
+import { createPrivateKey, createPublicKey, sign } from "node:crypto"
 
 import { publisher } from "./Publisher.ts"
 
@@ -32,7 +33,7 @@ Effect.gen(function*() {
     for (const cpu of ["arm64", "amd64"]) {
       const file = "envoyos-" + os + "-" + cpu + ".tar.gz"
       const bytes = yield* fs.readFile(join(dir, file))
-      const hash = createHash("sha256").update(bytes).digest("hex")
+      const hash = sha256Hex(bytes)
       checksums.push(hash + "  " + file)
       block.push(
         cpu === "arm64" ? "    if Hardware::CPU.arm?" : "    else",
@@ -44,7 +45,7 @@ Effect.gen(function*() {
   }
   for (const file of ["install.sh", "envoyos.tar.gz"]) {
     const bytes = yield* fs.readFile(join(dir, file))
-    checksums.push(createHash("sha256").update(bytes).digest("hex") + "  " + file)
+    checksums.push(sha256Hex(bytes) + "  " + file)
   }
 
   yield* fs.writeFileString(
@@ -68,7 +69,7 @@ end
 `
   )
   const formula = yield* fs.readFile(join(dir, "envoyos.rb"))
-  checksums.push(createHash("sha256").update(formula).digest("hex") + "  envoyos.rb")
+  checksums.push(sha256Hex(formula) + "  envoyos.rb")
   const content = Buffer.from(checksums.join("\n") + "\n")
   yield* fs.writeFile(join(dir, "checksums.txt"), content)
   yield* fs.writeFile(join(dir, "checksums.sig"), sign(null, content, key))

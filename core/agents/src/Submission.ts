@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
-import { audit, digest } from "@envoyos/identity/Contract"
+import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { context, deployment, type Principal, reject } from "@envoyos/integrations/Authority"
 import type { submission } from "@envoyos/protocol/Agents"
@@ -38,8 +39,8 @@ export const enqueue = Effect.fnUntraced(function*(
   const environment = yield* deployment
   const call = yield* context(tx, principal)
   const owner = principal.owner
-  const key = digest(JSON.stringify([source, input.key]))
-  const hash = digest(JSON.stringify([agent, input]))
+  const key = sha256Base64Url(JSON.stringify([source, input.key]))
+  const hash = sha256Base64Url(JSON.stringify([agent, input]))
   const credentials = yield* Credentials
 
   yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key},0))`)
@@ -99,7 +100,7 @@ export const enqueue = Effect.fnUntraced(function*(
       state,
       position,
       epoch: control.epoch,
-      key: child ? digest(root + "." + position) : key,
+      key: child ? sha256Base64Url(root + "." + position) : key,
       digest: hash,
       parent: child ? root : null,
       agent: definition.id,

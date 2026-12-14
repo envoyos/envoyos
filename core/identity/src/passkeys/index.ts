@@ -4,12 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { and, eq, gt, lte } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { claimInvitation, guestActive, invitationValid } from "../access/Invitations.ts"
-import { type Actor, audit, type Call, denied, digest } from "../Contract.ts"
+import { type Actor, audit, type Call, denied } from "../Contract.ts"
 import { checkRecoveryCode, replaceCodes, resetOwner } from "./Owner.ts"
 import { challenges, credentials, owner } from "./Schema.ts"
 import { authenticate, optionsFor, registration } from "./WebAuthn.ts"
@@ -41,7 +42,7 @@ const freshOwner = (call: Call, id: string) => call.actor?.kind === "owner" && c
 const begin = Effect.fnUntraced(function*(call: Call, input: unknown) {
   const request = yield* Schema.decodeUnknownEffect(Begin)(input).pipe(Effect.catch(() => denied))
   const { mode } = request
-  const proof = request.secret ? digest(request.secret) : null
+  const proof = request.secret ? sha256Base64Url(request.secret) : null
 
   const [installation] = yield* call.tx.select(installationFields).from(owner)
   if (!installation) return yield* denied
@@ -65,7 +66,7 @@ const begin = Effect.fnUntraced(function*(call: Call, input: unknown) {
 
   yield* call.tx.delete(challenges).where(lte(challenges.expiresAt, call.now))
   yield* call.tx.insert(challenges).values({
-    challenge: digest(options.challenge),
+    challenge: sha256Base64Url(options.challenge),
     mode,
     subject,
     proof,
@@ -86,7 +87,7 @@ const finish = Effect.fnUntraced(
     )
 
     const [pending] = yield* call.tx.delete(challenges).where(and(
-      eq(challenges.challenge, digest(challenge)),
+      eq(challenges.challenge, sha256Base64Url(challenge)),
       gt(challenges.expiresAt, call.now)
     )).returning()
 

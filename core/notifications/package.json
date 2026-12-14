@@ -13,6 +13,7 @@
   "dependencies": {
     "@aws-sdk/client-sns": "3.1189.0",
     "@effect/platform-node": "catalog:",
+    "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",

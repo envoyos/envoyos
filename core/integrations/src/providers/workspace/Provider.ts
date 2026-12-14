@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import type { Database } from "@envoyos/database/Database"
-import { digest } from "@envoyos/identity/Contract"
 import { Context, Effect, Redacted, Schema } from "effect"
 
 import type { Principal } from "../../Authority.ts"
@@ -46,7 +46,7 @@ export const validTarget = (target: string) => target === "self"
  * @since 0.0.1
  */
 export const identify = (credential: Credential) =>
-  Effect.succeed({ subject: digest(Redacted.value(credential.token)), label: "EnvoyOS" })
+  Effect.succeed({ subject: sha256Base64Url(Redacted.value(credential.token)), label: "EnvoyOS" })
 
 /**
  * Only the authenticated owner's app-scoped workspace is available.

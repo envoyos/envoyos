@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@effect/sql-pg": "catalog:",
+    "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/identity": "workspace:*",
     "@envoyos/protocol": "workspace:*",

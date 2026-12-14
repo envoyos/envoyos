@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { digest } from "@envoyos/identity/Contract"
 import { and, desc, eq, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
@@ -24,7 +24,7 @@ import { locked, transition } from "./Transitions.ts"
 export const recoveryHold = "RecoveryHold"
 
 const action = (row: Run) =>
-  digest(
+  sha256Base64Url(
     JSON.stringify([
       row.id,
       row.app,

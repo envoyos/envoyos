@@ -4,10 +4,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import type { Transaction } from "@envoyos/database/Database"
 import { invite as createInvitation } from "@envoyos/identity/access/Invitations"
 import { invitations } from "@envoyos/identity/access/Schema"
-import { audit, type Call, denied, digest, secret } from "@envoyos/identity/Contract"
+import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { mailbox, verificationCode } from "@envoyos/protocol/Notifications"
@@ -42,7 +44,7 @@ export const invite = Effect.fn("Notifications.invite")(function*(call: Call, in
 
   const credentials = yield* Credentials
   const destination = yield* credentials.store(call, "notifications", "invite", Redacted.make(email))
-  const link = secret()
+  const link = opaqueToken()
   const delivery = yield* deliver(
     { kind: "email", address: email },
     { text: "Verify your email to request guest access to EnvoyOS.", link: call.origin + "/auth#invite=" + link },
@@ -52,7 +54,7 @@ export const invite = Effect.fn("Notifications.invite")(function*(call: Call, in
   yield* call.tx.insert(challenges).values({
     invitation: grant.id,
     destination,
-    link: digest(link),
+    link: sha256Base64Url(link),
     delivery: delivery.outcome,
     expires: 0
   })
@@ -73,7 +75,7 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
   const [current] = yield* call.tx.select({ challenge: challenges, grant: invitations }).from(challenges)
     .innerJoin(invitations, eq(invitations.id, challenges.invitation))
     .where(and(
-      eq(challenges.link, digest(input.link)),
+      eq(challenges.link, sha256Base64Url(input.link)),
       eq(challenges.verified, false),
       eq(invitations.revoked, false),
       isNull(invitations.guestId),
@@ -108,7 +110,7 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
     )
 
     yield* call.tx.update(challenges).set({
-      code: digest(input.link + proof),
+      code: sha256Base64Url(input.link + proof),
       sent: call.now,
       expires: call.now + 600000,
       attempts: 0,
@@ -120,18 +122,18 @@ export const verifyInvite = Effect.fn("Notifications.verifyInvite")(function*(ca
 
   if (challenge.attempts >= 5 || challenge.expires <= call.now) return yield* denied
 
-  if (challenge.code !== digest(input.link + input.code)) {
+  if (challenge.code !== sha256Base64Url(input.link + input.code)) {
     yield* call.tx.update(challenges).set({ attempts: challenge.attempts + 1 }).where(match)
 
     return { verified: false }
   }
 
-  const invitation = secret()
+  const invitation = opaqueToken()
 
   yield* call.tx.update(challenges).set({ verified: true, link: null, code: null }).where(match)
 
   yield* call.tx.update(invitations).set({
-    digest: digest(invitation),
+    digest: sha256Base64Url(invitation),
     redeemUntil: Math.min(grant.redeemUntil, call.now + 600000)
   }).where(eq(invitations.id, grant.id))
 

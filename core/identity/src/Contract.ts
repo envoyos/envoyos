@@ -6,7 +6,6 @@
  */
 import type { Transaction } from "@envoyos/database/Database"
 import { Effect, Schema } from "effect"
-import { createHash, randomBytes } from "node:crypto"
 
 import { events } from "./Schema.ts"
 
@@ -52,24 +51,6 @@ export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthoriz
  * @since 0.0.1
  */
 export const denied = Effect.fail(new Unauthorized())
-
-/**
- * Computes a base64url SHA-256 digest for comparing opaque secrets.
- *
- * @stability unstable
- * @category encoding
- * @since 0.0.1
- */
-export const digest = (value: string) => createHash("sha256").update(value).digest("base64url")
-
-/**
- * Generates a URL-safe secret from 32 random bytes.
- *
- * @stability unstable
- * @category constructors
- * @since 0.0.1
- */
-export const secret = () => randomBytes(32).toString("base64url")
 
 /**
  * Records the decision and trace ID in the caller's transaction.

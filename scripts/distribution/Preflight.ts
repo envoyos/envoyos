@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Config, Effect, FileSystem, Path } from "effect"
-import { createHash } from "node:crypto"
 
 import { compareVersions, decodeRelease } from "./Manifest.ts"
 import { publisher } from "./Publisher.ts"
@@ -20,7 +20,7 @@ Effect.gen(function*() {
     (yield* fs.readDirectory(directory)).sort(),
     (name) =>
       fs.readFile(join(directory, name, "migration.sql")).pipe(
-        Effect.map((sql) => name + ":" + createHash("sha256").update(sql).digest("hex"))
+        Effect.map((sql) => name + ":" + sha256Hex(sql))
       )
   )
 

@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { secretHex } from "@envoyos/crypto/Random"
 import { registeredProducts } from "@envoyos/protocol/Application"
 import { Effect, FileSystem, Redacted, Schema } from "effect"
 import { createPublicKey, randomBytes, randomUUID } from "node:crypto"
@@ -88,10 +89,10 @@ export const initialize = Effect.fnUntraced(
     yield* fs.makeDirectory("backups", { mode: 0o700 })
     for (const name of ["postgres", "runtime", "engine", "migrator", "valkey"]) {
       const file = "secrets/" + name + "_password"
-      yield* fs.writeFileString(file, randomBytes(32).toString("hex"), { flag: "wx" })
+      yield* fs.writeFileString(file, secretHex(), { flag: "wx" })
       yield* fs.chmod(file, 0o444)
     }
-    yield* write("secrets/vault", { current: "v1", keys: { v1: randomBytes(32).toString("hex") } })
+    yield* write("secrets/vault", { current: "v1", keys: { v1: secretHex() } })
     yield* fs.chmod("secrets/vault", 0o444)
     yield* fs.makeDirectory("env", { mode: 0o700 })
     yield* fs.makeDirectory("state", { mode: 0o700 })

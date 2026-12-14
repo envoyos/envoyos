@@ -11,6 +11,9 @@
   "references": [
     {
       "path": "../../core/database"
+    },
+    {
+      "path": "../crypto"
     }
   ],
   "compilerOptions": {

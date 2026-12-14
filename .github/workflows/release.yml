@@ -190,7 +190,7 @@ jobs:
           gh release download "v$VERSION" --dir "$RELEASE_DIR"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" |
             jq '[.[][] | select(.draft == false) | {tag_name, body}]' > "$RELEASE_DIR/history.json"
-          VERSION="$VERSION" node scripts/distribution/Promote.ts
+          VERSION="$VERSION" node --conditions=workspace-source scripts/distribution/Promote.ts
           cd "$RELEASE_DIR"
           CHANNEL=$(cat channel)
           echo "CHANNEL=$CHANNEL" >> "$GITHUB_ENV"

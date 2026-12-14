@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
-import { denied, digest } from "@envoyos/identity/Contract"
+import { denied } from "@envoyos/identity/Contract"
 import { and, eq } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -79,8 +80,8 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
     collectionId: input.collectionId ?? null,
     temporary: input.temporary ?? false
   }
-  const keyDigest = digest(input.key)
-  const requestDigest = digest(JSON.stringify(metadata))
+  const keyDigest = sha256Base64Url(input.key)
+  const requestDigest = sha256Base64Url(JSON.stringify(metadata))
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const limit = yield* lockQuota(tx, app, owner)

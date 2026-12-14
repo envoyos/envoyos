@@ -4,9 +4,10 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { registeredProducts } from "@envoyos/protocol/Application"
 import { Config, Effect, FileSystem, Path, Redacted, Schema } from "effect"
-import { createHash, createPublicKey } from "node:crypto"
+import { createPublicKey } from "node:crypto"
 
 import { encodeRelease, type Release } from "./Manifest.ts"
 
@@ -42,7 +43,7 @@ Effect.gen(function*() {
     },
     installer: {
       url: "https://github.com/" + repository + "/releases/download/" + tag + "/envoyos.tar.gz",
-      sha256: createHash("sha256").update(yield* fs.readFile(join(output, "envoyos.tar.gz"))).digest("hex")
+      sha256: sha256Hex(yield* fs.readFile(join(output, "envoyos.tar.gz")))
     },
     migrations,
     apps: registeredProducts.map(({ id, name }) => ({ id, name }))

@@ -42,7 +42,7 @@ runs:
         done
     - name: Verify channel signatures and migration history
       shell: bash
-      run: node scripts/distribution/Preflight.ts
+      run: node --conditions=workspace-source scripts/distribution/Preflight.ts
     - name: Check the Homebrew tap before publishing stable
       if: env.CHANNEL == 'stable' && inputs.dry_run != 'true'
       env:

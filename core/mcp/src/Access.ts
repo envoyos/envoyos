@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
-import { denied, digest } from "@envoyos/identity/Contract"
+import { denied } from "@envoyos/identity/Contract"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { and, eq, gt } from "drizzle-orm"
 import { Clock, Context, Effect } from "effect"
@@ -100,11 +101,11 @@ export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
 
         const now = yield* Clock.currentTimeMillis
         const handle = headers["mcp-session-id"]
-        const session = handle === undefined ? undefined : digest(handle)
+        const session = handle === undefined ? undefined : sha256Base64Url(handle)
 
         const admission = yield* db.transaction((tx) => Effect.gen(function*() {
           const [client] = yield* tx.select().from(clients).where(and(
-            eq(clients.digest, digest(bearer)),
+            eq(clients.digest, sha256Base64Url(bearer)),
             eq(clients.audience, audience)
           )).for("update")
 
@@ -169,7 +170,7 @@ export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
 
             if (!session && issued && result.status === 200) {
               yield* db.insert(sessions).values({
-                digest: digest(issued),
+                digest: sha256Base64Url(issued),
                 client: client.id,
                 started: now,
                 expires: Math.min(client.expires, now + 3600000)

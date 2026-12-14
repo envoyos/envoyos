@@ -13,6 +13,7 @@
   "dependencies": {
     "@aws-sdk/client-kms": "3.1189.0",
     "@effect/sql-pg": "catalog:",
+    "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@simplewebauthn/server": "14.2.0",
     "@types/node": "catalog:",

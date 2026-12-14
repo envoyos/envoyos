@@ -2,7 +2,7 @@ import { delivery } from "@envoyos/protocol/Telemetry"
 import { Schema } from "effect"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display, keyOf, title } from "../../../lib/records.ts"
-import { MetricPlot } from "../components/MetricPlot.tsx"
+import { MetricGrid } from "../components/MetricPlot.tsx"
 import type { MetricChart } from "../model/metrics.ts"
 
 /** @stability unstable */
@@ -60,9 +60,7 @@ export function MetricsScreen() {
           {[...new Set(charts.map((row) => row.source)), "Last " + view.since, "UTC"].join(" · ")}
         </span>
       </header>
-      <div className="grid gap-3 @min-[780px]:grid-cols-2">
-        {charts.map((chart) => <MetricPlot key={chart.name} chart={chart} />)}
-      </div>
+      <MetricGrid charts={charts} />
       {!charts.length && <p className="text-fg-muted">No logs or traces returned for this window.</p>}
     </section>
   )

@@ -1,0 +1,179 @@
+/**
+ * Measurements and correlations for the selected trace operation.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Identifier } from "@envoyos/ui/identifier"
+import { SearchField } from "@envoyos/ui/input"
+import { useState } from "react"
+
+import { display, type Entry, fields, state, title } from "../../../lib/records.ts"
+import { spanTiming } from "../model/spanTiming.ts"
+import { TraceLogs } from "./TraceLogs.tsx"
+
+const databaseLabels: Record<string, string> = {
+  totalMs: "Total time",
+  maxMs: "Slowest query",
+  count: "Queries",
+  failed: "Failed"
+}
+
+/**
+ * Use the full trace for timing even when the waterfall shows only search results.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export function SpanInspector({ current, rows, visible, start, afterResponse, navigate }: {
+  current: Entry
+  rows: ReadonlyArray<Entry>
+  visible: ReadonlyArray<Entry>
+  start: number
+  afterResponse: boolean
+  navigate: (span: Entry) => void
+}) {
+  const [panel, setPanel] = useState("Fields")
+  const [query, setQuery] = useState("")
+  const parent = current.parent ? rows.find((row) => row.span === current.parent) : undefined
+  const children = current.span ? rows.filter((row) => row.parent === current.span && row !== current) : []
+  const timing = spanTiming(current, children)
+  const related = parent ? [parent, ...children] : children
+  const search = query.trim().toLowerCase()
+  const matches = (key: string, value: unknown) => (key + " " + display(key, value)).toLowerCase().includes(search)
+  const attributes = fields(current).filter(([key, value]) => !["database", "id"].includes(key) && matches(key, value))
+  const database = typeof current.database === "object" && current.database
+    ? fields(current.database).filter(([key, value]) => matches("database " + key + " " + databaseLabels[key], value))
+    : []
+
+  return (
+    <aside
+      aria-label="Span inspector"
+      className="min-w-0 mx-3 mt-4 mb-16 rounded-lg border border-hairline bg-panel/50 text-xs @min-[920px]:m-0 @min-[920px]:rounded-none @min-[920px]:border-y-0 @min-[920px]:border-r-0 @min-[920px]:max-h-[calc(100dvh-234px)] @min-[920px]:overflow-auto"
+    >
+      <header className="flex items-center justify-between gap-2 border-b border-hairline bg-panel px-4 h-11">
+        <span className="text-fg-muted">Span</span>
+        <Identifier value={String(current.span ?? current.id)} />
+      </header>
+      <div className="grid gap-3 p-4">
+        <div>
+          <h3 className="font-mono text-[13px] font-medium wrap-anywhere">{title(current)}</h3>
+          <p className="mt-1 text-fg-muted wrap-anywhere">
+            {[current.service, current.app, state(current)].filter(Boolean).join(" · ")}
+          </p>
+          {typeof current.reason === "string" && <p className="mt-2 text-warning wrap-anywhere">{current.reason}</p>}
+        </div>
+        <dl className="grid grid-cols-2 gap-2">
+          <div>
+            <dt className="text-fg-muted">Start offset</dt>
+            <dd className="mt-1">{display("durationMs", Number(current.at) - start)}</dd>
+          </div>
+          <div>
+            <dt className="text-fg-muted">Duration</dt>
+            <dd className="mt-1">{display("durationMs", current.durationMs)}</dd>
+          </div>
+        </dl>
+        {afterResponse && <p className="text-warning">Started after the response</p>}
+        {children.length > 0 && timing && (
+          <div title="Self time excludes the union of recorded child spans. Missing spans may overstate it.">
+            <div className="h-1.5 rounded-full overflow-hidden bg-teal-500/80">
+              <div
+                className="h-full bg-sky-500"
+                style={{ width: (timing.duration ? timing.self / timing.duration : 0) * 100 + "%" }}
+              />
+            </div>
+            <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-fg-muted">
+              <span>
+                <i className="inline-block mr-1 size-2 rounded-sm bg-sky-500" />Self{" "}
+                {display("durationMs", timing.self)}
+              </span>
+              <span>
+                <i className="inline-block mr-1 size-2 rounded-sm bg-teal-500" />Children{" "}
+                {display("durationMs", timing.covered)}
+              </span>
+            </p>
+          </div>
+        )}
+      </div>
+      <div className="flex gap-4 px-4 border-b border-hairline">
+        {["Fields", "Logs", "Related spans"].map((tab) => (
+          <button
+            key={tab}
+            className="py-2 border-b border-transparent text-fg-muted hover:text-fg aria-pressed:border-fg aria-pressed:text-fg"
+            aria-pressed={panel === tab}
+            onClick={() => setPanel(tab)}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+      <div className="p-4">
+        {panel === "Logs" ? <TraceLogs current={current} /> : panel === "Related spans" ?
+          (
+            <div className="grid gap-2">
+              {related.map((item) => (
+                <button
+                  key={String(item.span ?? item.id)}
+                  disabled={!visible.includes(item)}
+                  className="grid gap-1 text-left rounded-md p-2 enabled:hover:bg-hover disabled:text-fg-muted wrap-anywhere"
+                  onClick={() => navigate(item)}
+                >
+                  <span className="text-fg-muted">
+                    {item === parent ? "Parent" : "Child"} · {display("durationMs", item.durationMs)}
+                  </span>
+                  {title(item)}
+                  {!visible.includes(item) && " · Hidden by filter"}
+                </button>
+              ))}
+              {!!current.parent && !parent && <p className="text-warning">Parent missing from this trace.</p>}
+              {!current.parent && !related.length && "No related spans"}
+            </div>
+          ) :
+          (
+            <>
+              <SearchField
+                aria-label="Filter span fields"
+                placeholder="Filter fields"
+                value={query}
+                onValueChange={setQuery}
+              />
+              {!database.length && !attributes.length && <p className="mt-4 text-fg-muted">No matching fields</p>}
+              {!!database.length && (
+                <details open className="mt-4 border-b border-hairline pb-4">
+                  <summary className="font-medium">Database queries</summary>
+                  <dl className="mt-3 grid grid-cols-2 gap-3">
+                    {database.map(([key, value]) => (
+                      <div key={key}>
+                        <dt className="text-fg-muted">{databaseLabels[key] ?? key}</dt>
+                        <dd className="mt-1 text-sm">{display(key, value)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
+              {!!attributes.length && (
+                <details open className="mt-4">
+                  <summary className="font-medium">Fields · {attributes.length}</summary>
+                  <dl className="mt-3 grid gap-3">
+                    {attributes.map(([key, value]) => (
+                      <div key={key} className="grid min-w-0 gap-1">
+                        <dt className="text-fg-muted capitalize">
+                          {key === "durationMs" ? "Duration" : key.replace(/Id$/, " ID")}
+                        </dt>
+                        <dd className="font-mono wrap-anywhere min-w-0">
+                          {key === "at" ?
+                            new Date(Number(value)).toISOString() :
+                            /Id$|^(trace|parent|span)$/.test(key)
+                            ? <Identifier value={String(value)} />
+                            : display(key, value)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
+            </>
+          )}
+      </div>
+    </aside>
+  )
+}

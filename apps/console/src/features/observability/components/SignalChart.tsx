@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { useState } from "react"
+
 import { display, type Entry } from "../../../lib/records.ts"
 
 import { distribution } from "../model/distribution.ts"
@@ -28,8 +29,8 @@ export function SignalChart({ rows, traces, range, select }: {
   const summary = distribution(rows)
   if (!summary) return null
 
-  const { samples, first, last, width, buckets, durations, peak, errors } = summary
-  const clock = (time: number) => new Date(time).toLocaleTimeString()
+  const { warnings, samples, first, last, width, buckets, durations, peak, errors } = summary
+  const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hourCycle: "h23", timeZone: "UTC" })
   const active = hover === undefined ? buckets.find((bucket) => bucket.start === range?.[0]) : buckets[hover]
   const chart = traces ? metricCharts(rows, [])[0] : metricCharts([], rows)[0]
   const stats = [
@@ -38,7 +39,7 @@ export function SignalChart({ rows, traces, range, select }: {
     ...traces
       ? []
       : [
-        ["Warnings", samples.filter((row) => row.outcome === "warning").length],
+        ["Warnings", warnings],
         ["Applications", new Set(samples.map((row) => row.app).filter(Boolean)).size]
       ],
     ...(traces && durations.length
@@ -66,8 +67,9 @@ export function SignalChart({ rows, traces, range, select }: {
         <div className="flex items-center justify-between gap-2 px-4 py-2 text-xs text-fg-muted">
           <span>
             {active
-              ? clock(active.start) + "  " + active.count + " records  " + active.errors + " errors"
-              : "Returned records over time"}
+              ? clock(active.start) + " UTC · " + active.count + " records · " + active.errors + " errors" +
+                (active.warnings ? " · " + active.warnings + " warnings" : "")
+              : "Returned records · UTC"}
           </span>
           {range && (
             <button
@@ -82,15 +84,32 @@ export function SignalChart({ rows, traces, range, select }: {
           className="relative mx-4 flex h-28 items-stretch gap-px border-b border-hairline bg-[linear-gradient(to_bottom,var(--color-hairline)_1px,transparent_1px)] bg-size-[100%_33%]"
           onMouseLeave={() => setHover(undefined)}
         >
-          {buckets.map(({ start, count, errors, slowest }, index) => {
+          {buckets.map(({ start, count, errors, warnings, slowest }, index) => {
             const selected = range?.[0] === start
             return (
               <button
                 key={start}
                 disabled={!count}
                 aria-pressed={selected}
-                aria-label={clock(start) + ", " + count + " records, " + errors + " errors"}
+                aria-label={clock(start) + ", " + count + " records, " + errors + " errors, " + warnings +
+                  " warnings UTC"}
                 title={traces && slowest ? "Longest span " + display("durationMs", slowest) : clock(start)}
+                tabIndex={index === buckets.findIndex((item) => item.count > 0) ? 0 : -1}
+                onKeyDown={(event) => {
+                  const keys = ["ArrowLeft", "ArrowRight", "Home", "End"]
+                  if (!keys.includes(event.key)) return
+
+                  event.preventDefault()
+                  const buttons = event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>(
+                    "button:enabled"
+                  )
+                  const position = Array.from(buttons).indexOf(event.currentTarget)
+                  const next = event.key === "Home" ? 0 : event.key === "End" ?
+                    buttons.length - 1 :
+                    position + (event.key === "ArrowLeft" ? -1 : 1)
+
+                  buttons[next]?.focus()
+                }}
                 onFocus={() => setHover(index)}
                 onBlur={() => setHover(undefined)}
                 onMouseEnter={() => setHover(index)}
@@ -103,8 +122,12 @@ export function SignalChart({ rows, traces, range, select }: {
                   style={{ height: errors / peak * 95 + "%" }}
                 />
                 <span
+                  className="w-full max-w-7 bg-warning"
+                  style={{ height: warnings / peak * 95 + "%" }}
+                />
+                <span
                   className="w-full max-w-7 rounded-t-[2px] bg-accent-solid/85"
-                  style={{ height: (count - errors) / peak * 95 + "%" }}
+                  style={{ height: (count - errors - warnings) / peak * 95 + "%" }}
                 />
               </button>
             )

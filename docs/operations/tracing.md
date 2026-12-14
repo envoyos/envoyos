@@ -10,6 +10,14 @@ pnpm traces inspect TRACE_ID --tree
 node apps/server/dist/Operator.js traces inspect TRACE_ID --tree
 ```
 
+## Investigate a slow request
+
+Start in Metrics and focus a chart. Use the arrow keys to move the shared time cursor. Home and End jump to the first and last buckets. Sampled traces can have different counts from request totals.
+
+In Logs, select a time bucket and follow a trace ID. Collapse unrelated branches in the waterfall and select the slow span. The inspector shows the start offset, duration, fields, logs and related spans. Filter fields by name to find database timings. The Children bar counts overlapping direct children once and clips them to the parent. Self is the remaining observed duration. Missing children can inflate it. Check the sampling window and missing parents before blaming application code.
+
+## Read CLI output
+
 This local request used PostgreSQL and a fixture model provider.
 
 ```text

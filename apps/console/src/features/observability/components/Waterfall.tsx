@@ -4,14 +4,12 @@
  * @since 0.0.1
  */
 import { usePreference } from "@envoyos/react-host/Preferences"
-import { Identifier } from "@envoyos/ui/identifier"
-import { SearchField } from "@envoyos/ui/input"
 import { useState } from "react"
-import { TraceLogs } from "./TraceLogs.tsx"
 
 import { moveSpan, useSpanSelection } from "../hooks/useSpanSelection.ts"
 
-import { display, type Entry, fields, state, title } from "../../../lib/records.ts"
+import { display, type Entry, state, title } from "../../../lib/records.ts"
+import { SpanInspector } from "./SpanInspector.tsx"
 
 function elapsed(row: Entry) {
   return typeof row.durationMs === "number" ? Math.max(0, row.durationMs) : 0
@@ -34,10 +32,8 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
 
   const [zoomValue, setZoom] = usePreference("traces.zoom", "off")
   const zoom = zoomValue === "on"
-  const [panel, setPanel] = useState("Fields")
   const [expanded, setExpanded] = useState(true)
   const [wide, setWide] = useState(false)
-  const [query, setQuery] = useState("")
   const [folds, setFolds] = useState<ReadonlySet<unknown>>(new Set())
   const children = new Map<unknown, Array<Entry>>()
   const ordered = subset.toSorted((a, b) => Number(a.at) - Number(b.at))
@@ -50,11 +46,19 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
   }
   const spans: Array<Entry> = []
   const visited = new Set<Entry>()
-  function visit(row: Entry, hidden = false) {
+  const branches = new Map<Entry, ReadonlyArray<boolean>>()
+  function visit(row: Entry, path: ReadonlyArray<boolean> = [], hidden = false) {
     if (visited.has(row)) return
     visited.add(row)
-    if (!hidden) spans.push(row)
-    for (const child of children.get(row.span) ?? []) visit(child, hidden || folds.has(row.span))
+    if (!hidden) {
+      branches.set(row, path)
+      spans.push(row)
+    }
+
+    const group = children.get(row.span)
+    group?.forEach((child, index) => {
+      visit(child, [...path, index < group.length - 1], hidden || folds.has(row.span))
+    })
   }
   if (sort) spans.push(...ordered.toSorted((a, b) => elapsed(b) - elapsed(a)))
   else {
@@ -75,17 +79,15 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
   )
   const response = request ? Number(request.at) - start + elapsed(request) : total
   const later = rows.filter((row) => Number(row.at) - start > response)
-  const databaseStats = typeof current.database === "object" && current.database ? fields(current.database) : []
   const ticks = [0, 1, 2, 3, 4]
-  const attributes = fields(current).filter(([key, value]) =>
-    !["database", "id"].includes(key) && (key + " " + display(key, value)).toLowerCase().includes(query.toLowerCase())
-  )
+  const selectedStart = (Number(current.at) - start) / scale * 100
+  const selectedWidth = elapsed(current) / scale * 100
   const columns = "grid gap-3 items-center px-4 " +
     (wide ? "grid-cols-[minmax(270px,50%)_1fr_68px]" : "grid-cols-[minmax(172px,36%)_1fr_68px]")
 
   return (
-    <section aria-label="Trace waterfall" className="border-t border-hairline tabular-nums">
-      <header className="flex flex-wrap items-center gap-3 px-4 py-2 text-fg-muted text-xs">
+    <section aria-label="Trace waterfall" className="border-y border-hairline tabular-nums">
+      <header className="flex flex-wrap items-center gap-2 px-4 py-2 text-fg-muted text-xs border-b border-hairline [&_button]:min-h-7 [&_button]:hover:text-fg [&_button[aria-pressed=true]]:text-fg">
         <span className="text-fg font-medium">Waterfall</span>
         <span className="text-fg font-mono">
           {rows.some((row) => typeof row.durationMs === "number") ? display("durationMs", total) : "Duration unknown"}
@@ -106,7 +108,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
           </button>
         )}
         <button
-          className=" rounded-md px-2 py-1 hover:bg-hover aria-pressed:bg-selected"
+          className="rounded-md px-2 py-1 hover:bg-hover aria-pressed:bg-selected"
           aria-pressed={sort}
           onClick={() => setSort(sort ? "off" : "on")}
         >
@@ -142,6 +144,7 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
             <div className={columns + " h-11 bg-panel/40 text-xs text-fg-muted"}>
               <span className="font-mono">{new Date(start).toISOString().slice(11, 23)} UTC</span>
               <div
+                role="img"
                 className="relative h-7 rounded-sm border border-hairline bg-field overflow-hidden"
                 aria-label="Full trace overview"
               >
@@ -167,46 +170,54 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
               <button className="text-left hover:text-fg" aria-pressed={wide} onClick={() => setWide(!wide)}>
                 {wide ? "Compact names ←" : "Operation →"}
               </button>
-              <div className="flex justify-between">
-                {ticks.map((tick) => <span key={tick}>{Number((tick * total / 4).toFixed(2))} ms</span>)}
+              <div className="relative h-full">
+                {ticks.map((tick) => (
+                  <span
+                    key={tick}
+                    className="absolute top-1/2 whitespace-nowrap font-mono text-[10px]"
+                    style={{
+                      left: tick * 25 + "%",
+                      transform: "translate(-" + (tick === 0 ? 0 : tick === 4 ? 100 : 50) + "%, -50%)"
+                    }}
+                  >
+                    {Number((tick * total / 4).toFixed(2))} ms
+                  </span>
+                ))}
               </div>
               <span className="text-right">Duration</span>
             </div>
             {spans.map((row, index) => {
-              let parent = row.parent ? parents.get(row.parent) : undefined
-              const ancestors = new Set<Entry>()
-              while (parent && !ancestors.has(parent) && ancestors.size < 6) {
-                ancestors.add(parent)
-                parent = parent.parent ? parents.get(parent.parent) : undefined
-              }
+              const branch = branches.get(row)?.slice(-6) ?? []
               const failed = /error|fail|^2$/i.test(state(row))
 
               const count = children.get(row.span)?.length ?? 0
               return (
                 <div key={String(row.span) + index} className="relative">
-                  {!sort &&
-                    [...ancestors].map((ancestor, depth) => (
-                      <span
-                        key={String(ancestor.span)}
-                        aria-hidden
-                        className="absolute inset-y-0 border-l border-icon/30 pointer-events-none"
-                        style={{ left: 20 + depth * 13 }}
-                      />
-                    ))}
-                  {!sort && ancestors.size > 0 && (
+                  {branch.map((continues, depth) => (
                     <span
+                      key={depth}
                       aria-hidden
-                      className="absolute top-1/2 w-3 border-t border-icon/30 pointer-events-none"
-                      style={{ left: 20 + (ancestors.size - 1) * 13 }}
-                    />
-                  )}
+                      className={"absolute pointer-events-none border-icon/30 " + (
+                        depth === branch.length - 1
+                          ? "top-0 h-1/2 w-3 border-l border-b"
+                          : continues
+                          ? "inset-y-0 border-l"
+                          : ""
+                      )}
+                      style={{ left: 20 + depth * 13 }}
+                    >
+                      {continues && depth === branch.length - 1 && (
+                        <span className="absolute top-full h-full -left-px border-l border-icon/30" />
+                      )}
+                    </span>
+                  ))}
                   {count > 0 && !sort && (
                     <button
                       type="button"
                       aria-label={(folds.has(row.span) ? "Expand " : "Collapse ") + title(row)}
                       aria-expanded={!folds.has(row.span)}
                       className="absolute z-[1] top-1/2 -translate-y-1/2 min-w-4 h-4 px-0.5 text-[10px] text-fg-muted rounded border border-hairline bg-panel hover:text-fg"
-                      style={{ left: 12 + ancestors.size * 13 }}
+                      style={{ left: 12 + branch.length * 13 }}
                       onClick={() => {
                         const next = new Set(folds)
                         if (next.has(row.span)) next.delete(row.span)
@@ -220,20 +231,19 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                   <button
                     aria-pressed={current === row}
                     data-span-index={index}
+                    tabIndex={current === row ? 0 : -1}
                     aria-keyshortcuts="ArrowUp ArrowDown Home End ArrowLeft ArrowRight"
                     onKeyDown={(event) => moveSpan(event, { spans, index, sort, count, folds, setFolds })}
                     onClick={() => {
                       select(row)
                       setExpanded(true)
-                      setQuery("")
-                      setPanel("Fields")
                     }}
                     className={columns +
                       " w-full focus-ring focus-visible:-outline-offset-1 text-left h-8 hover:bg-hover active:bg-pressed aria-pressed:bg-selected"}
                   >
                     <span
                       className="truncate text-xs"
-                      style={{ paddingLeft: (sort ? 0 : ancestors.size * 13) + 18 }}
+                      style={{ paddingLeft: (sort ? 0 : branch.length * 13) + 18 }}
                       title={[title(row), row.app, row.service].filter(Boolean).join(" · ")}
                     >
                       <span
@@ -246,6 +256,11 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                       </span>
                     </span>
                     <span className="relative h-full bg-[linear-gradient(to_right,var(--color-hairline)_1px,transparent_1px)] bg-size-[25%_100%]">
+                      <span
+                        aria-hidden
+                        className="absolute inset-y-0 border-x border-sky-500/20 bg-sky-500/5"
+                        style={{ left: selectedStart + "%", width: selectedWidth + "%" }}
+                      />
                       {!!later.length && (
                         <i
                           title="Request ended"
@@ -254,6 +269,8 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                         />
                       )}
                       <span
+                        title={title(row) + " · +" + display("durationMs", Number(row.at) - start) + " · " +
+                          display("durationMs", row.durationMs)}
                         className={"absolute top-1/2 h-2.5 min-w-px -translate-y-1/2 rounded-[1px] " +
                           (failed
                             ? "bg-danger"
@@ -276,106 +293,19 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
           </div>
         </div>
         {expanded && (
-          <div className="min-w-0 mx-4 mt-5 mb-16 rounded-lg border border-hairline bg-panel/50 p-4 @min-[920px]:m-0 @min-[920px]:rounded-none">
-            <div className="mb-4 flex items-center justify-between gap-2 text-xs text-fg-muted">
-              Span <Identifier value={String(current.span ?? current.id)} />
-            </div>
-            <h3 className="mb-3 font-medium wrap-anywhere">
-              {title(current)} <span className="ml-2 text-fg-muted">{state(current)}</span>
-            </h3>
-            <p className="mb-4 text-xs text-fg-muted">
-              Start offset {display("durationMs", Number(current.at) - start)}
-              {later.includes(current) ? " (after response)" : ""}
-            </p>
-            <div className="mb-3 flex gap-4 border-b border-hairline text-xs">
-              {["Fields", "Logs", "Related spans"].map((tab) => (
-                <button
-                  key={tab}
-                  className="py-2 border-b border-transparent text-fg-muted aria-pressed:border-fg aria-pressed:text-fg"
-                  aria-pressed={panel === tab}
-                  onClick={() => setPanel(tab)}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
-            {panel === "Logs" ?
-              <TraceLogs current={current} /> :
-              panel === "Related spans" ?
-              (
-                <div className="grid gap-2 text-xs">
-                  {[parents.get(current.parent), ...children.get(current.span) ?? []].filter((item): item is Entry =>
-                    !!item
-                  ).map((item) => (
-                    <button
-                      key={String(item.span)}
-                      className="grid gap-1 text-left rounded-md p-2 hover:bg-hover"
-                      onClick={() => {
-                        setFolds(new Set())
-                        select(item)
-                        setPanel("Fields")
-                      }}
-                    >
-                      <span className="text-fg-muted">
-                        {item.span === current.parent ? "Parent" : "Child"} · {display("durationMs", item.durationMs)}
-                      </span>
-                      {title(item)}
-                    </button>
-                  ))}
-                  {!parents.has(current.parent) && !children.has(current.span) && "No related spans"}
-                </div>
-              ) :
-              (
-                <>
-                  <SearchField
-                    aria-label="Filter span fields"
-                    placeholder="Filter fields"
-                    value={query}
-                    onValueChange={setQuery}
-                  />
-                  <h4 className="mt-4 mb-3 text-xs font-medium">Fields · {attributes.length}</h4>
-                  <dl className="grid gap-3 text-xs">
-                    {attributes.map((
-                      [key, value]
-                    ) => (
-                      <div key={key} className="grid gap-1">
-                        <dt className="text-fg-muted capitalize">
-                          {key === "durationMs" ? "Duration" : key.replace(/Id$/, " ID")}
-                        </dt>
-                        <dd className="font-mono wrap-anywhere">
-                          {key === "at" ?
-                            new Date(Number(value)).toISOString() :
-                            /Id$|^(trace|parent|span)$/.test(key)
-                            ? <Identifier value={String(value)} />
-                            : display(key, value)}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {databaseStats.length > 0 && (
-                    <section className="mt-5 border-t border-hairline pt-4">
-                      <h4 className="mb-3 font-medium">Database queries</h4>
-                      <dl className="grid grid-cols-2 gap-3">
-                        {databaseStats.map(([key, value]) => (
-                          <div key={key}>
-                            <dt className="text-xs text-fg-muted">
-                              {key === "totalMs"
-                                ? "Total time"
-                                : key === "maxMs"
-                                ? "Slowest query"
-                                : key === "count"
-                                ? "Queries"
-                                : "Failed"}
-                            </dt>
-                            <dd className="mt-1 text-base">{display(key, value)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </section>
-                  )}
-                </>
-              )}
-          </div>
+          <SpanInspector
+            key={String(current.span ?? current.id)}
+            current={current}
+            rows={rows}
+            visible={visible}
+            start={start}
+            afterResponse={later.includes(current)}
+            navigate={(row) => {
+              setFolds(new Set())
+              if (database && !databaseSpans.includes(row)) setDatabase("off")
+              select(row)
+            }}
+          />
         )}
       </div>
     </section>

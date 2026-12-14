@@ -1,3 +1,8 @@
+/**
+ * Log levels and timing summaries for the selected window.
+ * @stability unstable
+ * @since 0.0.1
+ */
 import { type Entry, state } from "../../../lib/records.ts"
 
 /**
@@ -18,13 +23,18 @@ export function distribution(rows: ReadonlyArray<Entry>) {
     start: first + width * index,
     count: 0,
     errors: 0,
+    warnings: 0,
     slowest: 0
   }))
   const durations: Array<number> = []
+
   for (const row of samples) {
     const bucket = buckets[Math.floor((Number(row.at) - first) / width)]!
+
     bucket.count++
     if (/error|fail|fatal|^2$/i.test(state(row))) bucket.errors++
+    else if (/^warn(ing)?$/i.test(state(row))) bucket.warnings++
+
     if (typeof row.durationMs === "number") {
       durations.push(row.durationMs)
       bucket.slowest = Math.max(bucket.slowest, row.durationMs)
@@ -34,5 +44,7 @@ export function distribution(rows: ReadonlyArray<Entry>) {
   durations.sort((a, b) => a - b)
   const peak = Math.max(...buckets.map((bucket) => bucket.count))
   const errors = buckets.reduce((sum, bucket) => sum + bucket.errors, 0)
-  return { samples, first, last, width, buckets, durations, peak, errors }
+  const warnings = buckets.reduce((sum, bucket) => sum + bucket.warnings, 0)
+
+  return { warnings, samples, first, last, width, buckets, durations, peak, errors }
 }

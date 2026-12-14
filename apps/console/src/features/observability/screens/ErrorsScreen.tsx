@@ -1,6 +1,6 @@
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display, keyOf, title } from "../../../lib/records.ts"
-import { MetricPlot } from "../components/MetricPlot.tsx"
+import { MetricGrid } from "../components/MetricPlot.tsx"
 import { SignalRows } from "../components/SignalRows.tsx"
 import { metricCharts } from "../model/metrics.ts"
 
@@ -41,9 +41,7 @@ export function ErrorsScreen() {
           <h2 className="font-medium">Failed traces · {missing ? "Unavailable" : failures.length}</h2>
           <span className="text-xs text-fg-muted">Sampled · Last {view.since} · UTC</span>
         </header>
-        <div className="grid gap-3 @min-[780px]:grid-cols-2">
-          {charts.map((chart) => <MetricPlot key={chart.name} chart={chart} />)}
-        </div>
+        <MetricGrid charts={charts} />
         {!missing && !failures.length && <p className="text-fg-muted">No failed traces returned for this window.</p>}
       </section>
       {failures.length > 0 && <SignalRows rows={failures} />}

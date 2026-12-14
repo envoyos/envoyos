@@ -10,6 +10,7 @@ import { searchCommands } from "../features/data/atoms/searchActions.ts"
 import { executionCommands } from "../features/execution/atoms/executionActions.ts"
 import { intelligenceCommands } from "../features/intelligence/atoms/intelligenceActions.ts"
 import { telemetryCommands } from "../features/observability/atoms/telemetryActions.ts"
+import { changeInstallation, inviteReader, simulateAccess } from "../features/platform/atoms/installations.ts"
 import { setCapability, setQuota, setSchedule } from "../features/platform/atoms/workloads.ts"
 import { installationChange } from "../features/settings/atoms/installation.ts"
 import { notificationsCommands } from "../features/settings/atoms/notificationsActions.ts"
@@ -23,6 +24,9 @@ import type { Operation } from "./operation.ts"
  * @since 0.0.1
  */
 export const commands: Record<Change["action"], Operation> = {
+  inviteReader,
+  changeInstallation,
+  simulateAccess,
   installationChange,
   quota: setQuota,
   setSchedule,

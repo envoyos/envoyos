@@ -9,7 +9,10 @@ import { Effect } from "effect"
 import { Atom } from "effect/reactivity"
 
 import type { Projection } from "../../../atoms/context.ts"
+import { installationRow } from "../model/installation.ts"
 
+const installationsAtom = EnvoyosApiClient.query("installations", "list", { reactivityKeys: queryKeys.platform.list })
+  .pipe(Atom.refreshOnWindowFocus)
 const systemApplicationsAtom = EnvoyosApiClient.query("system", "applications", {
   reactivityKeys: queryKeys.platform.list
 })
@@ -29,7 +32,13 @@ const machinesListAtom = EnvoyosApiClient.query("machines", "list", {
  * @since 0.0.1
  */
 export const platformQueries = {
-  "applications": (_view, get) => get.result(systemApplicationsAtom),
+  "applications": Effect.fnUntraced(function*(_view, get) {
+    const [apps, installed] = yield* Effect.all([get.result(systemApplicationsAtom), get.result(installationsAtom)], {
+      concurrency: "unbounded"
+    })
+    const ids = new Set(installed.map((app) => app.slug))
+    return [...apps.filter((app) => !ids.has(app.id)), ...installed.map(installationRow)]
+  }),
   "deployments": Effect.fnUntraced(function*(_view, get) {
     const release = yield* get.result(systemStatusAtom)
 

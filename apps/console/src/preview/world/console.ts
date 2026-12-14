@@ -1,6 +1,7 @@
 import { platformVersion } from "@envoyos/protocol/Version"
 import type { Page } from "../../features/shell/model/pages.ts"
 import type { Entry, View } from "../../lib/records.ts"
+import { previewInstallations } from "./installed.ts"
 import { traceSpans } from "./traceSpans.ts"
 
 /**
@@ -348,6 +349,7 @@ export function createWorld(scenario: string) {
     alerts: [],
     guests: [{
       name: "Demo reviewer",
+      demo: true,
       id: "demo-1",
       role: "viewer",
       guest: "reviewer",
@@ -511,5 +513,6 @@ export function createWorld(scenario: string) {
       []
   }))
 
+  fixtures.applications.push(...previewInstallations(now))
   return { fixtures, records, runs, minute, trace, now, workloads }
 }

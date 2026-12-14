@@ -1,0 +1,340 @@
+import { Change, Decision, type Installed, Simulation } from "@envoyos/api/Installations"
+import { useMutation } from "@envoyos/react/Requests"
+import { Button } from "@envoyos/ui/button"
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from "@envoyos/ui/dialog"
+import { Input } from "@envoyos/ui/input"
+import { Switch } from "@envoyos/ui/switch"
+import { Schema } from "effect"
+import { Atom } from "effect/reactivity"
+import { useState } from "react"
+
+import { useSavedChange } from "../../../hooks/useSavedChange.ts"
+import { useScreen } from "../../../hooks/useScreen.ts"
+import { InstallationHistory } from "./InstallationHistory.tsx"
+import { ReaderInvite } from "./ReaderInvite.tsx"
+
+type App = typeof Installed.Type
+type Edit = typeof Change.Type
+
+function TestAccess({ app, operation, close }: { app: App; operation: string; close: () => void }) {
+  const { operator } = useScreen()
+  const command = operator.command("simulateAccess")
+  const { submit, result } = useMutation(command)
+  const [resource, setResource] = useState(app.slug)
+  const decision = result._tag === "Success" && Schema.is(Decision)(result.value) ? result.value : undefined
+  const reset = () => command.registry.set(command.atom, Atom.Reset)
+  const payload = { operation, resource: resource.trim() }
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          reset()
+          close()
+        }
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Check access</DialogTitle>
+          <DialogDescription>
+            See whether {app.name} can use{" "}
+            <code className="break-all">{operation}</code>. This check won’t run the operation or change access.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (Schema.is(Simulation)(payload)) {
+              submit({ row: { ...payload, id: app.id }, key: crypto.randomUUID(), value: "" })
+            }
+          }}
+        >
+          <DialogBody className="grid gap-3">
+            <label className="grid gap-2 text-left">
+              Resource<Input
+                required
+                maxLength={256}
+                disabled={result.waiting}
+                value={resource}
+                onChange={(event) => {
+                  reset()
+                  setResource(event.target.value)
+                }}
+              />
+            </label>
+            {decision && (
+              <div role="status" className="grid gap-1 rounded-lg border border-hairline bg-field p-3 text-left">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="capitalize">{decision.decision}</strong>
+                  <span className="text-xs text-fg-muted">{decision.source}</span>
+                </div>
+                <p className="wrap-anywhere">{decision.reason}</p>
+              </div>
+            )}
+            {result._tag === "Failure" && (
+              <p role="alert" className="text-danger">Couldn’t check access. Verify the resource and try again.</p>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <DialogClose render={<Button variant="ghost" type="button" />}>Close</DialogClose>
+            <Button type="submit" disabled={!Schema.is(Simulation)(payload) || result.waiting}>
+              {result.waiting ? "Checking…" : "Check access"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ChangeReview({ app, change, close }: { app: App; change: Edit; close: () => void }) {
+  const { operator } = useScreen()
+  const command = operator.command("changeInstallation")
+  const { submit, result } = useMutation(command)
+  const [name, setName] = useState(app.name)
+  const payload = change.action === "rename" ? { ...change, name: name.trim() } : change
+  const [title, description] = {
+    disable: [
+      "Disable app",
+      "Block new access and remove this app from Home. Stored data stays intact. Cached copies may remain and signed links can work until they expire."
+    ],
+    enable: [
+      "Enable app",
+      "Restore access to this app with its current permissions."
+    ],
+    rename: ["Edit display name", "Use this name across Home and Console. The origin and app ID stay the same."],
+    reset: [
+      "Reset display name",
+      "Use the publisher’s default name, “" + app.defaultName + "”, across Home and Console."
+    ],
+    grants: [
+      "Update permissions",
+      "Review access for " + app.name + ". Existing copies and signed links may remain available until they expire."
+    ]
+  }[change.action]
+  const dismiss = () => {
+    command.registry.set(command.atom, Atom.Reset)
+    close()
+  }
+  useSavedChange(result._tag === "Success" && !result.waiting, "Application updated", dismiss)
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !result.waiting) dismiss()
+      }}
+    >
+      <DialogContent showClose={!result.waiting}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (Schema.is(Change)(payload)) {
+              submit({ row: { ...payload, id: app.id }, key: crypto.randomUUID(), value: "" })
+            }
+          }}
+        >
+          <DialogBody className="grid gap-3">
+            {change.action === "rename" && (
+              <label className="grid gap-2 text-left">
+                Display name<Input
+                  required
+                  disabled={result.waiting}
+                  maxLength={128}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </label>
+            )}
+            {change.action === "grants" &&
+              app.optional.filter((item) => app.grants.includes(item) !== change.grants.includes(item)).map((item) => (
+                <div key={item} className="flex items-start justify-between gap-3">
+                  <code className="break-all">{item}</code>
+                  <span>{change.grants.includes(item) ? "Allow" : "Revoke"}</span>
+                </div>
+              ))}
+            {change.action === "enable" && (
+              <p className="wrap-anywhere">Permissions · {app.grants.join(", ") || "None"}</p>
+            )}
+            <p className="text-xs text-fg-muted wrap-anywhere">{app.origin} · Revision {change.revision}</p>
+            {result._tag === "Failure" && (
+              <p role="alert" className="text-danger">
+                Couldn’t save changes. Refresh the app and verify your owner session before retrying.
+              </p>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <DialogClose render={<Button variant="ghost" disabled={result.waiting} type="button" />}>
+              Cancel
+            </DialogClose>
+            <Button
+              type="submit"
+              disabled={result.waiting || !Schema.is(Change)(payload) ||
+                (payload.action === "rename" && payload.name === app.name)}
+            >
+              {result.waiting ? "Saving…" : change.action === "rename" ? "Save name" : title}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function Permissions({ app, review }: { app: App; review: (change: Edit) => void }) {
+  const [grants, setGrants] = useState(app.grants)
+  const [test, setTest] = useState("")
+  const changed = app.optional.some((item) => grants.includes(item) !== app.grants.includes(item))
+  return (
+    <section className="grid min-w-0 gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-medium">Permissions</h3>
+        {changed
+          ? (
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" onClick={() => setGrants(app.grants)}>Discard</Button>
+              <Button size="sm" onClick={() => review({ action: "grants", revision: app.revision, grants })}>
+                Review changes
+              </Button>
+            </div>
+          )
+          : (
+            <span className="text-xs text-fg-muted">
+              {app.grants.length}
+              {app.status === "active" ? " granted" : " configured"}
+            </span>
+          )}
+      </header>
+      <ul className="divide-y divide-hairline rounded-xl border border-hairline">
+        {!app.required.length && !app.optional.length && (
+          <li className="p-4 text-fg-muted">No permissions requested.</li>
+        )}
+        {[...app.required, ...app.optional].map((operation) => {
+          const required = app.required.includes(operation)
+          return (
+            <li className="flex flex-wrap items-center gap-3 px-4 py-3" key={operation}>
+              <div className="mr-auto grid min-w-0 gap-1">
+                <code className="break-all text-xs">{operation}</code>
+                <span className="text-xs text-fg-muted">
+                  {required ? "Required" : "Optional"} · {grants.includes(operation) !== app.grants.includes(operation)
+                    ? (grants.includes(operation) ? "Will grant" : "Will revoke")
+                    : app.grants.includes(operation)
+                    ? (app.status === "active" ? "Granted" : "Inactive")
+                    : "Off"}
+                </span>
+              </div>
+              <Button aria-label={"Check " + operation} variant="ghost" size="sm" onClick={() => setTest(operation)}>
+                Check
+              </Button>
+              <Switch
+                size="sm"
+                aria-label={operation}
+                checked={grants.includes(operation)}
+                disabled={required || app.status !== "active"}
+                onCheckedChange={(checked) =>
+                  setGrants(checked ? [...grants, operation] : grants.filter((item) => item !== operation))}
+              />
+            </li>
+          )
+        })}
+      </ul>
+      {test && <TestAccess app={app} operation={test} close={() => setTest("")} />}
+    </section>
+  )
+}
+
+/** @internal */
+export function InstallationPanel({ app, audit }: { app: App; audit: unknown }) {
+  const { operator } = useScreen()
+  const [change, setChange] = useState<Edit>()
+  const { status, revision } = app
+  const active = status === "active"
+  const editable = active || status === "disabled"
+  return (
+    <>
+      <section className="min-w-0 divide-y divide-hairline rounded-xl border border-hairline">
+        <dl className="grid grid-cols-2 gap-4 p-4 @min-[640px]:grid-cols-4 [&_dt]:text-xs [&_dt]:text-fg-muted [&_dd]:mt-1 [&_dd]:wrap-anywhere">
+          <div>
+            <dt>Publisher</dt>
+            <dd>{app.publisher}</dd>
+          </div>
+          <div>
+            <dt>Version</dt>
+            <dd>{app.version}</dd>
+          </div>
+          <div>
+            <dt>Last used</dt>
+            <dd>{app.lastUsed === null ? "Never" : new Date(app.lastUsed).toLocaleString()}</dd>
+          </div>
+          <div>
+            <dt>Revision</dt>
+            <dd>{revision}</dd>
+          </div>
+        </dl>
+        <div className="flex flex-wrap items-center gap-2 p-4">
+          <div className="mr-auto min-w-0">
+            <h3 className="font-medium">Display name</h3>
+            <p className="text-xs text-fg-muted wrap-anywhere">
+              {app.nameLocked
+                ? "Locked by operator"
+                : app.nameSource === "publisher"
+                ? "Publisher default"
+                : "Owner override · Default is " + app.defaultName}
+            </p>
+          </div>
+          {!app.nameLocked && editable && (
+            <>
+              {app.nameSource === "owner" && (
+                <Button size="sm" variant="ghost" onClick={() => setChange({ revision, action: "reset" })}>
+                  Reset
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setChange({ revision, action: "rename", name: app.name })}
+              >
+                Edit name
+              </Button>
+            </>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 p-4">
+          <div className="mr-auto min-w-0">
+            <h3 className="font-medium">Installation</h3>
+            <p className="break-all font-mono text-xs text-fg-muted">{app.id}</p>
+          </div>
+          {active && app.healthy && <ReaderInvite app={app} />}
+          {status === "disabled" && !app.canEnable && (
+            <p className="text-xs text-fg-muted">Verify health and credentials on the host before enabling.</p>
+          )}
+          {(active || app.canEnable) && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setChange({ revision, action: active ? "disable" : "enable" })}
+            >
+              {active ? "Disable app" : "Enable app"}
+            </Button>
+          )}
+        </div>
+      </section>
+      <Permissions key={revision} app={app} review={setChange} />
+      <InstallationHistory id={app.id} slug={app.slug} audit={audit} preview={operator.preview} />
+      {change && <ChangeReview app={app} change={change} close={() => setChange(undefined)} />}
+    </>
+  )
+}

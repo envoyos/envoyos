@@ -2,6 +2,8 @@
 
 Home uses one TanStack Router app for the [launcher](src/features/home) at `/` and [account access](src/features/account) at `/auth`. Both routes use the same origin and Vite build.
 
+The signed-in dashboard adds active, healthy web apps to the launcher. It supplies the display name and exact origin. Pin an app to keep it first, or press Ctrl+K or Cmd+K to search.
+
 Run `pnpm preview:home` at the repository root. Open the [sample launcher](http://localhost:4001/?preview) or [sign-in preview](http://localhost:4001/auth?preview). Run `pnpm --filter @envoyos/home build` for the static output in `dist/web`.
 
 The edge forwards `/auth/authorize` and `/identity/*` to the [server](../server/README.md). Keep the [passkey origin](../../docs/platform/identity.md) stable across upgrades.

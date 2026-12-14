@@ -4,6 +4,7 @@ import { samePolicy } from "../features/intelligence/model/spend.ts"
 import type { Change } from "../lib/actions.ts"
 import type { Entry } from "../lib/records.ts"
 import type { createWorld } from "./world/console.ts"
+import { previewInstallationAction } from "./world/installed.ts"
 
 /**
  * Simulate mutations against this tab’s records.
@@ -13,6 +14,9 @@ import type { createWorld } from "./world/console.ts"
  */
 export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof createWorld>) {
   return (action: Change["action"]) => ({ row, value }: Pick<Change, "row" | "value">) => Effect.sync(() => {
+    if (action === "simulateAccess" || action === "changeInstallation" || action === "inviteReader") {
+      return previewInstallationAction(fixtures, action, row)
+    }
     if (action === "installationChange") {
       const status = Schema.decodeUnknownSync(installation)(fixtures.updates[0])
       const change = Schema.decodeUnknownSync(releaseAction)(row)

@@ -16,6 +16,12 @@ The [Console guide](../../docs/operations/console.md) covers the signed-in works
 2. Select a span to inspect its fields. Use the trace ID to correlate it with [Logs](http://localhost:4004/logs?preview=workspace). Match the time window to the request.
 3. Check [Resources](http://localhost:4004/infrastructure?preview=workspace) for latency or queue changes in the same window. A spike alone does not identify the cause.
 
+## Review an independent app
+
+Open [Journal](http://localhost:4004/applications/journal?preview=workspace) to check an operation against the saved permissions. Change an optional permission and review the grant or revocation before saving. Expand an audit event to see who made the change and which release it affected. Export JSON includes the filtered events, up to the latest 1,000.
+
+**Invite reader** creates a one-time code. Share it privately and confirm the guest in **Settings → Guests** after they redeem it. [Library](http://localhost:4004/applications/library?preview=workspace) shows a disabled installation with an operator-locked name.
+
 ## Give an app model access
 
 In a signed-in workspace, connect a provider, create a model profile, then choose the application in **Model access**. Assign a compatible profile to each role and set a budget. Check **Usage** after the first request. The [AI guide](../../docs/intelligence/ai.md) explains how limits apply across roles.

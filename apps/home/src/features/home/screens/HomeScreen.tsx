@@ -3,12 +3,13 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { AppMark } from "@envoyos/react-host/AppLabel"
+import { AppIdentities, AppMark } from "@envoyos/react-host/AppLabel"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { usePreference } from "@envoyos/react/Access"
 import { installation, origins } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
+import { useAtomValue } from "@envoyos/react/Runtime"
 import {
   ArrowUpRight,
   BookOpen,
@@ -20,6 +21,8 @@ import {
   StarIcon,
   UserRound
 } from "@envoyos/ui/icons"
+import { homeAtom } from "../../../atoms/home.ts"
+import { example } from "../../../preview/home.ts"
 
 import { ThemeSwitch } from "@envoyos/ui/theme"
 import { useHotkey } from "@tanstack/react-hotkeys"
@@ -65,12 +68,24 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     installation?.defaultApp ?? "console"
   )
 
-  const products = Object.values(installation?.apps ?? {}).filter(({ id }) =>
-    !["home", "auth", "console", "share"].includes(id)
+  const dashboard = useAtomValue(preview ? example : homeAtom)
+  const identities = new Map(dashboard._tag === "Success" ? dashboard.value.apps.map((app) => [app.id, app]) : [])
+  const products = new Map(
+    Object.values(installation?.apps ?? {}).map(({ id, name, origin }) => [id, { id, name, origin }])
   )
+  if (dashboard._tag === "Success") {
+    for (const app of dashboard.value.apps) {
+      products.set(app.id, {
+        id: app.id,
+        name: app.name,
+        origin: app.origin ?? products.get(app.id)?.origin ?? "https://" + app.host
+      })
+    }
+  }
+  for (const id of ["home", "auth", "console", "share", "ui"]) products.delete(id)
   const apps = [
     ...developer ? [{ id: "ui", name: "UI kit", icon: Boxes, href: kit }] : [],
-    ...products.map(({ id, name, origin }) => ({ id, name, href: origin, icon: undefined })),
+    ...[...products.values()].map(({ id, name, origin }) => ({ id, name, href: origin, icon: undefined })),
     {
       id: "console",
       name: installation?.apps.console?.name ?? "Console",
@@ -124,46 +139,48 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             <kbd className="hidden text-xs sm:inline">{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
           </button>
         </div>
-        <nav aria-label="Apps" className="grid gap-2 sm:grid-cols-3">
-          {apps.toSorted((a, b) => Number(b.id === favorite) - Number(a.id === favorite)).map((
-            { id, name, icon: Icon, href }
-          ) => (
-            <div
-              key={id}
-              className="flex items-center rounded-lg border border-hairline bg-linear-to-br from-panel to-bg pr-3 hover:border-icon-muted"
-            >
-              <a className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-4 font-medium sm:py-6" href={href}>
-                {Icon && !useAppMark(id) ? <Icon size={18} /> : <AppMark app={id} />}
-                <span className="truncate">{name}</span>
-              </a>
-              <button
-                aria-label={"Pin " + name}
-                aria-pressed={id === favorite}
-                className="rounded p-1 text-icon-muted hover:text-fg aria-pressed:text-accent"
-                onClick={() => setFavorite(id === favorite ? "" : id)}
+        <AppIdentities value={identities}>
+          <nav aria-label="Apps" className="grid gap-2 sm:grid-cols-3">
+            {apps.toSorted((a, b) => Number(b.id === favorite) - Number(a.id === favorite)).map((
+              { id, name, icon: Icon, href }
+            ) => (
+              <div
+                key={id}
+                className="flex items-center rounded-lg border border-hairline bg-linear-to-br from-panel to-bg pr-3 hover:border-icon-muted"
               >
-                <StarIcon size={15} />
-              </button>
-            </div>
-          ))}
-        </nav>
-        <Suspense fallback={<p role="status" className="mt-8 text-fg-muted">Loading activity…</p>}>
-          <Personal
-            preview={preview}
-            consoleUrl={consoleUrl}
-            open={open}
-            close={() => setOpen(false)}
-            entries={[
-              ...apps.map(({ id, name, href, icon }) => ({
-                name,
-                href,
-                icon,
-                app: icon && !useAppMark(id) ? undefined : id
-              })),
-              ...resources
-            ]}
-          />
-        </Suspense>
+                <a className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-4 font-medium sm:py-6" href={href}>
+                  {Icon && !useAppMark(id) ? <Icon size={18} /> : <AppMark app={id} />}
+                  <span className="truncate">{name}</span>
+                </a>
+                <button
+                  aria-label={"Pin " + name}
+                  aria-pressed={id === favorite}
+                  className="rounded p-1 text-icon-muted hover:text-fg aria-pressed:text-accent"
+                  onClick={() => setFavorite(id === favorite ? "" : id)}
+                >
+                  <StarIcon size={15} />
+                </button>
+              </div>
+            ))}
+          </nav>
+          <Suspense fallback={<p role="status" className="mt-8 text-fg-muted">Loading activity…</p>}>
+            <Personal
+              preview={preview}
+              consoleUrl={consoleUrl}
+              open={open}
+              close={() => setOpen(false)}
+              entries={[
+                ...apps.map(({ id, name, href, icon }) => ({
+                  name,
+                  href,
+                  icon,
+                  app: icon && !useAppMark(id) ? undefined : id
+                })),
+                ...resources
+              ]}
+            />
+          </Suspense>
+        </AppIdentities>
         {resources.length > 0 && (
           <nav
             aria-label="Resources"

@@ -5,7 +5,18 @@
  */
 import { CameraIcon, ChartLineIcon, FolderIcon, LayoutGridIcon, ServerIcon } from "@envoyos/ui/icons"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
+import { createContext, use, useState } from "react"
 import { identity } from "./IdentityMark.tsx"
+
+/**
+ * The host supplies trusted origins only for active, healthy web apps.
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
+ */
+export const AppIdentities = createContext<
+  ReadonlyMap<string, { name: string; origin?: string | undefined; icon?: string | undefined }>
+>(new Map())
 
 const appMarks = new Map([
   ["system", [ServerIcon, "bg-field", "text-icon"] as const],
@@ -23,12 +34,18 @@ export function appName(app: string) {
 }
 
 export function AppMark({ app, large = false }: { app: string; large?: boolean }) {
-  const src = identity?.apps[app]?.icon ?? identity?.apps[app]?.logo
+  const registered = use(AppIdentities).get(app)
+  const [failed, setFailed] = useState("")
+  const src = registered?.origin && registered.icon && /^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/.test(registered.icon)
+    ? new URL(registered.icon, registered.origin).href :
+    identity?.apps[app]?.icon ?? identity?.apps[app]?.logo
 
-  if (src) {
+  if (src && failed !== src) {
     return (
       <img
         src={src}
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(src)}
         alt=""
         className={large ? "size-10 rounded-[11px] object-contain" : "size-4 rounded-sm object-contain"}
       />
@@ -52,7 +69,7 @@ export function AppLabel({ app }: { app: string }) {
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle">
       <AppMark app={app} />
-      <span className="truncate">{appName(app)}</span>
+      <span className="truncate">{use(AppIdentities).get(app)?.name ?? appName(app)}</span>
     </span>
   )
 }

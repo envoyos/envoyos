@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from "react"
+import { listView } from "../lib/view.ts"
 import { useScreen } from "./useScreen.ts"
 
 /**
@@ -10,7 +11,7 @@ import { useScreen } from "./useScreen.ts"
 export function useSavedChange(saved: boolean, message?: string, close?: () => void) {
   const { operator, view, notify } = useScreen()
   const finish = useEffectEvent(() => {
-    if (operator.preview) operator.list(view).invalidate()
+    if (operator.preview) operator.list(listView(view)).invalidate()
     if (message) notify(message)
     close?.()
   })

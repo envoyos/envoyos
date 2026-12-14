@@ -3,9 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Installed } from "@envoyos/api/Installations"
 import { installation, type releaseAction } from "@envoyos/protocol/Installation"
 import { AppMark } from "@envoyos/react-host/AppLabel"
-import { useMutation } from "@envoyos/react/Requests"
+import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,
@@ -186,6 +187,7 @@ function Release({ status }: { status: typeof installation.Type }) {
           ))}
         </ul>
       </section>
+      <InstalledReleases />
       {review && (
         <Dialog
           open
@@ -225,6 +227,38 @@ export function UpdatesScreen() {
       <p className="text-fg-muted">
         Run envoyos service on the host to check releases and manage apps from Console.
       </p>
+      <InstalledReleases />
+    </section>
+  )
+}
+
+function InstalledReleases() {
+  const { operator, view, href } = useScreen()
+  const { result } = useQuery(operator.list({ ...view, page: "applications", id: "", before: "" }))
+  if (result._tag === "Failure") return <p role="alert">Couldn’t load installed releases.</p>
+  if (result._tag !== "Success") return null
+  const apps = result.value.map((row) => row.installation).filter(Schema.is(Installed))
+  if (!apps.length) return null
+  return (
+    <section className="grid w-full gap-3 text-left">
+      <h2 className="font-medium">Independent apps</h2>
+      <ul className="divide-y divide-hairline rounded-xl border border-hairline">
+        {apps.map((app) => (
+          <li key={app.id}>
+            <a className="flex items-center gap-3 rounded-xl p-4 hover:bg-hover" href={href("applications", app.slug)}>
+              <AppMark app={app.slug} large />
+              <div className="mr-auto min-w-0">
+                <h3 className="truncate font-medium">{app.name}</h3>
+                <p className="truncate text-xs text-fg-muted">
+                  {app.publisher} · {app.status === "active" && !app.healthy ? "unhealthy" : app.status}
+                </p>
+              </div>
+              <span className="text-xs text-fg-muted">{app.version}</span>
+              <ArrowRightIcon size={14} />
+            </a>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

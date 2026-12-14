@@ -50,7 +50,7 @@ export default function Activity({ preview, consoleUrl, entries, open, close }: 
     [
       "Applications",
       "applications",
-      apps.map((app) => ({ id: app.id, title: app.name, status: app.host, href: "https://" + app.host }))
+      apps.map((app) => ({ id: app.id, title: app.name, status: app.host, href: app.origin ?? "https://" + app.host }))
     ],
     ["Approvals", "approvals", approvals],
     ["Inbox", "inbox", inbox],

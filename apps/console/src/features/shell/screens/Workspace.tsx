@@ -3,6 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Installed } from "@envoyos/api/Installations"
+import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { Launcher } from "@envoyos/react-host/Launcher"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
@@ -22,7 +24,7 @@ import { MenuIcon, PanelLeftIcon, RefreshCwIcon, Search } from "@envoyos/ui/icon
 import { Illustration } from "@envoyos/ui/illustration"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
-import { Predicate } from "effect"
+import { Predicate, Schema } from "effect"
 import { useEffect, useRef, useState } from "react"
 import { useMachineRows } from "../../platform/components/MachineIdentity.tsx"
 
@@ -79,6 +81,16 @@ export function Workspace(
   const { since, id, mode } = view
   const query = operator.list(listView(view))
   const { result, refresh } = useQuery(query)
+  const applications = useQuery(operator.list({ ...listView(view), page: "applications", id: "", before: "" })).result
+  const installed = applications._tag === "Success"
+    ? applications.value.map((row) => row.installation).filter(Schema.is(Installed))
+    : []
+  const available = installed.filter((app) => app.web && app.status === "active" && app.healthy)
+  const identities = new Map(
+    installed.map(
+      (app) => [app.slug, { name: app.name, origin: available.includes(app) ? app.origin : undefined, icon: app.icon }]
+    )
+  )
   const records = result._tag === "Success" ? result.value : []
   const machines = useMachineRows(page === "machines" ? records : [], operator.preview)
   const rows = page === "machines" ? machines : records
@@ -344,7 +356,9 @@ export function Workspace(
                     </div>
                   )}
                   <ScreenContext value={{ operator, view, rows, selected, href, name, act, close, notify: setMessage }}>
-                    <Outlet />
+                    <AppIdentities value={identities}>
+                      <Outlet />
+                    </AppIdentities>
                   </ScreenContext>
                 </>
               )}
@@ -363,16 +377,25 @@ export function Workspace(
           )}
         </div>
       </main>
-      <Launcher
-        dialog={launcher}
-        entries={[
-          ...pages.map(([key, name, icon]) => ({ name, icon, href: href(key, "", "") })),
-          ...(collectionOnly.has(page) ? [] : rows.slice(0, 50)).map((row) => ({
-            name: title(row),
-            href: href(page, page === "traces" ? String(row.trace ?? id) : keyOf(row))
-          }))
-        ]}
-      />
+      <AppIdentities value={identities}>
+        <Launcher
+          dialog={launcher}
+          entries={[
+            ...pages.map(([key, name, icon]) => ({ name, icon, href: href(key, "", "") })),
+            ...available.map((app) => ({
+              app: app.slug,
+              name: app.name,
+              href: scenario ? href("applications", app.slug) : app.origin
+            })),
+            ...(collectionOnly.has(page)
+              ? []
+              : rows.filter((row) => page !== "applications" || !row.installation).slice(0, 50)).map((row) => ({
+                name: title(row),
+                href: href(page, page === "traces" ? String(row.trace ?? id) : keyOf(row))
+              }))
+          ]}
+        />
+      </AppIdentities>
       {change && (
         <Confirm
           operator={operator}

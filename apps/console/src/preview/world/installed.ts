@@ -1,0 +1,123 @@
+import { Change, History, Installed, Invite, Simulation } from "@envoyos/api/Installations"
+import { Schema } from "effect"
+import { installationRow } from "../../features/platform/model/installation.ts"
+import type { Entry } from "../../lib/records.ts"
+
+/** @internal */
+export function previewInstallations(now: number) {
+  return ["Journal", "Library"].map((name, index) => {
+    const slug = name.toLowerCase()
+    const app: typeof Installed.Type = {
+      id: "b394fa28-c785-448d-a928-2069b6251a0" + index,
+      slug,
+      name,
+      defaultName: name,
+      nameLocked: index === 1,
+      canEnable: index === 1,
+      web: true,
+      nameSource: index === 1 ? "operator" : "publisher",
+      origin: "https://" + slug + ".example.com",
+      version: "1.2.0",
+      publisher: "Studio North",
+      status: index === 0 ? "active" : "disabled",
+      healthy: true,
+      revision: 2,
+      grants: index === 0 ? ["storage.objects.read", "search.documents.write"] : ["storage.objects.read"],
+      required: ["storage.objects.read"],
+      optional: ["search.documents.write", "notifications.send"],
+      lastUsed: now - 1850000
+    }
+    return {
+      ...installationRow(app),
+      audit: {
+        retentionDays: 90,
+        events: [{
+          at: now - 1500000,
+          actor: "Owner",
+          action: index === 0 ? "grants" : "disable",
+          target: slug,
+          reason: index === 0 ? "Allowed search indexing" : "Paused by owner",
+          outcome: "success",
+          requestId: crypto.randomUUID(),
+          digest: "sha256:" + "a".repeat(64),
+          grants: app.grants,
+          previousRevision: 1,
+          revision: 2
+        }]
+      }
+    }
+  })
+}
+
+/** @internal */
+export function previewInstallationAction(
+  fixtures: { applications: Array<Entry>; guests: Array<Entry> },
+  action: "simulateAccess" | "changeInstallation" | "inviteReader",
+  row: Entry
+) {
+  const index = fixtures.applications.findIndex((item) =>
+    Schema.is(Installed)(item.installation) && item.installation.id === row.id
+  )
+  const app = Schema.decodeUnknownSync(Installed)(fixtures.applications[index]?.installation)
+  if (action === "simulateAccess") {
+    const { operation } = Schema.decodeUnknownSync(Simulation)(row)
+    const allowed = app.status === "active" && app.grants.includes(operation)
+    return {
+      decision: allowed ? "allow" : "deny",
+      source: "Installation policy",
+      reason: app.status !== "active"
+        ? "The installation is disabled."
+        : allowed
+        ? "The owner granted this operation."
+        : "This operation is outside the current grants."
+    }
+  }
+  if (action === "inviteReader") {
+    const { label, days } = Schema.decodeUnknownSync(Invite)(row)
+    const id = crypto.randomUUID()
+    fixtures.guests.unshift({
+      id,
+      app: app.slug,
+      name: label,
+      role: "reader",
+      status: "Pending",
+      demo: false,
+      expires: Date.now() + days * 86400000
+    })
+    return { id, invitation: "preview-only", redeemUntil: Date.now() + 86400000, expires: Date.now() + days * 86400000 }
+  }
+  const payload = Schema.decodeUnknownSync(Change)(row)
+  if (payload.revision !== app.revision) throw new Error("Revision conflict")
+  const history = Schema.decodeUnknownSync(History)(fixtures.applications[index]?.audit)
+  const next: typeof Installed.Type = {
+    ...app,
+    revision: app.revision + 1,
+    ...payload.action === "rename"
+      ? { name: payload.name, nameSource: "owner" }
+      : payload.action === "reset"
+      ? { name: app.defaultName, nameSource: "publisher" }
+      : payload.action === "grants"
+      ? { grants: payload.grants }
+      : payload.action === "disable"
+      ? { status: "disabled", canEnable: true }
+      : { status: "active", canEnable: false }
+  }
+  const audit = {
+    ...history,
+    events: [{
+      at: Date.now(),
+      actor: "Owner",
+      action: payload.action,
+      target: app.slug,
+      reason: "Updated in Console",
+      outcome: "success",
+      requestId: crypto.randomUUID(),
+      digest: history.events[0]?.digest ?? "",
+      grants: next.grants,
+      previousRevision: app.revision,
+      revision: next.revision
+    }, ...history.events]
+  }
+  fixtures.applications[index] = { ...installationRow(next), audit }
+  return next
+}

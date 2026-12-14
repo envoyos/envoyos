@@ -13,6 +13,9 @@ import { type Entry, state } from "./records.ts"
  * @since 0.0.1
  */
 export const labels = {
+  inviteReader: "Invite a reader",
+  changeInstallation: "Edit application",
+  simulateAccess: "Check access",
   installationChange: "Manage installation",
   setCapability: "Update access",
   setSchedule: "Update schedule",
@@ -104,7 +107,13 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
     case "bindings":
       return row.active ? ["unbind"] : []
     case "guests":
-      return row.revoked ? [] : [...(!row.confirmed && row.guest ? ["confirm" as const] : []), "reset", "remove"]
+      return row.revoked
+        ? []
+        : [
+          ...(!row.confirmed && row.guest ? ["confirm" as const] : []),
+          ...(row.demo === true ? ["reset" as const] : []),
+          "remove"
+        ]
     case "devices":
       return row.revoked ? [] : ["revoke"]
     case "shares":

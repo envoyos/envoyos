@@ -4,8 +4,10 @@
  * @since 0.0.1
  */
 
+import { Installed } from "@envoyos/api/Installations"
 import { AppMark } from "@envoyos/react-host/AppLabel"
 import { Button } from "@envoyos/ui/button"
+import { Schema } from "effect"
 import { useState } from "react"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { Status } from "../../../components/Status.tsx"
@@ -14,11 +16,13 @@ import { type Entry, keyOf, title, type View } from "../../../lib/records.ts"
 import { ApplicationIntelligence } from "../../intelligence/components/ApplicationIntelligence.tsx"
 import type { Page } from "../../shell/model/pages.ts"
 import { ApplicationWorkloads } from "./ApplicationWorkloads.tsx"
+import { InstallationPanel } from "./InstallationPanel.tsx"
 
 type Link = (page: Page, id?: string) => string
 
 /** @stability unstable */
 export function ApplicationIdentity({ app, detail }: { app: Entry; detail?: string }) {
+  const installed = Schema.is(Installed)(app.installation) ? app.installation : undefined
   const host = typeof app.host === "string" ? app.host : ""
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -30,11 +34,11 @@ export function ApplicationIdentity({ app, detail }: { app: Entry; detail?: stri
             : title(app)}
         </h2>
         <p className="truncate text-xs text-fg-muted">
-          {host
+          {installed && (!installed.web || installed.status !== "active" || !installed.healthy) ? host : host
             ? (
               <a
                 className="relative hover:text-fg hover:underline underline-offset-2"
-                href={"https://" + host}
+                href={installed?.origin ?? "https://" + host}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -99,7 +103,9 @@ export function ApplicationScreen(props: Props) {
       </div>
       {intelligence ? <ApplicationIntelligence app={keyOf(app)} /> : (
         <>
-          <ApplicationWorkloads trace={(id) => props.href("traces", id)} key={keyOf(app)} app={app} />
+          {Schema.is(Installed)(app.installation)
+            ? <InstallationPanel key={app.installation.id} app={app.installation} audit={app.audit} />
+            : <ApplicationWorkloads trace={(id) => props.href("traces", id)} key={keyOf(app)} app={app} />}
           <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
             <div className="grid min-w-0 gap-4">
               <RelatedActivity {...props} match={(row) => row.app === keyOf(app)} page="runs" />

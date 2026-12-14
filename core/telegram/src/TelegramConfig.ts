@@ -16,7 +16,7 @@ import type * as Redacted from "effect/Redacted"
 export class TelegramConfig extends Context.Service<TelegramConfig, {
   readonly token: Redacted.Redacted<string> | undefined
   readonly username: string | undefined
-}>()("@envoyos/notifications/TelegramConfig") {
+}>()("@envoyos/telegram/TelegramConfig") {
   static readonly layer = Layer.effect(
     TelegramConfig,
     Effect.gen(function*() {

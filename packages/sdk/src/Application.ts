@@ -22,6 +22,40 @@ import { Tools } from "./Tools.ts"
 export const displayName = Schema.NonEmptyString.check(Schema.isMaxLength(128), Schema.isPattern(/\S/))
 const names = Schema.Array(capability)
 
+const desktopLink = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)),
+  name: displayName,
+  path: Schema.String.check(
+    Schema.isMaxLength(512),
+    Schema.makeFilter((path) => path.startsWith("/") && !path.startsWith("//") && !/[\\\s\p{Cc}]/u.test(path))
+  )
+})
+const desktopLinks = Schema.Array(desktopLink).check(Schema.isMaxLength(16))
+
+/**
+ * Home displays publisher text and opens links at the installation origin.
+ * Commands open routes. Each route must enforce its own permissions.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Desktop = Schema.Struct({
+  shortcuts: Schema.optionalKey(desktopLinks),
+  commands: Schema.optionalKey(desktopLinks),
+  widgets: Schema.optionalKey(
+    Schema.Array(Schema.Struct({
+      ...desktopLink.fields,
+      text: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(256))
+    })).check(Schema.isMaxLength(8))
+  )
+}).check(Schema.makeFilter(({ shortcuts, commands, widgets }) => {
+  for (const items of [shortcuts, commands, widgets]) {
+    if (items && new Set(items.map((item) => item.id)).size !== items.length) return "Duplicate desktop ID"
+  }
+
+  return true
+}))
+
 /**
  * The application version is independent of the manifest wire version.
  * @stability unstable
@@ -38,6 +72,7 @@ export const Manifest = Schema.Struct({
   ),
   icon: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/))),
   surfaces: Schema.optionalKey(Schema.Array(Schema.Literals(["web", "worker", "api"]))),
+  desktop: Schema.optionalKey(Desktop),
   resources: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({ name: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)), label: displayName })
@@ -60,7 +95,7 @@ export const Manifest = Schema.Struct({
   capabilities: Schema.Struct({ required: names, optional: names })
 }).check(
   Schema.makeFilter(
-    ({ capabilities, resources, surfaces, intelligence, jobs, events, tools, notifications, telegram }) => {
+    ({ capabilities, resources, surfaces, desktop, intelligence, jobs, events, tools, notifications, telegram }) => {
       const all = [...capabilities.required, ...capabilities.optional]
 
       if (new Set(all).size !== all.length) return "Declare each capability once"
@@ -101,6 +136,7 @@ export const Manifest = Schema.Struct({
         if (!all.includes("intelligence.use")) return "Declare intelligence.use for model roles"
         if (new Set(intelligence.map((item) => item.role)).size !== intelligence.length) return "Duplicate model role"
       }
+      if (desktop && !surfaces?.includes("web")) return "Desktop links require a web surface"
       if (resources && new Set(resources.map((r) => r.name)).size !== resources.length) return "Duplicate resource"
       if (surfaces && (!surfaces.length || new Set(surfaces).size !== surfaces.length)) {
         return "Expected unique surfaces"

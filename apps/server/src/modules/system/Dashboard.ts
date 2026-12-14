@@ -9,7 +9,7 @@ import { installations } from "@envoyos/applications/Schema"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { invitationAccess } from "@envoyos/identity/access/Invitations"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
-import { denied } from "@envoyos/identity/Contract"
+import { type Call, denied } from "@envoyos/identity/Contract"
 import { events, families, vault } from "@envoyos/identity/Schema"
 import { inbox } from "@envoyos/notifications/Schema"
 import { shares } from "@envoyos/sharing/Schema"
@@ -25,6 +25,24 @@ import { session } from "../identity/BrowserSession.ts"
 import { credentialFields } from "../identity/CredentialInventory.ts"
 import { storageInventory } from "../storage/Inventory.ts"
 import { failure } from "./Access.ts"
+
+/** @internal */
+export const homeApps = Effect.fnUntraced(function*(call: Call) {
+  const rows = yield* listActive(call)
+
+  return rows.filter((row) => row.release.manifest.surfaces?.includes("web")).map((row) => {
+    const { desktop, icon } = row.release.manifest
+
+    return {
+      id: row.slug,
+      name: visible(row).name,
+      host: new URL(row.origin).host,
+      ...(icon ? { icon } : {}),
+      ...(desktop ? { desktop } : {}),
+      origin: row.origin
+    }
+  })
+})
 
 /**
  * Require the system owner for each request and fresh proof for access changes.
@@ -81,15 +99,7 @@ export function dashboardRoutes(config: ServerConfig) {
               ...config.apps.filter((app) =>
                 app.capabilities?.includes("web") || config.fixtures && ["alpha", "beta"].includes(app.id)
               ).map(({ id, name, host }) => ({ id, name, host: host + config.suffix })),
-              ...(yield* listActive(call)).filter((row) => row.release.manifest.surfaces?.includes("web")).map(
-                (row) => ({
-                  id: row.slug,
-                  name: visible(row).name,
-                  host: new URL(row.origin).host,
-                  ...(row.release.manifest.icon ? { icon: row.release.manifest.icon } : {}),
-                  origin: row.origin
-                })
-              )
+              ...yield* homeApps(call)
             ],
             inbox: messages.map(({ id, app, content, updated, read }) => ({
               id,

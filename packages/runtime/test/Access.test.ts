@@ -72,6 +72,31 @@ it.effect("revocation stops a previously constructed operation and capability di
   }).pipe(Effect.provide(fixture.layer))
 }))
 
+it("keeps desktop entries bound to a web app and rejects ambiguous shortcuts", () => {
+  const base = {
+    id: "journal",
+    name: "Journal",
+    description: "Notebook",
+    version: "1.0.0",
+    capabilities: { required: [], optional: [] }
+  }
+  const app = { ...base, surfaces: ["web"] } as const
+  const shortcut = { id: "entries", name: "Entries", path: "/entries?sort=new#recent" }
+
+  assert.throws(() => Application.make({ ...base, desktop: { shortcuts: [shortcut] } }))
+  assert.throws(() => Application.make({ ...app, desktop: { shortcuts: [shortcut, shortcut] } }))
+
+  for (const path of [
+    "//external.test",
+    "/\\external.test",
+    "/\t/external.test",
+    "https://external.test",
+    "javascript:alert(1)"
+  ]) {
+    assert.throws(() => Application.make({ ...app, desktop: { commands: [{ ...shortcut, path }] } }))
+  }
+})
+
 it("rejects ambiguous permissions and unknown configuration in an app declaration", () => {
   const base = { id: "journal", name: "Journal", description: "Notebook", version: "1.0.0" }
   assert.throws(() =>

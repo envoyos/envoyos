@@ -10,6 +10,12 @@ const app = Application.make({
   name: "Journal",
   version: "1.0.0",
   description: "Private notes",
+  surfaces: ["web", "api"],
+  desktop: {
+    shortcuts: [{ id: "entries", name: "Entries", path: "/entries?sort=new" }],
+    commands: [{ id: "new", name: "New entry", path: "/new" }],
+    widgets: [{ id: "drafts", name: "Drafts", text: "Resume writing", path: "/drafts" }]
+  },
   capabilities: { required: [], optional: ["ai.generate"] }
 })
 
@@ -23,6 +29,12 @@ Use `Client.session(baseUrl)` from `@envoyos/sdk/Client` with FetchHttpClient.la
 These contracts are experimental. The workspace tests local archives before publication.
 
 Use `@envoyos/sdk/Sync` for cursors, mutations, tombstones and conflicts. `@envoyos/sdk/Portability` defines the versioned archive, checksummed objects and import report. Use immutable resource references for relationships. A reference conveys identity only. Apps must independently authorize each operation.
+
+## Desktop links
+
+Web apps can add up to 16 shortcuts, 16 commands and 8 text widgets to the signed manifest. Each list is optional. Keep each ID stable and unique within its list. Use up to 64 lowercase letters, digits, underscores or hyphens, starting with a letter.
+
+Home resolves each path from the installation’s registered origin. Start paths with a single slash. Encode spaces. A command opens a page, so the destination app must check permissions and confirm any write. Widget text is public release metadata limited to 256 characters. Keep private content in the app.
 
 ## Shared services
 

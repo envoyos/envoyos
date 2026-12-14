@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Desktop } from "@envoyos/sdk/Application"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
@@ -14,6 +15,7 @@ const link = Schema.Struct({
   name: text,
   host: text,
   icon: Schema.optionalKey(text),
+  desktop: Schema.optionalKey(Desktop),
   origin: Schema.optionalKey(text)
 })
 const item = Schema.Struct({ id: text, app: text, title: text, updated: Schema.Int, status: text })

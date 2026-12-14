@@ -8,8 +8,15 @@ import type { Call } from "@envoyos/identity/Contract"
 import { Effect, Schema } from "effect"
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
 
+import { homeApps } from "../../src/modules/system/Dashboard.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseSession } from "./InstalledSession.ts"
+
+const desktop = {
+  shortcuts: [{ id: "entries", name: "Entries", path: "/entries?sort=new#recent" }],
+  commands: [{ id: "new", name: "New entry", path: "/new" }],
+  widgets: [{ id: "drafts", name: "Drafts", path: "/drafts", text: "Resume writing" }]
+}
 
 function publisher(slug: string, background = false) {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519")
@@ -21,6 +28,7 @@ function publisher(slug: string, background = false) {
       description: "Test application",
       version,
       surfaces: ["web", "api"],
+      desktop,
       resources: [{ name: "entry", label: "Entry" }],
       intelligence: [{
         role: "summary",
@@ -115,7 +123,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         const second = yield* install(tasks("1.0.0"))
         yield* Effect.flip(transaction((call) => requireCredential(call, first.id, second.credential)))
         yield* run({ action: "health", slug: "tasks", healthy: false, revision: 1 })
-        assert.deepStrictEqual((yield* transaction(listActive)).map((r) => r.id), [first.id])
+        assert.deepStrictEqual(yield* transaction(homeApps), [{
+          id: "journal",
+          name: "journal",
+          host: "journal.os.localhost",
+          origin: "https://journal.os.localhost",
+          desktop
+        }])
         yield* Effect.flip(transaction((call) => requireCredential(call, second.id, second.credential)))
         yield* run({ action: "health", slug: "tasks", healthy: true, revision: 2 })
         const update = journal("1.1.0")

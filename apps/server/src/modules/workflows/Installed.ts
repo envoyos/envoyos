@@ -27,7 +27,9 @@ import { context } from "../identity/BrowserSession.ts"
 import { notify } from "../notifications/Installed.ts"
 
 /**
- * Reauthorize on every poll and release the SQL transaction between polls.
+ * Reauthorize on every poll and release the SQL transaction between polls. Responds 401 for a bad credential, 403 for a
+ * refused installation or run, 409 for a lost lease and 422 when the job output breaks its schema. A rejected output
+ * closes the run without a retry.
  * @stability unstable
  * @category layers
  * @since 0.0.1
@@ -53,6 +55,15 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">) =>
       )
       const db = yield* Database
       const headers = { "cache-control": "no-store" }
+
+      // Output that breaks the job schema fails the run without a retry instead of waiting for the lease to expire.
+      const operation = command.operation
+      const rejectOutput = operation._tag === "Complete"
+        ? {
+          ...command,
+          operation: { _tag: "Fail" as const, id: operation.id, generation: operation.generation, retry: false }
+        }
+        : undefined
 
       for (let attempt = 0; attempt < 10; attempt++) {
         const result = yield* db.transaction((tx) => Effect.gen(function*() {
@@ -131,6 +142,16 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">) =>
                 error instanceof ServiceError && ["Denied", "Invalid", "Conflict"].includes(error.reason)
               ),
             () => jobDenied
+          ),
+          Effect.catch((error) =>
+            rejectOutput && error instanceof JobError && error.reason === "Invalid"
+              ? db.transaction((tx) => Effect.gen(function*() {
+                const call = yield* context(tx, request, [])
+                yield* exchange(call, token, rejectOutput, allowedTool, linkStatus)
+
+                return Effect.succeed(HttpServerResponse.empty({ status: 422, headers }))
+              }))
+              : Effect.fail(error)
           )
         )
 

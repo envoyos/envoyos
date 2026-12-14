@@ -263,3 +263,96 @@ it.effect("isolates handler denials and defects while bounding renewal retries b
       "Claim"
     ])
   }).pipe(Effect.provide(FetchHttpClient.layer)))
+
+it.effect("ends only the refused run and reports rejected output without stopping other slots", () =>
+  Effect.gen(function*() {
+    const [paused, active] = [randomUUID(), randomUUID()]
+    const interrupted = yield* Deferred.make<void>()
+    const completed = yield* Deferred.make<void>()
+    const operations: Array<string> = []
+    let claims = 0
+    const job = make({
+      name: "document.create",
+      version: 1,
+      timeout: 60000,
+      attempts: 2,
+      concurrency: 2,
+      input: Schema.String,
+      output: Schema.String
+    })
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      HttpRouter.add(
+        "POST",
+        "/installed/worker",
+        Effect.gen(function*() {
+          const { operation } = yield* HttpServerRequest.schemaBodyJson(Command)
+          operations.push(
+            operation._tag + ("id" in operation ? ":" + (operation.id === paused ? "paused" : "active") : "")
+          )
+
+          if (operation._tag === "Claim") {
+            if (claims === 2) {
+              yield* Deferred.await(completed)
+              return HttpServerResponse.empty({ status: 403 })
+            }
+
+            return HttpServerResponse.jsonUnsafe({
+              id: claims++ === 0 ? paused : active,
+              owner: randomUUID(),
+              traceId: null,
+              parentSpanId: null,
+              job: job.name,
+              version: 1,
+              generation: 1,
+              input: "Notes",
+              deadline: 600000
+            })
+          }
+          if (operation._tag === "Renew" && operation.id === paused) return HttpServerResponse.empty({ status: 403 })
+          if (operation._tag === "Complete") {
+            yield* Deferred.succeed(completed, undefined)
+            return HttpServerResponse.empty({ status: 422 })
+          }
+
+          return HttpServerResponse.jsonUnsafe(true)
+        }).pipe(Effect.orDie)
+      ),
+      { disableLogger: true }
+    )
+    yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
+    const worker = yield* run({
+      id: "notes",
+      version: "1.0.0",
+      format: 1,
+      name: "Notes",
+      description: "Test",
+      jobs: [job],
+      capabilities: { required: ["jobs.run"], optional: [] }
+    }, {
+      [job.name]: (assignment) =>
+        assignment.id === paused
+          ? Effect.never.pipe(Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined)))
+          : Deferred.await(interrupted).pipe(Effect.as({ malformed: true }))
+    }, 2).pipe(
+      Effect.provideService(FetchHttpClient.Fetch, (url, init) => handler(new Request(url, init))),
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ENVOYOS_INSTALLATION: randomUUID(),
+        ENVOYOS_CREDENTIAL: randomUUID(),
+        ENVOYOS_ISSUER: "https://api.example.org"
+      }))),
+      Effect.flip,
+      Effect.forkChild
+    )
+
+    while (worker.pollUnsafe() === undefined) {
+      yield* TestClock.adjust("1 second")
+      yield* TestClock.withLive(Effect.sleep("1 millis"))
+    }
+
+    // Only the installation-level claim refusal stops the worker. The active run settled before it.
+    assert.deepStrictEqual(yield* Fiber.join(worker), new WorkerError({ reason: "Denied" }))
+    assert.includeMembers(operations, ["Renew:paused", "Complete:active"])
+    assert.notInclude(operations, "Fail:paused")
+    assert.notInclude(operations, "Fail:active")
+  }).pipe(Effect.provide(FetchHttpClient.layer)))

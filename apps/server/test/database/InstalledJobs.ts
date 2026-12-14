@@ -163,6 +163,12 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   yield* Effect.flip(poll({ ...service, generation: 2 }))
   assert.strictEqual((yield* submit(app, account, request)).status, "completed")
 
+  // Output that breaks the job schema fails the run at once instead of retrying after the lease expires.
+  const rejected = yield* submit(app, account, { ...request, key: randomUUID() })
+  assert.containsSubset(yield* claim, { id: rejected.id })
+  assert.strictEqual((yield* post({ ...complete, id: rejected.id, generation: 1, output: { id: 0 } })).status, 422)
+  assert.containsSubset(yield* inspect(app, account, rejected.id), { status: "failed", failure: "WorkerFailed" })
+
   const scheduled = yield* create(account, {
     app,
     job: request.job,

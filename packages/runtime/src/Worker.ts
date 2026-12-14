@@ -15,13 +15,14 @@ import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
 import { readStream, readValue } from "./ServiceResponse.ts"
 
 /**
- * A lease loss interrupts application work. A transport failure leaves recovery to the scheduler.
+ * A lease loss interrupts application work. A transport failure leaves recovery to the scheduler. `Rejected` means
+ * the issuer refused the job output and closed the run without a retry.
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
 export class WorkerError extends Schema.TaggedError<WorkerError>()("WorkerError", {
-  reason: Schema.Literals(["Configuration", "Denied", "LeaseLost", "Unavailable"])
+  reason: Schema.Literals(["Configuration", "Denied", "LeaseLost", "Rejected", "Unavailable"])
 }) {}
 
 type Operation = typeof Command.Type["operation"]
@@ -67,7 +68,8 @@ export const service = Effect.fn("Worker.service")(
 export type Work<R = never> = (assignment: typeof Assignment.Type) => Effect.Effect<Schema.Json, unknown, R>
 
 /**
- * Claim jobs over outbound HTTPS with one long poll per slot. Interrupt the effect to shut down.
+ * Claim jobs over outbound HTTPS with one long poll per slot. Interrupt the effect to shut down. A refused claim stops
+ * every slot with `Denied`. A refusal for one run ends only that run's lease.
  * @stability unstable
  * @category operations
  * @since 0.0.1
@@ -114,6 +116,8 @@ export const run = Effect.fn("Worker.run")(function*<R>(
             ? "Denied"
             : response.status === 409
             ? "LeaseLost"
+            : response.status === 422
+            ? "Rejected"
             : "Unavailable"
         })
       }
@@ -161,10 +165,26 @@ export const run = Effect.fn("Worker.run")(function*<R>(
           (error) => error.reason === "Unavailable",
           () => Effect.logWarning("Worker lease renewal unavailable")
         ),
+        // A refusal for this run, such as a paused automation, must not stop the other slots.
+        Effect.catchIf(
+          (error) => error.reason === "Denied",
+          () => Effect.fail(new WorkerError({ reason: "LeaseLost" }))
+        ),
         Effect.timeout(left),
         Effect.catchTag("TimeoutError", () => Effect.fail(new WorkerError({ reason: "LeaseLost" })))
       )
     }).pipe(Effect.forever)
+    const settle = (operation: Operation) =>
+      send(operation).pipe(
+        Effect.catchIf(
+          (error) => error.reason === "Denied",
+          () => Effect.logWarning("Worker run no longer authorized")
+        ),
+        Effect.catchIf(
+          (error) => error.reason === "Rejected",
+          () => Effect.logError("Worker output does not match the job output schema")
+        )
+      )
     const unavailable = (error: WorkerError) =>
       error.reason === "Denied" || error.reason === "LeaseLost" ? new AccessDenied() : new IssuerUnavailable()
 
@@ -228,11 +248,11 @@ export const run = Effect.fn("Worker.run")(function*<R>(
       const denied = error instanceof AccessDenied ||
         (error instanceof WorkerError || error instanceof ServiceError) && error.reason === "Denied"
 
-      yield* send({ _tag: "Fail", id, generation, retry: !denied })
+      yield* settle({ _tag: "Fail", id, generation, retry: !denied })
       return
     }
 
-    yield* send({ _tag: "Complete", id, generation, output: result.value })
+    yield* settle({ _tag: "Complete", id, generation, output: result.value })
   }).pipe(
     Effect.catch((error) => {
       if (error instanceof WorkerError && error.reason === "LeaseLost") return Effect.void

@@ -1,0 +1,152 @@
+/**
+ * Independent author commands. Neither generation nor a dry run contacts a platform installation.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Manifest } from "@envoyos/sdk/Application"
+import { applicationId } from "@envoyos/sdk/Identifiers"
+import { Console, Effect, FileSystem, Path, Schema } from "effect"
+import { Command, Flag, Prompt } from "effect/cli"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+
+import { project } from "./Project.ts"
+
+/** @internal */
+export const create = Effect.fn("Starter.create")(function*(options: {
+  app: string
+  name: string
+  interactive: boolean
+  lockfile: boolean
+  headless: boolean
+  custom: boolean
+  system: boolean
+  preview: boolean
+}) {
+  const { app, headless, custom, system, interactive, preview } = options
+
+  if (
+    !Schema.is(applicationId)(app) || app.length > 59 || app.startsWith("pg-") ||
+    ["alpha", "beta", "uikit", "favicon"].includes(app)
+  ) {
+    return yield* Effect.fail(
+      "Use an unreserved application ID of 1–59 lowercase letters, digits or hyphens, starting with a letter."
+    )
+  }
+
+  if ([custom, headless, system].filter(Boolean).length > 1) {
+    return yield* Effect.fail("Choose one of --system, --custom or --headless.")
+  }
+
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  if (yield* fs.exists(app)) return yield* Effect.fail("Destination already exists: " + app)
+
+  const label = options.name ||
+    app.replace(/(^|-)([a-z])/g, (_, prefix, letter) => (prefix ? " " : "") + letter.toUpperCase())
+  const name = interactive ? yield* Prompt.String({ message: "Application name", default: label }) : label
+  if (!Schema.is(Manifest.fields.name)(name) || /\p{Cc}/u.test(name)) {
+    return yield* Effect.fail("Choose a single-line application name of 1–128 characters.")
+  }
+
+  const mode = headless ? "headless" : custom ? "custom" : interactive && !system
+    ? yield* Prompt.Select({
+      message: "Application interface",
+      choices: [
+        { title: "System UI", value: "system" },
+        { title: "Custom React UI", value: "custom" },
+        { title: "Headless API", value: "headless" }
+      ]
+    })
+    : "system"
+  const files = Object.entries(project(app, name, mode))
+
+  if (preview || interactive) yield* Console.log(files.map(([file]) => path.join(app, file)).join("\n"))
+  if (preview || (interactive && !(yield* Prompt.Confirm({ message: "Create these files?", initial: true })))) return
+
+  yield* fs.makeDirectory(app)
+  for (const [file, contents] of files) {
+    const target = path.join(app, file)
+    yield* fs.makeDirectory(path.dirname(target), { recursive: true })
+    yield* fs.writeFileString(target, contents, { flag: "wx" })
+  }
+
+  if (options.lockfile) {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const code = yield* spawner.exitCode(ChildProcess.make("pnpm", ["install", "--lockfile-only", "--ignore-scripts"], {
+      cwd: app,
+      stdout: "inherit",
+      stderr: "inherit"
+    }))
+    if (code !== 0) return yield* Effect.fail("Files created. Check registry access and run pnpm install inside " + app)
+  }
+  yield* Console.log(`Created ${app} (${mode}).\n  cd ${app}\n  pnpm install\n  pnpm dev`)
+})
+
+const metadata = Schema.fromJsonString(Schema.Struct({
+  name: applicationId,
+  version: Manifest.fields.version,
+  dependencies: Schema.Struct({ "@envoyos/sdk": Schema.NonEmptyString, "@envoyos/runtime": Schema.NonEmptyString }),
+  scripts: Schema.Struct({ build: Schema.NonEmptyString, check: Schema.NonEmptyString })
+}))
+
+const build = Effect.fn("Starter.build")(function*(release: boolean) {
+  const fs = yield* FileSystem.FileSystem
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const pkg = yield* fs.readFileString("package.json").pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(metadata)),
+    Effect.mapError(() => "Run this command in an EnvoyOS application with build and check scripts.")
+  )
+
+  if (!(yield* fs.exists("pnpm-lock.yaml"))) {
+    return yield* Effect.fail("Run pnpm install and commit pnpm-lock.yaml first.")
+  }
+
+  for (const script of release ? ["check", "build"] : ["build"]) {
+    const code = yield* spawner.exitCode(ChildProcess.make("pnpm", ["run", script], {
+      stdout: "inherit",
+      stderr: "inherit"
+    }))
+    if (code !== 0) return yield* Effect.fail("pnpm " + script + " failed.")
+  }
+
+  const manifest = yield* spawner.string(ChildProcess.make("node", [
+    "--input-type=module",
+    "-e",
+    "import {application} from './dist/app.js'; console.log(JSON.stringify(application))"
+  ], { stderr: "inherit" })).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest), { onExcessProperty: "error" })),
+    Effect.mapError(() => "dist/app.js must export a valid application.")
+  )
+
+  if (manifest.id !== pkg.name || manifest.version !== pkg.version) {
+    return yield* Effect.fail("The application ID and version must match package.json.")
+  }
+
+  const files = ["dist/app.js", "dist/server/Main.js"]
+  if (manifest.surfaces?.includes("web")) files.push("dist/web/index.html")
+  if (release) files.push("Dockerfile", "pnpm-lock.yaml")
+
+  for (const file of files) {
+    if (!(yield* fs.exists(file)) || (yield* fs.stat(file)).type !== "File") {
+      return yield* Effect.fail("Missing application artifact: " + file)
+    }
+  }
+
+  yield* Console.log(JSON.stringify({ dryRun: release, manifest, files }, null, 2))
+})
+
+/** @internal */
+export const author = Command.make("app").pipe(
+  Command.withDescription("Build or verify an independent application in the current directory."),
+  Command.withSubcommands([
+    Command.make("build", {}, () => build(false)).pipe(Command.withDescription("Compile and validate app outputs.")),
+    Command.make(
+      "release",
+      { dryRun: Flag.Boolean("dry-run").pipe(Flag.withDefault(false)) },
+      ({ dryRun }) =>
+        dryRun ? build(true) : Effect.fail("Only app release --dry-run is available. Nothing was published.")
+    ).pipe(
+      Command.withDescription("Check release inputs with --dry-run. This never publishes.")
+    )
+  ])
+)

@@ -1,0 +1,160 @@
+/**
+ * Embedded local development and CI files for the standalone CLI.
+ * @stability unstable
+ * @since 0.0.1
+ */
+
+/** @internal */
+export const developmentFiles = {
+  ".dockerignore": `*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig*.json
+!app.ts
+!server/
+!shared/
+!web/
+**/.env*
+`,
+  ".env.example": `# Export these in the shell to override pnpm dev defaults.
+PORT=4100
+# DATABASE_URL=postgresql://app:password@127.0.0.1:5432/app
+`,
+  ".github/workflows/release.yml": `name: Verify release
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+      - run: docker build -t local/application:check .
+`,
+  ".gitignore": `node_modules/
+dist/
+.env*
+!.env.example
+*.tsbuildinfo
+.npmrc
+`,
+  "Dockerfile":
+    `FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS build
+WORKDIR /app
+ENV CI=true
+RUN npm install --global pnpm@12.29.0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc pnpm install --frozen-lockfile
+COPY . .
+RUN pnpm build && pnpm prune --prod
+
+FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
+WORKDIR /app
+COPY --from=build /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+USER node
+CMD ["node", "dist/server/Main.js"]
+`,
+  "compose.yaml": `services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?Run pnpm dev first}
+    ports:
+      - "127.0.0.1::5432"
+    volumes:
+      - journal:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app", "-d", "app"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  journal:
+`,
+  "pnpm-workspace.yaml": `savePrefix: ""
+verifyDepsBeforeRun: error
+minimumReleaseAgeExclude:
+  - "@envoyos/*"
+  - "@effect/*"
+  - effect
+`
+}
+
+/** @internal */
+export const development = (headless: boolean) =>
+  `import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { Config, ConfigProvider, Console, Effect, FileSystem, Option, Redacted } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { randomBytes } from "node:crypto"
+
+const localDatabase = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const file = ".env.dev.local"
+  if (!(yield* fs.exists(file))) {
+    yield* fs.writeFileString(file, \`COMPOSE_PROJECT_NAME=app-\${randomBytes(12).toString("hex")}\\nPOSTGRES_PASSWORD=\${randomBytes(32).toString("hex")}\\n\`, {
+      mode: 0o600,
+      flag: "wx"
+    })
+  }
+
+  const provider = yield* ConfigProvider.fromDotEnv({ path: file })
+  const secret = yield* Config.Redacted("POSTGRES_PASSWORD").pipe(Effect.provide(ConfigProvider.layer(provider)))
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const compose = ["compose", "--env-file", file]
+  const env = { POSTGRES_PASSWORD: secret }
+  const code = yield* spawner.exitCode(ChildProcess.make("docker", [...compose, "up", "-d", "--wait", "postgres"], {
+    env, extendEnv: true, stdout: "inherit", stderr: "inherit"
+  }))
+  if (code !== 0) return yield* Effect.fail("Check Docker Compose and run pnpm dev:logs.")
+
+  const endpoint = yield* spawner.string(ChildProcess.make("docker", [...compose, "port", "postgres", "5432"], {
+    env, extendEnv: true
+  }))
+  if (!/^127\\.0\\.0\\.1:\\d+$/.test(endpoint.trim())) return yield* Effect.fail("Postgres must bind to loopback.")
+
+  yield* Console.log(\`PostgreSQL · \${endpoint.trim()} · pnpm dev:logs / dev:stop / dev:reset (deletes local data)\`)
+
+  return Redacted.make(\`postgresql://app:\${encodeURIComponent(Redacted.value(secret))}@\${endpoint.trim()}/app\`)
+})
+
+const dev = Effect.gen(function*() {
+  const port = yield* Config.Port("PORT").pipe(Config.withDefault(4100))
+  const configured = yield* Config.option(Config.Redacted("DATABASE_URL"))
+  const url = Option.isSome(configured) ? configured.value : yield* localDatabase
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const run = Effect.fnUntraced(function*(command: string, args: Array<string>, env: Record<string, string | Redacted.Redacted<string>>) {
+    const code = yield* spawner.exitCode(ChildProcess.make(command, args, {
+      env, extendEnv: true, stdout: "inherit", stderr: "inherit"
+    }))
+    if (code !== 0) return yield* Effect.fail(\`\${command} exited with status \${code}\`)
+  })
+
+  yield* Console.log(\`Local API · http://127.0.0.1:\${port}/health · Ctrl+C stops the application.\`)
+  const api = run("node", ["--watch", "server/Main.ts"], {
+    HOST: "127.0.0.1", PORT: String(port), DATABASE_URL: url
+  })
+` + (headless ? "  yield* api" : `  const webPort = yield* Config.Port("WEB_PORT").pipe(Config.withDefault(5173))
+  const web = run("pnpm", ["exec", "vite", "web", "--host", "127.0.0.1", "--port", String(webPort), "--strictPort"], {
+    API_PORT: String(port), DATABASE_URL: ""
+  })
+
+  yield* Effect.raceFirst(api, web)`) + `
+})
+
+dev.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain)
+`

@@ -269,6 +269,9 @@ importers:
       '@envoyos/scripts':
         specifier: workspace:*
         version: link:../../scripts
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/worker':
         specifier: workspace:*
         version: link:../worker

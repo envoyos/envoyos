@@ -10,6 +10,7 @@
     "@effect/platform-node": "catalog:",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/scripts": "workspace:*",
+    "@envoyos/sdk": "workspace:*",
     "@envoyos/worker": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:"

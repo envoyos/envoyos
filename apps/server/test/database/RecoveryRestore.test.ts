@@ -16,7 +16,8 @@ import { isolation } from "@envoyos/recovery/Schema"
 import { shares } from "@envoyos/sharing/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { blobs, objects } from "@envoyos/storage/uploads/Schema"
+import { blobs, objects, uploads } from "@envoyos/storage/uploads/Schema"
+import * as Uploads from "@envoyos/storage/uploads/Uploads"
 import { signal } from "@envoyos/workflows/Approvals"
 import { begin, finish } from "@envoyos/workflows/Attempts"
 import * as Machines from "@envoyos/workflows/Machines"
@@ -176,7 +177,27 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         assert.isTrue(yield* Effect.isFailure(admit(false)))
         assert.isTrue(yield* Effect.isFailure(admit(true)))
 
+        const access = { app: "alpha", owner: account, principal: account, check: () => Effect.void }
+        const transfer = yield* Uploads.start(access, {
+          key: randomUUID(),
+          name: "pending.bin",
+          mediaType: "application/octet-stream",
+          bytes: 6 * 1024 ** 2,
+          sha256: sha256Hex("pending")
+        })
+        yield* db.update(uploads).set({ providerId: "original-bucket" }).where(eq(uploads.id, transfer.id))
+
         const result = yield* quarantine()
+        const resumed = yield* Uploads.status(access, transfer.id)
+
+        assert.deepStrictEqual(resumed.received, [])
+        assert.strictEqual(resumed.state, "pending")
+
+        const part = yield* Uploads.sign(access, transfer.id, 1)
+        const uploadId = new URL(part.url).searchParams.get("uploadId")
+
+        assert.isString(uploadId)
+        assert.notStrictEqual(uploadId, "original-bucket")
 
         assert.deepStrictEqual(yield* quarantine(), result)
         assert.isUndefined(yield* db.transaction((tx) => resolve(call(tx), cookie)))
@@ -237,12 +258,10 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         )
         yield* db.transaction((tx) => Machines.configure(call(tx), pair.id, ["image.checksum"], 1))
         yield* db.transaction((tx) => Machines.heartbeat(call(tx), worker.token, 1))
-        const lease = yield* db.transaction((tx) => Machines.claim(call(tx), worker.token)).pipe(
-          Effect.provideService(StorageProvider, storage)
-        )
+        const lease = yield* db.transaction((tx) => Machines.claim(call(tx), worker.token))
         assert.equal(lease?.run, checksum.id)
         assert.strictEqual((yield* get(sent.id)).status, "completed")
         assert.strictEqual((yield* get(uncertain.id)).status, "reconciling")
-      }).pipe(Effect.provide([backup, provider.services]))
+      }).pipe(Effect.provideService(StorageProvider, storage), Effect.provide([backup, provider.services]))
     }))
 })

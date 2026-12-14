@@ -72,6 +72,7 @@ it.effect("selects S3 virtual hosts and MinIO or R2 path signing separately from
           (provider === "s3" ? "" : "/workspace-test") + "/primary/products/tide/media.png"
         )
         assert.isTrue(storage.isolatedBucket("recovery"))
+        assert.deepStrictEqual(storage.locations, ["primary"])
       }).pipe(
         Effect.provide(
           StorageProvider.layer.pipe(Layer.provide([ConfigProvider.layer(settings), FileSystem.layerNoop({})]))

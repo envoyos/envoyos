@@ -44,4 +44,6 @@ The file count includes all committed versions still present, including publishe
 
 ## Restore
 
+The recovery bucket stays outside the live migration and cleanup locations. A restore keeps pending upload reservations and their original deadlines. Clients must resend all parts because the replacement buckets have no staged uploads.
+
 Follow the [recovery runbook](recovery.md) in isolation. The restore process verifies the signed point, decrypts the inventory and compares the full file catalogue with PostgreSQL. It verifies the archive first, copies missing files to the configured replacement locations and checks each restored digest. Existing bytes with a different checksum stop recovery. Keep the site sealed until the discrepancy is resolved. Restrict missing IDs and decrypted names to the operator.

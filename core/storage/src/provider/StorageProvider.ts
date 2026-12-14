@@ -45,7 +45,8 @@ const make = Effect.gen(function*() {
     )
     : undefined
   const archive = filesystem ? yield* filesystemArchive : undefined
-  const primary = entries.find((entry) => entry.id !== "recovery")?.id ?? "primary"
+  const live = entries.filter((entry) => entry.id !== "recovery")
+  const primary = live[0]?.id ?? "primary"
 
   const resolve: Resolve = (id, key) => {
     const entry = entries.find((value) => value.id === id)
@@ -277,8 +278,8 @@ const make = Effect.gen(function*() {
           entry.id !== id && entry.endpoint === selected.endpoint && entry.bucket === selected.bucket
         )
     },
-    locations: entries.map((entry) => entry.id),
-    origins: [...new Set(entries.map((entry) => entry.origin))],
+    locations: live.map((entry) => entry.id),
+    origins: [...new Set(live.map((entry) => entry.origin))],
     put,
     head,
     read,

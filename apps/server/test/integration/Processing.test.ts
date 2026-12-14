@@ -7,6 +7,8 @@ import sharp from "sharp"
 
 import { publicAsset } from "../../src/modules/processing/Delivery.ts"
 import { preview, scan } from "../../src/modules/processing/Files.ts"
+import { geocode } from "../../src/modules/processing/Geocoding.ts"
+import { local } from "../../src/modules/processing/Transport.ts"
 
 it.effect("requires positive scanner clearance and never follows a redirect with file bytes", () =>
   Effect.gen(function*() {
@@ -30,6 +32,25 @@ it.effect("requires positive scanner clearance and never follows a redirect with
       PROCESSING_TOKEN: randomUUID()
     }))
   ])))
+
+it.effect("reports a disabled provider or missing tool as unconfigured instead of retryable", () =>
+  Effect.gen(function*() {
+    const reason = <A, R>(effect: Effect.Effect<A, { readonly reason: unknown }, R>, values: Record<string, string>) =>
+      Effect.flip(effect).pipe(
+        Effect.map((error) => error.reason),
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(values)))
+      )
+    const bytes = Buffer.from("sample")
+
+    for (const values of [{}, { SCAN_PROVIDER: "" }, { SCAN_PROVIDER: "off" }]) {
+      assert.strictEqual(yield* reason(scan(bytes), values), "Unconfigured")
+    }
+    for (const values of [{}, { GEOCODING_PROVIDER: "" }, { GEOCODING_PROVIDER: "off" }]) {
+      assert.strictEqual(yield* reason(geocode("1 Main Street"), values), "Unconfigured")
+    }
+    assert.strictEqual(yield* reason(local("envoyos-missing-processor", [], bytes), {}), "Unconfigured")
+    assert.strictEqual(yield* reason(preview("thumbnail", bytes), {}), "InvalidInput")
+  }).pipe(Effect.provide(NodeServices.layer)))
 
 it.effect("strips image metadata and scales previews proportionally", () =>
   Effect.gen(function*() {

@@ -14,7 +14,9 @@ import sharp from "sharp"
 import { local, ProcessingError, request, worker } from "./Transport.ts"
 
 const unavailable = (error: unknown) =>
-  error instanceof ProcessingError ? error : new ProcessingError({ reason: "Unavailable" })
+  error instanceof ProcessingError
+    ? error
+    : new ProcessingError({ reason: error instanceof Config.ConfigError ? "Unconfigured" : "Unavailable" })
 
 const check = (bytes: Uint8Array) =>
   bytes.length === 0 || bytes.length > processingLimit
@@ -22,7 +24,20 @@ const check = (bytes: Uint8Array) =>
     : Effect.void
 
 /**
+ * The configured scanner. Unset, empty and `off` all disable scanning.
+ *
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
+export const scanProvider = Config.String("SCAN_PROVIDER").pipe(
+  Config.withDefault(""),
+  Config.map((value) => value === "off" ? "" : value)
+)
+
+/**
  * Require an explicit clean verdict. Scanner failure never counts as clearance.
+ * A disabled scanner fails with `Unconfigured`.
  *
  * @stability unstable
  * @category operations
@@ -32,10 +47,9 @@ export const scan = Effect.fn("Processing.scan")(
   function*(bytes: Uint8Array) {
     yield* check(bytes)
 
-    const provider = yield* Config.Literals(["clamav", "managed"], "SCAN_PROVIDER").pipe(
-      Config.withDefault("clamav")
-    )
+    const provider = yield* scanProvider
 
+    if (provider !== "clamav" && provider !== "managed") return yield* new ProcessingError({ reason: "Unconfigured" })
     if (provider === "clamav") {
       yield* local("clamscan", ["--no-summary", "-"], bytes)
       return
@@ -104,10 +118,13 @@ export const preview = Effect.fn("Processing.preview")(
     const rendered = yield* render(operation, bytes)
     const size = operation === "pdf" ? 1600 : 512
 
-    return yield* Effect.tryPromise(() =>
-      sharp(rendered, { limitInputPixels: 40000000 }).rotate()
-        .resize(size, size, { fit: "inside", withoutEnlargement: true }).png().toBuffer()
-    )
+    return yield* Effect.tryPromise({
+      try: () =>
+        sharp(rendered, { limitInputPixels: 40000000 }).rotate()
+          .resize(size, size, { fit: "inside", withoutEnlargement: true }).png().toBuffer(),
+      // Undecodable input never succeeds on retry. A remote renderer's bad output can be transient.
+      catch: () => new ProcessingError({ reason: rendered === bytes ? "InvalidInput" : "Unavailable" })
+    })
   },
   Effect.timeout("30 seconds"),
   Effect.mapError(unavailable)
@@ -122,6 +139,7 @@ const annotation = Schema.fromJsonString(Schema.Struct({
 
 /**
  * Authorize Intelligence OCR with the caller's app and idempotency key.
+ * Accepts images only. Render a PDF page with `preview` first.
  *
  * @stability unstable
  * @category operations
@@ -137,7 +155,10 @@ export const recognize = Effect.fn("Processing.recognize")(
 
     if (provider === "tesseract") return (yield* local("tesseract", ["stdin", "stdout"], bytes)).toString("utf8")
 
-    const image = yield* Effect.tryPromise(() => sharp(bytes, { limitInputPixels: 40000000 }).rotate().png().toBuffer())
+    const image = yield* Effect.tryPromise({
+      try: () => sharp(bytes, { limitInputPixels: 40000000 }).rotate().png().toBuffer(),
+      catch: () => new ProcessingError({ reason: "InvalidInput" })
+    })
     if (image.length > 9000000) return yield* new ProcessingError({ reason: "TooLarge" })
 
     const base64 = image.toString("base64")

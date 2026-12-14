@@ -11,13 +11,14 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 /**
  * Never include remote response bodies, stderr or file contents in failures.
+ * `Unconfigured` means the operator disabled the provider or omitted its tool or settings, so retrying cannot help.
  *
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
 export class ProcessingError extends Schema.TaggedError<ProcessingError>()("ProcessingError", {
-  reason: Schema.Literals(["InvalidInput", "Unavailable", "Infected", "TooLarge", "Denied"])
+  reason: Schema.Literals(["InvalidInput", "Unavailable", "Unconfigured", "Infected", "TooLarge", "Denied"])
 }) {}
 
 /**
@@ -54,7 +55,11 @@ export const local = Effect.fnUntraced(function*(name: string, args: Array<strin
   const child = yield* spawner.spawn(ChildProcess.make(name, args, {
     stdin: Stream.succeed(bytes),
     stderr: "ignore"
-  }))
+  })).pipe(
+    Effect.mapError((error) =>
+      error.reason._tag === "NotFound" ? new ProcessingError({ reason: "Unconfigured" }) : error
+    )
+  )
   const output = yield* collect(child.stdout)
   const code = yield* child.exitCode
 

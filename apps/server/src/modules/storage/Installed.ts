@@ -21,7 +21,8 @@ import { lockQuota } from "@envoyos/storage/uploads/Quota"
 import { collections, objects, processingJobs, uploads } from "@envoyos/storage/uploads/Schema"
 import { complete, sign, start } from "@envoyos/storage/uploads/Uploads"
 import { and, eq, isNull } from "drizzle-orm"
-import { Config, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
+import { scanProvider } from "../processing/Files.ts"
 import { runJob } from "../processing/Jobs.ts"
 import { collect } from "../processing/Transport.ts"
 import { resourceVersion } from "./Access.ts"
@@ -105,7 +106,7 @@ export const storageOperation = Effect.fn("Installed.storage")(
     if (operation === "storage.objects.publish" && Schema.is(publish)(payload)) {
       const row = yield* authorize(access, payload.id, true)
       if (row.collectionId !== collection) return yield* denied
-      const scanner = yield* Config.String("SCAN_PROVIDER").pipe(Config.withDefault(""))
+      const scanner = yield* scanProvider
       if (row.state !== "completed" && scanner === "managed" && !payload.consent) return yield* denied
       const result = yield* complete(access, row.id).pipe(
         Effect.catchTag(

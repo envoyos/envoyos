@@ -31,7 +31,11 @@ const places = Schema.Array(Schema.Struct({
 }))
 
 const lookup = Effect.fnUntraced(function*(address: string) {
-  const provider = yield* Config.Literals(["nominatim", "google", "mapbox"], "GEOCODING_PROVIDER")
+  const provider = yield* Config.Literals(["off", "nominatim", "google", "mapbox"], "GEOCODING_PROVIDER").pipe(
+    Config.withDefault("off")
+  )
+
+  if (provider === "off") return yield* new ProcessingError({ reason: "Unconfigured" })
 
   if (provider === "google") {
     const key = yield* Config.Redacted("GOOGLE_MAPS_KEY")
@@ -84,6 +88,7 @@ const lookup = Effect.fnUntraced(function*(address: string) {
 
 /**
  * Return at most five positions. Keep provider keys and addresses out of diagnostics.
+ * An unset or `off` provider, or missing provider settings, fail with `Unconfigured`.
  *
  * @stability unstable
  * @category operations
@@ -93,7 +98,14 @@ export const geocode = Effect.fn("Processing.geocode")(function*(address: string
   if (!address.trim() || address.length > 512) return yield* new ProcessingError({ reason: "InvalidInput" })
 
   const locations = yield* lookup(address.trim()).pipe(
-    Effect.mapError(() => new ProcessingError({ reason: "Unavailable" }))
+    Effect.mapError((error) =>
+      new ProcessingError({
+        reason: error instanceof ProcessingError && error.reason === "Unconfigured" ||
+            error instanceof Config.ConfigError
+          ? "Unconfigured"
+          : "Unavailable"
+      })
+    )
   )
 
   if (locations.some((row) => !(Math.abs(row.latitude) <= 90 && Math.abs(row.longitude) <= 180))) {

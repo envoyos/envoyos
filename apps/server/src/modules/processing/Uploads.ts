@@ -20,9 +20,13 @@ const previews = Config.Boolean("UPLOAD_PREVIEWS").pipe(Config.withDefault(false
 const ocr = Config.Boolean("UPLOAD_OCR").pipe(Config.withDefault(false))
 const profile = Config.NonEmptyString("UPLOAD_OCR_PROFILE").pipe(Config.withDefault("ocr"))
 
+// Publish without an output this deployment cannot produce for the file. Only an outage keeps the upload pending.
+const optional = <A, R>(effect: Effect.Effect<A, ProcessingError, R>) =>
+  effect.pipe(Effect.catchIf((error) => error.reason !== "Unavailable", () => Effect.succeed(undefined)))
+
 /**
  * Convert cleared owner files only. A processor outage leaves the candidate
- * private and retryable.
+ * private and retryable. Unsupported input or a disabled processor skips that output.
  *
  * @stability unstable
  * @category operations
@@ -47,17 +51,20 @@ export const prepareUpload = Effect.fn("Processing.upload")(
       return yield* new ProcessingError({ reason: "Unavailable" })
     }
 
-    const page = pdf ? yield* preview("pdf", bytes) : undefined
+    // OCR providers read images only, so a PDF contributes its rendered first page.
+    const page = pdf ? yield* optional(preview("pdf", bytes)) : bytes
     if (render) {
-      outputs.push({ variant: "auto-preview", body: page ?? (yield* preview("thumbnail", bytes)) })
+      const body = pdf ? page : yield* optional(preview("thumbnail", bytes))
+
+      if (body) outputs.push({ variant: "auto-preview", body })
     }
-    if (read) {
-      const text = yield* recognize(page ?? bytes, {
+    if (read && page) {
+      const text = yield* optional(recognize(page, {
         actor: { owner: row.owner, apps: [row.app], fresh: false, trace: (yield* Effect.currentSpan).traceId },
         app: row.app,
         profile: yield* profile,
         key: row.id
-      })
+      }))
 
       if (text) outputs.push({ variant: "auto-ocr", body: Buffer.from(text) })
     }
@@ -78,7 +85,10 @@ export const applicationStorage = StorageProvider.layer.pipe(
     scan(bytes).pipe(
       Effect.provide(NodeServices.layer),
       Effect.mapError((error) =>
-        new ProviderError({ reason: error.reason === "Unavailable" ? "Unavailable" : "Denied" })
+        // A missing or disabled scanner never rejects a file as unsafe. It keeps the transfer pending.
+        new ProviderError({
+          reason: error.reason === "Unavailable" || error.reason === "Unconfigured" ? "Unavailable" : "Denied"
+        })
       )
     )))
 )

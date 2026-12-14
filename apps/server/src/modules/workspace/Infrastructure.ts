@@ -3,13 +3,14 @@
  * @stability experimental
  * @since 0.0.1
  */
+import { NodeServices } from "@effect/platform-node"
 import { connect } from "@envoyos/cache/Valkey"
 import { externalReports } from "@envoyos/recovery/External"
 import { summary } from "@envoyos/recovery/Health"
 import { externalStatus } from "@envoyos/search/External"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { read } from "@envoyos/telemetry/operations/Diagnostics"
-import { Config, Effect, Option, Redacted } from "effect"
+import { Config, Effect, FileSystem, Option, Path, Redacted } from "effect"
 
 const service = ["PROCESSING_URL", "PROCESSING_TOKEN"]
 const redis = ["VALKEY_PASSWORD|VALKEY_PASSWORD_FILE"]
@@ -66,6 +67,26 @@ const options = [
   ["Public assets", "CDN", { direct: [], cloudflare: ["CDN_ORIGIN"], "self-hosted": ["CDN_ORIGIN"] }]
 ] as const
 
+// Local processors run these executables. The server image does not ship them.
+const executables: Readonly<Record<string, string>> = {
+  "SCAN:clamav": "clamscan",
+  "OCR:tesseract": "tesseract",
+  "PDF:local": "pdftoppm",
+  "MEDIA:ffmpeg": "ffmpeg"
+}
+
+const installed = Effect.fnUntraced(function*(name: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const directories = (yield* Config.String("PATH").pipe(Config.withDefault(""))).split(":").filter(Boolean)
+  const found = yield* Effect.findFirst(
+    directories,
+    (directory) => fs.exists(path.join(directory, name)).pipe(Effect.orElseSucceed(() => false))
+  )
+
+  return Option.isSome(found)
+}, Effect.provide(NodeServices.layer))
+
 const configured = Effect.fnUntraced(function*(key: string) {
   const value = yield* Config.option(Config.Redacted(key))
   return Option.isSome(value) && Redacted.value(value.value).length > 0
@@ -90,7 +111,11 @@ export const infrastructure = Effect.gen(function*() {
       : Object.keys(providers)[0]
     const provider = key === "BACKUP"
       ? (reports ? "external" : backup ? "isolated" : "off")
-      : yield* Config.String(key + "_PROVIDER").pipe(Config.withDefault(fallback))
+      : yield* Config.String(key + "_PROVIDER").pipe(
+        Config.withDefault(fallback),
+        // The processors treat an empty scanner or geocoder setting as off.
+        Config.map((value) => value === "" && (key === "SCAN" || key === "GEOCODING") ? "off" : value)
+      )
     if (!Object.hasOwn(providers, provider)) {
       return { name, provider: "Unknown", status: "Invalid", detail: "Check " + key + "_PROVIDER" }
     }
@@ -118,6 +143,10 @@ export const infrastructure = Effect.gen(function*() {
       (field) => Effect.map(Effect.forEach(field.split("|"), configured), (values) => !values.some(Boolean))
     )
     if (missing.length) return { ...row, status: "Incomplete", detail: "Missing " + missing.join(", ") }
+    const executable = executables[key + ":" + provider]
+    if (executable && !(yield* installed(executable))) {
+      return { ...row, status: "Incomplete", detail: "Install " + executable + " on the server" }
+    }
     const check = Effect.gen(function*() {
       if (key === "STORAGE") {
         const storage = yield* StorageProvider

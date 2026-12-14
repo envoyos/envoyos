@@ -132,13 +132,21 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   expect((await visitor.request.get(share + content)).status()).toBe(401)
 
   await visitor.goto("about:blank")
-  await open("drop", randomUUID())
+  const drop = await open("drop", randomUUID())
   await expect(visitor.getByText("Download file")).toBeHidden()
-  await visitor.getByLabel("File to send").setInputFiles({
+  const guestFile = {
     name: "hello.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("Hello from a guest")
-  })
+  }
+  await visitor.evaluate((slot) => {
+    localStorage.setItem("workspace:upload:" + location.origin + "/storage:" + slot, crypto.randomUUID())
+  }, drop)
+  await visitor.getByLabel("File to send").setInputFiles(guestFile)
+  await visitor.getByText("Send file").click()
+  await visitor.locator("#discard").click()
+  await expect(visitor.locator("#message")).toHaveText("Saved upload removed from this browser.")
+  await visitor.getByLabel("File to send").setInputFiles(guestFile)
   await visitor.route("**/storage/uploads/*/sign", async (route) => {
     await visitor.getByRole("button", { name: "Pause upload" }).click()
     await route.abort()
@@ -154,6 +162,8 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   const refused = visitor.waitForResponse(share + "/storage/uploads")
   await visitor.getByText("Send file").click()
   expect((await refused).status()).toBe(401)
+  await expect(visitor.locator("#message")).toContainText("Upload failed")
+  await expect(visitor.locator("#discard")).toBeHidden()
   expect((await visitor.request.get(share + "/storage/objects")).status()).toBe(404)
   await publicationJourney(page, visitor, auth, share, id!)
   await visitor.close()

@@ -14,6 +14,8 @@ Run `pnpm preview:share` at the repository root. Open the [sample link](http://l
 
 ## Resume a transfer
 
+If the server no longer recognizes a saved upload, **Discard unfinished upload** clears the local checkpoint. This does not free a server reservation immediately.
+
 Keep the tab open. Pause during transfer, then resume with the same file. Discard releases the unfinished upload. Closing a tab, clearing site storage or losing the grant can prevent resumption. Wait for **File sent** before closing the page.
 
 If a read fails after opening a link, choose **Retry preview**. Share repeats the read with the current grant. Redeeming the original link again can use another allowance.

@@ -150,7 +150,21 @@ const checkpoint = <A>(options: UploadOptions, access: (key: string) => A) =>
     catch: () => new UploadError({ reason: "storage" })
   })
 
-const forget = (options: UploadOptions, id: string) =>
+/**
+ * Read the current resume token for this slot.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const pendingUpload = (options: UploadOptions) => checkpoint(options, (key) => localStorage.getItem(key))
+
+/**
+ * Remove only the specified local checkpoint when a reservation is no longer accessible.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const forgetUpload = (options: UploadOptions, id: string) =>
   checkpoint(options, (key) => {
     if (localStorage.getItem(key) === id) localStorage.removeItem(key)
   })
@@ -165,7 +179,7 @@ const forget = (options: UploadOptions, id: string) =>
 export const upload = Effect.fnUntraced(function*(file: File, options: UploadOptions, destination: Destination = {}) {
   options.onProgress?.({ phase: "hashing", transferred: 0, verified: 0 })
   const digest = yield* checksum(file)
-  const saved = yield* checkpoint(options, (key) => localStorage.getItem(key))
+  const saved = yield* pendingUpload(options)
 
   const session = yield* (saved
     ? command(options, uploadAttempt, "/" + encodeURIComponent(saved))
@@ -184,13 +198,13 @@ export const upload = Effect.fnUntraced(function*(file: File, options: UploadOpt
 
   const { id, partSize, expiresAt } = session
   if (session.state === "completed") {
-    yield* forget(options, id)
+    yield* forgetUpload(options, id)
     options.onProgress?.({ phase: "complete", transferred: file.size, verified: file.size, expiresAt })
     return { id: session.objectId }
   }
 
   if (session.state !== "pending") {
-    yield* forget(options, id)
+    yield* forgetUpload(options, id)
     return yield* new UploadError({ reason: "expired" })
   }
 
@@ -230,7 +244,7 @@ export const upload = Effect.fnUntraced(function*(file: File, options: UploadOpt
   report("verifying")
   const result = yield* command(options, completed, path + "/complete", {}).pipe(retry())
 
-  yield* forget(options, id)
+  yield* forgetUpload(options, id)
   report("complete")
   return result
 })
@@ -243,9 +257,9 @@ export const upload = Effect.fnUntraced(function*(file: File, options: UploadOpt
  * @since 0.0.1
  */
 export const abortUpload = Effect.fnUntraced(function*(options: UploadOptions) {
-  const id = yield* checkpoint(options, (key) => localStorage.getItem(key))
+  const id = yield* pendingUpload(options)
   if (!id) return
 
   yield* command(options, aborted, "/" + encodeURIComponent(id) + "/abort", {}).pipe(retry())
-  yield* forget(options, id)
+  yield* forgetUpload(options, id)
 })

@@ -202,8 +202,12 @@ const HOLD_MS = 1500
 type HoldPhase = "idle" | "holding" | "done"
 
 /**
- * Press and hold for 1.5s to confirm; letting go early rewinds the fill. For answers that can't be
- * undone, where one stray tap must not be enough.
+ * Hold the primary pointer, Space or Enter for 1.5 seconds to confirm.
+ * Releasing early or losing focus cancels the hold.
+ *
+ * @stability unstable
+ * @category components
+ * @since 0.0.1
  */
 export function AlertDialogHoldAction({
   className,
@@ -229,13 +233,14 @@ export function AlertDialogHoldAction({
     if (phase !== "idle") {
       return
     }
+
     haptic("light")
     setPhase("holding")
     timer.current = window.setTimeout(() => {
       setPhase("done")
       haptic("nudge")
       onConfirm?.()
-      window.setTimeout(() => close.current?.click(), 350)
+      timer.current = window.setTimeout(() => close.current?.click(), 350)
     }, HOLD_MS)
   }, [haptic, onConfirm, phase])
 
@@ -243,9 +248,18 @@ export function AlertDialogHoldAction({
     if (phase !== "holding") {
       return
     }
+
     window.clearTimeout(timer.current)
     setPhase("idle")
   }, [phase])
+
+  useEffect(() => {
+    if (phase !== "holding") return
+
+    window.addEventListener("blur", cancel)
+
+    return () => window.removeEventListener("blur", cancel)
+  }, [cancel, phase])
 
   const keyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -274,7 +288,10 @@ export function AlertDialogHoldAction({
         type="button"
         aria-label={label}
         data-phase={phase}
-        onPointerDown={start}
+        onPointerDown={(event) => {
+          if (event.isPrimary && event.button === 0) start()
+        }}
+        onBlur={cancel}
         onPointerUp={cancel}
         onPointerLeave={cancel}
         onPointerCancel={cancel}

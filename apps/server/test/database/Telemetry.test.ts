@@ -217,6 +217,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         assert.strictEqual(delayed.values["search.seconds"], first.values["search.seconds"] + 30)
 
         yield* dispatch(consumers(apps, { publish: () => Effect.void }))
+        // The spending panel rejects an unknown environment. The later events panel must still refresh.
+        yield* collect(apps).pipe(
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ENVIRONMENT: "invalid" }))),
+          Effect.flip
+        )
+        assert.strictEqual((yield* Metric.value(Metric.gauge("platform_events_pending"))).value, 0)
+        assert.strictEqual(
+          (yield* Metric.value(Metric.withAttributes(
+            Metric.counter("platform_gauge_failures_total"),
+            { panel: "ai" }
+          ))).count,
+          1
+        )
         yield* collect(apps)
 
         assert.strictEqual((yield* read(apps, "events")).values["search.pending"], 0)

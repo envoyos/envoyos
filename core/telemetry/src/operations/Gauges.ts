@@ -271,31 +271,36 @@ export const panels: Record<
 export const collect = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
   const now = yield* Clock.currentTimeMillis
 
-  for (const read of Object.values(panels)) {
-    const values = yield* read(apps, now, boundary("month", now)).pipe(Effect.timeout("2 seconds"))
+  yield* Effect.validate(Object.entries(panels), ([panel, read]) =>
+    Effect.gen(function*() {
+      const values = yield* read(apps, now, boundary("month", now)).pipe(Effect.timeout("2 seconds"))
 
-    for (const [name, value] of Object.entries(values)) {
-      if (!name.includes(".")) {
-        yield* Metric.update(Metric.gauge("platform_" + name), value)
-        continue
+      for (const [name, value] of Object.entries(values)) {
+        if (!name.includes(".")) {
+          yield* Metric.update(Metric.gauge("platform_" + name), value)
+          continue
+        }
+
+        const label = name.slice(0, name.lastIndexOf("."))
+        const measurement = name.slice(name.lastIndexOf(".") + 1)
+
+        if (measurement === "seconds" || measurement === "pending") {
+          const metric = measurement === "seconds"
+            ? Metric.gauge("platform_subscriber_oldest_seconds")
+            : Metric.gauge("platform_subscriber_pending")
+
+          yield* Metric.update(Metric.withAttributes(metric, { subscriber: label }), value)
+        } else if (apps.includes(label)) {
+          const metric = Metric.gauge("platform_" + measurement)
+
+          yield* Metric.update(Metric.withAttributes(metric, { app: label }), value)
+        }
       }
-
-      const label = name.slice(0, name.lastIndexOf("."))
-      const measurement = name.slice(name.lastIndexOf(".") + 1)
-
-      if (measurement === "seconds" || measurement === "pending") {
-        const metric = measurement === "seconds"
-          ? Metric.gauge("platform_subscriber_oldest_seconds")
-          : Metric.gauge("platform_subscriber_pending")
-
-        yield* Metric.update(Metric.withAttributes(metric, { subscriber: label }), value)
-      } else if (apps.includes(label)) {
-        const metric = Metric.gauge("platform_" + measurement)
-
-        yield* Metric.update(Metric.withAttributes(metric, { app: label }), value)
-      }
-    }
-  }
+    }).pipe(
+      Effect.tapError(() =>
+        Metric.update(Metric.withAttributes(Metric.counter("platform_gauge_failures_total"), { panel }), 1)
+      )
+    ), { discard: true })
 
   yield* Metric.update(Metric.gauge("platform_gauges_timestamp_seconds"), now / 1000)
 })

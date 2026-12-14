@@ -7,6 +7,7 @@ import { platformVersion } from "@envoyos/protocol/Version"
 import { Application } from "@envoyos/sdk/Application"
 
 import { development, developmentFiles } from "./Development.ts"
+import { documentFiles } from "./Documents.ts"
 import { serverFiles } from "./Server.ts"
 import { webDependencies, webFiles } from "./Web.ts"
 
@@ -23,7 +24,19 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
     version: "0.0.1",
     surfaces: browser ? ["api", "web"] as const : ["api"] as const,
     resources: [{ name: "entry", label: "Entry" }],
-    capabilities: { required: ["entries.read", "entries.write"], optional: [] }
+    capabilities: {
+      required: ["entries.read", "entries.write"],
+      optional: [
+        "search.index",
+        "search.content",
+        "search.semantic",
+        "storage.objects.reserve",
+        "storage.objects.write",
+        "storage.objects.publish",
+        "storage.objects.read",
+        "storage.objects.share"
+      ]
+    }
   }
   Application.make(manifest)
 
@@ -75,6 +88,7 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
 
   return {
     ...serverFiles,
+    ...documentFiles,
     ...developmentFiles,
     ".node-version": "26.15.0\n",
     ".gitignore": developmentFiles[".gitignore"] + (browser ? "web/src/routeTree.gen.ts\n" : ""),
@@ -127,7 +141,7 @@ Run \`pnpm dev\` and open ${browser ? "http://127.0.0.1:5173" : "http://127.0.0.
 ${browser ? "Run `pnpm preview` separately for the in-memory UI fixture. Reloading clears its edits.\n" : ""}
 The API at http://127.0.0.1:4100 serves one local developer. Anyone who can reach it can change entries.
 Keep it on loopback. Never publish it or put it behind a public proxy. Local development skips host authentication.
-No provider keys are required. The optional AI declaration grants no access.
+No provider keys are required. Optional storage and search declarations require explicit grants when installed.
 
 ### Save an entry
 
@@ -143,11 +157,30 @@ Ctrl+C stops the application. Use \`pnpm dev:logs\` for diagnostics and \`pnpm d
 Only \`pnpm dev:reset\` removes this project's local database volume. Keep .env.dev.local private.
 
 To use your own **dedicated** database, export DATABASE_URL before starting. See .env.example for port overrides.
-The server applies migrations on startup. Run \`pnpm migrate\` with DATABASE_URL to apply them separately.
+Only development runs migrations at startup. Before starting an installed server, run
+\`node dist/server/Migrate.js\` with the migration role. Use a separate runtime role for the API.
+
+### Sync and move data
+
+${
+  browser
+    ? "Save while disconnected in a signed-in tab. Use Sync now after reconnecting. Resolve conflicting edits by choosing a version. Devices & export lets you stop a device, download a JSON archive and check an import before applying it.\n"
+    : ""
+}
+POST /api/sync/pull with a device UUID and null cursor for the first snapshot. Persist changes and the cursor together.
+POST /api/sync/push with the device, operation UUID, entry ID, base revision and value. Use null to delete.
+Reuse the operation UUID and exact payload on retry. Keep both versions until the owner resolves a conflict.
+Stopping a device blocks its sync ID. It cannot erase local copies or revoke login credentials.
+Installed attachments require object grants. Local files live in PostgreSQL. The inline limit is 1 MiB per file.
+A shared link gives anyone with the URL access to the attached version for 24 hours. Revoke it from Devices & export.
+Detaching the file does not revoke a link or erase earlier downloads.
+Use GET /api/archive for synced entries and attachments. Store it privately.
+POST /api/archive with the archive and a null review. Send the returned review with the same archive to import.
+The archive excludes login, device and sharing state. A duplicate import reports conflicts.
 
 ### Add a second feature
 
-1. Add a tags table in server/Migrations.ts as version 2. Leave the first SQL string unchanged.
+1. Add a tags table in server/Migrations.ts as version 3. Leave existing steps unchanged.
 2. Define a tag schema and a tags group with GET /api/tags in shared/Api.ts.
 3. Implement the group in server/Tags.ts using SqlClient. Provide both groups to the API layer in server/Entries.ts.
 4. Test empty and populated results. Restart twice to check migration replay.${

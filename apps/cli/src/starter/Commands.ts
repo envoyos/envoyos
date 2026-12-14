@@ -124,7 +124,7 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
   }
 
   yield* fs.writeFileString("dist/manifest.json", JSON.stringify(manifest) + "\n")
-  const files = ["dist/app.js", "dist/server/Main.js", "dist/manifest.json"]
+  const files = ["dist/app.js", "dist/server/Main.js", "dist/server/Migrate.js", "dist/manifest.json"]
   if (manifest.surfaces?.includes("web")) files.push("dist/web/index.html")
   if (release) files.push("Dockerfile", "pnpm-lock.yaml")
 

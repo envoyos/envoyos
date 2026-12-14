@@ -4,6 +4,8 @@
  * @since 0.0.1
  */
 import { entryFiles } from "./EntryEditor.ts"
+import { replicaFiles } from "./Replica.ts"
+import { sharingFiles } from "./Sharing.ts"
 
 /** @internal */
 export const webDependencies: Record<string, string> = {
@@ -137,6 +139,7 @@ if (session) {
   }
   const verify = () => Effect.runFork(Effect.gen(function*() {
     const result = yield* read
+    if (result._tag === "Failure" && typeof result.failure !== "number" && result.failure._tag === "HttpClientError" && result.failure.reason._tag === "TransportError") return
     if (result._tag === "Failure" || result.success.csrf !== session.csrf || result.success.revision !== session.revision) {
       runtime.revoke()
       location.reload()
@@ -192,12 +195,16 @@ export const entries: Array<typeof Entry.Type> = [
     id: "a17fea74-46ad-4731-9161-f929236b011b",
     title: "The walk home",
     content: "Took the long way back through the market. The book stall is open again on Sundays.",
+    revision: 1,
+    attachment: null,
     updatedAt: Date.now() - 3600000
   },
   {
     id: "707cff9e-3992-43c8-9288-2d65c3b5519c",
     title: "Saturday morning",
     content: "Pick up the film rolls, return the atlas, and stop at the bakery before ten.",
+    revision: 1,
+    attachment: null,
     updatedAt: Date.now() - 86400000
   }
 ]
@@ -212,7 +219,7 @@ export const preview = {
     const index = entries.findIndex((entry) => entry.id === id)
     if (id && index === -1) return yield* new EntryMissing({ id })
 
-    const entry = { ...draft, id: id ?? crypto.randomUUID(), updatedAt: yield* Clock.currentTimeMillis }
+    const entry = { ...draft, revision: 1, attachment: null, id: id ?? crypto.randomUUID(), updatedAt: yield* Clock.currentTimeMillis }
     if (index >= 0) entries.splice(index, 1)
     entries.unshift(entry)
     return entry
@@ -225,44 +232,8 @@ export const preview = {
   })
 }
 `,
-    "web/src/features/entries/atoms/entries.ts": `import { Effect } from "effect"
-import { HttpClient, HttpClientRequest } from "effect/http"
-import { HttpApiClient } from "effect/http-api"
-import { Api, type Draft } from "../../../../../shared/Api.ts"
-import { preview } from "../../../preview/install.ts"
-import { runtime, session } from "../../../providers/runtime.ts"
-
-const api = HttpApiClient.make(Api, {
-  baseUrl: location.origin,
-  transformClient: (client) => session
-    ? HttpClient.mapRequest(client, HttpClientRequest.setHeader("x-csrf", session.csrf))
-    : client
-})
-
-export const entries = runtime.query("entries", () =>
-  preview ? preview.list() : api.pipe(Effect.flatMap((client) => client.entries.list()))
-)("all")
-
-export const save = runtime.mutation(
-  Effect.fn("Journal.save")(function*({ draft, id }: { draft: typeof Draft.Type; id: string | undefined }) {
-    if (preview) return yield* preview.save(draft, id)
-
-    const { entries } = yield* api
-    return id
-      ? yield* entries.update({ params: { id }, payload: draft })
-      : yield* entries.create({ payload: draft })
-  }),
-  [entries]
-)
-
-export const remove = runtime.mutation(
-  Effect.fn("Journal.remove")(function*(id: string) {
-    if (preview) return yield* preview.remove(id)
-    return yield* (yield* api).entries.remove({ params: { id } })
-  }),
-  [entries]
-)
-`,
+    ...replicaFiles,
+    ...sharingFiles,
     ...entryFiles
   }
 }

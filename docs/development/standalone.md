@@ -30,9 +30,26 @@ Build the app and supply its dedicated DATABASE_URL and the four [installation s
 
 Use the registered HTTPS origin for the browser and API. The web starter signs in through Home. For a headless app open `/auth/login` to start sign-in. Keep `/health` available for the deployment probe.
 
+## Choose what Journal shares with the host
+
+Use `--grant` on the installation plan or edit the app grants in Console. The app needs only `entries.read` and `entries.write` for its own records.
+
+| Owner search           | Grants                     |
+| ---------------------- | -------------------------- |
+| Off                    | Omit `search.index`        |
+| Titles                 | `search.index`             |
+| Full text              | Add `search.content`       |
+| Local concept matching | Also add `search.semantic` |
+
+Journal submits up to 16 pending revisions on a list or write. Changing grants retires affected projections. Sign in again and open the app to repopulate them. Installed documents stay in PostgreSQL. The semantic models are local fixtures. Remote embedding and external search delivery are disabled for installed projections.
+
+For attachments, grant `storage.objects.reserve`, `storage.objects.write`, `storage.objects.publish` and `storage.objects.read`. Grant `storage.objects.share` separately for links. Test a link in another browser and revoke it. A recipient can keep a downloaded copy.
+
+Edit the same entry on two devices while one is offline. Reconnect, compare both versions and choose the one to keep. Revoking a device stops its future sync requests. It cannot erase local copies. Treat exported archives as private. Review the import plan before applying it to a new installation. Recreate grants and links separately.
+
 ## Add tags
 
-1. Append migration 2 in `server/Migrations.ts`. Create a tags table with a unique name. Keep migration 1 unchanged.
+1. Append migration 3 in `server/Migrations.ts`. Create a tags table with a unique name. Keep migrations 1 and 2 unchanged.
 2. Add a Tag schema and a tags group for GET /api/tags in `shared/Api.ts`. Reuse the storage failure contract.
 3. Implement the group in `server/Tags.ts`. Provide it alongside the entries group. Test the empty result and duplicate-name behavior.
 4. Use the generated client for a tags query. Invalidate that query on successful writes. Add the screen under `web/src/routes` if the project has a browser.

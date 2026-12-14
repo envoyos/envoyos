@@ -8,7 +8,8 @@ const clock = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
-  hourCycle: "h23"
+  hourCycle: "h23",
+  timeZone: "UTC"
 })
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 
@@ -38,7 +39,10 @@ export function MetricPlot({ chart }: { chart: MetricChart }) {
         aria-valuemin={0}
         aria-valuemax={times.length - 1}
         aria-valuenow={index ?? times.length - 1}
-        aria-valuetext={clock.format(times[index ?? times.length - 1])}
+        aria-valuetext={[
+          clock.format(times[index ?? times.length - 1]) + " UTC",
+          ...visible.map((item) => item.name + " " + (item.values[index ?? times.length - 1] ?? "unavailable"))
+        ].join(", ")}
         tabIndex={0}
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
@@ -102,7 +106,7 @@ export function MetricPlot({ chart }: { chart: MetricChart }) {
         </svg>
         <div className="absolute inset-x-0 top-full mt-2 flex justify-between text-[10px] text-fg-muted">
           {[...new Set([0, Math.floor(times.length / 2), times.length - 1])].map((j) => (
-            <time key={j}>{clock.format(times[j])}</time>
+            <time key={j} title={new Date(times[j]).toISOString()}>{clock.format(times[j])}</time>
           ))}
         </div>
         {index !== undefined && (

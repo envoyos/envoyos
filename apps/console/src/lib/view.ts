@@ -19,6 +19,7 @@ import type { View } from "./records.ts"
 export const windows = ["5m", "15m", "1h", "6h", "24h"] as const
 
 export const collectionOnly = new Set<Page>([
+  "automations",
   "inbox",
   "activity",
   "infrastructure",

@@ -6,6 +6,9 @@
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
 
+import { preference } from "@envoyos/protocol/Notifications"
+import { Effect, Schema } from "effect"
+
 import type { Operation } from "../../../atoms/operation.ts"
 
 const inviteAtom = EnvoyosApiClient.mutation("notifications", "telegramInvite")
@@ -38,31 +41,17 @@ export const notificationsCommands = {
     params
   }),
 
-  quiet: ({ value }, get) => {
-    const [start, end] = value.split("-").map(Number)
+  quiet: ({ row }, get) =>
+    Schema.decodeUnknownEffect(preference)(row).pipe(
+      Effect.flatMap((payload) =>
+        get.setResult(notificationsSaveAtom, { payload, reactivityKeys: queryKeys.notifications.invalidate })
+      )
+    ),
 
-    return get.setResult(notificationsSaveAtom, {
-      reactivityKeys: queryKeys.notifications.invalidate,
-      payload: {
-        app: "*",
-        category: "*",
-        rule: {
-          channels: ["email", "telegram", "push"],
-          urgentBypass: true,
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          quiet: { start, end }
-        }
-      }
-    })
-  },
-
-  clear: (_input, get) =>
-    get.setResult(notificationsSaveAtom, {
-      reactivityKeys: queryKeys.notifications.invalidate,
-      payload: {
-        app: "*",
-        category: "*",
-        rule: null
-      }
-    })
+  clear: ({ row }, get) =>
+    Schema.decodeUnknownEffect(preference)({ app: row.app, category: row.category, rule: null }).pipe(
+      Effect.flatMap((payload) =>
+        get.setResult(notificationsSaveAtom, { payload, reactivityKeys: queryKeys.notifications.invalidate })
+      )
+    )
 } satisfies Record<string, Operation>

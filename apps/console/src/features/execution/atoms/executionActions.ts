@@ -5,8 +5,16 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
+import { Change } from "@envoyos/protocol/Automation"
+import { Effect, Schema } from "effect"
+
+import { workerPolicy } from "@envoyos/protocol/Workflows"
 
 import type { Operation } from "../../../atoms/operation.ts"
+
+const changeRule = EnvoyosApiClient.mutation("events", "changeRule")
+
+const updatePolicy = EnvoyosApiClient.mutation("execution", "policy")
 
 const executionRetryAtom = EnvoyosApiClient.mutation("execution", "retry")
 
@@ -31,6 +39,16 @@ const schedulesResumeAtom = EnvoyosApiClient.mutation("schedules", "resume")
  * @since 0.0.1
  */
 export const executionCommands = {
+  workerPolicy: ({ row, params }, get) =>
+    Schema.decodeUnknownEffect(Schema.Struct(workerPolicy))(row).pipe(
+      Effect.flatMap((payload) =>
+        get.setResult(updatePolicy, { params, payload, reactivityKeys: queryKeys.runs.invalidate })
+      )
+    ),
+  changeRule: ({ row }, get) =>
+    Schema.decodeUnknownEffect(Change)(row).pipe(
+      Effect.flatMap((payload) => get.setResult(changeRule, { payload, reactivityKeys: queryKeys.events.invalidate }))
+    ),
   retry: ({ params, row }, get) => get.setResult(executionRetryAtom, {
     reactivityKeys: queryKeys.runs.invalidate,
     params,

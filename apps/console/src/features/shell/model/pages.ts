@@ -24,6 +24,7 @@ export const groups = [
     ["infrastructure", "Resources", Icons.GaugeIcon]
   ]],
   ["Execution", [
+    ["automations", "Automations", Icons.ZapIcon],
     ["workflows", "Workflows", Icons.Workflow],
     ["runs", "Runs", Icons.PlayIcon],
     ["schedules", "Schedules", Icons.CalendarIcon],

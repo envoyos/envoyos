@@ -29,12 +29,12 @@ function counts(buckets: ReadonlyArray<ReadonlyArray<Entry>>, field: "outcome" |
   const visible = names.length > 5 ? names.slice(0, 4) : names
   const series = visible.map((name) => ({
     name,
-    values: buckets.map((items) => items.filter((row) => label(row) === name).length)
+    values: buckets.map((items) => items.length ? items.filter((row) => label(row) === name).length : null)
   }))
   if (visible.length < names.length) {
     series.push({
       name: "Other",
-      values: buckets.map((items) => items.filter((row) => !visible.includes(label(row))).length)
+      values: buckets.map((items) => items.length ? items.filter((row) => !visible.includes(label(row))).length : null)
     })
   }
   return series

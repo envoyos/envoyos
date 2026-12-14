@@ -72,6 +72,11 @@ const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, pa
   }))
 })
 
+const deliveryAtom = Atom.family((since: View["since"]) => EnvoyosApiClient.query("telemetry", "delivery", {
+  query: { since },
+  reactivityKeys: queryKeys.telemetry.list
+}))
+
 const alertsAtom = EnvoyosApiClient.query("telemetry", "alerts", { reactivityKeys: queryKeys.telemetry.list })
 
 const incidentsAtom = EnvoyosApiClient.query("telemetry", "incidents", { reactivityKeys: queryKeys.telemetry.list })
@@ -98,40 +103,81 @@ export const telemetryQueries = {
   "database": metricsProjection("database"),
   "infrastructure": metricsProjection("infrastructure"),
   "errors": Effect.fnUntraced(function*(view, get) {
-    const [summary, failures] = yield* Effect.all([
+    const [summary, failures, delivery] = yield* Effect.all([
       metricsProjection("errors")(view, get).pipe(Effect.result),
-      get.result(tracesAtom(new TraceFilter({ since: view.since, mode: "failures" }))).pipe(Effect.result)
+      get.result(tracesAtom(new TraceFilter({ since: view.since, mode: "failures" }))).pipe(Effect.result),
+      get.result(deliveryAtom(view.since)).pipe(Effect.result)
     ], { concurrency: 2 })
-    if (summary._tag === "Failure" && failures._tag === "Failure") return yield* Effect.fail(summary.failure)
+    if (summary._tag === "Failure" && failures._tag === "Failure" && delivery._tag === "Failure") {
+      return yield* Effect.fail(summary.failure)
+    }
     return [
-      ...summary._tag === "Success" ? summary.success : [{ name: "Error metrics", freshness: "unavailable" }],
+      ...delivery._tag === "Success"
+        ? delivery.success.faults.map((row) => ({ ...row, section: "Reported" })) :
+        [{ name: "Error delivery", freshness: "unavailable" }],
+      ...summary._tag === "Success" && summary.success.length > 1
+        ? summary.success
+        : [{ name: "Error metrics", freshness: "unavailable" }],
       ...failures._tag === "Success"
         ? failures.success.rows.map((row) => ({ ...row, source: failures.success.source, section: "Failures" }))
         : [{ name: "Failed traces", freshness: "unavailable" }]
     ]
   }),
   "metrics": Effect.fnUntraced(function*({ since }, get) {
-    const [summary, traces, logs] = yield* Effect.all([
+    const [summary, traces, logs, delivery, workflows] = yield* Effect.all([
       get.result(sampleAtom("overview", since)).pipe(Effect.result),
       get.result(tracesAtom(new TraceFilter({ since, mode: "all" }))).pipe(Effect.result),
-      get.result(logsAtom(new LogFilter({ since }))).pipe(Effect.result)
+      get.result(logsAtom(new LogFilter({ since }))).pipe(Effect.result),
+      get.result(deliveryAtom(since)).pipe(Effect.result),
+      get.result(sampleAtom("workflows", since)).pipe(Effect.result)
     ], { concurrency: 3 })
 
-    if (summary._tag === "Failure" && traces._tag === "Failure" && logs._tag === "Failure") {
+    if (
+      summary._tag === "Failure" && traces._tag === "Failure" && logs._tag === "Failure" &&
+      delivery._tag === "Failure" && workflows._tag === "Failure"
+    ) {
       return yield* Effect.fail(summary.failure)
     }
     const cards: Array<Entry> = []
     if (summary._tag === "Success") {
       const { values, ...sample } = summary.success
-      if (Object.keys(values).length) cards.push(...rows(values).map((item) => ({ ...item, ...sample })))
-      else cards.push({ name: "Overview", ...sample })
+      if (Object.keys(values).length) {
+        cards.push(...rows(values).map((item) => ({ ...item, ...sample })))
+        if (values.requests >= 0 && sample.to > sample.from) {
+          cards.push({ ...sample, name: "Throughput", value: values.requests * 1000 / (sample.to - sample.from) })
+        }
+        if (values.requests > 0 && values.server_errors >= 0) {
+          cards.push({ ...sample, name: "Error ratio", value: 100 * values.server_errors / values.requests })
+        }
+      } else cards.push({ name: "Overview", ...sample })
     } else cards.push({ name: "Overview", freshness: "unavailable" })
+
+    if (workflows._tag === "Success") {
+      const { values, ...sample } = workflows.success
+      if (Object.keys(values).length) {
+        cards.push(
+          ...rows({ ...values, machines_utilization_percent: values.machines_utilization_percent ?? null }).map((
+            item
+          ) => ({ ...item, ...sample }))
+        )
+      } else cards.push({ name: "Worker capacity", ...sample })
+    } else cards.push({ name: "Worker capacity", freshness: "unavailable" })
+    if (delivery._tag === "Success") cards.push({ name: "Delivery", delivery: delivery.success })
+    else cards.push({ name: "Delivery", freshness: "unavailable" })
 
     const records = (name: string, response: typeof traces) => {
       if (response._tag === "Success") {
         return response.success.rows.map((row) => ({ ...row, source: response.success.source }))
       }
-      cards.push({ name, freshness: "unavailable" })
+      const provider = delivery._tag === "Success" ? delivery.success.provider : undefined
+      const reader = provider === "grafana"
+        ? name === "Traces" ? "Tempo" : "Loki"
+        : provider === "axiom"
+        ? "Axiom"
+        : provider === "local"
+        ? "Local"
+        : null
+      cards.push({ name: reader ? reader + " · " + name : name, freshness: "unavailable" })
       return []
     }
     const charts = metricCharts(records("Traces", traces), records("Logs", logs))

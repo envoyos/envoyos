@@ -7,6 +7,7 @@ import type { Page } from "./pages.ts"
  * @since 0.0.1
  */
 export const descriptions = {
+  automations: "Connect application events to approved jobs, processing and notifications.",
   overview:
     "Check workspace health, review recent activity and follow requests across the apps and services running on your server.",
   inbox:

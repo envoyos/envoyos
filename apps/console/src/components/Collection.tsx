@@ -27,6 +27,7 @@ const decodeSettings = Schema.decodeOption(Schema.fromJsonString(displaySettings
 
 const artwork: Record<Page, IllustrationName> = {
   overview: "Monitoring",
+  automations: "Workflows",
   inbox: "Inbox",
   activity: "Activity",
   applications: "Projects",

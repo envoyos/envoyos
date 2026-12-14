@@ -34,6 +34,8 @@ export const settingsQueries = {
     return (yield* get.result(notificationsPreferencesAtom)).map((item) => ({
       name: (item.category === "*" ? "All categories" : item.category) + " for " +
         (item.app === "*" ? "all applications" : item.app),
+      app: item.app,
+      category: item.category,
       preference: item.rule
     }))
   })

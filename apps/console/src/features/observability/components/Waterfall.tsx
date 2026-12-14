@@ -4,12 +4,12 @@
  * @since 0.0.1
  */
 import { usePreference } from "@envoyos/react-host/Preferences"
-import { useQuery } from "@envoyos/react/Requests"
 import { Identifier } from "@envoyos/ui/identifier"
 import { SearchField } from "@envoyos/ui/input"
 import { useState } from "react"
-import { useScreen } from "../../../hooks/useScreen.ts"
-import { useSpanSelection } from "../hooks/useSpanSelection.ts"
+import { TraceLogs } from "./TraceLogs.tsx"
+
+import { moveSpan, useSpanSelection } from "../hooks/useSpanSelection.ts"
 
 import { display, type Entry, fields, state, title } from "../../../lib/records.ts"
 
@@ -61,9 +61,12 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
     for (const row of ordered) if (!row.parent || !ids.has(row.parent)) visit(row)
     for (const row of ordered) visit(row)
   }
+  if (!spans.length) return <p className="p-4 text-fg-muted">No matching spans</p>
   const current = spans.find((row) => String(row.span ?? row.id) === selected) ??
     spans.find((row) => /error|fail|^2$/i.test(state(row))) ?? spans[0]!
   const parents = new Map(rows.filter((row) => row.span).map((row) => [row.span, row]))
+  const missing = rows.filter((row) => row.parent && !parents.has(row.parent)).length
+  const skew = rows.some((row) => row.parent && Number(parents.get(row.parent)?.at) > Number(row.at))
   const start = Math.min(...rows.map((row) => Number(row.at)))
   const total = Math.max(...rows.map((row) => Number(row.at) - start + elapsed(row)))
   const scale = Math.max(total, 1)
@@ -90,6 +93,9 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
         {request && <span>HTTP request {display("durationMs", elapsed(request))}</span>}
         {!!later.length && <span>{later.length} started after response</span>}
         <span>{rows.length} spans</span>
+        {skew && <span className="text-warning">Child starts before parent · Check clocks</span>}
+        {rows.length >= 500 && <span className="text-warning">Span limit reached</span>}
+        {!!missing && <span className="text-warning">{missing} without a recorded parent</span>}
         <span>{rows.filter((row) => /error|fail|^2$/i.test(state(row))).length} failed</span>
         {!sort && children.size > 0 && (
           <button
@@ -213,6 +219,9 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                   )}
                   <button
                     aria-pressed={current === row}
+                    data-span-index={index}
+                    aria-keyshortcuts="ArrowUp ArrowDown Home End ArrowLeft ArrowRight"
+                    onKeyDown={(event) => moveSpan(event, { spans, index, sort, count, folds, setFolds })}
                     onClick={() => {
                       select(row)
                       setExpanded(true)
@@ -225,13 +234,16 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                     <span
                       className="truncate text-xs"
                       style={{ paddingLeft: (sort ? 0 : ancestors.size * 13) + 18 }}
-                      title={title(row)}
+                      title={[title(row), row.app, row.service].filter(Boolean).join(" · ")}
                     >
                       <span
                         className={"inline-block size-2 mr-2 rounded-[1px] " +
                           (failed ? "bg-danger" : row.database ? "bg-teal-500" : "bg-sky-500")}
                       />
-                      {title(row)} <span className="text-[11px] text-fg-muted">{String(row.app ?? "")}</span>
+                      {title(row)}{" "}
+                      <span className="text-[11px] text-fg-muted">
+                        {[row.app, row.service].filter(Boolean).join(" · ")}
+                      </span>
                     </span>
                     <span className="relative h-full bg-[linear-gradient(to_right,var(--color-hairline)_1px,transparent_1px)] bg-size-[25%_100%]">
                       {!!later.length && (
@@ -327,9 +339,15 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
                       [key, value]
                     ) => (
                       <div key={key} className="grid gap-1">
-                        <dt className="text-fg-muted capitalize">{key === "durationMs" ? "Duration" : key}</dt>
+                        <dt className="text-fg-muted capitalize">
+                          {key === "durationMs" ? "Duration" : key.replace(/Id$/, " ID")}
+                        </dt>
                         <dd className="font-mono wrap-anywhere">
-                          {key === "at" ? new Date(Number(value)).toISOString() : display(key, value)}
+                          {key === "at" ?
+                            new Date(Number(value)).toISOString() :
+                            /Id$|^(trace|parent|span)$/.test(key)
+                            ? <Identifier value={String(value)} />
+                            : display(key, value)}
                         </dd>
                       </div>
                     ))}
@@ -361,39 +379,5 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
         )}
       </div>
     </section>
-  )
-}
-
-function TraceLogs({ current }: { current: Entry }) {
-  const { operator, view, href } = useScreen()
-  const { result, refresh } = useQuery(
-    operator.list({ ...view, page: "logs", id: "", before: "", trace: String(current.trace ?? view.id) })
-  )
-  if (result._tag === "Failure") return <button onClick={refresh}>Retry logs</button>
-  if (result._tag !== "Success") return <p>Loading logs…</p>
-  const entries = result.value.filter((row) =>
-    current.trace && row.trace === current.trace && (!row.span || row.span === current.span)
-  )
-  return (
-    <div className="grid gap-2 text-xs">
-      <a
-        className="font-medium text-accent hover:underline"
-        href={href("logs") + "&trace=" + encodeURIComponent(String(current.trace ?? view.id))}
-      >
-        All logs in trace ({result.value.length}) →
-      </a>
-      {entries.length
-        ? entries.map((row) => (
-          <a
-            key={String(row.id)}
-            href={href("logs", String(row.id)) + "&trace=" + encodeURIComponent(String(current.trace ?? view.id))}
-            className="rounded-md p-2 hover:bg-hover"
-          >
-            <span className="block text-fg-muted">{display("at", row.at)} · {state(row)}</span>
-            {title(row)}
-          </a>
-        ))
-        : "No matching logs in this window."}
-    </div>
   )
 }

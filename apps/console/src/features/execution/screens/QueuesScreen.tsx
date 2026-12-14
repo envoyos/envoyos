@@ -6,6 +6,8 @@
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 
+import { WorkerPolicies } from "../components/WorkerPolicies.tsx"
+
 /**
  * Show waiting and active runs.
  * @stability unstable
@@ -14,5 +16,10 @@ import { useScreen } from "../../../hooks/useScreen.ts"
  */
 export function QueuesScreen() {
   const screen = useScreen()
-  return <Collection {...screen} />
+  return (
+    <>
+      <WorkerPolicies />
+      <Collection {...screen} />
+    </>
+  )
 }

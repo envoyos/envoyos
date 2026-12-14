@@ -13,6 +13,7 @@ import { type Entry, state } from "./records.ts"
  * @since 0.0.1
  */
 export const labels = {
+  changeRule: "Update automation",
   inviteReader: "Invite a reader",
   changeInstallation: "Edit application",
   simulateAccess: "Check access",
@@ -25,6 +26,7 @@ export const labels = {
   pause: "Pause schedule",
   resume: "Resume schedule",
   trigger: "Run now",
+  workerPolicy: "Edit worker policy",
   drain: "Drain machine",
   enable: "Resume machine",
   approve: "Approve",

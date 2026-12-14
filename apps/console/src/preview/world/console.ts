@@ -1,6 +1,7 @@
 import { platformVersion } from "@envoyos/protocol/Version"
 import type { Page } from "../../features/shell/model/pages.ts"
 import type { Entry, View } from "../../lib/records.ts"
+import { automationWorld } from "./automations.ts"
 import { previewInstallations } from "./installed.ts"
 import { traceSpans } from "./traceSpans.ts"
 
@@ -62,6 +63,7 @@ export function createWorld(scenario: string) {
     values: { [unit]: value }
   }))
   const fixtures: Record<Page, Array<Entry>> = {
+    automations: [automationWorld(now)],
     overview: samples,
     inbox: ["Account sync failed", "Review Drive access", "Weekly backup verified", "Index rebuilt"].map((
       title,
@@ -130,7 +132,28 @@ export function createWorld(scenario: string) {
     ],
     workflows: jobs.map((name, i) => ({ name, app: apps[i], concurrency: 3, version: 3, attempts: 5 })),
     runs,
-    queues: [],
+    queues: [
+      {
+        app: "journal",
+        name: "Journal",
+        concurrency: 3,
+        capacity: 1000,
+        startMinute: 0,
+        endMinute: 1440,
+        state: "active",
+        revision: 2
+      },
+      {
+        app: "photos",
+        name: "Photos",
+        concurrency: 2,
+        capacity: 500,
+        startMinute: 180,
+        endMinute: 420,
+        state: "draining",
+        revision: 4
+      }
+    ],
     schedules: jobs.slice(0, 5).map((job, i) => ({
       job,
       id: "schedule-" + i,
@@ -623,7 +646,29 @@ export function createWorld(scenario: string) {
       ["Upload scanning", "clamav", "Configured", "Configuration only"],
       ["Public assets", "direct", "Configured", "Configuration only"]
     ].map(([name, provider, status, detail]) => ({ name, provider, status, detail })),
-    settings: [{ name: "Default delivery", preference: "Immediate" }]
+    settings: [
+      {
+        app: "*",
+        category: "*",
+        preference: {
+          channels: ["telegram", "email"],
+          timezone: "UTC",
+          urgentBypass: true,
+          quiet: { start: 1320, end: 480 }
+        }
+      },
+      {
+        app: "*",
+        category: "activity",
+        preference: {
+          channels: ["email"],
+          timezone: "UTC",
+          urgentBypass: false,
+          digest: { minute: 540 },
+          dailyLimit: 20
+        }
+      }
+    ]
   }
 
   const records = ({ page, id, mode, level, since, app, trace: filterTrace }: View) => {

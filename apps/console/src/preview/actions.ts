@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect"
 import { samePolicy } from "../features/intelligence/model/spend.ts"
 import type { Change } from "../lib/actions.ts"
 import type { Entry } from "../lib/records.ts"
+import { rehearse } from "./world/automations.ts"
 import type { createWorld } from "./world/console.ts"
 import { previewInstallationAction } from "./world/installed.ts"
 
@@ -13,7 +14,8 @@ import { previewInstallationAction } from "./world/installed.ts"
  * @since 0.0.1
  */
 export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof createWorld>) {
-  return (action: Change["action"]) => ({ row, value }: Pick<Change, "row" | "value">) => Effect.sync(() => {
+  return (action: Change["action"]) => ({ row }: Pick<Change, "row" | "value">) => Effect.sync(() => {
+    if (action === "changeRule") return rehearse(fixtures.automations[0], row)
     if (action === "simulateAccess" || action === "changeInstallation" || action === "inviteReader") {
       return previewInstallationAction(fixtures, action, row)
     }
@@ -170,6 +172,12 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       )
       return
     }
+    if (action === "workerPolicy") {
+      const policy = fixtures.queues.find((item) => item.app === row.id)
+      if (policy) Object.assign(policy, row, { revision: Number(row.revision) + 1 })
+
+      return policy
+    }
     if (action === "pauseAgents") {
       fixtures.agents = fixtures.agents.map((agent) =>
         !row.app
@@ -263,7 +271,9 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       return
     }
     if (action === "quiet" || action === "clear") {
-      fixtures.settings = [{ name: "Quiet hours", preference: action === "quiet" ? value : "Off" }]
+      fixtures.settings = fixtures.settings.filter((item) => item.app !== row.app || item.category !== row.category)
+      if (action === "quiet") fixtures.settings.unshift({ app: row.app, category: row.category, preference: row.rule })
+      return
     }
     if (action === "trigger") {
       runs.unshift({

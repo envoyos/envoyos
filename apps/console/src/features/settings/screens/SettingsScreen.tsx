@@ -1,55 +1,93 @@
 import { rule } from "@envoyos/protocol/Notifications"
+import { useQuery } from "@envoyos/react/Requests"
+import { Button } from "@envoyos/ui/button"
 import { Schema } from "effect"
+import { useState } from "react"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { keyOf, title } from "../../../lib/records.ts"
-
-function time(minutes: number) {
-  return String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0")
-}
+import type { Entry } from "../../../lib/records.ts"
+import { serviceApp } from "../../../lib/serviceApp.ts"
+import { DeliveryRule, time } from "../components/DeliveryRule.tsx"
 
 /** @stability unstable */
 export function SettingsScreen() {
-  const { rows, href } = useScreen()
+  const { rows, href, act, operator, view } = useScreen()
+  const [editing, setEditing] = useState<{ initial?: Entry | undefined; quiet: boolean }>()
+  const { result } = useQuery(operator.list({ ...view, page: "applications", id: "", before: "" }))
+  const apps = new Map([["*", "All applications"]])
+  if (result._tag === "Success") { for (const app of result.value.map(serviceApp)) apps.set(app.id, app.name) }
+  const defaults = rows.find((row) => row.app === "*" && row.category === "*")
   return (
     <section className="mx-auto grid max-w-3xl gap-4 p-4 @min-[720px]:p-6">
-      <header className="flex items-center justify-between gap-3">
-        <h2 className="font-medium">Delivery rules</h2>
-        <a className="text-xs text-accent hover:underline" href={href("notifications")}>Manage channels →</a>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid gap-1">
+          <h2 className="font-medium text-ink">Delivery rules</h2>
+          <a className="text-xs text-fg-muted hover:text-ink" href={href("notifications")}>Manage channels →</a>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={() => setEditing({ quiet: true, initial: defaults })}>
+            Quiet hours
+          </Button>
+          <Button onClick={() => setEditing({ quiet: false })}>Add rule</Button>
+        </div>
       </header>
-      {rows.length === 0 && (
-        <p className="rounded-lg border border-hairline p-5 text-fg-muted">No delivery rules configured.</p>
+      {!rows.length && (
+        <p className="rounded-lg border border-hairline p-5 text-fg-muted">
+          Alerts go to Inbox. Add a rule to send them to other channels.
+        </p>
       )}
       {rows.map((row) => {
-        const pref = row.preference
-        const policy = Schema.is(rule)(pref) ? pref : undefined
-        const quiet = policy?.quiet
-        const entries = policy
-          ? [
-            ["Channels", policy.channels.join(", ") || "None"],
-            ["Quiet hours", quiet ? time(quiet.start) + " – " + time(quiet.end) + " · " + policy.timezone : "Off"],
-            ["Urgent notifications", policy.urgentBypass ? "Bypass quiet hours" : "Follow schedule"],
-            [
-              "Digest",
-              policy.digest
-                ? (policy.digest.weekday === undefined ? "Daily" : "Weekly") + " at " + time(policy.digest.minute)
-                : "Off"
-            ]
-          ]
-          : [["Delivery", typeof pref === "string" ? pref : "Unknown"]]
+        if (!Schema.is(rule)(row.preference)) return null
+        const { channels, quiet, timezone, digest, dailyLimit, urgentBypass } = row.preference
+        const name = (row.category === "*" ? "All categories" : String(row.category)) + " for " +
+          (row.app === "*" ? "all applications" : apps.get(String(row.app)) ?? String(row.app))
+        const entries = [
+          [
+            "Channels",
+            channels.map((kind) => kind === "sms" ? "SMS" : kind[0]!.toUpperCase() + kind.slice(1)).join(", ") ||
+            "Inbox only"
+          ],
+          ["Quiet hours", quiet ? time(quiet.start) + " – " + time(quiet.end) : "Off"],
+          [
+            "Digest",
+            digest
+              ? (digest.weekday === undefined
+                ? "Daily"
+                : ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][digest.weekday]) +
+                " at " + time(digest.minute)
+              : "Off"
+          ],
+          ["Limit per 24 hours", dailyLimit?.toLocaleString() ?? "Unlimited"]
+        ]
         return (
-          <article key={keyOf(row)} className="rounded-lg border border-hairline overflow-hidden">
-            <h3 className="bg-panel px-4 py-3 font-medium">{title(row)}</h3>
-            <dl>
-              {entries.map(([name, value]) => (
-                <div key={name} className="flex justify-between flex-wrap gap-2 border-t border-hairline px-4 py-3">
-                  <dt className="text-fg-muted">{name}</dt>
+          <article key={name} className="overflow-hidden rounded-lg border border-hairline">
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-panel px-4 py-3">
+              <h3 className="break-all font-medium">{name}</h3>
+              <div className="flex gap-1">
+                <Button size="sm" variant="ghost" onClick={() => act("clear", { ...row, name })}>
+                  {row === defaults ? "Reset" : "Remove"}
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => setEditing({ quiet: false, initial: row })}>
+                  Edit
+                </Button>
+              </div>
+            </header>
+            <dl className="grid grid-cols-2 gap-4 p-4 @min-[620px]:grid-cols-4">
+              {entries.map(([label, value]) => (
+                <div key={label} className="grid content-start gap-1">
+                  <dt className="text-xs text-fg-muted">{label}</dt>
                   <dd className="tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
+            {(quiet || digest) && (
+              <p className="px-4 pb-4 text-xs text-fg-muted">
+                {timezone} · {urgentBypass ? "Urgent alerts bypass the schedule" : "Urgent alerts follow the schedule"}
+              </p>
+            )}
           </article>
         )
       })}
+      {editing && <DeliveryRule {...editing} apps={apps} close={() => setEditing(undefined)} />}
     </section>
   )
 }

@@ -1,4 +1,5 @@
 import { useRouter, useRouterState } from "@tanstack/react-router"
+import type { KeyboardEvent } from "react"
 import type { Entry } from "../../../lib/records.ts"
 
 /**
@@ -19,4 +20,47 @@ export function useSpanSelection() {
   }
 
   return { selected, select }
+}
+
+/**
+ * Navigate the visible order so collapsed children never receive focus.
+ * @stability unstable
+ * @category navigation
+ * @since 0.0.1
+ */
+export function moveSpan(event: KeyboardEvent<HTMLButtonElement>, { spans, index, sort, count, folds, setFolds }: {
+  spans: ReadonlyArray<Entry>
+  index: number
+  sort: boolean
+  count: number
+  folds: ReadonlySet<unknown>
+  setFolds: (next: ReadonlySet<unknown>) => void
+}) {
+  const row = spans[index]
+  const key = event.key
+  if (!row || !["ArrowUp", "ArrowDown", "Home", "End", "ArrowLeft", "ArrowRight"].includes(key)) return
+  event.preventDefault()
+  if (key === "ArrowLeft" || key === "ArrowRight") {
+    if (sort) return
+    if (count > 0 && (key === "ArrowRight") === folds.has(row.span)) {
+      const next = new Set(folds)
+      if (key === "ArrowLeft") next.add(row.span)
+      else next.delete(row.span)
+      setFolds(next)
+      return
+    }
+  }
+  const target = {
+    ArrowLeft: row.parent ? spans.findIndex((item) => item.span === row.parent) : -1,
+    ArrowRight: count ? index + 1 : -1,
+    ArrowDown: index + 1,
+    ArrowUp: index - 1,
+    Home: 0,
+    End: spans.length - 1
+  }[key]
+  const button = event.currentTarget.closest("section")?.querySelector<HTMLButtonElement>(
+    "[data-span-index=\"" + target + "\"]"
+  )
+  button?.focus()
+  button?.click()
 }

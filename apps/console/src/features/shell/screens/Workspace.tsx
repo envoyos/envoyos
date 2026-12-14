@@ -245,12 +245,6 @@ export function Workspace(
                 Mark all as read
               </Button>
             )}
-            {page === "settings" && (
-              <>
-                <Button size="sm" variant="ghost" onClick={() => act("clear", { name: "Default rule" })}>Reset</Button>
-                <Button size="sm" onClick={() => act("quiet", { name: "Default rule" })}>Quiet hours</Button>
-              </>
-            )}
             {page === "logs" && view.trace && (
               <Button size="sm" variant="secondary" title={view.trace} onClick={() => update("trace", "")}>
                 Trace {view.trace.slice(0, 8)} ×
@@ -391,7 +385,10 @@ export function Workspace(
               ? []
               : rows.filter((row) => page !== "applications" || !row.installation).slice(0, 50)).map((row) => ({
                 name: title(row),
-                href: href(page, page === "traces" ? String(row.trace ?? id) : keyOf(row))
+                href: page === "traces"
+                  ? href(page, String(row.trace ?? id)) +
+                    (id && row.span ? "&span=" + encodeURIComponent(String(row.span)) : "")
+                  : href(page, keyOf(row))
               }))
           ]}
         />

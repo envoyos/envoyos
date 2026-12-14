@@ -19,6 +19,7 @@ import { Route as AppAiAccessRouteImport } from "./routes/_app/ai-access"
 import { Route as AppAlertsRouteImport } from "./routes/_app/alerts"
 import { Route as AppApprovalsRouteImport } from "./routes/_app/approvals"
 import { Route as AppAuditRouteImport } from "./routes/_app/audit"
+import { Route as AppAutomationsRouteImport } from "./routes/_app/automations"
 import { Route as AppBackupsRouteImport } from "./routes/_app/backups"
 import { Route as AppBindingsRouteImport } from "./routes/_app/bindings"
 import { Route as AppBudgetsRouteImport } from "./routes/_app/budgets"
@@ -121,6 +122,11 @@ const AppApprovalsRoute = AppApprovalsRouteImport.update({
 const AppAuditRoute = AppAuditRouteImport.update({
   id: "/audit",
   path: "/audit",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAutomationsRoute = AppAutomationsRouteImport.update({
+  id: "/automations",
+  path: "/automations",
   getParentRoute: () => AppRoute,
 } as any)
 const AppBackupsRoute = AppBackupsRouteImport.update({
@@ -405,6 +411,7 @@ export interface FileRoutesByFullPath {
   "/alerts": typeof AppAlertsRoute
   "/approvals": typeof AppApprovalsRoute
   "/audit": typeof AppAuditRoute
+  "/automations": typeof AppAutomationsRoute
   "/backups": typeof AppBackupsRoute
   "/bindings": typeof AppBindingsRouteWithChildren
   "/budgets": typeof AppBudgetsRoute
@@ -469,6 +476,7 @@ export interface FileRoutesByTo {
   "/alerts": typeof AppAlertsRoute
   "/approvals": typeof AppApprovalsRoute
   "/audit": typeof AppAuditRoute
+  "/automations": typeof AppAutomationsRoute
   "/backups": typeof AppBackupsRoute
   "/bindings": typeof AppBindingsRouteWithChildren
   "/budgets": typeof AppBudgetsRoute
@@ -536,6 +544,7 @@ export interface FileRoutesById {
   "/_app/alerts": typeof AppAlertsRoute
   "/_app/approvals": typeof AppApprovalsRoute
   "/_app/audit": typeof AppAuditRoute
+  "/_app/automations": typeof AppAutomationsRoute
   "/_app/backups": typeof AppBackupsRoute
   "/_app/bindings": typeof AppBindingsRouteWithChildren
   "/_app/budgets": typeof AppBudgetsRoute
@@ -604,6 +613,7 @@ export interface FileRouteTypes {
     | "/alerts"
     | "/approvals"
     | "/audit"
+    | "/automations"
     | "/backups"
     | "/bindings"
     | "/budgets"
@@ -668,6 +678,7 @@ export interface FileRouteTypes {
     | "/alerts"
     | "/approvals"
     | "/audit"
+    | "/automations"
     | "/backups"
     | "/bindings"
     | "/budgets"
@@ -734,6 +745,7 @@ export interface FileRouteTypes {
     | "/_app/alerts"
     | "/_app/approvals"
     | "/_app/audit"
+    | "/_app/automations"
     | "/_app/backups"
     | "/_app/bindings"
     | "/_app/budgets"
@@ -865,6 +877,13 @@ declare module "@tanstack/react-router" {
       path: "/audit"
       fullPath: "/audit"
       preLoaderRoute: typeof AppAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/automations": {
+      id: "/_app/automations"
+      path: "/automations"
+      fullPath: "/automations"
+      preLoaderRoute: typeof AppAutomationsRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/backups": {
@@ -1389,6 +1408,7 @@ interface AppRouteChildren {
   AppAlertsRoute: typeof AppAlertsRoute
   AppApprovalsRoute: typeof AppApprovalsRoute
   AppAuditRoute: typeof AppAuditRoute
+  AppAutomationsRoute: typeof AppAutomationsRoute
   AppBackupsRoute: typeof AppBackupsRoute
   AppBindingsRoute: typeof AppBindingsRouteWithChildren
   AppBudgetsRoute: typeof AppBudgetsRoute
@@ -1444,6 +1464,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAlertsRoute: AppAlertsRoute,
   AppApprovalsRoute: AppApprovalsRoute,
   AppAuditRoute: AppAuditRoute,
+  AppAutomationsRoute: AppAutomationsRoute,
   AppBackupsRoute: AppBackupsRoute,
   AppBindingsRoute: AppBindingsRouteWithChildren,
   AppBudgetsRoute: AppBudgetsRoute,

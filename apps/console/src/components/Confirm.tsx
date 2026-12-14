@@ -9,7 +9,6 @@ import { useMutation } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
 import { useForm } from "@tanstack/react-form"
 import { Cause, Option, Predicate, Schema } from "effect"
 import { useEffect, useState } from "react"
@@ -23,15 +22,6 @@ const operations = Schema.String.check(
     Schema.is(authorize.fields.operations)(value.trim().split(/[,\s]+/)) || "Enter operation names."
   )
 )
-const clock = Schema.String.check(Schema.isPattern(/^([01]\d|2[0-3]):[0-5]\d$/))
-const timeRange = Schema.Struct({ start: clock, end: clock, value: Schema.String }).check(
-  Schema.makeFilter(({ start, end }) => start !== end || "Choose different start and end times.")
-)
-
-function minutes(time: string) {
-  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-}
-
 /**
  * Preserve the operation key when retrying an interrupted submission.
  * @stability unstable
@@ -54,11 +44,8 @@ export function Confirm(
   const validator = action === "reconnect" ? operations : replayReason
 
   const form = useForm({
-    defaultValues: { value: "", start: "22:00", end: "08:00" },
-    validators: { onChange: Schema.toStandardSchemaV1(timeRange) },
-    onSubmit: ({ value: fields }) => {
-      const value = action === "quiet" ? [minutes(fields.start), minutes(fields.end)].join("-") : fields.value
-
+    defaultValues: { value: "" },
+    onSubmit: ({ value: { value } }) => {
       setStarted(true)
       submit({ row, key: change.key, value })
     }
@@ -154,49 +141,6 @@ export function Confirm(
                 </label>
               )}
             </form.Field>
-          )}
-          {action === "quiet" && (
-            <>
-              <p>Replace the default delivery rule for email, Telegram and push. Urgent messages bypass quiet hours.</p>
-              {(["start", "end"] as const).map((name) => (
-                <form.Field key={name} name={name}>
-                  {(field) => (
-                    <fieldset className="mt-3">
-                      <legend className="mb-1.5">{name === "start" ? "From" : "Until"}</legend>
-                      <div className="flex items-center gap-2">
-                        {(["hour", "minute"] as const).map((part, index) => (
-                          <Select<string>
-                            key={part}
-                            value={field.state.value.split(":")[index]!}
-                            onValueChange={(value) => {
-                              if (value === null) return
-                              const parts = field.state.value.split(":")
-                              parts[index] = value
-                              field.handleChange(parts.join(":"))
-                            }}
-                          >
-                            {index === 1 && <span aria-hidden="true">:</span>}
-                            <SelectTrigger
-                              aria-label={`${name === "start" ? "From" : "Until"} ${part}`}
-                              className="w-24 tabular-nums"
-                            />
-                            <SelectContent>
-                              {Array.from({ length: index === 0 ? 24 : 60 }, (_, n) => {
-                                const number = String(n).padStart(2, "0")
-                                return <SelectItem key={number} value={number}>{number}</SelectItem>
-                              })}
-                            </SelectContent>
-                          </Select>
-                        ))}
-                      </div>
-                    </fieldset>
-                  )}
-                </form.Field>
-              ))}
-              <form.Subscribe selector={(state) => state.errors.length}>
-                {(count) => count > 0 && <p role="alert">Choose different start and end times.</p>}
-              </form.Subscribe>
-            </>
           )}
           {started && result._tag === "Failure" && !result.waiting && (
             <p role="alert">

@@ -11,12 +11,16 @@ import { executionRunsAtom } from "../../../atoms/runs.ts"
 
 import type { Projection } from "../../../atoms/context.ts"
 
+const automationAtom = EnvoyosApiClient.query("events", "rules", { reactivityKeys: queryKeys.events.list })
+
 const eventsListAtom = Atom.family((before: string) =>
   EnvoyosApiClient.query("events", "list", {
     query: before ? { before } : {},
     reactivityKeys: queryKeys.events.list
   })
 )
+
+const workerPolicies = EnvoyosApiClient.query("execution", "policies", { reactivityKeys: queryKeys.runs.list })
 
 const executionJobsAtom = EnvoyosApiClient.query("execution", "jobs", {
   reactivityKeys: queryKeys.runs.list
@@ -52,6 +56,7 @@ const queuesProjection: Projection = Effect.fnUntraced(function*({ page, id }, g
  * @since 0.0.1
  */
 export const executionQueries = {
+  automations: (_view, get) => get.result(automationAtom).pipe(Effect.map((value) => [value])),
   "activity": eventsProjection,
   "events": eventsProjection,
   "workflows": (_view, get) => get.result(executionJobsAtom),
@@ -110,7 +115,7 @@ const eventDetails: Projection = ({ id }, get) => get.result(eventsDeliveriesAto
  */
 export const executionDetails = {
   runs: runDetails,
-  queues: runDetails,
+  queues: (view, get) => view.id === "policies" ? get.result(workerPolicies) : runDetails(view, get),
   events: eventDetails,
   schedules: ({ id }, get) => get.result(schedulesHistoryAtom(id))
 } satisfies Record<string, Projection>

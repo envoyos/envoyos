@@ -8,7 +8,11 @@ import { metricCharts } from "../model/metrics.ts"
 export function ErrorsScreen() {
   const { rows, href, view } = useScreen()
   const failures = rows.filter((row) => row.section === "Failures")
-  const summaries = rows.filter((row) => row.section !== "Failures" && row.name !== "Last sample")
+  const reported = rows.filter((row) => row.section === "Reported")
+  const summaries = rows.filter((row) =>
+    row.section !== "Reported" && row.section !== "Failures" && row.name !== "Last sample"
+  )
+  const missing = rows.some((row) => row.name === "Failed traces" && row.freshness === "unavailable")
   const charts = metricCharts(failures, []).filter((chart) =>
     chart.name === "Traces by operation" || chart.unit === "ms"
   )
@@ -34,15 +38,21 @@ export function ErrorsScreen() {
           ))}
         </div>
         <header className="flex items-center justify-between gap-2">
-          <h2 className="font-medium">Failed traces · {failures.length}</h2>
-          <span className="text-xs text-fg-muted">Sampled · Last {view.since}</span>
+          <h2 className="font-medium">Failed traces · {missing ? "Unavailable" : failures.length}</h2>
+          <span className="text-xs text-fg-muted">Sampled · Last {view.since} · UTC</span>
         </header>
         <div className="grid gap-3 @min-[780px]:grid-cols-2">
           {charts.map((chart) => <MetricPlot key={chart.name} chart={chart} />)}
         </div>
-        {!failures.length && <p className="text-fg-muted">No failed traces returned for this window.</p>}
+        {!missing && !failures.length && <p className="text-fg-muted">No failed traces returned for this window.</p>}
       </section>
       {failures.length > 0 && <SignalRows rows={failures} />}
+      {reported.length > 0 && (
+        <>
+          <h2 className="px-3 @min-[720px]:px-[22px] py-4 font-medium">Internal reports · {reported.length}</h2>
+          <SignalRows rows={reported} />
+        </>
+      )}
     </>
   )
 }

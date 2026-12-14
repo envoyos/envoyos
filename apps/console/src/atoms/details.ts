@@ -5,6 +5,7 @@
  */
 import { Effect } from "effect"
 
+import { deliveryHistory } from "../features/activity/atoms/inbox.ts"
 import { connectionsDetails } from "../features/connections/atoms/connections.ts"
 import { executionDetails } from "../features/execution/atoms/execution.ts"
 import { intelligenceDetails } from "../features/intelligence/atoms/intelligence.ts"
@@ -15,6 +16,7 @@ import type { Page } from "../features/shell/model/pages.ts"
 import type { Projection } from "./context.ts"
 
 const details: Partial<Record<Page, Projection>> = {
+  inbox: deliveryHistory,
   applications: applicationWorkloads,
   machines: machineAttempts,
   alerts: incidentNotes,

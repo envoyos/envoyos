@@ -40,9 +40,49 @@ export function preview(scenario: string) {
           const traces = records({ ...view, page: "traces" })
           const period = { "5m": 5, "15m": 15, "1h": 60, "6h": 360, "24h": 1440 }[view.since] * minute
           const logs = records({ ...view, page: "logs" }).filter((row) => Number(row.at) >= now - period)
-          return [...items, ...metricCharts(traces, logs)]
+          const metrics = Object.entries({
+            requests: 18324,
+            server_errors: 3,
+            p95_seconds: 0.084,
+            Throughput: 0.212,
+            "Error ratio": 0.016,
+            workflows_queued: 1,
+            workflows_oldest_seconds: 12,
+            machines_stale: 0,
+            installed_jobs_running: 2,
+            installed_jobs_capacity: 6,
+            machines_slots: 8,
+            machines_utilization_percent: 62.5
+          }).map(([name, value], i) => ({
+            name,
+            value,
+            freshness: scenario === "stale" ? "stale" : scenario === "partial" && i % 2 ? "unavailable" : "current"
+          }))
+          return [...metrics, {
+            name: "Delivery",
+            delivery: {
+              provider: "axiom",
+              errors: "internal",
+              since: now - 1380 * minute,
+              counts: {
+                redacted_messages: 12,
+                traces_exported: 8214,
+                logs_exported: 41206,
+                metrics_exported: 7210,
+                errors_reported: 3,
+                logs_dropped: scenario === "partial" ? 18 : 0
+              },
+              faults: []
+            }
+          }, ...metricCharts(traces, logs)]
         }),
     detail: ({ page, id }) => Effect.sync(() => {
+      if (page === "inbox") {
+        return [
+          { label: "Telegram", state: "sent", reason: "Accepted", at: now - minute },
+          { label: "Email", state: "pending", reason: "Quiet hours", due: now + 42 * minute, at: now - minute }
+        ]
+      }
       if (page === "applications") return world.workloads.map((item) => ({ ...item }))
       if (page === "machines" && id === "worker-1") {
         return runs.filter((run) => run.job === "Verify checksums").slice(0, 30).map((run) => ({
@@ -99,6 +139,9 @@ export function preview(scenario: string) {
       if (page === "accounts") return fixtures.bindings.filter((item) => item.connection === id)
       if (page === "webhooks") return [{ id: "delivery-1", state: "failed", name: "Issue updated" }]
       if (page === "events") return [{ subscriber: "Search index", state: "Delivered" }]
+      if (page === "queues" && id === "policies") {
+        return scenario === "empty" ? [] : fixtures.queues.map((row) => ({ ...row }))
+      }
       if (page === "runs" || page === "queues") {
         return [
           { name: "Started", at: now - 4 * minute, trace },

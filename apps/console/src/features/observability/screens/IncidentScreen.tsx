@@ -24,16 +24,26 @@ export function IncidentScreen() {
     ["Resolved", row.resolved]
   ] as const
 
+  const app = typeof row.app === "string" ? "&app=" + encodeURIComponent(row.app) : ""
   return (
-    <ol className="grid gap-4 rounded-lg border border-hairline p-4 @min-[680px]:grid-cols-3">
-      {milestones.map(([label, time]) => (
-        <li key={label}>
-          <h3 className="flex items-center gap-2">
-            <Status kind={typeof time === "number" ? "success" : "waiting"}>{label}</Status>
-          </h3>
-          <p className="ml-5 mt-1 text-xs tabular-nums text-fg-muted">{display("at", time)}</p>
-        </li>
-      ))}
-    </ol>
+    <>
+      <ol className="grid gap-4 rounded-lg border border-hairline p-4 @min-[680px]:grid-cols-3">
+        {milestones.map(([label, time]) => (
+          <li key={label}>
+            <h3 className="flex items-center gap-2">
+              <Status kind={typeof time === "number" ? "success" : "waiting"}>{label}</Status>
+            </h3>
+            <p className="ml-5 mt-1 text-xs tabular-nums text-fg-muted">{display("at", time)}</p>
+          </li>
+        ))}
+      </ol>
+      <nav className="flex flex-wrap gap-4 items-center text-xs mt-4" aria-label="Investigate incident">
+        <span className="text-fg-muted">Last {screen.view.since}</span>
+        <a className="text-accent hover:underline" href={screen.href("logs") + app}>Inspect logs →</a>
+        <a className="text-accent hover:underline" href={screen.href("traces") + "&mode=failures" + app}>
+          Failed traces →
+        </a>
+      </nav>
+    </>
   )
 }

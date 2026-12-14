@@ -44,7 +44,7 @@ export function NotificationsScreen() {
               <DialogTitle>Connect Telegram</DialogTitle>
               <DialogDescription>
                 One private chat receives alerts from workspace and your apps. Connecting a new chat replaces the
-                current one.
+                current one. Send /apps to see which commands are available.
               </DialogDescription>
             </DialogHeader>
             <DialogBody>

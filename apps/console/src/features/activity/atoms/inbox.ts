@@ -34,3 +34,13 @@ export const inboxQueries = {
     }))
   })
 } satisfies Record<string, Projection>
+
+const inspect = Atom.family((id: string) => EnvoyosApiClient.query("notifications", "inspect", {
+  params: { id },
+  reactivityKeys: queryKeys.notifications.detail(id)
+}))
+
+/** @internal */
+export const deliveryHistory: Projection = Effect.fnUntraced(function*({ id }, get) {
+  return (yield* get.result(inspect(id))).history
+})

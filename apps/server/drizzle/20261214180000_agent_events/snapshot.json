@@ -1,0 +1,207 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "44f3d67c-5bdb-4251-9a1e-adc2eb0015c5",
+  "prevIds": [
+    "39f5a1ea-7278-454f-94cd-15b673d38f02"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "agents",
+        "pending_events"
+      ],
+      "writes": [
+        "s|tbl|agents.pending_events",
+        "n|tbl|agents.pending_events",
+        "e|tbl|agents.pending_events",
+        "n|rel|agents.pending_events",
+        "n|type|agents.pending_events",
+        "n|rel|agents.pending_events_pkey"
+      ],
+      "reads": [
+        "n|sch|agents"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "agents",
+        "pending_events",
+        "agent_pending_event"
+      ],
+      "writes": [
+        "s|idx|agents.agent_pending_event",
+        "n|idx|agents.agent_pending_event",
+        "e|idx|agents.agent_pending_event",
+        "n|rel|agents.agent_pending_event"
+      ],
+      "reads": [
+        "n|tbl|agents.pending_events",
+        "n|sch|agents",
+        "n|col|agents.pending_events.event"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "agents",
+        "pending_events"
+      ],
+      "writes": [
+        "s|fk|agents.pending_events.pending_events_event_outbox_id_fkey",
+        "n|fk|agents.pending_events.pending_events_event_outbox_id_fkey",
+        "e|fk|agents.pending_events.pending_events_event_outbox_id_fkey",
+        "n|con|agents.pending_events.pending_events_event_outbox_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|agents.pending_events",
+        "n|sch|agents",
+        "n|tbl|events.outbox",
+        "n|sch|events",
+        "n|col|agents.pending_events.event",
+        "n|col|events.outbox.id",
+        "e|uniqueness|events.outbox.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "agents",
+        "name": "pending_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agents",
+        "table": "pending_events",
+        "name": "agent",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agents",
+        "table": "pending_events",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agents",
+        "table": "pending_events",
+        "name": "occurred",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agents",
+        "table": "pending_events",
+        "name": "event",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agents",
+        "table": "pending_events",
+        "name": "agent_pending_event",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "event",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agents",
+        "table": "pending_events",
+        "name": "pending_events_event_outbox_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "event"
+        ],
+        "schemaTo": "events",
+        "tableTo": "outbox",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agents",
+        "table": "pending_events",
+        "name": "pending_events_pkey",
+        "columns": [
+          "agent",
+          "revision",
+          "occurred",
+          "event"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

@@ -9,10 +9,10 @@ import { outbox } from "@envoyos/events/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { deployment } from "@envoyos/integrations/Authority"
 import { due } from "@envoyos/workflows/scheduling/Recurrence"
-import { and, eq, gt, inArray, isNotNull, lte, or, sql } from "drizzle-orm"
+import { and, eq, exists, inArray, isNotNull, lte, or, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { controls, type Definition, definitions, runs } from "../Schema.ts"
+import { controls, type Definition, definitions, pendingEvents, runs } from "../Schema.ts"
 import { active, progress } from "../State.ts"
 import { enqueue } from "../Submission.ts"
 
@@ -40,21 +40,13 @@ const trigger = Effect.fnUntraced(function*(
     yield* tx.update(definitions).set({ next: nextAt }).where(scope)
   }
 
-  if (!event || row.eventAfter === null) return
+  if (!event) return
 
-  const [change] = yield* tx.select().from(outbox).where(and(
-    eq(outbox.app, row.app),
-    eq(outbox.name, event),
-    or(
-      gt(outbox.occurred, row.eventAfter),
-      row.lastEvent ?
-        and(
-          eq(outbox.occurred, row.eventAfter),
-          gt(outbox.id, row.lastEvent)
-        ) :
-        undefined
-    )
-  )).orderBy(outbox.occurred, outbox.id).limit(1)
+  const pending = and(eq(pendingEvents.agent, row.id), eq(pendingEvents.revision, row.revision))
+  const [change] = yield* tx.select({ id: outbox.id, resourceId: outbox.resourceId, revision: outbox.revision })
+    .from(pendingEvents).innerJoin(outbox, eq(outbox.id, pendingEvents.event))
+    .where(and(pending, eq(outbox.app, row.app), eq(outbox.name, event)))
+    .orderBy(pendingEvents.occurred, pendingEvents.event).limit(1)
 
   if (!change) return
 
@@ -66,7 +58,7 @@ const trigger = Effect.fnUntraced(function*(
     key: row.id + "." + row.revision + "." + change.id
   }, "event")
 
-  yield* tx.update(definitions).set({ eventAfter: change.occurred, lastEvent: change.id }).where(scope)
+  yield* tx.delete(pendingEvents).where(and(pending, eq(pendingEvents.event, change.id)))
 })
 
 /**
@@ -84,7 +76,15 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
     eq(definitions.environment, environment),
     eq(definitions.active, true),
     inArray(definitions.app, apps),
-    or(lte(definitions.next, now), isNotNull(definitions.eventAfter))
+    or(
+      lte(definitions.next, now),
+      exists(
+        db.select({ one: sql`1` }).from(pendingEvents).where(and(
+          eq(pendingEvents.agent, definitions.id),
+          eq(pendingEvents.revision, definitions.revision)
+        ))
+      )
+    )
   )
   const candidates = yield* db.select({ id: definitions.id, revision: definitions.revision }).from(definitions)
     .innerJoin(

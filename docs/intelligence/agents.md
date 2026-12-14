@@ -59,6 +59,8 @@ Add `children` to the policy for a fixed sequence of up to eight approved child 
 
 For automatic runs, include `automaticTask` and a `schedule` or `event`. Schedules accept the [workflow](../execution/workflows.md) recurrence rules. A missed interval produces one catch-up run. Events use a registered name in the storage, fixture, application, webhook, workflow report or sync families. Each run receives the event's resource reference, never the entire event payload. The trigger runs with the original app permissions and no interactive verification.
 
+Each matching publication queues a reference for the active policy revision. The scheduler submits the run and removes the reference in one transaction. Events can commit out of order. Paused agents keep pending references until the source events are pruned. Editing or revoking the policy stops the old revision from starting new runs.
+
 ## Installed applications
 
 Grant `agents.run` and `intelligence.use` to the installation. Use the installation ID when assigning roles. Tool calls also require `connections.execute` and a current binding. Review the definition revision, input class, limits and tools before submitting. The SDK exposes the run status, answer, cost and step history without exposing the owner's instructions.

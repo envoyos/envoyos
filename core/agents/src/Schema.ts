@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { epochMillis, microdollars } from "@envoyos/database/Columns"
+import { outbox } from "@envoyos/events/Schema"
 import type { definition, grant, status } from "@envoyos/protocol/Agents"
 import type { environment } from "@envoyos/protocol/Integrations"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
@@ -55,6 +56,23 @@ export const definitions = agents.table("definitions", {
   primaryKey({ columns: [table.id, table.revision] }),
   index("agent_owner").on(table.owner, table.app, table.active),
   index("agent_wake").on(table.next)
+])
+
+/**
+ * Matching events await admission by the exact policy revision active at publication.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const pendingEvents = agents.table("pending_events", {
+  agent: uuid().notNull(),
+  revision: integer().notNull(),
+  occurred: epochMillis().notNull(),
+  event: uuid().notNull().references(() => outbox.id, { onDelete: "cascade" })
+}, (table) => [
+  primaryKey({ columns: [table.agent, table.revision, table.occurred, table.event] }),
+  index("agent_pending_event").on(table.event)
 ])
 
 /**

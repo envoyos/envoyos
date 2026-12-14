@@ -6,6 +6,7 @@ import * as Runs from "@envoyos/agents/Runs"
 import { configure } from "@envoyos/ai/Models"
 import { Database } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
+import { outbox } from "@envoyos/events/Schema"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Connections from "@envoyos/integrations/Connections"
 import { decide } from "@envoyos/integrations/Executions"
@@ -307,6 +308,25 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
         assert.include(prompts[0], "private-marker")
         assert.strictEqual((yield* Runs.inspect(owner, run.id)).answer, "Done")
 
+        // An earlier publication can commit after a newer one has already started its run.
+        yield* db.insert(outbox).values({
+          app: "alpha",
+          name: definition.event,
+          resource: "item",
+          resourceId: "late-item",
+          version: 1,
+          revision: 1,
+          occurred: 1,
+          correlation: randomUUID(),
+          trace: randomUUID(),
+          payload: { id: "late-item" }
+        })
+        yield* tick(owner.apps)
+        yield* tick(owner.apps)
+
+        assert.lengthOf(prompts, 2)
+        assert.include(prompts[1], "late-item")
+
         const queued = yield* Runs.submit(owner, "alpha", agent.id, {
           key: randomUUID(),
           revision: agent.revision,
@@ -318,7 +338,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
 
         assert.isTrue(yield* Effect.isFailure(Runs.inspect(owner, run.id)))
         assert.strictEqual((yield* Runs.inspect(owner, queued.id)).status, "failed")
-        assert.lengthOf(prompts, 1)
+        assert.lengthOf(prompts, 2)
       }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
     }))
 })

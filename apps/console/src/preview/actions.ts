@@ -17,6 +17,19 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
     if (action === "simulateAccess" || action === "changeInstallation" || action === "inviteReader") {
       return previewInstallationAction(fixtures, action, row)
     }
+    if (action === "activateIndex" || action === "rebuild") {
+      const target = fixtures.search.find((item) =>
+        item.name === (action === "activateIndex" ? "activeModel" : "rebuilds")
+      )
+      if (target) {
+        Object.assign(target, {
+          value: action === "activateIndex"
+            ? String(row.value)
+            : [{ model: row.value, phase: "complete", processed: 1496, failed: 0, updatedAt: Date.now() }]
+        })
+      }
+      return
+    }
     if (action === "installationChange") {
       const status = Schema.decodeUnknownSync(installation)(fixtures.updates[0])
       const change = Schema.decodeUnknownSync(releaseAction)(row)
@@ -163,7 +176,7 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       stop: { status: "Cancelled" },
       close: { closed: true, status: "Closed" },
       replay: { status: "Replayed" },
-      rebuild: { status: "Rebuilt" },
+
       trigger: { status: "Queued" }
     }
     Object.assign(item, changes[action] ?? { revoked: true })

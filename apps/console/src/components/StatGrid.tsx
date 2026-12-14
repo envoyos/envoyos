@@ -12,13 +12,13 @@ export function StatGrid({ items: readings }: { items?: ReturnType<typeof useScr
     return <p role="status" className="p-5 text-fg-muted">No {name.toLowerCase()} readings available</p>
   }
   return (
-    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,214px),1fr))] gap-3 px-3 py-4 @min-[720px]:px-[22px]">
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,156px),1fr))] @min-[560px]:grid-cols-[repeat(auto-fit,minmax(min(100%,214px),1fr))] gap-3 px-3 py-4 @min-[720px]:px-[22px]">
       {items.map((row) => {
         const label = title(row).replaceAll("_", " ").replace(/([a-z])([A-Z][a-z])/g, "$1 $2")
         const value = row.value ?? row.values
         return (
           <div key={keyOf(row)} data-surface="card" className="rounded-lg bg-panel p-4 min-w-0">
-            <dt className="flex h-6 items-center justify-between gap-2 text-xs text-fg-muted">
+            <dt className="flex min-h-6 items-center justify-between gap-2 text-xs text-fg-muted">
               {label[0]?.toUpperCase() + label.slice(1)}
               {row.freshness !== undefined ? <SampleStatus row={row} /> : <RowActions row={row} />}
             </dt>

@@ -103,7 +103,7 @@ export function display(key: string, value: unknown): string {
   if (typeof value === "number") {
     if (
       value > 1e11 && value <= 8.64e15 &&
-      /at$|created|updated|started|finished|deadline|heartbeat|expires|checked|verified|due|lastuse|occurred|detected|acknowledged|resolved|^to$|^from$/i
+      /at$|created|updated|started|finished|deadline|heartbeat|expires|checked|verified|due|lastuse|occurred|detected|acknowledged|resolved|^target$|^to$|^from$/i
         .test(key)
     ) return readableTime(value)
     if (key === "bytes") return value.toLocaleString() + " B"

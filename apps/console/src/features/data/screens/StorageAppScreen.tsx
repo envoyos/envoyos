@@ -19,7 +19,12 @@ export function StorageAppScreen() {
 
   return (
     <div className="grid items-start gap-4 @min-[720px]:grid-cols-2">
-      <RelatedActivity {...screen} page="uploads" match={(upload) => upload.app === row.app} />
+      <RelatedActivity
+        {...screen}
+        page="uploads"
+        label="Transfers and processing"
+        match={(upload) => (upload.scope ?? upload.app) === (row.id ?? row.app)}
+      />
       <RelatedActivity
         {...screen}
         page="events"

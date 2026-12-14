@@ -61,6 +61,7 @@ export const labels = {
   clear: "Restore defaults",
   budget: "Save budget",
   removeBudget: "Remove budget",
+  activateIndex: "Activate index",
   rebuild: "Rebuild index"
 }
 

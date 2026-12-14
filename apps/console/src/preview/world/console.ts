@@ -124,7 +124,9 @@ export function createWorld(scenario: string) {
       { name: "Active connections", value: 8 },
       { name: "Waiting locks", value: 0 },
       { name: "Pool limit", value: 20 },
-      { name: "Database size", value: "1.8 GB" }
+      { name: "Database size", value: "1.8 GB" },
+      { name: "database_migrations_applied", value: 3 },
+      { name: "database_runtime_owned_tables", value: 0 }
     ],
     workflows: jobs.map((name, i) => ({ name, app: apps[i], concurrency: 3, version: 3, attempts: 5 })),
     runs,
@@ -160,21 +162,96 @@ export function createWorld(scenario: string) {
       status: "Pending",
       expires: now + 3600000
     }],
-    storage: apps.slice(0, 4).map((app, i) => ({ app, objects: [212, 319, 1482, 41][i], bytes: (i + 1) * 1345210900 })),
-    uploads: [{ id: "upload-32", name: "Archive.zip", bytes: 412000000, app: "drive", state: "pending" }],
-    cache: [{ name: "hits", value: 24361 }, { name: "misses", value: 106 }, { name: "Evictions", value: 5 }],
+    storage: apps.slice(0, 4).map((app, i) => ({
+      id: app,
+      app,
+      objects: [212, 319, 1482, 41][i],
+      bytes: (i + 1) * 1345210900,
+      limit: 8589934592,
+      reserved: i === 1 ? 412000000 : 0,
+      retained: [7812451, 432141234, 0, 9012390][i]
+    })),
+    uploads: [
+      {
+        id: "upload-32",
+        name: "Archive.zip",
+        bytes: 412000000,
+        app: "drive",
+        state: "pending",
+        section: "Transfer",
+        created: now - 4 * minute,
+        expires: now + 58 * minute
+      },
+      ...["thumbnail", "scan", "ocr", "pdf"].map((kind, i) => ({
+        id: "process-" + i,
+        section: "Processing",
+        kind,
+        name: kind,
+        app: i === 0 ? "photos" : "drive",
+        implementation: ["sharp", "clamav", "tesseract", "local"][i],
+        bytes: [2800000, 750000, 385000, 1490000][i],
+        attempts: i === 2 ? 2 : 1,
+        version: i === 0 ? 3 : 1,
+        created: now - (i + 1) * minute * 8,
+        state: i === 2 ? "retry" : "completed"
+      }))
+    ],
+    cache: [
+      { name: "hits", value: 24361 },
+      { name: "misses", value: 106 },
+      { name: "evictions", value: 5 },
+      { name: "profile", value: "valkey" },
+      { name: "remoteHits", value: 74 },
+      { name: "size", value: 122 },
+      { name: "capacity", value: 640 },
+      { name: "settingsTtlMs", value: 60000 },
+      { name: "searchTtlMs", value: 15000 }
+    ],
     search: [
       { name: "activeModel", value: "fixture-v1" },
       { name: "documents", value: 1496 },
-      { name: "covered", value: 1428 }
+      { name: "covered", value: 1428 },
+      { name: "generation", value: 32 },
+      { name: "indexAgeMs", value: 12000 },
+      {
+        name: "rebuilds",
+        value: [{ model: "fixture-v2", phase: "running", processed: 832, failed: 0, updatedAt: now - 12000 }]
+      }
     ],
-    backups: Array.from({ length: 7 }, (_, i) => ({
-      id: "snapshot-" + i,
-      name: "Daily backup",
-      state: "Verified",
-      started: now - (i + 1) * 86400000,
-      bytes: 3198485555
-    })),
+    backups: [
+      ...Object.entries({
+        backup_target_ms: now - 3 * 3600000,
+        backup_age_seconds: 10800,
+        backup_verified_age_seconds: 10732,
+        backup_objects: 1435,
+        backup_bytes: 3198485555,
+        backup_archive_age_seconds: 83,
+        backup_archive_healthy: 1,
+        backup_archive_observed_seconds: 24,
+        backup_pending_segments: 0,
+        backup_drill_age_seconds: 8930,
+        backup_drill_duration_ms: 93432,
+        backup_database_loss_ms: 1776568,
+        backup_object_loss_ms: 1776568,
+        backup_drill_healthy: 1,
+        backup_drill_passed: 1,
+        backup_drill_latest_point: 1
+      }).map(([name, value]) => ({ name, value, section: "Recovery" })),
+      ...Array.from({ length: 14 }, (_, i) => {
+        const started = now - (3 + i * 24) * 3600000 - 4000
+        const failed = i === 5
+        return {
+          id: "snapshot-" + i,
+          name: "Daily backup",
+          state: failed ? "Unusable" : "Verified",
+          started,
+          target: failed ? null : started + 4000,
+          verified: failed ? null : started + 72000,
+          count: failed ? null : 1435 - i * 6,
+          bytes: failed ? null : 3198485555 - i * 178431
+        }
+      })
+    ],
     providers: [
       { id: "28386ffa-ca50-4bca-8fbb-b315603e9c45", name: "Production", provider: "anthropic", enabled: true },
       { id: "cf8021cd-356e-45c4-851d-0286d7efbe6b", name: "Research", provider: "openai", enabled: true }

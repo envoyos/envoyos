@@ -8,7 +8,7 @@ import { preloadView } from "../../lib/view.ts"
  * @since 0.0.1
  */
 export const Route = createFileRoute("/_app/cache")({
-  staticData: { page: "cache", detailPage: true },
+  staticData: { page: "cache", detailPage: false },
   loader: preloadView("cache"),
   component: CacheScreen
 })

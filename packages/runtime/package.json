@@ -64,6 +64,11 @@
       "workspace-source": "./src/Cache.ts",
       "types": "./dist/Cache.d.ts",
       "default": "./dist/Cache.js"
+    },
+    "./Services": {
+      "workspace-source": "./src/Services.ts",
+      "types": "./dist/Services.d.ts",
+      "default": "./dist/Services.js"
     }
   },
   "files": [

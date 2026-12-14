@@ -89,6 +89,21 @@
       "workspace-source": "./src/Cache.ts",
       "types": "./dist/Cache.d.ts",
       "default": "./dist/Cache.js"
+    },
+    "./Intelligence": {
+      "workspace-source": "./src/Intelligence.ts",
+      "types": "./dist/Intelligence.d.ts",
+      "default": "./dist/Intelligence.js"
+    },
+    "./Connections": {
+      "workspace-source": "./src/Connections.ts",
+      "types": "./dist/Connections.d.ts",
+      "default": "./dist/Connections.js"
+    },
+    "./Agents": {
+      "workspace-source": "./src/Agents.ts",
+      "types": "./dist/Agents.d.ts",
+      "default": "./dist/Agents.js"
     }
   },
   "files": [

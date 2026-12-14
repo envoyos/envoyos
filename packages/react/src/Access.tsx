@@ -35,3 +35,24 @@ export function useChoice(options: ReadonlyArray<Choice>) {
 
   return { select, selected: current(), confirm: current }
 }
+
+/**
+ * Bind external processing consent to the current draft and consume it for a single request.
+ * The gateway independently validates the owner's provider grant.
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
+export function useDisclosure(revision: string) {
+  const [approved, setApproved] = useState<string>()
+  const allowed = approved === revision
+
+  return {
+    allowed,
+    toggle: () => setApproved(allowed ? undefined : revision),
+    consume: () => {
+      setApproved(undefined)
+      return allowed ? "confidential" as const : "private" as const
+    }
+  }
+}

@@ -30,3 +30,7 @@ Add `migration` from `@envoyos/runtime/Sync` as one numbered step. Each stream h
 Use `@envoyos/runtime/Search` to project the title, content and relative path of a declared resource kind. Write pending changes in the same local transaction as the document. Retry delivery until acknowledged. Send deletion markers with their revision. Always check the caller again when opening a result.
 
 Create a process-local cache with `make<A>(capacity, ttlMs)` from `@envoyos/runtime/Cache`. Pass a resource reference, operation and variant to `read`, along with the local authorization and load effects. Every hit checks both the installation and the local permission. Use `purge` for one representation and `stats` for local counters. Give each audience a separate cache key.
+
+## Installed services
+
+Import `services` from `@envoyos/runtime/Services`. Inside an authenticated app route, use `operation.pipe(Effect.provide(services))` with the current `InstalledSession`. The layer supplies the SDK intelligence, agent and connection services. Keep it scoped to the request. The issuer checks the installation and owner session on every call. Provider keys stay on the issuer.

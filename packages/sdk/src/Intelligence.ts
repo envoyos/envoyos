@@ -1,0 +1,232 @@
+/**
+ * Owner-assigned roles. Keys identify a logical operation and must survive transport retries.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Context, Effect, Layer, Schema, Stream } from "effect"
+
+import { modelName } from "./Identifiers.ts"
+
+/**
+ * Safe failure categories. An uncertain operation may already have incurred a charge.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class ServiceError extends Schema.TaggedError<ServiceError>()("ServiceError", {
+  constraint: Schema.optionalKey(
+    Schema.Struct({ id: Schema.String, kind: Schema.String, period: Schema.String, resetsAt: Schema.Int })
+  ),
+  reason: Schema.Literals([
+    "Invalid",
+    "Denied",
+    "Unavailable",
+    "Limited",
+    "Conflict",
+    "Unpriced",
+    "Budget",
+    "Malformed",
+    "Interrupted",
+    "Unknown",
+    "NotConfigured",
+    "Missing",
+    "Reauthorize",
+    "IdentityChanged",
+    "UnsupportedScope"
+  ])
+}) {}
+
+/**
+ * Maximum cost is in millionths of a dollar. The caller must classify each input.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Prompt = Schema.Struct({
+  role: modelName,
+  key: modelName,
+  input: Schema.NonEmptyString,
+  privacy: Schema.Literals(["public", "internal", "confidential", "private", "restricted"]),
+  maxOutputTokens: Schema.optionalKey(Schema.Int),
+  maxCost: Schema.optionalKey(Schema.Int),
+  tools: Schema.optionalKey(Schema.Array(Schema.Struct({
+    name: modelName,
+    description: Schema.String,
+    input: Schema.JsonObject
+  })))
+})
+
+const proposal = Schema.Struct({ id: Schema.String, name: modelName, input: Schema.JsonObject })
+
+/**
+ * A null cost means the provider charge still needs reconciliation.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Generation = Schema.Struct({
+  id: Schema.String,
+  profile: modelName,
+  revision: Schema.Int,
+  provider: Schema.String,
+  text: Schema.String,
+  object: Schema.optionalKey(Schema.Json),
+  vector: Schema.optionalKey(Schema.Array(Schema.Finite)),
+  tools: Schema.Array(proposal),
+  reserved: Schema.Int,
+  cost: Schema.NullOr(Schema.Int)
+})
+
+/**
+ * Text and proposals are provisional until a completed frame arrives.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Chunk = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("started"), id: Schema.String, profile: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("text"), text: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("tool"), proposal }),
+  Schema.Struct({ type: Schema.Literal("completed"), result: Generation })
+])
+
+/**
+ * Estimated context capacity in tokens. Estimated cost and maximum charges in millionths of a dollar.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Estimate = Schema.Struct({
+  profile: Schema.String,
+  revision: Schema.Int,
+  provider: Schema.String,
+  estimated: Schema.Int,
+  estimatedCost: Schema.Int,
+  reserved: Schema.Int
+})
+
+type Request = typeof Prompt.Type
+type Result<A> = Effect.Effect<A, ServiceError>
+
+/**
+ * Bind to one installed request. Interrupt a stream to cancel the upstream request.
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
+export class Intelligence extends Context.Service<Intelligence, {
+  readonly availability: (role: string) => Result<boolean>
+  readonly estimate: (input: Request) => Result<typeof Estimate.Type>
+  readonly generate: (input: Request) => Result<typeof Generation.Type>
+  readonly stream: (input: Request) => Stream.Stream<typeof Chunk.Type, ServiceError>
+  readonly embed: (input: Request) => Result<ReadonlyArray<number>>
+  readonly structured: (input: Request, schema: Schema.JsonObject) => Result<Schema.Json>
+}>()("@envoyos/sdk/Intelligence") {}
+
+/**
+ * Compile the wire schema and validate the returned object locally, including refinements.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const generateObject = Effect.fn("Intelligence.generateObject")(function*<S extends Schema.Decoder<unknown>>(
+  input: Request,
+  schema: S
+) {
+  const service = yield* Intelligence
+  const document = yield* Effect.try({
+    try: () => {
+      const document = Schema.toJsonSchemaDocument(schema)
+      return Schema.decodeUnknownSync(Schema.JsonObject)({
+        ...document.schema,
+        ...(Object.keys(document.definitions).length ? { $defs: document.definitions } : {})
+      })
+    },
+    catch: () => new ServiceError({ reason: "Invalid" })
+  })
+  const object = yield* service.structured(input, document)
+  return yield* Schema.decodeUnknownEffect(schema)(object).pipe(
+    Effect.mapError(() => new ServiceError({ reason: "Malformed" }))
+  )
+})
+
+/**
+ * Process in order with a caller-provided key per item. Each item reserves its own budget.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const embedMany = Effect.fn("Intelligence.embedMany")(function*(inputs: ReadonlyArray<Request>) {
+  const service = yield* Intelligence
+  return yield* Effect.forEach(inputs, (input) => service.embed(input))
+})
+
+/**
+ * Evaluate against an app-owned rubric with the same role and budget enforcement as generation.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const evaluate = (input: Request, rubric: string) =>
+  generateObject(
+    {
+      ...input,
+      input: JSON.stringify({
+        instructions: "Score the candidate against this rubric from 0 to 1.",
+        rubric,
+        candidate: input.input
+      })
+    },
+    Schema.Struct({
+      score: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+      explanation: Schema.String
+    })
+  )
+
+/**
+ * Deterministic role responses for application tests. Missing roles remain unconfigured.
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export function testLayer(roles: Readonly<Record<string, typeof Generation.Type | ServiceError>>) {
+  const generate = (input: Request) => {
+    const result = Object.hasOwn(roles, input.role) ? roles[input.role] : undefined
+    if (!result) return Effect.fail(new ServiceError({ reason: "NotConfigured" }))
+    return result instanceof ServiceError ? Effect.fail(result) : Effect.succeed(result)
+  }
+
+  return Layer.succeed(Intelligence, {
+    generate,
+    availability: (role) => Effect.succeed(Object.hasOwn(roles, role)),
+    estimate: (input) =>
+      Effect.map(generate(input), ({ profile, revision, provider, reserved, cost }) => ({
+        profile,
+        revision,
+        provider,
+        reserved,
+        estimated: 0,
+        estimatedCost: cost ?? reserved
+      })),
+    structured: (input) =>
+      Effect.flatMap(
+        generate(input),
+        (result) =>
+          result.object === undefined
+            ? Effect.fail(new ServiceError({ reason: "Malformed" }))
+            : Effect.succeed(result.object)
+      ),
+    embed: (input) =>
+      Effect.flatMap(
+        generate(input),
+        (result) =>
+          result.vector ? Effect.succeed(result.vector) : Effect.fail(new ServiceError({ reason: "Malformed" }))
+      ),
+    stream: (input) => Stream.unwrap(Effect.map(generate(input), (result) => Stream.fromArray<typeof Chunk.Type>([
+      { type: "started", id: result.id, profile: result.profile },
+      { type: "text", text: result.text },
+      ...result.tools.map((proposal) => ({ type: "tool" as const, proposal })),
+      { type: "completed", result }
+    ])))
+  })
+}

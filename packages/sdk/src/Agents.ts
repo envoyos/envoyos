@@ -1,0 +1,63 @@
+/**
+ * Inspect a policy before submitting a task to its exact revision.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Context, type Effect, Schema } from "effect"
+import type { ServiceError } from "./Intelligence.ts"
+
+/**
+ * Tool destinations, limits in microdollars and milliseconds, and current owner switches.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Preflight = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  revision: Schema.Int,
+  paused: Schema.Boolean,
+  profile: Schema.String,
+  maxCost: Schema.Int,
+  maxTurns: Schema.Int,
+  maxTools: Schema.Int,
+  timeout: Schema.Int,
+  privacy: Schema.String,
+  memory: Schema.Boolean,
+  children: Schema.Int,
+  tools: Schema.Array(
+    Schema.Struct({ operation: Schema.String, target: Schema.String, risk: Schema.String, approval: Schema.Boolean })
+  )
+})
+
+/**
+ * Poll the run until it completes, fails, times out or is cancelled.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Run = Schema.Struct({
+  id: Schema.String,
+  status: Schema.String,
+  cost: Schema.Int,
+  answer: Schema.NullOr(Schema.String),
+  steps: Schema.Array(
+    Schema.Struct({ kind: Schema.String, created: Schema.Int, operation: Schema.NullOr(Schema.String) })
+  )
+})
+
+/**
+ * The application can only invoke owner-approved definitions.
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
+export class Agents extends Context.Service<Agents, {
+  readonly list: Effect.Effect<ReadonlyArray<typeof Preflight.Type>, ServiceError>
+  readonly submit: (
+    id: string,
+    input: { readonly key: string; readonly task: string; readonly revision: number }
+  ) => Effect.Effect<{ readonly id: string; readonly status: string }, ServiceError>
+  readonly inspect: (id: string) => Effect.Effect<typeof Run.Type, ServiceError>
+  readonly cancel: (id: string) => Effect.Effect<number, ServiceError>
+}>()("@envoyos/sdk/Agents") {}

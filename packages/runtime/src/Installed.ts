@@ -38,6 +38,10 @@ type Decision = Extract<typeof Reply.Type, { _tag: "Check" }>
 export class InstalledSession extends Context.Service<
   InstalledSession,
   typeof BrowserSession.Type & {
+    readonly stream?: (
+      role: string,
+      payload: Schema.Json
+    ) => Stream.Stream<Schema.Json, AccessDenied | IssuerUnavailable>
     readonly invoke: (
       operation: string,
       resource: string,
@@ -104,7 +108,14 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     (effect, input) =>
       effect.pipe(
         Effect.timeout(
-          input._tag === "Data" && ["storage.objects.publish", "storage.processing.run"].includes(input.operation)
+          input._tag === "Data" &&
+            [
+              "storage.objects.publish",
+              "storage.processing.run",
+              "intelligence.use",
+              "connections.execute",
+              "agents.run"
+            ].includes(input.operation)
             ? "3 minutes"
             : "5 seconds"
         ),
@@ -176,13 +187,48 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       if (!result.allowed) return yield* new AccessDenied()
       return result.value
     })
+    const stream = (resource: string, payload: Schema.Json) => Stream.unwrap(Effect.gen(function*() {
+      const operation = "intelligence.use"
+      const { required, optional } = manifest.capabilities
+      if (!required.includes(operation) && !optional.includes(operation)) return yield* new AccessDenied()
+
+      const input = { ...binding, _tag: "Data" as const, token, operation, resource, payload }
+      const response = yield* client.execute(
+        HttpClientRequest.post(issuer + "/installed/session").pipe(
+          HttpClientRequest.bearerToken(credential),
+          HttpClientRequest.bodyJsonUnsafe(input)
+        )
+      ).pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+        Effect.timeout("3 minutes"),
+        Effect.mapError(() => new IssuerUnavailable())
+      )
+      if (response.status === 401 || response.status === 403) return yield* new AccessDenied()
+      if (response.status !== 200 || response.headers["content-type"] !== "application/x-ndjson") {
+        return yield* new IssuerUnavailable()
+      }
+
+      return response.stream.pipe(
+        Stream.decodeText(),
+        Stream.splitLines,
+        Stream.mapEffect((line) => Schema.decodeUnknownEffect(Schema.fromJsonString(Reply))(line)),
+        Stream.mapEffect((reply) =>
+          reply._tag === "Data" && reply.allowed && reply.installation === installation &&
+            reply.origin === origin && reply.issuer === issuer && reply.application === manifest.id
+            ? Effect.succeed(reply.value) :
+            Effect.fail(new IssuerUnavailable())
+        ),
+        Stream.mapError(() => new IssuerUnavailable())
+      )
+    }))
+
     const revoked = request({ ...binding, _tag: "Session", token }).pipe(
       Effect.delay("5 seconds"),
       Effect.forever,
       Effect.flip,
       Effect.provideService(Clock.Clock, clock)
     )
-    return { actor, csrf, revision, name, ...(icon ? { icon } : {}), check, revoked, installation, invoke }
+    return { actor, csrf, revision, name, ...(icon ? { icon } : {}), check, revoked, installation, invoke, stream }
   })
 
   const protectWith = (

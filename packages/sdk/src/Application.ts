@@ -6,7 +6,7 @@
 import { Effect, Schema } from "effect"
 
 import { capability, Discovery } from "./Capability.ts"
-import { applicationId } from "./Identifiers.ts"
+import { applicationId, modelName } from "./Identifiers.ts"
 
 /**
  * Safe public name shared by release defaults, owner overrides and operator locks.
@@ -38,11 +38,24 @@ export const Manifest = Schema.Struct({
       Schema.Struct({ name: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)), label: displayName })
     )
   ),
+  intelligence: Schema.optionalKey(
+    Schema.Array(Schema.Struct({
+      role: modelName,
+      title: displayName,
+      modes: Schema.Array(Schema.Literals(["text", "structured", "embedding"])).check(Schema.isMinLength(1)),
+      streaming: Schema.Boolean,
+      tools: Schema.Boolean
+    })).check(Schema.isMaxLength(64))
+  ),
   capabilities: Schema.Struct({ required: names, optional: names })
-}).check(Schema.makeFilter(({ capabilities, resources, surfaces }) => {
+}).check(Schema.makeFilter(({ capabilities, resources, surfaces, intelligence }) => {
   const all = [...capabilities.required, ...capabilities.optional]
 
   if (new Set(all).size !== all.length) return "Declare each capability once"
+  if (intelligence?.length) {
+    if (!all.includes("intelligence.use")) return "Declare intelligence.use for model roles"
+    if (new Set(intelligence.map((item) => item.role)).size !== intelligence.length) return "Duplicate model role"
+  }
   if (resources && new Set(resources.map((r) => r.name)).size !== resources.length) return "Duplicate resource"
   if (surfaces && (!surfaces.length || new Set(surfaces).size !== surfaces.length)) return "Expected unique surfaces"
 

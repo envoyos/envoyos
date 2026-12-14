@@ -1,12 +1,14 @@
 import { assert, it } from "@effect/vitest"
 import { Application } from "@envoyos/sdk/Application"
-import { ConfigProvider, Effect, Layer, Stream } from "effect"
+import { generateObject, Intelligence } from "@envoyos/sdk/Intelligence"
+import { ConfigProvider, Effect, Layer, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { createHash, randomBytes, randomUUID } from "node:crypto"
 
 import { make } from "../src/Cache.ts"
 import { installed, InstalledSession } from "../src/Installed.ts"
+import { services } from "../src/Services.ts"
 
 it.effect(
   "exchanges a browser-bound verifier and checks online authorization on every request",
@@ -18,7 +20,7 @@ it.effect(
         description: "Private journal",
         version: "1.0.0",
         surfaces: ["web"],
-        capabilities: { required: [], optional: ["ai.generate"] }
+        capabilities: { required: [], optional: ["ai.generate", "intelligence.use"] }
       })
       const origin = "https://journal.example.org"
       const issuer = "https://api.example.org"
@@ -52,6 +54,28 @@ it.effect(
           assert.strictEqual(input.token, token)
           if (mode === "revoked") return new Response(null, { status: 401 })
           if (mode === "outage") return new Response(null, { status: 503 })
+          if (input._tag === "Data") {
+            if (input.payload.action === "structured") {
+              assert.exists(input.payload.schema.$defs.Summary)
+              return Response.json({
+                ...binding,
+                allowed: true,
+                value: {
+                  id: randomUUID(),
+                  profile: "local",
+                  revision: 1,
+                  provider: "ollama",
+                  text: "",
+                  object: { title: "Hello" },
+                  tools: [],
+                  reserved: 8,
+                  cost: 6
+                }
+              })
+            }
+            const frame = { ...binding, allowed: true, value: { type: "text", text: "Incomplete" } }
+            return new Response(JSON.stringify(frame) + "\n", { headers: { "content-type": "application/x-ndjson" } })
+          }
           if (input._tag === "Check") {
             assert.strictEqual(input.operation, "ai.generate")
             assert.strictEqual(input.resource, "entry/1")
@@ -91,6 +115,22 @@ it.effect(
         Effect.gen(function*() {
           const current = yield* InstalledSession
           assert.strictEqual((yield* Effect.flip(current.check("billing.create", "entry/1")))._tag, "AccessDenied")
+          const ai = yield* Intelligence.pipe(Effect.provide(services))
+          const summary = yield* generateObject({
+            role: "summary",
+            key: randomUUID(),
+            input: "Hello",
+            privacy: "private"
+          }, Schema.Struct({ title: Schema.String }).annotate({ identifier: "Summary" })).pipe(Effect.provide(services))
+          assert.strictEqual(summary.title, "Hello")
+          const interrupted = yield* Effect.flip(Stream.runCollect(ai.stream({
+            role: "summary",
+            key: randomUUID(),
+            input: "Hello",
+            privacy: "private"
+          })))
+          assert.strictEqual(interrupted.reason, "Interrupted")
+
           const cache = make<string>(1, 1000)
           const key = {
             resource: { installation, kind: "entry", id: "1", revision: 1, sensitivity: "private" as const },

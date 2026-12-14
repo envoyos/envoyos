@@ -1,0 +1,103 @@
+/**
+ * Request-scoped SDK implementations. Keys and owner policy stay at the issuer.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { AccessDenied } from "@envoyos/sdk/Access"
+import { Agents, Preflight, Run } from "@envoyos/sdk/Agents"
+import { Binding, Connections, Preview, Response } from "@envoyos/sdk/Connections"
+import { Chunk, Estimate, Generation, Intelligence, ServiceError } from "@envoyos/sdk/Intelligence"
+import { Context, Effect, Layer, Schema, Stream } from "effect"
+import { InstalledSession } from "./Installed.ts"
+
+const decode = <A>(schema: Schema.Decoder<A>, value: Schema.Json) => {
+  if (
+    Schema.is(Schema.Struct({ failure: ServiceError.fields.reason, constraint: ServiceError.fields.constraint }))(value)
+  ) {
+    return Effect.fail(
+      new ServiceError({ reason: value.failure, ...(value.constraint ? { constraint: value.constraint } : {}) })
+    )
+  }
+  return Schema.decodeUnknownEffect(schema)(value).pipe(
+    Effect.mapError(() => new ServiceError({ reason: "Malformed" }))
+  )
+}
+
+const unavailable = (error: unknown) =>
+  new ServiceError({ reason: error instanceof AccessDenied ? "Denied" : "Unavailable" })
+
+const invoke = Effect.fnUntraced(function*<A>(
+  schema: Schema.Decoder<A>,
+  operation: string,
+  resource: string,
+  payload: Schema.Json
+) {
+  const session = yield* InstalledSession
+  const value = yield* session.invoke(operation, resource, payload).pipe(Effect.mapError(unavailable))
+  return yield* decode(schema, value)
+})
+
+/**
+ * Construct per installed request. Each invocation is authorized again by the issuer.
+ * @stability unstable
+ * @category layers
+ * @since 0.0.1
+ */
+export const services = Layer.effectContext(Effect.gen(function*() {
+  const session = yield* InstalledSession
+  const call = <A>(schema: Schema.Decoder<A>, operation: string, resource: string, payload: Schema.Json) =>
+    invoke(schema, operation, resource, payload).pipe(Effect.provideService(InstalledSession, session))
+
+  const intelligence = Intelligence.of({
+    availability: (role) => call(Schema.Boolean, "intelligence.use", role, { action: "availability" }),
+    estimate: (prompt) => call(Estimate, "intelligence.use", prompt.role, { action: "estimate", prompt }),
+    generate: (prompt) => call(Generation, "intelligence.use", prompt.role, { action: "generate", prompt }),
+    structured: (prompt, schema) =>
+      call(Generation, "intelligence.use", prompt.role, { action: "structured", prompt, schema }).pipe(
+        Effect.flatMap((result) =>
+          result.object === undefined
+            ? Effect.fail(new ServiceError({ reason: "Malformed" }))
+            : Effect.succeed(result.object)
+        )
+      ),
+    embed: (prompt) =>
+      call(Generation, "intelligence.use", prompt.role, { action: "embed", prompt }).pipe(
+        Effect.flatMap((result) =>
+          result.vector ? Effect.succeed(result.vector) : Effect.fail(new ServiceError({ reason: "Malformed" }))
+        )
+      ),
+    stream: (prompt) => Stream.suspend(() => {
+      if (!session.stream) return Stream.fail(new ServiceError({ reason: "Unavailable" }))
+      let completed = false
+      return session.stream(prompt.role, { action: "stream", prompt }).pipe(
+        Stream.mapError(unavailable),
+        Stream.mapEffect((frame) => decode(Chunk, frame)),
+        Stream.tap((frame) =>
+          Effect.sync(() => {
+            completed = frame.type === "completed"
+          })
+        ),
+        Stream.concat(
+          Stream.suspend(() => completed ? Stream.empty : Stream.fail(new ServiceError({ reason: "Interrupted" })))
+        )
+      )
+    })
+  })
+  const connections = Connections.of({
+    list: call(Schema.Array(Binding), "connections.list", "bindings", {}),
+    preview: (input) => call(Preview, "connections.execute", input.binding, { preview: input }),
+    execute: (input) => call(Response, "connections.execute", input.binding, input)
+  })
+  const agents = Agents.of({
+    list: call(Schema.Array(Preflight), "agents.run", "definitions", { action: "list" }),
+    submit: (id, input) =>
+      call(Schema.Struct({ id: Schema.String, status: Schema.String }), "agents.run", id, { action: "submit", input }),
+    inspect: (id) => call(Run, "agents.run", id, { action: "inspect" }),
+    cancel: (id) => call(Schema.Int, "agents.run", id, { action: "cancel" })
+  })
+
+  return Context.make(Intelligence, intelligence).pipe(
+    Context.add(Connections, connections),
+    Context.add(Agents, agents)
+  )
+}))

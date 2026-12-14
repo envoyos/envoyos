@@ -30,6 +30,15 @@ export interface Attribution {
 }
 
 /**
+ * Optional policy filters shared by admission and spend reporting. Missing fields match every request.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const budgetDimensions = ["app", "agent", "provider", "role", "model"] as const
+
+/**
  * UTC start of the spending window in milliseconds. Weeks start on Monday.
  *
  * @stability unstable
@@ -160,17 +169,13 @@ export const usage = Effect.fn("AI.usage")(function*(principal: Principal) {
  * @since 0.0.1
  */
 export const check = Effect.fnUntraced(function*(tx: Transaction, attempt: typeof requests.$inferInsert) {
-  const { owner, environment, app, provider, agent, role, model, started, estimated, reserved } = attempt
+  const { owner, environment, started, estimated, reserved } = attempt
   const policies = yield* tx.select().from(limits).where(
     and(eq(limits.owner, owner), eq(limits.environment, environment))
   )
 
   for (const { config, id } of policies) {
-    if (
-      config.role && config.role !== role || config.model && config.model !== model ||
-      config.app && config.app !== app || config.agent && config.agent !== agent ||
-      config.provider && config.provider !== provider
-    ) continue
+    if (budgetDimensions.some((field) => config[field] !== undefined && config[field] !== attempt[field])) continue
 
     if (config.paused) return yield* reject("Budget")
 
@@ -185,11 +190,7 @@ export const check = Effect.fnUntraced(function*(tx: Transaction, attempt: typeo
       eq(requests.owner, owner),
       eq(requests.environment, environment),
       gte(requests.started, start),
-      config.role ? eq(requests.role, config.role) : undefined,
-      config.model ? eq(requests.model, config.model) : undefined,
-      config.agent ? eq(requests.agent, config.agent) : undefined,
-      config.app ? eq(requests.app, config.app) : undefined,
-      config.provider ? eq(requests.provider, config.provider) : undefined
+      ...budgetDimensions.map((field) => config[field] === undefined ? undefined : eq(requests[field], config[field]))
     ))
 
     const exceeded = config.perRequest !== undefined && reserved > config.perRequest ||

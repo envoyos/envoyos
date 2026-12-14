@@ -1,4 +1,6 @@
 import { assert, layer } from "@effect/vitest"
+import * as Budgets from "@envoyos/ai/Budgets"
+import { requests } from "@envoyos/ai/Schema"
 import { Database } from "@envoyos/database/Database"
 import { dispatch } from "@envoyos/events/Dispatch"
 import { publish } from "@envoyos/events/Outbox"
@@ -72,6 +74,49 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
       }).pipe(
         Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({ ALERT_TOKEN: token }))])
       )
+    }))
+
+  it.effect("counts only matching roles and models toward the AI budget percentage", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const actor = { owner: randomUUID(), apps, fresh: true, trace: randomUUID() }
+      const started = Date.UTC(2026, 11, 12)
+
+      yield* TestClock.setTime(started)
+
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const request = {
+          owner: actor.owner,
+          trace: actor.trace,
+          app: "alpha",
+          environment: "production",
+          role: "draft",
+          model: "small",
+          provider: "ollama",
+          profile: "local",
+          revision: 1,
+          mode: "text",
+          attempt: 0,
+          estimated: 100,
+          reserved: 30,
+          state: "running",
+          started
+        } as const
+
+        yield* Budgets.configure(actor, { period: "day", limit: 100, role: "draft", model: "small" })
+        yield* db.insert(requests).values([
+          { ...request, key: "one", state: "completed", cost: 10 },
+          { ...request, key: "two" },
+          { ...request, key: "three", role: "classify" },
+          { ...request, key: "four", model: "large" }
+        ])
+
+        const panel = yield* read(apps, "ai")
+
+        assert.strictEqual(panel.values.ai_budget_percent, 40)
+        assert.strictEqual(panel.values.ai_reserved_microdollars, 90)
+      }).pipe(Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({}))]))
     }))
 
   it.effect("isolates missing sources and follows a delayed consumer through recovery", () =>

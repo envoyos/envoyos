@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { runs as agents } from "@envoyos/agents/Schema"
-import { boundary } from "@envoyos/ai/Budgets"
+import { boundary, budgetDimensions } from "@envoyos/ai/Budgets"
 import { limits, requests } from "@envoyos/ai/Schema"
 import { Database } from "@envoyos/database/Database"
 import { deliveries, outbox, subscribers } from "@envoyos/events/Schema"
@@ -80,8 +80,9 @@ const spending = Effect.fnUntraced(function*(apps: ReadonlyArray<string>, now: n
     reserved: sql`coalesce(sum(${requests.reserved}) filter (where ${requests.cost} is null), 0)`.mapWith(Number)
   }).from(requests).where(and(eq(requests.environment, environment), gte(requests.started, from))).groupBy(requests.app)
 
-  const match = (field: "app" | "provider" | "agent") =>
+  const filters = budgetDimensions.map((field) =>
     sql`(${limits.config}->>${field} is null or ${limits.config}->>${field} = ${requests[field]})`
+  )
   const start = sql`case ${limits.config}->>'period'
     when 'day' then ${boundary("day", now)}::bigint
     when 'week' then ${boundary("week", now)}::bigint
@@ -95,9 +96,7 @@ const spending = Effect.fnUntraced(function*(apps: ReadonlyArray<string>, now: n
       eq(requests.owner, limits.owner),
       eq(requests.environment, limits.environment),
       gte(requests.started, start),
-      match("app"),
-      match("provider"),
-      match("agent")
+      ...filters
     )
   ).where(eq(limits.environment, environment)).groupBy(limits.id)
 

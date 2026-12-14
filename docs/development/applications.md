@@ -1,6 +1,8 @@
 # Create and register an app
 
-Run `pnpm envoyos create app studio --preview` at the workspace root. Review the files and registry changes. Remove `--preview` to create the app.
+For a standalone PostgreSQL app, follow the [Journal guide](standalone.md).
+
+Run `pnpm envoyos create app studio --workspace --preview` at the workspace root. Review the files and registry changes. Remove `--preview` to create the app.
 
 The default frontend owns its styles. Pass `--system` for the system kit or `--headless` for a package without React or Vite. To register server behavior, add `--server` and [implement the adapter](README.md#application-development).
 

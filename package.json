@@ -7,7 +7,8 @@
   "type": "module",
   "scripts": {
     "envoyos": "node --conditions=workspace-source apps/cli/src/Main.ts",
-    "build": "tsc -b && node scripts/distribution/Bundle.ts && node scripts/web/Build.ts",
+    "test:consumer": "bash scripts/test/Consumer.sh",
+    "build": "tsc -b && pnpm --filter @envoyos/ui build && node scripts/distribution/Bundle.ts && node scripts/web/Build.ts",
     "typecheck": "effect-tsgo tsrs -b tsconfig.json",
     "check": "pnpm release:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm circular && pnpm test",
     "circular": "node --conditions=workspace-source scripts/bin.ts circular",

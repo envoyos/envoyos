@@ -64,9 +64,9 @@ Keep `product-content/` for the lifetime of every referencing checkpoint. Recove
 
 ## Run and monitor backups
 
-From the source checkout, set `COMPOSE_PROJECT` to the running project name (`workspace` by default). The scheduled writer uses the existing database and a one-shot backup container. It reads Compose settings from `/run/envoyos/compose.env` when present. Otherwise supply `IMAGE`, `RECOVERY_IMAGE`, `RECOVERY_KIT`, `RECOVERY_RECIPIENT` and `RECOVERY_KEY_ID` in the operator environment. The default writer does not require `WEB_IMAGE`. For custom mounts or networks, set `BACKUP_COMPOSE` to the absolute path of a complete recipe with the `postgres` and `backup` services.
+From the source checkout, set `COMPOSE_PROJECT` to the running project name (`workspace` by default). The scheduled writer uses the existing database and a one-shot backup container. Set `RECOVERY_IMAGE`, `RECOVERY_KIT`, `RECOVERY_RECIPIENT` and `RECOVERY_KEY_ID` in `/run/envoyos/backup.env`. If `/run/envoyos/compose.env` supplies `IMAGE`, omit it from `backup.env`. A stale shell value overrides the current server digest. Otherwise set `IMAGE` in `backup.env` and update it with every upgrade. The default writer does not require `WEB_IMAGE`. For custom mounts or networks, set `BACKUP_COMPOSE` to the absolute path of a complete recipe with the `postgres` and `backup` services.
 
-The [checks schedule](../../infrastructure/backup/checks/crontab) sources `/run/envoyos/backup.env` as shell input on the primary. Use a trusted, root-owned file with shell-safe literal assignments. Include `COMPOSE_PROJECT=workspace` or the actual project name. The writer container also receives these assignments. Keep web credentials and unrelated secrets out of this file. Initialize the stanza and complete a full backup before the first checkpoint.
+The [checks schedule](../../infrastructure/backup/checks/crontab) sources `/run/envoyos/backup.env` as shell input on the primary. Use a trusted, root-owned file with unquoted, shell-safe literal assignments. Include `COMPOSE_PROJECT=workspace` or the actual project name. The writer container also receives these assignments. Keep web credentials and unrelated secrets out of this file. Initialize the stanza and complete a full backup before the first checkpoint.
 
 ```sh
 sh infrastructure/backup/checks/operator.sh observe

@@ -86,7 +86,7 @@ Run `pnpm test:unit`, `pnpm test:integration` or `pnpm test:http` for a server s
 
 Run `pnpm dev --telemetry` for the private monitoring stack. Use `pnpm dev --full` to include Valkey too. Open Grafana at http://127.0.0.1:33000 as admin using the generated `GRAFANA_PASSWORD` in `.env.dev.local`. Keep that file private. Stop the stack with `pnpm dev:stop` before switching back to `pnpm dev`.
 
-Keep optional server overrides in the same `.env.dev.local` file. Leave external destinations unset for local work. See [monitoring](../operations/monitoring.md), [error reporting](../operations/errors.md) and [trace inspection](../operations/tracing.md).
+Set [request and logging](../operations/request-settings.md) and [execution](../operations/execution-settings.md) overrides in `.env.dev.local`, then rerun `pnpm dev`. Compose forwards [listed server settings](../../infrastructure/providers.yaml) to the API. Shell variables take precedence over the file. The telemetry stack sets its own Grafana endpoints. Development uses Telegram polling even when a webhook secret is present. Leave external destinations unset for local work. See [monitoring](../operations/monitoring.md), [error reporting](../operations/errors.md) and [trace inspection](../operations/tracing.md).
 
 ## Application development
 

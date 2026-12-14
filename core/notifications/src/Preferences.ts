@@ -72,9 +72,9 @@ export function due(rule: Rule, kind: ChannelKind, urgency: Notification["urgenc
 
   const timeZone = DateTime.zoneMakeNamedUnsafe(rule.timezone)
   const wall = (instant: number) => DateTime.toDate(DateTime.makeZonedUnsafe(instant, { timeZone }))
-  const timestamp = (date: Date) =>
+  const timestamp = (date: Date, disambiguation: "compatible" | "later" = "compatible") =>
     DateTime.toEpochMillis(
-      DateTime.makeZonedUnsafe(date, { timeZone, adjustForTimeZone: true, disambiguation: "compatible" })
+      DateTime.makeZonedUnsafe(date, { timeZone, adjustForTimeZone: true, disambiguation })
     )
 
   let when = now
@@ -104,7 +104,10 @@ export function due(rule: Rule, kind: ChannelKind, urgency: Notification["urgenc
 
       next.setUTCHours(0, end, 0, 0)
 
-      when = timestamp(next)
+      // During a repeated hour, the first occurrence of the quiet end may have passed.
+      const first = timestamp(next)
+
+      when = first < when ? timestamp(next, "later") : first
     }
   }
 

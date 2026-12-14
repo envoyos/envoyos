@@ -35,7 +35,7 @@ const secrets = Credentials.layer.pipe(Layer.provide([
 
 const origin = "https://os.localhost"
 
-const now = Date.UTC(2026, 0, 1, 23, 50)
+const now = Date.UTC(2026, 9, 31, 23, 50)
 
 const actor = { kind: "owner", id: randomUUID(), fresh: true } as const
 
@@ -293,6 +293,24 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         assert.strictEqual((yield* db.transaction((tx) => Inbox.markRead(tx, owner, one.id))).count, 1)
         assert.strictEqual((yield* db.transaction((tx) => Inbox.markRead(tx, owner, one.id))).count, 0)
         assert.strictEqual((yield* db.transaction((tx) => Inbox.markRead(tx, owner))).count, 1)
+
+        // The second 01:15 in New York is still inside the quiet window.
+        yield* TestClock.setTime(Date.parse("2026-11-01T06:15Z"))
+        yield* db.transaction((tx) => save(tx, owner, {
+          app: "*",
+          category: "*",
+          rule: {
+            channels: ["email"],
+            timezone: "America/New_York",
+            urgentBypass: false,
+            quiet: { start: 0, end: 90 }
+          }
+        }))
+
+        const repeated = yield* Inbox.test(owner)
+        const scheduled = yield* Inbox.inspect(owner, repeated.id)
+
+        assert.strictEqual(scheduled.history[0].due, Date.parse("2026-11-01T06:30Z"))
       }).pipe(Effect.provide([services, runtime]))
     }))
 

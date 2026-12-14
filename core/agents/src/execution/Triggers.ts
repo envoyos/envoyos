@@ -4,17 +4,43 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import { deployment } from "@envoyos/integrations/Authority"
+import { bindings } from "@envoyos/integrations/Schema"
 import { due } from "@envoyos/workflows/scheduling/Recurrence"
-import { and, eq, exists, inArray, isNotNull, lte, or, sql } from "drizzle-orm"
+import { and, eq, exists, inArray, isNotNull, lte, notExists, or, sql, type SQLWrapper } from "drizzle-orm"
 import { Clock, Effect } from "effect"
+import { randomUUID } from "node:crypto"
 
 import { controls, type Definition, definitions, pendingEvents, runs } from "../Schema.ts"
 import { active, progress } from "../State.ts"
 import { enqueue } from "../Submission.ts"
+
+// Ordinary submission keys are base64url digests. This namespace is reserved for one review per revision.
+const reviewKey = (id: SQLWrapper | string, revision: SQLWrapper | number) =>
+  sql<string>`'review:' || ${id}::text || ':' || ${revision}::text`
+
+const needsReview = Effect.fnUntraced(function*(tx: Transaction, row: Definition, now: number) {
+  if (!row.policy.grants.length) return false
+
+  // Revocation and replacement advance the binding revision. An offline account can recover in place.
+  const current = yield* tx.select().from(bindings).where(and(
+    eq(bindings.owner, row.owner),
+    eq(bindings.environment, row.environment),
+    eq(bindings.app, row.app),
+    eq(bindings.active, true),
+    inArray(bindings.id, row.policy.grants.map((grant) => grant.binding))
+  )).for("share")
+
+  return row.policy.grants.some((grant) => {
+    const binding = current.find((item) => item.id === grant.binding)
+    return !binding || binding.revision !== grant.revision || binding.target !== grant.target ||
+      (binding.policy.expiresAt !== undefined && binding.policy.expiresAt <= now)
+  })
+})
 
 const trigger = Effect.fnUntraced(function*(
   tx: Transaction,
@@ -76,6 +102,14 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
     eq(definitions.environment, environment),
     eq(definitions.active, true),
     inArray(definitions.app, apps),
+    notExists(
+      db.select({ one: sql`1` }).from(runs).where(and(
+        eq(runs.owner, definitions.owner),
+        eq(runs.environment, definitions.environment),
+        eq(runs.app, definitions.app),
+        eq(runs.key, reviewKey(definitions.id, definitions.revision))
+      ))
+    ),
     or(
       lte(definitions.next, now),
       exists(
@@ -86,7 +120,8 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
       )
     )
   )
-  const candidates = yield* db.select({ id: definitions.id, revision: definitions.revision }).from(definitions)
+  const candidates = yield* db.select({ id: definitions.id, revision: definitions.revision, epoch: controls.epoch })
+    .from(definitions)
     .innerJoin(
       controls,
       and(
@@ -104,7 +139,33 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
         eq(definitions.revision, candidate.revision)
       )).for("update", { skipLocked: true })
 
-      if (row) yield* trigger(tx, apps, row, now)
+      if (!row) return
+      if (!(yield* needsReview(tx, row, now))) return yield* trigger(tx, apps, row, now)
+
+      const [failure] = yield* tx.insert(runs).values({
+        id: randomUUID(),
+        owner: row.owner,
+        environment: row.environment,
+        app: row.app,
+        agent: row.id,
+        revision: row.revision,
+        grants: [],
+        pins: {},
+        epoch: candidate.epoch,
+        position: -1,
+        key: reviewKey(row.id, row.revision),
+        digest: sha256Base64Url(JSON.stringify(["review", row.id, row.revision])),
+        status: "failed",
+        reason: "Automatic runs paused. Review tool grants and save a new agent revision.",
+        budget: 0,
+        due: now,
+        created: now,
+        updated: now,
+        deadline: now,
+        expires: now
+      }).onConflictDoNothing().returning()
+
+      if (failure) yield* progress(tx, failure)
     })).pipe(Effect.catch((error) =>
       Effect.logWarning("Agent trigger deferred").pipe(
         Effect.annotateLogs({ agent: candidate.id, reason: error._tag })

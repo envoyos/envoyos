@@ -1,8 +1,10 @@
 import { assert, layer } from "@effect/vitest"
 import * as Definitions from "@envoyos/agents/Definitions"
+import { dispatch as triggers } from "@envoyos/agents/execution/Triggers"
 import * as Memory from "@envoyos/agents/library/Memory"
 import { tick as dispatch, worker } from "@envoyos/agents/Runner"
 import * as Runs from "@envoyos/agents/Runs"
+import { pendingEvents } from "@envoyos/agents/Schema"
 import { configure } from "@envoyos/ai/Models"
 import { Database } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
@@ -12,7 +14,9 @@ import * as Connections from "@envoyos/integrations/Connections"
 import { decide } from "@envoyos/integrations/Executions"
 import * as OAuth from "@envoyos/integrations/providers/google/OAuth"
 import { review } from "@envoyos/integrations/Review"
+import { connections } from "@envoyos/integrations/Schema"
 import type { definition } from "@envoyos/protocol/Agents"
+import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { WorkflowEngine } from "effect/workflow"
@@ -211,6 +215,47 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
       assert.deepStrictEqual(writes, ["work"])
       assert.strictEqual((yield* Runs.inspect(owner, stale)).status, "failed")
       assert.isTrue(yield* Effect.isFailure(Runs.inspect(owner, first)))
+
+      const db = yield* Database
+      const automatic = {
+        ...definition,
+        automaticTask: "Schedule",
+        event: "fixture.item.created"
+      }
+      const scheduled = yield* Definitions.save(owner, { app: "alpha", definition: automatic })
+      const other = yield* Definitions.save(owner, { app: "alpha", definition: { ...automatic, grants: [] } })
+
+      yield* db.transaction((tx) => publish(tx, { app: "alpha", name: automatic.event, id: randomUUID() }))
+      yield* db.update(connections).set({ state: "disconnected" }).where(eq(connections.id, connection.id))
+      yield* triggers(owner.apps)
+      const history = yield* Runs.history(owner)
+      assert.isFalse(history.some((run) => run.agent === scheduled.id))
+      assert.isTrue(history.some((run) => run.agent === other.id && run.status === "queued"))
+
+      yield* db.update(connections).set({ state: "active" }).where(eq(connections.id, connection.id))
+      yield* Bindings.revoke(owner, slot.id, slot.revision)
+      yield* Effect.all([triggers(owner.apps), triggers(owner.apps)], { concurrency: 2 })
+      yield* triggers(owner.apps)
+      const failures = (yield* Runs.history(owner)).filter((run) => run.agent === scheduled.id)
+      assert.lengthOf(failures, 1)
+      assert.strictEqual(failures[0].status, "failed")
+      assert.include(failures[0].reason, "Review tool grants")
+
+      assert.lengthOf(yield* db.select().from(pendingEvents).where(eq(pendingEvents.agent, scheduled.id)), 1)
+
+      const corrected = yield* Definitions.save(owner, {
+        app: "alpha",
+        previous: scheduled,
+        definition: { ...automatic, grants: [] }
+      })
+      yield* db.transaction((tx) => publish(tx, { app: "alpha", name: automatic.event, id: randomUUID() }))
+      yield* triggers(owner.apps)
+      assert.isTrue(
+        (yield* Runs.history(owner)).some((run) =>
+          run.agent === corrected.id && run.revision === corrected.revision && run.status === "queued"
+        )
+      )
+      yield* Runs.stop(owner, true)
     }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
   }))
 

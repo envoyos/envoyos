@@ -161,10 +161,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       assert.deepStrictEqual(result.attempts.map((a) => a.outcome), ["retrying", "completed"])
       assert.deepStrictEqual(result.progress.map((p) => p.sequence), result.progress.map((_, i) => i))
 
-      yield* TestClock.adjust("91 days")
-      assert.include((yield* prune(90, false)).runs, one.id)
+      // A run at the retention boundary is still protected. Cross it by one millisecond.
+      yield* TestClock.adjust("1 day")
+      assert.notInclude((yield* prune(1, false)).runs, one.id)
+
+      yield* TestClock.adjust("1 millis")
+      assert.include((yield* prune(1, false)).runs, one.id)
       assert.lengthOf((yield* inspect(one.id)).attempts, 2)
-      yield* prune(90, true)
+      yield* prune(1, true)
       assert.lengthOf((yield* inspect(one.id)).attempts, 0)
       assert.strictEqual((yield* submit(command)).id, one.id)
     }).pipe(Effect.provide(runtime))

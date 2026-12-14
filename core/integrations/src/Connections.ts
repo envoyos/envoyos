@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto"
 
 import { credential, owned, read, summary } from "./Access.ts"
 import { context, fresh, type Principal, reject } from "./Authority.ts"
+import { allowedOperations } from "./Policy.ts"
 import * as OAuth from "./providers/google/OAuth.ts"
 import { discover, identify } from "./providers/Operations.ts"
 import { adapters, tokenProviders } from "./providers/Registry.ts"
@@ -228,28 +229,47 @@ export const discoverTargets = Effect.fn("Accounts.discover")(
     const db = yield* Database
     const access = yield* credential(principal, id)
     const page = yield* discover(access.account.provider, access, kind, cursor)
+    const items = page.targets.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      label: item.label,
+      appAuthorized: "appAuthorized" in item && item.appAuthorized === true
+    }))
 
     yield* db.transaction((tx) => Effect.gen(function*() {
       const [row] = yield* tx.select().from(connections).where(owned(principal.owner, id)).for("share")
 
       if (row.state !== "active" || row.revision !== access.account.revision) return yield* reject("Conflict")
 
-      for (const item of page.targets) {
+      for (const item of items) {
+        const metadata = {
+          label: item.label,
+          revision: row.revision,
+          appAuthorized: item.appAuthorized
+        }
+
         yield* tx.insert(targets).values({
           connection: id,
           kind: item.kind,
           target: item.id,
-          label: item.label,
-          revision: row.revision
+          ...metadata
         })
           .onConflictDoUpdate({
             target: [targets.connection, targets.kind, targets.target],
-            set: { label: item.label, revision: row.revision }
+            set: metadata
           })
       }
     }))
 
-    return page
+    return {
+      next: page.next,
+      targets: items.map(({ appAuthorized, ...item }) => ({
+        ...item,
+        ...(access.account.provider === "google" && {
+          allowedOperations: allowedOperations(access.account, item.kind, appAuthorized)
+        })
+      }))
+    }
   }
 )
 

@@ -111,7 +111,7 @@ export const discover = Effect.fn("Provider.discover")(
       ? { pageToken: cursor }
       : {
         pageToken: cursor,
-        fields: "nextPageToken,files(id,name)",
+        fields: "nextPageToken,files(id,name,isAppAuthorized)",
         q: "trashed = false" + (mime ? " and mimeType = '" + mime + "'" : "")
       }
 
@@ -122,7 +122,7 @@ export const discover = Effect.fn("Provider.discover")(
       return yield* new ProviderError({ reason: "Rejected" })
     }
 
-    const targets: Array<{ id: string; label: string; kind: string }> = []
+    const targets: Array<{ id: string; label: string; kind: string; appAuthorized?: boolean }> = []
 
     for (const value of values) {
       if (typeof value.id !== "string" || !value.id) {
@@ -131,7 +131,12 @@ export const discover = Effect.fn("Provider.discover")(
 
       const label = value.summary ?? value.title ?? value.name
 
-      targets.push({ id: value.id, kind, label: typeof label === "string" ? label : value.id })
+      targets.push({
+        id: value.id,
+        kind,
+        label: typeof label === "string" ? label : value.id,
+        ...(!calendar && !tasks && { appAuthorized: value.isAppAuthorized === true })
+      })
     }
 
     return { targets, next: yield* nextPage(response) }

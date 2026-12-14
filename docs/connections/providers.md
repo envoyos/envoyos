@@ -21,10 +21,12 @@ The catalogue covers 90 operations across Gmail, Drive, Calendar, Tasks, Contact
 | `account`                                 | The signed-in account, identified as `me`. Includes Gmail, contacts, YouTube and account-wide listing or creation.                |
 | `calendar`                                | Choose a calendar from the account's calendar list. Event operations stay on that calendar.                                       |
 | `tasklist`                                | Choose a list from Google Tasks.                                                                                                  |
-| `file`                                    | Choose a file visible in Drive.                                                                                                   |
+| `file`                                    | Choose a Drive file the app can access for the selected operations.                                                               |
 | `document`, `spreadsheet`, `presentation` | Drive lists files by MIME type. Discovery needs permission to list Drive metadata in addition to the relevant editor permissions. |
 
-For a spreadsheet, grant a values operation when the app only edits cells. Values use `RAW` by default. Choose `USER_ENTERED` only when Google should interpret formulas and dates. The three editors also accept native `batchUpdate` requests for a single bound file. These batches can delete content, so The platform classifies them as destructive. Review every request in a batch.
+Drive lists metadata for files the account can see. Console shows only the operations supported by the account scopes and selected file. With [`drive.file`](https://developers.google.com/workspace/drive/api/guides/api-specific-auth), the app can edit only files Google marks as [opened or created by that app](https://developers.google.com/workspace/drive/api/reference/rest/v3/files#File). Refresh target discovery after upgrading or changing file access. Existing full Drive or editor permissions still work for operations that accept them. Google also checks the user's own file permissions.
+
+For a spreadsheet, grant a values operation when the app only edits cells. Values use `RAW` by default. Choose `USER_ENTERED` only when Google should interpret formulas and dates. The three editors also accept native `batchUpdate` requests for a single bound file. These batches can delete content, so the platform classifies them as destructive. Review every request in a batch.
 
 ## PostHog
 

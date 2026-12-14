@@ -11,8 +11,32 @@ import { and, eq, isNotNull, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import { reject } from "./Authority.ts"
-import { type Operation, validate } from "./providers/Operations.ts"
-import { type bindings, callWindows } from "./Schema.ts"
+import { type Operation, operations, registered, validate } from "./providers/Operations.ts"
+import { type bindings, callWindows, type connections } from "./Schema.ts"
+
+type GrantAccount = Pick<typeof connections.$inferSelect, "provider" | "scopes">
+
+/** @internal */
+export const available = (account: GrantAccount, kind: string, name: string, appAuthorized: boolean) => {
+  const operation = registered.get(name)
+
+  if (!operation || operation.provider !== account.provider || operation.target !== kind) return undefined
+
+  if (
+    account.provider === "google" && !operation.scopes.some((scope) =>
+      account.scopes.includes(scope) &&
+      (scope !== "https://www.googleapis.com/auth/drive.file" || kind === "account" || appAuthorized)
+    )
+  ) {
+    return undefined
+  }
+
+  return operation
+}
+
+/** @internal */
+export const allowedOperations = (account: GrantAccount, kind: string, appAuthorized: boolean) =>
+  operations.filter((item) => available(account, kind, item.name, appAuthorized)).map((item) => item.name)
 
 /**
  * Installation UUIDs must still be active when the worker resumes. Static application IDs use the host list.

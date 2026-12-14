@@ -28,23 +28,38 @@ import type { Entry } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
 import { Choice } from "./Choice.tsx"
 
+const permissions = Schema.Array(Schema.String)
+
 const targets = Schema.Struct({
-  targets: Schema.Array(Schema.Struct({ id: Schema.String, label: Schema.String })),
+  targets: Schema.Array(Schema.Struct({
+    id: Schema.String,
+    label: Schema.String,
+    allowedOperations: Schema.optionalKey(permissions)
+  })),
   next: Schema.NullOr(Schema.String)
 })
 
 function Target(
-  { account, kind, value, change }: { account: string; kind: string; value: string; change: (id: string) => void }
+  { account, kind, value, change }: {
+    account: string
+    kind: string
+    value: string
+    change: (id: string, allowed?: ReadonlyArray<string>) => void
+  }
 ) {
   const { operator } = useScreen()
   const { submit, result } = useMutation(operator.command("discoverTargets"))
-  const [options, setOptions] = useState<Array<{ id: string; name: string }>>([])
+  const [options, setOptions] = useState<
+    Array<{ id: string; name: string; allowedOperations?: ReadonlyArray<string> }>
+  >([])
   const [cursor, setCursor] = useState<string | null>()
   const [started, setStarted] = useState(false)
 
   useSavedChange(started && result._tag === "Success" && !result.waiting, undefined, () => {
     if (result._tag === "Success" && Schema.is(targets)(result.value)) {
-      const rows = result.value.targets.map(({ id, label }) => ({ id, name: label }))
+      const rows = result.value.targets.map(({ label, ...item }) => ({ ...item, name: label }))
+      const selected = rows.find((item) => item.id === value)
+      if (selected) change(selected.id, selected.allowedOperations)
       const choices = [...new Map([...options, ...rows].map((item) => [item.id, item])).values()]
       setOptions(choices)
       setCursor(result.value.next)
@@ -60,7 +75,7 @@ function Target(
             label="Target"
             options={value && !options.some((item) => item.id === value) ? [value, ...options] : options}
             value={value}
-            change={change}
+            change={(id) => change(id, options.find((item) => item.id === id)?.allowedOperations)}
           />
         </div>
         {cursor !== null && (
@@ -107,6 +122,9 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
   const [account, setAccount] = useState(String(current?.connection ?? ""))
   const [kind, setKind] = useState(String(current?.kind ?? ""))
   const [target, setTarget] = useState(String(current?.target ?? ""))
+  const [allowed, setAllowed] = useState<ReadonlyArray<string> | undefined>(
+    Schema.is(permissions)(current?.allowedOperations) ? current.allowedOperations : undefined
+  )
   const [operations, setOperations] = useState<Array<string>>(
     Array.isArray(current?.operations) ? current.operations.map(String) : []
   )
@@ -121,6 +139,8 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
   const provider = active.find((item) => item.id === account)?.provider
   const available = catalog._tag === "Success" ? catalog.value.filter((item) => item.provider === provider) : []
   const kinds = [...new Set(available.map((item) => String(item.target)))]
+  const matching = available.filter((item) => item.target === kind)
+  const grantable = allowed ? matching.filter((item) => allowed.includes(String(item.name))) : matching
   const sources = [apps, accounts, catalog]
   const pending = sources.some((source) => source._tag === "Initial")
   const unavailable = sources.some((source) => source._tag === "Failure")
@@ -230,6 +250,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                   setAccount(id)
                   setKind("")
                   setTarget("")
+                  setAllowed(undefined)
                   setOperations([])
                 }}
               />
@@ -240,6 +261,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                 change={(value) => {
                   setKind(value)
                   setTarget("")
+                  setAllowed(undefined)
                   setOperations([])
                 }}
               />
@@ -248,13 +270,26 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                 account={account}
                 kind={kind}
                 value={target}
-                change={setTarget}
+                change={(id, names) => {
+                  setTarget(id)
+                  setAllowed(names)
+                  if (id !== target) setOperations([])
+                  else if (names) setOperations((previous) => previous.filter((name) => names.includes(name)))
+                }}
               />
             </div>
-            {kind && (
+            {target && (
               <fieldset className="grid max-h-44 gap-2 overflow-auto overscroll-contain">
                 <legend className="mb-2 font-medium">Operations</legend>
-                {available.filter((item) => item.target === kind).map((item) => {
+                {provider === "google" && grantable.length < matching.length &&
+                  (
+                    <p className="text-xs text-fg-muted">
+                      {kind === "file"
+                        ? "Only permitted operations are shown. With per-file access, this app can edit files it opened or created."
+                        : "Google account permissions limit the operations available for this target."}
+                    </p>
+                  )}
+                {grantable.map((item) => {
                   const name = String(item.name)
                   return (
                     <label key={name} className="flex cursor-pointer items-start gap-2 text-xs">

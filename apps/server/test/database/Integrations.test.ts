@@ -224,6 +224,62 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       }).pipe(Effect.provide([services, runtime]))
     }))
 
+  it.effect("checks per-file Google access when granting, listing and using Drive operations", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, session, services, challenges, drive } = yield* providerReceiver(callback)
+
+      yield* Effect.gen(function*() {
+        const rename = "google.drive.files.rename"
+        const metadata = "google.drive.files.get"
+        const connect = Effect.fnUntraced(function*(code: string) {
+          const request = yield* OAuth.start(owner, session, callback, {
+            label: "Drive",
+            operations: [rename, metadata]
+          })
+          const params = new URL(request.url).searchParams
+
+          assert.notInclude(params.get("scope")?.split(" ") ?? [], "https://www.googleapis.com/auth/drive")
+          challenges.set(code, params.get("code_challenge") ?? "")
+
+          const account = yield* Connections.connectGoogle(owner, session, callback, params.get("state") ?? "", code)
+
+          const { targets } = yield* Connections.discoverTargets(owner, account.id, "file")
+
+          assert.include(targets[0].allowedOperations ?? [], rename)
+          assert.include(targets[1].allowedOperations ?? [], metadata)
+          assert.strictEqual(targets[1].allowedOperations?.includes(rename), code === "full-drive")
+          return account.id
+        })
+        const grant = (connection: string, target: string, operation = rename) => Bindings.assign(owner, {
+          app: "alpha",
+          connection,
+          slot: target + (operation === rename ? "-edit" : "-read"),
+          environment: "development",
+          target,
+          kind: "file",
+          operations: [operation]
+        })
+
+        const connection = yield* connect("drive")
+        assert.include(yield* Effect.flip(grant(connection, "other")), { reason: "UnsupportedScope" })
+        assert.include(yield* Effect.flip(grant(connection, "unknown")), { reason: "UnsupportedScope" })
+        yield* grant(connection, "other", metadata)
+        const file = yield* grant(connection, "opened")
+        const edit = { ...invocation(file, rename), input: { name: "New name" } }
+        yield* Executions.preview(owner, "alpha", edit)
+
+        drive.authorized = false
+        yield* Connections.discoverTargets(owner, connection, "file")
+        assert.include(yield* Effect.flip(Executions.preview(owner, "alpha", edit)), { reason: "UnsupportedScope" })
+        assert.deepStrictEqual((yield* Bindings.list(owner, "alpha")).map((row) => row.operations), [[metadata]])
+        const ownerSlots = yield* Bindings.list(owner)
+        assert.notInclude(ownerSlots.find((row) => row.id === file.id)?.allowedOperations ?? [], rename)
+
+        yield* grant(yield* connect("full-drive"), "other")
+      }).pipe(Effect.provide([services, runtime]))
+    }))
+
   it.effect("enforces a slot ceiling across concurrent requests and expires projected access", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

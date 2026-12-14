@@ -421,6 +421,29 @@ test("Console keeps the key rotation form readable in a narrow provider table", 
   })).toBe(true)
 })
 
+test("Console limits Google grants to the selected file's permissions", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/bindings?preview=workspace")
+  await page.getByRole("button", { name: "Grant access" }).click()
+  const dialog = page.getByRole("dialog")
+  const select = async (label: string, name: string) => {
+    await dialog.getByRole("combobox", { name: label, exact: true }).click()
+    await page.getByRole("option", { name, exact: true }).click()
+  }
+
+  await select("Account", "Google")
+  await select("Target type", "file")
+  await dialog.getByRole("button", { name: "Discover" }).click()
+  await select("Target", "Notes")
+  await dialog.getByText("Rename file").click()
+  const edit = dialog.getByRole("checkbox", { name: /Rename file/ })
+  await expect(edit).toBeChecked()
+  await select("Target", "Report")
+  await expect(edit).toHaveCount(0)
+  await expect(dialog.getByText("Read file metadata")).toBeVisible()
+  await select("Target", "Notes")
+  await expect(edit).not.toBeChecked()
+})
+
 test("Console selects models from the connection catalog and saves without pricing fields", async ({ page }) => {
   await page.goto(origins.api.replace("api.", "console.") + "/models?preview=workspace")
   await page.getByRole("button", { name: "Add profile" }).click()

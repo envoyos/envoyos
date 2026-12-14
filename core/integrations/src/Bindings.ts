@@ -13,21 +13,8 @@ import { and, eq, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { context, deployment, fresh, type Principal, reject } from "./Authority.ts"
-import { addressed, authorized } from "./Policy.ts"
-import { registered } from "./providers/Operations.ts"
+import { addressed, allowedOperations, authorized, available } from "./Policy.ts"
 import { bindings, connections, grants, targets } from "./Schema.ts"
-
-const available = (account: typeof connections.$inferSelect, kind: string, name: string) => {
-  const operation = registered.get(name)
-
-  if (!operation || operation.provider !== account.provider || operation.target !== kind) return undefined
-
-  if (account.provider === "google" && !operation.scopes.some((scope) => account.scopes.includes(scope))) {
-    return undefined
-  }
-
-  return operation
-}
 
 /**
  * Only previously discovered targets may be selected. Replacements invalidate every old grant.
@@ -62,7 +49,6 @@ export const assign = Effect.fn("Bindings.assign")(function*(principal: Principa
     ).for("share")
 
     if (!account || account.state !== "active") return yield* reject("Denied")
-    if (names.some((name) => !available(account, kind, name))) return yield* reject("UnsupportedScope")
 
     const [selected] = yield* tx.select().from(targets).where(and(
       eq(targets.connection, connection),
@@ -72,6 +58,9 @@ export const assign = Effect.fn("Bindings.assign")(function*(principal: Principa
     ))
 
     if (!selected) return yield* reject("Missing")
+    if (names.some((name) => !available(account, kind, name, selected.appAuthorized))) {
+      return yield* reject("UnsupportedScope")
+    }
 
     yield* tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${JSON.stringify([owner, app, environment, slot])},0))`
@@ -130,7 +119,8 @@ export const resolve = Effect.fnUntraced(
     }
 
     const environment = yield* deployment
-    const [match] = yield* tx.select({ binding: bindings, account: connections }).from(bindings)
+    const [match] = yield* tx.select({ binding: bindings, account: connections, appAuthorized: targets.appAuthorized })
+      .from(bindings)
       .innerJoin(
         connections,
         and(eq(connections.id, bindings.connection), eq(connections.revision, bindings.connectionRevision))
@@ -175,11 +165,11 @@ export const resolve = Effect.fnUntraced(
     const { expiresAt } = match.binding.policy
     if (expiresAt !== undefined && expiresAt <= (yield* Clock.currentTimeMillis)) return yield* reject("Denied")
 
-    const selected = available(match.account, match.binding.kind, operation)
+    const selected = available(match.account, match.binding.kind, operation, match.appAuthorized)
 
     if (!selected) return yield* reject("UnsupportedScope")
 
-    return { ...match, operation: selected }
+    return { account: match.account, binding: match.binding, operation: selected }
   }
 )
 
@@ -198,11 +188,25 @@ export const list = Effect.fn("Bindings.list")(
     if (app && !principal.apps.includes(app)) return yield* reject("Denied")
 
     const now = yield* Clock.currentTimeMillis
-    const rows = yield* db.select({ bindings, connections, suspended: vault.suspended }).from(bindings).innerJoin(
+    const rows = yield* db.select({
+      bindings,
+      connections,
+      suspended: vault.suspended,
+      appAuthorized: targets.appAuthorized
+    }).from(bindings).innerJoin(
       connections,
       eq(bindings.connection, connections.id)
     )
       .innerJoin(vault, and(eq(vault.id, connections.credential), eq(vault.owner, principal.owner)))
+      .leftJoin(
+        targets,
+        and(
+          eq(targets.connection, connections.id),
+          eq(targets.revision, connections.revision),
+          eq(targets.kind, bindings.kind),
+          eq(targets.target, bindings.target)
+        )
+      )
       .where(
         and(
           eq(bindings.owner, principal.owner),
@@ -214,8 +218,11 @@ export const list = Effect.fn("Bindings.list")(
       and(eq(grants.principal, principal.owner), eq(grants.active, true))
     )
 
-    return rows.flatMap(({ bindings: row, connections: account, suspended }) => {
-      const names = permissions.filter((grant) => grant.binding === row.id).map((grant) => grant.operation)
+    return rows.flatMap(({ bindings: row, connections: account, suspended, appAuthorized }) => {
+      const names = permissions.filter((grant) =>
+        grant.binding === row.id && appAuthorized !== null &&
+        available(account, row.kind, grant.operation, appAuthorized)
+      ).map((grant) => grant.operation)
       const active = names.length > 0 && principal.apps.includes(row.app) && !suspended && row.active &&
         account.state === "active" &&
         row.connectionRevision === account.revision &&
@@ -223,7 +230,15 @@ export const list = Effect.fn("Bindings.list")(
 
       if (app && !active) return []
 
-      return [{ ...row, active, provider: account.provider, operations: active ? names : [] }]
+      return [{
+        ...row,
+        active,
+        provider: account.provider,
+        operations: active ? names : [],
+        ...(!app && account.provider === "google" && {
+          allowedOperations: appAuthorized === null ? [] : allowedOperations(account, row.kind, appAuthorized)
+        })
+      }]
     })
   }
 )

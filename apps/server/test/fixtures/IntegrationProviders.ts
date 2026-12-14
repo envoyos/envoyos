@@ -24,6 +24,7 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
   const key = randomUUID()
   const challenges = new Map<string, string>()
   const tokens = new Map<string, string>()
+  const drive = { authorized: true }
   const refreshes = new Array<string>()
   const writes = new Array<string>()
   const reports = new Array<string>()
@@ -73,7 +74,11 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
           access_token: access,
           refresh_token: next,
           expires_in: 3600,
-          scope: failures.reducedScope
+          scope: account === "drive"
+            ? "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.metadata.readonly"
+            : account === "full-drive"
+            ? "https://www.googleapis.com/auth/drive"
+            : failures.reducedScope
             ? "https://www.googleapis.com/auth/calendar.readonly"
             : "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.send"
         })
@@ -83,6 +88,16 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
 
       if (subject) {
         if (path === "/oauth2/v3/userinfo") return reply({ sub: subject })
+        if (path === "/drive/v3/files") {
+          const authorized = url.searchParams.get("fields")?.includes("isAppAuthorized") && drive.authorized
+          return reply({
+            files: [
+              { id: "opened", name: "Opened", isAppAuthorized: authorized },
+              { id: "other", name: "Other", isAppAuthorized: false },
+              { id: "unknown", name: "Unknown" }
+            ]
+          })
+        }
         if (path === "/calendar/v3/users/me/calendarList") return reply({ items: [{ id: "primary" }] })
 
         if (path === "/calendar/v3/calendars/primary/events") {
@@ -142,5 +157,5 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
   }))
   const services = Credentials.optionalLayer.pipe(Layer.provideMerge(settings), Layer.provide(FileSystem.layerNoop({})))
 
-  return { owner, session, key, origin, services, challenges, writes, refreshes, reports, failures }
+  return { owner, session, key, origin, services, challenges, writes, refreshes, reports, failures, drive }
 })

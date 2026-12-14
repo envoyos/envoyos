@@ -79,6 +79,7 @@ export const targets = integrations.table("targets", {
   revision: integer().notNull(),
   kind: text().notNull(),
   target: text().notNull(),
+  appAuthorized: boolean().notNull().default(false),
   label: text().notNull()
 }, (t) => [primaryKey({ columns: [t.connection, t.kind, t.target] })])
 

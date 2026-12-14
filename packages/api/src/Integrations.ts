@@ -60,7 +60,9 @@ const binding = {
   active: Schema.Boolean
 }
 
-const slots = Schema.Array(Schema.Struct({ ...binding, provider: Schema.String, operations: names }))
+const slot = { ...binding, provider: Schema.String, operations: names }
+
+const slots = Schema.Array(Schema.Struct(slot))
 
 const changed = Schema.Struct(binding)
 
@@ -197,11 +199,19 @@ export const integrations = HttpApiGroup.make("integrations").add(
     params,
     payload: Schema.Struct({ kind: Schema.String, cursor: Schema.optionalKey(Schema.String) }),
     success: Schema.Struct({
-      targets: Schema.Array(Schema.Struct({ kind: Schema.String, id: Schema.String, label: Schema.String })),
+      targets: Schema.Array(Schema.Struct({
+        kind: Schema.String,
+        id: Schema.String,
+        label: Schema.String,
+        allowedOperations: Schema.optionalKey(names)
+      })),
       next: nullable
     })
   }),
-  HttpApiEndpoint.get("bindings", "/system/bindings", { error, success: slots }),
+  HttpApiEndpoint.get("bindings", "/system/bindings", {
+    error,
+    success: Schema.Array(Schema.Struct({ ...slot, allowedOperations: Schema.optionalKey(names) }))
+  }),
   HttpApiEndpoint.post("assign", "/system/bindings", { error, payload: Integrations.bind, success: changed }),
   HttpApiEndpoint.post("revoke", "/system/bindings/:id/revoke", {
     error,

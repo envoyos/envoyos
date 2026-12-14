@@ -14,6 +14,10 @@ import { previewInstallationAction } from "./world/installed.ts"
  * @since 0.0.1
  */
 export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof createWorld>) {
+  const files = [
+    { id: "notes", label: "Notes", allowedOperations: ["google.drive.files.get", "google.drive.files.rename"] },
+    { id: "report", label: "Report", allowedOperations: ["google.drive.files.get"] }
+  ]
   return (action: Change["action"]) => ({ row }: Pick<Change, "row" | "value">) => Effect.sync(() => {
     if (action === "changeRule") return rehearse(fixtures.automations[0], row)
     if (action === "simulateAccess" || action === "changeInstallation" || action === "inviteReader") {
@@ -86,6 +90,8 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       return
     }
     if (action === "discoverTargets") {
+      const provider = fixtures.accounts.find((account) => account.id === row.id)?.provider
+      if (provider === "google" && row.kind === "file") return { targets: files, next: null }
       return { targets: [{ id: row.kind === "account" ? "me" : "12345678", label: "Personal workspace" }], next: null }
     }
     if (action === "assignBinding") {
@@ -94,6 +100,9 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       )
       const grant = {
         ...row,
+        ...(row.kind === "file" && {
+          allowedOperations: files.find((file) => file.id === row.target)?.allowedOperations
+        }),
         id: current?.id ?? crypto.randomUUID(),
         active: true,
         status: "Active",

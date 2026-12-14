@@ -25,7 +25,7 @@ export function createWorld(scenario: string) {
     "Archive activity"
   ]
   const apps = ["tide", "drive", "photos", "system", "analytics", "drive", "system", "tide"]
-  const providers = ["Google", "GitHub", "PostHog", "Cloudflare", "Vercel"]
+  const providers = ["Google", "GitHub", "PostHog", "Cloudflare", "Vercel", "Google"]
   const trace = "dc41d3b842e26f7f36bb4c63a5770d16"
   const runs = Array.from({ length: scenario === "large" ? 600 : 20 }, (_, i) => ({
     id: "run-" + (8241 - i),
@@ -518,6 +518,8 @@ export function createWorld(scenario: string) {
     integrations: [
       ["google.gmail.messages.list", "List messages", "google", "account"],
       ["google.gmail.messages.send", "Send a message", "google", "account", true],
+      ["google.drive.files.get", "Read file metadata", "google", "file"],
+      ["google.drive.files.rename", "Rename file", "google", "file", true],
       ["github.issues.list", "List repository issues", "github", "repository"],
       ["github.issues.create", "Create an issue", "github", "repository", true],
       ["posthog.projects.list", "List projects", "posthog", "project"],

@@ -1,0 +1,1 @@
+ALTER TABLE "integrations"."targets" ADD COLUMN "appAuthorized" boolean DEFAULT false NOT NULL;

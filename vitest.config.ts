@@ -12,10 +12,9 @@ const project = (name: string, include: Array<string>) => ({
     ]
   }
 })
+
 export default defineConfig({
-  resolve: {
-    conditions: ["workspace-source", "node", "development"]
-  },
+  ssr: { resolve: { conditions: ["workspace-source", "node", "development"] } },
   test: {
     exclude: ["**/{node_modules,dist,research,coverage}/**", "**/test/{fixtures,setup}/**"],
     projects: [

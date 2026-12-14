@@ -13,10 +13,10 @@ import {
   DialogTitle
 } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
-import { Cause, Option } from "effect"
 import { Atom } from "effect/reactivity"
 import { useState } from "react"
 import { useScreen } from "../hooks/useScreen.ts"
+import { failureTag } from "../lib/accessFailure.ts"
 import { type Column, type Conditions, periods } from "../lib/collection.ts"
 
 const endpoint = EnvoyosApiClient.mutation("intelligence", "filters").pipe(Atom.setIdleTTL(0))
@@ -74,7 +74,7 @@ export function AiFilter(
   const { result, submit } = useMutation({ registry: operator.runtime.registry, atom: suggest })
   const source = operator.preview ? sample : result._tag === "Success" ? result.value : undefined
   const next = source && normalize(source, columns)
-  const error = result._tag === "Failure" ? Option.getOrUndefined(Cause.findErrorOption(result.cause)) : undefined
+  const error = failureTag(result)
 
   return (
     <Dialog
@@ -129,7 +129,7 @@ export function AiFilter(
             />
             {!operator.preview && result._tag === "Failure" && (
               <p role="alert">
-                {error?._tag === "Malformed"
+                {error === "Malformed"
                   ? "The model returned unusable filters. Try a different description."
                   : "Couldn’t generate filters. Check the Console filter model and its budget in Models."}
               </p>

@@ -52,7 +52,8 @@ const authorize = (apps: ReadonlyArray<string>, app: string) =>
     })
   )
 
-const failure = (error: unknown) => {
+/** @internal */
+export const failure = (error: unknown) => {
   const respond = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
 
   if (error instanceof Unauthorized) return respond(401, "Unauthorized")
@@ -62,7 +63,7 @@ const failure = (error: unknown) => {
       case "Invalid":
         return respond(400, "Invalid")
       case "Denied":
-        return respond(401, "Unauthorized")
+        return respond(403, "Forbidden")
       case "Budget":
         return Effect.succeed(
           HttpServerResponse.jsonUnsafe({ _tag: "Budget", constraint: error.constraint }, { status: 402 })

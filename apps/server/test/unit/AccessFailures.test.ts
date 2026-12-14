@@ -1,10 +1,12 @@
 import { assert, it } from "@effect/vitest"
+import { AIError } from "@envoyos/ai/Errors"
 import { Unauthorized } from "@envoyos/identity/Contract"
 import { reject } from "@envoyos/integrations/Authority"
 import { ProviderError } from "@envoyos/integrations/providers/Operations"
 import { JobError } from "@envoyos/workflows/Jobs"
 import { Effect } from "effect"
 
+import { failure as aiFailure } from "../../src/modules/ai/Http.ts"
 import { failure as integrationFailure, googleOutcome } from "../../src/modules/integrations/Outcomes.ts"
 import { failure as systemFailure } from "../../src/modules/system/Access.ts"
 
@@ -12,6 +14,9 @@ it.effect("returns 401 only for an invalid session so Console keeps the owner si
   Effect.gen(function*() {
     const status = (response: Effect.Success<ReturnType<typeof integrationFailure>>) => response.status
 
+    assert.strictEqual(status(yield* aiFailure(new Unauthorized())), 401)
+    assert.strictEqual(status(yield* aiFailure(new AIError({ reason: "Denied" }))), 403)
+    assert.strictEqual(status(yield* aiFailure(reject("Denied"))), 403)
     assert.strictEqual(status(yield* integrationFailure(new Unauthorized())), 401)
     assert.strictEqual(status(yield* systemFailure(new Unauthorized())), 401)
 

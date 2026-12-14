@@ -22,14 +22,19 @@ it.effect(
       assert.include(preview, "journal/web/index.html")
       assert.deepStrictEqual(yield* fs.readDirectory(cwd), [])
 
-      for (const args of [["console"], ["../escape"], ["journal", "--headless", "--system"]]) {
-        assert.notStrictEqual(yield* spawner.exitCode(create(...args)), 0)
-      }
+      const invalid = yield* Effect.forEach(
+        [["console"], ["../escape"], ["journal", "--headless", "--system"]],
+        (args) => spawner.exitCode(create(...args)),
+        { concurrency: 3 }
+      )
+      for (const code of invalid) assert.notStrictEqual(code, 0)
       assert.deepStrictEqual(yield* fs.readDirectory(cwd), [])
 
       assert.strictEqual(yield* spawner.exitCode(create("journal", "--headless")), 0)
       const root = path.join(cwd, "journal")
       assert.isFalse(yield* fs.exists(path.join(root, "web")))
+      assert.isTrue(yield* fs.exists(path.join(root, "server", "Automation.ts")))
+      assert.include(yield* fs.readFileString(path.join(root, "app.ts")), "events.receive")
       assert.notInclude(yield* fs.readFileString(path.join(root, "package.json")), "react")
 
       const file = path.join(root, "app.ts")

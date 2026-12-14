@@ -7,6 +7,8 @@
 /** @internal */
 export const documentFiles = {
   "server/Journal.ts": `import { InstalledSession } from "@envoyos/runtime/Installed"
+import { publish } from "@envoyos/runtime/Events"
+import { observe } from "@envoyos/runtime/Telemetry"
 import { project } from "@envoyos/runtime/Search"
 import * as Sync from "@envoyos/runtime/Sync"
 import { type Mutation, SyncRejected } from "@envoyos/sdk/Sync"
@@ -41,7 +43,15 @@ export const push = Effect.fn("Journal.push")(function*(principal: string, edit:
     const found = yield* sql\`SELECT id FROM attachments WHERE metadata=\${JSON.stringify(value.attachment)}::jsonb\`
     if (!found.length) return yield* new SyncRejected({ reason: "InvalidDocument" })
   }
-  return yield* Sync.push("entry", principal, { ...edit, value })
+  const session = yield* Effect.serviceOption(InstalledSession)
+  return yield* sql.withTransaction(Effect.gen(function*() {
+    const result = yield* Sync.push("entry", principal, { ...edit, value })
+    if (edit.base === 0 && result._tag === "Accepted" && Option.isSome(session) && session.value.actor.kind === "owner") {
+      yield* sql\`INSERT INTO entry_events(id, revision, installation, authority)
+        VALUES(\${edit.id}, \${result.revision}, \${session.value.installation}, \${session.value.revision}) ON CONFLICT DO NOTHING\`
+    }
+    return result
+  })).pipe(observe("document.write"))
 })
 
 export const write = Effect.fn("Journal.write")(function*(id: string, base: number, value: typeof Body.Type | null) {
@@ -52,11 +62,25 @@ export const write = Effect.fn("Journal.write")(function*(id: string, base: numb
   return result.revision
 })
 
+const flushEvents = Effect.fnUntraced(function*(session: typeof InstalledSession.Service) {
+  const sql = yield* SqlClient.SqlClient
+  const rows = yield* sql<{ id:string; revision:number }>\`
+    SELECT id, revision::float8 AS revision FROM entry_events
+    WHERE installation=\${session.installation} AND authority=\${session.revision} AND NOT published ORDER BY revision LIMIT 16\`
+  for (const {id,revision} of rows) {
+    yield* publish({ key:id, id, revision, name:"entry.created",version:1,fields:{} }).pipe(
+      Effect.provideService(InstalledSession, session)
+    )
+    yield* sql\`UPDATE entry_events SET published=true WHERE id=\${id}\`
+  }
+}, Effect.timeout("2 seconds"), Effect.catch(() => Effect.logDebug("Journal events deferred")))
+
 // A failed projection stays pending. A concurrent edit cannot be marked complete by an older request.
 export const flush = Effect.gen(function*() {
   const session = yield* Effect.serviceOption(InstalledSession)
   if (Option.isNone(session) || session.value.actor.kind !== "owner") return
   const sql = yield* SqlClient.SqlClient
+  yield* flushEvents(session.value)
   const rows = yield* sql<{ id: string; revision: number; value: typeof Body.Type | null }>\`
     SELECT id,revision::float8 AS revision,value FROM sync_heads WHERE stream='entry' AND projected IS DISTINCT FROM \${session.value.revision}
     ORDER BY revision LIMIT 16\`

@@ -15,6 +15,7 @@ import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } fr
 
 import { application } from "../app.ts"
 import { routes } from "./Entries.ts"
+import { worker } from "./Automation.ts"
 import { migrations, verifySchema } from "./Migrations.ts"
 
 // A browser outside this origin must not be able to write to the local database.
@@ -45,6 +46,7 @@ const program = Effect.gen(function*() {
       }
     })
     yield* verifySchema
+    yield* Effect.forkChild(worker.pipe(Effect.provide(FetchHttpClient.layer)))
     const browser = application.surfaces.some((surface: string) => surface === "web")
     const app = Layer.mergeAll(
       health(application),
@@ -107,13 +109,33 @@ const steps = [
       FROM sync_heads WHERE stream='entry' AND value <> 'null'::jsonb;
     END $$
   \`
+  },
+  {
+    version: 3,
+    sql: \`
+    DO $$ BEGIN
+    CREATE TABLE job_receipts (
+      run uuid PRIMARY KEY,
+      result jsonb NOT NULL
+    );
+    CREATE TABLE entry_events (
+      id uuid PRIMARY KEY,
+      revision bigint NOT NULL,
+      installation uuid NOT NULL,
+      authority integer NOT NULL,
+      published boolean NOT NULL DEFAULT false
+    );
+    CREATE INDEX pending_entry_events ON entry_events(installation, authority, revision) WHERE NOT published;
+    END $$
+    \`
   }
 ]
 
 export const migrations = migrate(application.id, steps)
 export const verifySchema = verify(application.id, steps)
 `,
-  "server/Entries.ts": `import * as Sync from "@envoyos/runtime/Sync"
+  "server/Entries.ts": `import { observe } from "@envoyos/runtime/Telemetry"
+import * as Sync from "@envoyos/runtime/Sync"
 import { ImportRejected } from "@envoyos/sdk/Portability"
 import { SyncRejected } from "@envoyos/sdk/Sync"
 import { Clock, Effect, Layer } from "effect"
@@ -145,7 +167,7 @@ const group = HttpApiBuilder.group(
 
     return api.handleAll({
       assist: ({payload})=>assist(payload),
-      list: () => entries.pipe(Effect.tap(() => flush), Effect.mapError(unavailable)),
+      list: () => entries.pipe(observe("document.read"), Effect.tap(() => flush), Effect.mapError(unavailable)),
       create: ({ payload }) =>
         Effect.gen(function*() {
           const id = randomUUID()
@@ -168,6 +190,7 @@ const group = HttpApiBuilder.group(
         }).pipe(Effect.tap(() => flush), Effect.mapError(failure)),
       pull: ({ payload }) =>
         identity.pipe(
+          observe("document.read"),
           Effect.flatMap(({ principal }) => Sync.pull("entry", principal, payload)),
           Effect.tap(() => flush),
           Effect.mapError(failure)
@@ -175,6 +198,7 @@ const group = HttpApiBuilder.group(
       push: ({ payload }) =>
         identity.pipe(
           Effect.flatMap(({ principal }) => push(principal, payload)),
+          Effect.tap(() => flush),
           Effect.mapError(failure)
         ),
       devices: () =>

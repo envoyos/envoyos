@@ -4,9 +4,11 @@
  * @since 0.0.1
  */
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Application } from "@envoyos/sdk/Application"
+import { Manifest } from "@envoyos/sdk/Application"
+import { Schema } from "effect"
 
 import { assistantFiles, assistantWeb } from "./Assistant.ts"
+import { automationFiles, automationManifest } from "./Automation.ts"
 import { development, developmentFiles } from "./Development.ts"
 import { documentFiles } from "./Documents.ts"
 import { serverFiles } from "./Server.ts"
@@ -23,7 +25,8 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
     name,
     description: "A private collection of journal entries.",
     version: "0.0.1",
-    surfaces: browser ? ["api", "web"] as const : ["api"] as const,
+    surfaces: browser ? ["api", "web", "worker"] as const : ["api", "worker"] as const,
+    ...automationManifest,
     resources: [{ name: "entry", label: "Entry" }],
     intelligence: [
       { role: "summarization", title: "Summarize drafts", modes: ["text"], streaming: false, tools: false },
@@ -34,6 +37,13 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
     capabilities: {
       required: ["entries.read", "entries.write"],
       optional: [
+        "jobs.run",
+        "events.publish",
+        "events.receive",
+        "notifications.send",
+        "telegram.commands",
+        "mcp.tools",
+        "telemetry.emit",
         "intelligence.use",
         "connections.list",
         "connections.execute",
@@ -48,7 +58,7 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
       ]
     }
   }
-  Application.make(manifest)
+  const decoded = Schema.decodeUnknownSync(Manifest)({ format: 1, ...manifest }, { onExcessProperty: "error" })
 
   const packageJson = {
     name: id,
@@ -98,6 +108,7 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
 
   return {
     ...assistantFiles,
+    ...automationFiles,
     ...serverFiles,
     ...documentFiles,
     ...developmentFiles,
@@ -143,7 +154,7 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
     }),
     "app.ts": `import { Application } from "@envoyos/sdk/Application"
 
-export const application = Application.make(${json(manifest).trim()})
+export const application = Application.make(${json(decoded).trim()})
 `,
     "README.md": `# ${id}
 
@@ -191,9 +202,23 @@ Use GET /api/archive for synced entries and attachments. Store it privately.
 POST /api/archive with the archive and a null review. Send the returned review with the same archive to import.
 The archive excludes login, device and sharing state. A duplicate import reports conflicts.
 
+### Automate entries
+
+Grant jobs.run to enable the outbound worker. POST to /system/schedules with the installation UUID as app,
+digest.weekly as job, {} as input and a weekly rule. Grant notifications.send for the summary.ready category.
+It reports the number of entries updated in the last seven days. It never sends their contents.
+Grant telegram.commands and link your private chat to capture text with the capture command.
+Grant mcp.tools and authorize the append tool on an MCP client to request a new entry with title and content.
+Approve each write in Console. For automations grant events.receive and map title and content to entry.create.
+Retries use one receipt per run. A manual rerun creates another entry.
+
+Grant events.publish for entry.created. The outbox sends the entry ID and revision on an owner request.
+Automation writes do not emit this event. Grant telemetry.emit for request timings.
+All of these grants are optional. Local editing works without a worker.
+
 ### Add a second feature
 
-1. Add a tags table in server/Migrations.ts as version 3. Leave existing steps unchanged.
+1. Add a tags table in server/Migrations.ts as version 4. Leave existing steps unchanged.
 2. Define a tag schema and a tags group with GET /api/tags in shared/Api.ts.
 3. Implement the group in server/Tags.ts using SqlClient. Provide both groups to the API layer in server/Entries.ts.
 4. Test empty and populated results. Restart twice to check migration replay.${

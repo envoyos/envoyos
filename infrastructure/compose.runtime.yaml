@@ -38,7 +38,7 @@ services:
       ENGINE_PASSWORD_FILE: /run/secrets/engine_password
       VAULT_FILE: /run/secrets/vault
     secrets: [runtime_password, engine_password, vault]
-    networks: [application, database]
+    networks: [application, database, providers]
     read_only: true
     cap_drop: [ALL]
     stop_grace_period: 10s
@@ -65,3 +65,6 @@ services:
 secrets:
   vault:
     file: /run/envoyos/vault
+
+networks:
+  providers: {}

@@ -5,7 +5,12 @@
 }
 
 http://mcp.{$DOMAIN}:8080 {
-	reverse_proxy /mcp server:8080
+	handle /mcp {
+		reverse_proxy server:8080
+	}
+	handle {
+		respond 404
+	}
 }
 
 http://api.{$DOMAIN}:8080 {

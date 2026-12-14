@@ -67,7 +67,7 @@ export const bindingRevision = Effect.fnUntraced(
 
       const actor = { owner: principal, apps: [app], fresh: false, trace: "workflow" }
 
-      yield* resolve(tx, actor, app, id, slot.revision, slot.operation).pipe(Effect.mapError(() => denied))
+      yield* resolve(tx, actor, app, id, slot.revision, slot.operation).pipe(Effect.catch(() => denied))
 
       return slot.revision
     }

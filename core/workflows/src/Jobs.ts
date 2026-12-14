@@ -25,7 +25,7 @@ export class JobError extends Schema.TaggedError<JobError>()("JobError", {
  * @category errors
  * @since 0.0.1
  */
-export const invalid = new JobError({ reason: "Invalid" })
+export const invalid = Effect.failSync(() => new JobError({ reason: "Invalid" }))
 
 /**
  * A principal or binding no longer authorized for this action.
@@ -34,7 +34,7 @@ export const invalid = new JobError({ reason: "Invalid" })
  * @category errors
  * @since 0.0.1
  */
-export const denied = new JobError({ reason: "Denied" })
+export const denied = Effect.failSync(() => new JobError({ reason: "Denied" }))
 
 /**
  * An incompatible replay or stale transition.
@@ -43,7 +43,7 @@ export const denied = new JobError({ reason: "Denied" })
  * @category errors
  * @since 0.0.1
  */
-export const conflict = new JobError({ reason: "Conflict" })
+export const conflict = Effect.failSync(() => new JobError({ reason: "Conflict" }))
 
 const base = { version: 1, attempts: 3, timeout: 3600000, priority: 2 }
 const definitions = [
@@ -121,5 +121,5 @@ export const validate = Effect.fnUntraced(function*(app: string, job: string, in
 
   return yield* Schema.decodeUnknownEffect(item.input, {
     onExcessProperty: "error"
-  })(input).pipe(Effect.mapError(() => invalid))
+  })(input).pipe(Effect.catch(() => invalid))
 })

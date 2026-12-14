@@ -6,9 +6,27 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 
 import { pushClient } from "./Client.ts"
+
+/**
+ * Browser enrollment failed before the server could save a subscription.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class PushError extends Schema.TaggedError<PushError>()("PushError", {
+  reason: Schema.Literals([
+    "Unsupported",
+    "GestureRequired",
+    "PermissionDenied",
+    "WorkerScopeMismatch",
+    "KeysUnavailable",
+    "WorkerUnavailable",
+    "SubscriptionFailed"
+  ])
+}) {}
 
 /**
  * Call directly from a user gesture. The module worker must control the current page.
@@ -25,31 +43,43 @@ export const registerPush = Effect.fn("Client.registerPush")(function*(options: 
   readonly label: string
 }) {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-    return yield* Effect.fail("PushUnsupported" as const)
+    return yield* new PushError({ reason: "Unsupported" })
   }
 
-  if (!navigator.userActivation?.isActive) return yield* Effect.fail("PushGestureRequired" as const)
+  if (!navigator.userActivation?.isActive) return yield* new PushError({ reason: "GestureRequired" })
 
-  const permission = yield* Effect.tryPromise(() => Notification.requestPermission())
+  const permission = yield* Effect.tryPromise({
+    try: () => Notification.requestPermission(),
+    catch: () => new PushError({ reason: "PermissionDenied" })
+  })
 
-  if (permission !== "granted") return yield* Effect.fail("PushPermissionDenied" as const)
+  if (permission !== "granted") return yield* new PushError({ reason: "PermissionDenied" })
 
   const client = yield* pushClient(options.baseUrl, options.csrf)
   const { publicKey } = yield* client.key()
 
-  const worker = yield* Effect.tryPromise(() => navigator.serviceWorker.register(options.workerUrl, { type: "module" }))
-  const active = yield* Effect.tryPromise(() => navigator.serviceWorker.ready).pipe(Effect.timeout("30 seconds"))
+  const worker = yield* Effect.tryPromise({
+    try: () => navigator.serviceWorker.register(options.workerUrl, { type: "module" }),
+    catch: () => new PushError({ reason: "WorkerUnavailable" })
+  })
+  const active = yield* Effect.tryPromise(() => navigator.serviceWorker.ready).pipe(
+    Effect.timeout("30 seconds"),
+    Effect.mapError(() => new PushError({ reason: "WorkerUnavailable" }))
+  )
 
-  if (active.scope !== worker.scope) return yield* Effect.fail("PushWorkerScopeMismatch" as const)
+  if (active.scope !== worker.scope) return yield* new PushError({ reason: "WorkerScopeMismatch" })
 
-  const subscription = yield* Effect.tryPromise(() => active.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: publicKey
-  }))
+  const subscription = yield* Effect.tryPromise({
+    try: () => active.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: publicKey
+    }),
+    catch: () => new PushError({ reason: "SubscriptionFailed" })
+  })
 
   const { keys } = subscription.toJSON()
 
-  if (!keys?.p256dh || !keys.auth) return yield* Effect.fail("PushKeysUnavailable" as const)
+  if (!keys?.p256dh || !keys.auth) return yield* new PushError({ reason: "KeysUnavailable" })
 
   return yield* client.subscribe({
     payload: {

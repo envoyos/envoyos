@@ -20,8 +20,8 @@ worker.addEventListener("push", (event) => {
 worker.addEventListener("notificationclick", (event) => {
   event.notification.close()
 
-  const inbox = new URL("/system/notifications", worker.location.origin)
-  inbox.hostname = inbox.hostname.replace(/^[^.]+\./, "api.")
+  const inbox = new URL("/inbox", worker.location.origin)
+  inbox.hostname = inbox.hostname.replace(/^[^.]+\./, "console.")
 
   event.waitUntil(worker.clients.openWindow(inbox.href))
 })

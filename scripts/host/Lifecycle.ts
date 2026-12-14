@@ -194,7 +194,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
           hostname: "127.0.0.1",
           port: host.config.port,
           path: "/auth",
-          headers: { host: host.config.domain },
+          headers: { host: host.home },
           signal
         }, (response) => {
           response.resume()
@@ -206,7 +206,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       })
       if (status !== 200) return yield* Effect.fail("Local edge returned " + status + " for /auth.")
 
-      return yield* Console.log("Healthy", host.active.version, host.config.domain)
+      return yield* Console.log("Healthy", host.active.version, host.home)
     }
   }
 })

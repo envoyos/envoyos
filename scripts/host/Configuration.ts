@@ -6,7 +6,13 @@
 import { brandingKeys } from "@envoyos/protocol/Branding"
 import { Console, Effect, FileSystem, Redacted } from "effect"
 
-import { initialEnvironment, readEnvironment, resolveEnvironment, validateEnvironment } from "./Environment.ts"
+import {
+  composeSettings,
+  initialEnvironment,
+  readEnvironment,
+  resolveEnvironment,
+  validateEnvironment
+} from "./Environment.ts"
 import { type Host, write } from "./Installation.ts"
 import { runtime } from "./Runtime.ts"
 
@@ -34,7 +40,9 @@ export function example(full: boolean, app: string) {
     return Console.log(keys.map((key) => "# " + key + "=").join("\n"))
   }
 
-  const optional = full ? all.filter((key) => key !== "OS_DOMAIN") : ["OS_NAME", "OS_ICON"]
+  const optional = full
+    ? [...Object.keys(composeSettings), ...all.filter((key) => key !== "OS_DOMAIN")]
+    : ["OS_NAME", "OS_ICON"]
 
   return Console.log(initial + optional.map((key) => "# " + key + "=").join("\n"))
 }
@@ -51,6 +59,10 @@ export const prepared = Effect.fnUntraced(function*(host: Host, input?: string) 
   const next = yield* resolveEnvironment(host.config.project, source)
   if (host.state && next.config.domain !== host.config.domain) {
     return yield* Effect.fail("OS_DOMAIN is permanent. Existing passkeys depend on this domain.")
+  }
+
+  if (host.state && next.home !== host.home) {
+    return yield* Effect.fail("OS_HOME_SUBDOMAIN is permanent. Existing passkeys depend on the Home hostname.")
   }
 
   return { ...host, ...next }

@@ -2,7 +2,28 @@ services:
   expire:
     image: ${POSTGRES_BACKUP_IMAGE:?provide the verified pgBackRest image digest}
     user: postgres
-    entrypoint: ["pgbackrest", "--stanza=workspace", "--log-level-console=info", "expire"]
+    environment:
+      BACKUP_RETENTION_DAYS: "${BACKUP_RETENTION_DAYS:-}"
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        if [ "$$#" -ne 1 ]; then echo 'Choose --dry-run or --no-dry-run' >&2; exit 2; fi
+        case "$$1" in
+          --dry-run|--no-dry-run) ;;
+          *) echo 'Choose --dry-run or --no-dry-run' >&2; exit 2 ;;
+        esac
+        case "$$BACKUP_RETENTION_DAYS" in
+          "") exec pgbackrest --stanza=workspace --log-level-console=info expire "$$1" ;;
+          *[!0-9]*|0*) echo 'Invalid BACKUP_RETENTION_DAYS' >&2; exit 2 ;;
+        esac
+        if ! [ "$$BACKUP_RETENTION_DAYS" -ge 7 ] || ! [ "$$BACKUP_RETENTION_DAYS" -le 3650 ]; then
+          echo 'BACKUP_RETENTION_DAYS must be 7 to 3650.' >&2
+          exit 2
+        fi
+        exec pgbackrest --stanza=workspace --log-level-console=info \
+          --repo1-retention-full-type=time --repo1-retention-full="$$BACKUP_RETENTION_DAYS" expire "$$1"
+      - expire
     command: ["--dry-run"]
     secrets:
       - source: pgbackrest_retention

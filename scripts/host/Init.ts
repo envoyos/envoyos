@@ -23,7 +23,7 @@ const channels = typeof __DEFAULT_FEED__ === "string" ? __DEFAULT_FEED__ : ""
 export const init = Command.make(
   "init",
   {
-    domain: Flag.String("domain").pipe(Flag.withDescription("Permanent Home hostname"), Flag.withDefault("")),
+    domain: Flag.String("domain").pipe(Flag.withDescription("Permanent installation domain"), Flag.withDefault("")),
     name: Flag.String("name").pipe(Flag.withDescription("Workspace display name"), Flag.optional),
     port: Flag.Int("port").pipe(Flag.withDescription("Loopback HTTP port (default 8080)"), Flag.optional),
     valkey: Flag.Boolean("valkey").pipe(Flag.withDefault(false), Flag.withDescription("Run a private Valkey instance")),
@@ -42,7 +42,7 @@ export const init = Command.make(
   Effect.fnUntraced(function*(options) {
     const fs = yield* FileSystem.FileSystem
     const interactive = !options.nonInteractive && !options.domain && stdin.isTTY
-    if (!interactive && !options.domain) return yield* Effect.fail("Supply --domain with the permanent Home hostname.")
+    if (!interactive && !options.domain) return yield* Effect.fail("Supply --domain with the installation domain.")
     const pem = Option.isSome(options.key) ? yield* fs.readFileString(options.key.value) : publisher
     if (!pem || !options.feed) {
       return yield* Effect.fail("Supply --key <publisher.pem> and --feed <channel-directory-url> for this build.")
@@ -55,7 +55,7 @@ export const init = Command.make(
 
     if (interactive) {
       domain = yield* Prompt.String({
-        message: "Permanent Home hostname (for example, home.example.com)",
+        message: "Permanent installation domain (for example, example.com)",
         validate: (value) =>
           Schema.decodeUnknownEffect(settings.fields.domain)(value.trim().toLowerCase()).pipe(
             Effect.mapError(() => "Enter a hostname without a scheme, port or path.")

@@ -1,8 +1,8 @@
 # Install in the Docker operator's crontab on a host set to UTC.
-COMPOSE_PROJECT=REPLACE_WITH_COMPOSE_PROJECT
+COMPOSE_PROJECT=replace_with_compose_project
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 00 1 * * 0 /usr/local/sbin/workspace-pg-schedule full
-00 1 * * 1-6 /usr/local/sbin/workspace-pg-schedule diff
+00 1 * * 1,2,3,4,5,6 /usr/local/sbin/workspace-pg-schedule diff
 00 2 * * * /usr/local/sbin/workspace-pg-schedule check
 00 5 * * * /usr/local/sbin/workspace-pg-schedule verify

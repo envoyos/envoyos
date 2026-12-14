@@ -52,6 +52,9 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   yield* fs.writeFileString(edge, values.edge, { mode: 0o600 })
 
   const env = {
+    OS_LOG_MAX_SIZE_MB: String(host.limits.OS_LOG_MAX_SIZE_MB),
+    OS_LOG_MAX_FILES: String(host.limits.OS_LOG_MAX_FILES),
+    OS_VALKEY_MEMORY_MB: String(host.limits.OS_VALKEY_MEMORY_MB),
     SERVER_IMAGE: release.images.server,
     SERVER_ENV: server,
     EDGE_ENV: edge,
@@ -84,7 +87,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   })
   const start = Effect.gen(function*() {
     yield* up("server", "edge")
-    yield* Console.log("Ready on 127.0.0.1:" + config.port + " for " + config.domain)
+    yield* Console.log("Ready on 127.0.0.1:" + config.port + " for " + host.home)
   })
   return {
     release,

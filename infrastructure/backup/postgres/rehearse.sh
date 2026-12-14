@@ -11,6 +11,7 @@ export DRILL_DIRECTORY="$directory"
 export DRILL_NETWORK="${project}-source_archive_egress"
 export PGBACKREST_WRITER_FILE="$directory/repository.conf"
 export PGBACKREST_READER_FILE="$directory/repository.conf"
+export PGBACKREST_RETENTION_FILE="$directory/repository.conf"
 DRILL_KEY=$(openssl rand -hex 24)
 export DRILL_KEY
 
@@ -31,7 +32,7 @@ cleanup() {
 
   primary down -v
   docker image rm "$POSTGRES_BACKUP_IMAGE"
-  rm -f "$directory"/password "$directory"/cert "$directory"/key "$directory"/repository.conf
+  rm -f "$directory"/preview "$directory"/password "$directory"/cert "$directory"/key "$directory"/repository.conf
   rmdir "$directory"
 }
 
@@ -82,6 +83,17 @@ done
 
 backup full
 backup diff
+
+# The administrative job must preview expiration and reject invalid limits before accessing the archive.
+retention() {
+  BACKUP_RETENTION_DAYS="$1" docker compose --env-file /dev/null -p "$project-admin" \
+    -f infrastructure/backup/postgres/retention.yaml -f "$drill/retention.yaml" run --rm -T expire
+}
+retention 45 > "$directory/preview"
+grep -q -- '--dry-run' "$directory/preview"
+grep -q -- '--repo1-retention-full=45' "$directory/preview"
+rm "$directory/preview"
+if retention 0; then echo 'Accepted zero retention' >&2; exit 1; fi
 sleep 1
 
 for database in workspace engine; do

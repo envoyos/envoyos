@@ -9,7 +9,7 @@ import { compareVersions, decodeRelease, encodeRelease, type Release } from "../
 import { planRelease } from "../distribution/ReleasePlan.ts"
 import { composeFile } from "../host/AppCompose.ts"
 import { signRelease } from "../host/AppRelease.ts"
-import { composeEnvironment, readEnvironment } from "../host/Environment.ts"
+import { composeEnvironment, readEnvironment, resolveEnvironment, validateEnvironment } from "../host/Environment.ts"
 import { upgradeProblem } from "../host/Installation.ts"
 import { activate, stage } from "../release/Site.ts"
 
@@ -150,11 +150,38 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     yield* fs.writeFileString(path.join(root, "env/infrastructure.env"), "AXIOM_TOKEN=private\n")
     yield* fs.writeFileString(path.join(root, "env/tide.env"), "TIDE_NAME=Social\nTIDE_AUDIT_IP_SALT=internal\n")
 
-    const initial = composeEnvironment(yield* readEnvironment(root))
+    const source = yield* readEnvironment(root)
+    const initial = composeEnvironment(source)
     assert.strictEqual(initial.edge, "OS_DOMAIN=test.example.org\nOS_NAME=Studio 42\n")
     assert.notInclude(Redacted.value(initial.server), "TIDE_AUDIT_IP_SALT")
     assert.include(Redacted.value(initial.server), "AXIOM_TOKEN=private")
     assert.isTrue(yield* Effect.isFailure(readEnvironment(root, input + "OS_NAME=Duplicate\n")))
+
+    const project = "os-0123456789abcdef"
+    const defaults = { ...Redacted.value(source), OS_UPDATE_FEED: "https://example.org/feed" }
+    const host = yield* resolveEnvironment(project, Redacted.make(defaults))
+    assert.strictEqual(host.home, "test.example.org")
+    assert.deepStrictEqual(host.limits, { OS_LOG_MAX_SIZE_MB: 10, OS_LOG_MAX_FILES: 3, OS_VALKEY_MEMORY_MB: 128 })
+
+    const custom = yield* validateEnvironment(Redacted.make({
+      ...defaults,
+      OS_HOME_SUBDOMAIN: "home",
+      OS_LOG_MAX_SIZE_MB: "25",
+      OS_LOG_MAX_FILES: "5",
+      OS_VALKEY_MEMORY_MB: "512",
+      HTTP_LOG_MODE: "failures"
+    }))
+    const next = yield* resolveEnvironment(project, custom)
+    const output = composeEnvironment(custom)
+    assert.strictEqual(next.home, "home.test.example.org")
+    assert.deepStrictEqual(next.limits, { OS_LOG_MAX_SIZE_MB: 25, OS_LOG_MAX_FILES: 5, OS_VALKEY_MEMORY_MB: 512 })
+    assert.include(Redacted.value(output.server), "HTTP_LOG_MODE=failures")
+    assert.notInclude(output.edge, "HTTP_LOG_MODE")
+    for (const key of Object.keys(next.limits)) {
+      assert.notInclude(output.edge, key)
+      assert.notInclude(Redacted.value(output.server), key)
+      assert.isTrue(yield* Effect.isFailure(resolveEnvironment(project, Redacted.make({ ...defaults, [key]: "0" }))))
+    }
   }).pipe(Effect.provide(NodeServices.layer)))
 
 it.effect("rejects obsolete app selection and preserves a configured installation", () =>

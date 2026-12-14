@@ -16,6 +16,9 @@ Choose the task that matches your installation. Run `pnpm` commands in a source 
 
 Keep deployment settings and branding in [environment files](operations/installation.md#configure-the-installation). Use [Console](operations/console.md) for accounts, grants, budgets and application preferences. Keep the Home domain stable after enrollment.
 
+- [Set browser defaults](operations/appearance-settings.md) for Home, Console and Share.
+- [Tune request limits](operations/request-settings.md), [background execution](operations/execution-settings.md) and [log volume](operations/monitoring.md).
+- [Configure host infrastructure](operations/infrastructure-settings.md).
 - [Choose providers](platform/infrastructure.md) for delivery, cache, secrets, search and other services.
 - [Set up object storage](platform/storage.md) and [decide how to process files](platform/processing.md).
 - [Configure search and settings](platform/workspace.md). Check [database roles and migrations](platform/database.md) before changing a schema.

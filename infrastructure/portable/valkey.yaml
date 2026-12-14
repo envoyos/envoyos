@@ -4,15 +4,23 @@ services:
     networks: [cache]
     secrets: [valkey_password]
     restart: on-failure
-    mem_limit: 128m
+    mem_limit: "${OS_VALKEY_MEMORY_MB:-128}m"
+    environment:
+      OS_VALKEY_MEMORY_MB: "${OS_VALKEY_MEMORY_MB:-128}"
+    logging:
+      options:
+        max-size: "${OS_LOG_MAX_SIZE_MB:-10}m"
+        max-file: "${OS_LOG_MAX_FILES:-3}"
     command:
       - sh
       - -ec
       - |
+        case "$$OS_VALKEY_MEMORY_MB" in ""|*[!0-9]*|0*) exit 1 ;; esac
+        test "$$OS_VALKEY_MEMORY_MB" -ge 32 && test "$$OS_VALKEY_MEMORY_MB" -le 16384 || exit 1
         password="$$(cat /run/secrets/valkey_password)"
         case "$$password" in ""|*[!a-zA-Z0-9_-]*) exit 1 ;; esac
         printf 'requirepass %s\n' "$$password" |
-          valkey-server - --maxmemory "$${VALKEY_MAXMEMORY:-64mb}" --maxmemory-policy allkeys-lru --save "" --appendonly no
+          valkey-server - --maxmemory "$$((OS_VALKEY_MEMORY_MB / 2))mb" --maxmemory-policy allkeys-lru --save "" --appendonly no
     healthcheck:
       test: ["CMD-SHELL", 'VALKEYCLI_AUTH="$$(cat /run/secrets/valkey_password)" valkey-cli ping | grep -qx PONG']
       interval: 5s

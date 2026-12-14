@@ -23,8 +23,8 @@ services:
       retries: 12
     logging:
       options:
-        max-size: 10m
-        max-file: "3"
+        max-size: "${OS_LOG_MAX_SIZE_MB:-10}m"
+        max-file: "${OS_LOG_MAX_FILES:-3}"
 
   provision:
     image: *postgres-image

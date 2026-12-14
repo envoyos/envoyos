@@ -8,7 +8,28 @@ import { releaseStatus } from "@envoyos/protocol/Installation"
 import { Config, ConfigProvider, Effect, FileSystem, Path, Redacted, Schema } from "effect"
 import { createHash } from "node:crypto"
 
-const hostKeys = ["OS_UPDATE_CHANNEL", "OS_UPDATE_MODE", "OS_UPDATE_FEED", "OS_PORT", "OS_VALKEY"]
+/** @internal */
+export const composeSettings = {
+  OS_LOG_MAX_SIZE_MB: Config.schema(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1024 })),
+    "OS_LOG_MAX_SIZE_MB"
+  ).pipe(Config.withDefault(10)),
+  OS_LOG_MAX_FILES: Config.schema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })), "OS_LOG_MAX_FILES")
+    .pipe(Config.withDefault(3)),
+  OS_VALKEY_MEMORY_MB: Config.schema(
+    Schema.Int.check(Schema.isBetween({ minimum: 32, maximum: 16384 })),
+    "OS_VALKEY_MEMORY_MB"
+  ).pipe(Config.withDefault(128))
+}
+
+const hostKeys = [
+  "OS_UPDATE_CHANNEL",
+  "OS_UPDATE_MODE",
+  "OS_UPDATE_FEED",
+  "OS_PORT",
+  "OS_VALKEY",
+  ...Object.keys(composeSettings)
+]
 const reserved = ["DOMAIN", "DISABLED", "ROLE", "FIXTURES", "ENVIRONMENT", "OS_CONTROL_DIR", "OS_ASSET_REVISION"]
 
 /** @internal */
@@ -97,7 +118,10 @@ export const resolveEnvironment = Effect.fnUntraced(function*(project: string, s
     valkey: values.OS_VALKEY === "true"
   })
 
-  return { config, source }
+  const limits = yield* Config.all(composeSettings).parse(ConfigProvider.fromUnknown(values))
+  const home = values.OS_HOME_SUBDOMAIN?.trim() === "home" ? "home." + config.domain : config.domain
+
+  return { config, source, limits, home }
 })
 
 /** @internal */

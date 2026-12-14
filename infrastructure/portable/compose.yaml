@@ -5,15 +5,16 @@ x-app: &app
   security_opt: [no-new-privileges:true]
   tmpfs:
     - /tmp:nosuid,nodev,noexec,size=128m
-  logging:
+  logging: &logging
     options:
-      max-size: 10m
-      max-file: "3"
+      max-size: "${OS_LOG_MAX_SIZE_MB:-10}m"
+      max-file: "${OS_LOG_MAX_FILES:-3}"
 
 services:
   postgres:
     image: &database pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
     restart: unless-stopped
+    logging: *logging
     networks: [database]
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password

@@ -20,6 +20,8 @@ Choose `--interactive` for prompts. The default `--system` includes the shared U
 
 Use `--lockfile` to resolve dependencies during generation with your configured registry. Commit the lockfile with your application. Run `pnpm check` to validate the source and tests, then `envoyos app build` to compile and inspect the output. Run `envoyos app release --dry-run` in a trusted application directory. It executes the project's check and build scripts and loads its compiled manifest. It never uploads artifacts.
 
+Use the [app installation guide](../../docs/operations/applications.md) to sign releases, review permissions, provision isolated PostgreSQL databases and update managed Compose or manual deployments.
+
 ## Connect a terminal
 
 Use an unlocked macOS login keychain or Linux Secret Service with `secret-tool`. Approve the login at the Home address printed in your terminal.

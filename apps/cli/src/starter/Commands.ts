@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { applicationCommands } from "@envoyos/scripts/host"
 import { Manifest } from "@envoyos/sdk/Application"
 import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Console, Effect, FileSystem, Path, Schema } from "effect"
@@ -122,7 +123,8 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
     return yield* Effect.fail("The application ID and version must match package.json.")
   }
 
-  const files = ["dist/app.js", "dist/server/Main.js"]
+  yield* fs.writeFileString("dist/manifest.json", JSON.stringify(manifest) + "\n")
+  const files = ["dist/app.js", "dist/server/Main.js", "dist/manifest.json"]
   if (manifest.surfaces?.includes("web")) files.push("dist/web/index.html")
   if (release) files.push("Dockerfile", "pnpm-lock.yaml")
 
@@ -139,6 +141,7 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
 export const author = Command.make("app").pipe(
   Command.withDescription("Build or verify an independent application in the current directory."),
   Command.withSubcommands([
+    ...applicationCommands,
     Command.make("build", {}, () => build(false)).pipe(Command.withDescription("Compile and validate app outputs.")),
     Command.make(
       "release",

@@ -1,0 +1,167 @@
+/**
+ * Render fixed Compose services. No field in an application descriptor selects a mount, command or privilege.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Release } from "@envoyos/applications/Release"
+import { Effect, FileSystem, Schema } from "effect"
+import { databaseName, docker } from "./AppOperator.ts"
+import { write, writeText } from "./Installation.ts"
+
+/** @internal */
+export const Deployment = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  slug: Release.fields.manifest.fields.id,
+  version: Release.fields.version,
+  origin: Schema.String,
+  issuer: Schema.String,
+  image: Release.fields.image,
+  manual: Schema.Boolean,
+  port: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 }))
+})
+
+/** @internal */
+export type Deployment = typeof Deployment.Type
+
+/** @internal */
+export function composeFile(app: Deployment) {
+  const probe =
+    "fetch('http://127.0.0.1:4100/health').then(r=>r.json()).then(v=>{if(!v.ready||v.id!==process.argv[1]||v.version!==process.argv[2])process.exit(1)}).catch(()=>process.exit(1))"
+  return {
+    name: databaseName(app.id),
+    services: {
+      app: {
+        image: app.image,
+        restart: "unless-stopped",
+        user: "1000:1000",
+        cap_drop: ["ALL"],
+        read_only: true,
+        security_opt: ["no-new-privileges:true"],
+        tmpfs: ["/tmp:nosuid,nodev,noexec,size=64m"],
+        cpus: 1,
+        mem_limit: "512m",
+        pids_limit: 128,
+        ...app.manual ? {} : { env_file: [{ path: "./app.env", format: "raw" }] },
+        environment: {
+          PORT: "4100",
+          HOST: "0.0.0.0",
+          ENVOYOS_INSTALLATION: app.id,
+          ENVOYOS_ISSUER: app.issuer,
+          ENVOYOS_ORIGIN: app.origin,
+          ...app.manual ?
+            {
+              ENVOYOS_CREDENTIAL: "${ENVOYOS_CREDENTIAL:?set the application credential}",
+              DATABASE_URL: "${DATABASE_URL:?set the dedicated database URL}"
+            } :
+            {}
+        },
+        ...app.manual ? { expose: ["4100"] } : { ports: ["127.0.0.1:" + app.port + ":4100"] },
+        networks: app.manual ? ["outbound"] : ["outbound", "local"],
+        healthcheck: {
+          test: ["CMD", "node", "-e", probe, app.slug, app.version],
+          timeout: "4s",
+          interval: "5s",
+          retries: 12,
+          start_period: "10s"
+        },
+        logging: { options: { "max-size": "10m", "max-file": "3" } }
+      }
+    },
+    networks: app.manual
+      ? { outbound: {} }
+      : { outbound: {}, local: { external: true, name: databaseName(app.id) + "_private" } }
+  }
+}
+
+/** @internal */
+export const render = Effect.fn("Applications.render")(
+  function*(path: string, app: Deployment, credential: string, password: string) {
+    const fs = yield* FileSystem.FileSystem
+    yield* fs.makeDirectory(path, { recursive: true, mode: 0o700 })
+    const name = databaseName(app.id)
+    const url = app.manual ? "" : "postgresql://" + name + ":" + password + "@postgres:5432/" + name
+    yield* write(path + "/deployment.json", app)
+    yield* write(path + "/compose.json", composeFile(app))
+    yield* writeText(path + "/app.env", "DATABASE_URL=" + url + "\nENVOYOS_CREDENTIAL=" + credential + "\n")
+    yield* writeText(
+      path + "/Caddyfile",
+      app.origin + " {\n  reverse_proxy " + (app.manual ? "app" : "127.0.0.1") + ":" + (app.manual ? 4100 : app.port) +
+        "\n}\n"
+    )
+  }
+)
+
+/** @internal */
+export const runCompose = (path: string, id: string, ...args: Array<string>) =>
+  docker(["compose", "--env-file", path + "/app.env", "-f", path + "/compose.json", "-p", databaseName(id), ...args])
+
+/** @internal */
+export const attach = Effect.fn("Applications.attach")(function*(postgres: string, id: string) {
+  const network = databaseName(id) + "_private"
+  if (!(yield* docker(["network", "ls", "--filter", "name=^" + network + "$", "-q"]))) {
+    yield* docker(["network", "create", "--internal", network])
+  }
+  const attached = yield* docker(["network", "inspect", network, "--format", "{{json .Containers}}"])
+  if (
+    !Object.hasOwn(
+      yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)))(attached),
+      postgres
+    )
+  ) {
+    yield* docker(["network", "connect", "--alias", "postgres", network, postgres])
+  }
+})
+
+/** @internal */
+export const detach = Effect.fn("Applications.detach")(function*(postgres: string, id: string) {
+  const network = databaseName(id) + "_private"
+  if (!(yield* docker(["network", "ls", "--filter", "name=^" + network + "$", "-q"]))) return
+  const attached = yield* docker(["network", "inspect", network, "--format", "{{json .Containers}}"])
+  if (attached.includes(postgres)) yield* docker(["network", "disconnect", network, postgres])
+  yield* docker(["network", "rm", network])
+})
+
+/** @internal */
+export const checkOrigin = Effect.fn("Applications.checkOrigin")(function*(app: Deployment) {
+  const response = yield* Effect.tryPromise({
+    try: (signal) =>
+      fetch(app.origin + "/health", {
+        redirect: "error",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(10000)])
+      }),
+    catch: () => "Check the application's DNS, TLS and reverse proxy."
+  })
+  if (!response.ok) return yield* Effect.fail("Application health check returned " + response.status)
+  const body = yield* Effect.tryPromise({
+    try: async () => {
+      if (!response.body) return null
+      const reader = response.body.getReader()
+      const chunks: Array<Uint8Array> = []
+      let size = 0
+      while (true) {
+        const chunk = await reader.read()
+        if (chunk.done) break
+        size += chunk.value.length
+        if (size > 4096) {
+          await reader.cancel()
+          return null
+        }
+        chunks.push(chunk.value)
+      }
+      return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown
+    },
+    catch: () => "Invalid application health response."
+  })
+  if (
+    !Schema.is(
+      Schema.Struct({
+        id: Schema.Literal(app.slug),
+        version: Schema.Literal(app.version),
+        ready: Schema.Literal(true),
+        format: Schema.Literal(1)
+      })
+    )(body)
+  ) {
+    return yield* Effect.fail("Unexpected identity or version at the application origin.")
+  }
+})

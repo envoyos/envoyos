@@ -23,7 +23,7 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
     version: "0.0.1",
     surfaces: browser ? ["api", "web"] as const : ["api"] as const,
     resources: [{ name: "entry", label: "Entry" }],
-    capabilities: { required: [], optional: ["ai.generate"] }
+    capabilities: { required: ["entries.read", "entries.write"], optional: [] }
   }
   Application.make(manifest)
 
@@ -126,7 +126,7 @@ Use Node 26.15.0, pnpm 12.29.0 and Docker Compose v2. Run \`pnpm install\` and c
 Run \`pnpm dev\` and open ${browser ? "http://127.0.0.1:5173" : "http://127.0.0.1:4100/openapi.json"}.
 ${browser ? "Run `pnpm preview` separately for the in-memory UI fixture. Reloading clears its edits.\n" : ""}
 The API at http://127.0.0.1:4100 serves one local developer. Anyone who can reach it can change entries.
-Keep it on loopback. Never publish it or put it behind a public proxy. This starter has no host authentication.
+Keep it on loopback. Never publish it or put it behind a public proxy. Local development skips host authentication.
 No provider keys are required. The optional AI declaration grants no access.
 
 ### Save an entry
@@ -159,8 +159,13 @@ The server applies migrations on startup. Run \`pnpm migrate\` with DATABASE_URL
 Run \`pnpm check\`, \`envoyos app build\` and \`envoyos app release --dry-run\`.
 Keep the version in app.ts and package.json identical. The workflow verifies the build and Docker image without publishing.
 A private registry must be reachable inside the builder. Use \`docker build --secret id=npmrc,src=.npmrc .\` to supply its settings.
-Run \`pnpm start\` with DATABASE_URL for the compiled API. The Docker image binds only inside its network namespace.
-${browser ? "Browser assets are in dist/web. Use a same-origin proxy for /api when serving these locally.\n" : ""}`,
+For an installed app, set ENVOYOS_ISSUER to the HTTPS API origin, ENVOYOS_ORIGIN to this app’s HTTPS origin,
+ENVOYOS_INSTALLATION to its UUID and ENVOYOS_CREDENTIAL to its enrolled secret. Keep the secret on the server.
+Preserve the public Host header. Start sign-in at /auth/login. The server checks entries.read or entries.write on each request.
+A confirmed reader invitation grants read access to the entire journal. Only the owner may write.
+
+Run \`pnpm start\` with DATABASE_URL for the compiled API. Without installation settings the server accepts only loopback traffic.
+${browser ? "Installed servers serve the browser from dist/web.\n" : ""}`,
     "AGENTS.md": `Keep app.ts and shared/Api.ts browser-safe. Derive clients and routes from the same contract.
 Use Effect Layers for services, tagged errors for domain failures and numbered, append-only migrations.
 Run pnpm check and pnpm build before handing off a change. Never commit secrets or expose the development API.

@@ -1,6 +1,6 @@
 # Build an independent application
 
-Journal is a local, single-user starter. It owns its PostgreSQL database and runs without an EnvoyOS account, AI key or platform checkout. Keep it on loopback. It has no production authentication or host registration.
+Journal owns its PostgreSQL database. Local development runs on loopback without an EnvoyOS account, AI key or platform checkout. An installed Journal uses Home for sign-in and requires the entries.read and entries.write grants. Only the owner can write. A confirmed reader invitation shares the entire journal.
 
 ## Try the current build
 
@@ -23,6 +23,12 @@ pnpm dev
 Commit the generated lockfile. The default includes the system UI. Use `--custom` for React with your own styles, `--headless` for the API alone or `--interactive` for prompts. The CLI refuses existing destinations.
 
 Follow the printed local URL. Create an entry, stop the process, run `pnpm dev` again and check the entry. Use `pnpm dev:stop` to stop the database. `pnpm dev:reset` deletes the local Compose volume. The web variants also provide `pnpm preview` with in-memory records.
+
+## Run as an installed app
+
+Build the app and supply its dedicated DATABASE_URL and the four [installation settings](../../packages/runtime/README.md#installed-applications) to the server at runtime. Keep the credential out of browser builds and source control. The server rejects partial settings. Without them it accepts only loopback traffic.
+
+Use the registered HTTPS origin for the browser and API. The web starter signs in through Home. For a headless app open `/auth/login` to start sign-in. Keep `/health` available for the deployment probe.
 
 ## Add tags
 

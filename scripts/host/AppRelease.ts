@@ -1,0 +1,117 @@
+/**
+ * Sign an author-built app and inspect untrusted descriptors without loading app code.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Release, SignedRelease, signingBytes, verify } from "@envoyos/applications/Release"
+import { sha256Hex } from "@envoyos/crypto/Digest"
+import { Console, Effect, FileSystem, Schema } from "effect"
+import { Argument, Command, Flag } from "effect/cli"
+import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto"
+
+/** @internal */
+export const readSigned = Effect.fn("Applications.readSigned")(function*(path: string) {
+  const fs = yield* FileSystem.FileSystem
+  const stat = yield* fs.stat(path)
+  if (stat.type !== "File" || stat.size > 150000n) {
+    return yield* Effect.fail("Provide a signed release file under 150 kB.")
+  }
+  const signed = yield* fs.readFileString(path).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(SignedRelease), { onExcessProperty: "error" })),
+    Effect.mapError(() => "Invalid application release file.")
+  )
+
+  return {
+    signed,
+    ...yield* verify(signed).pipe(Effect.mapError((error) => "Application release rejected: " + error.reason))
+  }
+})
+
+/** @internal */
+export const signRelease = Effect.fn("Applications.sign")(
+  function*(manifest: typeof Release.Type["manifest"], image: string, min: number, max: number, pem: string) {
+    const descriptor = JSON.stringify({
+      manifest,
+      manifestDigest: sha256Hex(JSON.stringify(manifest)),
+      image,
+      apiMajor: 1,
+      schema: { min, max },
+      features: ["postgres", "http", "sessions"],
+      version: manifest.version
+    })
+    const signed = yield* Effect.try({
+      try: () => {
+        const privateKey = createPrivateKey(pem)
+        if (privateKey.asymmetricKeyType !== "ed25519") throw new Error("Wrong key type")
+        return {
+          descriptor,
+          publicKey: createPublicKey(privateKey).export({ format: "der", type: "spki" }).toString("base64url"),
+          signature: sign(null, signingBytes(descriptor), privateKey).toString("base64url")
+        }
+      },
+      catch: () => "Provide an Ed25519 private signing key."
+    })
+
+    return {
+      signed,
+      ...yield* verify(signed).pipe(Effect.mapError((error) => "Application release rejected: " + error.reason))
+    }
+  }
+)
+
+/** @internal */
+export const authorCommands = [
+  Command.make(
+    "keygen",
+    { file: Argument.String("file") },
+    Effect.fnUntraced(function*({ file }) {
+      const fs = yield* FileSystem.FileSystem
+      const keys = generateKeyPairSync("ed25519")
+      yield* fs.writeFileString(file, keys.privateKey.export({ type: "pkcs8", format: "pem" }).toString(), {
+        flag: "wx",
+        mode: 0o600
+      })
+      yield* Console.log("Publisher fingerprint " + sha256Hex(keys.publicKey.export({ type: "spki", format: "der" })))
+    })
+  ).pipe(Command.withDescription("Generate a new private publisher key outside the application directory.")),
+  Command.make(
+    "sign",
+    {
+      key: Flag.String("key"),
+      image: Flag.String("image"),
+      output: Flag.String("output").pipe(Flag.withDefault("release.json")),
+      minimum: Flag.Int("minimum").pipe(Flag.withDefault(1)),
+      maximum: Flag.Int("maximum").pipe(Flag.withDefault(1))
+    },
+    Effect.fnUntraced(function*({ key, image, minimum, maximum, output }) {
+      const fs = yield* FileSystem.FileSystem
+      const manifest = yield* fs.readFileString("dist/manifest.json").pipe(
+        Effect.flatMap(
+          Schema.decodeUnknownEffect(Schema.fromJsonString(Release.fields.manifest), { onExcessProperty: "error" })
+        ),
+        Effect.mapError(() => "Run envoyos app build in the author checkout first.")
+      )
+      const { signed, publisher, digest } = yield* signRelease(
+        manifest,
+        image,
+        minimum,
+        maximum,
+        yield* fs.readFileString(key)
+      )
+      yield* fs.writeFileString(output, JSON.stringify(signed) + "\n", { flag: "wx" })
+      yield* Console.log(JSON.stringify({ output, publisher, digest }, null, 2))
+    })
+  ).pipe(Command.withDescription("Sign a built application and immutable registry image digest.")),
+  Command.make(
+    "inspect",
+    { file: Argument.String("file") },
+    Effect.fnUntraced(function*({ file }) {
+      const { publisher, release, digest } = yield* readSigned(file)
+      yield* Console.log(JSON.stringify({ publisher, digest, release }, null, 2))
+    })
+  ).pipe(
+    Command.withDescription(
+      "Verify the signature and print requested permissions. Confirm the publisher independently."
+    )
+  )
+]

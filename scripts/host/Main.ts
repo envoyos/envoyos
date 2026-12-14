@@ -6,6 +6,9 @@
 import { Console, Effect, FileSystem, Schedule } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
+import { deployApplication, manageApplication, reconcile } from "./AppLifecycle.ts"
+import { operatorHost } from "./AppOperator.ts"
+import { authorCommands } from "./AppRelease.ts"
 import { example } from "./Configuration.ts"
 import { init } from "./Init.ts"
 import { installation } from "./Installation.ts"
@@ -122,3 +125,71 @@ export const hostCommands = [
   simple("rollback", "Return to the previous schema-compatible release"),
   service.pipe(Command.withDescription("Process Console requests and monitor the update channel"))
 ] as const
+
+const target = {
+  project: Flag.String("project").pipe(Flag.withDefault("")),
+  domain: Flag.String("domain").pipe(Flag.withDefault(""))
+}
+const deployApp = (action: "install" | "update") =>
+  Command.make(
+    action,
+    {
+      ...target,
+      file: Argument.String("release"),
+      origin: Flag.String("origin").pipe(Flag.withDefault("")),
+      manual: Flag.Boolean("manual").pipe(Flag.withDefault(false)),
+      grant: Flag.String("grant").pipe(Flag.withDefault("")),
+      port: Flag.Int("port").pipe(Flag.withDefault(4201)),
+      publisher: Flag.String("publisher").pipe(Flag.withDefault("")),
+      plan: Flag.Boolean("plan").pipe(Flag.withDefault(false)),
+      apply: Flag.String("apply").pipe(Flag.withDefault("")),
+      finish: Flag.Boolean("finish").pipe(Flag.withDefault(false)),
+      abort: Flag.Boolean("abort").pipe(Flag.withDefault(false))
+    },
+    (input) =>
+      exclusive(
+        operatorHost(input.project, input.domain).pipe(
+          Effect.flatMap((host) => deployApplication(host, { ...input, update: action === "update" }))
+        )
+      )
+  ).pipe(
+    Command.withDescription("Review with --plan. Confirm with --apply <approval> --publisher <fingerprint>.")
+  )
+
+/** @internal */
+export const applicationCommands = [
+  ...authorCommands,
+  deployApp("install"),
+  deployApp("update"),
+  ...(["disable", "enable", "remove", "doctor", "purge", "lock"] as const).map((action) =>
+    Command.make(
+      action,
+      {
+        ...target,
+        slug: Argument.String("slug"),
+        name: Flag.String("name").pipe(Flag.withDefault("")),
+        confirm: Flag.String("confirm").pipe(Flag.withDefault(""))
+      },
+      ({ project, domain, slug, name, confirm }) =>
+        exclusive(
+          operatorHost(project, domain).pipe(
+            Effect.flatMap((host) => manageApplication(host, action, slug, name || null, confirm))
+          )
+        )
+    )
+  ),
+  Command.make(
+    "list",
+    target,
+    ({ project, domain }) =>
+      operatorHost(project, domain).pipe(
+        Effect.flatMap((host) => host.request({ action: "list" })),
+        Effect.flatMap((rows) => Console.log(JSON.stringify(rows, null, 2)))
+      )
+  ),
+  Command.make(
+    "sync",
+    target,
+    ({ project, domain }) => exclusive(operatorHost(project, domain).pipe(Effect.flatMap(reconcile)))
+  )
+]

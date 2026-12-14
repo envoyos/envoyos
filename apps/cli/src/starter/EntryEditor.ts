@@ -12,10 +12,12 @@ import { application } from "../../../../../app.ts"
 import type { Entry } from "../../../../../shared/Api.ts"
 import { Button } from "../../../components/Button.tsx"
 import { preview } from "../../../preview/install.ts"
+import { session } from "../../../providers/runtime.ts"
 import { entries } from "../atoms/entries.ts"
 import { Editor } from "../components/Editor.tsx"
 
 export function Journal() {
+  const reader = session?.actor.kind === "guest"
   const { result, refresh } = useQuery(entries)
   const [editing, edit] = useState<typeof Entry.Type | "new">()
   const [notice, announce] = useState("")
@@ -23,8 +25,9 @@ export function Journal() {
   return (
     <main className="mx-auto max-w-3xl px-5 pt-10 pb-24 sm:px-10 sm:pt-20">
       <header className="mb-9 flex items-center justify-between gap-4 border-b border-stone-500/25 pb-5">
-        <h1 className="min-w-0 font-serif text-4xl tracking-tight wrap-anywhere">{application.name}</h1>
-        {!editing && <Button onClick={() => edit("new")}>New entry</Button>}
+        <h1 className="min-w-0 font-serif text-4xl tracking-tight wrap-anywhere">{session?.icon && <img className="mr-3 inline-block size-8" src={session.icon} alt="" />}{session?.name ?? application.name}</h1>
+        {reader && <span className="shrink-0 text-sm opacity-70">Read only</span>}
+        {!reader && !editing && <Button onClick={() => edit("new")}>New entry</Button>}
       </header>
       {preview && <p className="mb-6 text-sm opacity-75">Preview · Changes reset on reload</p>}
       {editing ? (
@@ -43,7 +46,7 @@ export function Journal() {
             pending={<p role="status">Loading entries…</p>}
             failure={() => (
               <section className="space-y-4" role="alert">
-                <p>Couldn’t load entries. Check that the local API is running.</p>
+                <p>Couldn’t load entries. Check your connection and try again.</p>
                 <Button onClick={refresh}>Retry</Button>
               </section>
             )}
@@ -52,14 +55,19 @@ export function Journal() {
               ? (
                 <section className="rounded-xl border border-dashed border-stone-500/30 px-6 py-16 text-center">
                   <h2 className="font-serif text-2xl">No entries yet</h2>
-                  <p className="mt-2 opacity-70">Start your first one with New entry.</p>
+                  {!reader && <p className="mt-2 opacity-70">Start your first one with New entry.</p>}
                 </section>
               )
               : (
                 <ul aria-busy={refreshing} className="divide-y divide-stone-500/20">
                   {items.map((entry) => (
                     <li key={entry.id}>
-                      <button
+                      {reader ? (
+                        <article className="grid gap-2 py-6">
+                          <h2 className="font-serif text-2xl wrap-anywhere">{entry.title}</h2>
+                          <p className="whitespace-pre-wrap wrap-anywhere">{entry.content}</p>
+                        </article>
+                      ) : <button
                         className="group -mx-3 grid w-[calc(100%+1.5rem)] gap-2 rounded-lg px-3 py-6 text-left hover:bg-stone-500/5 sm:grid-cols-[7rem_minmax(0,1fr)]"
                         onClick={() => edit(entry)}
                       >
@@ -70,7 +78,7 @@ export function Journal() {
                           <span className="block truncate font-serif text-2xl">{entry.title}</span>
                           <span className="mt-1 line-clamp-2 wrap-anywhere opacity-70">{entry.content}</span>
                         </span>
-                      </button>
+                      </button>}
                     </li>
                   ))}
                 </ul>

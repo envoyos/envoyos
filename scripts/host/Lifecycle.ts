@@ -10,6 +10,8 @@ import { constants, open } from "node:fs/promises"
 import { get } from "node:http"
 
 import type { Release } from "../distribution/Manifest.ts"
+import { reconcile, stopApplications } from "./AppLifecycle.ts"
+import { operatorHost } from "./AppOperator.ts"
 import { configure, prepared, saveEnvironment } from "./Configuration.ts"
 import { candidate, type Host, installation, type Slot, upgradeProblem, write } from "./Installation.ts"
 import { capacity, freshVolume, restored, restorePoint, snapshot } from "./Recovery.ts"
@@ -32,6 +34,9 @@ const publish = Effect.fnUntraced(function*(message: string) {
   const host = yield* installation
   if (!host.active || !host.state) return
   const fs = yield* FileSystem.FileSystem
+  if (yield* fs.exists("state/applications/" + host.config.project)) {
+    yield* reconcile(yield* operatorHost(host.config.project, host.config.domain))
+  }
   const last = (yield* fs.exists("checked.json")) ?
     yield* fs.readFileString("checked.json").pipe(
       Effect.flatMap(
@@ -198,8 +203,10 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       yield* db.stop.pipe(Effect.andThen(snapshot(db, state)), Effect.ensuring(db.start.pipe(Effect.orDie)))
       return
     case "stop":
+      yield* stopApplications(host.config.project)
       return yield* db.compose("stop")
     case "restart":
+      yield* stopApplications(host.config.project)
       yield* db.compose("stop")
       yield* db.start
       return yield* publish("Restarted.")
@@ -265,6 +272,9 @@ export const tick = Effect.gen(function*() {
       Effect.ensuring(fs.remove(file, { force: true }).pipe(Effect.orDie))
     )
     return
+  }
+  if (yield* fs.exists("state/applications/" + host.config.project)) {
+    yield* reconcile(yield* operatorHost(host.config.project, host.config.domain))
   }
   const last = (yield* fs.exists("checked.json")) ? yield* fs.stat("checked.json") : null
   const now = yield* Clock.currentTimeMillis

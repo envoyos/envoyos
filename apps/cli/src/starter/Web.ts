@@ -25,6 +25,7 @@ export function webFiles(id: string, name: string, system: boolean): Record<stri
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
     <title>${title}</title>
   </head>
   <body>
@@ -100,14 +101,50 @@ import { Journal } from "../../features/entries/screens/Journal.tsx"
 export const Route = createFileRoute("/_app/")({ component: Journal })
 `,
     "web/src/providers/runtime.ts": `import { createRuntime } from "@envoyos/react/Runtime"
+import { BrowserSession } from "@envoyos/sdk/Installation"
+import { Effect, Schema } from "effect"
+import { FetchHttpClient, HttpClient } from "effect/http"
 import { preview } from "../preview/install.ts"
 
-// Local-only identity. Replace the runtime when the active grant changes.
+const read = Effect.gen(function*() {
+  const response = yield* HttpClient.get(location.origin + "/auth/session")
+  if (response.status !== 200) return yield* Effect.fail(response.status)
+  return yield* Schema.decodeUnknownEffect(BrowserSession)(yield* response.json)
+}).pipe(Effect.provide(FetchHttpClient.layer), Effect.result)
+
+const initial = import.meta.env.PROD && !preview ? await Effect.runPromise(read) : undefined
+if (initial?._tag === "Failure") {
+  if (initial.failure === 401) location.replace("/auth/login")
+  document.body.textContent = initial.failure === 403 ? "This journal is private." :
+    initial.failure === 401 ? "Signing in…" : "Unable to verify your session. Reload to retry."
+  throw new Error("Session unavailable")
+}
+export const session = initial?.success
 export const runtime = createRuntime({
   app: ${JSON.stringify(id)},
-  principal: preview ? "preview" : "local",
-  grantRevision: "1"
+  principal: session?.actor.id ?? (preview ? "preview" : "local"),
+  grantRevision: String(session?.revision ?? 1),
+  session
 })
+
+if (session) {
+  document.title = session.name
+  if (session.icon) {
+    const icon = document.createElement("link")
+    icon.rel = "icon"
+    icon.href = session.icon
+    document.head.append(icon)
+  }
+  const verify = () => Effect.runFork(Effect.gen(function*() {
+    const result = yield* read
+    if (result._tag === "Failure" || result.success.csrf !== session.csrf || result.success.revision !== session.revision) {
+      runtime.revoke()
+      location.reload()
+    }
+  }))
+  window.addEventListener("focus", verify)
+  window.addEventListener("online", verify)
+}
 `,
     "web/src/style.css": `@import "${system ? "@envoyos/ui/system.css" : "tailwindcss"}";
 @source "./";
@@ -189,12 +226,18 @@ export const preview = {
 }
 `,
     "web/src/features/entries/atoms/entries.ts": `import { Effect } from "effect"
+import { HttpClient, HttpClientRequest } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { Api, type Draft } from "../../../../../shared/Api.ts"
 import { preview } from "../../../preview/install.ts"
-import { runtime } from "../../../providers/runtime.ts"
+import { runtime, session } from "../../../providers/runtime.ts"
 
-const api = HttpApiClient.make(Api)
+const api = HttpApiClient.make(Api, {
+  baseUrl: location.origin,
+  transformClient: (client) => session
+    ? HttpClient.mapRequest(client, HttpClientRequest.setHeader("x-csrf", session.csrf))
+    : client
+})
 
 export const entries = runtime.query("entries", () =>
   preview ? preview.list() : api.pipe(Effect.flatMap((client) => client.entries.list()))

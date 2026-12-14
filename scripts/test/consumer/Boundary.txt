@@ -8,4 +8,4 @@ import type {} from "@envoyos/react/Owner"
 // @ts-expect-error App permissions must be declared.
 discover(application, "storage.read")
 // @ts-expect-error Authorization requires a trusted Authority service.
-Effect.runPromise(runAuthorized(application, "ai.generate", "entry", Effect.void))
+Effect.runPromise(runAuthorized(application, "entries.read", "entry", Effect.void))

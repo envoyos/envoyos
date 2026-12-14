@@ -62,9 +62,10 @@ export const routes = HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json" }
 `,
   "server/Main.ts": `import { NodeRuntime } from "@effect/platform-node"
 import { database } from "@envoyos/runtime/Database"
-import { health, server } from "@envoyos/runtime/Server"
-import { Config, Effect, Layer } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { installed } from "@envoyos/runtime/Installed"
+import { health, server, web } from "@envoyos/runtime/Server"
+import { Config, Effect, Layer, Option } from "effect"
+import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import { application } from "../app.ts"
 import { routes } from "./Entries.ts"
@@ -83,7 +84,31 @@ const localOnly = HttpRouter.middleware((route) => Effect.gen(function*() {
 }), { global: true })
 
 const program = Effect.gen(function*() {
-  // This single-user example has no public identity provider. Keep its API local.
+  const settings = yield* Effect.forEach(
+    ["ENVOYOS_ISSUER", "ENVOYOS_ORIGIN", "ENVOYOS_INSTALLATION", "ENVOYOS_CREDENTIAL"],
+    (key) => Config.option(Config.Redacted(key))
+  )
+  if (settings.some(Option.isSome)) {
+    const auth = yield* installed(application, { allowGuests: true }).pipe(Effect.provide(FetchHttpClient.layer))
+    const access = auth.protectWith((request, actor) => {
+      const read = request.method === "GET" || request.method === "HEAD"
+      if (!read && actor.kind === "guest") return
+      return {
+        operation: read ? "entries.read" : "entries.write",
+        resource: request.url.split("?")[0]
+      }
+    })
+    yield* migrations
+    const browser = application.surfaces.some((surface: string) => surface === "web")
+    const app = Layer.mergeAll(
+      health(application),
+      auth.routes,
+      routes.pipe(Layer.provide(access)),
+      browser ? web(application) : Layer.empty
+    )
+    return yield* HttpRouter.serve(app, { disableLogger: true }).pipe(Layer.provide(server), Layer.launch)
+  }
+
   yield* Config.Literals(["127.0.0.1", "localhost", "::1"], "HOST").pipe(Config.withDefault("127.0.0.1"))
   yield* migrations
 

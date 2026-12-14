@@ -1,11 +1,13 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
+import { verify } from "@envoyos/applications/Release"
 import { Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { generateKeyPairSync } from "node:crypto"
 
 import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
 import { planRelease } from "../distribution/ReleasePlan.ts"
+import { signRelease } from "../host/AppRelease.ts"
 import { composeEnvironment, readEnvironment, withApps } from "../host/Environment.ts"
 import { upgradeProblem } from "../host/Installation.ts"
 import { activate, stage } from "../release/Site.ts"
@@ -206,3 +208,30 @@ it.effect("initializes an empty host only after validating app selection and pre
     assert.notStrictEqual(yield* init(""), 0)
     assert.deepStrictEqual(Redacted.value(yield* readEnvironment(cwd)), values)
   }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("binds application authority and the image to the publisher before installation", () =>
+  Effect.gen(function*() {
+    const key = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }).toString()
+    const manifest = {
+      format: 1,
+      id: "journal",
+      name: "Journal",
+      description: "Private notes",
+      version: "1.0.0",
+      capabilities: { required: ["entries.read"], optional: ["entries.write"] }
+    } as const
+    const image = "ghcr.io/author/journal@sha256:" + "f".repeat(64)
+    const { signed, publisher } = yield* signRelease(manifest, image, 1, 2, key)
+    const verified = yield* verify(signed)
+    assert.strictEqual(verified.publisher, publisher)
+    assert.deepStrictEqual(verified.release.manifest, manifest)
+    for (const descriptor of [
+      signed.descriptor.replace("entries.read", "entries.delete"),
+      signed.descriptor.replace("author", "other")
+    ]) {
+      assert.strictEqual((yield* Effect.flip(verify({ ...signed, descriptor }))).reason, "Signature")
+    }
+    for (const invalid of ["ghcr.io/author/journal:latest", image.replace("ghcr.io", "127.0.0.1")]) {
+      assert.isTrue(yield* Effect.isFailure(signRelease(manifest, invalid, 1, 2, key)))
+    }
+  }))

@@ -49,7 +49,7 @@ if [ -z "$id" ]; then
     reader recovery plan "$candidate" >"$work/plan"
     jq -ce --arg id "$candidate" '. + {id:$id}' "$work/plan" >>"$work/plans"
   done <"$work/candidates"
-  id=$(jq -es 'max_by(.targetTime).id' "$work/plans")
+  id=$(jq -ers 'max_by(.targetTime).id' "$work/plans")
 fi
 test -n "$id"
 plan=$(reader recovery plan "$id")

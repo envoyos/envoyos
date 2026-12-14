@@ -20,7 +20,7 @@ The example below installs `v0.1.0-beta.1`. Check [GitHub Releases](https://gith
 
 ## Install the CLI
 
-Use the [verified installer](docs/operations/publishing.md#verify-the-first-download) for Linux or macOS. If you trust GitHub to deliver the installer, the first beta will also be available with
+Use the [verified installer](docs/operations/publishing.md#verify-the-first-download) for Linux or macOS. If you trust GitHub to deliver the installer, install the beta with
 
 ```sh
 curl -fsSL https://github.com/envoyos/envoyos/releases/download/v0.1.0-beta.1/install.sh | sh

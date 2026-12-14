@@ -70,7 +70,7 @@ curl --cacert .envoyos/root.crt "https://api.os.localhost:${port}/openapi.json"
 
 Alpha calls the central API at `/alpha/example`. Beta opts into a same-origin proxy at `/api/example`. Caddy rewrites it to `/beta/example`. The server checks the host and browser origin against the enabled app's prefix. Use `DISABLED=beta pnpm dev` to remove Beta and its API. Run `pnpm dev` again to restore it.
 
-Scalar runs at `/docs` on the API host. Follow [identity setup](../platform/identity.md) to sign in. Owner routes require a system session. Public liveness and readiness probes expose only `ok`. The server defaults to 64 concurrent requests and a 64 KiB JSON body limit. UI preference writes allow 256 KiB of UTF-8 JSON values and 1 KiB for the request envelope. Per minute, one process allows 600 reads, 120 ordinary writes, 30 passkey or pairing verification requests and 60 visits to Scalar.
+Scalar runs at `/docs` on the API host. Follow [identity setup](../platform/identity.md) to sign in. Owner routes require a system session. Public liveness and readiness probes expose only `ok`. The server defaults to 64 concurrent requests and a 64 KiB JSON body limit. UI preference writes allow 256 KiB of UTF-8 JSON values and 1 KiB for the request envelope. See [request settings](../operations/request-settings.md) for per-client limits, trusted proxies and separate webhook, MCP and installed app budgets.
 
 ## Run the server and tests
 
@@ -98,7 +98,7 @@ Each router owns one React runtime per principal, app and grant revision. Share 
 
 ## Terminal
 
-Set `OS_DOMAIN` to your installation hostname. Set `HTTPS_PORT` if you use a port other than 443. Run `pnpm envoyos doctor`, then `pnpm envoyos login`. Review the pairing code at `/auth` on Home. The OS credential store holds the read-only token for up to 30 days.
+Set `OS_DOMAIN` to your installation hostname. Set `HTTPS_PORT` if you use a port other than 443. Run `pnpm envoyos doctor`, then `pnpm envoyos login`. On Home, open `/auth`, choose **More options** and **Pair a device**, then verify with your owner passkey. Check the code and requested permissions before approving. If verification expires, verify again and review the same code. The OS credential store holds the read-only token for up to 30 days.
 
 Use `apps list`, `apps inspect <id>`, `jobs list`, `machines`, `backup status` and `logs --follow` after `pnpm envoyos`. Add `--json` for scripts. Clients, invites, shares and bindings support list and revoke by ID. Confirm changes in the browser. Logout revokes the current device. Run migrations separately with the privileged operator profile.
 

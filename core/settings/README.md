@@ -12,7 +12,7 @@ Save an application override with the returned revision, then set a device overr
 
 Register preference schemas, scopes, and fallback values in [Definitions.ts](src/Definitions.ts). [Settings.ts](src/Settings.ts) resolves overrides, evaluates feature flags, and checks the revision on writes.
 
-A reset preserves the revision history. Refresh a stale reader before retrying a change. Keep deployment identity in [the installation configuration](../../packages/protocol/src/InstallationConfig.ts).
+Each owner has one revision per preference key across all applications and devices. A reset preserves the revision history. Refresh a stale reader before retrying a change. Keep deployment identity in [the installation configuration](../../packages/protocol/src/InstallationConfig.ts).
 
 ## Check the result
 

@@ -167,7 +167,7 @@ export const execute = Effect.fn("Deployment.execute")(function*(call: Call, dom
       if (!("healthy" in input)) return { ...describe(row), pending: !!pending }
       if (pending || (row.status !== "active" && row.status !== "disabled")) return yield* new Conflict()
       if (row.healthy === input.healthy) return describe(row)
-      const [next] = yield* call.tx.update(installations).set({ healthy: input.healthy, revision: row.revision + 1 })
+      const [next] = yield* call.tx.update(installations).set({ healthy: input.healthy })
         .where(eq(installations.id, row.id)).returning()
       yield* record(
         call,

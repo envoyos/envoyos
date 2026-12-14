@@ -144,7 +144,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           desktop
         }])
         yield* Effect.flip(transaction((call) => requireCredential(call, second.id, second.credential)))
-        yield* run({ action: "health", slug: "tasks", healthy: true, revision: 2 })
+        yield* run({ action: "health", slug: "tasks", healthy: true, revision: 1 })
+        const recovered = yield* transaction((call) => requireCredential(call, second.id, second.credential))
+        assert.strictEqual(recovered.revision, 1)
         const update = journal("1.1.0")
         const plan = yield* run({ action: "plan", ...update }).pipe(Effect.flatMap(approval))
         const { operation } = yield* run({ action: "apply", ...update, ...plan, credential: randomUUID() }).pipe(
@@ -184,7 +186,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         assert.strictEqual(moved.id, second.id)
         yield* Effect.flip(transaction((call) => requireCredential(call, second.id, second.credential)))
         const edited = yield* transaction((call) =>
-          change(call, moved.id, { action: "grants", revision: 4, grants: ["entries.read", "entries.write"] })
+          change(call, moved.id, { action: "grants", revision: 2, grants: ["entries.read", "entries.write"] })
         )
         assert.strictEqual(edited.origin, "https://todo.os.localhost")
         const decision = yield* transaction((call) =>

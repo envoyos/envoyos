@@ -78,6 +78,7 @@ function bindExample(root: HTMLElement, state: string) {
   if (state === "drop" || state === "uploading") visible("drop")
   if (state === "uploading") {
     target("controls").setAttribute("disabled", "")
+    visible("pause")
     visible("transfer")
     target("transfer").setAttribute("value", "0.64")
     status.textContent = "Uploading · 64%"
@@ -99,6 +100,14 @@ function bindExample(root: HTMLElement, state: string) {
     status.textContent = "Preview only. Nothing was sent."
   }, { signal })
 
+  target("pause").addEventListener("click", () => {
+    target("pause").hidden = true
+    target("controls").removeAttribute("disabled")
+    target("send-label").textContent = "Resume upload"
+    visible("discard")
+    status.textContent = "Upload paused. Resume with the same file or discard it."
+  }, { signal })
+  target("discard").addEventListener("click", () => open("drop"), { signal })
   target("download").addEventListener("click", () => {
     status.textContent = "Preview only. Nothing was downloaded."
   }, { signal })

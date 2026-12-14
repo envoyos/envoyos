@@ -22,29 +22,42 @@ export function bindFileDrop(
   const source = document.querySelector<HTMLInputElement>("#source")!
   const discard = document.querySelector<HTMLButtonElement>("#discard")!
   const transfer = document.querySelector<HTMLProgressElement>("#transfer")!
+  const pause = document.querySelector<HTMLButtonElement>("#pause")!
+  const label = document.querySelector<HTMLElement>("#send-label")!
   const options: UploadOptions = {
     base: location.origin + "/storage",
     authorization: { share: session },
     slot: dropId,
-    onProgress: ({ phase, transferred, verified }) => {
+    onProgress: ({ phase, transferred }) => {
       transfer.hidden = false
       transfer.value = transferred
 
+      pause.hidden = phase !== "uploading"
       message.textContent = phase === "hashing"
         ? "Checking file…"
-        : transferred + " bytes sent, " + verified + " verified."
+        : phase === "uploading"
+        ? "Uploading · " + Math.floor(transfer.position * 100) + "%"
+        : "Verifying file…"
     }
   }
 
   form.hidden = false
-  discard.onclick = () =>
+  discard.addEventListener("click", () =>
     submit(
       abortUpload(options).pipe(Effect.map(() => {
         discard.hidden = true
         source.value = ""
+        label.textContent = "Send file"
+        transfer.hidden = true
         message.textContent = "Upload discarded."
       }))
-    )
+    ))
+
+  source.onchange = () => {
+    label.textContent = "Send file"
+    transfer.hidden = true
+    message.textContent = ""
+  }
 
   form.onsubmit = (event) => {
     event.preventDefault()
@@ -53,9 +66,24 @@ export function bindFileDrop(
 
     transfer.max = Math.max(1, selected.size)
 
+    const paused = Effect.callback<"paused">((resume) => {
+      const stop = () => resume(Effect.succeed("paused"))
+      pause.addEventListener("click", stop)
+      return Effect.sync(() => {
+        pause.removeEventListener("click", stop)
+        pause.hidden = true
+      })
+    })
     submit(
-      sendFile(selected, options).pipe(Effect.match({
-        onSuccess: () => {
+      Effect.raceFirst(sendFile(selected, options), paused).pipe(Effect.match({
+        onSuccess: (result) => {
+          if (result === "paused") {
+            discard.hidden = false
+            label.textContent = "Resume upload"
+            message.textContent = "Upload paused. Resume with the same file or discard it."
+            return
+          }
+          label.textContent = "Send file"
           transfer.hidden = true
           discard.hidden = true
           source.value = ""

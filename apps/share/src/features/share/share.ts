@@ -68,33 +68,58 @@ const main = Effect.gen(function*() {
     ))
   }
 
+  const retry = document.querySelector<HTMLButtonElement>("#retry")!
+  const loadPreview = (read: Effect.Effect<void, unknown>) => {
+    const attempt = Effect.andThen(
+      Effect.sync(() => {
+        message.textContent = ""
+      }),
+      read
+    ).pipe(
+      Effect.timeout("20 seconds"),
+      Effect.match({
+        onSuccess: () => {
+          retry.hidden = true
+        },
+        onFailure: () => {
+          message.textContent = "Couldn’t load this preview. Check your connection or ask for a new link."
+          retry.hidden = false
+          // A second redemption could consume another use of a limited link.
+          retry.addEventListener("click", () => submit(attempt), { once: true })
+        }
+      })
+    )
+    return attempt
+  }
+
   const open = Effect.gen(function*() {
     const input = { fragment, passphrase: passphrase.value || undefined }
-    passphrase.value = ""
     const { session, actions, file, drop, dropId, collectionId } = yield* post("redeem", input).pipe(
       Effect.flatMap(granted)
     )
+    passphrase.value = ""
     redeem.hidden = true
     message.textContent = ""
     if (collectionId) {
-      const response = yield* client.get(new URL("/storage/collections/" + collectionId, location.origin)).pipe(
-        Effect.flatMap(HttpClientResponse.filterStatusOk)
-      )
-      const entries = yield* Schema.decodeUnknownEffect(
-        Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String }))
-      )(yield* response.json)
-      const list = document.createElement("ul")
-      for (const entry of entries) {
-        const item = document.createElement("li")
-        const link = document.createElement("a")
-        link.href = "/storage/objects/" + entry.id + "/content" + (actions.includes("download") ? "?download=1" : "")
-        link.textContent = entry.name
-        item.append(link)
-        list.append(item)
-      }
-      controls.append(list)
-      if (!entries.length) message.textContent = "This collection is empty."
-      return
+      return yield* loadPreview(Effect.gen(function*() {
+        const response = yield* client.get(new URL("/storage/collections/" + collectionId, location.origin)).pipe(
+          Effect.flatMap(HttpClientResponse.filterStatusOk)
+        )
+        const entries = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String }))
+        )(yield* response.json)
+        const list = document.createElement("ul")
+        for (const entry of entries) {
+          const item = document.createElement("li")
+          const link = document.createElement("a")
+          link.href = "/storage/objects/" + entry.id + "/content" + (actions.includes("download") ? "?download=1" : "")
+          link.textContent = entry.name
+          item.append(link)
+          list.append(item)
+        }
+        controls.append(list)
+        if (!entries.length) message.textContent = "This collection is empty."
+      }))
     }
     if (file) {
       document.querySelector<HTMLElement>("#file")!.hidden = false
@@ -122,10 +147,12 @@ const main = Effect.gen(function*() {
         player.src = url
         media.append(player)
       } else if (file.mediaType === "text/plain" && file.bytes <= 65536) {
-        preview.textContent = yield* client.get(new URL(url, location.origin)).pipe(
-          Effect.flatMap(HttpClientResponse.filterStatusOk),
-          Effect.flatMap((response) => response.text)
-        )
+        yield* loadPreview(Effect.gen(function*() {
+          preview.textContent = yield* client.get(new URL(url, location.origin)).pipe(
+            Effect.flatMap(HttpClientResponse.filterStatusOk),
+            Effect.flatMap((response) => response.text)
+          )
+        }))
       } else {
         media.textContent = "Preview unavailable for this file."
       }
@@ -140,7 +167,7 @@ const main = Effect.gen(function*() {
     download.hidden = !actions.includes("download")
     upload.hidden = !actions.includes("upload")
 
-    download.onclick = () => submit(Effect.gen(function*() {
+    download.addEventListener("click", () => submit(Effect.gen(function*() {
       const result = yield* post("access", { session, action: "download" }).pipe(Effect.flatMap(opened))
       const anchor = document.createElement("a")
       anchor.href = URL.createObjectURL(new Blob([result.content], { type: "text/plain" }))
@@ -148,7 +175,7 @@ const main = Effect.gen(function*() {
       anchor.click()
       message.textContent = ""
       yield* Effect.sleep("1 second").pipe(Effect.ensuring(Effect.sync(() => URL.revokeObjectURL(anchor.href))))
-    }))
+    })))
 
     upload.onsubmit = (event) => {
       event.preventDefault()
@@ -160,8 +187,10 @@ const main = Effect.gen(function*() {
     }
 
     if (actions.includes("preview")) {
-      const result = yield* post("access", { session, action: "preview" }).pipe(Effect.flatMap(opened))
-      preview.textContent = result.content
+      yield* loadPreview(Effect.gen(function*() {
+        const result = yield* post("access", { session, action: "preview" }).pipe(Effect.flatMap(opened))
+        preview.textContent = result.content
+      }))
     }
   })
 

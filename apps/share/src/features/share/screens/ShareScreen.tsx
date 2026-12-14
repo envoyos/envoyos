@@ -61,7 +61,8 @@ export function ShareScreen() {
           </label>
           <progress id="transfer" aria-label="File upload" hidden />
           <Button type="submit">
-            <Send />Send file
+            <Send />
+            <span id="send-label">Send file</span>
           </Button>
           <Button type="button" variant="ghost" id="discard" hidden>Discard unfinished upload</Button>
         </form>
@@ -76,7 +77,9 @@ export function ShareScreen() {
             <Send />Send text
           </Button>
         </form>
+        <Button type="button" variant="secondary" id="retry" hidden>Retry preview</Button>
       </fieldset>
+      <Button type="button" variant="secondary" id="pause" className="mt-3 w-full" hidden>Pause upload</Button>
       <section id="unavailable">
         <Link2Off />
         <h1>Link unavailable</h1>

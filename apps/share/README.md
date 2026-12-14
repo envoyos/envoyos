@@ -12,6 +12,12 @@ Run `pnpm preview:share` at the repository root. Open the [sample link](http://l
 2. Switch to [upload in progress](http://localhost:4003/?preview=uploading). Check the progress label at phone width. Use the preview menu to reset the scenario.
 3. On a disposable HTTPS installation, issue a real link and open it in a separate browser profile. Verify the allowed action, revoke the grant, and retry in a fresh session.
 
+## Resume a transfer
+
+Keep the tab open. Pause during transfer, then resume with the same file. Discard releases the unfinished upload. Closing a tab, clearing site storage or losing the grant can prevent resumption. Wait for **File sent** before closing the page.
+
+If a read fails after opening a link, choose **Retry preview**. Share repeats the read with the current grant. Redeeming the original link again can use another allowance.
+
 ## Diagnose a link
 
 When the site opens without its item, check whether the sender copied the complete URL including the fragment. When redemption returns HTML, inspect the [edge configuration](../../infrastructure/portable/Caddyfile) for a static fallback catching the API request. Share only the response status and request ID when reporting a failure.

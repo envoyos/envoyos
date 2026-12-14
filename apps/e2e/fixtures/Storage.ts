@@ -123,7 +123,9 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   const collection = randomUUID()
   await move(collection)
   await visitor.goto("about:blank")
+  await visitor.route("**/storage/collections/*", (route) => route.abort(), { times: 1 })
   await open("collection", collection)
+  await visitor.getByRole("button", { name: "Retry preview" }).click()
   await expect(visitor.getByRole("link", { name: source.name })).toBeVisible()
   expect((await visitor.request.get(share + content, { headers: { range: "bytes=0-0" } })).status()).toBe(206)
   await move(null)
@@ -137,7 +139,12 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
     mimeType: "text/plain",
     buffer: Buffer.from("Hello from a guest")
   })
+  await visitor.route("**/storage/uploads/*/sign", async (route) => {
+    await visitor.getByRole("button", { name: "Pause upload" }).click()
+    await route.abort()
+  }, { times: 1 })
   await visitor.getByText("Send file").click()
+  await visitor.getByRole("button", { name: "Resume upload" }).click()
   await expect(visitor.locator("#message")).toHaveText("File sent.", { timeout: 10000 })
   await visitor.getByLabel("File to send").setInputFiles({
     name: "extra.txt",

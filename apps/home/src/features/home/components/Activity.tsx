@@ -8,9 +8,11 @@ import { usePreference } from "@envoyos/react/Access"
 import { origins } from "@envoyos/react/Branding"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { StarIcon } from "@envoyos/ui/icons"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { type ComponentProps, useLayoutEffect, useRef } from "react"
 
-import type { homeAtom } from "../../../atoms/home.ts"
+import { type homeAtom, signedOut } from "../../../atoms/home.ts"
 
 interface Props {
   readonly preview: boolean
@@ -41,9 +43,9 @@ export default function Activity({ query, preview, consoleUrl, entries = [], sho
     if (close) dialog.current?.showModal()
   }, [close])
 
-  const { apps, inbox, approvals, runs, machines } = result._tag === "Success"
-    ? result.value
-    : { apps: [], inbox: [], approvals: [], runs: [], machines: [] }
+  const snapshot = Option.getOrUndefined(AsyncResult.value(result))
+  const { apps, inbox, approvals, runs, machines } = snapshot ??
+    { apps: [], inbox: [], approvals: [], runs: [], machines: [] }
   const groups = [
     [
       "Applications",
@@ -127,7 +129,7 @@ export default function Activity({ query, preview, consoleUrl, entries = [], sho
     <>
       {result._tag === "Initial" ?
         <p role="status" className="mt-8 text-fg-muted">Loading activity…</p> :
-        result._tag === "Failure" ?
+        result._tag === "Failure" && !snapshot ?
         (
           <div className="mt-8 flex flex-wrap items-center gap-3 rounded-lg border border-hairline p-4 text-fg-muted">
             <p role="status" className="mr-auto">Activity is unavailable.</p>
@@ -136,18 +138,21 @@ export default function Activity({ query, preview, consoleUrl, entries = [], sho
                 Sign in to view activity
               </a>
             )}
-            <button
-              className="rounded-md bg-field px-3 py-1.5 text-fg hover:bg-hover"
-              onClick={() => preview ? location.assign("?preview=activity") : refresh()}
-            >
-              Retry
-            </button>
+            {query !== signedOut && (
+              <button
+                className="rounded-md bg-field px-3 py-1.5 text-fg hover:bg-hover"
+                onClick={() => preview ? location.assign("?preview=activity") : refresh()}
+              >
+                Retry
+              </button>
+            )}
           </div>
         ) :
         (
           <section aria-label="Activity" className="mt-0">
             <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
               <h2 className="mr-auto text-xs font-medium text-fg-muted">Workspace overview</h2>
+              {result._tag === "Failure" && <span role="status">Showing the last update.</span>}
               <button onClick={refresh} disabled={result.waiting} className="hover:text-fg disabled:opacity-50">
                 Refresh
               </button>

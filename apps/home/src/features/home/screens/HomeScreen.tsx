@@ -13,7 +13,9 @@ import { installation, origins } from "@envoyos/react/Branding"
 
 import { useAtomValue } from "@envoyos/react/Runtime"
 import { BookOpen, Boxes, LayersIcon, LayoutGridIcon, MonitorIcon, UserRound } from "@envoyos/ui/icons"
-import { homeAtom } from "../../../atoms/home.ts"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
+import { homeAtom, signedOut } from "../../../atoms/home.ts"
 import { example } from "../../../preview/home.ts"
 
 import { useHotkey } from "@tanstack/react-hotkeys"
@@ -54,14 +56,15 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   const developer = installation?.developerTools ?? (local || location.hostname.endsWith(".localhost"))
   const consoleUrl = local ? "http://localhost:4004/" : hosts.console + "/"
   const suffix = preview ? "?preview" : ""
-  const query = scenario ? example(scenario) : homeAtom
+  const query = scenario ? example(scenario) : scope === "local" ? signedOut : homeAtom
   const dashboard = useAtomValue(query)
-  const identities = new Map(dashboard._tag === "Success" ? dashboard.value.apps.map((app) => [app.id, app]) : [])
+  const summary = Option.getOrUndefined(AsyncResult.value(dashboard)) ?? null
+  const identities = new Map(summary?.apps.map((app) => [app.id, app]))
   const products = new Map(
     Object.values(installation?.apps ?? {}).map(({ id, name, origin }) => [id, { id, name, origin }])
   )
-  if (dashboard._tag === "Success") {
-    for (const app of dashboard.value.apps) {
+  if (summary) {
+    for (const app of summary.apps) {
       products.set(app.id, {
         id: app.id,
         name: app.name,
@@ -118,7 +121,6 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   const panels = usePanels(scenario, folders)
   const { show, visible, close, editing } = panels
 
-  const summary = dashboard._tag === "Success" ? dashboard.value : null
   const unread = summary?.inbox.filter((n) => n.status.toLowerCase() === "unread").length ?? 0
   const links = [...identities.values()].flatMap((app) =>
     [...app.desktop?.shortcuts ?? [], ...app.desktop?.commands ?? []].map((link) => ({
@@ -200,7 +202,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-panel px-4 py-2 shadow-menu"
             onClick={() => show("activity")}
           >
-            Activity unavailable · Review
+            {summary ? "Activity out of date · Review" : "Activity unavailable · Review"}
           </button>
         )}
         {windows.filter((w) => visible.some((v) => v.id === w.id)).map(({ id, title }) => (

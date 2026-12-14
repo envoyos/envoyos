@@ -177,36 +177,25 @@ export function useLive(
   })
 
   const { app, resource, id } = options
+  const principal = grant?.principal ?? options.principal
   const baseUrl = String(options.baseUrl)
 
   const watch = useMemo(() =>
-    Atom.make(Effect.gen(function*() {
-      let revoked = false
-
-      yield* subscribe({ app, baseUrl, ...(resource ? { resource } : {}), ...(id ? { id } : {}), onStatus: status })
-        .pipe(
-          Stream.runForEach((event) => Effect.sync(() => {
-            if ("revoked" in event) {
-              revoked = true
-              grant?.revoke()
-            }
-
-            notify(event)
-          }))
-        )
-
-      if (!grant || revoked) return
-
-      // EventSource hides the HTTP status, including a 401 after an offline revocation.
-      yield* session(baseUrl).pipe(Effect.match({
-        onFailure: (error) => {
-          if (error._tag === "Unauthorized") grant.revoke()
-        },
-        onSuccess: ({ actor }) => {
-          if (actor.id !== grant.principal) grant.revoke()
-        }
-      }))
-    })).pipe(Atom.setIdleTTL(0)), [app, baseUrl, resource, id, grant, notify, status])
+    Atom.make(
+      subscribe({
+        app,
+        baseUrl,
+        ...(principal ? { principal } : {}),
+        ...(resource ? { resource } : {}),
+        ...(id ? { id } : {}),
+        onStatus: status
+      }).pipe(
+        Stream.runForEach((event) => Effect.sync(() => {
+          if ("revoked" in event) grant?.revoke()
+          notify(event)
+        }))
+      )
+    ).pipe(Atom.setIdleTTL(0)), [app, baseUrl, principal, resource, id, grant, notify, status])
 
   useAtomMount(watch)
 

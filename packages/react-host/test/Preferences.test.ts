@@ -1,10 +1,10 @@
 import { assert, it } from "@effect/vitest"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import { FetchHttpClient, HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { Reactivity } from "effect/reactivity"
+import { AsyncResult, Atom, AtomRegistry, Reactivity } from "effect/reactivity"
 import { homeChanges } from "../src/HomeChanges.ts"
-import { preferenceRequest } from "../src/Preferences.tsx"
+import { preferenceRequest, retainOnOutage } from "../src/Preferences.tsx"
 
 it.effect("a schedule write refreshes its lists and detail, while reconnect refreshes every live resource", () =>
   Effect.gen(function*() {
@@ -119,4 +119,33 @@ it.effect("writes Home settings with a system session and reads the desktop back
     yield* home(desktop)
     assert.deepStrictEqual(yield* home(), desktop)
     assert.strictEqual(session, 2)
+  }))
+
+it.effect("Home retains a desktop on 502 but cannot restore it after a revoked session", () =>
+  Effect.gen(function*() {
+    let status = 200
+    const desktop = { "home.background": "Moss garden" }
+    const read = preferenceRequest("home", { origin: "https://api.example.org", csrf: "proof" }).pipe(
+      Effect.provideService(FetchHttpClient.Fetch, async () => {
+        if (status === 502) return new Response("Bad gateway", { status })
+        if (status === 401) return Response.json({ _tag: "Unauthorized" }, { status })
+        return Response.json({ key: "ui.home", source: "owner", revision: 1, value: { version: 1, values: desktop } })
+      })
+    )
+    const atom = retainOnOutage(Atom.make(read))
+    const registry = AtomRegistry.make()
+    registry.mount(atom)
+    assert.deepStrictEqual(yield* AtomRegistry.getResult(registry, atom), desktop)
+    for (const [code, expected] of [[502, desktop], [502, desktop], [401, undefined], [502, undefined]] as const) {
+      status = code
+      registry.refresh(atom)
+      yield* Effect.flip(AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }))
+      const result = registry.get(atom)
+      assert.strictEqual(result._tag, "Failure")
+      assert.deepStrictEqual(
+        Option.getOrUndefined(AsyncResult.value(result)),
+        expected
+      )
+    }
+    registry.dispose()
   }))

@@ -1,9 +1,12 @@
-import { assert, it } from "@effect/vitest"
-import { Deferred, Effect } from "effect"
+import { assert, it, vi } from "@effect/vitest"
+import { Deferred, Effect, Fiber, Stream } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { AtomRegistry } from "effect/reactivity"
+import { TestClock } from "effect/testing"
 
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
+import { subscribe } from "../src/Live.ts"
 import { createRuntime, useCapability, useSession } from "../src/Runtime.tsx"
 
 it.effect("loader and screen share a read until a newer resource revision arrives", () => Effect.gen(function*() {
@@ -101,3 +104,42 @@ it("exposes capabilities only inside the matching actor's active grant", () => {
   runtime.revoke()
   assert.strictEqual(renderToStaticMarkup(page), "expired")
 })
+
+it.effect("a closed stream reconnects after a gateway outage and stops when the session is revoked", () =>
+  Effect.gen(function*() {
+    const statuses: Array<string> = []
+    let checks = 0
+    class Source {
+      static CLOSED = 2
+      readyState = 2
+      onerror?: () => void
+      constructor() {
+        queueMicrotask(() => this.onerror?.())
+      }
+      close() {}
+    }
+    vi.stubGlobal("window", new EventTarget())
+    vi.stubGlobal("EventSource", Source)
+    try {
+      const stream = yield* subscribe({
+        app: "journal",
+        principal: "alice",
+        baseUrl: "https://api.example.org/journal",
+        onStatus: (value) => statuses.push(value)
+      }).pipe(
+        Stream.runCollect,
+        Effect.provideService(FetchHttpClient.Fetch, async () => {
+          checks++
+          if (checks === 1) return new Response("Bad gateway", { status: 502 })
+          if (checks === 2) return Response.json({ actor: { id: "alice", kind: "owner", fresh: true }, csrf: "proof" })
+          return Response.json({ _tag: "Unauthorized" }, { status: 401 })
+        }),
+        Effect.forkChild
+      )
+      yield* TestClock.adjust("5 seconds")
+      assert.deepStrictEqual(statuses, ["connecting", "disconnected", "connecting", "disconnected", "revoked"])
+      assert.deepStrictEqual(yield* Fiber.join(stream), [{ revoked: true }])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  }))

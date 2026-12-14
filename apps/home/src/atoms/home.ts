@@ -5,7 +5,8 @@
  */
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { Atom } from "effect/reactivity"
+import { retainOnOutage } from "@envoyos/react-host/Preferences"
+import { AsyncResult, Atom } from "effect/reactivity"
 
 /**
  * Share a single read between the launcher and activity widgets.
@@ -14,5 +15,10 @@ import { Atom } from "effect/reactivity"
  * @since 0.0.1
  */
 export const homeAtom = EnvoyosApiClient.query("dashboard", "home", { reactivityKeys: queryKeys.home.list }).pipe(
-  Atom.refreshOnWindowFocus
+  Atom.refreshOnWindowFocus,
+  retainOnOutage,
+  Atom.setIdleTTL(0)
 )
+
+/** @internal */
+export const signedOut: typeof homeAtom = Atom.make(AsyncResult.fail({ _tag: "Unauthorized" } as const))

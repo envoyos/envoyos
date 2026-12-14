@@ -26,6 +26,8 @@ const screen = (
 
 Call `runtime.revoke()` on logout or when the grant changes. It interrupts pending work, clears cached reads and switches to the denied fallback. Make a fresh runtime for the next grant.
 
+If the browser closes a live stream, `useLive` checks the session before reconnecting. Temporary failures back off to 30 seconds. A revoked session or a different actor ends the grant. When calling `subscribe` directly, pass `principal` to check the actor on reconnect.
+
 `useSession()` returns the supplied session or `undefined` in a local app. `useCapability(name)` reads the current availability map. Missing entries return `NotConfigured`. Always authorize requests on the server.
 
 ## Read and write

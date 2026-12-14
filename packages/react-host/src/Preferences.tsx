@@ -3,9 +3,9 @@ import { apiConnectionAtom } from "@envoyos/client/Atoms"
 import { sessionClient, workspaceClient } from "@envoyos/client/Client"
 import { installation } from "@envoyos/react/Branding"
 import { PreferenceContext as Context, usePreference } from "@envoyos/react/Preferences"
-import { Cause, Effect, Option, Schema } from "effect"
-import { FetchHttpClient } from "effect/http"
-import { Atom } from "effect/reactivity"
+import { Cause, Effect, Option, Predicate, Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientError } from "effect/http"
+import { AsyncResult, Atom } from "effect/reactivity"
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react"
 import { useSessionStorage } from "usehooks-ts"
 
@@ -49,6 +49,30 @@ export const preferenceRequest = Effect.fnUntraced(
   Effect.provide(FetchHttpClient.layer)
 )
 
+/**
+ * Retain reads only across transport outages. A policy or session failure breaks the
+ * chain, even if the next attempt also fails before reaching the server.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export function retainOnOutage<A, E>(source: Atom.Atom<AsyncResult.AsyncResult<A, E>>) {
+  return Atom.transform(source, (get, atom) => {
+    const result = get(atom)
+    if (result._tag !== "Failure") return result
+    const error = Option.getOrUndefined(Cause.findErrorOption(result.cause))
+    // HttpApiClient reports undeclared gateway statuses as response decoding failures.
+    const transient = HttpClient.isTransientError(error) ||
+      (HttpClientError.isHttpClientError(error) && error.response && HttpClient.isTransientResponse(error.response)) ||
+      Predicate.isTagged(error, "Unavailable") ||
+      Predicate.isTagged(error, "RateLimited")
+    return AsyncResult.failureWithPrevious(result.cause, {
+      previous: transient ? get.self<AsyncResult.AsyncResult<A, E>>() : Option.none(),
+      waiting: result.waiting
+    })
+  })
+}
+
 const preferences = Atom.family((surface: string) =>
   Atom.make((get) =>
     Effect.gen(function*() {
@@ -61,7 +85,7 @@ const preferences = Atom.family((surface: string) =>
       const values = yield* preferenceRequest(surface, connection)
       return { values, owner: undefined, csrf: undefined }
     }).pipe(Effect.provide(FetchHttpClient.layer))
-  ).pipe(Atom.refreshOnWindowFocus)
+  ).pipe(Atom.refreshOnWindowFocus, retainOnOutage)
 )
 
 const scope = createContext("preview")
@@ -126,7 +150,8 @@ function Connected(props: Props) {
   const result = useAtomValue(load)
   const refresh = useAtomRefresh(load)
 
-  if (props.surface === "home" && result._tag !== "Success") {
+  const loaded = Option.getOrUndefined(AsyncResult.value(result))
+  if (props.surface === "home" && result._tag !== "Success" && !loaded) {
     if (result._tag === "Initial") {
       // The static shell remains on screen until React mounts the restored desktop.
       return typeof document !== "undefined" && document.querySelector("[data-launch]") ?
@@ -135,7 +160,7 @@ function Connected(props: Props) {
     }
 
     const reason = Option.getOrUndefined(Cause.findErrorOption(result.cause))
-    if (typeof reason === "object" && "_tag" in reason && reason._tag === "Unauthorized") {
+    if (Predicate.isTagged(reason, "Unauthorized")) {
       return <LocalHome {...props} />
     }
 
@@ -146,7 +171,6 @@ function Connected(props: Props) {
       </main>
     )
   }
-  const loaded = result._tag === "Success" ? result.value : undefined
   return (
     <Editor
       key={loaded?.owner ?? props.surface}
@@ -200,10 +224,10 @@ function Editor({ children, surface, theme, loaded, refresh, refreshing, error }
     refresh()
   }, [mutation, refresh, journal])
   useEffect(() => {
-    if (sending.current || failed || refreshing || !Object.keys(pending).length || !loaded) return
+    if (sending.current || failed || error || refreshing || !Object.keys(pending).length || !loaded) return
     sending.current = pending
     submit({ patch: pending, csrf: loaded.csrf })
-  }, [pending, failed, loaded, refreshing, submit])
+  }, [pending, failed, error, loaded, refreshing, submit])
   return (
     <scope.Provider value={loaded?.owner ?? surface}>
       <Context value={{ values: { ...committed, ...pending }, set }}>

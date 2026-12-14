@@ -22,7 +22,8 @@ import { moves } from "./Schema.ts"
  * @since 0.0.1
  */
 export class MigrationError extends Schema.TaggedError<MigrationError>()("StorageMigrationError", {
-  reason: Schema.Literals(["Conflict", "Integrity", "Expired", "InvalidLocation"])
+  reason: Schema.Literals(["Conflict", "Integrity", "Expired", "InvalidLocation"]),
+  blob: Schema.optionalKey(Schema.String)
 }) {}
 
 const retention = 7 * 86400000
@@ -41,15 +42,21 @@ export const prepare = Effect.fn("Storage.prepare")(function*(blobId: string, de
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const [row] = yield* tx.select().from(blobs).where(and(eq(blobs.id, blobId), isNull(blobs.deletedAt))).for("update")
-    if (!row) return yield* new MigrationError({ reason: "Conflict" })
+    if (!row) return yield* new MigrationError({ reason: "Conflict", blob: blobId })
+
     const [pending] = yield* tx.select().from(moves).where(and(eq(moves.blobId, blobId), ne(moves.state, "closed")))
-    if (pending) {
+    // A rolled-back move only retains the unused destination copy, so a new move supersedes it.
+    if (pending?.state === "rolledBack") {
+      yield* tx.update(moves).set({ state: "closed" }).where(
+        and(eq(moves.id, pending.id), eq(moves.state, "rolledBack"))
+      )
+    } else if (pending) {
       if (pending.destination !== destination || pending.state !== "copying") {
-        return yield* new MigrationError({ reason: "Conflict" })
+        return yield* new MigrationError({ reason: "Conflict", blob: blobId })
       }
       return pending.id
     }
-    if (row.location === destination) return yield* new MigrationError({ reason: "Conflict" })
+    if (row.location === destination) return yield* new MigrationError({ reason: "Conflict", blob: blobId })
 
     const id = randomUUID()
     yield* tx.insert(moves).values({
@@ -86,13 +93,13 @@ export const switchLocation = Effect.fn("Storage.switchLocation")(
     const state = rollback ? "rolledBack" : "switched"
     if (move.state === state) return
     if (move.state !== (rollback ? "switched" : "copying") || blob.deletedAt !== null) {
-      return yield* new MigrationError({ reason: "Conflict" })
+      return yield* new MigrationError({ reason: "Conflict", blob: blob.id })
     }
     const key = rollback ? move.sourceKey : move.destinationKey
     const location = rollback ? move.source : move.destination
 
     if (rollback && (move.retainUntil ?? 0) <= (yield* Clock.currentTimeMillis)) {
-      return yield* new MigrationError({ reason: "Expired" })
+      return yield* new MigrationError({ reason: "Expired", blob: blob.id })
     }
     if (!apply) return
     if (!rollback) {
@@ -103,12 +110,14 @@ export const switchLocation = Effect.fn("Storage.switchLocation")(
     }
     const verified = yield* provider.verify(location, key)
     if (verified.size !== blob.bytes || verified.sha256 !== blob.sha256) {
-      return yield* new MigrationError({ reason: "Integrity" })
+      return yield* new MigrationError({ reason: "Integrity", blob: blob.id })
     }
 
     yield* db.transaction((tx) => Effect.gen(function*() {
       const now = yield* Clock.currentTimeMillis
-      if (rollback && (move.retainUntil ?? 0) <= now) return yield* new MigrationError({ reason: "Expired" })
+      if (rollback && (move.retainUntil ?? 0) <= now) {
+        return yield* new MigrationError({ reason: "Expired", blob: blob.id })
+      }
       const [updated] = yield* tx.update(blobs).set({ location, key }).where(
         and(
           eq(blobs.id, blob.id),
@@ -117,12 +126,12 @@ export const switchLocation = Effect.fn("Storage.switchLocation")(
           isNull(blobs.deletedAt)
         )
       ).returning({ id: blobs.id })
-      if (!updated) return yield* new MigrationError({ reason: "Conflict" })
+      if (!updated) return yield* new MigrationError({ reason: "Conflict", blob: blob.id })
 
       const [changed] = yield* tx.update(moves).set({ state, retainUntil: now + retention }).where(
         and(eq(moves.id, id), eq(moves.state, move.state))
       ).returning({ id: moves.id })
-      if (!changed) return yield* new MigrationError({ reason: "Conflict" })
+      if (!changed) return yield* new MigrationError({ reason: "Conflict", blob: blob.id })
       yield* event(
         tx,
         blob.app,

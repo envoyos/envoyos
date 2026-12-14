@@ -253,6 +253,34 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       }).pipe(Effect.provide(runtime))
     }))
 
+  it.effect("supersedes a rolled-back move when the blob is migrated again", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const actor = { ...owner(), app: "remigration" }
+        const upload = Effect.fnUntraced(function*(bytes: Uint8Array) {
+          const attempt = yield* start(actor, proposal(bytes))
+          yield* send((yield* sign(actor, attempt.id, 1)).url, bytes)
+          return yield* complete(actor, attempt.id)
+        })
+        const location = (id: string) =>
+          db.transaction((tx) => lookup(tx, actor, id, 0)).pipe(Effect.map((row) => row?.location))
+
+        const first = yield* upload(body)
+        const [moved] = yield* migrate(actor.app, "archive", 0, true)
+        yield* switchLocation(moved.move!, true)
+        const second = yield* upload(new Uint8Array([4, 5, 6]))
+
+        const results = yield* migrate(actor.app, "archive", 0, true)
+        assert.lengthOf(results, 2)
+        assert.strictEqual(yield* location(first.id), "archive")
+        assert.strictEqual(yield* location(second.id), "archive")
+        const history = yield* db.select().from(moves).where(eq(moves.blobId, moved.blob))
+        assert.sameMembers(history.map((move) => move.state), ["closed", "switched"])
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("expires a temporary file before reclaiming the final physical reference", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     yield* Effect.gen(function*() {
@@ -278,11 +306,24 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       const [moved] = yield* files.enumerate(undefined, 1)
       assert.isAbove(moved.revision, original.revision)
 
-      const first = yield* sweep(row.expiresAt!)
+      const abandoned = yield* start(actor, proposal(new Uint8Array([7])))
+      const deadline = Math.max(row.expiresAt!, abandoned.expiresAt)
+      const held = yield* db.transaction((tx) => usage(tx, actor.app, actor.owner)).pipe(
+        Effect.provideService(Clock.Clock, {
+          ...clock,
+          currentTimeMillis: Effect.succeed(deadline),
+          currentTimeMillisUnsafe: () => deadline
+        })
+      )
+      assert.deepStrictEqual(held, { stored: 0, reserved: 0 })
+
+      const first = yield* sweep(deadline)
       const [deleted] = yield* files.enumerate(undefined, 1)
       assert.isTrue(deleted.deleted)
       assert.isAbove(deleted.revision, moved.revision)
       assert.strictEqual(first.temporary, 1)
+      assert.strictEqual(first.expired, 1)
+      assert.strictEqual((yield* status(actor, abandoned.id)).state, "expired")
       assert.strictEqual(first.removed, 0)
       const totals = () => db.transaction((tx) => statistics(tx, actor))
       assert.strictEqual((yield* totals()).reclaimable, body.length)
@@ -357,9 +398,21 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         yield* abort(actor, attempt.id)
         yield* abort(actor, attempt.id)
         const retry = yield* start(actor, requests[1 - winner])
-        yield* expire(retry.id, retry.expiresAt)
-        assert.strictEqual((yield* status(actor, retry.id)).state, "expired")
-        assert.deepStrictEqual(yield* db.transaction((tx) => usage(tx, app, id)), { stored: 0, reserved: 0 })
+        const clock = yield* Clock.Clock
+        const deadline = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+          effect.pipe(Effect.provideService(Clock.Clock, {
+            ...clock,
+            currentTimeMillis: Effect.succeed(retry.expiresAt),
+            currentTimeMillisUnsafe: () => retry.expiresAt
+          }))
+        assert.deepStrictEqual(yield* deadline(db.transaction((tx) => usage(tx, app, id))), { stored: 0, reserved: 0 })
+        const replacement = yield* deadline(start(actor, proposal(body)))
+        yield* abort(actor, replacement.id)
+
+        assert.strictEqual((yield* deadline(status(actor, retry.id))).state, "expired")
+        const [expired] = yield* db.select().from(uploads).where(eq(uploads.id, retry.id))
+        assert.strictEqual(expired.state, "expired")
+        assert.isNotNull(expired.cleanedAt)
       }).pipe(Effect.provide(runtime))
     }))
 

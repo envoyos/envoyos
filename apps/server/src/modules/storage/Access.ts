@@ -13,9 +13,10 @@ import { appCookie, resolve } from "@envoyos/identity/Sessions"
 import { sessionShare } from "@envoyos/sharing/Shares"
 import type { Access } from "@envoyos/storage/Contract"
 import { fingerprint, lookup } from "@envoyos/storage/Objects"
+import { heldReservation } from "@envoyos/storage/uploads/Quota"
 import { objects, uploads } from "@envoyos/storage/uploads/Schema"
-import { and, count, desc, eq, inArray, sum } from "drizzle-orm"
-import { Effect } from "effect"
+import { and, count, desc, eq, or, sum } from "drizzle-orm"
+import { Clock, Effect } from "effect"
 import type { HttpServerRequest } from "effect/http"
 
 import { appSession, context } from "../identity/BrowserSession.ts"
@@ -134,8 +135,9 @@ export const authorize = Effect.fnUntraced(
       }
       const grant = current.grant
       if (grant?.resourceType === "drop" && mode === "reserve") {
+        const now = yield* Clock.currentTimeMillis
         const [totals] = yield* tx.select({ files: count(), bytes: sum(uploads.bytes) }).from(uploads).where(
-          and(eq(uploads.dropId, grant.id), inArray(uploads.state, ["pending", "completed"]))
+          and(eq(uploads.dropId, grant.id), or(eq(uploads.state, "completed"), heldReservation(now)))
         )
         if (totals.files >= grant.maxFiles || Number(totals.bytes) + bytes > grant.maxBytes) return yield* denied
       }

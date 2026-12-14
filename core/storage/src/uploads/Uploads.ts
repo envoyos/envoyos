@@ -30,7 +30,12 @@ const inspect = Effect.fnUntraced(function*(row: Upload) {
   const { id, objectId, partSize, bytes, sha256, expiresAt } = row
   const details = { id, objectId, partSize, bytes, sha256, expiresAt }
   if (row.state !== "pending") return { ...details, state: row.state, received: [] }
-  if (expiresAt <= (yield* Clock.currentTimeMillis)) return { ...details, state: "expired", received: [] }
+
+  const now = yield* Clock.currentTimeMillis
+  if (expiresAt <= now) {
+    yield* terminate(id, "expired", now)
+    return { ...details, state: "expired", received: [] }
+  }
 
   const staged = yield* head(row.location, row.key)
   const received = staged?.size === row.bytes

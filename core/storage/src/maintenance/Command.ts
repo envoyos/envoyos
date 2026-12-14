@@ -32,7 +32,8 @@ const show = <A, E>(task: Effect.Effect<A, E, Database | StorageProvider>) =>
   task.pipe(
     Effect.mapError((error) =>
       error instanceof Error && "reason" in error && typeof error.reason === "string"
-        ? "Storage maintenance failed: " + error.reason
+        ? "Storage maintenance failed: " + error.reason +
+          ("blob" in error && typeof error.blob === "string" ? " (blob " + error.blob + ")" : "")
         : "Storage maintenance failed"
     ),
     Effect.provide(services),

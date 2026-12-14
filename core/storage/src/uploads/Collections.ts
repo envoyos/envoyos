@@ -5,9 +5,10 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import type { Transaction } from "@envoyos/database/Database"
-import { and, eq, isNull, sum } from "drizzle-orm"
-import { Effect } from "effect"
+import { and, eq, sum } from "drizzle-orm"
+import { Clock, Effect } from "effect"
 import { UploadError } from "../Contract.ts"
+import { heldReservation, liveObject } from "./Quota.ts"
 import { collections, objects, uploads } from "./Schema.ts"
 
 type Scope = { app: string; owner: string; collectionId: string | null }
@@ -29,11 +30,13 @@ export const checkCollection = Effect.fnUntraced(
     )
     if (!policy) return
     if (!policy.mediaTypes.includes(mediaType)) return yield* new UploadError({ reason: "Invalid" })
+
+    const now = yield* Clock.currentTimeMillis
     const [stored] = yield* tx.select({ bytes: sum(objects.bytes) }).from(objects).where(
-      and(eq(objects.app, app), eq(objects.owner, owner), eq(objects.collectionId, id), isNull(objects.deletedAt))
+      and(eq(objects.app, app), eq(objects.owner, owner), eq(objects.collectionId, id), liveObject(now))
     )
     const [pending] = yield* tx.select({ bytes: sum(uploads.bytes) }).from(uploads).where(
-      and(eq(uploads.app, app), eq(uploads.owner, owner), eq(uploads.collectionId, id), eq(uploads.state, "pending"))
+      and(eq(uploads.app, app), eq(uploads.owner, owner), eq(uploads.collectionId, id), heldReservation(now))
     )
     if (Number(stored.bytes) + Number(pending.bytes) + extra > policy.limitBytes) {
       return yield* new UploadError({ reason: "QuotaExceeded" })

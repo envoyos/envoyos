@@ -44,7 +44,7 @@ Start with Scalar at `/docs` on the API host. Use `/<app>/storage` on that host 
 6. GET `/objects/:id/content` for a stream. A single byte range returns 206. Use `?download=1` for an attachment. Only selected raster, audio, video and plain text types render inline. POST `/objects/:id/download` for an owner-only direct URL. Anyone holding that URL can use it for up to five minutes. Never log signed URLs.
 7. POST `/objects/:id/delete` with `{}` to hide an object. Physical deletion waits for the final live reference and the cleanup grace period. GET `/usage` for stored and reserved logical bytes, physical and reclaimable blob bytes, quota and locations. These figures exclude staging and retained migration copies.
 
-`STORAGE_QUOTA_BYTES` defaults to 10 GiB when the app and owner quota row is created. Changing it leaves existing quotas intact. `STORAGE_UPLOAD_TTL_MS` and `STORAGE_TEMPORARY_TTL_MS` default to 86400000 each. Set `temporary: true` to expire an object after publication. Expired objects become unreadable before physical cleanup.
+`STORAGE_QUOTA_BYTES` defaults to 10 GiB when the app and owner quota row is created. Changing it leaves existing quotas intact. `STORAGE_UPLOAD_TTL_MS` and `STORAGE_TEMPORARY_TTL_MS` default to 86400000 each. Set `temporary: true` to expire an object after publication. Expired objects become unreadable before physical cleanup. An upload reservation stops counting against the quota, a collection or a drop at its deadline. An expired temporary object stops counting at its expiry.
 
 ## Share a resource
 
@@ -71,9 +71,9 @@ pnpm storage history --app alpha
 pnpm storage rollback --move <move-id>
 ```
 
-Run reconciliation daily. Inspect missing IDs and incorrect sizes before applying. Reconciliation does not restore missing files. It expires temporary records, retries unfinished cleanup and removes abandoned attempts after an extra day. It only collects generated keys after a one-day grace period and a fresh reference check. Closing an expired rollback window can make retained copies eligible in the same pass.
+Run reconciliation daily. Inspect missing IDs and incorrect sizes before applying. Reconciliation does not restore missing files. It expires temporary records and overdue upload reservations, retries unfinished cleanup and aborts abandoned multipart transfers after an extra day. It only collects generated keys after a one-day grace period and a fresh reference check. Closing an expired rollback window can make retained copies eligible in the same pass.
 
-Rerun the migration command after interruption. It resumes a recorded move and verifies the destination before switching the pointer. History lists move IDs. Rollback verifies the retained source and switches the pointer back. Keep both locations configured through the seven-day retention window and reconciliation. Finish one move per blob before starting another. The database records object and migration events in `storage.events`. Dispatch and recurring jobs are future platform work.
+Rerun the migration command after interruption. It resumes a recorded move and verifies the destination before switching the pointer. History lists move IDs. Rollback verifies the retained source and switches the pointer back. Keep both locations configured through the seven-day retention window and reconciliation. Finish one move per blob before starting another. A new migration of a rolled-back blob closes the earlier move and makes a fresh copy. A failed migration names the blob it stopped at. The database records object and migration events in `storage.events`. Dispatch and recurring jobs are future platform work.
 
 ## Configure R2
 

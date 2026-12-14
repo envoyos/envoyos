@@ -6,21 +6,16 @@
  */
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
-import { and, desc, eq, gt, inArray, isNull, or, sum } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, or, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { type Access, event } from "./Contract.ts"
-import { lockQuota, usage } from "./uploads/Quota.ts"
+import { liveObject, lockQuota, usage } from "./uploads/Quota.ts"
 import { blobs, objects } from "./uploads/Schema.ts"
 
 type Scope = Pick<Access, "app" | "owner">
 const live = ({ app, owner }: Scope, now: number) =>
-  and(
-    eq(objects.app, app),
-    eq(objects.owner, owner),
-    isNull(objects.deletedAt),
-    or(isNull(objects.expiresAt), gt(objects.expiresAt, now))
-  )
+  and(eq(objects.app, app), eq(objects.owner, owner), liveObject(now))
 const metadata = {
   id: objects.id,
   name: objects.name,

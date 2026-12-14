@@ -81,7 +81,7 @@ export const reconcile = Effect.fn("Storage.reconcile")(function*(app: string, a
     and(
       eq(uploads.app, app),
       isNull(uploads.cleanedAt),
-      or(ne(uploads.state, "pending"), lte(uploads.expiresAt, now - grace))
+      or(ne(uploads.state, "pending"), lte(uploads.expiresAt, now))
     )
   )
   for (const row of attempts) {

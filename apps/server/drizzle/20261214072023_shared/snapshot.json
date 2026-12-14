@@ -1,0 +1,374 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e63b69a4-9e07-4b78-93e4-cf67c81b59e3",
+  "prevIds": [
+    "1342b084-1236-48e8-a0ac-92a1e13887c7"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "call_windows"
+      ],
+      "writes": [
+        "s|tbl|integrations.call_windows",
+        "n|tbl|integrations.call_windows",
+        "e|tbl|integrations.call_windows",
+        "n|rel|integrations.call_windows",
+        "n|type|integrations.call_windows",
+        "n|rel|integrations.call_windows_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "credentials",
+        "created_at"
+      ],
+      "writes": [
+        "s|col|core.credentials.created_at",
+        "n|col|core.credentials.created_at",
+        "e|col|core.credentials.created_at"
+      ],
+      "reads": [
+        "n|tbl|core.credentials",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "credentials",
+        "rotated_at"
+      ],
+      "writes": [
+        "s|col|core.credentials.rotated_at",
+        "n|col|core.credentials.rotated_at",
+        "e|col|core.credentials.rotated_at"
+      ],
+      "reads": [
+        "n|tbl|core.credentials",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "integrations",
+        "bindings",
+        "policy"
+      ],
+      "writes": [
+        "s|col|integrations.bindings.policy",
+        "n|col|integrations.bindings.policy",
+        "e|col|integrations.bindings.policy"
+      ],
+      "reads": [
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "integrations",
+        "connections",
+        "refresh_until"
+      ],
+      "writes": [
+        "s|col|integrations.connections.refresh_until",
+        "n|col|integrations.connections.refresh_until",
+        "e|col|integrations.connections.refresh_until"
+      ],
+      "reads": [
+        "n|tbl|integrations.connections",
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "agents",
+        "controls",
+        "paused_apps"
+      ],
+      "writes": [
+        "s|col|agents.controls.paused_apps",
+        "n|col|agents.controls.paused_apps",
+        "e|col|agents.controls.paused_apps"
+      ],
+      "reads": [
+        "n|tbl|agents.controls",
+        "n|sch|agents"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "identity_audit",
+        "credential_activity"
+      ],
+      "writes": [
+        "s|idx|core.credential_activity",
+        "n|idx|core.credential_activity",
+        "e|idx|core.credential_activity",
+        "n|rel|core.credential_activity"
+      ],
+      "reads": [
+        "n|tbl|core.identity_audit",
+        "n|sch|core",
+        "n|col|core.identity_audit.target",
+        "n|col|core.identity_audit.action",
+        "n|col|core.identity_audit.at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "call_windows"
+      ],
+      "writes": [
+        "s|fk|integrations.call_windows.call_windows_binding_bindings_id_fkey",
+        "n|fk|integrations.call_windows.call_windows_binding_bindings_id_fkey",
+        "e|fk|integrations.call_windows.call_windows_binding_bindings_id_fkey",
+        "n|con|integrations.call_windows.call_windows_binding_bindings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.call_windows",
+        "n|sch|integrations",
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations",
+        "n|col|integrations.call_windows.binding",
+        "n|col|integrations.bindings.id",
+        "e|uniqueness|integrations.bindings.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "name": "call_windows",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "credentials",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "credentials",
+        "name": "rotated_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "bindings",
+        "name": "policy",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "call_windows",
+        "name": "binding",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "call_windows",
+        "name": "day",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "call_windows",
+        "name": "calls",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "connections",
+        "name": "refresh_until",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "agents",
+        "table": "controls",
+        "name": "paused_apps",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "identity_audit",
+        "name": "credential_activity",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "target",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "action",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "call_windows",
+        "name": "call_windows_binding_bindings_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "binding"
+        ],
+        "schemaTo": "integrations",
+        "tableTo": "bindings",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "integrations",
+        "table": "call_windows",
+        "name": "call_windows_pkey",
+        "columns": [
+          "binding"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

@@ -1,9 +1,11 @@
 import { assert } from "@effect/vitest"
 import type { Installation } from "@envoyos/applications/Registry"
+import { installations } from "@envoyos/applications/Schema"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
+import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -54,10 +56,21 @@ export const installedStorage = Effect.gen(function*() {
       version: "1.0.0"
     }
   }
+  yield* db.insert(installations).values({
+    ...installation,
+    slug: "storage-fixture",
+    origin: "https://storage-fixture.os.localhost"
+  })
   const now = yield* Clock.currentTimeMillis
   const request = { actor, now, apps: [], origin: "local", traceId: randomUUID() }
-  const invoke = (operation: string, payload: Schema.Json, resource = "entry", app = installation) =>
+  const prepare = (operation: string, payload: Schema.Json, resource = "entry", app = installation) =>
     db.transaction((tx) => storageOperation({ ...request, tx }, app, "storage." + operation, resource, payload))
+  const invoke = Effect.fnUntraced(
+    function*(operation: string, payload: Schema.Json, resource = "entry", app = installation) {
+      const value = yield* prepare(operation, payload, resource, app)
+      return Effect.isEffect(value) ? yield* value : value
+    }
+  )
   const body = Buffer.from("abc")
   const input = { bytes: body.length, sha256: sha256Hex(body), name: "note.txt", mediaType: "text/plain" }
   const reserve = (previousId?: string) =>
@@ -79,6 +92,16 @@ export const installedStorage = Effect.gen(function*() {
   yield* Effect.flip(invoke("objects.reserve", { ...input, key: randomUUID(), mediaType: "image/png" }))
   const first = yield* put()
   assert.strictEqual(first.version, 1)
+  const job = { id: first.id, kind: "metadata", consent: false }
+  const lease = yield* prepare("processing.run", job)
+  if (!Effect.isEffect(lease)) return yield* Effect.die("Expected work after commit")
+
+  assert.containsSubset(yield* invoke("processing.run", job), { state: "retry", attempts: 1 })
+  yield* db.update(installations).set({ revision: 2 }).where(eq(installations.id, installation.id))
+  yield* Effect.flip(lease)
+  yield* db.update(installations).set({ revision: 1 }).where(eq(installations.id, installation.id))
+  assert.containsSubset(yield* invoke("processing.run", job), { state: "completed", attempts: 2 })
+
   const read = { id: first.id }
   assert.deepStrictEqual(yield* invoke("objects.read", read), { body: "YWJj", sha256: input.sha256 })
   assert.deepStrictEqual(yield* invoke("objects.read", { ...read, offset: 1 }), {
@@ -127,8 +150,9 @@ export const installedStorage = Effect.gen(function*() {
   assert.containsSubset(yield* scan(true, {}), { state: "retry", attempts: 1 })
   assert.containsSubset(yield* scan(true, { clean: false }), { state: "rejected", attempts: 2 })
   const overview = yield* db.transaction((tx) => storageInventory({ ...request, tx }, "uploads"))
-  assert.containsSubset(overview[0], { section: "Processing", state: "rejected", attempts: 2 })
-  assert.notProperty(overview[0], "output")
+  const scanJob = overview.find((row) => "name" in row && row.name === "scan")
+  assert.containsSubset(scanJob, { section: "Processing", state: "rejected", attempts: 2 })
+  assert.notProperty(scanJob, "output")
   assert.isEmpty(
     yield* db.transaction((tx) =>
       storageInventory({ ...request, actor: { ...actor, id: randomUUID() }, tx }, "uploads")

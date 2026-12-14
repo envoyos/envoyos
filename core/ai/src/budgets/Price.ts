@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import type * as AI from "@envoyos/protocol/AI"
-import { Effect } from "effect"
+import { Clock, Effect } from "effect"
 
 import { reject } from "../Errors.ts"
 import type { Profile } from "../Models.ts"
@@ -71,12 +71,14 @@ export const charge = Effect.fnUntraced(function*(pricing: typeof AI.pricing.Typ
  * @category operations
  * @since 0.0.1
  */
-export const estimate = Effect.fnUntraced(function*(profile: Profile, input: typeof AI.request.Type) {
+export const estimate = Effect.fnUntraced(function*(profile: Profile, input: typeof AI.request.Type, sdkTools = false) {
   const pricing = profile.pricing
   const output = input.mode === "embedding" ? 0 : input.maxTokens ?? profile.maxTokens
   const bytes = Buffer.byteLength(input.prompt) + Buffer.byteLength(JSON.stringify([input.tools, input.schema]))
 
-  if (!pricing) return yield* reject("Unpriced")
+  if (!pricing || pricing.expiresAt !== undefined && pricing.expiresAt <= (yield* Clock.currentTimeMillis)) {
+    return yield* reject("Unpriced")
+  }
 
   if (input.mode !== "transcription" && bytes + output > profile.context) return yield* reject("Invalid")
 
@@ -87,7 +89,13 @@ export const estimate = Effect.fnUntraced(function*(profile: Profile, input: typ
   // If input is more expensive, a shorter answer can leave more room for billable input.
   const reserved = yield* charge(
     { ...pricing, tiers: [], input: inputRate, output: outputRate },
-    { input: profile.context - output, output, cached: 0, reasoning: 0, tools: input.tools?.length ? 64 : 0 }
+    {
+      input: profile.context - output,
+      output,
+      cached: 0,
+      reasoning: 0,
+      tools: sdkTools || input.tools?.length ? 64 : 0
+    }
   )
 
   if (input.maxCost !== undefined && reserved > input.maxCost) return yield* reject("Budget")

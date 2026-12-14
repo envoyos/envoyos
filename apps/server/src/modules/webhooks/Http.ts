@@ -9,8 +9,8 @@ import { Database } from "@envoyos/database/Database"
 import { type Call, denied } from "@envoyos/identity/Contract"
 import * as Endpoints from "@envoyos/integrations/webhooks/Endpoints"
 import { receive } from "@envoyos/integrations/webhooks/Incoming"
-import { Effect } from "effect"
-import { HttpServerResponse } from "effect/http"
+import { ByteSize, Effect } from "effect"
+import { HttpIncomingMessage, HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { context, session } from "../identity/BrowserSession.ts"
@@ -47,7 +47,11 @@ export const webhookRoutes = (apps: ReadonlyArray<string>) => {
           }
 
           const db = yield* Database
-          const body = new Uint8Array(yield* request.arrayBuffer)
+          const body = new Uint8Array(
+            yield* request.arrayBuffer.pipe(
+              Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(65536))
+            )
+          )
 
           const accepted = yield* db.transaction((tx) => Effect.gen(function*() {
             const call = yield* context(tx, request, apps)

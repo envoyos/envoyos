@@ -7,12 +7,13 @@
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { context, deployment, type Principal } from "@envoyos/integrations/Authority"
+import { assess, calendar } from "@envoyos/limits/Policy"
 import { send } from "@envoyos/notifications/Inbox"
 import type * as AI from "@envoyos/protocol/AI"
 import { and, desc, eq, gte, sql } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
-import { reject } from "./Errors.ts"
+import { AIError, reject } from "./Errors.ts"
 import { limits, requests } from "./Schema.ts"
 
 /**
@@ -23,6 +24,7 @@ import { limits, requests } from "./Schema.ts"
  * @since 0.0.1
  */
 export interface Attribution {
+  readonly requireRole?: boolean
   readonly pinnedProfile?: string
   readonly agent?: string
   readonly run?: string
@@ -45,16 +47,7 @@ export const budgetDimensions = ["app", "agent", "provider", "role", "model"] as
  * @category calculations
  * @since 0.0.1
  */
-export const boundary = (period: typeof AI.budget.Type["period"], now: number) => {
-  const day = new Date(now)
-
-  day.setUTCHours(0, 0, 0, 0)
-
-  if (period === "month") day.setUTCDate(1)
-  if (period === "week") day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7)
-
-  return day.getTime()
-}
+export const boundary = (period: typeof AI.budget.Type["period"], now: number) => calendar(period, now).start
 
 /**
  * Serializes limit edits, reservations and owner reconciliation in one deployment.
@@ -128,8 +121,45 @@ export const remove = Effect.fn("AI.removeBudget")(function*(principal: Principa
   }))
 })
 
+const balance = Effect.fnUntraced(function*(
+  tx: Transaction,
+  { owner, environment, id, config }: typeof limits.$inferSelect,
+  now: number,
+  requested: number
+) {
+  const { start, resetsAt } = calendar(config.period, now)
+  const [totals] = yield* tx.select({
+    settled: sql<number>`coalesce(sum(${requests.cost}),0)`.mapWith(Number),
+    held: sql<number>`coalesce(sum(${requests.reserved}) filter (where ${requests.cost} is null),0)`.mapWith(Number),
+    unresolved: sql<number>`count(*) filter (where ${requests.cost} is null and
+      (${requests.state} <> 'running' or ${requests.started} <= ${now - 660000}))`.mapWith(Number),
+    requests: sql<number>`count(*)`.mapWith(Number),
+    tokens: sql<number>`coalesce(sum(coalesce(${requests.input}::bigint+${requests.output},${requests.estimated})),0)`
+      .mapWith(Number)
+  }).from(requests).where(and(
+    eq(requests.owner, owner),
+    eq(requests.environment, environment),
+    gte(requests.started, start),
+    ...budgetDimensions.map((field) => config[field] === undefined ? undefined : eq(requests[field], config[field]))
+  ))
+
+  const amounts = assess({
+    scope: id,
+    unit: "microdollars",
+    enforcement: config.notifyOnly ? "observed" : "enforced",
+    limit: config.limit,
+    notifyAt: config.notifyAt ?? 100,
+    settled: totals.settled,
+    held: totals.held,
+    unresolved: totals.unresolved,
+    resetsAt
+  }, requested)
+
+  return { ...amounts, start, resetsAt, requests: totals.requests, tokens: totals.tokens }
+})
+
 /**
- * Returns all owner policies for this deployment.
+ * Return complete window totals, including reservations older than the latest page of requests.
  *
  * @stability unstable
  * @category operations
@@ -138,10 +168,20 @@ export const remove = Effect.fn("AI.removeBudget")(function*(principal: Principa
 export const list = Effect.fn("AI.budgets")(function*(principal: Principal) {
   const db = yield* Database
   const environment = yield* deployment
+  const now = yield* Clock.currentTimeMillis
 
-  return yield* db.select().from(limits).where(
-    and(eq(limits.owner, principal.owner), eq(limits.environment, environment))
-  )
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const policies = yield* tx.select().from(limits).where(
+      and(eq(limits.owner, principal.owner), eq(limits.environment, environment))
+    )
+
+    return yield* Effect.forEach(
+      policies,
+      Effect.fnUntraced(function*(policy) {
+        return { ...policy, usage: yield* balance(tx, policy, now, 0) }
+      })
+    )
+  }))
 })
 
 /**
@@ -174,52 +214,55 @@ export const check = Effect.fnUntraced(function*(tx: Transaction, attempt: typeo
     and(eq(limits.owner, owner), eq(limits.environment, environment))
   )
 
-  for (const { config, id } of policies) {
+  const alerts: Array<Parameters<typeof send>[2]> = []
+
+  for (const policy of policies) {
+    const { id, config } = policy
+
     if (budgetDimensions.some((field) => config[field] !== undefined && config[field] !== attempt[field])) continue
 
-    if (config.paused) return yield* reject("Budget")
+    const usage = yield* balance(tx, policy, started, reserved)
+    const constraint = config.paused ?
+      "paused"
+      : config.perRequest !== undefined && reserved > config.perRequest ?
+      "perRequest"
+      : usage.exceeded ?
+      "spend"
+      : config.requests !== undefined && usage.requests >= config.requests ?
+      "requests"
+      : config.tokens !== undefined && usage.tokens + estimated > config.tokens ?
+      "tokens"
+      : undefined
 
-    const start = boundary(config.period, started)
-    const [usage] = yield* tx.select({
-      charged: sql<number>`coalesce(sum(${requests.cost}),0)`.mapWith(Number),
-      spent: sql<number>`coalesce(sum(coalesce(${requests.cost},${requests.reserved})),0)`.mapWith(Number),
-      count: sql<number>`count(*)`.mapWith(Number),
-      tokens: sql<number>`coalesce(sum(coalesce(${requests.input}::bigint+${requests.output},${requests.estimated})),0)`
-        .mapWith(Number)
-    }).from(requests).where(and(
-      eq(requests.owner, owner),
-      eq(requests.environment, environment),
-      gte(requests.started, start),
-      ...budgetDimensions.map((field) => config[field] === undefined ? undefined : eq(requests[field], config[field]))
-    ))
-
-    const exceeded = config.perRequest !== undefined && reserved > config.perRequest ||
-      usage.spent + reserved > config.limit ||
-      config.requests !== undefined && usage.count >= config.requests ||
-      config.tokens !== undefined && usage.tokens + estimated > config.tokens
-
-    if (exceeded && !config.notifyOnly) return yield* reject("Budget")
+    if (constraint && (config.paused || usage.enforcement === "enforced")) {
+      return yield* new AIError({
+        reason: "Budget",
+        constraint: { id, kind: constraint, period: config.period, resetsAt: usage.resetsAt }
+      })
+    }
 
     const threshold = config.notifyAt ?? 100
-    if (exceeded || config.notifyAt && config.limit > 0 && (usage.spent + reserved) * 100 >= config.limit * threshold) {
+    if (constraint || config.notifyAt && usage.warning) {
       const dollars = (micros: number) => "$" + (micros / 1_000_000).toFixed(6)
-      const held = usage.spent + reserved - usage.charged
+      const held = usage.held + reserved
 
-      yield* send(tx, owner, {
+      alerts.push({
         app: config.app ?? "system",
         category: "budget",
-        dedupe: "budget:" + id + ":" + start + (exceeded ? ":exceeded" : ""),
+        dedupe: "budget:" + id + ":" + usage.start + (constraint ? ":exceeded" : ""),
         urgency: "high",
         title: "AI spending threshold reached",
         summary: `${
           [config.app, config.agent, config.role, config.provider, config.model].filter(Boolean).join(" / ") ||
           "All applications"
-        } · ${exceeded ? "Limit exceeded" : threshold + "% alert"}. ${dollars(usage.charged)} was charged and ${
+        } · ${constraint ? "Limit exceeded" : threshold + "% alert"}. ${dollars(usage.settled)} was charged and ${
           dollars(held)
         } reserved against the ${dollars(config.limit)} limit per ${config.period}. Reservations are not final charges.`
       })
     }
   }
+
+  for (const alert of alerts) yield* send(tx, owner, alert)
 })
 
 /**

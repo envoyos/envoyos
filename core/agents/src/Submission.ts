@@ -54,7 +54,7 @@ export const enqueue = Effect.fnUntraced(function*(
 
   const [control] = yield* tx.select().from(controls).where(eq(controls.owner, owner)).for("share")
 
-  if (!control || control.paused) return yield* reject("Denied")
+  if (!control || control.paused || control.pausedApps.includes(app)) return yield* reject("Denied")
 
   const [existing] = yield* tx.select().from(runs).where(and(
     eq(runs.owner, owner),

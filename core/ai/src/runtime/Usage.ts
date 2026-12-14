@@ -20,7 +20,7 @@ const details = Schema.Struct({
  * @category conversions
  * @since 0.0.1
  */
-export function counts(usage: ResponseUsage | ChatCompletionUsage): Counts {
+export function counts(usage: ResponseUsage | ChatCompletionUsage, tools: number): Counts {
   const responses = "input_tokens" in usage
   const input = responses ? usage.input_tokens_details : usage.prompt_tokens_details
   const output = responses ? usage.output_tokens_details : usage.completion_tokens_details
@@ -29,6 +29,6 @@ export function counts(usage: ResponseUsage | ChatCompletionUsage): Counts {
     output: responses ? usage.output_tokens : usage.completion_tokens,
     cached: Schema.is(details)(input) ? input.cached_tokens ?? 0 : 0,
     reasoning: Schema.is(details)(output) ? output.reasoning_tokens ?? 0 : 0,
-    tools: 0
+    tools
   }
 }

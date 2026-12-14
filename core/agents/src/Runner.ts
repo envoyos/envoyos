@@ -4,10 +4,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { deployment, type Principal } from "@envoyos/integrations/Authority"
-import { and, eq } from "drizzle-orm"
+import { and, eq, isNotNull } from "drizzle-orm"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { Singleton } from "effect/cluster"
 import { Workflow } from "effect/workflow"
@@ -67,6 +68,20 @@ const attempt = Workflow.make("workspace.agent.step.v1", {
   idempotencyKey: ({ run, generation }) => run + ":" + generation
 })
 
+const eligible = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) {
+  const db = yield* Database
+  const active = yield* db.select({ id: installations.id, grants: installations.grants }).from(installations)
+    .where(
+      and(eq(installations.status, "active"), isNotNull(installations.credential), eq(installations.healthy, true))
+    )
+
+  return [
+    ...apps,
+    ...active.filter(({ grants }) => grants.includes("agents.run") && grants.includes("intelligence.use"))
+      .map(({ id }) => id)
+  ]
+})
+
 const execute = Effect.fn("Agents.execute")(function*(apps: ReadonlyArray<string>, id: string, generation: number) {
   const db = yield* Database
   const environment = yield* deployment
@@ -80,7 +95,7 @@ const execute = Effect.fn("Agents.execute")(function*(apps: ReadonlyArray<string
 
   if (!row) return
 
-  const principal = { owner: row.owner, apps, fresh: false, trace: row.id }
+  const principal = { owner: row.owner, apps: yield* eligible(apps), fresh: false, trace: row.id }
   const remaining = Math.min(row.deadline, row.due) - (yield* Clock.currentTimeMillis)
 
   if (remaining <= 0) return
@@ -125,8 +140,9 @@ export const worker = (apps: ReadonlyArray<string>) =>
  */
 export const tick = Effect.fn("Agents.tick")(function*(apps: ReadonlyArray<string>, discard = false) {
   yield* expire
-  yield* dispatch(apps)
-  yield* join(apps)
+  const current = yield* eligible(apps)
+  yield* dispatch(current)
+  yield* join(current)
 
   const rows = yield* claim
 

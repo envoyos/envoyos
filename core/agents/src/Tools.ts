@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { type Principal, reject } from "@envoyos/integrations/Authority"
 import * as Bindings from "@envoyos/integrations/Bindings"
@@ -11,7 +12,8 @@ import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Executions from "@envoyos/integrations/Executions"
 import type { grant } from "@envoyos/protocol/Agents"
 import type { invocation } from "@envoyos/protocol/Integrations"
-import { Effect } from "effect"
+import { and, eq, isNotNull } from "drizzle-orm"
+import { Effect, Schema } from "effect"
 
 /**
  * A tool delegation carries no credentials.
@@ -48,6 +50,20 @@ export function covers(permitted: ReadonlyArray<Grant>, selected: ReadonlyArray<
 export const authorize = Effect.fnUntraced(
   function*(tx: Transaction, principal: Principal, app: string, grants: ReadonlyArray<Grant>) {
     if (!principal.apps.includes(app)) return yield* reject("Denied")
+
+    if (Schema.is(Schema.String.check(Schema.isUUID()))(app)) {
+      const [current] = yield* tx.select({ grants: installations.grants }).from(installations).where(and(
+        eq(installations.id, app),
+        eq(installations.status, "active"),
+        isNotNull(installations.credential),
+        eq(installations.healthy, true)
+      )).for("share")
+
+      if (
+        !current?.grants.includes("agents.run") || !current.grants.includes("intelligence.use") ||
+        (grants.length && !current.grants.includes("connections.execute"))
+      ) return yield* reject("Denied")
+    }
 
     for (const item of grants) {
       const { binding } = yield* Bindings.resolve(tx, principal, app, item.binding, item.revision, item.operation)

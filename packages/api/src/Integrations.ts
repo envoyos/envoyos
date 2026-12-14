@@ -38,6 +38,9 @@ const connection = Schema.Struct({
   expires: timestamp,
   checked: timestamp,
   lastUsed: timestamp,
+  createdAt: Schema.optionalKey(timestamp),
+  rotatedAt: Schema.optionalKey(timestamp),
+  credentialUsedAt: Schema.optionalKey(timestamp),
   revocation: nullable,
   failures: Schema.Int,
   cooldown: timestamp
@@ -53,6 +56,7 @@ const binding = {
   kind: Schema.String,
   target: Schema.String,
   revision,
+  policy: Schema.optionalKey(Integrations.bindingPolicy),
   active: Schema.Boolean
 }
 
@@ -125,6 +129,19 @@ export const integrations = HttpApiGroup.make("integrations").add(
     error,
     params: { name: Schema.String },
     success: description
+  }),
+  HttpApiEndpoint.post("previewOperation", "/system/integrations/:app/preview", {
+    error,
+    params: { app: Schema.String },
+    payload: Integrations.invocation,
+    success: Schema.Struct({
+      provider: Schema.String,
+      target: Schema.String,
+      operation: Schema.String,
+      inputFields: names,
+      approval: Schema.Boolean,
+      dailyRemaining: timestamp
+    })
   }),
   HttpApiEndpoint.post("testOperation", "/system/integrations/:app/execute", {
     error,

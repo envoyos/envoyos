@@ -6,15 +6,18 @@
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
-import type { Principal } from "@envoyos/integrations/Authority"
+import { audit } from "@envoyos/identity/Contract"
+import { context, type Principal } from "@envoyos/integrations/Authority"
+import { capacity } from "@envoyos/limits/Policy"
 import type * as AI from "@envoyos/protocol/AI"
 import { and, eq, gte, sql } from "drizzle-orm"
 import { Clock, Config, Effect } from "effect"
 
 import { type Attribution, check, lock } from "../Budgets.ts"
-import { type AIError, reject } from "../Errors.ts"
-import type { Profile } from "../Models.ts"
-import { profiles, requests } from "../Schema.ts"
+import { AIError, reject } from "../Errors.ts"
+import { installed, workload } from "../Grants.ts"
+import { type Profile, resolve } from "../Models.ts"
+import { requests } from "../Schema.ts"
 import { charge, type Counts, estimate } from "./Price.ts"
 
 /**
@@ -31,7 +34,9 @@ export const reserve = Effect.fn("AI.reserve")(
     input: typeof AI.request.Type,
     profile: Profile,
     attempt: number,
-    source: Attribution
+    source: Attribution,
+    streaming = false,
+    sdk?: { readonly tools: boolean; readonly structured: boolean; readonly vision: boolean }
   ) {
     const paused = yield* Config.Boolean("AI_PAUSED").pipe(Config.withDefault(false))
 
@@ -40,20 +45,32 @@ export const reserve = Effect.fn("AI.reserve")(
     const db = yield* Database
     const owner = principal.owner
     const key = sha256Base64Url(input.key)
-    const price = yield* estimate(profile, input)
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const environment = yield* lock(tx, principal)
-      const started = yield* Clock.currentTimeMillis
-      const [current] = yield* tx.select({ id: profiles.id }).from(profiles).where(and(
-        eq(profiles.owner, owner),
-        eq(profiles.environment, environment),
-        eq(profiles.name, profile.name),
-        eq(profiles.revision, profile.revision),
-        eq(profiles.current, true)
-      )).for("share")
+      const lockKey = JSON.stringify(["ai-profiles", owner, environment])
+
+      // A fallback can remain current after its primary grant has been revoked.
+      yield* tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${lockKey},0))`)
+
+      const candidates = yield* resolve(principal, app, input, streaming, source.pinnedProfile, source.requireRole)
+      const current = candidates.find((item) => item.name === profile.name && item.revision === profile.revision)
 
       if (!current) return yield* reject("Conflict")
+
+      const mode = sdk?.vision ? "vision" : sdk?.structured ? "structured" : input.mode ?? "text"
+
+      if (installed(app)) {
+        const role = yield* workload(tx, app, input.profile)
+
+        if (
+          !role.modes.some((value) => value === mode) || streaming && !role.streaming ||
+          (sdk?.tools || input.tools?.length) && !role.tools
+        ) return yield* reject("Denied")
+      }
+
+      const started = yield* Clock.currentTimeMillis
+      const price = yield* estimate(current, input, sdk?.tools)
 
       const [existing] = yield* tx.select({ id: requests.id }).from(requests).where(and(
         eq(requests.owner, owner),
@@ -73,7 +90,10 @@ export const reserve = Effect.fn("AI.reserve")(
         gte(requests.started, started - 660000)
       ))
 
-      if (active.count >= (profile.concurrency ?? 4)) return yield* reject("Limited")
+      if (
+        capacity({ scope: profile.name, unit: "concurrency", limit: profile.concurrency ?? 4, held: active.count }, 1)
+          .blocked
+      ) return yield* reject("Limited")
 
       const values = {
         owner,
@@ -90,19 +110,29 @@ export const reserve = Effect.fn("AI.reserve")(
         revision: profile.revision,
         provider: profile.provider,
         model: profile.model,
-        mode: input.mode ?? "text",
+        mode,
         state: "running",
         pricing: profile.pricing?.revision,
         started,
         ...price
       }
 
-      yield* check(tx, values)
+      const call = yield* context(tx, principal)
+      const decision = yield* Effect.result(check(tx, values))
+
+      if (decision._tag === "Failure") {
+        if (decision.failure._tag !== "AIError") return yield* decision.failure
+
+        yield* audit(call, "ai.blocked", decision.failure.constraint?.id ?? app, "deny")
+        return decision.failure
+      }
 
       const [row] = yield* tx.insert(requests).values(values).returning()
 
+      yield* audit(call, "ai.reserve", row.id)
+
       return row
-    }))
+    })).pipe(Effect.flatMap((result) => result instanceof AIError ? Effect.fail(result) : Effect.succeed(result)))
   }
 )
 
@@ -117,28 +147,43 @@ export const finish = Effect.fn("AI.settle")(
   function*(id: string, profile: Profile, first: number | null, counts?: Counts, error?: AIError["reason"]) {
     const db = yield* Database
     const finished = yield* Clock.currentTimeMillis
-    const cost = counts && profile.pricing ? yield* charge(profile.pricing, counts) : null
+    const rejected = error === "Limited" || error === "Denied" || error === "Invalid"
+    const cost = rejected ? 0 : counts && profile.pricing ? yield* charge(profile.pricing, counts) : null
     const state = error === "Interrupted" ? "cancelled" : error ? "failed" : cost === null ? "unresolved" : "completed"
 
-    const [row] = yield* db.update(requests).set({
-      state,
-      finished,
-      first,
-      cost,
-      reason: error ?? null,
-      ...counts &&
-        {
-          input: counts.input,
-          output: counts.output,
-          cached: counts.cached,
-          reasoning: counts.reasoning,
-          tools: counts.tools
-        }
-    })
-      .where(and(eq(requests.id, id), eq(requests.state, "running"))).returning({ cost: requests.cost })
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const [row] = yield* tx.update(requests).set({
+        state,
+        finished,
+        first,
+        cost,
+        reason: error ?? null,
+        ...counts &&
+          {
+            input: counts.input,
+            output: counts.output,
+            cached: counts.cached,
+            reasoning: counts.reasoning,
+            tools: counts.tools
+          }
+      })
+        .where(and(eq(requests.id, id), eq(requests.state, "running"))).returning()
 
-    if (!row) return yield* reject("Conflict")
+      if (!row) return yield* reject("Conflict")
 
-    return row.cost
+      yield* audit(
+        yield* context(tx, {
+          owner: row.owner,
+          apps: [row.app],
+          fresh: false,
+          trace: row.trace
+        }),
+        "ai.settle",
+        id,
+        state
+      )
+
+      return row.cost
+    }))
   }
 )

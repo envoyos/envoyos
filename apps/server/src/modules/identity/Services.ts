@@ -1,0 +1,164 @@
+/**
+ * Installed services run only after the authorization transaction has committed.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import * as Runs from "@envoyos/agents/Runs"
+import { AIError } from "@envoyos/ai/Errors"
+import * as Gateway from "@envoyos/ai/Gateway"
+import * as Models from "@envoyos/ai/Models"
+import { Prompt, ServiceError } from "@envoyos/api/Installed"
+import type { Installation } from "@envoyos/applications/Registry"
+import type { Database } from "@envoyos/database/Database"
+import type { Credentials } from "@envoyos/identity/Credentials"
+import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
+import { search } from "@envoyos/integrations/Catalogue"
+import { submission } from "@envoyos/protocol/Agents"
+import { request } from "@envoyos/protocol/AI"
+import { Effect, Schema, Stream } from "effect"
+import { HttpServerResponse } from "effect/http"
+
+import { connections } from "../integrations/Installed.ts"
+
+const modelInput = Schema.Union([
+  Schema.Struct({ action: Schema.Literal("availability") }),
+  Schema.Struct({ action: Schema.Literal("structured"), prompt: Prompt, schema: Schema.JsonObject }),
+  Schema.Struct({ action: Schema.Literals(["generate", "stream", "embed", "estimate"]), prompt: Prompt })
+])
+
+const agentInput = Schema.Union([
+  Schema.Struct({ action: Schema.Literals(["list", "inspect", "cancel"]) }),
+  Schema.Struct({ action: Schema.Literal("submit"), input: submission })
+])
+
+const agents = Effect.fnUntraced(function*(principal: Principal, app: string, resource: string, payload: Schema.Json) {
+  const command = yield* Schema.decodeUnknownEffect(agentInput, { onExcessProperty: "error" })(payload)
+  if (command.action === "list" && resource === "definitions") {
+    const definitions = yield* Runs.list(principal)
+    const catalogue = search()
+    return definitions.flatMap(({ id, name, revision, definition, paused, globalPaused }) => {
+      if (!definition) return []
+      const { profile, maxCost, maxTurns, maxTools, timeout, privacy, grants } = definition
+      return [{
+        id,
+        name,
+        revision,
+        profile,
+        maxCost,
+        maxTurns,
+        maxTools,
+        timeout,
+        privacy,
+        paused: paused || globalPaused,
+        memory: definition.memory ?? false,
+        children: definition.children?.length ?? 0,
+        tools: grants.map(({ operation, target }) => {
+          const risk = catalogue.find((item) => item.name === operation)?.risk ?? "unknown"
+          return { operation, target, risk, approval: risk !== "read" }
+        })
+      }]
+    })
+  }
+
+  if (!Schema.is(Schema.String.check(Schema.isUUID()))(resource)) return yield* new ServiceError({ reason: "Invalid" })
+  if (command.action === "submit") return yield* Runs.submit(principal, app, resource, command.input)
+  if (command.action === "cancel") return (yield* Runs.cancel(principal, resource, app)).cancelled
+  if (command.action !== "inspect") return yield* new ServiceError({ reason: "Invalid" })
+
+  const { id, status, cost, answer, steps } = yield* Runs.inspect(principal, resource, app)
+  return {
+    id,
+    status,
+    cost,
+    answer,
+    steps: steps.map(({ kind, created, operation }) => ({ kind, created, operation }))
+  }
+})
+
+/** @internal */
+export const serve = Effect.fn("Installed.service")(function*(
+  principal: Principal,
+  client: Installation,
+  issuer: string,
+  operation: string,
+  resource: string,
+  payload: Schema.Json
+) {
+  const app = client.id
+  const reply = (value: Schema.Json) => ({
+    _tag: "Data",
+    application: client.slug,
+    installation: app,
+    issuer,
+    origin: client.origin,
+    allowed: true,
+    value
+  })
+  const headers = { "cache-control": "no-store" }
+  const json = (value: Schema.Json) => HttpServerResponse.jsonUnsafe(reply(value), { headers })
+  const streaming = operation === "intelligence.use" &&
+    Schema.is(Schema.Struct({ action: Schema.Literal("stream") }))(payload)
+  const frames = (source: Stream.Stream<Schema.Json>) =>
+    HttpServerResponse.stream(
+      source.pipe(Stream.map((value) => JSON.stringify(reply(value)) + "\n"), Stream.encodeText),
+      { headers: { ...headers, "content-type": "application/x-ndjson" } }
+    )
+
+  return yield* Effect.gen(function*() {
+    if (operation === "agents.run") return json(yield* agents(principal, app, resource, payload))
+    if (operation !== "intelligence.use") return json(yield* connections(principal, app, operation, resource, payload))
+
+    const role = client.release.manifest.intelligence?.find((item) => item.role === resource)
+    if (!role) return yield* new ServiceError({ reason: "Denied" })
+
+    const input = yield* Schema.decodeUnknownEffect(modelInput, { onExcessProperty: "error" })(payload)
+    const assigned = Models.assigned(yield* Models.list(principal), app, resource)
+    if (input.action === "availability") return json(Boolean(assigned))
+    if (!assigned) return yield* new ServiceError({ reason: "NotConfigured" })
+
+    const { key, role: name, input: prompt, privacy, maxOutputTokens, maxCost, tools } = input.prompt
+    const mode = input.action === "structured" ? "structured" : input.action === "embed" ? "embedding" : "text"
+    if (
+      name !== resource || !role.modes.includes(mode) || (streaming && !role.streaming) ||
+      (tools?.length && !role.tools)
+    ) {
+      return yield* new ServiceError({ reason: "Denied" })
+    }
+
+    const query = yield* Schema.decodeUnknownEffect(request)({
+      key,
+      profile: name,
+      prompt,
+      privacy,
+      mode,
+      ...(maxOutputTokens !== undefined ? { maxTokens: maxOutputTokens } : {}),
+      ...(maxCost !== undefined ? { maxCost } : {}),
+      ...(tools ? { tools } : {}),
+      ...(input.action === "structured" ? { schema: input.schema } : {})
+    })
+    const source = { requireRole: true }
+    if (input.action === "estimate") return json(yield* Gateway.estimate(principal, app, query, source))
+    if (streaming) {
+      const context = yield* Effect.context<Database | Credentials>()
+      return frames(
+        Gateway.stream(principal, app, query, source).pipe(
+          Stream.provideContext(context),
+          Stream.map((chunk) =>
+            chunk.type === "failed"
+              ? { failure: chunk.reason, ...chunk.constraint && { constraint: chunk.constraint } }
+              : chunk
+          )
+        )
+      )
+    }
+    return json(yield* Gateway.generate(principal, app, query, source))
+  }).pipe(Effect.catch((error) => {
+    const failure = error instanceof IntegrationError || error instanceof AIError || error instanceof ServiceError
+      ? error.reason :
+      error._tag === "SchemaError"
+      ? "Invalid"
+      : "Unavailable"
+    const value = { failure, ...(error instanceof AIError && error.constraint ? { constraint: error.constraint } : {}) }
+    return Effect.succeed(streaming ? frames(Stream.succeed(value)) : json(value))
+  }))
+})

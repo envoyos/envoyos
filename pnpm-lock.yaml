@@ -454,6 +454,9 @@ importers:
       '@envoyos/integrations':
         specifier: workspace:*
         version: link:../../core/integrations
+      '@envoyos/limits':
+        specifier: workspace:*
+        version: link:../../core/limits
       '@envoyos/mcp':
         specifier: workspace:*
         version: link:../../core/mcp
@@ -627,6 +630,9 @@ importers:
       '@envoyos/ai':
         specifier: workspace:*
         version: link:../ai
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../applications
       '@envoyos/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -672,6 +678,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../applications
       '@envoyos/cache':
         specifier: workspace:*
         version: link:../cache
@@ -690,6 +699,9 @@ importers:
       '@envoyos/integrations':
         specifier: workspace:*
         version: link:../integrations
+      '@envoyos/limits':
+        specifier: workspace:*
+        version: link:../limits
       '@envoyos/notifications':
         specifier: workspace:*
         version: link:../notifications
@@ -825,6 +837,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../applications
       '@envoyos/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -849,6 +864,8 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+
+  core/limits: {}
 
   core/mcp:
     dependencies:
@@ -1090,6 +1107,9 @@ importers:
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../identity
+      '@envoyos/limits':
+        specifier: workspace:*
+        version: link:../limits
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

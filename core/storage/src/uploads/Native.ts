@@ -7,6 +7,7 @@
 import { blocked } from "@envoyos/database/Capabilities"
 import type { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
+import { capacity } from "@envoyos/limits/Policy"
 import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
@@ -49,7 +50,9 @@ export const charge = Effect.fnUntraced(function*<A, E>(
 
     if (extra > 0) {
       const { stored, reserved } = yield* usage(tx, app, owner)
-      if (extra > limit - stored - reserved) return yield* new NativeQuotaExceeded()
+      if (capacity({ scope: app, unit: "bytes", limit, settled: stored, held: reserved }, extra).blocked) {
+        return yield* new NativeQuotaExceeded()
+      }
     }
 
     yield* tx.insert(nativeObjects).values({ ...target, ...next }).onConflictDoUpdate({

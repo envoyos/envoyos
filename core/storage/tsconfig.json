@@ -13,6 +13,9 @@
       "path": "../../core/database"
     },
     {
+      "path": "../../core/limits"
+    },
+    {
       "path": "../../core/identity"
     },
     {

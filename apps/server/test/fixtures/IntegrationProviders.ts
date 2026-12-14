@@ -75,7 +75,7 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
           expires_in: 3600,
           scope: failures.reducedScope
             ? "https://www.googleapis.com/auth/calendar.readonly"
-            : "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events"
+            : "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.send"
         })
       }
 

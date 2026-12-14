@@ -71,7 +71,7 @@ export const events = core.table("identity_audit", {
   decision: text().notNull(),
   at: epochMillis().notNull(),
   trace: text().notNull()
-})
+}, (t) => [index("credential_activity").on(t.target, t.action, t.at)])
 
 /**
  * Encrypted credentials with owner, service, purpose and key version.
@@ -86,6 +86,8 @@ export const vault = core.table("credentials", {
   service: text().notNull(),
   purpose: text().notNull(),
   version: text().notNull(),
+  createdAt: epochMillis("created_at"),
+  rotatedAt: epochMillis("rotated_at"),
   suspended: boolean().default(false).notNull(),
   ciphertext: text().notNull()
 })

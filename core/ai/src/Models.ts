@@ -14,6 +14,7 @@ import { and, eq, sql } from "drizzle-orm"
 import { Config, Effect, Schema } from "effect"
 
 import { reject } from "./Errors.ts"
+import { installed, validateRevision } from "./Grants.ts"
 import { profiles } from "./Schema.ts"
 
 /**
@@ -67,18 +68,7 @@ export const list = Effect.fn("AI.profiles")(function*(principal: Principal) {
     eq(profiles.current, true)
   )).orderBy(profiles.name)
 
-  return rows.map((row) => {
-    const config = row.config
-    const roles = [...config.roles ?? []]
-
-    if (!config.roles) {
-      if (config.apps.includes("system") && config.aliases.includes("console-filter")) {
-        roles.push({ app: "system", role: "console-filter" })
-      }
-    }
-
-    return { ...config, roles, revision: row.revision }
-  })
+  return rows.map(({ config, revision }) => ({ ...config, roles: config.roles ?? [], revision }))
 })
 
 /**
@@ -93,11 +83,6 @@ export const configure = Effect.fn("AI.configure")(function*(principal: Principa
 
   const config = yield* Schema.decodeUnknownEffect(AI.profile)(input).pipe(Effect.mapError(() => reject("Invalid")))
   const { provider, connection, integration, name, modes } = config
-
-  if (
-    config.apps.some((app) => !principal.apps.includes(app)) ||
-    config.roles?.some((item) => !principal.apps.includes(item.app))
-  ) return yield* reject("Denied")
 
   if (config.maxTokens > config.context || connection && integration || integration && provider !== "anthropic") {
     return yield* reject("Invalid")
@@ -137,15 +122,7 @@ export const configure = Effect.fn("AI.configure")(function*(principal: Principa
     if (previous?.revision !== input.revision) return yield* reject("Conflict")
     if (previous?.config.roles && !config.roles) return yield* reject("Conflict")
 
-    if (config.roles?.length) {
-      const others = (yield* list(principal)).filter((row) => row.name !== name)
-      for (const { app, role } of config.roles) {
-        if (!AI.supports(config, app, role)) return yield* reject("Invalid")
-        if (others.some((row) => row.roles.some((item) => item.app === app && item.role === role))) {
-          return yield* reject("Conflict")
-        }
-      }
-    }
+    yield* validateRevision(tx, principal.apps, config, previous?.config, yield* list(principal))
 
     if (previous) yield* tx.update(profiles).set({ current: false }).where(eq(profiles.id, previous.id))
 
@@ -216,7 +193,8 @@ export function assigned(items: ReadonlyArray<Profile>, app: string, role: strin
  * @since 0.0.1
  */
 export const assign = Effect.fn("AI.assign")(function*(principal: Principal, input: typeof AI.assignment.Type) {
-  const { app, role, previous, profile } = input
+  const { previous, profile, ...grant } = input
+  const { app, role } = grant
 
   if (!principal.fresh || !principal.apps.includes(app)) return yield* reject("Denied")
 
@@ -243,11 +221,11 @@ export const assign = Effect.fn("AI.assign")(function*(principal: Principal, inp
       })
     }
 
-    if (next && old !== next) {
+    if (next) {
       yield* configure(principal, {
         ...next,
         apps: next.apps.filter((value) => value !== app),
-        roles: [...next.roles, { app, role }]
+        roles: [...next.roles.filter((item) => item.app !== app || item.role !== role), grant]
       })
     }
 
@@ -268,7 +246,8 @@ export const resolve = Effect.fn("AI.resolve")(
     app: string,
     input: typeof AI.request.Type,
     streaming = false,
-    pinnedProfile?: string
+    pinnedProfile?: string,
+    requireRole = false
   ) {
     if (!principal.apps.includes(app)) return yield* reject("Denied")
 
@@ -299,25 +278,56 @@ export const resolve = Effect.fn("AI.resolve")(
         !(yield* Config.String("AI_FIXTURE_ORIGIN").pipe(Config.withDefault(""))))
     ) return yield* reject("Denied")
     const bound = items.find((profile) => profile.roles.some((item) => item.app === app && item.role === input.profile))
-    const candidates = items.filter((profile) =>
+    const grant = bound?.roles.find((item) => item.app === app && item.role === input.profile)
+    const strict = requireRole || installed(app)
+
+    if (strict && !bound) return yield* reject("Denied")
+
+    const eligible = items.filter((profile) =>
       (engine !== "ollama" || profile.provider === "ollama") && profile.enabled && profile.modes.includes(mode) &&
       profile.privacy.includes(privacy) &&
       (!streaming || profile.streaming) && (!input.tools?.length || profile.tools) &&
       (!input.maxTokens || input.maxTokens <= profile.maxTokens) &&
+      (privacy !== "private" && privacy !== "restricted" || profile.provider === "ollama")
+    )
+
+    if (bound && grant) {
+      if (!eligible.includes(bound)) return yield* reject("Denied")
+      if (bound.provider !== "ollama" && !grant.allowExternal) return yield* reject("Denied")
+
+      const candidates = [bound]
+      const fallback = eligible.find((item) => item.name === grant.fallback)
+
+      if (
+        fallback && fallback !== bound &&
+        (fallback.provider === bound.provider || grant.allowCrossProvider) &&
+        (fallback.provider === "ollama" || grant.allowExternal)
+      ) candidates.push(fallback)
+
+      if (!pinnedProfile && input.revision === undefined) return candidates
+
+      const chosen = candidates.find((item) => item.name === (pinnedProfile ?? bound.name))
+
+      if (!chosen || input.revision !== undefined && chosen.revision !== input.revision) return yield* reject("Denied")
+
+      return [chosen]
+    }
+
+    const candidates = eligible.filter((profile) =>
       (!pinnedProfile || pinnedProfile === profile.name) &&
       (input.revision === undefined || input.revision === profile.revision) &&
-      (bound ? profile === bound : profile.apps.includes(app) && !profile.roles.some((item) => item.app === app) &&
-        (profile.name === input.profile ||
-          (input.revision === undefined || pinnedProfile !== undefined) && profile.aliases.includes(input.profile))) &&
-      (privacy !== "private" && privacy !== "restricted" || profile.provider === "ollama")
+      profile.apps.includes(app) && !profile.roles.some((item) => item.app === app) &&
+      (profile.name === input.profile ||
+        (input.revision === undefined || pinnedProfile !== undefined) && profile.aliases.includes(input.profile))
+    ).sort((left, right) =>
+      Number(right.name === input.profile) - Number(left.name === input.profile) ||
+      (left.priority ?? 100) - (right.priority ?? 100) || left.name.localeCompare(right.name)
     )
 
     if (!candidates.length) return yield* reject("Denied")
 
-    return candidates.sort((left, right) =>
-      Number(right.name === input.profile) - Number(left.name === input.profile) ||
-      (left.priority ?? 100) - (right.priority ?? 100) || left.name.localeCompare(right.name)
-    )
+    // Legacy aliases do not authorize a change of provider.
+    return candidates.filter((candidate) => candidate.provider === candidates[0].provider)
   }
 )
 

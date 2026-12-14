@@ -6,8 +6,9 @@
  */
 import { Database } from "@envoyos/database/Database"
 import type { Principal } from "@envoyos/integrations/Authority"
-import { Effect, Predicate } from "effect"
+import { Cause, Effect, Option, Predicate } from "effect"
 import { AiError } from "effect/ai"
+import { randomUUID } from "node:crypto"
 
 import { finish, reserve } from "../budgets/Ledger.ts"
 import type { Counts } from "../budgets/Price.ts"
@@ -36,6 +37,21 @@ export const unavailable = (error: unknown) => AiError.make({
   method: error instanceof AIError && error.reason === "Budget" ? "budget" : "dispatch",
   reason: new AiError.InvalidRequestError({ description: "The model profile or budget is unavailable." })
 })
+
+/** @internal */
+export function failure(cause: Cause.Cause<AiError.AiError>) {
+  const error = Option.getOrUndefined(Cause.findErrorOption(cause))
+  if (!error) return Cause.hasInterrupts(cause) ? "Interrupted" : "Unknown"
+  switch (error.reason._tag) {
+    case "RateLimitError":
+    case "QuotaExhaustedError":
+      return "Limited"
+    case "AuthenticationError":
+      return "Denied"
+    default:
+      return "Unknown"
+  }
+}
 
 /**
  * @stability unstable
@@ -72,7 +88,7 @@ export const authorize = Effect.fnUntraced(function*(
   const input = {
     profile: role,
     revision: selected.revision,
-    key: crypto.randomUUID(),
+    key: randomUUID(),
     prompt,
     maxTokens: request.maxTokens
   }
@@ -88,11 +104,19 @@ export const authorize = Effect.fnUntraced(function*(
   if (!apiKey) return yield* reject("Denied")
 
   const db = yield* Database
-  const row = yield* reserve(principal, app, input, profile, 0, {})
+  const row = yield* reserve(principal, app, input, profile, 0, {}, streaming, { ...request, vision })
 
   // Stream finalizers run after dispatch. Bind them to this reservation and its original profile.
-  const settle = (usage: Counts | undefined, missing: "Unknown" | "Interrupted" = "Unknown") =>
-    finish(row.id, profile, null, usage, usage ? undefined : missing).pipe(
+  const settle = (usage: Counts | undefined, missing: ReturnType<typeof failure> = "Unknown") =>
+    finish(
+      row.id,
+      profile,
+      null,
+      missing === "Limited" || missing === "Denied"
+        ? { input: 0, output: 0, cached: 0, reasoning: 0, tools: 0 }
+        : usage,
+      usage ? undefined : missing
+    ).pipe(
       Effect.provideService(Database, db),
       Effect.mapError(unavailable)
     )

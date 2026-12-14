@@ -1,0 +1,100 @@
+/**
+ * Role grants bind an installed application's manifest to a primary profile and one optional fallback.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { installations } from "@envoyos/applications/Schema"
+import type { Transaction } from "@envoyos/database/Database"
+import * as AI from "@envoyos/protocol/AI"
+import { eq } from "drizzle-orm"
+import { Effect, Equal, Schema } from "effect"
+
+import { reject } from "./Errors.ts"
+
+type Grant = NonNullable<typeof AI.profile.Type["roles"]>[number]
+
+/** @internal */
+export const installed = Schema.is(Schema.String.check(Schema.isUUID()))
+
+const validate = Effect.fnUntraced(function*(
+  tx: Transaction,
+  grant: Grant,
+  primary: typeof AI.profile.Type,
+  fallback?: typeof AI.profile.Type
+) {
+  const { app, role } = grant
+
+  if (grant.fallback && (!fallback?.enabled || fallback.name === primary.name)) return yield* reject("Invalid")
+  if (fallback && primary.provider !== fallback.provider && !grant.allowCrossProvider) return yield* reject("Denied")
+
+  const candidates = fallback ? [primary, fallback] : [primary]
+
+  if (candidates.some((profile) => !AI.supports(profile, app, role))) return yield* reject("Invalid")
+  if (candidates.some((profile) => profile.provider !== "ollama") && !grant.allowExternal) {
+    return yield* reject("Denied")
+  }
+  if (!installed(app)) return
+
+  const declared = yield* workload(tx, app, role)
+
+  for (const profile of candidates) {
+    if (
+      declared.streaming && !profile.streaming || declared.tools && !profile.tools ||
+      declared.modes.some((mode) => !profile.modes.includes(mode))
+    ) return yield* reject("Invalid")
+  }
+})
+
+/** @internal */
+export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string, role: string) {
+  const [row] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
+
+  if (!row?.credential || !row.healthy || row.status !== "active" || !row.grants.includes("intelligence.use")) {
+    return yield* reject("Denied")
+  }
+
+  const declaration = row.release.manifest.intelligence?.find((item) => item.role === role)
+
+  if (!declaration) return yield* reject("Denied")
+
+  return declaration
+})
+
+/** @internal */
+export const validateRevision = Effect.fnUntraced(function*(
+  tx: Transaction,
+  apps: ReadonlyArray<string>,
+  config: typeof AI.profile.Type,
+  previous: typeof AI.profile.Type | undefined,
+  profiles: ReadonlyArray<typeof AI.profile.Type>
+) {
+  const others = profiles.filter((row) => row.name !== config.name)
+
+  // A provider change would reuse approval for a different destination.
+  if (
+    previous && previous.provider !== config.provider && (
+      previous.roles?.length || others.some((item) => item.roles?.some((role) => role.fallback === config.name))
+    )
+  ) return yield* reject("Conflict")
+
+  if (config.apps.some((app) => !apps.includes(app))) return yield* reject("Denied")
+
+  const seen = new Set<string>()
+  for (const grant of config.roles ?? []) {
+    const { app, role } = grant
+    const key = JSON.stringify([app, role])
+    if (seen.has(key)) return yield* reject("Conflict")
+    seen.add(key)
+
+    // Inactive grants cannot dispatch. Preserve them when editing unrelated assignments.
+    if (!apps.includes(app)) {
+      if (!previous?.roles?.some((old) => Equal.equals(old, grant))) return yield* reject("Denied")
+      continue
+    }
+
+    if (config.enabled) yield* validate(tx, grant, config, others.find((row) => row.name === grant.fallback))
+    if (others.some((row) => row.roles?.some((item) => item.app === app && item.role === role))) {
+      return yield* reject("Conflict")
+    }
+  }
+})

@@ -58,3 +58,9 @@ Cancel with `POST /<app>/agents/runs/:id/cancel`, the equivalent system route or
 Add `children` to the policy for a fixed sequence of up to eight approved child definitions. Each entry needs `agent`, `revision` and `task`. Set `parallelism` between one and four. One executes children sequentially. Larger values allow independent work in parallel. The parent receives answers in declaration order. Children cannot delegate further, enable memory the parent lacks, change privacy or acquire more tools. Their maximum costs come out of the parent's budget before any call starts. A failed child stops the tree.
 
 For automatic runs, include `automaticTask` and a `schedule` or `event`. Schedules accept the [workflow](../execution/workflows.md) recurrence rules. A missed interval produces one catch-up run. Events use a registered name in the storage, fixture, application, webhook, workflow report or sync families. Each run receives the event's resource reference, never the entire event payload. The trigger runs with the original app permissions and no interactive verification.
+
+## Installed applications
+
+Grant `agents.run` and `intelligence.use` to the installation. Use the installation ID when assigning roles. Tool calls also require `connections.execute` and a current binding. Review the definition revision, input class, limits and tools before submitting. The SDK exposes the run status, answer, cost and step history without exposing the owner's instructions.
+
+Use the application pause control to stop work for one application. The owner stop switch covers every application. Inspect the run timeline and any pending approvals before resuming.

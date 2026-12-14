@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { cacheConfig, connect } from "@envoyos/cache/Valkey"
+import { capacity } from "@envoyos/limits/Policy"
 import { Config, Effect } from "effect"
 
 import { charge } from "./Sensitive.ts"
@@ -39,7 +40,16 @@ export function admission() {
     }
 
     const key = bucket(method, path)
-    return ++counts[key] <= limits[key] ? 0 : Math.ceil((reset - now) / 1000)
+    const decision = capacity({
+      scope: key,
+      unit: "requests",
+      limit: limits[key],
+      settled: counts[key],
+      resetsAt: reset
+    }, 1)
+    if (decision.blocked) return Math.ceil((reset - now) / 1000)
+    counts[key] = decision.projected
+    return 0
   }
 }
 

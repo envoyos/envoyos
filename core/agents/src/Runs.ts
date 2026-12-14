@@ -35,7 +35,11 @@ export const list = Effect.fn("Agents.list")(function*(principal: Principal, app
     inArray(definitions.app, visible(principal, app))
   )).orderBy(definitions.app, definitions.id)
 
+  const [control] = yield* db.select().from(controls).where(eq(controls.owner, principal.owner))
+
   return rows.map((row) => ({
+    paused: control?.pausedApps.includes(row.app) ?? false,
+    globalPaused: control?.paused ?? false,
     id: row.id,
     app: row.app,
     name: row.policy.name,
@@ -157,7 +161,7 @@ export const cancel = Effect.fn("Agents.cancel")(function*(principal: Principal,
  * @category operations
  * @since 0.0.1
  */
-export const stop = Effect.fn("Agents.stop")(function*(principal: Principal, paused: boolean) {
+export const stop = Effect.fn("Agents.stop")(function*(principal: Principal, paused: boolean, app?: string) {
   yield* fresh(principal)
 
   const db = yield* Database
@@ -166,19 +170,34 @@ export const stop = Effect.fn("Agents.stop")(function*(principal: Principal, pau
     const call = yield* context(tx, principal)
     const owner = principal.owner
 
-    yield* tx.insert(controls).values({ owner, paused }).onConflictDoUpdate({
-      target: controls.owner,
-      set: { paused, ...paused ? { epoch: sql`${controls.epoch}+1` } : {} }
-    })
+    if (app !== undefined) {
+      if (!principal.apps.includes(app)) return yield* reject("Denied")
+
+      yield* tx.insert(controls).values({ owner, pausedApps: paused ? [app] : [] }).onConflictDoUpdate({
+        target: controls.owner,
+        set: {
+          pausedApps: paused
+            ? sql`array_append(array_remove(${controls.pausedApps}, ${app}), ${app})`
+            : sql`array_remove(${controls.pausedApps}, ${app})`
+        }
+      })
+    } else {
+      yield* tx.insert(controls).values({ owner, paused }).onConflictDoUpdate({
+        target: controls.owner,
+        set: { paused, ...paused ? { epoch: sql`${controls.epoch}+1` } : {} }
+      })
+    }
 
     if (paused) {
       const changed = yield* tx.update(runs).set({ status: "cancelled", updated: call.now })
-        .where(and(eq(runs.owner, owner), inArray(runs.status, active))).returning()
+        .where(
+          and(eq(runs.owner, owner), app === undefined ? undefined : eq(runs.app, app), inArray(runs.status, active))
+        ).returning()
 
       yield* Effect.forEach(changed, (row) => progress(tx, row))
     }
 
-    yield* audit(call, paused ? "agent.stop" : "agent.resume", owner)
+    yield* audit(call, paused ? "agent.stop" : "agent.resume", app ?? owner)
 
     return { paused }
   }))

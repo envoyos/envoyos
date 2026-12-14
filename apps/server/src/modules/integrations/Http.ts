@@ -23,6 +23,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { session } from "../identity/BrowserSession.ts"
+import { availableApps } from "./Installed.ts"
 
 const failure = (error: unknown) => {
   const respond = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
@@ -53,10 +54,16 @@ const failure = (error: unknown) => {
 
 const authorize =
   (apps: ReadonlyArray<string>, app: string) => <A, E, R>(work: (principal: Principal) => Effect.Effect<A, E, R>) =>
-    session(apps, app, (call) =>
-      call.actor?.kind === "owner"
-        ? Effect.succeed({ owner: call.actor.id, fresh: call.actor.fresh, apps, trace: call.traceId })
-        : denied).pipe(Effect.flatMap(work), Effect.catch(failure))
+    session(apps, app, (call) => Effect.gen(function*() {
+      if (call.actor?.kind !== "owner") return yield* denied
+
+      return {
+        owner: call.actor.id,
+        fresh: call.actor.fresh,
+        apps: app === "system" ? yield* availableApps(call, apps) : [app],
+        trace: call.traceId
+      }
+    })).pipe(Effect.flatMap(work), Effect.catch(failure))
 
 const first = <A>(rows: ReadonlyArray<A>) => rows.length ? Effect.succeed(rows[0]) : Effect.fail(reject("Missing"))
 
@@ -79,6 +86,7 @@ export const integrationRoutes = (config: ServerConfig) => {
       providers: () => owner(() => Effect.succeed(Catalogue.providers)),
       operations: ({ query }) => owner(() => Effect.succeed(Catalogue.search(query.q))),
       describe: ({ params }) => owner(() => Catalogue.describe(params.name)),
+      previewOperation: ({ params, payload }) => owner((actor) => Executions.preview(actor, params.app, payload)),
       testOperation: ({ params, payload }) => owner((actor) => Executions.invoke(actor, params.app, payload, "owner")),
 
       connections: () => owner((actor) => Connections.list(actor.owner)),

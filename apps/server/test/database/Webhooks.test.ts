@@ -198,15 +198,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
           return { status: seen.length === 1 ? 503 : 202, retryAfter: "60" }
         })
 
-        yield* deliver(receiver)
+        yield* deliver(receiver, ["alpha"])
         yield* db.transaction((tx) => Endpoints.change(call(tx), endpoint.id, { key: second }))
         yield* TestClock.adjust("59 seconds")
-        yield* deliver(receiver)
+        yield* deliver(receiver, ["alpha"])
 
         assert.lengthOf(seen, 1)
 
         yield* TestClock.adjust("1 second")
-        yield* Effect.all([deliver(receiver), deliver(receiver)], { concurrency: 2 })
+        yield* Effect.all([deliver(receiver, ["alpha"]), deliver(receiver, ["alpha"])], { concurrency: 2 })
 
         assert.deepEqual(seen, [seen[0], seen[0]])
 
@@ -216,7 +216,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         assert.deepEqual(result.attempts.map((attempt) => attempt.version), [2, 1])
 
         yield* push()
-        yield* deliver(() => Effect.succeed({ failure: "Uncertain" }))
+        yield* deliver(() => Effect.succeed({ failure: "Uncertain" }), ["alpha"])
 
         const current = (yield* history).outgoing[0]
         assert.strictEqual(current.state, "unknown")
@@ -225,8 +225,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
 
         assert.instanceOf(retry, Endpoints.WebhookError)
 
+        const stale = db.transaction((tx) => Endpoints.replay({ ...call(tx), apps: [] }, current.id, "absent"))
+
+        assert.strictEqual((yield* Effect.flip(stale))._tag, "Unauthorized")
+
         yield* db.transaction((tx) => Endpoints.replay(call(tx), current.id, "confirmed"))
-        yield* deliver(receiver)
+        yield* deliver(receiver, ["alpha"])
 
         assert.lengthOf(seen, 2)
       }).pipe(

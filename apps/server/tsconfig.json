@@ -22,6 +22,9 @@
       "path": "../../packages/protocol"
     },
     {
+      "path": "../../core/limits"
+    },
+    {
       "path": "../../core/identity"
     },
     {

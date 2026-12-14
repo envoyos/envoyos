@@ -69,10 +69,19 @@ const rates = {
  */
 export const pricing = Schema.Struct({
   revision: positive,
+  expiresAt: Schema.optionalKey(Schema.Int),
   ...rates,
   tool: Schema.optionalKey(count),
   fixed: Schema.optionalKey(count)
 })
+
+const binding = {
+  app: name,
+  role: name,
+  fallback: Schema.optionalKey(name),
+  allowExternal: Schema.optionalKey(Schema.Boolean),
+  allowCrossProvider: Schema.optionalKey(Schema.Boolean)
+}
 
 /**
  * A profile name has one active revision and may compete for several aliases.
@@ -88,7 +97,7 @@ export const profile = Schema.Struct({
   connection: Schema.optionalKey(id),
   integration: Schema.optionalKey(id),
   apps: Schema.Array(name),
-  roles: Schema.optionalKey(Schema.Array(Schema.Struct({ app: name, role: name }))),
+  roles: Schema.optionalKey(Schema.Array(Schema.Struct(binding))),
   aliases: Schema.Array(name),
   modes: Schema.Array(mode),
   enabled: Schema.Boolean,
@@ -128,6 +137,9 @@ export const connection = Schema.Struct({
   id,
   provider: providers,
   name: Schema.NonEmptyString,
+  createdAt: Schema.optionalKey(Schema.NullOr(Schema.Int)),
+  rotatedAt: Schema.optionalKey(Schema.NullOr(Schema.Int)),
+  lastUsedAt: Schema.optionalKey(Schema.NullOr(Schema.Int)),
   enabled: Schema.Boolean
 })
 
@@ -200,8 +212,7 @@ export function supports(config: typeof profile.Type, app: string, role: string)
  * @since 0.0.1
  */
 export const assignment = Schema.Struct({
-  app: name,
-  role: name,
+  ...binding,
   previous: Schema.NullOr(name),
   profile: Schema.NullOr(name)
 })
@@ -227,6 +238,19 @@ export const budget = Schema.Struct({
   perRequest: Schema.optionalKey(count),
   notifyAt: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
   paused: Schema.optionalKey(Schema.Boolean)
+})
+
+/**
+ * Identify a blocking constraint without exposing another application's usage.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const constraint = Schema.Struct({
+  id,
+  kind: Schema.Literals(["paused", "perRequest", "spend", "requests", "tokens"]),
+  period: budget.fields.period,
+  resetsAt: Schema.Int
 })
 
 /**
@@ -299,7 +323,7 @@ export const chunk = Schema.Union([
   Schema.Struct({ type: Schema.Literal("text"), text: Schema.String }),
   Schema.Struct({ type: Schema.Literal("tool"), proposal }),
   Schema.Struct({ type: Schema.Literal("completed"), result }),
-  Schema.Struct({ type: Schema.Literal("failed"), reason: Schema.String })
+  Schema.Struct({ type: Schema.Literal("failed"), reason: Schema.String, constraint: Schema.optionalKey(constraint) })
 ])
 
 /**

@@ -8,6 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
+import { capacity } from "@envoyos/limits/Policy"
 import { and, eq } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -103,7 +104,7 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
 
     yield* access.check(tx, "reserve", bytes)
     const { stored, reserved } = yield* usage(tx, app, owner)
-    if (bytes > limit - stored - reserved) {
+    if (capacity({ scope: app, unit: "bytes", limit, settled: stored, held: reserved }, bytes).blocked) {
       yield* Effect.logWarning("Storage quota exceeded", { app, bytes, stored, reserved, limit })
       return yield* new UploadError({ reason: "QuotaExceeded" })
     }

@@ -52,7 +52,7 @@ const receipt = Schema.Struct({ id: uuid, status: Agents.status })
 
 const cancelled = Schema.Struct({ cancelled: Schema.Int })
 
-const stop = Schema.Struct({ paused: Schema.Boolean })
+const stop = Schema.Struct({ paused: Schema.Boolean, app: Schema.optionalKey(Schema.NonEmptyString) })
 
 /**
  * Owner-only settings, emergency switch and execution history.
@@ -64,7 +64,14 @@ const stop = Schema.Struct({ paused: Schema.Boolean })
 export const agents = HttpApiGroup.make("agents").add(
   HttpApiEndpoint.get("list", "/system/agents", {
     error,
-    success: Schema.Array(Schema.Struct({ ...reference, definition: Schema.optionalKey(Agents.definition) }))
+    success: Schema.Array(
+      Schema.Struct({
+        ...reference,
+        paused: Schema.Boolean,
+        globalPaused: Schema.Boolean,
+        definition: Schema.optionalKey(Agents.definition)
+      })
+    )
   }),
   HttpApiEndpoint.post("configure", "/system/agents", {
     error,

@@ -5,13 +5,23 @@
  * @since 0.0.1
  */
 import { DecryptCommand, KMSClient } from "@aws-sdk/client-kms"
-import { and, eq, ne } from "drizzle-orm"
+import { and, eq, ne, sql } from "drizzle-orm"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto"
 
 import { audit, type Call, denied } from "./Contract.ts"
-import { vault } from "./Schema.ts"
+import { events, vault } from "./Schema.ts"
+
+/**
+ * Read last use from the audit log. Credential reads can share a lock without upgrading it to a write.
+ *
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const lastUsedAt = sql<number | null>`(select max(${events.at}) from ${events}
+  where ${events.target} = ${vault.id}::text and ${events.action} = 'credential.use')`.mapWith(Number)
 
 const version = Schema.String.check(Schema.isPattern(/^[a-z0-9_-]{1,32}$/))
 
@@ -136,7 +146,7 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
 
       const row = { id: randomUUID(), owner: call.actor.id, service, purpose, version: current }
       const ciphertext = yield* seal(row, value)
-      yield* call.tx.insert(vault).values({ ...row, ciphertext })
+      yield* call.tx.insert(vault).values({ ...row, ciphertext, createdAt: call.now })
       yield* audit(call, "credential.store", row.id)
 
       return row.id
@@ -187,7 +197,7 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
     if (!row) return { complete: true }
 
     const ciphertext = yield* seal(row, yield* open(row))
-    yield* call.tx.update(vault).set({ version: current, ciphertext }).where(eq(vault.id, row.id))
+    yield* call.tx.update(vault).set({ version: current, ciphertext, rotatedAt: call.now }).where(eq(vault.id, row.id))
     yield* audit(call, "credential.rotate", row.id)
 
     return { complete: false, id: row.id }
@@ -214,7 +224,7 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
 
     const ciphertext = yield* seal(row, value)
 
-    yield* call.tx.update(vault).set({ ciphertext, version: current }).where(eq(vault.id, id))
+    yield* call.tx.update(vault).set({ ciphertext, version: current, rotatedAt: call.now }).where(eq(vault.id, id))
     yield* audit(call, "credential.replace", row.id)
   })
 

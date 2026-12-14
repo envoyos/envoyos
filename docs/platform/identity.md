@@ -77,7 +77,9 @@ The viewer supports [files, collections and upload drops](storage.md). Text rema
 
 On a clean browser enter an offline code and select **Recover account**. Register a new passkey and replace the offline codes. Recovery removes old owner keys, clears session families, revokes devices and shares, disables guests and suspends stored credentials. Review the audit history. Pair devices again and issue new invitations and shares individually.
 
-The vault reads `VAULT_FILE`. The [host instructions](../operations/host.md) encrypt the key ring with SOPS and mount it separately from PostgreSQL. Keep the offline age key separate from database backups. Passkey recovery cannot restore a lost encryption key.
+The owner’s credential inventory shows the service, purpose, key version, suspension state, creation and rotation times, last audited use and dependent models, app slots, webhooks and channels. Check these references before changing a key. Rotating the vault encryption key re-encrypts each stored value. It does not change a provider’s API key. To replace a provider key, reconnect that account and grant access again.
+
+The vault reads `VAULT_FILE` by default. [Vault and AWS KMS](infrastructure.md) can supply the same ring. Restart all API and worker processes after updating the ring. The [host instructions](../operations/host.md) encrypt the key ring with SOPS and mount it separately from PostgreSQL. Keep the offline age key separate from database backups. Passkey recovery cannot restore a lost encryption key.
 
 1. Add a fresh 32-byte random key as 64 lowercase hex characters under a new key ID in `keys`. Set `current` to that ID. Preserve old versions. Encrypt the updated file and verify offline decryption before replacing the deployed secret.
 2. Remount the updated file and recreate the server container. Call `vault-rotate` repeatedly. Each request commits one record. Resume after interruption until `complete` is true.

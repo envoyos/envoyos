@@ -16,6 +16,7 @@
     "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",
     "@envoyos/integrations": "workspace:*",
+    "@envoyos/limits": "workspace:*",
     "@envoyos/mcp": "workspace:*",
     "@envoyos/notifications": "workspace:*",
     "@envoyos/protocol": "workspace:*",

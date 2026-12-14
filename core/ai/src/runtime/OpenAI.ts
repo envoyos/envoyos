@@ -10,12 +10,21 @@ import type { Credentials } from "@envoyos/identity/Credentials"
 import { Effect, Exit, Schema, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 
-import { authorize, type Binding } from "./Authorization.ts"
+import { authorize, type Binding, failure, unavailable } from "./Authorization.ts"
 import { counts } from "./Usage.ts"
 
 type Usage = OpenAiSchema.ResponseUsage
 
-const completed = Schema.Struct({ response: Schema.Struct({ usage: OpenAiSchema.ResponseUsage }) })
+const completed = Schema.Struct({
+  response: Schema.Struct({
+    usage: OpenAiSchema.ResponseUsage,
+    output: Schema.Array(Schema.Struct({ type: Schema.String }))
+  })
+})
+
+function proposals(output: ReadonlyArray<{ readonly type: string }>) {
+  return output.filter((item) => item.type === "function_call").length
+}
 
 /**
  * Recheck the selected revision before every call, even on retries.
@@ -29,6 +38,9 @@ export const openAiClient = Effect.fnUntraced(function*(binding: Binding) {
 
   const prepare = Effect.fnUntraced(
     function*(payload: Parameters<OpenAiClient.Service["createResponseStream"]>[0], streaming: boolean) {
+      // Hosted tools execute outside our approval and pricing policy.
+      if (payload.tools?.some((tool) => tool.type !== "function")) return yield* unavailable(undefined)
+
       const { apiKey, settle } = yield* authorize(binding, streaming, {
         provider: "openai",
         model: payload.model,
@@ -50,8 +62,14 @@ export const openAiClient = Effect.fnUntraced(function*(binding: Binding) {
         const { client, settle } = yield* prepare(options, false)
         const result = yield* Effect.exit(restore(client.createResponse({ ...options, store: false })))
 
-        const usage = Exit.isSuccess(result) ? result.value[0].usage : undefined
-        yield* settle(usage ? counts(usage) : undefined)
+        if (Exit.isFailure(result)) {
+          yield* settle(undefined, failure(result.cause))
+          return yield* result
+        }
+
+        const [response] = result.value
+
+        yield* settle(response.usage ? counts(response.usage, proposals(response.output)) : undefined)
         return yield* result
       })).pipe(Effect.provide(context)),
     createResponseStream: (options) =>
@@ -60,20 +78,26 @@ export const openAiClient = Effect.fnUntraced(function*(binding: Binding) {
         const result = yield* Effect.exit(restore(client.createResponseStream({ ...options, store: false })))
 
         if (Exit.isFailure(result)) {
-          yield* settle(undefined)
+          yield* settle(undefined, failure(result.cause))
           return yield* result
         }
 
         const [response, events] = result.value
-        let usage: Usage | undefined | null
+        let usage: Usage | undefined
+        let tools = 0
         const stream = events.pipe(
           Stream.tap((event) => Effect.sync(() => {
             if (
               (event.type === "response.completed" || event.type === "response.incomplete") &&
               Schema.is(completed)(event)
-            ) usage = event.response.usage
+            ) {
+              usage = event.response.usage
+              tools = proposals(event.response.output)
+            }
           })),
-          Stream.ensuring(Effect.suspend(() => settle(usage ? counts(usage) : undefined)).pipe(Effect.orDie))
+          Stream.ensuring(
+            Effect.suspend(() => settle(usage ? counts(usage, tools) : undefined, "Interrupted")).pipe(Effect.orDie)
+          )
         )
 
         return [response, stream] as const

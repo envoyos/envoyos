@@ -4,45 +4,26 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Database, type Transaction } from "@envoyos/database/Database"
+import { Database } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
 import { audit } from "@envoyos/identity/Contract"
-import { Credentials } from "@envoyos/identity/Credentials"
+import { Credentials, lastUsedAt } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import type { posthog, rename, tokenConnection } from "@envoyos/protocol/Integrations"
 import { and, eq, sql } from "drizzle-orm"
-import { Clock, Effect, Redacted, Schema } from "effect"
+import { Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { credential, owned, read, summary } from "./Access.ts"
 import { context, fresh, type Principal, reject } from "./Authority.ts"
 import * as OAuth from "./providers/google/OAuth.ts"
 import { discover, identify } from "./providers/Operations.ts"
 import { adapters, tokenProviders } from "./providers/Registry.ts"
 import { bindings, connections, targets } from "./Schema.ts"
 
+export { credential } from "./Access.ts"
+
 type Account = typeof connections.$inferSelect
-
-const tokens = Schema.fromJsonString(
-  Schema.Struct({ access: Schema.NonEmptyString, refresh: Schema.optionalKey(Schema.NonEmptyString) })
-)
-
-const summary = ({ credential: _, ...account }: Account) => account
-
-const owned = (owner: string, id: string) => and(eq(connections.owner, owner), eq(connections.id, id))
-
-const read = Effect.fnUntraced(function*(tx: Transaction, principal: Principal, row: Account) {
-  const service = yield* Credentials
-  const call = yield* context(tx, principal)
-
-  return yield* service.use(
-    call,
-    row.credential,
-    "integrations",
-    row.id,
-    (secret) =>
-      Schema.decodeUnknownEffect(tokens)(Redacted.value(secret)).pipe(Effect.mapError(() => reject("Reauthorize")))
-  )
-})
 
 const save = Effect.fnUntraced(function*(
   principal: Principal,
@@ -50,7 +31,7 @@ const save = Effect.fnUntraced(function*(
     provider: Account["provider"]
     origin: string
     label: string
-    token: typeof tokens.Type
+    token: { readonly access: string; readonly refresh?: string }
     expires: number | null
     scopes: ReadonlyArray<string>
   },
@@ -61,6 +42,16 @@ const save = Effect.fnUntraced(function*(
 
   const db = yield* Database
   const service = yield* Credentials
+
+  if (reconnect && revision === undefined) {
+    const [current] = yield* db.select({ revision: connections.revision }).from(connections)
+      .where(owned(principal.owner, reconnect))
+
+    if (!current) return yield* reject("Missing")
+
+    revision = current.revision
+  }
+
   const { subject } = yield* identify(account.provider, {
     origin: account.origin,
     token: Redacted.make(account.token.access)
@@ -90,6 +81,7 @@ const save = Effect.fnUntraced(function*(
       scopes: [...account.scopes],
       state: "active",
       expires: account.expires,
+      refreshUntil: null,
       revision: (old?.revision ?? 0) + 1,
       checked: call.now,
       health: "healthy",
@@ -116,7 +108,7 @@ const save = Effect.fnUntraced(function*(
       trace: principal.trace
     })
 
-    return summary(stored)
+    return { ...summary(stored), createdAt: call.now, rotatedAt: null, credentialUsedAt: null }
   }))
 })
 
@@ -189,9 +181,16 @@ export const connectToken = (principal: Principal, request: typeof tokenConnecti
  */
 export const list = Effect.fn("Accounts.list")(function*(owner: string, id?: string) {
   const db = yield* Database
-  const rows = yield* db.select().from(connections).where(id ? owned(owner, id) : eq(connections.owner, owner))
+  const rows = yield* db.select({
+    account: connections,
+    createdAt: vault.createdAt,
+    rotatedAt: vault.rotatedAt,
+    credentialUsedAt: lastUsedAt
+  }).from(connections)
+    .innerJoin(vault, and(eq(vault.id, connections.credential), eq(vault.owner, owner)))
+    .where(id ? owned(owner, id) : eq(connections.owner, owner))
 
-  return rows.map(summary)
+  return rows.map(({ account, ...dates }) => ({ ...summary(account), ...dates }))
 })
 
 /**
@@ -214,67 +213,6 @@ export const label = Effect.fn("Accounts.rename")(
 
       return summary(row)
     }))
-  }
-)
-
-/**
- * Serializes token rotation under the connection lock. Rotating a token never broadens a grant.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
-export const credential = Effect.fn("Accounts.credential")(
-  function*(principal: Principal, id: string, revision?: number) {
-    const db = yield* Database
-
-    const result = yield* db.transaction((tx) => Effect.gen(function*() {
-      const [row] = yield* tx.select().from(connections).where(owned(principal.owner, id)).for("update")
-      const now = yield* Clock.currentTimeMillis
-
-      if (!row || row.state !== "active" || revision !== undefined && row.revision !== revision) {
-        return yield* reject("Denied")
-      }
-
-      if ((row.cooldown ?? 0) > now) return yield* reject("Limited")
-
-      const token = yield* read(tx, principal, row)
-      const origin = row.origin
-
-      if (row.expires === null || row.expires > now + 60000) {
-        return { account: summary(row), origin, token: Redacted.make(token.access) }
-      }
-
-      const rotated = token.refresh ?
-        yield* OAuth.refresh(token.refresh).pipe(Effect.catchIf(
-          (error) => error._tag === "IntegrationError" && error.reason === "Reauthorize",
-          () => Effect.succeed(null)
-        )) :
-        null
-
-      if (!rotated || rotated.scopes && row.scopes.some((scope) => !rotated.scopes?.includes(scope))) {
-        yield* tx.update(connections).set({ state: "reauthorize", health: "consent", revision: row.revision + 1 })
-          .where(eq(connections.id, id))
-        yield* publish(tx, { app: "system", name: "connection.health", id })
-
-        return null
-      }
-
-      const service = yield* Credentials
-      const call = yield* context(tx, principal)
-      const updated = Redacted.make(JSON.stringify({ access: rotated.access, refresh: rotated.refresh }))
-
-      yield* service.replace(call, row.credential, "integrations", row.id, updated)
-      yield* tx.update(connections).set({ expires: rotated.expires }).where(eq(connections.id, id))
-
-      return { account: summary(row), origin, token: Redacted.make(rotated.access) }
-    }))
-
-    if (!result) {
-      return yield* reject("Reauthorize")
-    }
-
-    return result
   }
 )
 

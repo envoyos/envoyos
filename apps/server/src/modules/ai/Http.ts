@@ -17,28 +17,40 @@ import { contract } from "@envoyos/ai/generation/Structured"
 import * as Models from "@envoyos/ai/Models"
 import * as Reports from "@envoyos/ai/Reports"
 import { applicationAI, intelligence } from "@envoyos/api/Intelligence"
+import { listActive, visible } from "@envoyos/applications/Registry"
 import type { Database } from "@envoyos/database/Database"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import { providers } from "@envoyos/protocol/AI"
 import type { query } from "@envoyos/protocol/Knowledge"
-import { Effect, Schema, Stream } from "effect"
+import { Clock, Effect, Schema, Stream } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { discover } from "@envoyos/ai/providers/Transport"
 import { session } from "../identity/BrowserSession.ts"
+import { availableApps } from "../integrations/Installed.ts"
 import { searchPolicy } from "../workspace/http.ts"
 import { providers as searchProviders } from "../workspace/Providers.ts"
 import { catalogPrices, pricedProfile } from "./Catalog.ts"
 import { suggestFilters } from "./Filters.ts"
 
 const authorize = (apps: ReadonlyArray<string>, app: string) =>
-  session(apps, app, (call) =>
-    call.actor?.kind === "owner"
-      ? Effect.succeed({ owner: call.actor.id, apps, fresh: call.actor.fresh, trace: call.traceId } satisfies Principal)
-      : denied)
+  session(
+    apps,
+    app,
+    Effect.fnUntraced(function*(call) {
+      if (call.actor?.kind !== "owner") return yield* denied
+
+      return {
+        owner: call.actor.id,
+        apps: app === "system" ? yield* availableApps(call, apps) : apps,
+        fresh: call.actor.fresh,
+        trace: call.traceId
+      } satisfies Principal
+    })
+  )
 
 const failure = (error: unknown) => {
   const respond = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
@@ -52,6 +64,9 @@ const failure = (error: unknown) => {
       case "Denied":
         return respond(401, "Unauthorized")
       case "Budget":
+        return Effect.succeed(
+          HttpServerResponse.jsonUnsafe({ _tag: "Budget", constraint: error.constraint }, { status: 402 })
+        )
       case "Unpriced":
         return respond(402, "Budget")
       case "Limited":
@@ -122,12 +137,31 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
           owner((actor) => Effect.gen(function*() {
             const config = payload.pricing
               ? payload
-              : pricedProfile(payload, payload.provider === "ollama" ? [] : yield* read)
+              : pricedProfile(payload, payload.provider === "ollama" ? [] : yield* read, yield* Clock.currentTimeMillis)
             if (!config.pricing && config.enabled) return yield* new AIError({ reason: "Unpriced" })
             return yield* Models.configure({ ...actor, apps: [...actor.apps, "system"] }, config)
           })),
 
         budgets: () => owner((actor) => json(Budgets.list(actor))),
+        roles: () =>
+          session(
+            apps,
+            "system",
+            Effect.fnUntraced(function*(call) {
+              if (call.actor?.kind !== "owner") return yield* denied
+              return yield* listActive(call).pipe(
+                Effect.map((rows) =>
+                  rows.filter((row) => row.credential && row.grants.includes("intelligence.use")).flatMap((row) =>
+                    (row.release.manifest.intelligence ?? []).map((role) => ({
+                      ...role,
+                      app: row.id,
+                      name: visible(row).name
+                    }))
+                  )
+                )
+              )
+            })
+          ).pipe(Effect.catch(failure)),
         assignRole: ({ payload }) =>
           owner((actor) => json(Models.assign({ ...actor, apps: [...actor.apps, "system"] }, payload))),
         removeBudget: ({ params }) => owner((actor) => json(Budgets.remove(actor, params.id))),

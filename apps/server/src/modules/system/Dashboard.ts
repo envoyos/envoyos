@@ -22,6 +22,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { session } from "../identity/BrowserSession.ts"
+import { credentialFields } from "../identity/CredentialInventory.ts"
 import { storageInventory } from "../storage/Inventory.ts"
 import { failure } from "./Access.ts"
 
@@ -160,13 +161,7 @@ export function dashboardRoutes(config: ServerConfig) {
                   and(eq(invitations.owner, actor.id), cursor ? lt(invitations.id, cursor) : undefined)
                 ).orderBy(desc(invitations.id)).limit(50)
             case "credentials":
-              return yield* tx.select({
-                id: vault.id,
-                service: vault.service,
-                purpose: vault.purpose,
-                version: vault.version,
-                suspended: vault.suspended
-              }).from(vault)
+              return yield* tx.select(credentialFields).from(vault)
                 .where(and(eq(vault.owner, actor.id), cursor ? lt(vault.id, cursor) : undefined)).orderBy(
                   desc(vault.id)
                 ).limit(50)

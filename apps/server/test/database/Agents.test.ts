@@ -150,6 +150,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
       }
       const agent = yield* Definitions.save(owner, { app: "alpha", definition })
 
+      const pending = { task: "Schedule", key: randomUUID(), revision: agent.revision }
+      const beforePause = yield* Runs.submit(owner, "alpha", agent.id, pending)
+
+      yield* Runs.stop(owner, true, "alpha")
+      assert.isTrue((yield* Runs.list(owner))[0].paused)
+      assert.isFalse((yield* Runs.list(owner))[0].globalPaused)
+      assert.containsSubset(yield* Effect.flip(Runs.submit(owner, "alpha", agent.id, pending)), { reason: "Denied" })
+
+      yield* Runs.stop(owner, false, "alpha")
+      assert.strictEqual((yield* Runs.inspect(owner, beforePause.id)).status, "cancelled")
+
       const approved = Effect.fnUntraced(function*() {
         const input = { task: "Schedule", key: randomUUID(), revision: agent.revision }
         const { id } = yield* Runs.submit(owner, "alpha", agent.id, input)

@@ -87,7 +87,14 @@ export const dispatch = Effect.fnUntraced(function*(apps: ReadonlyArray<string>)
     or(lte(definitions.next, now), isNotNull(definitions.eventAfter))
   )
   const candidates = yield* db.select({ id: definitions.id, revision: definitions.revision }).from(definitions)
-    .innerJoin(controls, and(eq(controls.owner, definitions.owner), eq(controls.paused, false))).where(ready)
+    .innerJoin(
+      controls,
+      and(
+        eq(controls.owner, definitions.owner),
+        eq(controls.paused, false),
+        sql`not (${definitions.app} = any(${controls.pausedApps}))`
+      )
+    ).where(ready)
 
   for (const candidate of candidates) {
     yield* db.transaction((tx) => Effect.gen(function*() {

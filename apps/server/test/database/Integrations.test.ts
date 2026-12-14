@@ -1,15 +1,18 @@
 import { assert, layer } from "@effect/vitest"
+import { Database } from "@envoyos/database/Database"
+import { vault } from "@envoyos/identity/Schema"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
 import * as OAuth from "@envoyos/integrations/providers/google/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import * as Sync from "@envoyos/integrations/Sync"
-import { Deferred, Effect, Fiber, Redacted } from "effect"
+import { Clock, Deferred, Effect, Fiber, Redacted } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { credentialFields } from "../../src/modules/identity/CredentialInventory.ts"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -42,7 +45,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       const authorize = Effect.fnUntraced(function*(code: string, reconnect?: string) {
         const request = yield* OAuth.start(owner, session, callback, {
           label: "Calendar",
-          operations: [list, create],
+          operations: [list, create, "google.gmail.messages.send"],
           ...reconnect ? { reconnect } : {}
         })
         const consent = new URL(request.url)
@@ -109,10 +112,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* TestClock.adjust("1 hour")
 
-        const results = yield* Effect.all([
+        const results = yield* TestClock.withLive(Effect.all([
           Executions.invoke(owner, "alpha", invocation(first)),
           Executions.invoke(owner, "beta", invocation(shared))
-        ], { concurrency: 2 })
+        ], { concurrency: 2 }))
 
         assert.deepStrictEqual(refreshes, ["work"])
         assert.deepStrictEqual(results.map((result) => result.data), [
@@ -153,7 +156,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.strictEqual(replay.receipt.state, "completed")
         assert.deepStrictEqual(writes, ["work"])
 
-        const sync = yield* Sync.create(owner, "alpha", { ...invocation(first), interval: 60000 })
+        const subscribe = Sync.create(owner, "alpha", { ...invocation(first), interval: 60000 })
+        const [sync, replacement] = yield* Effect.all([subscribe, subscribe], { concurrency: 2 })
+
+        assert.strictEqual(sync.id, replacement.id)
+        assert.deepStrictEqual([sync.generation, replacement.generation].sort(), [1, 2])
+
         const snapshot = Sync.snapshot(owner, "alpha", sync.id)
 
         yield* Sync.tick(owner.apps)
@@ -163,6 +171,30 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         yield* Sync.tick(owner.apps)
 
         assert.deepStrictEqual(yield* snapshot, [{ items: [{ id: "work" }] }, { items: [{ id: "work-2" }] }])
+
+        yield* Connections.discoverTargets(owner, work.id, "account")
+
+        const email = yield* Bindings.assign(owner, {
+          app: "alpha",
+          environment: "development",
+          slot: "updates",
+          connection: work.id,
+          target: "me",
+          kind: "account",
+          operations: ["google.gmail.messages.send"],
+          policy: { destinations: ["owner@example.test"] }
+        })
+        const message = {
+          ...invocation(email, "google.gmail.messages.send"),
+          input: { to: "owner@example.test", subject: "Planning", text: "Sensitive message" }
+        }
+        const inspection = yield* Executions.preview(owner, "alpha", message)
+        assert.isTrue(inspection.approval)
+        assert.notInclude(JSON.stringify(inspection), message.input.text)
+
+        const redirected = { ...message, input: { ...message.input, to: "other@example.test" } }
+        assert.include(yield* Effect.flip(Executions.invoke(owner, "alpha", redirected)), { reason: "Denied" })
+        assert.strictEqual((yield* Executions.invoke(owner, "alpha", message)).receipt.state, "pending")
 
         const waiting = yield* Executions.invoke(owner, "alpha", { ...request, key: randomUUID() })
         const disconnected = yield* Connections.disconnect(owner, work.id)
@@ -189,6 +221,60 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         assert.strictEqual(reduced.receipt.reason, "Reauthorize")
         assert.include(yield* Effect.flip(Executions.invoke(owner, "alpha", invocation(second))), { reason: "Denied" })
         assert.deepStrictEqual(writes, ["work"])
+      }).pipe(Effect.provide([services, runtime]))
+    }))
+
+  it.effect("enforces a slot ceiling across concurrent requests and expires projected access", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, key, origin, services, reports } = yield* providerReceiver(callback)
+
+      yield* Effect.gen(function*() {
+        const account = yield* Connections.connectToken(owner, { origin, key: Redacted.make(key), label: "Metrics" })
+
+        yield* Connections.discoverTargets(owner, account.id, "project")
+
+        const slot = yield* Bindings.assign(owner, {
+          app: "alpha",
+          environment: "development",
+          slot: "private",
+          connection: account.id,
+          kind: "project",
+          target: "11",
+          operations: [summary, "posthog.flags.create"],
+          policy: {
+            inputFields: [],
+            outputFields: [],
+            dailyCalls: 1,
+            expiresAt: (yield* Clock.currentTimeMillis) + 86400001
+          }
+        })
+        const rejected = {
+          ...invocation(slot, "posthog.flags.create"),
+          input: { key: "feature", name: "Experiment", rollout: 10 }
+        }
+        const preview = Executions.preview(owner, "alpha", invocation(slot, summary))
+        const report = () => Executions.invoke(owner, "alpha", invocation(slot, summary))
+
+        assert.include(yield* Effect.flip(Executions.invoke(owner, "alpha", rejected)), { reason: "Denied" })
+        assert.strictEqual((yield* preview).dailyRemaining, 1)
+
+        const results = yield* Effect.all([Effect.result(report()), Effect.result(report())], { concurrency: 2 })
+
+        assert.deepStrictEqual(reports, ["11"])
+        assert.deepStrictEqual(results.find((result) => result._tag === "Success")?.success.data, {})
+        assert.include(results.find((result) => result._tag === "Failure")?.failure, { reason: "Limited" })
+        assert.strictEqual((yield* preview).dailyRemaining, 0)
+        const db = yield* Database
+        const inventory = yield* db.select(credentialFields).from(vault)
+        assert.isTrue(inventory.some((row) => row.dependents.includes("App · alpha / private")))
+        assert.notInclude(JSON.stringify(inventory), key)
+
+        yield* TestClock.adjust("1 day")
+        assert.strictEqual((yield* preview).dailyRemaining, 1)
+        yield* TestClock.adjust("1 milli")
+        assert.include(yield* Effect.flip(report()), { reason: "Denied" })
+        assert.deepStrictEqual(yield* Bindings.list(owner, "alpha"), [])
       }).pipe(Effect.provide([services, runtime]))
     }))
 
@@ -232,32 +318,41 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* TestClock.adjust("61 seconds")
 
-        const sent = yield* Deferred.make<(response: Response) => void>()
-        const delayedFetch: typeof fetch = () =>
-          new Promise<Response>((resolve) => {
-            Deferred.doneUnsafe(sent, Effect.succeed(resolve))
-          })
-        const delayed = yield* Effect.forkChild(
-          report(first).pipe(Effect.provideService(FetchHttpClient.Fetch, delayedFetch))
-        )
-
-        const reply = yield* Deferred.await(sent)
+        const pause = Effect.fnUntraced(function*<A, E, R>(request: Effect.Effect<A, E, R>) {
+          const sent = yield* Deferred.make<(response: Response) => void>()
+          const delayedFetch: typeof fetch = () =>
+            new Promise<Response>((resolve) => {
+              Deferred.doneUnsafe(sent, Effect.succeed(resolve))
+            })
+          const delayed = yield* Effect.forkChild(
+            request.pipe(Effect.provideService(FetchHttpClient.Fetch, delayedFetch))
+          )
+          return { delayed, reply: yield* Deferred.await(sent) }
+        })
+        const { delayed, reply } = yield* pause(report(first))
 
         assert.strictEqual((yield* report(second)).receipt.reason, "Unauthorized")
         assert.include(yield* Effect.flip(report(first)), { reason: "Denied" })
         assert.deepStrictEqual(reports, ["11", "22", "11", "22"])
 
-        const replacement = yield* Connections.connectToken(owner, {
+        const reconnect = Connections.connectToken(owner, {
           origin,
           label: "Metrics",
           key: Redacted.make(key),
           reconnect: account.id
         })
 
+        const replacement = yield* reconnect
         reply(new Response(null, { status: 401 }))
 
         assert.strictEqual((yield* Fiber.join(delayed)).receipt.reason, "Unauthorized")
         assert.deepStrictEqual((yield* Connections.list(owner.owner, account.id))[0], replacement)
+
+        const stale = yield* pause(reconnect)
+        const latest = yield* reconnect
+        stale.reply(Response.json({ uuid: owner.owner, organization: { id: "org" } }))
+        assert.include(yield* Effect.flip(Fiber.join(stale.delayed)), { reason: "Conflict" })
+        assert.deepStrictEqual((yield* Connections.list(owner.owner, account.id))[0], latest)
       }).pipe(Effect.provide([services, runtime]))
     }))
 })

@@ -5,16 +5,18 @@
  */
 import { NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { type Call, denied } from "@envoyos/identity/Contract"
+import { capacity } from "@envoyos/limits/Policy"
 import type { Job } from "@envoyos/sdk/Processing"
 import { type Access, processingLimit } from "@envoyos/storage/Contract"
-import { type lookup, mutate } from "@envoyos/storage/Objects"
+import { lookup, mutate } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { reserve } from "@envoyos/storage/uploads/Reservation"
 import { processingJobs } from "@envoyos/storage/uploads/Schema"
 import { complete } from "@envoyos/storage/uploads/Uploads"
-import { and, eq } from "drizzle-orm"
-import { Config, Effect } from "effect"
+import { and, eq, sql } from "drizzle-orm"
+import { Clock, Config, Effect, Option, Semaphore } from "effect"
 import sharp from "sharp"
 import { preview, recognize, scan } from "./Files.ts"
 import { collect, ProcessingError } from "./Transport.ts"
@@ -40,12 +42,17 @@ const adapter = Effect.fnUntraced(function*(kind: Request["kind"], mediaType: st
   }
 })
 
+// Return backpressure to the caller instead of queueing unbounded file buffers.
+const slots = Semaphore.makeUnsafe(4)
+
 const perform = Effect.fnUntraced(
-  function*(call: Call, access: Access, input: Input, kind: Request["kind"], key: string) {
+  function*(trace: string, access: Access, input: Input, kind: Request["kind"], key: string) {
     if (kind === "metadata" && !input.mediaType.startsWith("image/")) {
       return JSON.stringify({ bytes: input.bytes, mediaType: input.mediaType, sha256: input.sha256 })
     }
-    if (input.bytes > processingLimit) return yield* new ProcessingError({ reason: "TooLarge" })
+    if (capacity({ scope: access.app, unit: "bytes", limit: processingLimit }, input.bytes).blocked) {
+      return yield* new ProcessingError({ reason: "TooLarge" })
+    }
     const provider = yield* StorageProvider
     const bytes = yield* collect(yield* provider.read(input.location, input.key))
     if (bytes.length !== input.bytes || sha256Hex(bytes) !== input.sha256) {
@@ -74,7 +81,7 @@ const perform = Effect.fnUntraced(
     const body = text ?
       Buffer.from(
         yield* recognize(bytes, {
-          actor: { owner: access.owner, apps: [access.app], fresh: false, trace: call.traceId },
+          actor: { owner: access.owner, apps: [access.app], fresh: false, trace },
           app: access.app,
           profile: yield* Config.NonEmptyString("UPLOAD_OCR_PROFILE").pipe(Config.withDefault("ocr")),
           key
@@ -125,30 +132,96 @@ export const runJob = Effect.fn("Processing.run")(
       consent,
       updatedAt: now
     }
-    yield* tx.insert(processingJobs).values({ ...fields, state: "running" }).onConflictDoNothing()
-    const [job] = yield* tx.select().from(processingJobs).where(
-      and(
-        eq(processingJobs.objectId, input.id),
-        eq(processingJobs.kind, kind),
-        eq(processingJobs.implementation, implementation)
+    // Attempts fence expired workers. Never hold a transaction open for the processor.
+    const [lease] = yield* tx.insert(processingJobs).values({ ...fields, state: "running" })
+      .onConflictDoUpdate({
+        target: [processingJobs.objectId, processingJobs.kind, processingJobs.implementation],
+        set: { state: "running", consent, updatedAt: now, attempts: sql`${processingJobs.attempts} + 1` },
+        setWhere: sql`${processingJobs.state} = 'retry' or
+          (${processingJobs.state} = 'running' and ${processingJobs.updatedAt} <= ${now - 660000})`
+      }).returning()
+
+    if (!lease) {
+      const [job] = yield* tx.select().from(processingJobs).where(
+        and(
+          eq(processingJobs.objectId, input.id),
+          eq(processingJobs.kind, kind),
+          eq(processingJobs.implementation, implementation)
+        )
       )
-    ).for("update")
-    const { id, attempts, units } = job
-    if (job.state === "completed" || job.state === "rejected") {
-      return { id, implementation, attempts, units, state: job.state, output: job.output }
+      const { id, attempts, units, output, state } = job
+
+      return Effect.succeed({
+        id,
+        implementation,
+        attempts,
+        units,
+        state: state === "running" ? "retry" as const : state,
+        output
+      })
     }
-    const result = yield* perform(call, access, input, kind, id).pipe(
-      Effect.map((output) => ({ state: "completed" as const, output })),
-      Effect.catchTag("ProcessingError", (error) => Effect.gen(function*() {
-        if (error.reason === "Infected") {
-          yield* mutate(access, input.id, "delete", access)
-          return { state: "rejected" as const, output: null }
-        }
-        return { state: error.reason === "Unavailable" ? "retry" as const : "rejected" as const, output: null }
-      }))
+
+    const { id, attempts, units } = lease
+    const current = and(
+      eq(processingJobs.id, id),
+      eq(processingJobs.attempts, attempts),
+      eq(processingJobs.state, "running")
     )
-    const recorded = { ...result, attempts: job.state === "retry" ? attempts + 1 : attempts }
-    yield* tx.update(processingJobs).set({ ...recorded, consent, updatedAt: now }).where(eq(processingJobs.id, id))
-    return { id, implementation, units, ...recorded }
+    const scoped: Access = {
+      ...access,
+      check: Effect.fnUntraced(function*(transaction, mode, bytes) {
+        yield* access.check(transaction, mode, bytes)
+        const [active] = yield* transaction.select({ id: processingJobs.id }).from(processingJobs).where(current).for(
+          "share"
+        )
+
+        if (!active) return yield* denied
+      })
+    }
+    const check = Effect.fnUntraced(function*(transaction: Transaction) {
+      yield* scoped.check(transaction, "use", units)
+
+      if (!(yield* lookup(transaction, access, input.id, yield* Clock.currentTimeMillis))) return yield* denied
+    })
+    const trace = call.traceId
+
+    return Effect.gen(function*() {
+      const db = yield* Database
+      const outcome = yield* Effect.result(
+        Effect.gen(function*() {
+          yield* db.transaction(check)
+
+          return yield* perform(trace, scoped, input, kind, id)
+        }).pipe(
+          Effect.timeout("10 minutes"),
+          slots.withPermitsIfAvailable(1),
+          Effect.map((value) =>
+            Option.isSome(value)
+              ? { state: "completed" as const, output: value.value }
+              : { state: "retry" as const, output: null }
+          ),
+          Effect.catchTag("ProcessingError", (error) => Effect.gen(function*() {
+            if (error.reason === "Infected") yield* mutate(scoped, input.id, "delete", scoped)
+            return { state: error.reason === "Unavailable" ? "retry" as const : "rejected" as const, output: null }
+          }))
+        )
+      )
+
+      const result = outcome._tag === "Success" ? outcome.success : { state: "retry" as const, output: null }
+      const updatedAt = yield* Clock.currentTimeMillis
+      const [finished] = yield* db.transaction((transaction) => Effect.gen(function*() {
+        if (result.state === "completed") yield* check(transaction)
+
+        return yield* transaction.update(processingJobs).set({ ...result, updatedAt }).where(current).returning({
+          id: processingJobs.id
+        })
+      }))
+      if (!finished) return yield* denied
+      if (outcome._tag === "Failure" && outcome.failure._tag !== "TimeoutError") {
+        return yield* Effect.fail(outcome.failure)
+      }
+
+      return { id, implementation, attempts, units, ...result }
+    })
   }
 )

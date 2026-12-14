@@ -47,7 +47,11 @@ function rates(cost: typeof model.Type["cost"]) {
  * @category conversions
  * @since 0.0.1
  */
-export function pricedProfile(config: typeof profile.Type, entries: ReadonlyArray<typeof catalogEntry.Type>) {
+export function pricedProfile(
+  config: typeof profile.Type,
+  entries: ReadonlyArray<typeof catalogEntry.Type>,
+  now?: number
+) {
   const item = catalogModel(entries, config.provider, config.model)
   if (!item && config.provider !== "ollama") return config
   const { input, output, cached, cacheWrite, reasoning, tiers } = item ?? { input: 0, output: 0 }
@@ -55,6 +59,7 @@ export function pricedProfile(config: typeof profile.Type, entries: ReadonlyArra
     ...config,
     pricing: {
       revision: (config.revision ?? 0) + 1,
+      ...(item && now !== undefined && { expiresAt: now + 30 * 86400000 }),
       input,
       output,
       ...(cached !== undefined && { cached }),

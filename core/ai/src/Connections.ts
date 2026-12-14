@@ -6,7 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
-import { Credentials } from "@envoyos/identity/Credentials"
+import { Credentials, lastUsedAt } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
 import { context, deployment, type Principal } from "@envoyos/integrations/Authority"
 import * as AI from "@envoyos/protocol/AI"
@@ -33,6 +33,9 @@ export const list = Effect.fn("AI.connections")(function*(principal: Principal) 
     id: vault.id,
     purpose: vault.purpose,
     suspended: vault.suspended,
+    createdAt: vault.createdAt,
+    rotatedAt: vault.rotatedAt,
+    lastUsedAt,
     name: connections.name
   }).from(vault).leftJoin(
     connections,
@@ -48,7 +51,15 @@ export const list = Effect.fn("AI.connections")(function*(principal: Principal) 
     Effect.fnUntraced(function*(row) {
       const provider = yield* Schema.decodeUnknownEffect(AI.providers)(row.purpose.slice(prefix.length))
 
-      return { id: row.id, provider, enabled: !row.suspended, name: row.name ?? provider + " " + row.id.slice(0, 8) }
+      return {
+        id: row.id,
+        provider,
+        enabled: !row.suspended,
+        name: row.name ?? provider + " " + row.id.slice(0, 8),
+        createdAt: row.createdAt,
+        rotatedAt: row.rotatedAt,
+        lastUsedAt: row.lastUsedAt
+      }
     })
   )
 })

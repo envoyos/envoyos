@@ -6,6 +6,8 @@
  */
 import { Schema } from "effect"
 
+import { mailbox } from "./Notifications.ts"
+
 const id = Schema.String.check(Schema.isUUID())
 
 const label = Schema.NonEmptyString.check(Schema.isMaxLength(128), Schema.isPattern(/\S/))
@@ -80,6 +82,24 @@ export const posthog = Schema.Struct({ ...keyFields, origin: text })
  */
 export const rename = Schema.Struct({ label, description: Schema.String.check(Schema.isMaxLength(500)) })
 
+const fieldNames = Schema.Array(name).check(Schema.isMaxLength(100))
+
+/**
+ * A binding limits top-level fields, exact recipients and dispatches per UTC day.
+ * Omitted fields permit all validated values. Empty field lists permit none.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const bindingPolicy = Schema.Struct({
+  inputFields: Schema.optionalKey(fieldNames),
+  outputFields: Schema.optionalKey(fieldNames),
+  destinations: Schema.optionalKey(Schema.Array(mailbox).check(Schema.isMinLength(1), Schema.isMaxLength(100))),
+  dailyCalls: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2147483647 }))),
+  expiresAt: Schema.optionalKey(positive)
+})
+
 /**
  * Replacing an existing slot requires its last observed revision.
  *
@@ -95,6 +115,7 @@ export const bind = Schema.Struct({
   kind: name,
   target: text,
   operations: Schema.Array(name).check(Schema.isMinLength(1), Schema.isMaxLength(250)),
+  policy: Schema.optionalKey(bindingPolicy),
   revision: Schema.optionalKey(positive)
 })
 

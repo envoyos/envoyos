@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Installation } from "@envoyos/applications/Registry"
+import { active, type Installation } from "@envoyos/applications/Registry"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { type Call, denied } from "@envoyos/identity/Contract"
@@ -170,7 +170,16 @@ export const storageOperation = Effect.fn("Installed.storage")(
       ) return yield* denied
       const row = yield* file(payload.id)
       if (row.sourceId && payload.kind !== "scan" && payload.kind !== "metadata") return yield* denied
-      return yield* runJob(call, access, row, payload)
+      const scoped: Access = {
+        ...access,
+        check: Effect.fnUntraced(function*(transaction, mode, bytes) {
+          yield* access.check(transaction, mode, bytes)
+          const live = yield* active({ ...call, tx: transaction }, app)
+          if (live.revision !== installation.revision) return yield* denied
+        })
+      }
+
+      return yield* runJob(call, scoped, row, payload)
     }
     if (operation === "storage.objects.share") {
       const resolve = (_app: string, id: string, _actions: ReadonlyArray<string>, type: string, live: boolean) =>

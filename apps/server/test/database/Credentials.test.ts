@@ -60,6 +60,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Credentials", (it) => {
           }
         })
 
+        assert.strictEqual((yield* Effect.flip(read.pipe(Effect.provide(ring("b", { b })))))._tag, "VaultError")
         assert.isFalse((yield* rotate).complete)
         yield* read.pipe(Effect.provide(ring("b", { a, b })))
         assert.isFalse((yield* rotate).complete)

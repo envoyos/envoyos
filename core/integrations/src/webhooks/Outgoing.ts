@@ -10,6 +10,7 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { and, arrayContains, eq, inArray, isNotNull, lte } from "drizzle-orm"
 import { Clock, Effect, Metric, Random } from "effect"
 
+import { authorized } from "../Policy.ts"
 import { attempts, deliveries, endpoints } from "./Schema.ts"
 import { sign } from "./Signature.ts"
 import { destination, type Dispatch, type Response, send } from "./Transport.ts"
@@ -95,7 +96,7 @@ const claim = Effect.gen(function*() {
 
 type Claim = Effect.Success<typeof claim>[number]
 
-const prepare = Effect.fnUntraced(function*(job: Claim) {
+const prepare = Effect.fnUntraced(function*(job: Claim, apps: ReadonlyArray<string>) {
   const db = yield* Database
   const vault = yield* Credentials
 
@@ -106,7 +107,8 @@ const prepare = Effect.fnUntraced(function*(job: Claim) {
       and(eq(endpoints.id, job.endpoint), eq(endpoints.enabled, true), eq(endpoints.version, job.version))
     ).for("share")
 
-    if (!endpoint?.destination || now - job.started >= 15000) return
+    if (!endpoint?.destination || !endpoint.app || now - job.started >= 15000) return
+    if (endpoint.app !== "system" && !(yield* authorized(tx, endpoint.app, apps))) return
 
     const url = yield* destination(endpoint.destination)
 
@@ -205,11 +207,11 @@ const complete = Effect.fnUntraced(function*(job: Claim, response: Response | un
  * @since 0.0.1
  */
 export const deliver = Effect.fn("Webhooks.deliver")(
-  function*(transport: (request: Dispatch) => Effect.Effect<Response>) {
+  function*(transport: (request: Dispatch) => Effect.Effect<Response>, apps: ReadonlyArray<string>) {
     const batch = yield* claim
 
     yield* Effect.forEach(batch, (job) => Effect.gen(function*() {
-      const request = yield* prepare(job).pipe(Effect.catchTags({
+      const request = yield* prepare(job, apps).pipe(Effect.catchTags({
         VaultError: () => Effect.succeed(undefined),
         Unauthorized: () => Effect.succeed(undefined)
       }))
@@ -228,4 +230,4 @@ export const deliver = Effect.fn("Webhooks.deliver")(
  * @category operations
  * @since 0.0.1
  */
-export const tick = deliver(send)
+export const tick = (apps: ReadonlyArray<string>) => deliver(send, apps)

@@ -13,6 +13,7 @@ import { and, desc, eq } from "drizzle-orm"
 import { Effect, Redacted, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { authorized } from "../Policy.ts"
 import { connections } from "../Schema.ts"
 import { attempts, deliveries, endpoints, receipts } from "./Schema.ts"
 import { destination } from "./Transport.ts"
@@ -61,7 +62,7 @@ export const create = Effect.fn("Webhooks.create")(function*(call: Call, request
       return account
     }
 
-    if (request.app !== "system" && !call.apps.includes(request.app)) return yield* denied
+    if (request.app !== "system" && !(yield* authorized(tx, request.app, call.apps))) return yield* denied
 
     if (
       !(yield* destination(request.destination)) ||
@@ -211,7 +212,12 @@ export const history = Effect.fn("Webhooks.history")(function*(call: Call, id: s
 export const replay = Effect.fn("Webhooks.replay")(function*(call: Call, id: string, action: typeof replayAction.Type) {
   if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
 
-  const [row] = yield* call.tx.select({ state: deliveries.state, enabled: endpoints.enabled }).from(deliveries)
+  const [row] = yield* call.tx.select({
+    state: deliveries.state,
+    enabled: endpoints.enabled,
+    app: endpoints.app,
+    destination: endpoints.destination
+  }).from(deliveries)
     .innerJoin(endpoints, eq(endpoints.id, deliveries.endpoint)).where(
       and(eq(deliveries.id, id), eq(endpoints.owner, call.actor.id))
     ).for("update")
@@ -221,6 +227,11 @@ export const replay = Effect.fn("Webhooks.replay")(function*(call: Call, id: str
   if (
     (action === "retry" ? row.state !== "failed" : row.state !== "unknown") || (!row.enabled && action !== "confirmed")
   ) return yield* new WebhookError({ reason: "Conflict" })
+
+  if (
+    action !== "confirmed" && (!row.app || !row.destination || !(yield* destination(row.destination)) ||
+      (row.app !== "system" && !(yield* authorized(call.tx, row.app, call.apps))))
+  ) return yield* denied
 
   const state = action === "confirmed" ? "accepted" : "pending"
 

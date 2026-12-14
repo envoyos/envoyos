@@ -1,0 +1,125 @@
+/**
+ * Admission and response projection shared by previews, syncs and interactive requests.
+ *
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { installations } from "@envoyos/applications/Schema"
+import type { Transaction } from "@envoyos/database/Database"
+import type { bindingPolicy } from "@envoyos/protocol/Integrations"
+import { and, eq, isNotNull, sql } from "drizzle-orm"
+import { Effect, Schema } from "effect"
+
+import { reject } from "./Authority.ts"
+import { type Operation, validate } from "./providers/Operations.ts"
+import { type bindings, callWindows } from "./Schema.ts"
+
+/**
+ * Installation UUIDs must still be active when the worker resumes. Static application IDs use the host list.
+ *
+ * @stability unstable
+ * @category guards
+ * @since 0.0.1
+ */
+export const authorized = Effect.fnUntraced(function*(
+  tx: Transaction,
+  app: string,
+  apps: ReadonlyArray<string>,
+  capability?: string
+) {
+  if (!Schema.is(Schema.String.check(Schema.isUUID()))(app)) return apps.includes(app)
+
+  const [row] = yield* tx.select({ grants: installations.grants }).from(installations).where(and(
+    eq(installations.id, app),
+    eq(installations.status, "active"),
+    eq(installations.healthy, true),
+    isNotNull(installations.credential)
+  )).for("share")
+
+  return !!row && (!capability || row.grants.includes(capability))
+})
+
+/**
+ * Only these operations have a single validated mailbox and no other recipients.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const addressed = new Set(["google.gmail.messages.send", "google.gmail.drafts.create", "resend.emails.send"])
+
+/**
+ * Reject additional input before asking for approval, charging a call or storing a scheduled input.
+ *
+ * @stability unstable
+ * @category guards
+ * @since 0.0.1
+ */
+export const permittedInput = Effect.fnUntraced(function*(
+  operation: Operation,
+  policy: typeof bindingPolicy.Type,
+  request: Schema.JsonObject
+) {
+  const input = yield* validate(operation, request)
+  const { inputFields, destinations } = policy
+
+  if (inputFields && Object.keys(input).some((key) => !inputFields.includes(key))) return yield* reject("Denied")
+  if (
+    destinations && (!addressed.has(operation.name) || typeof input.to !== "string" || !destinations.includes(input.to))
+  ) {
+    return yield* reject("Denied")
+  }
+
+  return input
+})
+
+/**
+ * A projection grants whole top-level fields. Scalar values have no named fields and stay hidden.
+ *
+ * @stability unstable
+ * @category transformations
+ * @since 0.0.1
+ */
+export function project(value: Schema.Json, fields?: ReadonlyArray<string>): Schema.Json {
+  if (!fields) return value
+  if (Array.isArray(value)) return value.map((item) => project(item, fields))
+  if (value === null || typeof value !== "object") return null
+
+  return Object.fromEntries(Object.entries(value).filter(([name]) => fields.includes(name)))
+}
+
+/**
+ * Resets at midnight UTC. The owner admission lock serializes checks and writes across applications.
+ * An approval request or duplicate receipt does not consume a call.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const dailyRemaining = Effect.fnUntraced(function*(
+  tx: Transaction,
+  binding: typeof bindings.$inferSelect,
+  now: number,
+  charge: boolean
+) {
+  const day = Math.floor(now / 86400000)
+  const cap = binding.policy.dailyCalls
+
+  if (charge) {
+    const [row] = yield* tx.insert(callWindows).values({ binding: binding.id, day, calls: 1 }).onConflictDoUpdate({
+      target: callWindows.binding,
+      set: { day, calls: sql`case when ${callWindows.day} = ${day} then ${callWindows.calls}+1 else 1 end` }
+    }).returning({ calls: callWindows.calls })
+
+    if (cap !== undefined && row.calls > cap) return yield* reject("Limited")
+    return cap === undefined ? null : cap - row.calls
+  }
+
+  if (cap === undefined) return null
+
+  const [row] = yield* tx.select().from(callWindows).where(
+    and(eq(callWindows.binding, binding.id), eq(callWindows.day, day))
+  )
+
+  return Math.max(0, cap - (row?.calls ?? 0))
+})

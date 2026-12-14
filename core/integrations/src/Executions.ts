@@ -17,6 +17,7 @@ import { Clock, Effect, Metric, Redacted } from "effect"
 import { context, fresh, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
 import { credential } from "./Connections.ts"
+import { dailyRemaining, permittedInput, project } from "./Policy.ts"
 import { execute, registered, validate } from "./providers/Operations.ts"
 import { LocalTools } from "./providers/workspace/Provider.ts"
 import { connections, executions } from "./Schema.ts"
@@ -55,15 +56,48 @@ const admit = Effect.fnUntraced(
   }
 )
 
+/**
+ * Validate a proposed request without resolving secrets, reserving calls or contacting the provider.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const preview = Effect.fn("Integrations.preview")(
+  function*(principal: Principal, app: string, request: Invocation) {
+    const db = yield* Database
+
+    return yield* db.transaction((tx) => Effect.gen(function*() {
+      const { binding, operation, account } = yield* resolve(
+        tx,
+        principal,
+        app,
+        request.binding,
+        request.revision,
+        request.operation
+      )
+      const input = yield* permittedInput(operation, binding.policy, request.input)
+
+      return {
+        provider: account.provider,
+        target: binding.target,
+        operation: operation.name,
+        inputFields: Object.keys(input),
+        approval: operation.risk !== "read",
+        dailyRemaining: yield* dailyRemaining(tx, binding, yield* Clock.currentTimeMillis, false)
+      }
+    }))
+  }
+)
+
 const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, request: Invocation, source: string) {
   const db = yield* Database
   const key = sha256Base64Url(JSON.stringify([source, request.key]))
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const { owner } = principal
-    const now = yield* Clock.currentTimeMillis
-
     yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"integration:" + owner},0))`)
+    const now = yield* Clock.currentTimeMillis
 
     const { account, binding, operation } = yield* resolve(
       tx,
@@ -73,7 +107,7 @@ const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, r
       request.revision,
       request.operation
     )
-    const input = yield* validate(operation, request.input)
+    const input = yield* permittedInput(operation, binding.policy, request.input)
     const hash = sha256Base64Url(
       JSON.stringify([
         owner,
@@ -99,7 +133,10 @@ const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, r
     const pending = !previous && operation.risk !== "read"
 
     if (previous && previous.updated + 900000 <= now) return yield* reject("Denied")
-    if (!pending) yield* admit(tx, account, app, operation.name, now)
+    if (!pending) {
+      yield* admit(tx, account, app, operation.name, now)
+      yield* dailyRemaining(tx, binding, now, true)
+    }
 
     const [row] = previous
       ? yield* tx.update(executions).set({ state: "running", updated: now, attempts: previous.attempts + 1 }).where(
@@ -244,11 +281,14 @@ export const invoke = Effect.fn("Integrations.invoke")(
       return updated
     }))
 
-    return {
-      receipt,
-      data: result._tag === "Success" ? result.success.data : null,
-      next: result._tag === "Success" ? result.success.next : null
-    }
+    if (result._tag === "Failure") return { receipt, data: null, next: null }
+
+    // Preserve the completed receipt even when a concurrent revocation prevents releasing the response.
+    const { binding } = yield* db.transaction((tx) =>
+      resolve(tx, principal, row.app, row.binding, row.revision, row.operation)
+    )
+
+    return { receipt, data: project(result.success.data, binding.policy.outputFields), next: result.success.next }
   }
 )
 

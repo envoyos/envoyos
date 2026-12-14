@@ -6,25 +6,23 @@ import * as Budgets from "@envoyos/ai/Budgets"
 import * as Indexing from "@envoyos/ai/context/Indexing"
 import { retrieve } from "@envoyos/ai/context/Retrieval"
 import * as Compare from "@envoyos/ai/evaluations/Compare"
-import { generate, stream } from "@envoyos/ai/Gateway"
+import { estimate, generate, stream } from "@envoyos/ai/Gateway"
 import * as Models from "@envoyos/ai/Models"
 import { costs } from "@envoyos/ai/Reports"
 import { languageModel } from "@envoyos/ai/Runtime"
 import { openAiClient } from "@envoyos/ai/runtime/OpenAI"
 import { ReadCache } from "@envoyos/cache/ReadCache"
-import { secretHex } from "@envoyos/crypto/Random"
-import { Credentials } from "@envoyos/identity/Credentials"
 import type * as AI from "@envoyos/protocol/AI"
 import { upsert } from "@envoyos/search/Documents"
 import type { Provider } from "@envoyos/search/Providers"
-import { ConfigProvider, Effect, FileSystem, Layer, Redacted, Stream } from "effect"
+import { Clock, Effect, Layer, Redacted, Stream } from "effect"
 import { LanguageModel } from "effect/ai"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
-import { createServer } from "node:http"
 
 import { suggestFilters } from "../../src/modules/ai/Filters.ts"
+import { receiver } from "../fixtures/Model.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const profile = {
@@ -44,93 +42,6 @@ const profile = {
 } as const satisfies typeof AI.profile.Type
 
 const prompt = () => ({ key: randomUUID(), profile: "fast", prompt: "Hello" })
-
-const receiver = Effect.gen(function*() {
-  const actor = { owner: randomUUID(), trace: randomUUID(), apps: ["alpha"], fresh: true }
-  const token = randomUUID()
-  const calls: Array<string> = []
-  const server = createServer((request, response) => {
-    const chunks: Array<Buffer> = []
-
-    request.on("data", (chunk: Buffer) => chunks.push(chunk))
-    request.on("end", () => {
-      const { model, stream, response_format, input } = JSON.parse(Buffer.concat(chunks).toString())
-      calls.push(model)
-
-      if (model === "busy") {
-        response.writeHead(429)
-        response.end()
-        return
-      }
-
-      if (stream) {
-        response.writeHead(200, { "content-type": "text/event-stream" })
-        response.write("data: {\"choices\":[{\"delta\":{\"content\":\"First\"}}]}\n\n")
-
-        if (model === "partial") return
-
-        response.end(
-          "data: {\"choices\":[{\"delta\":{\"content\":\" second\"}}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":8,\"completion_tokens\":3}}\n\ndata: [DONE]\n\n"
-        )
-        return
-      }
-
-      response.writeHead(200, { "content-type": "application/json" })
-
-      if (request.url === "/v1/embeddings") {
-        const embedding = /car|vehicle/.test(input) ? [1, 0] : [0, 1]
-
-        response.end(JSON.stringify({ data: [{ embedding }], usage: { prompt_tokens: 2, total_tokens: 2 } }))
-        return
-      }
-
-      if (request.url === "/v1/messages" && request.headers["x-api-key"] === token) {
-        response.end(
-          JSON.stringify({
-            content: [{ type: "text", text: "Anthropic" }],
-            usage: { input_tokens: 5, output_tokens: 3 }
-          })
-        )
-        return
-      }
-
-      const content = response_format
-        ? JSON.stringify(
-          model === "filter"
-            ? { any: false, rules: [{ field: "status", exclude: false, values: ["failed"] }] }
-            : { count: 7 }
-        )
-        : "Done"
-
-      response.end(
-        JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 6, completion_tokens: 2 } })
-      )
-    })
-  })
-
-  yield* Effect.acquireRelease(
-    Effect.callback<void>((resume) => {
-      server.listen(0, "127.0.0.1", () => resume(Effect.void))
-    }),
-    () => Effect.sync(() => {
-      server.closeAllConnections()
-      server.close()
-    })
-  )
-
-  const address = server.address()
-
-  if (!address || typeof address === "string") return yield* Effect.die("Missing AI fixture address")
-
-  const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
-    DEV_VAULT_KEY: secretHex(),
-    FIXTURES: "true",
-    AI_FIXTURE_ORIGIN: "http://127.0.0.1:" + address.port
-  }))
-  const services = Credentials.optionalLayer.pipe(Layer.provideMerge(settings), Layer.provide(FileSystem.layerNoop({})))
-
-  return { actor, services, calls, token }
-})
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
   it.effect("installs paired profiles atomically without returning a key or overwriting stale revisions", () =>
@@ -179,7 +90,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
           secret: { provider: "openai", key: Redacted.make(token) },
           profiles: [{
             ...profile,
-            roles: [{ app: "alpha", role: "classification" }],
+            roles: [{ app: "alpha", role: "classification", allowExternal: true }],
             name: "alpha-small",
             provider: "openai",
             apps: ["alpha"],
@@ -193,6 +104,92 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
         const [usage] = yield* Budgets.usage(principal)
         assert.strictEqual(usage.cost, 11)
+      }).pipe(Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)]))
+    }))
+
+  it.effect("quotes and settles the same paid tool proposal through the SDK and gateway", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services, token } = yield* receiver
+      const output = [{ type: "function_call", call_id: "call", name: "lookup", arguments: "{}" }]
+      let reply: "complete" | "busy" | "partial" = "complete"
+      const delta = {
+        type: "response.output_text.delta",
+        item_id: "item",
+        output_index: 0,
+        content_index: 0,
+        delta: "First"
+      }
+      const client = HttpClient.make((request) => Effect.succeed(HttpClientResponse.fromWeb(
+        request,
+        reply === "busy" ?
+          Response.json({ error: { message: "Busy" } }, { status: 429 })
+          : reply === "partial" ?
+          new Response("data: " + JSON.stringify(delta) + "\n\n", { headers: { "content-type": "text/event-stream" } })
+          : Response.json({
+            id: "resp_test",
+            model: "tools",
+            created_at: 1,
+            output,
+            usage: { input_tokens: 7, output_tokens: 4, total_tokens: 11 }
+          })
+      )))
+
+      yield* Effect.gen(function*() {
+        const { id } = yield* Models.connect(actor, { provider: "openai", key: Redacted.make(token) })
+        yield* Models.configure(actor, {
+          ...profile,
+          connection: id,
+          name: "paid",
+          model: "tools",
+          provider: "openai",
+          privacy: ["internal"],
+          pricing: { ...profile.pricing, tool: 100 },
+          roles: [{ app: "alpha", role: "lookup", allowExternal: true }]
+        })
+
+        const input = {
+          ...prompt(),
+          profile: "lookup",
+          tools: [{ name: "lookup", description: "Lookup", input: { type: "object" } }]
+        }
+        const quote = yield* estimate(actor, "alpha", input, { requireRole: true })
+        const direct = yield* generate(actor, "alpha", input, { requireRole: true })
+        const [selected] = yield* Models.list(actor)
+        const sdk = yield* openAiClient({ principal: actor, app: "alpha", role: "lookup", selected })
+
+        const payload = {
+          model: "tools",
+          input: "Hello",
+          tools: [{ type: "function", name: "lookup", parameters: { type: "object" } }],
+          max_output_tokens: 100
+        } as const
+        yield* sdk.createResponse(payload)
+
+        const ledger = yield* Budgets.usage(actor)
+
+        assert.strictEqual(quote.reserved, 10496)
+        assert.strictEqual(direct.cost, 111)
+        assert.deepStrictEqual(ledger.map(({ cost, reserved, tools }) => [cost, reserved, tools]), [
+          [111, 10496, 1],
+          [111, 10496, 1]
+        ])
+
+        reply = "busy"
+        assert.isTrue(yield* Effect.isFailure(sdk.createResponse(payload)))
+
+        reply = "partial"
+        const [, events] = yield* sdk.createResponseStream(payload)
+        const chunks = yield* events.pipe(Stream.take(1), Stream.runCollect)
+        assert.strictEqual(chunks.length, 1)
+
+        const attempts = yield* Budgets.usage(actor)
+        const failed = attempts.find((row) => row.reason === "Limited")
+        const cancelled = attempts.find((row) => row.reason === "Interrupted")
+        assert.strictEqual(attempts.length, 4)
+        assert.strictEqual(failed?.cost, 0)
+        assert.strictEqual(cancelled?.cost, null)
+        assert.strictEqual(cancelled?.reserved, quote.reserved)
       }).pipe(Effect.provide([runtime, services, Layer.succeed(HttpClient.HttpClient, client)]))
     }))
 
@@ -218,7 +215,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
       })
 
       yield* Effect.gen(function*() {
-        const binding = { app: "alpha", role: "summarize" }
+        const binding = { app: "alpha", role: "summarize", allowExternal: true }
         const { id } = yield* Models.connect(actor, { provider: "google", key: Redacted.make(token) })
         yield* Models.configure(actor, {
           connection: id,
@@ -288,7 +285,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
       yield* Effect.gen(function*() {
         yield* Models.configure(actor, profile)
-        yield* Budgets.configure(actor, { period: "day", limit: 4096 })
+        yield* Models.configure(actor, {
+          ...profile,
+          revision: 1,
+          pricing: { revision: 1, input: 0, output: 0, fixed: 40000 }
+        })
+        yield* Budgets.configure(actor, { period: "day", limit: 50000, notifyAt: 80 })
 
         const inputs = [prompt(), prompt()]
         const results = yield* Effect.forEach(inputs, (input) => Effect.result(generate(actor, "alpha", input)), {
@@ -301,16 +303,78 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         const winner = inputs[results.findIndex((result) => result._tag === "Success")]
         const [paid] = yield* Budgets.usage(actor)
 
-        assert.strictEqual(paid.cost, 8)
-        assert.strictEqual(paid.reserved, 4096)
+        assert.strictEqual(paid.cost, 40000)
+        assert.strictEqual(paid.reserved, 40000)
+
+        const [budget] = yield* Budgets.list(actor)
+
+        assert.strictEqual(budget.usage.remaining, 10000)
+        assert.strictEqual(budget.usage.held, 0)
+        assert.strictEqual(budget.usage.warning, true)
         assert.strictEqual((yield* Effect.flip(generate(actor, "alpha", winner))).reason, "Conflict")
 
-        yield* Budgets.configure(actor, { period: "day", limit: 8192 })
+        yield* Budgets.configure(actor, { period: "day", limit: 80000 })
         yield* Budgets.configure(actor, { period: "week", app: "alpha", limit: 4000 })
 
         assert.strictEqual((yield* Effect.flip(generate(actor, "alpha", prompt()))).reason, "Budget")
         assert.strictEqual(calls.length, 1)
       }).pipe(Effect.provide([runtime, services]))
+    }))
+
+  it.effect("identifies the binding role ceiling across daily and monthly windows and rejects expired rates", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { actor, services, calls } = yield* receiver
+
+      const start = yield* Clock.currentTimeMillis
+
+      yield* Effect.gen(function*() {
+        const install = (revision: number, fixed: number, expiresAt = start + 200000000) =>
+          Models.configure(actor, {
+            ...profile,
+            ...revision > 1 && { revision: revision - 1 },
+            roles: [{ app: "alpha", role: "classification" }, { app: "alpha", role: "drafting" }],
+            pricing: { revision, input: 0, output: 0, fixed, expiresAt }
+          })
+        const run = (role: string) => generate(actor, "alpha", { ...prompt(), profile: role }, { requireRole: true })
+
+        yield* Budgets.configure(actor, { period: "month", app: "alpha", limit: 10000000 })
+        const cap = yield* Budgets.configure(actor, {
+          period: "month",
+          app: "alpha",
+          role: "classification",
+          limit: 2000000
+        })
+
+        yield* install(1, 1980000)
+        yield* run("classification")
+        yield* install(2, 6820000)
+        yield* run("drafting")
+        yield* TestClock.adjust("1 day")
+        yield* Budgets.configure(actor, { period: "day", app: "alpha", limit: 1000000 })
+        yield* install(3, 900000)
+        yield* run("drafting")
+
+        yield* install(4, 30000)
+        const rejected = yield* Effect.flip(run("classification"))
+
+        assert.strictEqual(rejected.reason, "Budget")
+        assert.isDefined(rejected.constraint)
+        assert.strictEqual(rejected.constraint.id, cap.id)
+        assert.strictEqual(rejected.constraint.kind, "spend")
+
+        const blocked = yield* stream(actor, "alpha", { ...prompt(), profile: "classification" }, { requireRole: true })
+          .pipe(Stream.runCollect)
+
+        assert.deepStrictEqual(blocked, [{ type: "failed", reason: "Budget", constraint: rejected.constraint }])
+        assert.strictEqual((yield* run("drafting")).cost, 30000)
+
+        yield* install(5, 0, start + 86400000)
+
+        assert.strictEqual((yield* Effect.flip(run("drafting"))).reason, "Unpriced")
+        assert.strictEqual((yield* Effect.flip(run("fast"))).reason, "Denied")
+        assert.strictEqual(calls.length, 4)
+      }).pipe(Effect.provide([runtime, services]), Effect.ensuring(TestClock.setTime(start)))
     }))
 
   it.effect("constrains Console suggestions to the requested fields through the system model", () =>
@@ -320,7 +384,14 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
       yield* Effect.gen(function*() {
         yield* Models.configure(
           { ...actor, apps: ["system"] },
-          { ...profile, apps: ["system"], aliases: ["console-filter"], model: "filter", maxTokens: 600 }
+          {
+            ...profile,
+            apps: [],
+            roles: [{ app: "system", role: "console-filter" }],
+            aliases: [],
+            model: "filter",
+            maxTokens: 600
+          }
         )
         const request = { key: randomUUID(), question: "failed runs", fields: ["status"], dates: [] }
         const result = yield* suggestFilters(actor, request)
@@ -355,6 +426,30 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.strictEqual(denied.reason, "Limited")
         assert.deepEqual(calls, ["busy"])
 
+        const alias = yield* Effect.flip(generate(actor, "alpha", prompt()))
+
+        assert.strictEqual(alias.reason, "Limited")
+        assert.deepEqual(calls, ["busy", "busy"])
+
+        const binding = {
+          app: "alpha",
+          role: "fast",
+          previous: null,
+          profile: "local",
+          fallback: "remote",
+          allowExternal: true
+        }
+        const forbidden = yield* Effect.flip(Models.assign(actor, binding))
+
+        assert.strictEqual(forbidden._tag === "AIError" && forbidden.reason, "Denied")
+        const localOnly = yield* Effect.flip(
+          Models.assign(actor, { ...binding, allowCrossProvider: true, allowExternal: false })
+        )
+        assert.strictEqual(localOnly._tag === "AIError" && localOnly.reason, "Denied")
+        yield* Models.assign(actor, { ...binding, allowCrossProvider: true })
+        const changed = yield* Effect.flip(Models.configure(actor, { ...profile, name: "remote", revision: 1 }))
+        assert.strictEqual(changed._tag === "AIError" && changed.reason, "Conflict")
+
         const remote = yield* generate(actor, "alpha", {
           ...prompt(),
           mode: "vision",
@@ -362,9 +457,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         })
 
         assert.strictEqual(remote.text, "Anthropic")
-        assert.deepEqual(calls, ["busy", "busy", "cloud"])
+        assert.deepEqual(calls, ["busy", "busy", "busy", "cloud"])
 
-        yield* Models.configure(actor, { ...profile, revision: 1 })
+        yield* Models.configure(actor, { ...profile, revision: 2, roles: [{ app: "alpha", role: "fast" }] })
 
         const schema = {
           type: "object",
@@ -386,7 +481,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
         assert.isFalse(JSON.stringify(ledger).includes("Hello"))
         assert.strictEqual(ledger.find((row) => row.model === "cloud")?.cost, 8)
-        assert.deepEqual(ledger.filter((row) => row.reason === "Limited").map((row) => row.cost), [0, 0])
+        assert.deepEqual(ledger.filter((row) => row.reason === "Limited").map((row) => row.cost), [0, 0, 0])
         assert.isNull(ledger.find((row) => row.reason === "Malformed")?.cost)
       }).pipe(Effect.provide([runtime, services]))
     }))

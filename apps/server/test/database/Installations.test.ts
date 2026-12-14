@@ -22,7 +22,17 @@ function publisher(slug: string) {
       version,
       surfaces: ["web", "api"],
       resources: [{ name: "entry", label: "Entry" }],
-      capabilities: { required: ["entries.read"], optional: ["entries.write", "search.index"] }
+      intelligence: [{
+        role: "summary",
+        title: "Summarize",
+        modes: ["text", "structured"],
+        streaming: true,
+        tools: false
+      }],
+      capabilities: {
+        required: ["entries.read"],
+        optional: ["entries.write", "search.index", "intelligence.use", "connections.list", "agents.run"]
+      }
     }
     const descriptor = JSON.stringify({
       manifest,
@@ -40,7 +50,7 @@ function publisher(slug: string) {
         signature: sign(null, signingBytes(descriptor), privateKey).toString("base64url")
       },
       origin: "https://" + slug + ".os.localhost",
-      grants: ["entries.read", "search.index"]
+      grants: ["entries.read", "search.index", "intelligence.use", "connections.list", "agents.run"]
     }
   }
 }

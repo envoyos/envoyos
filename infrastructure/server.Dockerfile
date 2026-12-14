@@ -18,6 +18,7 @@ COPY core/policy/package.json core/policy/
 COPY core/search/package.json core/search/
 COPY core/events/package.json core/events/
 COPY core/integrations/package.json core/integrations/
+COPY core/limits/package.json core/limits/
 COPY core/ai/package.json core/ai/
 COPY core/agents/package.json core/agents/
 COPY core/recovery/package.json core/recovery/
@@ -49,6 +50,7 @@ COPY core/policy core/policy
 COPY core/search core/search
 COPY core/events core/events
 COPY core/integrations core/integrations
+COPY core/limits core/limits
 COPY core/ai core/ai
 COPY core/agents core/agents
 COPY core/recovery core/recovery
@@ -75,6 +77,7 @@ COPY --from=build /workspace/core/policy/dist core/policy/dist
 COPY --from=build /workspace/core/search/dist core/search/dist
 COPY --from=build /workspace/core/events/dist core/events/dist
 COPY --from=build /workspace/core/integrations/dist core/integrations/dist
+COPY --from=build /workspace/core/limits/dist core/limits/dist
 COPY --from=build /workspace/core/ai/dist core/ai/dist
 COPY --from=build /workspace/core/agents/dist core/agents/dist
 COPY --from=build /workspace/core/recovery/dist core/recovery/dist

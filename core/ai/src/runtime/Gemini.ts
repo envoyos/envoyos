@@ -10,7 +10,7 @@ import { Effect, Exit, Schema, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 
 import { endpoint } from "../providers/google/Endpoint.ts"
-import { authorize, type Binding, unavailable } from "./Authorization.ts"
+import { authorize, type Binding, failure, unavailable } from "./Authorization.ts"
 import { counts } from "./Usage.ts"
 
 type Usage = OpenAiClient.ChatCompletionUsage
@@ -20,7 +20,7 @@ const request = Schema.Struct({
   model: Schema.String,
   messages: Schema.Array(Schema.Unknown),
   max_tokens: Schema.Int,
-  tools: Schema.optional(Schema.Array(Schema.Unknown)),
+  tools: Schema.optional(Schema.Array(Schema.Struct({ type: Schema.Literal("function") }))),
   response_format: Schema.optional(Schema.Struct({ type: Schema.String }))
 })
 
@@ -59,8 +59,15 @@ export const geminiClient = Effect.fnUntraced(function*(binding: Binding) {
         const { client, settle } = yield* prepare(options, false)
         const result = yield* Effect.exit(restore(client.createResponse(options)))
 
-        const usage = Exit.isSuccess(result) ? result.value[0].usage : undefined
-        yield* settle(usage ? counts(usage) : undefined)
+        if (Exit.isFailure(result)) {
+          yield* settle(undefined, failure(result.cause))
+          return yield* result
+        }
+
+        const [response] = result.value
+        const tools = response.choices.reduce((total, choice) => total + (choice.message?.tool_calls?.length ?? 0), 0)
+
+        yield* settle(response.usage ? counts(response.usage, tools) : undefined)
         return yield* result
       })).pipe(Effect.provide(context)),
     createResponseStream: (options) =>
@@ -69,17 +76,29 @@ export const geminiClient = Effect.fnUntraced(function*(binding: Binding) {
         const result = yield* Effect.exit(restore(client.createResponseStream(options)))
 
         if (Exit.isFailure(result)) {
-          yield* settle(undefined)
+          yield* settle(undefined, failure(result.cause))
           return yield* result
         }
 
         const [response, events] = result.value
+        const tools = new Set<string>()
         let usage: Usage | undefined | null
         const stream = events.pipe(
           Stream.tap((event) => Effect.sync(() => {
-            if (typeof event !== "string" && "usage" in event && event.usage) usage = event.usage
+            if (typeof event === "string" || !("choices" in event)) return
+            if (event.usage) usage = event.usage
+
+            for (const choice of event.choices) {
+              for (const [position, item] of (choice.delta?.tool_calls ?? []).entries()) {
+                tools.add(choice.index + ":" + (item.index ?? position))
+              }
+            }
           })),
-          Stream.ensuring(Effect.suspend(() => settle(usage ? counts(usage) : undefined)).pipe(Effect.orDie))
+          Stream.ensuring(
+            Effect.suspend(() => settle(usage ? counts(usage, tools.size) : undefined, "Interrupted")).pipe(
+              Effect.orDie
+            )
+          )
         )
 
         return [response, stream] as [typeof response, typeof stream]

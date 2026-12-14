@@ -8,6 +8,7 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
+import { capacity } from "@envoyos/limits/Policy"
 import { and, eq, isNull } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -121,7 +122,8 @@ export const publish = Effect.fnUntraced(
       const lineage = yield* ancestry(tx, row, now)
       if (staged.length) {
         const { stored, reserved } = yield* usage(tx, app, owner)
-        if (staged.reduce((sum, file) => sum + file.bytes, 0) > limit - stored - reserved) {
+        const additional = staged.reduce((sum, file) => sum + file.bytes, 0)
+        if (capacity({ scope: app, unit: "bytes", limit, settled: stored, held: reserved }, additional).blocked) {
           return yield* new UploadError({ reason: "QuotaExceeded" })
         }
       }

@@ -1,18 +1,22 @@
 import { assert } from "@effect/vitest"
+import { save } from "@envoyos/agents/Definitions"
+import { tick, worker } from "@envoyos/agents/Runner"
+import { configure } from "@envoyos/ai/Models"
 import { Reply } from "@envoyos/api/Installed"
 import { allowsLogin, decide, listActive, requireCredential } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
-import { Credentials } from "@envoyos/identity/Credentials"
 import { issueCode, login, resolve } from "@envoyos/identity/Sessions"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { Clock, Effect, FileSystem, Layer, Schema } from "effect"
+import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
+import { WorkflowEngine } from "effect/workflow"
 import { randomUUID } from "node:crypto"
 import { installedProviders } from "../../src/modules/workspace/InstalledSearch.ts"
+import { receiver } from "../fixtures/Model.ts"
 
 import { installedRoutes } from "../../src/modules/identity/Installed.ts"
 
@@ -26,11 +30,12 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     origin: "https://journal.os.localhost",
     issuer: "https://" + host
   }
+  const { services, calls } = yield* receiver
   const routes = installedRoutes({ domain: "os.localhost", suffix: "" }).pipe(
     Layer.provideMerge([
       Layer.succeed(Database, db),
       Layer.succeed(StorageProvider, yield* StorageProvider),
-      Credentials.optionalLayer.pipe(Layer.provide(FileSystem.layerNoop({})))
+      services
     ])
   )
   const api = HttpRouter.toWebHandler(routes, { disableLogger: true })
@@ -80,6 +85,88 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   if (session._tag !== "Session") return assert.fail("Expected an app session")
   assert.strictEqual(session.actor.id, actor.id)
   const read = { _tag: "Check", token: result.token, operation: "entries.read", resource: "entry" }
+  const query = { ...read, _tag: "Data", operation: "intelligence.use", resource: "summary" }
+  const prompt = { role: "summary", key: randomUUID(), input: "Private entry", privacy: "private" }
+  const generate = { ...query, payload: { action: "generate", prompt } }
+  assert.containsSubset(yield* post(generate), { value: { failure: "NotConfigured" } })
+  assert.containsSubset(yield* post({ ...query, operation: "connections.list", resource: "bindings", payload: {} }), {
+    value: []
+  })
+  assert.containsSubset(
+    yield* post({ ...query, operation: "agents.run", resource: "definitions", payload: { action: "list" } }),
+    { value: [] }
+  )
+  const principal = { owner: actor.id, apps: [journal.id], trace: randomUUID(), fresh: true }
+  const config = {
+    name: "local",
+    model: "test",
+    provider: "ollama",
+    enabled: true,
+    apps: [],
+    aliases: [],
+    roles: [{ app: journal.id, role: "summary" }],
+    modes: ["text", "structured"],
+    privacy: ["private"],
+    context: 4096,
+    maxTokens: 100,
+    streaming: true,
+    pricing: { revision: 1, input: 1000000, output: 1000000 }
+  } as const
+  yield* configure(principal, config).pipe(Effect.provide(services))
+  assert.containsSubset(yield* post({ ...generate, resource: "other" }), { value: { failure: "Denied" } })
+  assert.containsSubset(yield* post(generate), { value: { text: "Done", cost: 8 } })
+  assert.containsSubset(yield* post(generate), { value: { failure: "Conflict" } })
+
+  const stream = yield* send({ ...query, payload: { action: "stream", prompt: { ...prompt, key: randomUUID() } } })
+  assert.strictEqual(stream.headers.get("content-type"), "application/x-ndjson")
+  const frames = (yield* Effect.promise(() => stream.text())).trim().split("\n").map((line) =>
+    Schema.decodeUnknownSync(Schema.fromJsonString(Reply))(line)
+  )
+  assert.containsSubset(frames.at(-1), { value: { type: "completed", result: { cost: 11 } } })
+  assert.deepStrictEqual(calls, ["test", "test"])
+
+  yield* configure(principal, { ...config, model: "test-agent", revision: 1 }).pipe(Effect.provide(services))
+  const agent = yield* save(principal, {
+    app: journal.id,
+    definition: {
+      name: "assistant",
+      profile: "summary",
+      instructions: "Private instructions",
+      privacy: "private",
+      skills: [],
+      grants: [],
+      maxTurns: 2,
+      maxTools: 0,
+      maxCost: 50000,
+      maxTokens: 100,
+      timeout: 120000,
+      retention: 60000
+    }
+  })
+  const command = { ...query, operation: "agents.run" }
+  const preflight = yield* post({ ...command, resource: "definitions", payload: { action: "list" } })
+  assert.notInclude(JSON.stringify(preflight), "Private instructions")
+  assert.containsSubset(preflight, { value: [{ maxCost: 50000, paused: false, revision: 1 }] })
+  const submitted = yield* post({
+    ...command,
+    resource: agent.id,
+    payload: {
+      action: "submit",
+      input: { key: randomUUID(), revision: 1, task: "Get started" }
+    }
+  })
+  const { value: { id } } = yield* Schema.decodeUnknownEffect(
+    Schema.Struct({ value: Schema.Struct({ id: Schema.String }) })
+  )(submitted)
+  yield* TestClock.withLive(tick([])).pipe(
+    Effect.provide(worker([]).pipe(Layer.provideMerge(WorkflowEngine.layerMemory), Layer.provideMerge(services)))
+  )
+  assert.containsSubset(yield* post({ ...command, resource: id, payload: { action: "inspect" } }), {
+    value: { answer: "Ready", cost: 8 }
+  })
+
+  yield* configure(principal, { ...config, roles: [], revision: 2 }).pipe(Effect.provide(services))
+  assert.containsSubset(yield* post(generate), { value: { failure: "NotConfigured" } })
   const projection = {
     kind: "entry",
     id: "private",

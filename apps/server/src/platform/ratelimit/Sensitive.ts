@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
+import { capacity } from "@envoyos/limits/Policy"
 import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 
@@ -60,5 +61,7 @@ export const charge = Effect.fnUntraced(function*(bucket: string, limit: number)
       until: sql`case when ${limits.until} <= ${now} then ${now}+60000 else ${limits.until} end`
     }
   }).returning({ used: limits.used, remaining: sql<number>`${limits.until}-${now}`.mapWith(Number) })
-  return row.used > limit ? Math.max(1, Math.ceil(row.remaining / 1000)) : 0
+  return capacity({ scope: bucket, unit: "requests", limit, settled: row.used }, 0).blocked
+    ? Math.max(1, Math.ceil(row.remaining / 1000))
+    : 0
 })

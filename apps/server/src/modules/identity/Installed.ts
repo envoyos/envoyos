@@ -16,6 +16,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { storageOperation } from "../storage/Installed.ts"
 import { project } from "../workspace/InstalledSearch.ts"
 import { context } from "./BrowserSession.ts"
+import { serve } from "./Services.ts"
 
 const authorize = Effect.fnUntraced(
   function*(call: Call, request: typeof Exchange.Type, secret: string, domain: string) {
@@ -71,12 +72,37 @@ const authorize = Effect.fnUntraced(
       resource: request.resource
     })
     if (request._tag === "Data") {
+      if (
+        decision !== "allow" && request.operation === "intelligence.use" &&
+        Schema.is(Schema.Struct({ action: Schema.Literal("stream") }))(request.payload)
+      ) return yield* denied
       if (decision !== "allow") return { ...binding, _tag: request._tag, allowed: false, value: null }
+      if (["intelligence.use", "agents.run", "connections.list", "connections.execute"].includes(request.operation)) {
+        if (session.actor.kind !== "owner") return yield* denied
+
+        const principal = { owner: session.actor.id, apps: [client.id], fresh: false, trace: call.traceId }
+        return serve(principal, client, request.issuer, request.operation, request.resource, request.payload)
+      }
+
       const value = request.operation === "search.index"
         ? yield* project(current, client, request.resource, request.payload)
         : request.operation.startsWith("storage.")
         ? yield* storageOperation(current, client, request.operation, request.resource, request.payload)
         : yield* denied
+      if (Effect.isEffect(value)) {
+        return Effect.gen(function*() {
+          const receipt = yield* value
+          const reply = yield* Schema.decodeUnknownEffect(Reply)({
+            ...binding,
+            _tag: request._tag,
+            allowed: true,
+            value: receipt
+          })
+
+          return HttpServerResponse.jsonUnsafe(reply, { headers: { "cache-control": "no-store" } })
+        })
+      }
+
       return { ...binding, _tag: request._tag, allowed: true, value }
     }
     return { ...binding, _tag: request._tag, decision, reason, source }
@@ -111,9 +137,12 @@ export const installedRoutes = (config: Pick<ServerConfig, "domain" | "suffix">)
       const result = yield* db.transaction((tx) => Effect.gen(function*() {
         const call = yield* context(tx, request, [])
         const response = yield* authorize(call, input, secret, domain)
-        return yield* Schema.decodeUnknownEffect(Reply)(response)
+        if (Effect.isEffect(response)) return response
+
+        const reply = yield* Schema.decodeUnknownEffect(Reply)(response)
+        return Effect.succeed(HttpServerResponse.jsonUnsafe(reply, { headers: { "cache-control": "no-store" } }))
       }))
-      return HttpServerResponse.jsonUnsafe(result, { headers: { "cache-control": "no-store" } })
+      return yield* result
     }).pipe(
       Effect.catch((error) =>
         Effect.succeed(HttpServerResponse.empty({ status: error instanceof Unauthorized ? 401 : 503 }))

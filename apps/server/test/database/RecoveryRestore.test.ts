@@ -141,7 +141,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Restored installation", (it) =
         const send = deliver((request) => Effect.sync(() => {
           received.push(request.body.toString())
           return { status: 202, retryAfter: undefined }
-        })).pipe(Effect.provide(approved))
+        }), apps).pipe(Effect.provide(approved))
 
         // Rolling back the database leaves the independent provider's receipt intact.
         const rollback = yield* Effect.flip(db.transaction((tx) => Effect.gen(function*() {

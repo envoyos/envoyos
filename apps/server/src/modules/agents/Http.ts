@@ -15,6 +15,7 @@ import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { session } from "../identity/BrowserSession.ts"
+import { availableApps } from "../integrations/Installed.ts"
 
 const failure = (error: unknown) => {
   const respond = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
@@ -41,10 +42,11 @@ const failure = (error: unknown) => {
 
 const authorized =
   (apps: ReadonlyArray<string>, app: string) => <A, E, R>(work: (actor: Principal) => Effect.Effect<A, E, R>) =>
-    session(apps, app, (call) =>
-      call.actor?.kind === "owner" ?
-        Effect.succeed({ owner: call.actor.id, apps, fresh: call.actor.fresh, trace: call.traceId }) :
-        denied).pipe(Effect.flatMap(work), Effect.catch(failure))
+    session(apps, app, (call) => Effect.gen(function*() {
+      if (call.actor?.kind !== "owner") return yield* denied
+      const ids = yield* availableApps(call, apps)
+      return { owner: call.actor.id, apps: ids, fresh: call.actor.fresh, trace: call.traceId }
+    })).pipe(Effect.flatMap(work), Effect.catch(failure))
 
 /**
  * System routes require the central owner's session.
@@ -59,7 +61,7 @@ export const agentRoutes = (apps: ReadonlyArray<string>) => {
     list: () => owner((actor) => Runs.list(actor)),
     configure: ({ payload }) => owner((actor) => Definitions.save(actor, payload)),
     revoke: ({ params, payload }) => owner((actor) => Definitions.revoke(actor, params.id, payload.revision)),
-    stop: ({ payload }) => owner((actor) => Runs.stop(actor, payload.paused)),
+    stop: ({ payload }) => owner((actor) => Runs.stop(actor, payload.paused, payload.app)),
     history: () => owner((actor) => Runs.history(actor)),
     inspect: ({ params }) => owner((actor) => Runs.inspect(actor, params.id)),
     cancel: ({ params }) => owner((actor) => Runs.cancel(actor, params.id))

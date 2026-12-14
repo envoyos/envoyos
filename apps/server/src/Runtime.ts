@@ -102,7 +102,7 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
       yield* poll("Integrations.sync", Sync.tick(apps))
       yield* poll("Integrations.recover", sweep, 60)
       yield* poll("Integrations.health", probe(apps), 60)
-      yield* poll("Webhooks.deliver", Outgoing.tick)
+      yield* poll("Webhooks.deliver", Outgoing.tick(apps))
       yield* poll("Notifications.deliver", Notifications.tick)
       yield* Effect.forkScoped(pump(apps, yield* LiveUpdates))
     }

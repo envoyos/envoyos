@@ -13,25 +13,47 @@ For API changes, use a recently verified owner session and CSRF proof. Each requ
 
 A role identifies a workload within one application. Grant each role separately. Roles in the same app share its budget.
 
-Other apps can use any agreed role name. The gateway derives the app from its authenticated route. For example, assign `summarize` to an application, then call it from an Effect program with the application API base URL.
+Installed apps request `intelligence.use` and declare their roles in the manifest. Each role states the operations, streaming and tool access the app needs. Until the owner approves the capability and assigns the role, keep the rest of the app available.
+
+Use the installed request's SDK service. Generate a unique key per invocation. This example sends text only after the owner has assigned a model.
 
 ```ts
-import { applicationModels } from "@envoyos/client/Client"
+import { Intelligence } from "@envoyos/sdk/Intelligence"
 import { Effect } from "effect"
 
 const summarize = Effect.gen(function*() {
-  const models = yield* applicationModels(baseUrl, csrf)
-  return yield* models.generate({ role: "summarize", input: documentText })
+  const models = yield* Intelligence
+  if (!(yield* models.availability("summarize"))) return
+  return yield* models.generate({
+    role: "summarize",
+    key: crypto.randomUUID(),
+    input: documentText,
+    privacy: "internal"
+  })
 })
 ```
 
-The SDK sends the role in the existing `profile` field and generates a request key unless you supply one. Use `models.stream` for streaming. Agent policies use the same field. Each agent turn checks the grant and keeps the selected revision pinned. External MCP clients pay for their own inference. Only calls through this gateway count against its budgets.
+Use `models.estimate` to quote the primary model. The response gives a token ceiling in `estimated` and the maximum charge in microdollars in `estimatedCost`. A quote holds no funds. Set `maxCost` to bound a generation, including fallback attempts. External MCP clients pay for their own inference.
 
-To assign via the owner API, post `{"app":"alpha","role":"summarize","previous":null,"profile":"desktop"}` to `/system/ai/roles`. Supply the current profile as `previous` to change it, and set `profile` to null to revoke. A stale assignment fails with a conflict.
+Owners can read `GET /system/ai/roles` for active installations and role requirements. Use the returned installation UUID as `app` when posting to `/system/ai/roles`. Supply the current profile as `previous` or null on first assignment. A stale profile name fails with a conflict. Set `profile` to null to revoke.
+
+```json
+{
+  "app": "650930da-7afc-41b6-976c-fdf63b352313",
+  "role": "summarize",
+  "previous": null,
+  "profile": "desktop",
+  "fallback": "cloud",
+  "allowExternal": true,
+  "allowCrossProvider": true
+}
+```
+
+Omit the last three fields for local-only access without fallback. Any remote destination requires `allowExternal`. Changing providers on fallback also requires `allowCrossProvider`. Remove assignments before switching the provider of a primary or fallback profile. Private and restricted requests stay on Ollama even when external fallback is allowed. Each attempt rechecks the assignment, installation and budget.
 
 ## Model selection and pricing
 
-The server reads the public models.dev catalog for Anthropic, OpenAI, Google Gemini, OpenRouter and Cloudflare Workers AI. It caches successful responses for six hours. The picker lists text models with published rates. Your key may have access to a subset. **Test connection** checks the provider inventory separately.
+The server reads the public models.dev catalog for Anthropic, OpenAI, Google Gemini, OpenRouter and Cloudflare Workers AI. It caches successful responses for six hours. The picker lists text models with published rates. Catalog prices expire 30 days after saving. Save the profile again without a pricing override to refresh its rates. Expired or missing prices prevent dispatch. Your key may have access to a subset. **Test connection** checks the provider inventory separately.
 
 Ollama lists installed models and uses a zero token charge. Only custom OpenAI-compatible connections accept a typed ID. An exact, unique catalog match supplies the rates. Otherwise save the profile disabled until the owner supplies verified pricing through the profiles API.
 
@@ -110,7 +132,9 @@ The Console accepts dollars. The API uses integer USD microdollars. One dollar e
 
 Post `{"period":"month","limit":1000000,"notifyAt":80}` to `/system/ai/budgets` to set a one-dollar monthly owner limit and an inbox threshold. Add `app`, `role`, `provider`, `model` or `agent` to narrow the policy. All matching policies apply. Optional fields include `tokens`, `requests`, `perRequest` and `paused`. Set `notifyOnly` to alert without blocking overages. A paused policy always blocks. The day, Monday-based week and month start at midnight UTC. Set `AI_PAUSED=true` across processes to stop new dispatches.
 
-Each dispatch reserves the configured context window at conservative rates. Unpriced profiles cannot dispatch. Missing usage, interruptions and uncertain charges retain their reservations. Inspect `GET /system/ai/usage` for the latest 500 attempts. Compare provider records before posting `id` and verified `cost` to `/system/ai/settle`. The same charge can be confirmed repeatedly. Changing a settled charge fails. A stale running attempt can be reconciled after 11 minutes.
+Read `GET /system/ai/budgets` for each full spending window. The `usage` field separates settled charges, held reservations and the number of unresolved attempts. Remaining funds exclude both settled and held amounts. Reset times use Unix milliseconds. A policy denial identifies the blocking policy ID, period, constraint and reset time.
+
+Each dispatch reserves the configured context window at conservative rates. Requests with tools also reserve up to 64 proposals. SDK adapters count function proposals and reject provider-hosted tools. Explicit rate rejections release the reservation. Unpriced profiles cannot dispatch. Missing usage, interruptions and uncertain charges retain their reservations. Inspect `GET /system/ai/usage` for the latest 500 attempts. Compare provider records before posting `id` and verified `cost` to `/system/ai/settle`. The same charge can be confirmed repeatedly. Changing a settled charge fails. A stale running attempt can be reconciled after 11 minutes.
 
 ## Verify without spending
 

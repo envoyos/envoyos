@@ -17,6 +17,7 @@
     "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/identity": "workspace:*",
+    "@envoyos/limits": "workspace:*",
     "@types/node": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"

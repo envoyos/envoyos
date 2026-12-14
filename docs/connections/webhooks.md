@@ -42,4 +42,6 @@ Send an `action` to `POST /system/webhooks/deliveries/:id/replay` using the deli
 - Use `retry` after fixing a failed delivery.
 - For an unknown delivery, check the receiver by delivery ID first. Use `confirmed` if it applied the event or `absent` if it has no record. Leave the delivery untouched if the evidence is inconclusive.
 
+A replay that schedules another send requires a fresh owner session, an enabled endpoint, an active source app and an approved destination. The worker checks the app and destination again at dispatch. You can still confirm an already delivered event while the endpoint is paused.
+
 To pause intake or sends, POST `{"enabled":false}` to `/system/webhooks/:id/configure`. In-flight requests can finish. Re-enabling resumes queued deliveries. To rotate, provision the receiver first, then POST the new `key` to `/system/webhooks/:id/rotate`. Coordinate incoming key changes with the relay. The previous key stops working immediately for new requests.

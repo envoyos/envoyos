@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { constraint } from "@envoyos/protocol/AI"
 import { Schema } from "effect"
 
 /**
@@ -14,6 +15,7 @@ import { Schema } from "effect"
  * @since 0.0.1
  */
 export class AIError extends Schema.TaggedError<AIError>()("AIError", {
+  constraint: Schema.optionalKey(constraint),
   reason: Schema.Literals([
     "Invalid",
     "Denied",

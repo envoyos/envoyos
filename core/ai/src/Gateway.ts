@@ -12,6 +12,7 @@ import { Cause, Clock, Effect, Exit, Option, Queue, Schema, Stream } from "effec
 
 import type { Attribution } from "./Budgets.ts"
 import { finish, reserve } from "./budgets/Ledger.ts"
+import { estimate as price } from "./budgets/Price.ts"
 import { AIError, reject } from "./Errors.ts"
 import { validators } from "./generation/Structured.ts"
 import { access, resolve } from "./Models.ts"
@@ -30,7 +31,7 @@ const run = Effect.fn("AI.generate")(function*(
     Effect.mapError(() => reject("Invalid"))
   )
 
-  const candidates = yield* resolve(principal, app, input, Boolean(emit), source.pinnedProfile)
+  const candidates = yield* resolve(principal, app, input, Boolean(emit), source.pinnedProfile, source.requireRole)
   const checks = yield* validators(input)
 
   let attempt = 0
@@ -49,7 +50,7 @@ const run = Effect.fn("AI.generate")(function*(
     }
 
     const outcome = yield* Effect.uninterruptibleMask((restore) => Effect.gen(function*() {
-      const row = yield* reserve(principal, app, input, profile, attempt, source)
+      const row = yield* reserve(principal, app, input, profile, attempt, source, Boolean(emit))
       const metadata = {
         id: row.id,
         profile: row.profile,
@@ -75,7 +76,10 @@ const run = Effect.fn("AI.generate")(function*(
       const response = yield* Effect.exit(restore(
         dispatch(prepared.success, input, checks, onText).pipe(
           Effect.timeout(profile.timeoutMs ?? 60000),
-          Effect.withSpan("AI.dispatch", { kind: "client", attributes: { app, provider: profile.provider, attempt } }),
+          Effect.withSpan("AI.dispatch", {
+            kind: "client",
+            attributes: { app, provider: profile.provider, attempt, operation: row.id, revision: row.revision }
+          }),
           Effect.mapError((error) => error instanceof AIError ? error : reject("Unknown"))
         )
       ))
@@ -128,6 +132,31 @@ const run = Effect.fn("AI.generate")(function*(
 }, Effect.mapError((error) => error instanceof AIError ? error : reject("Unavailable")))
 
 /**
+ * Quote the maximum charge without accessing credentials, calling the provider or holding capacity.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const estimate = Effect.fn("AI.estimate")(function*(
+  principal: Principal,
+  app: string,
+  input: typeof AI.request.Type,
+  source: Attribution = {}
+) {
+  const [profile] = yield* resolve(principal, app, input, false, source.pinnedProfile, source.requireRole)
+
+  const quote = yield* price(profile, input)
+
+  return {
+    profile: profile.name,
+    revision: profile.revision,
+    provider: profile.provider,
+    estimatedCost: quote.reserved,
+    ...quote
+  }
+}, Effect.mapError((error) => error instanceof AIError ? error : reject("Unavailable")))
+
+/**
  * Generate a typed response after reserving the maximum cost under every applicable limit.
  *
  * @stability unstable
@@ -162,7 +191,9 @@ export const stream = (
     if (outcome._tag === "Success") {
       yield* emit({ type: "completed", result: outcome.success })
     } else {
-      yield* emit({ type: "failed", reason: outcome.failure.reason })
+      const { reason, constraint } = outcome.failure
+
+      yield* emit({ type: "failed", reason, ...(constraint && { constraint }) })
     }
 
     yield* Queue.end(queue)

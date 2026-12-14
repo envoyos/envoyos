@@ -29,6 +29,20 @@ Open `/docs` on the central API host. Use a system owner session, a recent passk
 }
 ```
 
+For a separately installed app, use its installation UUID as `app`. Grant `connections.execute` for the operation and `connections.list` for discovery. The app lists its slots with resource `bindings` and executes with the binding UUID as its resource. The request must name that same UUID.
+
+### Limit a slot
+
+Pass an optional `policy` with the binding. Each omitted limit leaves that part of the provider operation unrestricted. Replacing a slot replaces its entire policy.
+
+- `inputFields` allows only the listed top-level request keys. Required provider fields still apply.
+- `outputFields` keeps only the listed top-level response keys, including their nested values. An empty array hides all fields.
+- `destinations` allows exact recipient addresses for Gmail sends, Gmail drafts and Resend sends. Use a separate slot for other operations.
+- `dailyCalls` counts admitted attempts across the slot, including provider failures and sync pages. Replacing the slot keeps its count. Previews, pending approvals and duplicate receipts cost no calls. Counts reset at midnight UTC.
+- `expiresAt` is a Unix timestamp in milliseconds. After expiry, queued calls and snapshot reads also lose access.
+
+These controls apply to requests through EnvoyOS. Restrict network egress at the host or container if an app must never contact providers directly.
+
 ### Provider setup
 
 - [Google and PostHog](providers.md). Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the exact API URL ending in `/integrations/google/callback`. POST `label` and `operations` to `/system/connections/google` and navigate to the returned URL in the same browser. The callback expires in five minutes. For PostHog, POST `label`, `key` and `origin` to `/system/connections/posthog`. Set `POSTHOG_ORIGINS` only for additional trusted HTTPS origins, separated by commas.
@@ -40,7 +54,10 @@ Use `reconnect` with the connection ID for the same remote identity. Reconnectio
 
 Use `integrationClient` with the app's absolute API prefix and CSRF proof. A static app can use `https://api.example.com/<app>`. A proxied app can use its own origin plus `/api`.
 
-Read `GET /<app>/integrations` and select a binding by slot. POST the following fields to `/<app>/integrations/execute`. Use a new key per logical action and per page. Reuse it only for an identical retry. Use `POST /system/integrations/:app/execute` to test as the owner under the same grants.
+Read `GET /<app>/integrations` and select a binding by slot. POST the following fields to `/<app>/integrations/execute`. Use a new key per logical action and per page. Reuse it only for an identical retry. The owner can use the same request in two ways.
+
+- `POST /system/integrations/:app/preview` checks permissions and input without opening a secret, contacting a provider or consuming a call. It shows the target, field names, approval requirement and remaining daily allowance.
+- `POST /system/integrations/:app/execute` starts a **real operation** under the same grants. For a credential health check, use `POST /system/connections/:id/test` instead. That check contacts the provider without sending a message.
 
 ```json
 {

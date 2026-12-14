@@ -10,11 +10,13 @@ import type { Credentials } from "@envoyos/identity/Credentials"
 import { Effect, Exit, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 
-import { authorize, type Binding } from "./Authorization.ts"
+import { authorize, type Binding, failure, unavailable } from "./Authorization.ts"
 
 type Payload = Parameters<AnthropicClient.Service["createMessageStream"]>[0]["payload"]
 
 const prepare = Effect.fnUntraced(function*(binding: Binding, payload: Payload, streaming: boolean) {
+  if (payload.tools?.some((tool) => tool.type && tool.type !== "custom")) return yield* unavailable(undefined)
+
   const { apiKey, settle } = yield* authorize(binding, streaming, {
     provider: "anthropic",
     model: payload.model,
@@ -34,7 +36,9 @@ type Usage = {
   cache_read_input_tokens?: number | null
 }
 
-const counts = (usage: Usage) => {
+const counts = (usage: Usage, tools: number) => {
+  if (usage.input_tokens == null || usage.output_tokens == null) return undefined
+
   const cached = usage.cache_read_input_tokens ?? 0
   return {
     input: (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + cached,
@@ -42,7 +46,7 @@ const counts = (usage: Usage) => {
     cacheWrite: usage.cache_creation_input_tokens ?? 0,
     cached,
     reasoning: 0,
-    tools: 0
+    tools
   }
 }
 
@@ -63,7 +67,13 @@ export const meteredClient = Effect.fnUntraced(function*(binding: Binding) {
       Effect.uninterruptibleMask((restore) => Effect.gen(function*() {
         const { client, settle } = yield* prepare(binding, options.payload, false)
         const result = yield* Effect.exit(restore(client.createMessage(options)))
-        const usage = Exit.isSuccess(result) ? counts(result.value[0].usage) : undefined
+        if (Exit.isFailure(result)) {
+          yield* settle(undefined, failure(result.cause))
+          return yield* result
+        }
+
+        const [response] = result.value
+        const usage = counts(response.usage, response.content.filter((item) => item.type === "tool_use").length)
 
         yield* settle(usage)
         return yield* result
@@ -74,22 +84,24 @@ export const meteredClient = Effect.fnUntraced(function*(binding: Binding) {
         const result = yield* Effect.exit(restore(client.createMessageStream(options)))
 
         if (Exit.isFailure(result)) {
-          yield* settle(undefined)
+          yield* settle(undefined, failure(result.cause))
           return yield* result
         }
 
         const [response, events] = result.value
         let usage: Usage = {}
         let complete = false
+        let tools = 0
 
         const stream = events.pipe(
           Stream.tap((event) => Effect.sync(() => {
+            if (event.type === "content_block_start" && event.content_block.type === "tool_use") tools++
             if (event.type === "message_start") usage = event.message.usage
             if (event.type === "message_delta") usage = { ...usage, ...event.usage }
             if (event.type === "message_stop") complete = true
           })),
           Stream.ensuring(
-            Effect.suspend(() => settle(complete ? counts(usage) : undefined, "Interrupted")).pipe(Effect.orDie)
+            Effect.suspend(() => settle(complete ? counts(usage, tools) : undefined, "Interrupted")).pipe(Effect.orDie)
           )
         )
 

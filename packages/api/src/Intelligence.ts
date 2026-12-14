@@ -16,7 +16,7 @@ import { limited, uuid, workflowErrors } from "./Contract.ts"
 const error = [
   ...workflowErrors,
   limited,
-  Schema.TaggedStruct("Budget", {}).annotate({ httpApiStatus: 402 })
+  Schema.TaggedStruct("Budget", { constraint: Schema.optionalKey(AI.constraint) }).annotate({ httpApiStatus: 402 })
 ]
 
 const result = { success: Schema.Json, error }
@@ -74,6 +74,18 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
   HttpApiEndpoint.get("models", "/system/ai/models", result),
   HttpApiEndpoint.post("configure", "/system/ai/profiles", { payload: AI.profile, success: AI.profile, error }),
   HttpApiEndpoint.get("budgets", "/system/ai/budgets", result),
+  HttpApiEndpoint.get("roles", "/system/ai/roles", {
+    success: Schema.Array(Schema.Struct({
+      app: uuid,
+      name: Schema.String,
+      role: Schema.String,
+      title: Schema.String,
+      modes: Schema.Array(Schema.Literals(["text", "structured", "embedding"])),
+      streaming: Schema.Boolean,
+      tools: Schema.Boolean
+    })),
+    error
+  }),
   HttpApiEndpoint.post("assignRole", "/system/ai/roles", { payload: AI.assignment, ...result }),
   HttpApiEndpoint.post("removeBudget", "/system/ai/budgets/:id/remove", { params: id, ...result }),
   HttpApiEndpoint.post("budget", "/system/ai/budgets", { payload: AI.budget, ...result }),

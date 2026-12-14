@@ -6,8 +6,8 @@
  */
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
-import type { environment } from "@envoyos/protocol/Integrations"
-import { boolean, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import type { bindingPolicy, environment } from "@envoyos/protocol/Integrations"
+import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import type { Operation } from "./providers/Contract.ts"
 
@@ -40,6 +40,7 @@ export const connections = integrations.table("connections", {
   revision: integer().notNull().default(1),
   state: text().notNull().default("active"),
   expires: epochMillis(),
+  refreshUntil: epochMillis("refresh_until"),
   lastUsed: epochMillis("last_used"),
   checked: epochMillis(),
   health: text().notNull().default("healthy"),
@@ -96,11 +97,25 @@ export const bindings = integrations.table("bindings", {
   environment: text().$type<typeof environment.Type>().notNull(),
   connection: uuid().notNull().references(() => connections.id),
   connectionRevision: integer("connection_revision").notNull(),
+  policy: jsonb().$type<typeof bindingPolicy.Type>().notNull().default({}),
   kind: text().notNull(),
   target: text().notNull(),
   revision: integer().notNull().default(1),
   active: boolean().notNull().default(true)
 }, (t) => [uniqueIndex("binding_slot").on(t.owner, t.app, t.environment, t.slot)])
+
+/**
+ * Per-slot usage survives grant edits and counts each admitted provider attempt once.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const callWindows = integrations.table("call_windows", {
+  binding: uuid().primaryKey().references(() => bindings.id, { onDelete: "cascade" }),
+  day: integer().notNull(),
+  calls: integer().notNull()
+})
 
 /**
  * Revocation and replacement advance the binding revision in the same transaction.

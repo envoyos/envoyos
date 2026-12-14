@@ -11,6 +11,10 @@ Enable each operation on the server. Remote scanners also receive files submitte
 - Conversion runs on owner uploads up to 16 MiB. Drops and existing derivatives skip conversion. The server publishes the original and outputs together within the app quota. Generated files expire and delete with their source. Sharing a collection does not share the outputs automatically.
 - Use `CDN_PROVIDER` with `public-url` for unsigned public paths. For static page icons and social images, set [branding URLs](../operations/installation.md#configure-the-installation). Keep private files and signed URLs on their original hosts.
 
+## Installed app jobs
+
+The API runs up to four installed file jobs at once per process. A busy process returns `retry`. Repeat the same request with backoff. A job runs outside the authorization transaction. Each attempt times out after ten minutes. If a process stops unexpectedly, the same request can reclaim its lease after eleven minutes. A superseded attempt cannot publish an output. Each job records its input size in bytes. Operations that read content accept up to 16 MiB. Published outputs count against the app’s storage quota. The platform does not measure external processing fees.
+
 ## Operator commands
 
 Run `node --conditions=workspace-source apps/server/src/Operator.ts processing --help` from the repository root. The same commands work with the compiled operator. The functions in `apps/server/src/modules/processing` accept bytes from a worker after it checks access.

@@ -15,7 +15,7 @@ import { randomUUID } from "node:crypto"
 import { context, fresh, type Principal, reject } from "./Authority.ts"
 import { resolve } from "./Bindings.ts"
 import { invoke } from "./Executions.ts"
-import { validate } from "./providers/Operations.ts"
+import { authorized, permittedInput } from "./Policy.ts"
 import { bindings, syncs } from "./Schema.ts"
 
 type Sync = typeof syncs.$inferSelect
@@ -42,11 +42,23 @@ export const create = Effect.fn("Sync.create")(
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const call = yield* context(tx, principal)
-      const { operation } = yield* resolve(tx, principal, app, request.binding, request.revision, request.operation)
+      const { binding, operation } = yield* resolve(
+        tx,
+        principal,
+        app,
+        request.binding,
+        request.revision,
+        request.operation
+      )
 
       if (operation.risk !== "read") return yield* reject("Denied")
 
-      const payload = yield* validate(operation, request.input)
+      const payload = yield* permittedInput(operation, binding.policy, request.input)
+
+      // A row lock cannot serialize two creators before the subscription exists.
+      const slot = JSON.stringify(["sync", request.binding, request.revision, operation.name])
+      yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${slot},0))`)
+
       const [previous] = yield* tx.select().from(syncs).where(
         and(
           eq(syncs.binding, request.binding),
@@ -167,13 +179,14 @@ export const snapshot = Effect.fn("Sync.snapshot")(function*(principal: Principa
 const page = Effect.fn("Sync.page")(function*(row: Sync, apps: ReadonlyArray<string>) {
   const db = yield* Database
   const credentials = yield* Credentials
-  const principal = { owner: row.owner, apps, trace: randomUUID(), fresh: false }
-
-  const { app, input, progress } = yield* db.transaction((tx) => Effect.gen(function*() {
+  const { app, input, progress, principal } = yield* db.transaction((tx) => Effect.gen(function*() {
     const [binding] = yield* tx.select().from(bindings).where(eq(bindings.id, row.binding))
 
     if (!binding || !row.cursor) return yield* reject("Missing")
 
+    if (!(yield* authorized(tx, binding.app, apps, "connections.execute"))) return yield* reject("Denied")
+
+    const principal = { owner: row.owner, apps: [binding.app], trace: randomUUID(), fresh: false }
     yield* resolve(tx, principal, binding.app, row.binding, row.revision, row.operation)
 
     const call = yield* context(tx, principal)
@@ -192,7 +205,7 @@ const page = Effect.fn("Sync.page")(function*(row: Sync, apps: ReadonlyArray<str
       (raw) => Schema.decodeUnknownEffect(checkpoint)(Redacted.value(raw))
     )
 
-    return { app: binding.app, input, progress }
+    return { app: binding.app, input, progress, principal }
   }))
 
   const response = yield* invoke(principal, app, {

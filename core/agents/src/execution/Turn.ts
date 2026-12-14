@@ -71,7 +71,12 @@ export const turn = Effect.fn("Agents.turn")(function*(
       schema: response,
       privacy: policy.privacy
     },
-    { agent: row.agent, run: row.id, ...(state.profile ? { pinnedProfile: state.profile } : {}) }
+    {
+      agent: row.agent,
+      run: row.id,
+      requireRole: Schema.is(Schema.String.check(Schema.isUUID()))(row.app),
+      ...(state.profile ? { pinnedProfile: state.profile } : {})
+    }
   )
 
   const decisionValue = yield* Schema.decodeUnknownEffect(decision)(result.object).pipe(

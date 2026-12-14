@@ -27,6 +27,7 @@ export const agents = pgSchema("agents")
  */
 export const controls = agents.table("controls", {
   owner: uuid().primaryKey(),
+  pausedApps: text("paused_apps").array().notNull().default([]),
   paused: boolean().notNull().default(false),
   epoch: integer().notNull().default(1)
 })

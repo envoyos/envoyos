@@ -16,6 +16,7 @@ import { Effect, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
 
 import { cookie } from "./BrowserSession.ts"
+import { credentialFields } from "./CredentialInventory.ts"
 
 const target = Schema.Struct({ id: uuid })
 const credential = Schema.Struct({ id: Schema.NonEmptyString })
@@ -56,13 +57,7 @@ export const administration = Effect.fnUntraced(
         )
       case "vault":
         return HttpServerResponse.jsonUnsafe(
-          yield* tx.select({
-            id: vault.id,
-            service: vault.service,
-            purpose: vault.purpose,
-            suspended: vault.suspended,
-            version: vault.version
-          }).from(vault).where(eq(vault.owner, actor.id))
+          yield* tx.select(credentialFields).from(vault).where(eq(vault.owner, actor.id))
         )
       case "shares":
         return HttpServerResponse.jsonUnsafe(

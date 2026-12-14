@@ -9,7 +9,7 @@ import { publish } from "@envoyos/events/Outbox"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { context, type Principal, reject } from "@envoyos/integrations/Authority"
 import { invocation } from "@envoyos/protocol/Integrations"
-import { and, eq, gt, isNull, or } from "drizzle-orm"
+import { and, eq, gt, isNull, or, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
 import { memories } from "./library/Schema.ts"
@@ -62,7 +62,8 @@ const verify = Effect.fnUntraced(function*(tx: Transaction, principal: Principal
       eq(definitions.app, row.app),
       eq(definitions.active, true),
       eq(controls.epoch, row.epoch),
-      eq(controls.paused, false)
+      eq(controls.paused, false),
+      sql`not (${row.app} = any(${controls.pausedApps}))`
     )).for("share")
 
   if (!current || row.owner !== principal.owner || !row.state || row.expires <= (yield* Clock.currentTimeMillis)) {

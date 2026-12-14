@@ -19,8 +19,9 @@ services:
         test "$$OS_VALKEY_MEMORY_MB" -ge 32 && test "$$OS_VALKEY_MEMORY_MB" -le 16384 || exit 1
         password="$$(cat /run/secrets/valkey_password)"
         case "$$password" in ""|*[!a-zA-Z0-9_-]*) exit 1 ;; esac
-        printf 'requirepass %s\n' "$$password" |
-          valkey-server - --maxmemory "$$((OS_VALKEY_MEMORY_MB / 2))mb" --maxmemory-policy allkeys-lru --save "" --appendonly no
+        exec valkey-server - --maxmemory "$$((OS_VALKEY_MEMORY_MB / 2))mb" --maxmemory-policy allkeys-lru --save "" --appendonly no <<EOF
+        requirepass $$password
+        EOF
     healthcheck:
       test: ["CMD-SHELL", 'VALKEYCLI_AUTH="$$(cat /run/secrets/valkey_password)" valkey-cli ping | grep -qx PONG']
       interval: 5s

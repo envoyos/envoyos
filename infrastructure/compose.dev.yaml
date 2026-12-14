@@ -63,8 +63,9 @@ services:
       - sh
       - -ec
       - |
-        printf 'requirepass %s\n' "$$VALKEYCLI_AUTH" |
-          valkey-server - --maxmemory 64mb --maxmemory-policy allkeys-lru --save "" --appendonly no
+        exec valkey-server - --maxmemory 64mb --maxmemory-policy allkeys-lru --save "" --appendonly no <<EOF
+        requirepass $$VALKEYCLI_AUTH
+        EOF
     healthcheck:
       test: ["CMD-SHELL", "valkey-cli ping | grep -qx PONG"]
       interval: 2s

@@ -15,6 +15,9 @@ services:
 
   server:
     env_file:
+      - path: /run/envoyos/appearance.env
+        required: false
+        format: raw
       - path: /run/envoyos/providers.env
         required: false
       - path: /run/envoyos/telemetry.env
@@ -30,6 +33,8 @@ services:
     restart: on-failure
     environment:
       DOMAIN: ${DOMAIN:?set installation domain}
+      OS_DOMAIN: ${DOMAIN:?set installation domain}
+      OS_HOME_SUBDOMAIN: ${OS_HOME_SUBDOMAIN:-}
       ENVIRONMENT: production
       ROLE: all
       DISABLED: ${DISABLED:-}
@@ -49,18 +54,34 @@ services:
       retries: 3
       start_period: 5s
   edge:
+    env_file:
+      - path: /run/envoyos/appearance.env
+        required: false
+        format: raw
     environment:
-      SHARE_STORAGE_ORIGIN: ${SHARE_STORAGE_ORIGIN:-}
+      SHARE_STORAGE_ORIGIN: ${SHARE_STORAGE_ORIGIN:-https://storage.${DOMAIN}}
       DOMAIN: ${DOMAIN:?set installation domain}
-    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+      OS_DOMAIN: ${DOMAIN:?set installation domain}
+      OS_HOME_SUBDOMAIN: ${OS_HOME_SUBDOMAIN:-}
+    image: ${WEB_IMAGE:?provide the verified web image digest}
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:nosuid,nodev,noexec,size=128m
     restart: on-failure
     depends_on:
       server:
         condition: service_healthy
     networks: [edge, application]
-    volumes:
-      - /srv/envoyos/products:/srv/products:ro
-      - ./caddy/production.Caddyfile:/etc/caddy/Caddyfile:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "require('node:http').get('http://127.0.0.1:8080/index.html',
+          {headers:{host:process.argv[1]}},r=>{r.resume();process.exitCode=r.statusCode===200?0:1})" "$${OS_HOME_SUBDOMAIN:+home.}$$DOMAIN"
+      interval: 5s
+      timeout: 3s
+      retries: 6
 
 secrets:
   vault:

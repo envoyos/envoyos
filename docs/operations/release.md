@@ -43,18 +43,39 @@ Select a known good revision and verify its backend image, schema compatibility 
 
 ## Private runtime
 
-Use this procedure for a manual installation. The fixture symlink above only stages test applications. Production Caddy reads static files from `/srv/envoyos/products` on the host.
+Use the matching signed server and web images. The web image includes Home, Console, Share and the [edge routes](../../infrastructure/portable/Caddyfile). It renders page metadata and manifests on startup. Keep the reviewed checkout in a stable root-owned location such as `/opt/envoyos`.
 
-1. Run `pnpm build` for the same revision as the server. Copy the contents of `apps/home/dist/web`, `apps/console/dist/web` and `apps/share/dist/web` to the `home/`, `console/` and `share/` directories under that mount. Home includes `/auth`. Copy each enabled web product from `dist/products/<id>` to its matching directory.
-2. Set `DOMAIN` to the permanent Home hostname. Set `DISABLED` to the comma-separated IDs of products to omit. Match the enabled hosts in the [edge configuration](../../infrastructure/caddy/production.Caddyfile). If uploads go directly to object storage, set `SHARE_STORAGE_ORIGIN` to the HTTPS origin in signed upload URLs.
-3. Keep provider settings in `/run/envoyos/providers.env`, telemetry settings in `/run/envoyos/telemetry.env`. Keep credentials out of source control.
-4. Combine `infrastructure/compose.yaml` with `infrastructure/compose.runtime.yaml`. Set `IMAGE` to the verified image reference pinned by digest. Validate with `docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --quiet`. The runtime publishes no host ports. Only the server joins the providers network for outbound connections. Keep PostgreSQL on the internal database network. It mounts the runtime password and the credential vault key ring and excludes fixture routes and migrations. After [host provisioning](host.md), run the migration container from the same release before starting the API. Use the same Compose project and volume as the provisioned database.
+1. Follow [host provisioning](host.md) to start PostgreSQL and restore the encrypted inputs. Keep the Compose project named `workspace` to reuse that database. The stack publishes no host ports.
+2. As root, create `/run/envoyos/candidate.env` with mode `0600`. Replace the placeholders below with verified digests. Append any selected overlays to `COMPOSE_FILE` using absolute paths separated by colons. Include their interpolation variables here, such as `AXIOM_READ_TOKEN` for the Axiom overlay. Keep private values out of `appearance.env`.
 
-```sh
-docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml run --rm -T migrate
-docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml up -d --wait server edge
+```dotenv
+COMPOSE_FILE=/opt/envoyos/infrastructure/compose.yaml:/opt/envoyos/infrastructure/compose.runtime.yaml
+IMAGE=ghcr.io/envoyos/envoyos/server@sha256:<server-digest>
+WEB_IMAGE=ghcr.io/envoyos/envoyos/web@sha256:<web-digest>
+DOMAIN=example.com
+OS_HOME_SUBDOMAIN=home
+SHARE_STORAGE_ORIGIN=https://storage.example.com
 ```
 
-Attach the tunnel connector to the edge network and preserve the incoming Host. The example in `infrastructure/cloudflared/config.example.yaml` allows `example.com` and the `api`, `console`, `share` and `mcp` subdomains. Add a route for each enabled product. Configure DNS and credentials separately. After startup, check `https://api.example.com/health/ready` and [enroll the owner](../platform/identity.md#enroll-the-owner).
+3. Keep `DOMAIN` at the apex. Omit `OS_HOME_SUBDOMAIN` to serve Home and `/auth` at the apex or set it to `home` before enrollment for a separate landing page. Keep the original Home hostname for existing passkeys. Set `SHARE_STORAGE_ORIGIN` to the HTTPS origin used in signed upload URLs.
+4. In the root Bash session from the host guide, validate the candidate, pull the verified images and migrate before activating it. Keep writers stopped for incompatible migrations.
+
+```bash
+set -euo pipefail
+cd /etc/envoyos
+candidate=/run/envoyos/candidate.env
+docker compose --env-file "$candidate" config --quiet
+docker compose --env-file "$candidate" pull
+docker compose --env-file "$candidate" run --rm --no-deps -T migrate
+sops encrypt --age "$(age-keygen -y host.age),${RECOVERY_RECIPIENT:?}" \
+  --input-type binary --output-type json "$candidate" > compose.env.sops.json.new
+mv compose.env.sops.json.new compose.env.sops.json
+systemctl restart envoyos.service
+docker compose --env-file /run/envoyos/compose.env ps
+```
+
+On each boot systemd restores the inputs, starts PostgreSQL, verifies logins and starts the selected services from local images. Migrations run only during the explicit upgrade step. Check `journalctl -u envoyos.service` if startup fails.
+
+Attach the tunnel connector to the edge network and preserve the incoming Host. In the [tunnel example](../../infrastructure/cloudflared/config.example.yaml), choose the matching Home hostname and keep the API, Console, Share and MCP routes. Add a route for each independent product. Configure DNS and credentials separately. Check `https://api.example.com/health/ready` and [enroll the owner](../platform/identity.md#enroll-the-owner).
 
 Before rolling back a database-backed release, check the previous server can read and write the current schema. Stop if compatibility is unknown. The startup check rejects a different migration history. Rehearse a rollback build with matching migration files and compatible readers.

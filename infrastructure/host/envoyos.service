@@ -14,7 +14,7 @@ UMask=0077
 Environment=SOPS_AGE_KEY_FILE=/etc/envoyos/host.age
 ExecStart=/bin/sh /etc/envoyos/start.sh
 ExecReload=/bin/sh /etc/envoyos/start.sh
-ExecStop=/usr/bin/docker compose down
+ExecStop=/bin/sh /etc/envoyos/start.sh stop
 TimeoutStartSec=180
 TimeoutStopSec=120
 

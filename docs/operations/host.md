@@ -60,6 +60,26 @@ The unit decrypts the secrets into `/run/envoyos`. Keep this directory at mode `
 
 PostgreSQL uses the bootstrap password only for an empty volume. The provisioner initializes new logins and checks existing passwords on each run. If a login fails, restore the matching encrypted secret before retrying. Changing a file alone does not rotate a database password.
 
+## Restore optional inputs on boot
+
+The service recreates `/run/envoyos` after a restart. For each input below, encrypt the entire file with SOPS as binary data. Save it under `/etc/envoyos` with `.sops.json` appended. For example, `providers.env.sops.json` becomes `/run/envoyos/providers.env`. The existing `valkey.sops.json` maps to `valkey_password`.
+
+- Server settings use `providers.env`, `telemetry.env`, `intelligence.env` and `integrations.env`. Use `appearance.env` for [public browser defaults](appearance-settings.md) shared with the edge. Put one unquoted assignment per line in that file.
+- Storage and monitoring use `storage`, `axiom_token`, `monitor_password`, `redis_exporter` and `heartbeat.curl`.
+- Backup writers use `backup.env`, `backup-storage`, `pgbackrest-writer.conf`, `recovery-signing` and `recovery-public`. Keep restore and retention credentials on separate hosts.
+- Add `compose.env.sops.json` only after [migrating the private runtime](release.md#private-runtime). Without this file the service manages PostgreSQL alone.
+
+For example, in the root Bash session above, read the provider settings from a private file on a memory filesystem.
+
+```bash
+sops encrypt --age "$host_recipient,${RECOVERY_RECIPIENT:?}" \
+  --input-type binary --output-type json /run/providers.env > providers.env.sops.json.new
+mv providers.env.sops.json.new providers.env.sops.json
+rm /run/providers.env
+```
+
+Back up the encrypted files. Startup stops if a selected input fails decryption or is empty. Use `systemctl restart envoyos.service` during a maintenance window after changing secret mounts so the containers reopen the files.
+
 ## Provision and verify
 
 Run from the checkout root. Use a reviewed revision and a clean root environment.

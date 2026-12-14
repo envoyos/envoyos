@@ -35,7 +35,7 @@ docker build --build-arg IMAGE="$IMAGE" \
   -f infrastructure/backup/Dockerfile -t workspace-recovery:local infrastructure/backup
 ```
 
-Set `RECOVERY_IMAGE` to its verified registry digest. Keep the production release digest in `IMAGE` and bake its revision into the image. Use [the backup recipe](../../infrastructure/compose.backup.yaml) with the same project name and volume. It includes storage and Valkey. For a custom stack, set `BACKUP_COMPOSE` to the absolute path of your own recipe. Put any [telemetry overlay](monitoring.md) last in its include list. Validate the full list together. For example, use this command for Axiom.
+Set `RECOVERY_IMAGE` to its verified registry digest. Keep the production release digest in `IMAGE`, set `WEB_IMAGE` to the matching web digest and bake the server revision into the recovery image. Use [the backup recipe](../../infrastructure/compose.backup.yaml) with the same project name and volume. It includes storage and Valkey. For a custom stack, set `BACKUP_COMPOSE` to the absolute path of your own recipe. Put any [telemetry overlay](monitoring.md) last in its include list. Validate the full list together. For example, use this command for Axiom.
 
 ```sh
 docker compose -f infrastructure/compose.yaml \

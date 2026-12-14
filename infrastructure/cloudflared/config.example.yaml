@@ -2,6 +2,7 @@
 ingress:
   - hostname: api.example.com
     service: http://edge:8080
+  # Replace example.com below with home.example.com when OS_HOME_SUBDOMAIN=home.
   - hostname: example.com
     service: http://edge:8080
   - hostname: console.example.com

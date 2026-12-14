@@ -21,7 +21,36 @@ const workspace: typeof homeAtom = Atom.make(AsyncResult.success({
     desktop: {
       shortcuts: [{ id: "favorites", name: "Favorites", path: "/favorites" }],
       commands: [{ id: "compose", name: "Write an entry", path: "/new" }],
-      widgets: [{ id: "daily", name: "Daily entry", text: "Open today’s journal", path: "/today" }]
+      widgets: [
+        { id: "daily", name: "Daily entry", text: "Open today’s journal", path: "/today" },
+        {
+          kind: "trend",
+          id: "words",
+          name: "Writing",
+          path: "/stats",
+          value: "3,240",
+          caption: "Words this week",
+          points: [140, 410, 210, 470, 330, 740, 940]
+        },
+        {
+          kind: "shortcuts",
+          id: "actions",
+          name: "Quick links",
+          path: "/",
+          links: [
+            { id: "new", name: "New entry", path: "/new" },
+            { id: "favorites", name: "Favorites", path: "/favorites" }
+          ]
+        },
+        {
+          kind: "list",
+          id: "notebooks",
+          name: "Notebooks",
+          path: "/notebooks",
+          rows: [{ label: "Work", value: "18" }, { label: "Travel", value: "12" }, { label: "Ideas", value: "9" }]
+        },
+        { kind: "metric", id: "streak", name: "Streak", path: "/stats", value: "12 days", caption: "Writing streak" }
+      ] as const
     }
   }],
   inbox: [{ id: "notice-0", app: "system", updated: Date.now(), title: "Account sync failed", status: "Unread" }],

@@ -1,3 +1,4 @@
+import { Wallpaper } from "../components/Wallpaper.tsx"
 /**
  * Personal start page with keyboard access to the installed system hosts.
  * @stability unstable
@@ -25,6 +26,7 @@ import { Shortcuts } from "../components/Shortcuts.tsx"
 import { Calendar, Widgets } from "../components/Widgets.tsx"
 import { usePanels } from "../hooks/usePanels.ts"
 import { useDesktop } from "../model/desktop.ts"
+import { installationWidgets } from "../model/widgets.ts"
 
 import Personal from "../components/Activity.tsx"
 
@@ -116,21 +118,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
       href: new URL(link.path, app.origin ?? "https://" + app.host).href
     }))
   )
-  const items = summary ?
-    [
-      { id: "inbox", name: "Unread", value: String(unread) },
-      { id: "approvals", name: "Approvals", value: String(summary.approvals.length) },
-      { id: "runs", name: "Recent runs", value: String(summary.runs.length) },
-      ...summary.apps.flatMap((app) =>
-        (app.desktop?.widgets ?? []).map((widget) => ({
-          id: app.id + ":" + widget.id,
-          name: app.name + " · " + widget.name,
-          value: widget.text,
-          href: new URL(widget.path, app.origin ?? "https://" + app.host).href
-        }))
-      )
-    ] :
-    []
+  const items = installationWidgets(summary, unread)
   const brand = installation?.customName ? installation.name : owner?.name ?? "Workspace"
   const search = () => setOpen(true)
   useHotkey("Mod+K", search)
@@ -151,16 +139,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
         className="relative isolate h-dvh overflow-clip bg-[#172138] text-[13px] text-fg [&_a]:focus-ring [&_button]:focus-ring"
       >
         <h1 className="sr-only">{home?.title ?? home?.name ?? "Home"}</h1>
-        <img
-          src={personal.background}
-          alt=""
-          fetchPriority="high"
-          className="absolute inset-0 -z-10 size-full pointer-events-none select-none"
-          style={{
-            objectFit: personal.fit === "Fit" ? "contain" : personal.fit === "Center" ? "none" : "cover",
-            filter: "brightness(" + (100 - personal.dim) + "%) blur(" + personal.blur + "px)"
-          }}
-        />
+        <Wallpaper prefs={personal} />
         <div className={front ? "max-sm:hidden" : ""}>
           <DesktopBar
             brand={brand}
@@ -204,7 +183,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
           />
           {personal.widgets && (
             <div className="max-md:order-first shrink-0 md:w-[228px] md:overflow-y-auto md:pb-3 [scrollbar-width:none]">
-              <Widgets items={items} preview={preview} show={show} />
+              <Widgets items={items} show={show} />
             </div>
           )}
         </div>

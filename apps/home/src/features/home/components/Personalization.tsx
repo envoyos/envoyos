@@ -5,10 +5,12 @@ import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { ThemeSwitch, useTheme } from "@envoyos/ui/theme"
 import { useState } from "react"
-import type { Widget } from "../hooks/useWidgets.ts"
-import { picture, wallpapers } from "../model/artwork.ts"
+import { picture } from "../model/artwork.ts"
+import { gallery } from "../model/gallery.ts"
+import type { Widget } from "../model/widgets.ts"
 import { Picture } from "./Picture.tsx"
-import { WidgetSettings } from "./Widgets.tsx"
+import { useMotion, WallpaperPicker } from "./WallpaperPicker.tsx"
+import { WidgetSettings } from "./WidgetSettings.tsx"
 
 /** @internal */
 export function usePersonalization(preview: boolean) {
@@ -26,17 +28,20 @@ export function usePersonalization(preview: boolean) {
   const [accent, setAccent] = usePreference("accent", "blue")
   const { resolved } = useTheme()
   const now = useNow(60000)
-  const bundled = Object.entries(wallpapers)
-  const background = mode === "Daily"
-    ? bundled[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % bundled.length][1]
+  const bundled = photo
+    ? [{ name: "Photo", image: photo, thumbnail: photo, layers: [], group: "Personal" }, ...gallery]
+    : gallery
+  const scene = mode === "Daily"
+    ? gallery[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % gallery.length]
     : mode === "Adaptive" && resolved === "dark"
-    ? wallpapers.Midnight
-    : wall === "Photo" && photo
-    ? photo
-    : bundled.find(([key]) => key === wall)?.[1] ?? wallpapers["Alpine glow"]
+    ? gallery.find((item) => item.name === "Midnight") ?? gallery[0]
+    : bundled.find((item) => item.name === wall) ?? gallery[0]
+  const motion = useMotion(scene)
   const position: "left" | "right" | "bottom" = edge === "left" || edge === "right" ? edge : "bottom"
   return {
-    background,
+    scene,
+    motion,
+    bundled,
     photo,
     setPhoto,
     wall,
@@ -120,26 +125,7 @@ export function Personalization(
               }}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {Object.entries({ ...wallpapers, ...p.photo ? { Photo: p.photo } : {} }).map(([name, url]) => (
-              <button
-                key={name}
-                aria-pressed={p.wall === name && p.mode !== "Daily"}
-                className="grid gap-1 text-xs text-fg-muted aria-pressed:text-ink aria-pressed:[&_img]:ring-2 aria-pressed:[&_img]:ring-accent-solid"
-                onClick={() => {
-                  p.choose(name)
-                  p.setMode("Fixed")
-                }}
-              >
-                <img
-                  alt=""
-                  src={url}
-                  className="aspect-video w-full rounded-lg object-cover ring-offset-2 ring-offset-panel"
-                />
-                {name}
-              </button>
-            ))}
-          </div>
+          <WallpaperPicker prefs={p} />
           <div className={row}>
             Change<Choices
               name="Change wallpaper"

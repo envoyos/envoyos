@@ -5,28 +5,6 @@
  */
 import { Effect } from "effect"
 
-import goldenGate from "../../../wallpapers/golden-gate.webp"
-import lake from "../../../wallpapers/lake.png"
-import midnight from "../../../wallpapers/midnight.svg"
-import pacific from "../../../wallpapers/pacific.webp"
-import silk from "../../../wallpapers/silk.svg"
-import yosemite from "../../../wallpapers/yosemite.webp"
-
-/**
- * Store bundled wallpaper names so upgrades can change their asset hashes.
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export const wallpapers = {
-  "Alpine glow": lake,
-  Midnight: midnight,
-  Silk: silk,
-  "Golden Gate": goldenGate,
-  Yosemite: yosemite,
-  Pacific: pacific
-}
-
 /** @internal */
 export function picture(key: string, preview: boolean) {
   try {

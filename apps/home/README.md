@@ -8,7 +8,15 @@ Double-click a shortcut or tap it on a phone. Right-click the wallpaper to add a
 
 Press Ctrl+K or Cmd+K to search apps and commands. Press Ctrl+, or Cmd+, to open Personalization. Choose a [wallpaper](WALLPAPERS.md), adjust the dock and select widgets. Uploaded icons and wallpapers stay in this browser. Home restores open panels when you reload the tab.
 
-Activity shows your inbox, approvals and recent runs. Installed apps open on their own origins. They can contribute shortcuts, commands and text widgets through the application SDK.
+Activity shows your inbox, approvals and recent runs. Installed apps open on their own origins. They can contribute [shortcuts, commands and widgets](../../packages/sdk/README.md#desktop-links-and-widgets) through the application SDK.
+
+## Personalize Home
+
+Open **Wallpaper → Live** to find animated backgrounds. Each keeps its own speed, pause setting and enabled effects. Motion stops when the tab is hidden or your device requests reduced motion. Daily rotation uses the bundled gallery.
+
+Open **Widgets** to add sticky notes, world clocks, countdowns or groups of links. Add several instances of the same type. Click a personal widget’s title to edit it. Drag cards to reorder them or use the move buttons in settings. You can hide or compact individual cards.
+
+Installed apps can offer text, metrics, trends, lists and shortcut groups. Enable each card in Widgets. Home draws these cards from public, signed release metadata. Follow the card’s link for private or live data. Personal widgets use Home preferences. Preview changes last for the browser session.
 
 ## Run locally
 

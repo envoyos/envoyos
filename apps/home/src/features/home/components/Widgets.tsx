@@ -8,21 +8,13 @@ import { useNow } from "@envoyos/react/Browser"
 import { Button } from "@envoyos/ui/button"
 import { Calendar as Month } from "@envoyos/ui/calendar"
 import { cardVariants } from "@envoyos/ui/card"
-import { IconButton } from "@envoyos/ui/icon-button"
-import {
-  ActivityIcon,
-  ArrowUpRight,
-  ChevronDownIcon,
-  CircleCheckIcon,
-  InboxIcon,
-  MinusIcon,
-  PlusIcon,
-  ZapIcon
-} from "@envoyos/ui/icons"
-import { Switch } from "@envoyos/ui/switch"
+import { ActivityIcon, ArrowUpRight, CircleCheckIcon, InboxIcon, ZapIcon } from "@envoyos/ui/icons"
+import { Sparkline } from "@envoyos/ui/sparkline"
 import { useState } from "react"
 
-import { useWidgets, type Widget } from "../hooks/useWidgets.ts"
+import { useWidgets } from "../hooks/useWidgets.ts"
+import type { Contribution, Counter, PersonalWidget, Widget } from "../model/widgets.ts"
+import { templates, WidgetEditor } from "./WidgetEditor.tsx"
 
 const zone = { timeZone: installation?.timeZone }
 
@@ -116,7 +108,7 @@ function DateCard({ small }: { small: boolean }) {
   )
 }
 
-function Summary({ items, small }: { items: ReadonlyArray<Widget>; small: boolean }) {
+function Summary({ items, small }: { items: ReadonlyArray<Counter>; small: boolean }) {
   return (
     <span className="grid w-full gap-2 text-xs">
       {!small && <span className="hidden font-medium md:block">Activity</span>}
@@ -137,9 +129,10 @@ function Summary({ items, small }: { items: ReadonlyArray<Widget>; small: boolea
 
 /** @internal */
 export function Widgets(
-  { show, items }: { show: (id: string) => void; items: ReadonlyArray<Widget>; preview?: boolean }
+  { show, items }: { show: (id: string) => void; items: ReadonlyArray<Widget> }
 ) {
-  const { widgets, hidden, small, counters, move } = useWidgets(items)
+  const { widgets, hidden, small, move, save, remove } = useWidgets(items)
+  const [draft, edit] = useState<PersonalWidget>()
   const [drag, setDrag] = useState<string>()
   const visible = widgets.filter((item) => !hidden.has(item.id))
 
@@ -150,9 +143,12 @@ export function Widgets(
       aria-label="Widgets"
       className="grid w-full min-w-0 gap-3 max-md:grid-cols-[repeat(auto-fit,minmax(min(134px,100%),1fr))]"
     >
-      {visible.map(({ id, name, value, href }) => {
+      {visible.map((item) => {
+        const { id, name } = item
+        const compact = small.has(id)
+        const links = item.source !== "system" && (item.widget.kind === "links" || item.widget.kind === "shortcuts")
         const card = cardVariants({
-          interactive: true,
+          interactive: !links,
           className: "h-full w-full justify-center overflow-hidden p-3 text-left text-[13px] md:p-4"
         })
 
@@ -179,69 +175,175 @@ export function Widgets(
             }}
             onDragEnd={() => setDrag(undefined)}
           >
-            {href ?
-              (
-                <a className={card} href={href} draggable={false}>
-                  <span className="flex w-full items-center gap-2 text-xs font-medium">
-                    <span className="min-w-0 truncate">{name}</span>
-                    <ArrowUpRight size={14} className="ml-auto shrink-0 text-icon" />
-                  </span>
-                  <span
-                    className={"mt-1.5 break-words text-xs text-fg-muted " +
-                      (small.has(id) ? "line-clamp-1" : "line-clamp-3")}
-                  >
-                    {value}
-                  </span>
-                </a>
-              ) :
+            {item.source === "system" ?
               (
                 <button className={card} type="button" onClick={() => show(id)} aria-label={"Open " + name}>
-                  {id === "calendar"
-                    ? <DateCard small={small.has(id)} />
-                    : <Summary items={counters} small={small.has(id)} />}
+                  {item.counters ? <Summary items={item.counters} small={compact} /> : <DateCard small={compact} />}
                 </button>
-              )}
+              ) :
+              item.source === "app" ?
+              <AppCard item={item} small={compact} card={card} /> :
+              <PersonalCard widget={item.widget} small={compact} card={card} edit={() => edit(item.widget)} />}
           </div>
         )
       })}
+      {draft && <WidgetEditor draft={draft} save={save} remove={remove} close={() => edit(undefined)} />}
     </section>
   )
 }
 
-/** @internal */
-export function WidgetSettings({ items }: { items: ReadonlyArray<Widget> }) {
-  const { widgets, hidden, small, move, toggle, resize } = useWidgets(items)
+interface CardProps {
+  small: boolean
+  card: string
+}
+
+function AppCard({ item, small, card }: CardProps & { item: Extract<Widget, { source: "app" }> }) {
+  const { name, widget, origin } = item
+  const heading = (
+    <span className="flex w-full items-center gap-2 text-xs font-medium">
+      <span className="min-w-0 truncate" title={name}>{name}</span>
+      <ArrowUpRight size={14} className="ml-auto shrink-0 text-icon" />
+    </span>
+  )
+  const href = new URL(widget.path, origin).href
+
+  if (widget.kind === "shortcuts") {
+    return (
+      <div className={card}>
+        <a href={href} className="w-full hover:text-accent" draggable={false}>{heading}</a>
+        <Links
+          links={widget.links.map((link) => ({ name: link.name, href: new URL(link.path, origin).href }))}
+          small={small}
+        />
+      </div>
+    )
+  }
 
   return (
-    <div className="divide-y divide-hairline">
-      {widgets.map(({ id, name }, index) => (
-        <div key={id} className="flex min-h-11 items-center gap-1 py-1">
-          <span className="mr-auto min-w-0 truncate">{name}</span>
-          <IconButton aria-label={(small.has(id) ? "Expand " : "Compact ") + name} onClick={() => resize(id)}>
-            {small.has(id) ? <PlusIcon size={15} /> : <MinusIcon size={15} />}
-          </IconButton>
-          <IconButton
-            aria-label={"Move " + name + " up"}
-            disabled={index === 0}
-            onClick={() => move(id, widgets[index - 1].id)}
-          >
-            <ChevronDownIcon size={15} className="rotate-180" />
-          </IconButton>
-          <IconButton
-            aria-label={"Move " + name + " down"}
-            disabled={index === widgets.length - 1}
-            onClick={() => move(id, widgets[index + 1].id)}
-          >
-            <ChevronDownIcon size={15} />
-          </IconButton>
-          <Switch
-            aria-label={"Show " + name}
-            className="ml-2"
-            checked={!hidden.has(id)}
-            onCheckedChange={() => toggle(id)}
-          />
-        </div>
+    <a className={card} href={href} draggable={false}>
+      {heading}
+      <AppContent widget={widget} small={small} />
+    </a>
+  )
+}
+
+function AppContent({ widget, small }: { widget: Exclude<Contribution, { kind: "shortcuts" }>; small: boolean }) {
+  switch (widget.kind) {
+    case "metric":
+    case "trend":
+      return (
+        <span className="mt-2 grid w-full gap-1">
+          <span className="truncate text-xl font-medium tracking-tight tabular-nums" title={widget.value}>
+            {widget.value}
+          </span>
+          {!small && widget.caption && (
+            <span className="truncate text-xs text-fg-muted" title={widget.caption}>{widget.caption}</span>
+          )}
+          {!small && widget.kind === "trend" && <Sparkline points={widget.points} className="mt-1" />}
+        </span>
+      )
+    case "list":
+      return (
+        <span className="mt-2 grid w-full gap-1.5 text-xs">
+          {widget.rows.slice(0, small ? 2 : undefined).map(({ label, value }, index) => (
+            <span key={index} className="flex min-w-0 justify-between gap-2" title={label + " · " + value}>
+              <span className="truncate text-fg-muted">{label}</span>
+              <span className="truncate font-medium tabular-nums">{value}</span>
+            </span>
+          ))}
+        </span>
+      )
+    default:
+      return (
+        <span className={"mt-1.5 break-words text-xs text-fg-muted " + (small ? "line-clamp-1" : "line-clamp-3")}>
+          {widget.text}
+        </span>
+      )
+  }
+}
+
+function Links({ links, small }: { links: ReadonlyArray<{ name: string; href: string }>; small: boolean }) {
+  return (
+    <div className={"mt-2 grid w-full text-xs " + (small ? "" : "gap-1.5")}>
+      {links.map(({ name, href }, index) => (
+        <a
+          key={index}
+          href={href}
+          draggable={false}
+          className="flex min-w-0 items-center gap-2 rounded py-1 text-fg-muted hover:text-accent"
+        >
+          <span className="truncate" title={name}>{name}</span>
+          <ArrowUpRight size={12} className="ml-auto shrink-0" />
+        </a>
       ))}
     </div>
+  )
+}
+
+function PersonalCard({ widget, small, card, edit }: CardProps & { widget: PersonalWidget; edit: () => void }) {
+  const template = templates[widget.kind]
+  const heading = (
+    <span className="flex w-full items-center gap-2 text-xs font-medium">
+      <template.icon size={15} className={template.color + " shrink-0"} />
+      <span className="truncate" title={widget.name}>{widget.name}</span>
+    </span>
+  )
+
+  if (widget.kind === "links") {
+    return (
+      <div className={card}>
+        <button type="button" onClick={edit} className="w-full hover:text-accent" aria-label={"Edit " + widget.name}>
+          {heading}
+        </button>
+        <Links links={widget.links} small={small} />
+      </div>
+    )
+  }
+
+  return (
+    <button className={card} type="button" onClick={edit} aria-label={"Edit " + widget.name}>
+      {heading}
+      {widget.kind === "note" ?
+        (
+          <span
+            className={"mt-2 w-full text-[13px] leading-5 whitespace-pre-wrap break-words " +
+              (small ? "line-clamp-2" : "line-clamp-6")}
+          >
+            {widget.text}
+          </span>
+        ) :
+        <TimeValue widget={widget} small={small} />}
+    </button>
+  )
+}
+
+function TimeValue(
+  { widget, small }: { widget: Extract<PersonalWidget, { kind: "clock" | "countdown" }>; small: boolean }
+) {
+  const now = useNow(15000)
+  const locale = installation?.locale ?? navigator.language
+  const date = widget.kind === "clock" ? now : new Date(widget.date)
+  const days = Math.round((date.getTime() - Date.parse(now.toLocaleDateString("sv-SE", zone))) / 86400000)
+  const value = widget.kind === "clock"
+    ? now.toLocaleTimeString(locale, { timeZone: widget.zone, hour: "numeric", minute: "2-digit" })
+    : days === 0
+    ? "Today"
+    : Math.abs(days) + (Math.abs(days) === 1 ? " day" : " days") + (days < 0 ? " ago" : " left")
+
+  return (
+    <>
+      <span className="mt-2 text-[22px] leading-7 font-medium tracking-tight tabular-nums">{value}</span>
+      {!small && (
+        <span className="mt-1 text-xs text-fg-muted">
+          {date.toLocaleDateString(locale, {
+            timeZone: widget.kind === "clock" ? widget.zone : "UTC",
+            weekday: "short",
+            day: "numeric",
+            month: "short",
+            ...widget.kind === "countdown" ? { year: "numeric" } : {}
+          })}
+        </span>
+      )}
+    </>
   )
 }

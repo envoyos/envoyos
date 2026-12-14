@@ -20,8 +20,6 @@ for app in journal notebook workerapp; do
     pnpm install --frozen-lockfile
     cp ../Boundary.txt test/Boundary.ts
     if test "$mode" = system; then
-      version=$(node -p "require('../glass-ui.json').version")
-      pnpm add --save-exact "@envoyos/glass-ui@$version"
       cp ../Exports.mjs .
       node Exports.mjs
       pnpm exec tsc --ignoreConfig --strict --noEmit --module esnext --moduleResolution bundler --target es2022 --types node,vite/client test/Exports.ts
@@ -34,7 +32,6 @@ for app in journal notebook workerapp; do
       test ! -e node_modules/react
     else
       test ! -e node_modules/@envoyos/ui
-      test ! -e node_modules/@envoyos/glass-ui
     fi
   )
 done

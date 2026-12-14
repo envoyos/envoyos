@@ -1,143 +1,105 @@
-@reference "tailwindcss";
+@reference "@envoyos/ui/system.css";
 
-.lock-screen {
-  @apply relative isolate flex min-h-dvh flex-col items-center px-3 text-center text-sm text-white;
-  padding-block: max(12px, env(safe-area-inset-top))
-    max(12px, env(safe-area-inset-bottom));
-  background: #1c2436;
-
-  & .lock-wall {
-    @apply fixed inset-0 -z-10 size-full object-cover object-top;
-  }
-  & > header,
-  & footer {
-    @apply flex w-full items-center gap-4 px-2 font-medium;
-  }
+.access-shell:has(#passkeys) {
   & > header {
-    @apply justify-between;
-    & > span {
-      @apply truncate;
-    }
+    @apply [padding:1rem_clamp(1rem,_3vw,_2.5rem)];
   }
-  & footer {
-    @apply flex-wrap justify-center text-xs;
-    & a:hover {
-      @apply underline;
-    }
+
+  & .access-panel {
+    @apply w-[min(23rem,_100%_-_2.5rem)] text-[0.8125rem] [padding-block:2rem_max(5rem,_14vh)];
   }
-  & .lock-clock,
-  & > header > span,
-  & footer {
-    text-shadow: 0 1px 6px #0007;
+
+  & .account-emblem {
+    @apply grid place-items-center relative isolate h-25;
   }
-  & .lock-clock {
-    @apply grid font-semibold;
-    margin-top: clamp(0px, 1dvh, 26px);
-    font-size: clamp(17px, 1.6vw, 25px);
-    letter-spacing: -0.025em;
-    & strong {
-      @apply leading-none;
-      font-weight: 590;
-      font-size: clamp(44px, min(24dvh - 90px, 24vw), 160px);
-      letter-spacing: -0.065em;
-      padding-inline-end: 0.06em;
-    }
+
+  & .account-emblem::before {
+    @apply [content:""] absolute -z-1 w-full h-52 [background:repeating-radial-gradient(circle,_transparent_0_15px,_var(--color-border)_15px_16px)] [mask-image:radial-gradient(circle,_black_10%,_transparent_65%)];
   }
-  & .lock-content {
-    @apply w-full min-w-0 max-w-[338px];
-    margin-block: auto clamp(24px, 7dvh, 96px);
-    padding: clamp(16px, 5vw, 24px);
-    overflow-wrap: anywhere;
+
+  & .account-emblem svg {
+    @apply [box-shadow:var(--elevation-raised)];
   }
-  &:has(
-    details[open],
-    #account:not([hidden]),
-    section:not([hidden]),
-    .access-options[aria-expanded="true"]
-  ) {
-    & .lock-clock,
-    & .lock-avatar {
-      @apply hidden;
-    }
-    & .lock-content {
-      @apply my-auto max-w-[400px];
-    }
-    & :is(footer, header) {
-      padding-block: 8px;
-    }
-  }
-  & [hidden],
-  & #status:empty,
-  & #request:empty ~ #cancel-review,
-  &:has(#account[hidden]):has(.access-options[aria-expanded="false"]):not(
-      :has(details[open])
-    )
-    details,
-  &:has(details[open]) details:not([open]),
-  &:has(details[open], #account:not([hidden])) #welcome,
-  &:has(details[open]) #account,
-  &:not(:has(#account:not([hidden]), #passkeys-options[open])) #logout,
-  &:has(:is(#backup, #invitation-proof):not([hidden]))
-    :is(#passkeys, #pairing-options, #logout),
-  &:has(#review:not([hidden]))
-    :is(details, #account, #logout, .access-options, #welcome h1, #welcome p),
-  & #pairing-options:has(#request:not(:empty)) :is(.glass-ui-field, #inspect) {
-    display: none !important;
-  }
-  & :is(section, #welcome, #account) {
-    @apply grid min-w-0 gap-3;
-  }
+
   & #welcome {
-    @apply justify-items-center;
+    @apply gap-3.5 justify-items-center;
   }
+
+  & #welcome h1 {
+    @apply text-[1.5rem] font-[560] tracking-[-0.04em];
+  }
+
+  & #login {
+    @apply w-[min(100%,_18rem)] mt-3.5 h-10 bg-ink text-on-ink text-[0.875rem] rounded-[0.5rem] [box-shadow:var(--elevation-control)];
+  }
+
+  & #login:hover {
+    @apply bg-ink-hover;
+  }
+
+  & #login:active {
+    @apply [opacity:0.86];
+  }
+
+  & .access-options {
+    @apply flex items-center gap-2 min-h-8;
+  }
+
+  & .access-options::after {
+    @apply [content:""] w-1.5 h-1.5 [border:solid_currentColor] [border-width:0_1px_1px_0] [transform:translateY(-1px)_rotate(45deg)];
+  }
+
+  & .access-options[aria-expanded="true"]::after {
+    @apply [transform:translateY(1px)_rotate(225deg)];
+  }
+
   & #account {
-    @apply gap-1;
+    @apply gap-1 mb-2.5;
   }
-  & h1 {
-    @apply text-xl leading-tight font-semibold tracking-tight text-balance;
+
+  & #account :is(h1,p) {
+    @apply text-left;
   }
-  & section > svg {
-    @apply mx-auto size-9;
+
+  & #account h1 {
+    @apply text-[1.5rem];
   }
+
   & summary {
-    @apply cursor-pointer list-none;
-    &::-webkit-details-marker {
-      display: none;
-    }
+    @apply m-0 min-h-16 py-2 px-3 gap-3 text-[0.875rem];
   }
-  & .access-row {
-    @apply flex items-center gap-3 p-3 text-left font-medium;
-    & span {
-      @apply flex-1;
-    }
-    & small {
-      @apply block text-xs font-normal opacity-75;
-    }
+
+  & summary > svg {
+    @apply shrink-0;
   }
-  & details[open] .access-row > svg:last-child {
-    @apply rotate-90;
+
+  & summary small {
+    @apply block mt-[2px] font-[400] text-[0.75rem] text-fg-muted;
   }
-  & #review:not([hidden]) + #passkeys,
-  & details:not([open]),
-  & details[open] > :not(summary),
-  & :is(#status, #logout) {
-    @apply mt-3;
+
+  & details[open] summary {
+    @apply px-0 mb-4 border-b border-hairline rounded-none;
   }
-  & #request:not(:empty) {
-    @apply grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-left;
-    & dt {
-      @apply opacity-65;
-    }
-    & dd:first-of-type {
-      @apply font-mono;
-    }
+
+  & details[open] > button, & #logout {
+    @apply min-h-9 rounded-[0.5rem] text-[0.8125rem];
   }
-  & pre {
-    @apply leading-6 whitespace-pre-wrap select-all;
+
+  & #logout {
+    @apply mt-3 [box-shadow:var(--elevation-hairline)];
   }
-  @media (max-height: 590px) {
-    & .lock-clock {
-      display: none;
+
+  & :is(summary, .access-options):focus-visible {
+    @apply outline-1 outline-focus [outline-offset:2px];
+  }
+
+  &:has(#review:not([hidden])) .account-emblem {
+    @apply hidden;
+  }
+
+  @media (pointer: coarse) {
+    & :is(.access-options, details[open] > button, #logout) {
+      @apply min-h-11;
     }
   }
 }

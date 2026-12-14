@@ -1,4 +1,4 @@
-// Serve only the candidate archives, on loopback inside the test container.
+// Serve only the five candidate archives, on loopback inside the test container.
 import { createHash } from "node:crypto"
 import { readFileSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
@@ -12,7 +12,7 @@ const server = createServer((request, response) => {
 })
 server.listen(0, "127.0.0.1", () => {
   const registry = "http://127.0.0.1:" + server.address().port + "/"
-  for (const id of readFileSync("libraries.txt", "utf8").trim().split("\n")) {
+  for (const id of ["sdk", "runtime", "testing", "react", "ui"]) {
     const manifest = JSON.parse(readFileSync(id + ".json", "utf8"))
     const archive = readFileSync(id + ".tgz")
     const { name, version } = manifest

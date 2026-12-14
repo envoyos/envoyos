@@ -8,49 +8,14 @@ const kit = origins.api.replace("api.", "ui.")
 test("launcher supports keyboard navigation and app filtering", async ({ page }) => {
   await page.goto(home)
   await expect(page.locator("time")).toBeVisible()
-  await page.getByRole("button", { name: "Open app search", exact: true }).click()
+  await page.getByRole("button", { name: "Open" }).click()
   await page.keyboard.press("ArrowDown")
   await expect(page.getByRole("dialog").getByRole("link", { name: "UI kit" })).toBeFocused()
   await page.keyboard.press("ArrowUp")
-  await expect(page.getByRole("searchbox")).toBeFocused()
-  await page.getByRole("searchbox").fill("kit")
+  await expect(page.getByRole("textbox")).toBeFocused()
+  await page.getByRole("textbox").fill("kit")
   await page.getByRole("dialog").getByRole("link", { name: "UI kit" }).click()
   await expect(page).toHaveURL(kit + "/")
-})
-
-test("Home restores desktop choices and opens apps from the dock", async ({ page }) => {
-  await page.goto(home + "/?preview")
-  const dock = page.getByRole("navigation", { name: "Dock" })
-  const appearance = dock.getByRole("button", { name: "Appearance" })
-  await dock.getByRole("button", { name: "Calendar" }).click()
-  const calendar = page.getByRole("dialog", { name: "Calendar" })
-  await calendar.getByRole("button", { name: "Next month" }).click()
-  await expect(calendar.locator("[aria-current=\"date\"]")).toHaveCount(0)
-  await calendar.getByRole("button", { name: "Today" }).click()
-  await expect(calendar.locator("[aria-current=\"date\"]")).toBeVisible()
-  await appearance.click()
-  await expect(calendar).toBeVisible()
-  await page.getByRole("dialog", { name: "Appearance" }).getByRole("radiogroup", { name: "Theme" }).getByRole("radio", {
-    name: "Dark"
-  }).click()
-  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark")
-  await dock.getByRole("button", { name: "Calendar" }).click()
-  await calendar.getByRole("button", { name: "Close window" }).click()
-  await expect(calendar).toBeHidden()
-  await page.getByRole("button", { name: "Yosemite" }).click()
-  await page.getByRole("button", { name: "Minimize window" }).click()
-  await expect(page.getByRole("dialog", { name: "Appearance" })).toBeHidden()
-  await dock.getByRole("button", { name: "Applications" }).click()
-  await page.getByRole("button", { name: "Journal", exact: true }).click()
-  await page.getByRole("button", { name: "Pin Journal" }).click()
-  await page.reload()
-  await expect(dock.getByRole("link").first()).toHaveAccessibleName("Journal")
-  await appearance.click()
-  await expect(page.getByRole("button", { name: "Yosemite" })).toHaveAttribute("aria-pressed", "true")
-  await page.keyboard.press("Escape")
-  await expect(appearance).toBeFocused()
-  await dock.getByRole("link", { name: "Account" }).click()
-  await expect(page.getByRole("button", { name: "Sign in with passkey" })).toBeVisible()
 })
 
 test("catalog keeps the selected theme across deep links and reloads", async ({ page }) => {
@@ -133,17 +98,7 @@ test("screen previews are linkable and cannot submit live operations", async ({ 
   await page.goto(auth + "/auth?preview")
   await expect(page.getByText("Manage owner access")).toBeHidden()
   const track = page.getByRole("radiogroup", { name: "Theme" })
-  // LiquiKit paints its lens outside the track. Only the hit targets must fit.
-  await expect(track.getByRole("radio")).toHaveCount(3)
-  expect(
-    await track.evaluate((element) => {
-      const bounds = element.getBoundingClientRect()
-      return Array.from(element.querySelectorAll("[role=radio]")).every((item) => {
-        const rect = item.getBoundingClientRect()
-        return rect.width > 0 && rect.left >= bounds.left && rect.right <= bounds.right
-      })
-    })
-  ).toBe(true)
+  expect(await track.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
   await page.getByRole("button", { name: "Sign in with passkey" }).click()
   await expect(page.getByRole("status")).toHaveText("Signed in.")
 

@@ -8,7 +8,6 @@
     "@effect-kit/oxc/oxlint"
   ],
   "ignorePatterns": [
-    "packages/glass-ui/src/registry/**",
     "**/routeTree.gen.ts",
     "**/dist",
     "**/build",

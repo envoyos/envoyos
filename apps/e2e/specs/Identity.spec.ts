@@ -153,7 +153,6 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await expect(operator.getByRole("heading", { name: "All categories for all applications" }))
     .toHaveCount(0)
   await operator.goto(home)
-  await operator.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Activity" }).click()
   await expect(operator.getByRole("region", { name: "Activity" })).toBeVisible()
   await operator.close()
 

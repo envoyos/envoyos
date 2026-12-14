@@ -86,9 +86,6 @@
       "path": "packages/ui"
     },
     {
-      "path": "packages/glass-ui"
-    },
-    {
       "path": "packages/react"
     },
     {

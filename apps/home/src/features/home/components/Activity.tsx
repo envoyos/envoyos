@@ -3,23 +3,20 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Button, Popover, Switch } from "@envoyos/glass-ui"
+import { Launcher } from "@envoyos/react-host/Launcher"
+import { usePreference } from "@envoyos/react/Access"
 import { origins } from "@envoyos/react/Branding"
-import { usePreference } from "@envoyos/react/Preferences"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
+import { StarIcon } from "@envoyos/ui/icons"
+import { type ComponentProps, useEffect, useRef } from "react"
 
 import type { homeAtom } from "../../../atoms/home.ts"
-import { DesktopWindow } from "./DesktopWindow.tsx"
-import { type Entry, Spotlight } from "./Spotlight.tsx"
 
 interface Props {
-  readonly visible: boolean
-  readonly dismiss: () => void
-  readonly minimize: () => void
   readonly preview: boolean
   readonly query: typeof homeAtom
   readonly consoleUrl: string
-  readonly entries: ReadonlyArray<Entry>
+  readonly entries: ComponentProps<typeof Launcher>["entries"]
   readonly open: boolean
   readonly close: () => void
 }
@@ -30,9 +27,8 @@ interface Props {
  * @category components
  * @since 0.0.1
  */
-export default function Activity(
-  { query, preview, consoleUrl, entries, open, close, visible, dismiss, minimize }: Props
-) {
+export default function Activity({ query, preview, consoleUrl, entries, open, close }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null)
   const prefix = preview ? "home.demo.v1." : "home.v1."
   const [hidden, setHidden] = usePreference(prefix + "hidden", "", "list")
   const [order, setOrder] = usePreference(prefix + "order", "", "list")
@@ -40,6 +36,10 @@ export default function Activity(
   const [pin, setPin] = usePreference(prefix + "pin", "")
   const result = useAtomValue(query)
   const refresh = useAtomRefresh(query)
+
+  useEffect(() => {
+    if (open) dialog.current?.showModal()
+  }, [open])
 
   const { apps, inbox, approvals, runs, machines } = result._tag === "Success"
     ? result.value
@@ -100,156 +100,131 @@ export default function Activity(
 
   return (
     <>
-      {open && <Spotlight entries={[...entries, ...matches]} close={close} />}
-      {visible && (
-        <DesktopWindow title="Activity" close={dismiss} minimize={minimize}>
-          {result._tag === "Initial" ?
-            <p role="status" className="mt-8 text-fg-muted">Loading activity…</p> :
-            result._tag === "Failure" ?
-            (
-              <div className="mt-8 flex flex-wrap items-center gap-3 rounded-lg border border-hairline p-4 text-fg-muted">
-                <p role="status" className="mr-auto">Activity is unavailable.</p>
-                {!preview && (
-                  <a className="text-fg hover:underline" href={origins("home").api + "/system/login?destination=home"}>
-                    Sign in to view activity
-                  </a>
-                )}
-                <Button size="small" onClick={() => preview ? location.assign("?preview=activity") : refresh()}>
-                  Retry
-                </Button>
-              </div>
-            ) :
-            (
-              <section aria-label="Activity">
-                <div className="flex justify-between gap-2">
-                  <Button size="small" onClick={refresh} disabled={result.waiting}>
-                    Refresh
-                  </Button>
-                  <Popover.Root>
-                    <Popover.Trigger size="small">Customize</Popover.Trigger>
-                    <Popover.Popup align="end" aria-label="Customize activity">
-                      <div className="grid max-h-[55dvh] w-full gap-2 overflow-auto text-sm">
-                        {links.map(({ page, name }, index) => (
-                          <div key={page} className="flex h-8 items-center gap-2">
-                            <label className="flex flex-1 items-center gap-2">
-                              <Switch
-                                aria-label={name}
-                                checked={!hidden.split(",").includes(page)}
-                                onCheckedChange={(enabled) =>
-                                  setHidden(
-                                    [
-                                      ...hidden.split(",").filter((id) => id && id !== page),
-                                      ...enabled ? [] : [page]
-                                    ].join(",")
-                                  )}
-                              />
-                              {name}
-                            </label>
-                            <Button
-                              size="small"
-                              variant="clear"
-                              icon
-                              disabled={index === 0}
-                              aria-label={"Move " + name + " up"}
-                              onClick={() => move(index, -1)}
-                            >
-                              ↑
-                            </Button>
-                            <Button
-                              size="small"
-                              variant="clear"
-                              icon
-                              disabled={index === links.length - 1}
-                              aria-label={"Move " + name + " down"}
-                              onClick={() => move(index, 1)}
-                            >
-                              ↓
-                            </Button>
-                          </div>
-                        ))}
-                        <div className="mt-2 flex justify-between border-t border-hairline pt-3">
-                          <label className="flex items-center gap-2">
-                            <Switch
-                              aria-label="Compact"
-                              checked={density === "compact"}
-                              onCheckedChange={(enabled) => setDensity(enabled ? "compact" : "comfortable")}
-                            />
-                            Compact
-                          </label>
-                          <Button
-                            size="small"
-                            onClick={() => {
-                              setOrder("")
-                              setHidden("")
-                              setDensity("comfortable")
-                              setPin("")
-                            }}
-                          >
-                            Reset
-                          </Button>
-                        </div>
-                      </div>
-                    </Popover.Popup>
-                  </Popover.Root>
-                </div>
-                {links.filter((link) => !hidden.split(",").includes(link.page)).map(({ page, name, items, href }) => (
-                  <section key={page} className="mt-5">
-                    <h3 className="mb-1 border-b border-hairline pb-1 text-xs font-semibold text-fg-muted">
-                      <a href={href} className="hover:text-fg">{name} · {items.length}</a>
-                    </h3>
-                    {items.length === 0 ?
-                      (
-                        <p className="py-2 text-fg-muted">
-                          {page === "applications"
-                            ? (
-                              <a className="hover:underline" href={href}>
-                                No apps installed. Open Applications in Console
-                              </a>
-                            )
-                            : page === "approvals"
-                            ? "Nothing awaiting approval"
-                            : "No " + name.toLowerCase()}
-                        </p>
-                      ) :
-                      items.slice(0, 4).map((item) => (
-                        <div
-                          key={item.id}
-                          data-compact={density === "compact"}
-                          className="-mx-2 flex h-10 items-center gap-2 rounded-lg px-2 hover:bg-hover data-[compact=true]:h-8"
-                        >
-                          <a href={item.href} className="flex h-full min-w-0 flex-1 items-center justify-between gap-3">
-                            <span className="truncate">{item.title}</span>
-                            <span className="truncate text-xs text-fg-muted">{item.status}</span>
-                          </a>
-                          <Button
-                            size="small"
-                            variant="clear"
-                            icon
-                            aria-label={"Pin " + item.title}
-                            aria-pressed={item.href === pin}
-                            onClick={() => setPin(item.href === pin ? "" : item.href)}
-                          >
-                            <svg
-                              aria-hidden="true"
-                              width="15"
-                              height="15"
-                              viewBox="0 0 20 20"
-                              stroke="currentColor"
-                              strokeLinejoin="round"
-                              strokeWidth="1.4"
-                              fill={item.href === pin ? "currentColor" : "none"}
-                            >
-                              <path d="m10 1.7 2.6 5.4 6 .9-4.3 4.3 1 6L10 15.4l-5.3 2.9 1-6L1.4 8l6-.9Z" />
-                            </svg>
-                          </Button>
-                        </div>
-                      ))}
-                  </section>
-                ))}
-              </section>
+      <Launcher dialog={dialog} onClose={close} entries={[...entries, ...matches]} />
+      {result._tag === "Initial" ?
+        <p role="status" className="mt-8 text-fg-muted">Loading activity…</p> :
+        result._tag === "Failure" ?
+        (
+          <div className="mt-8 flex flex-wrap items-center gap-3 rounded-lg border border-hairline p-4 text-fg-muted">
+            <p role="status" className="mr-auto">Activity is unavailable.</p>
+            {!preview && (
+              <a className="text-fg hover:underline" href={origins("home").api + "/system/login?destination=home"}>
+                Sign in to view activity
+              </a>
             )}
-        </DesktopWindow>
-      )}
+            <button
+              className="rounded-md bg-field px-3 py-1.5 text-fg hover:bg-hover"
+              onClick={() => preview ? location.assign("?preview=home") : refresh()}
+            >
+              Retry
+            </button>
+          </div>
+        ) :
+        (
+          <section aria-label="Activity" className="mt-9">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
+              <h2 className="mr-auto text-sm font-medium text-fg">Activity</h2>
+              <button onClick={refresh} disabled={result.waiting} className="hover:text-fg disabled:opacity-50">
+                Refresh
+              </button>
+              <details className="relative">
+                <summary className="cursor-pointer hover:text-fg">Customize</summary>
+                <div className="absolute right-0 z-10 mt-2 w-60 rounded-lg border border-hairline bg-popover p-3 shadow-menu">
+                  {links.map(({ page, name }, index) => (
+                    <div key={page} className="flex h-8 items-center gap-2">
+                      <label className="flex flex-1 items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={!hidden.split(",").includes(page)}
+                          onChange={(event) =>
+                            setHidden(
+                              [
+                                ...hidden.split(",").filter((id) => id && id !== page),
+                                ...event.target.checked ? [] : [page]
+                              ].join(",")
+                            )}
+                        />
+                        {name}
+                      </label>
+                      <button
+                        className="size-6 rounded hover:bg-hover disabled:opacity-30"
+                        disabled={index === 0}
+                        aria-label={"Move " + name + " up"}
+                        onClick={() => move(index, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        className="size-6 rounded hover:bg-hover disabled:opacity-30"
+                        disabled={index === links.length - 1}
+                        aria-label={"Move " + name + " down"}
+                        onClick={() => move(index, 1)}
+                      >
+                        ↓
+                      </button>
+                    </div>
+                  ))}
+                  <div className="mt-2 flex justify-between border-t border-hairline pt-3">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={density === "compact"}
+                        onChange={(event) => setDensity(event.target.checked ? "compact" : "comfortable")}
+                      />Compact
+                    </label>
+                    <button
+                      onClick={() => {
+                        setOrder("")
+                        setHidden("")
+                        setDensity("comfortable")
+                        setPin("")
+                      }}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+              </details>
+            </div>
+            {links.filter((link) => !hidden.split(",").includes(link.page)).map(({ page, name, items, href }) => (
+              <section key={page} className="mt-5">
+                <h3 className="mb-1 text-xs font-medium text-fg-muted">
+                  <a href={href} className="hover:text-fg">{name} · {items.length}</a>
+                </h3>
+                {items.length === 0 ?
+                  (
+                    <p className="py-2 text-fg-muted">
+                      {page === "applications"
+                        ? <a className="hover:underline" href={href}>No apps installed. Open Applications in Console</a>
+                        : page === "approvals"
+                        ? "Nothing awaiting approval"
+                        : "No " + name.toLowerCase()}
+                    </p>
+                  ) :
+                  items.slice(0, 4).map((item) => (
+                    <div
+                      key={item.id}
+                      data-compact={density === "compact"}
+                      className="group -mx-2 flex h-10 items-center gap-2 rounded-md px-2 hover:bg-hover data-[compact=true]:h-8"
+                    >
+                      <a href={item.href} className="flex h-full min-w-0 flex-1 items-center justify-between gap-3">
+                        <span className="truncate">{item.title}</span>
+                        <span className="truncate text-xs text-fg-muted">{item.status}</span>
+                      </a>
+                      <button
+                        className="size-7 rounded text-icon-muted hover:bg-pressed aria-pressed:text-accent"
+                        aria-label={"Pin " + item.title}
+                        aria-pressed={item.href === pin}
+                        onClick={() => setPin(item.href === pin ? "" : item.href)}
+                      >
+                        <StarIcon size={14} className="mx-auto" fill={item.href === pin ? "currentColor" : "none"} />
+                      </button>
+                    </div>
+                  ))}
+              </section>
+            ))}
+          </section>
+        )}
     </>
   )
 }

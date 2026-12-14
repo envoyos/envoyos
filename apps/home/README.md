@@ -8,18 +8,6 @@ Run `pnpm preview:home` at the repository root. Open the [sample launcher](http:
 
 The edge forwards `/auth/authorize` and `/identity/*` to the [server](../server/README.md). Keep the [passkey origin](../../docs/platform/identity.md) stable across upgrades.
 
-## Use the desktop
-
-Click a dock icon or double-click a desktop shortcut to open an app. Press Cmd+K or Ctrl+K to search apps, resources and activity. Open Applications to pin an app or replace its icon. The dock shows up to five app shortcuts.
-
-Home windows can overlap. Drag the title bar, double-click to fill the desktop, or use the Window layout menu to tile a window on a wide screen. The minus button minimizes the window. Click its dock icon to restore it. Escape closes the front window. The Window menu can hide all windows or bring one forward.
-
-Right-click the wallpaper or open Appearance to change the background, icon style, dock size and magnification. Silk changes with the light or dark theme. You can also use one of three [stock photographs](WALLPAPERS.md). Use Home or View to hide the widgets. The account screen shares the wallpaper and displays the clock. Separate windows for external apps depend on browser popup settings.
-
-Home and account access use [LiquiKit components](../../packages/glass-ui/README.md) and the system font. Press Cmd+. or Ctrl+. to switch preview scenarios.
-
-Photos and custom icons stay in the browser. Choose a JPEG, PNG or WebP up to 20 MB. Home re-encodes it before saving locally. Choose a bundled wallpaper or Remove icon to clear an uploaded image. Preview uses tab storage. Signed-in favorites, widget visibility and launch behavior follow the owner account.
-
 ## Check the launcher and sign-in
 
 1. Check [no installed apps](http://localhost:4001/?preview=empty), [loading](http://localhost:4001/?preview=loading) and [offline](http://localhost:4001/?preview=offline). Retry returns to the sample workspace. Open the [launcher](http://localhost:4001/?preview=launcher). Change themes with the preview panel and check the app grid at phone width.

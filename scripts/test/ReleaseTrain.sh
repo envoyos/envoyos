@@ -13,7 +13,7 @@ git init -q -b main
 git config user.name 'Release test'
 git config user.email 'release@example.invalid'
 printf '%s\n' '{"name":"fixture","private":true,"workspaces":["packages/*"]}' >package.json
-for name in sdk runtime testing ui glass-ui react cli; do
+for name in sdk runtime testing ui react cli; do
   mkdir -p "packages/$name"
   private=false
   if [ "$name" = cli ]; then private=true; fi
@@ -36,7 +36,7 @@ advance() {
     git commit -qm intent
   fi
   "$changeset" version
-  jq -es --arg v "$expected" 'length == 7 and all(.[]; .version == $v)' packages/*/package.json >/dev/null
+  jq -es --arg v "$expected" 'length == 6 and all(.[]; .version == $v)' packages/*/package.json >/dev/null
   git add .
   git commit --allow-empty -qm "$expected"
 }
@@ -45,7 +45,7 @@ awk '/No unreleased changesets found/{ok=1} END {exit !ok}' empty.log
 git diff --exit-code
 "$changeset" pre enter beta
 advance 0.1.0-beta.0 sdk
-advance 0.1.0-beta.1 glass-ui
+advance 0.1.0-beta.1 ui
 advance 0.1.0-beta.2 cli
 "$changeset" pre exit
 "$changeset" pre enter rc
@@ -53,11 +53,11 @@ advance 0.1.0-rc.3 sdk cli
 "$changeset" pre exit
 advance 0.1.0
 mkdir archives
-for name in sdk runtime testing ui glass-ui react; do
+for name in sdk runtime testing ui react; do
   (cd "packages/$name" && npm pack --ignore-scripts --silent --pack-destination ../../archives)
   tar -xOf "archives/envoyos-$name-0.1.0.tgz" package/package.json |
     jq -e --arg n "@envoyos/$name" '.private == false and .version == "0.1.0" and .name == $n' >/dev/null
 done
-test "$(find archives -name '*.tgz' | wc -l)" -eq 6
+test "$(find archives -name '*.tgz' | wc -l)" -eq 5
 git tag v0.1.0
 test "$(git tag)" = v0.1.0

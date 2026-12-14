@@ -15,9 +15,7 @@ cleanup() {
 }
 trap 'cleanup "${1:-}"' EXIT
 mkdir "$stage/input"
-libraries=(sdk runtime testing react ui glass-ui)
-printf '%s\n' "${libraries[@]}" >"$stage/input/libraries.txt"
-for id in "${libraries[@]}"; do
+for id in sdk runtime testing react ui; do
   (cd "packages/$id" && pnpm pack --pack-destination "$stage" > /dev/null)
   tar -xzf "$stage"/envoyos-"$id"-*.tgz -C "$stage"
   (cd "$stage/package" && node "$root/scripts/test/consumer/Pack.mjs")

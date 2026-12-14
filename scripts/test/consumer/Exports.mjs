@@ -4,13 +4,10 @@ import { readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { build } from "vite"
 
-const types = [
-  "import { GlassPane } from \"@envoyos/glass-ui\"",
-  "const surface: import(\"react\").ElementType = GlassPane"
-]
-const browser = ["export { GlassPane } from \"@envoyos/glass-ui\""]
+const types = []
+const browser = []
 const local = createRequire(import.meta.url)
-for (const id of readFileSync("../libraries.txt", "utf8").trim().split("\n")) {
+for (const id of ["sdk", "react", "testing", "runtime", "ui"]) {
   const manifest = JSON.parse(readFileSync("../" + id + ".json", "utf8"))
   const consumer = createRequire(realpathSync("node_modules/" + manifest.name + "/package.json"))
   for (const peer of Object.keys(manifest.peerDependencies)) {

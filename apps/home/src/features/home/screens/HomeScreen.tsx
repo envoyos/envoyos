@@ -3,29 +3,49 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppIdentities, AppMark } from "@envoyos/react-host/AppLabel"
+import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useOwner } from "@envoyos/react-host/Owner"
+import { usePreference } from "@envoyos/react/Access"
 import { installation, origins } from "@envoyos/react/Branding"
-import { usePreference } from "@envoyos/react/Preferences"
+import { useNow } from "@envoyos/react/Browser"
 import { useAtomValue } from "@envoyos/react/Runtime"
-import { useHotkey } from "@tanstack/react-hotkeys"
-import { type CSSProperties, useEffect, useState } from "react"
-
-import { Button, Switch } from "@envoyos/glass-ui"
-import { ThemeSwitch } from "../components/Controls.tsx"
-import { Wallpaper } from "../components/Wallpaper.tsx"
-import { useWorkspace, Workspace } from "../components/Workspace.tsx"
-
+import {
+  ArrowUpRight,
+  BookOpen,
+  Boxes,
+  LayersIcon,
+  LayoutGridIcon,
+  MonitorIcon,
+  Search,
+  StarIcon,
+  UserRound
+} from "@envoyos/ui/icons"
 import { homeAtom } from "../../../atoms/home.ts"
 import { example } from "../../../preview/home.ts"
-import Activity from "../components/Activity.tsx"
-import { IconPicker, readIcon, useAppearance } from "../components/Appearance.tsx"
-import { DesktopIcon } from "../components/DesktopIcon.tsx"
-import { DesktopMenu } from "../components/DesktopMenu.tsx"
-import { DesktopWindow } from "../components/DesktopWindow.tsx"
-import { Dock } from "../components/Dock.tsx"
-import { Calendar, CalendarIcon, DesktopWidgets } from "../components/Widgets.tsx"
+
+import { ThemeSwitch } from "@envoyos/ui/theme"
+import { useHotkey } from "@tanstack/react-hotkeys"
+import { lazy, Suspense, useState } from "react"
+
+const Personal = lazy(() => import("../components/Activity.tsx"))
 
 const hosts = origins("home")
+
+function Today() {
+  const now = useNow(30000)
+
+  return (
+    <time dateTime={now.toISOString()}>
+      {now.toLocaleDateString(installation?.locale, {
+        timeZone: installation?.timeZone,
+        weekday: "long",
+        month: "long",
+        day: "numeric"
+      })}
+    </time>
+  )
+}
 
 /**
  * The preview routes to local examples without requesting an operator session.
@@ -65,18 +85,18 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   }
   for (const id of ["home", "auth", "console", "share", "ui"]) products.delete(id)
   const apps = [
-    ...developer ? [{ id: "ui", name: "UI kit", href: kit }] : [],
-    ...[...products.values()].map(({ id, name, origin }) => ({ id, name, href: origin })),
+    ...developer ? [{ id: "ui", name: "UI kit", icon: Boxes, href: kit }] : [],
+    ...[...products.values()].map(({ id, name, origin }) => ({ id, name, href: origin, icon: undefined })),
     {
       id: "console",
       name: installation?.apps.console?.name ?? "Console",
-
+      icon: MonitorIcon,
       href: consoleUrl + suffix
     },
     {
       id: "auth",
       name: installation?.apps.auth?.name ?? "Account",
-
+      icon: UserRound,
       href: (local ? "/auth" : hosts.account) + suffix
     }
   ]
@@ -84,275 +104,100 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   const resources = [
     ...developer ?
       [
-        { name: "Icons", href: kit + "foundations/icons" },
-        { name: "Illustrations", href: kit + "foundations/illustrations" }
+        { name: "Icons", icon: LayoutGridIcon, href: kit + "foundations/icons" },
+        { name: "Illustrations", icon: LayersIcon, href: kit + "foundations/illustrations" }
       ] :
       [],
-    ...installation?.docs ? [{ name: "Documentation", href: installation.docs }] : [],
-    ...installation?.support ? [{ name: "Support", href: installation.support }] : []
+    ...installation?.docs ? [{ name: "Documentation", icon: BookOpen, href: installation.docs }] : [],
+    ...installation?.support ? [{ name: "Support", icon: UserRound, href: installation.support }] : []
   ]
-
-  const { wallpaper, style, size, magnify, settings } = useAppearance(preview)
-  const [widgets, setWidgets] = usePreference(preview ? "home.demo.v1.widgets" : "home.v1.widgets", "on")
-  const [launch, setLaunch] = usePreference(preview ? "home.demo.v1.launch" : "home.v1.launch", "tab")
-  const workspace = useWorkspace(
-    ["activity", "empty", "offline", "loading"].includes(scenario ?? "") ? "Activity" : null
-  )
-  const { show, close, order, front, hidden, minimize } = workspace
-  useEffect(() => {
-    if (dashboard._tag === "Failure") show("Activity")
-  }, [dashboard._tag])
-  const [selected, select] = useState("")
-  const [icons, changeIcons] = useState<Record<string, string>>({})
-  const brand = installation?.customName ? installation.name : owner?.name ?? "Workspace"
-  const catalog = apps.map((app) => {
-    const item = identities.get(app.id)
-    const registered = item?.origin && item.icon && /^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/.test(item.icon)
-      ? new URL(item.icon, item.origin).href :
-      customMark(app.id)
-    const src = (icons[app.id] ?? readIcon(app.id, preview)) || registered ||
-      (app.id === "auth" ? owner?.image ?? undefined : undefined)
-
-    return { ...app, src }
-  })
-  const shortcuts = catalog.toSorted((a, b) => Number(b.id === favorite) - Number(a.id === favorite))
-  const current = shortcuts.find((app) => app.id === selected) ?? shortcuts[0]
 
   useHotkey("Mod+K", () => setOpen(true))
 
-  const dock = [
-    { id: "launcher", name: "Applications", action: () => show("Applications") },
-    ...shortcuts.slice(0, 5),
-    { id: "calendar", name: "Calendar", action: () => show("Calendar") },
-    { id: "activity", name: "Activity", action: () => show("Activity") },
-    { id: "appearance", name: "Appearance", action: () => show("Appearance") }
-  ]
-  const active = order.map((name) => name === "Applications" ? "launcher" : name.toLowerCase())
   return (
-    <Workspace value={workspace}>
-      <main
-        className="desktop"
-        onKeyDown={(event) => {
-          if (
-            event.key !== "Escape" || open || event.defaultPrevented ||
-            document.querySelector("dialog[open],:popover-open")
-          ) return
-          if (front) {
-            close(front)
-            document.querySelector<HTMLElement>(".dock-slot[data-panel=\"" + front + "\"]")?.focus()
-          }
-        }}
-        style={{ "--dock-size": size + "px", "--slots": dock.length } as CSSProperties}
-      >
-        <Wallpaper source={wallpaper} className="desk-wall" />
-        <h1 className="sr-only">{home?.title ?? home?.name ?? "Home"}</h1>
-        <DesktopMenu
-          unread={dashboard._tag === "Success" &&
-            dashboard.value.inbox.some((item) => item.status.toLowerCase() === "unread")}
-          brand={brand}
-          image={owner?.image}
-          show={show}
-          search={() => setOpen(true)}
-          resources={resources.length > 0}
-          widgets={widgets !== "off"}
-          toggleWidgets={() => setWidgets(widgets === "off" ? "on" : "off")}
-          hide={workspace.hide}
-          restore={hidden.at(-1) ?? null}
-          windows={order}
-          front={front}
-        />
-        <div
-          className="desk-surface"
-          onContextMenu={(event) => {
-            if (event.target !== event.currentTarget) return
-            event.preventDefault()
-            show("Appearance")
-          }}
-        >
-          {widgets !== "off" && (
-            <DesktopWidgets
-              show={show}
-              counts={dashboard._tag === "Success"
-                ? [
-                  dashboard.value.inbox.filter((item) => item.status.toLowerCase() === "unread").length,
-                  dashboard.value.approvals.length,
-                  dashboard.value.runs.length
-                ]
-                : null}
-            />
-          )}
-          <nav aria-label="Desktop shortcuts" className="desk-shortcuts">
-            {shortcuts.slice(0, 4).map((app) => (
-              <a
-                key={app.id}
-                href={app.href}
-                onClick={(event) => {
-                  if (event.detail === 1 && matchMedia("(hover:hover)").matches && !event.metaKey && !event.ctrlKey) {
-                    event.preventDefault()
-                    event.currentTarget.focus()
-                  }
-                }}
+    <main className="mx-auto min-h-dvh max-w-4xl px-5 pb-20 text-[13px] sm:px-12 [&_a]:focus-ring [&_button]:focus-ring">
+      <header className="flex h-20 items-center justify-between">
+        <span className="mr-4 flex min-w-0 items-center gap-2.5 text-base font-semibold">
+          <IdentityMark app="home" size={28} fallback={owner?.image} />
+          <span className="truncate">{installation?.customName ? installation.name : owner?.name ?? "Workspace"}</span>
+        </span>
+        <ThemeSwitch className="w-28" />
+      </header>
+      <section className="mt-[8vh]">
+        <div className="mb-7 flex items-end justify-between gap-2">
+          <div className="min-w-0 wrap-anywhere text-fg-muted">
+            <Today />
+            <h1 className="mt-1 text-3xl font-[560] tracking-tight text-ink">{home?.title ?? home?.name ?? "Home"}</h1>
+            {home?.description && <p className="mt-2 max-w-prose text-sm">{home.description}</p>}
+          </div>
+          <button
+            className="flex h-8 shrink-0 items-center gap-2 rounded-md border border-hairline bg-panel px-2.5 text-fg-muted hover:bg-hover"
+            aria-label="Open app search"
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+          >
+            <Search size={15} />Find an app{" "}
+            <kbd className="hidden text-xs sm:inline">{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
+          </button>
+        </div>
+        <AppIdentities value={identities}>
+          <nav aria-label="Apps" className="grid gap-2 sm:grid-cols-3">
+            {apps.toSorted((a, b) => Number(b.id === favorite) - Number(a.id === favorite)).map((
+              { id, name, icon: Icon, href }
+            ) => (
+              <div
+                key={id}
+                className="flex items-center rounded-lg border border-hairline bg-linear-to-br from-panel to-bg pr-3 hover:border-icon-muted"
               >
-                <span className="block size-14">
-                  <DesktopIcon {...app} style={style} />
-                </span>
-                <span>{app.name}</span>
+                <a className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-4 font-medium sm:py-6" href={href}>
+                  {Icon && !customMark(id) ? <Icon size={18} /> : <AppMark app={id} />}
+                  <span className="truncate">{name}</span>
+                </a>
+                <button
+                  aria-label={"Pin " + name}
+                  aria-pressed={id === favorite}
+                  className="rounded p-1 text-icon-muted hover:text-fg aria-pressed:text-accent"
+                  onClick={() => setFavorite(id === favorite ? "" : id)}
+                >
+                  <StarIcon size={15} />
+                </button>
+              </div>
+            ))}
+          </nav>
+          <Suspense fallback={<p role="status" className="mt-8 text-fg-muted">Loading activity…</p>}>
+            <Personal
+              query={query}
+              preview={preview}
+              consoleUrl={consoleUrl}
+              open={open}
+              close={() => setOpen(false)}
+              entries={[
+                ...apps.map(({ id, name, href, icon }) => ({
+                  name,
+                  href,
+                  icon,
+                  app: icon && !customMark(id) ? undefined : id
+                })),
+                ...resources
+              ]}
+            />
+          </Suspense>
+        </AppIdentities>
+        {resources.length > 0 && (
+          <nav
+            aria-label="Resources"
+            className="mt-9 flex flex-wrap gap-5 border-t border-hairline pt-5 text-xs text-fg-muted"
+          >
+            {resources.map(({ name, icon: Icon, href }) => (
+              <a className="flex items-center gap-1.5 hover:text-ink" href={href} key={name}>
+                <Icon size={15} />
+                {name}
+                <ArrowUpRight size={12} />
               </a>
             ))}
           </nav>
-        </div>
-        {order.map((visible) =>
-          visible === "Activity" ?
-            null :
-            (
-              <DesktopWindow
-                key={visible}
-                title={visible}
-                close={() => close(visible)}
-                minimize={() => minimize(visible)}
-              >
-                {visible === "Calendar" && <Calendar />}
-                {visible === "Appearance" && (
-                  <>
-                    <nav aria-label="Desktop settings" className="desk-sidebar">
-                      <div className="flex items-center gap-2 px-1 pb-4">
-                        <span className="size-9 shrink-0">
-                          {owner?.image
-                            ? <img className="size-full rounded-full" alt="" src={owner.image} />
-                            : <DesktopIcon id="auth" name={brand} style="color" />}
-                        </span>
-                        <span className="truncate font-semibold">{brand}</span>
-                      </div>
-                      {(["Appearance", "Applications", "Calendar", "Activity"] as const).map((name) => (
-                        <Button
-                          variant={name === "Appearance" ? "prominent" : "clear"}
-                          key={name}
-                          aria-current={name === "Appearance" ? "page" : undefined}
-                          onClick={() => show(name)}
-                        >
-                          <span className="size-5">
-                            {name === "Calendar"
-                              ? <CalendarIcon />
-                              : (
-                                <DesktopIcon
-                                  id={name === "Applications" ? "launcher" : name.toLowerCase()}
-                                  name={name}
-                                  style="color"
-                                />
-                              )}
-                          </span>
-                          {name}
-                        </Button>
-                      ))}
-                      <div className="mb-1 mt-4 px-2 text-xs font-semibold text-fg-muted">Shortcuts</div>
-                      {shortcuts.map((app) => (
-                        <a key={app.id} href={app.href}>
-                          <span className="size-5 shrink-0">
-                            <DesktopIcon {...app} style={style} />
-                          </span>
-                          <span className="truncate">{app.name}</span>
-                        </a>
-                      ))}
-                    </nav>
-                    <div className="mb-5 flex items-center justify-between font-medium">
-                      Theme<ThemeSwitch />
-                    </div>
-                    {settings}
-                    <label className="flex min-h-9 items-center justify-between">
-                      Launch dock apps in separate windows
-                      <Switch
-                        checked={launch === "window"}
-                        onCheckedChange={(value) => setLaunch(value ? "window" : "tab")}
-                      />
-                    </label>
-                    <Button className="mt-3" onClick={() => show("Applications")}>
-                      Customize individual icons…
-                    </Button>
-                  </>
-                )}
-                {visible === "Resources" &&
-                  resources.map(({ name, href }) => (
-                    <a key={name} href={href} className="flex items-center gap-3 rounded-lg p-3 hover:bg-hover">
-                      {name}
-                      <span aria-hidden className="ml-auto">↗</span>
-                    </a>
-                  ))}
-                {visible === "Applications" && (
-                  <>
-                    <nav className="grid grid-cols-[repeat(auto-fit,minmax(88px,1fr))] gap-2" aria-label="Apps">
-                      {shortcuts.map((app) => (
-                        <a
-                          key={app.id}
-                          href={app.href}
-                          className="grid min-w-0 justify-items-center gap-2 rounded-xl p-2 hover:bg-hover"
-                          title={app.name}
-                        >
-                          <span className="size-14">
-                            <DesktopIcon {...app} style={style} />
-                          </span>
-                          <span className="max-w-full truncate">{app.name}</span>
-                        </a>
-                      ))}
-                    </nav>
-                    <h3 className="mt-6 mb-2 font-medium">Customize app</h3>
-                    <div className="flex flex-wrap gap-1">
-                      {shortcuts.map(({ id, name }) => (
-                        <Button
-                          key={id}
-                          size="small"
-                          variant={id === current?.id ? "prominent" : "glass"}
-                          aria-pressed={id === current?.id}
-                          onClick={() => select(id)}
-                        >
-                          {name}
-                        </Button>
-                      ))}
-                    </div>
-                    {current && (
-                      <div className="mt-4 flex flex-wrap items-center gap-3">
-                        <Button
-                          aria-label={"Pin " + current.name}
-                          aria-pressed={current.id === favorite}
-                          size="small"
-                          onClick={() => setFavorite(current.id === favorite ? "" : current.id)}
-                        >
-                          <span aria-hidden>{current.id === favorite ? "★" : "☆"}</span>
-                          {current.id === favorite ? "Unpin" : "Pin first"}
-                        </Button>
-                        <IconPicker
-                          key={current.id}
-                          id={current.id}
-                          preview={preview}
-                          onChange={(url) => changeIcons((old) => ({ ...old, [current.id]: url }))}
-                        />
-                      </div>
-                    )}
-                  </>
-                )}
-              </DesktopWindow>
-            )
         )}
-        {(order.includes("Activity") || open) && (
-          <Activity
-            query={query}
-            preview={preview}
-            consoleUrl={consoleUrl}
-            open={open}
-            close={() => setOpen(false)}
-            visible={order.includes("Activity")}
-            dismiss={() => close("Activity")}
-            minimize={() => minimize("Activity")}
-            entries={[...catalog, ...resources]}
-          />
-        )}
-        <Dock
-          windows={launch === "window"}
-          items={dock}
-          active={active}
-          style={style}
-          magnify={magnify}
-        />
-      </main>
-    </Workspace>
+      </section>
+    </main>
   )
 }

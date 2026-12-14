@@ -13,7 +13,6 @@
     "arrowFunction.useParentheses": "force"
   },
   "excludes": [
-    "packages/glass-ui/src/registry/**",
     "**/routeTree.gen.ts",
     "**/dist",
     "apps/server/drizzle*/**/snapshot.json",

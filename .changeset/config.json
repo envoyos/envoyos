@@ -8,7 +8,6 @@
       "@envoyos/testing",
       "@envoyos/react",
       "@envoyos/ui",
-      "@envoyos/glass-ui",
       "@envoyos/cli"
     ]
   ],

@@ -5,7 +5,7 @@
  */
 import type { Brand, Branding } from "@envoyos/sdk/Branding"
 import * as Schema from "effect/Schema"
-import { applicationId, reserved } from "./Identifiers.ts"
+import { applicationId } from "./Identifiers.ts"
 
 export type { Brand, Branding }
 
@@ -33,10 +33,9 @@ const prefix = (id: string) => id.toUpperCase().replaceAll("-", "_")
  * @category configuration
  * @since 0.0.1
  */
-export function brandingKeys(ids: ReadonlyArray<string>): ReadonlyArray<string> {
+export function brandingKeys(): ReadonlyArray<string> {
   return [
     "OS_DOMAIN",
-    "OS_APPS",
     "OS_DEFAULT_LOCALE",
     "OS_DEFAULT_TIMEZONE",
     "OS_DEFAULT_THEME",
@@ -48,13 +47,11 @@ export function brandingKeys(ids: ReadonlyArray<string>): ReadonlyArray<string> 
     "HOME_DEFAULT_APP",
     "OS_DEVELOPER_TOOLS",
     "AUTH_PASSKEY_NAME",
-    ...["os", ...Object.keys(builtins), ...ids].flatMap((id) => fields.map((field) => prefix(id) + "_" + field)),
-    ...Object.keys(builtins).map((id) => prefix(id) + "_TITLE"),
-    ...ids.map((id) => prefix(id) + "_SUBDOMAIN")
+    ...["os", ...Object.keys(builtins)].flatMap((id) => fields.map((field) => prefix(id) + "_" + field)),
+    ...Object.keys(builtins).map((id) => prefix(id) + "_TITLE")
   ]
 }
 
-type Product = { readonly id: string; readonly name: string }
 type Values = Readonly<Record<string, string>>
 
 /**
@@ -63,7 +60,7 @@ type Values = Readonly<Record<string, string>>
  * @category configuration
  * @since 0.0.1
  */
-export function resolveBranding(values: Values, products: ReadonlyArray<Product>, suffix = ""): Branding {
+export function resolveBranding(values: Values, suffix = ""): Branding {
   const text = (key: string) => {
     const value = values[key]?.trim()
     if (!value) return undefined
@@ -109,27 +106,20 @@ export function resolveBranding(values: Values, products: ReadonlyArray<Product>
   if (contact && !/^[\w.+-]+@[a-z0-9.-]+$/i.test(contact)) throw new Error("Invalid OS_CONTACT_EMAIL")
   const dev = text("OS_DEVELOPER_TOOLS") ?? "false"
   if (!["true", "false"].includes(dev)) throw new Error("Invalid OS_DEVELOPER_TOOLS")
-  for (const product of products) Schema.decodeUnknownSync(applicationId)(product.id)
-
-  const selected = values.OS_APPS?.split(",").map((id) => id.trim()).filter(Boolean) ?? products.map((p) => p.id)
-  if (new Set(selected).size !== selected.length || selected.some((id) => !products.some((p) => p.id === id))) {
-    throw new Error("Duplicate or unknown OS_APPS entry")
-  }
   const defaultApp = text("HOME_DEFAULT_APP")
-  if (defaultApp && !selected.includes(defaultApp)) throw new Error("HOME_DEFAULT_APP must be enabled")
-  const hosts = new Set<string>(reserved)
+  if (defaultApp && defaultApp !== "console") Schema.decodeUnknownSync(applicationId)(defaultApp)
   const apps: Record<string, Brand> = {}
-  const add = (id: string, label: string, address: string, core: boolean) => {
+  const add = (id: string, label: string, address: string) => {
     const key = prefix(id) + "_"
     const display = text(key + "NAME") ?? label
-    const fallback = (field: string, read = text) => read(key + field) ?? (core ? read("OS_" + field) : undefined)
+    const fallback = (field: string, read = text) => read(key + field) ?? read("OS_" + field)
     const image = (field: string) => fallback(field, (k) => url(k, true))
     apps[id] = {
       id,
       name: display,
       shortName: text(key + "SHORT_NAME") ?? (id === "home" ? text("OS_SHORT_NAME") : undefined) ?? display,
       origin: address,
-      title: core ? text(key + "TITLE") : undefined,
+      title: text(key + "TITLE"),
       description: text(key + "DESCRIPTION") ?? (id === "home" ? text("OS_DESCRIPTION") : undefined),
       icon: image("ICON"),
       logo: image("LOGO"),
@@ -143,19 +133,10 @@ export function resolveBranding(values: Values, products: ReadonlyArray<Product>
       seoImageAlt: fallback("SEO_IMAGE_ALT")
     }
   }
-  add("home", builtins.home, origins.home, true)
-  add("auth", builtins.auth, origins.account, true)
-  add("console", builtins.console, origins.console, true)
-  add("share", builtins.share, origins.share, true)
-  for (const { id, name } of products) {
-    if (!selected.includes(id)) continue
-    const sub = text(prefix(id) + "_SUBDOMAIN") ?? id
-    if (!host.test(sub) || hosts.has(sub) || sub.length + domain.length > 252 || Object.hasOwn(apps, id)) {
-      throw new Error("Invalid or duplicate subdomain for " + id)
-    }
-    hosts.add(sub)
-    add(id, name, origin(sub), false)
-  }
+  add("home", builtins.home, origins.home)
+  add("auth", builtins.auth, origins.account)
+  add("console", builtins.console, origins.console)
+  add("share", builtins.share, origins.share)
   return {
     domain,
     name,

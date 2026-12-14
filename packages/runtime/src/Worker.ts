@@ -3,11 +3,15 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
-import { Assignment, type Command } from "@envoyos/sdk/Jobs"
-import { Clock, Config, Context, Effect, Redacted, Result, Schema, Tracer } from "effect"
+import { Assignment, Command } from "@envoyos/sdk/Jobs"
+import { Clock, Config, Context, Effect, Option, Redacted, Result, Schema, Stream, Tracer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { randomUUID } from "node:crypto"
+
+import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
+import { readStream, readValue } from "./ServiceResponse.ts"
 
 /**
  * A lease loss interrupts application work. A transport failure leaves recovery to the scheduler.
@@ -77,6 +81,8 @@ export const run = Effect.fn("Worker.run")(function*<R>(
   const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
   const client = yield* HttpClient.HttpClient
   const worker = randomUUID()
+  const origin = Option.getOrUndefined(yield* Config.option(Config.NonEmptyString("ENVOYOS_ORIGIN")))
+  const binding = { issuer, installation, origin, application: manifest.id }
 
   if (
     !/^[\w.-]{32,256}$/.test(Redacted.value(credential)) || !Number.isInteger(capacity) || capacity < 1 ||
@@ -87,7 +93,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     return yield* new WorkerError({ reason: "Configuration" })
   }
 
-  const send = Effect.fnUntraced(
+  const request = Effect.fnUntraced(
     function*(operation: typeof Command.Type["operation"]) {
       const response = yield* client.execute(
         HttpClientRequest.post(issuer + "/installed/worker").pipe(
@@ -111,9 +117,18 @@ export const run = Effect.fn("Worker.run")(function*<R>(
         })
       }
 
+      return response
+    },
+    Effect.mapError((error) => error instanceof WorkerError ? error : new WorkerError({ reason: "Unavailable" }))
+  )
+
+  const send = Effect.fnUntraced(
+    function*(operation: Operation) {
+      const response = yield* request(operation)
+
       return yield* response.json
     },
-    Effect.timeout("18 seconds"),
+    (effect, operation) => Effect.timeout(effect, operation._tag === "Service" ? "3 minutes" : "18 seconds"),
     Effect.mapError((error) => error instanceof WorkerError ? error : new WorkerError({ reason: "Unavailable" }))
   )
 
@@ -134,7 +149,49 @@ export const run = Effect.fn("Worker.run")(function*<R>(
       Effect.andThen(send({ _tag: "Renew", id, generation })),
       Effect.forever
     )
+    const unavailable = (error: WorkerError) =>
+      error.reason === "Denied" || error.reason === "LeaseLost" ? new AccessDenied() : new IssuerUnavailable()
+
+    const session = InstalledSession.of({
+      installation,
+      name: manifest.name,
+      revision: generation,
+      actor: { id: assignment.owner, kind: "owner", fresh: false },
+      csrf: "",
+      check: () => Effect.fail(new AccessDenied()),
+      invoke: Effect.fnUntraced(function*(capability, resource, payload) {
+        const command = { _tag: "Service", id, generation, capability, resource, payload }
+        if (!Schema.is(Command.fields.operation)(command) || command._tag !== "Service") {
+          return yield* new AccessDenied()
+        }
+
+        const response = yield* send(command).pipe(Effect.mapError(unavailable))
+        if (capability === "intelligence.use") return yield* readValue(response, binding)
+        if (typeof response === "string") return response
+        if (!Schema.is(Schema.Struct({ value: Schema.Json }))(response)) return yield* new IssuerUnavailable()
+
+        return response.value
+      }),
+      stream: (resource, payload) => Stream.unwrap(Effect.gen(function*() {
+        const response = yield* request({
+          _tag: "Service",
+          id,
+          generation,
+          capability: "intelligence.use",
+          resource,
+          payload
+        }).pipe(
+          Effect.mapError(unavailable),
+          Effect.timeout("3 minutes"),
+          Effect.catchTag("TimeoutError", () => Effect.fail(new IssuerUnavailable()))
+        )
+
+        return readStream(response, binding)
+      }))
+    })
+
     const perform = handlers[job](assignment).pipe(
+      Effect.provideService(InstalledSession, session),
       Effect.provideService(transport, send),
       Effect.withSpan("Worker." + job, {
         kind: "consumer",

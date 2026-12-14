@@ -7,10 +7,11 @@
 import { Database } from "@envoyos/database/Database"
 import { deployment, type Principal } from "@envoyos/integrations/Authority"
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm"
-import { Effect } from "effect"
+import { Clock, Effect } from "effect"
 
+import { boundary } from "./Budgets.ts"
 import { reject } from "./Errors.ts"
-import { requests } from "./Schema.ts"
+import { limits, requests } from "./Schema.ts"
 
 /**
  * Aggregate settled charges separately from outstanding reservations in a time range.
@@ -73,4 +74,50 @@ export const inspect = Effect.fn("AI.inspect")(function*(actor: Principal, id: s
   if (!row) return yield* reject("Invalid")
 
   return row
+})
+
+/**
+ * Report only this installation's UTC budget windows and one authorized role's history.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const usage = Effect.fn("AI.usage")(function*(actor: Principal, app: string, role: string, days: number) {
+  if (!actor.apps.includes(app)) return yield* reject("Denied")
+
+  const db = yield* Database
+  const environment = yield* deployment
+  const now = yield* Clock.currentTimeMillis
+  const start = boundary("day", now) - (days - 1) * 86_400_000
+  const rows = yield* costs(actor, Math.min(start, boundary("month", now)), now, app)
+  const policies = yield* db.select({ config: limits.config }).from(limits).where(and(
+    eq(limits.owner, actor.owner),
+    eq(limits.environment, environment),
+    sql`${limits.config}->>'app' = ${app}`
+  ))
+
+  const window = (period: "day" | "month") => {
+    const from = boundary(period, now)
+    const policy = policies.find(({ config }) =>
+      config.period === period && !config.role && !config.model &&
+      !config.provider && !config.agent && (!config.notifyOnly || config.paused)
+    )?.config
+
+    return {
+      spentMicros: rows.reduce((sum, row) => sum + (row.day >= from ? row.cost : 0), 0),
+      capMicros: policy?.limit ?? null,
+      paused: policy?.paused ?? false
+    }
+  }
+
+  return {
+    day: window("day"),
+    month: window("month"),
+    history: rows.filter((row) => row.role === role && row.day >= start).map((row) => ({
+      day: new Date(row.day).toISOString().slice(0, 10),
+      model: row.model,
+      calls: row.requests,
+      costMicros: row.cost
+    }))
+  }
 })

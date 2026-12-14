@@ -1,5 +1,5 @@
 /**
- * Workspace dependency rules for browser bundles, server modules and product packages.
+ * Workspace dependency rules for browser bundles, server modules and SDK packages.
  *
  * @stability unstable
  * @since 0.0.1
@@ -10,20 +10,19 @@ import { isBuiltin } from "node:module"
 import { posix } from "node:path"
 import { parseSync } from "oxc-parser"
 
-const browser =
-  /^(fixtures\/apps|apps\/(home|console|uikit|share)|packages\/(?!runtime\/)[^/]+|modules\/[^/]+\/(web|ui|extension|uikit))\//
+const browser = /^(fixtures\/apps|apps\/(home|console|uikit|share)|packages\/(?!runtime\/)[^/]+)\//
 const server =
-  /^(core\/|apps\/(cli|server|worker)\/|packages\/runtime\/|scripts\/|modules\/[^/]+\/server\/|@envoyos\/|@effect\/(platform-node|sql-pg))/
+  /^(core\/|apps\/(cli|server|worker)\/|packages\/runtime\/|scripts\/|@envoyos\/|@effect\/(platform-node|sql-pg))/
 
 function checkBoundary(file: string, target: string) {
-  if (file.startsWith("core/") && /^(apps|modules|fixtures\/apps)\//.test(target)) {
+  if (file.startsWith("core/") && /^(apps|fixtures\/apps)\//.test(target)) {
     return "core cannot import an application"
   }
   if (/^packages\/(sdk|runtime|testing|react|ui)\/src\//.test(file)) {
     const source = file.split("/")[1]
     const allowed = target.startsWith("packages/" + source + "/src/") ||
       (source !== "sdk" && target.startsWith("packages/sdk/src/"))
-    if (!allowed && /^(packages|core|scripts|apps|modules|fixtures|@envoyos)\//.test(target)) {
+    if (!allowed && /^(packages|core|scripts|apps|fixtures|@envoyos)\//.test(target)) {
       return "app contracts cannot depend on private host code"
     }
   }
@@ -33,10 +32,6 @@ function checkBoundary(file: string, target: string) {
     (server.test(target) || (!nodeTool && isBuiltin(target)))
   ) {
     return "browser code cannot import server code"
-  }
-  const product = file.match(/^modules\/([^/]+)\//)?.[1]
-  if (product && target.startsWith("modules/") && !target.startsWith("modules/" + product + "/")) {
-    return "use a shared contract instead of another product's internals"
   }
   if (/(^|\/)research\//.test(target)) return "research is local to the checkout"
 }
@@ -121,7 +116,6 @@ const scan = Effect.gen(function*() {
   const packages = new Map<string, string>()
   const manifests = yield* fs.glob([
     "{apps,core,packages}/*/package.json",
-    "modules/*/*/package.json",
     "{scripts,fixtures/apps}/package.json"
   ])
   for (const file of manifests) {
@@ -131,7 +125,7 @@ const scan = Effect.gen(function*() {
     if (manifest.name) packages.set(manifest.name, path.dirname(file))
   }
   const files = yield* fs.glob([
-    "{apps,core,packages,modules,scripts,fixtures/apps}/**/*.{ts,tsx}",
+    "{apps,core,packages,scripts,fixtures/apps}/**/*.{ts,tsx}",
     "!**/{dist,coverage,research,node_modules,.output}/**"
   ])
   const sources = yield* Effect.forEach(

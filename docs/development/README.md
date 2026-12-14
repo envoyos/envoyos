@@ -92,25 +92,7 @@ Keep optional server overrides in the same `.env.dev.local` file. Leave external
 
 For a standalone PostgreSQL app, follow the [Journal guide](standalone.md).
 
-Run `pnpm envoyos create app studio --workspace --preview` to inspect the files. Omit `--preview` to generate a workspace frontend. Choose `--system` for system styling or `--headless` for a domain package. Run `pnpm install` and `pnpm dev` after registration. Use `pnpm envoyos dev studio` to rebuild one existing frontend. Each app stores local notes in its own research folder.
-
-Add `--server` to generate an adapter at `apps/server/src/modules/studio/Runtime.ts` and register it in `apps/server/src/modules/Installed.ts`. The adapter starts empty. Return Effect layers for HTTP routes, workers, scheduling and native MCP services. Share a single services layer between them. `DISABLED` excludes disabled apps from startup, search and native MCP grants. Recovery skips product startup.
-
-Add `"modelRoles": ["drafting", "classification"]` to the product descriptor to list the tasks an app can request. The owner assigns profiles and budgets separately. Revoking a grant leaves the declared role available for reassignment.
-
-Declare native MCP tools, resources and prompts in the adapter's `mcp` catalogue and registrations. Enforce grants in the registration middleware. Only one app can own the Telegram receiver.
-
-For a product event, add an entry such as `{"name":"studio.page.saved","resource":"page","version":1,"search":true}` to the product's `events` array in `packages/protocol/src/products.json`. Call `publish` from `@envoyos/events/Outbox` in the transaction that saves the page. For searchable events, supply an adapter `search` provider for that resource. Implement `load` for event delivery, `enumerate` for rebuilds and `resolve` to recheck read access.
-
-The owner can inspect capabilities, storage, schedules and the last 50 attempts per app at `GET /system/workloads`. Use `scheduled` and `recordAttempt` from `@envoyos/database/Workloads` for product crons and workflows. PostgreSQL keeps 30 days of timings and sampled trace IDs without job payloads. A worker missing five minutes of heartbeats appears interrupted.
-
-The following changes require fresh owner verification and create audit records.
-
-- `POST /system/workloads/schedule` with `app`, `name` and `paused` controls future runs. A paused or disabled schedule has no next run.
-- `POST /system/workloads/capability` with `app`, `capability` and `blocked` controls storage writes, MCP or search visibility. Use `storage`, `mcp` or `search`. Blocking MCP suspends clients with that app in scope, including multi-app clients. Storage cleanup remains available.
-- `POST /system/storage/quota` with `app`, `previous` and `limit` in bytes covers managed uploads and native app objects. A stale limit or a limit below stored and pending bytes returns 409. Use `charge` from `@envoyos/storage/uploads/Native` for product-owned keys.
-
-Use `pnpm envoyos create widget studio recent` for a widget descriptor. The same syntax accepts command, job and integration. These are declarations. Scheduling, provider grants and execution need explicit implementation. The central registry is under packages/protocol/src/products.json. Generation writes it last. If interrupted, inspect the reported paths and pending registry before retrying.
+Read the [application guide](applications.md) for ownership, capability declarations and runtime boundaries. Host releases and application releases are independent.
 
 Each router owns one React runtime per principal, app and grant revision. Share a query between its loader and component, then discard the runtime on revocation. Use separate upload checkpoint slots for concurrent files. Preferences belong to the current origin.
 

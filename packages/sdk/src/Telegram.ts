@@ -37,3 +37,30 @@ export const TelegramInput = Schema.Struct({
   text: Schema.String.check(Schema.isMaxLength(4096)),
   interaction: Schema.optionalKey(modelName)
 })
+
+/**
+ * The issuer reveals a revocable reference, never a chat or Telegram account ID.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Link = Schema.NullOr(Schema.Struct({
+  link: Schema.String.check(Schema.isUUID()),
+  linkedAt: Schema.Int
+}))
+
+/**
+ * Only addressed commands may answer in the private chat. Choice keys stay on the issuer.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Interaction = Schema.Struct({
+  command: Command,
+  choices: Schema.optionalKey(
+    Schema.Array(Schema.Struct({
+      label: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(64)),
+      key: modelName
+    })).check(Schema.isMinLength(1), Schema.isMaxLength(20))
+  )
+})

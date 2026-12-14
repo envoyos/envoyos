@@ -3,13 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { resolveBranding } from "@envoyos/protocol/Branding"
 import { releaseAction, releaseStatus } from "@envoyos/protocol/Installation"
-import { Clock, Console, Effect, FileSystem, Redacted, Schema } from "effect"
+import { Clock, Console, Effect, FileSystem, Schema } from "effect"
 import { constants, open } from "node:fs/promises"
 import { get } from "node:http"
 
-import type { Release } from "../distribution/Manifest.ts"
 import { reconcile, stopApplications } from "./AppLifecycle.ts"
 import { operatorHost } from "./AppOperator.ts"
 import { configure, prepared, saveEnvironment } from "./Configuration.ts"
@@ -18,17 +16,6 @@ import { capacity, freshVolume, restored, restorePoint, snapshot } from "./Recov
 import { runtime } from "./Runtime.ts"
 
 type Request = typeof releaseAction.Type
-
-const installedApps = (host: Host, catalog: Release["apps"]) => {
-  // Display active aliases even when the proposed catalog adds or removes products.
-  const apps = host.active ? resolveBranding(Redacted.value(host.source), host.active.apps).apps : {}
-
-  return catalog.map(({ id, name }) => ({
-    id,
-    name: apps[id]?.name ?? name,
-    enabled: host.enabled.includes(id)
-  }))
-}
 
 const publish = Effect.fnUntraced(function*(message: string) {
   const host = yield* installation
@@ -56,9 +43,7 @@ const publish = Effect.fnUntraced(function*(message: string) {
     available: available?.version ?? null,
     checkedAt: last?.at ?? null,
     result: message,
-    migrations: available ? available.migrations.length - host.active.migrations.length : 0,
-    notes: available ? "Included apps: " + installedApps(host, available.apps).map((a) => a.name).join(", ") : "",
-    apps: installedApps(host, host.active.apps)
+    migrations: available ? available.migrations.length - host.active.migrations.length : 0
   })
   yield* write("control/status.json", status, 0o644)
 })
@@ -73,7 +58,6 @@ const check = Effect.fnUntraced(function*(host: Host) {
       version: release.version,
       channel: release.channel,
       migrations: release.migrations.slice(host.active?.migrations.length ?? 0),
-      apps: installedApps(host, release.apps),
       revision: release.revision,
       images: release.images
     },
@@ -85,8 +69,8 @@ const check = Effect.fnUntraced(function*(host: Host) {
 })
 
 const launch = Effect.fnUntraced(function*(original: Host, target: Slot, restoreId?: string) {
-  const release = yield* original.validate(target)
-  const host = original.state ? original : yield* prepared(original, release.apps)
+  yield* original.validate(target)
+  const host = original.state ? original : yield* prepared(original)
   if (!host.state) yield* saveEnvironment(host)
 
   const db = yield* runtime(host, target)
@@ -124,10 +108,6 @@ const deploy = Effect.fnUntraced(function*(host: Host, expected?: string) {
     return yield* Effect.fail("Channel changed. Review the new release before applying.")
   }
   if (host.active?.version === next.release.version) return
-  const enabled = host.enabled
-  if (enabled.some((id) => !next.release.apps.some((a) => a.id === id))) {
-    return yield* Effect.fail("Disable removed applications before upgrading.")
-  }
   yield* launch(host, { signed: next.signed, volume: freshVolume(host) })
   yield* publish("Installed " + next.release.version + ".")
 })
@@ -139,8 +119,7 @@ export type Action =
   {
     action: "plan" | "deploy" | "doctor" | "backup" | "rollback" | "restart" | "stop" | "start" | "bootstrap"
   } |
-  { action: "restore"; id: string } |
-  { action: "list"; json: boolean }
+  { action: "restore"; id: string }
 
 /** @internal */
 export const operate = Effect.fnUntraced(function*(host: Host, request: Action) {
@@ -165,23 +144,13 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
   switch (request.action) {
     case "apply":
       return yield* deploy(host, request.version)
-    case "enable":
-    case "disable":
-      yield* configure(host, "apply", { app: request.app, enable: request.action === "enable" })
-      return yield* publish(request.app + (request.action === "enable" ? " enabled." : " disabled."))
-    case "list": {
-      const apps = installedApps(host, host.active.apps)
-      return yield* (request.json ? Console.log(JSON.stringify(apps)) : Console.table(apps))
-    }
   }
   const db = yield* runtime(host, current)
   switch (request.action) {
     case "plan": {
-      const next = yield* check(host)
-      const removed = host.enabled.filter((id) => !next.release.apps.some((a) => a.id === id))
-      if (removed.length) return yield* Effect.fail("Disable before upgrading: " + removed.join(", "))
+      yield* check(host)
       yield* capacity(db)
-      return yield* Console.log("Migration history and disk capacity verified. New applications stay disabled.")
+      return yield* Console.log("Migration history and disk capacity verified.")
     }
     case "rollback": {
       if (!state.previous) return yield* Effect.fail("No previous release.")

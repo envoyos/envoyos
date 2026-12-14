@@ -1,10 +1,11 @@
 import { assert, it } from "@effect/vitest"
 import { Command, make } from "@envoyos/sdk/Jobs"
-import { ConfigProvider, Deferred, Effect, Fiber, Schema } from "effect"
+import { ConfigProvider, Deferred, Effect, Fiber, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { InstalledSession } from "../src/Installed.ts"
 import { run, service } from "../src/Worker.ts"
 
 it.effect("interrupts a lost lease and continues its trace on a new generation", () =>
@@ -12,6 +13,14 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
     const id = randomUUID()
     const installation = randomUUID()
     const credential = randomUUID()
+    const binding = {
+      _tag: "Data",
+      allowed: true,
+      installation,
+      application: "notes",
+      origin: "https://notes.example.org",
+      issuer: "https://api.example.org"
+    }
     const traceId = randomUUID().replaceAll("-", "")
     const parentSpanId = traceId.slice(0, 16)
     const started = yield* Deferred.make<void>()
@@ -41,6 +50,7 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
             if (generation === 2) return HttpServerResponse.empty({ status: 403 })
             return HttpServerResponse.jsonUnsafe({
               id,
+              owner: randomUUID(),
               traceId,
               parentSpanId,
               job: job.name,
@@ -53,6 +63,19 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
           if (operation._tag === "Service") {
             assert.equal(request.headers.traceparent?.split("-")[1], traceId)
             assert.equal(operation.generation, 2)
+            if (operation.capability === "intelligence.use") {
+              if (Schema.is(Schema.Struct({ action: Schema.Literal("availability") }))(operation.payload)) {
+                return HttpServerResponse.jsonUnsafe({ ...binding, value: true })
+              }
+
+              const frames = [
+                { ...binding, value: "text" },
+                { ...binding, application: operation.resource === "alternate" ? "other" : "notes", value: "done" }
+              ]
+              return HttpServerResponse.text(frames.map((frame) => JSON.stringify(frame)).join("\n"), {
+                contentType: "application/x-ndjson"
+              })
+            }
             return HttpServerResponse.jsonUnsafe(id)
           }
           if (operation._tag === "Renew") return HttpServerResponse.empty({ status: 409 })
@@ -84,6 +107,14 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
         }
         const sent = yield* service(assignment, "notifications.send", "summary.ready", { dedupe: id })
         assert.equal(sent, id)
+        const session = yield* InstalledSession
+        assert.isTrue(yield* session.invoke("intelligence.use", "drafting", { action: "availability" }))
+        const frames = yield* Stream.runCollect(session.stream!("drafting", { action: "stream" }))
+        assert.deepStrictEqual(frames, ["text", "done"])
+
+        const invalid = yield* Stream.runDrain(session.stream!("alternate", { action: "stream" })).pipe(Effect.flip)
+        assert.strictEqual(invalid._tag, "IssuerUnavailable")
+
         return assignment.input
       })
     }, 1).pipe(
@@ -91,7 +122,8 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
       Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
         ENVOYOS_INSTALLATION: installation,
         ENVOYOS_CREDENTIAL: credential,
-        ENVOYOS_ISSUER: "https://api.example.org"
+        ENVOYOS_ISSUER: binding.issuer,
+        ENVOYOS_ORIGIN: binding.origin
       }))),
       Effect.flip,
       Effect.forkChild
@@ -100,6 +132,16 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
     yield* TestClock.adjust("12 seconds")
     assert.strictEqual((yield* Fiber.join(worker))._tag, "WorkerError")
     assert.isTrue(interrupted)
-    assert.deepStrictEqual(operations, ["Claim", "Renew", "Claim", "Service", "Complete", "Claim"])
+    assert.deepStrictEqual(operations, [
+      "Claim",
+      "Renew",
+      "Claim",
+      "Service",
+      "Service",
+      "Service",
+      "Service",
+      "Complete",
+      "Claim"
+    ])
     assert.deepStrictEqual(parents, [traceId, traceId])
   }).pipe(Effect.provide(FetchHttpClient.layer)))

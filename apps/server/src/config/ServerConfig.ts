@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { fixtureApplications, registeredApplications } from "@envoyos/protocol/Application"
+import { fixtureApplications } from "@envoyos/protocol/Application"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { Config, Effect, Schema } from "effect"
 
@@ -39,14 +39,8 @@ export const serverConfig = Effect.gen(function*() {
   const apps = yield* Effect.try(() =>
     applications(
       domain,
-      [
-        ...registeredApplications(domain).flatMap((app) => {
-          const brand = branding.apps[app.id]
-          return brand ? [{ ...app, name: brand.name, host: new URL(brand.origin).hostname }] : []
-        }),
-        ...(fixtures ? fixtureApplications(domain) : [])
-      ],
-      disabled.split(",").filter((id) => id && !registeredApplications(domain).some((p) => p.id === id))
+      fixtures ? fixtureApplications(domain) : [],
+      disabled.split(",").filter(Boolean)
     )
   )
 

@@ -66,14 +66,6 @@ jobs:
           node scripts/dist/bin.js --version
       - run: pnpm test:database
       - run: pnpm db:rehearse
-      - name: Exercise generated applications in the disposable checkout
-        run: |
-          node --conditions=workspace-source apps/cli/src/Main.ts create app journal --server
-          node --conditions=workspace-source apps/cli/src/Main.ts create app orchard --system --server
-          node --conditions=workspace-source apps/cli/src/Main.ts create app digestbot --headless --server
-          pnpm install --offline --no-frozen-lockfile --ignore-scripts
-          pnpm check
-          pnpm build
   consumer:
     runs-on: ubuntu-latest
     timeout-minutes: 10

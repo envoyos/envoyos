@@ -6,7 +6,6 @@
 import * as Schema from "effect/Schema"
 
 import { applicationId, modelName } from "./Identifiers.ts"
-import products from "./products.json" with { type: "json" }
 
 export { reserved } from "./Identifiers.ts"
 
@@ -61,15 +60,6 @@ const product = Schema.Struct({
 })
 
 /**
- * Product metadata is independent of the installation domain.
- *
- * @stability experimental
- * @category models
- * @since 0.0.1
- */
-export const registeredProducts = Schema.decodeUnknownSync(Schema.Array(product))(products)
-
-/**
  * The ID owns one API prefix. Proxy routing is an explicit opt-in.
  * @stability unstable
  * @category schemas
@@ -98,12 +88,3 @@ export const fixtureApplications = (domain: string): ReadonlyArray<Application> 
   { id: "alpha", name: "Alpha", host: "alpha." + domain, proxy: false, commands: [] },
   { id: "beta", name: "Beta", host: "beta." + domain, proxy: true, commands: [] }
 ]
-
-/**
- * Resolve checked-in product descriptors for an installation.
- * @stability unstable
- * @category constructors
- * @since 0.0.1
- */
-export const registeredApplications = (domain: string): ReadonlyArray<Application> =>
-  registeredProducts.map((entry) => ({ ...entry, host: entry.id + "." + domain, proxy: false }))

@@ -6,7 +6,7 @@
  */
 import { NodeHttpClient, NodeRuntime, NodeServices } from "@effect/platform-node"
 import { platformVersion } from "@envoyos/protocol/Version"
-import { hostAppCommands, hostCommands, operator } from "@envoyos/scripts/host"
+import { hostCommands, operator } from "@envoyos/scripts/host"
 import { worker } from "@envoyos/worker/Command"
 import { ConfigProvider, Effect } from "effect"
 import { Command } from "effect/cli"
@@ -15,7 +15,7 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import process from "node:process"
 
-import { appCommands, productCommands, remoteCommands } from "./Commands.ts"
+import { appCommands, remoteCommands } from "./Commands.ts"
 import { workspaceCommands } from "./Workspace.ts"
 
 declare const __CLI_VERSION__: string
@@ -45,7 +45,7 @@ const upgrade = Command.make("upgrade", {}, () => Effect.gen(function*() {
 const args = process.argv.slice(2)
 const commands = [
   ...hostCommands,
-  Command.make("apps").pipe(Command.withSubcommands([...appCommands, ...hostAppCommands])),
+  Command.make("apps").pipe(Command.withSubcommands(appCommands)),
   ...remoteCommands,
   Command.make("operator", {}, () => operator(args.slice(1))).pipe(
     Command.withDescription("Run a privileged command inside the local server. Use operator --help for its commands.")
@@ -54,10 +54,9 @@ const commands = [
   upgrade,
   ...workspaceCommands
 ] as const
-const builtins = new Set<string>(commands.map((command) => command.name))
 const cli = Command.make("envoyos").pipe(
-  Command.withDescription("Manage this host or connect to a EnvoyOS workspace."),
-  Command.withSubcommands([...commands, ...productCommands.filter((product) => !builtins.has(product.name))])
+  Command.withDescription("Manage this host or connect to an EnvoyOS workspace."),
+  Command.withSubcommands(commands)
 )
 
 Command.runWith(cli, { version })(args[0] === "operator" ? ["operator"] : args).pipe(

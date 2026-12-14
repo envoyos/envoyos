@@ -280,6 +280,7 @@ export const request = Schema.Struct({
   mode: Schema.optionalKey(mode),
   privacy: Schema.optionalKey(privacy),
   maxTokens: Schema.optionalKey(positive),
+  system: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(100000))),
   maxCost: Schema.optionalKey(count),
   schema: Schema.optionalKey(Schema.JsonObject),
   media: Schema.optionalKey(Schema.Struct({
@@ -307,6 +308,13 @@ export const result = Schema.Struct({
   vector: Schema.optionalKey(Schema.Array(Schema.Finite)),
   image: Schema.optionalKey(Schema.String),
   tools: Schema.Array(proposal),
+  usage: Schema.optionalKey(Schema.Struct({
+    input: Schema.Int,
+    output: Schema.Int,
+    cached: Schema.Int,
+    cacheWrite: Schema.optionalKey(Schema.Int),
+    reasoning: Schema.Int
+  })),
   reserved: count,
   cost: Schema.NullOr(count)
 })

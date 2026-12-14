@@ -9,13 +9,15 @@ Run an independent Node application with scoped Effect Layers. Use the generated
 
 ## Installed applications
 
-Acquire `installed(application)` from `@envoyos/runtime/Installed` with `FetchHttpClient.layer` at startup. Merge `auth.routes` into the server. Apply `routes.pipe(Layer.provide(auth.protect))` to every private API group. The public `web(application)` layer serves the Vite shell and assets from `dist/web`. Keep secrets and user content out of that directory.
+Acquire `installed(application)` from `@envoyos/runtime/Installed` with `FetchHttpClient.layer` at startup. Merge `auth.routes` into the server. Apply `routes.pipe(Layer.provide(auth.protect))` to every private API group. The public `web(application)` layer serves the Vite shell and assets from `dist/web`. Keep secrets and user content out of that directory. For deep links, pass `web(application, { history: ["/entries", "/settings"] })`. Only those paths and their children fall back to the index page.
 
 Supply `ENVOYOS_ISSUER` (the HTTPS API origin), `ENVOYOS_ORIGIN` (the registered app origin), `ENVOYOS_INSTALLATION` (UUID) and `ENVOYOS_CREDENTIAL` (the server's enrolled secret). Preserve the public Host header at the proxy. Exclude callback query strings and authorization headers from logs.
 
 Start at `/auth/login`. The runtime exchanges a single-use code at `/auth/callback` and sets a secure host-only cookie. Fetch `/auth/session` for the actor, revision and CSRF proof. Send the proof in `x-csrf` on same-origin writes. Every protected request checks the current session online. Open HTTP streams repeat the check every five seconds and close on denial or issuer failure. Reauthentication is required after an installation revision changes.
 
-Read `yield* InstalledSession` inside a protected route. Call `yield* current.check("ai.generate", "entry/1")` before each delegated operation and proceed only on `decision === "allow"`. Validate resource ownership in the app as well. Only opt into `{ allowGuests: true }` after implementing resource isolation for invited users. The starter applies `auth.protectWith` to check `entries.read` or `entries.write` for each route. A confirmed reader may read the entire journal. Only the owner may write.
+For routes that also accept application device tokens, use `yield* auth.owner` for the browser branch. It rejects guests and enforces the same cookie, host, origin and CSRF checks. Bind the returned value to `InstalledSession` on that request only. Interrupt streaming responses with its `revoked` effect. Never fall back to a device token after browser authentication fails.
+
+Read `yield* InstalledSession` inside a protected route. Call `yield* current.check("intelligence.use", "drafting")` before each delegated operation and proceed only on `decision === "allow"`. Validate resource ownership in the app as well. Only opt into `{ allowGuests: true }` after implementing resource isolation for invited users. The starter applies `auth.protectWith` to check `entries.read` or `entries.write` for each route. A confirmed reader may read the entire journal. Only the owner may write.
 
 ## Offline sync and portability
 
@@ -44,3 +46,5 @@ Wrap a protected operation with `work.pipe(observe("document.write"))` from `@en
 Use `submit({ job, version, key, input })`, `inspect(id)` and `cancel(id)` from `@envoyos/runtime/Jobs` inside an owner session. Retry a lost response with the same key and payload. Run `run(manifest, handlers, capacity)` from `@envoyos/runtime/Worker` with the installation’s backend configuration and `FetchHttpClient.layer`. Give each declared job an Effect function returning JSON.
 
 A handler may receive the same assignment ID with a later generation. Commit its receipt alongside the mutation. For approved notifications and events use `service(assignment, capability, resource, payload)` with a stable deduplication key. The issuer rechecks the current lease and grant before accepting the operation. See [worker controls](../../docs/execution/workers.md#run-an-installed-application-worker).
+
+Every job runs with its own `InstalledSession`. Provide `services` inside the handler to use an assigned model. Declare `intelligence.use` on the app and the job. Streaming requires a role with streaming enabled. Wait for the completed frame before acting on a tool proposal. Losing the lease interrupts the handler. Preserve the request key across retries.

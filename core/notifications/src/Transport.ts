@@ -21,7 +21,7 @@ import { generateRequestDetails } from "web-push"
  */
 export type Result = { outcome: "accepted" | "rejected" | "unknown" | "pending" | "failed"; status: number | null }
 
-type Message = { text: string; link?: string; button?: { app: string; token: string } }
+type Message = { text: string; link?: string; buttons?: ReadonlyArray<{ label: string; token: string }> }
 
 const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, message: Message, key: string) {
   const text = message.link ? message.text + "\n" + message.link : message.text
@@ -92,7 +92,7 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
       )
     }
     case "telegram":
-      return yield* sendMessage(target.chat, text, message.button)
+      return yield* sendMessage(target.chat, text, message.buttons)
     case "push": {
       const subject = yield* Config.NonEmptyString("VAPID_SUBJECT")
       const publicKey = yield* Config.NonEmptyString("VAPID_PUBLIC_KEY")

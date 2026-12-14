@@ -3,7 +3,7 @@ import { HttpClientRequest } from "effect/http"
 
 /** @internal */
 export const sendMessage = Effect.fnUntraced(
-  function*(chat: string, text: string, button?: { app: string; token: string }) {
+  function*(chat: string, text: string, buttons?: ReadonlyArray<{ label: string; token: string }>) {
     const token = yield* Config.Redacted("TELEGRAM_BOT_TOKEN")
 
     if (!/^[0-9]+:[a-zA-Z0-9_-]+$/.test(Redacted.value(token))) return yield* Effect.fail("InvalidToken")
@@ -13,10 +13,12 @@ export const sendMessage = Effect.fnUntraced(
         chat_id: chat,
         text,
         link_preview_options: { is_disabled: true },
-        ...(button &&
+        ...(buttons?.length &&
           {
             reply_markup: {
-              inline_keyboard: [[{ text: "Respond to " + button.app, callback_data: "respond\u001f" + button.token }]]
+              inline_keyboard: buttons.map((
+                { label, token }
+              ) => [{ text: label, callback_data: "respond\u001f" + token }])
             }
           })
       })

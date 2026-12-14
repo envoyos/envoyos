@@ -6,7 +6,7 @@
 import { AccessDenied } from "@envoyos/sdk/Access"
 import { Agents, Preflight, Run } from "@envoyos/sdk/Agents"
 import { Binding, Connections, Preview, Response } from "@envoyos/sdk/Connections"
-import { Chunk, Estimate, Generation, Intelligence, ServiceError } from "@envoyos/sdk/Intelligence"
+import { Chunk, Estimate, Generation, Intelligence, ServiceError, Usage } from "@envoyos/sdk/Intelligence"
 import { Context, Effect, Layer, Schema, Stream } from "effect"
 import { InstalledSession } from "./Installed.ts"
 
@@ -51,7 +51,14 @@ export const services = Layer.effectContext(Effect.gen(function*() {
   const intelligence = Intelligence.of({
     availability: (role) => call(Schema.Boolean, "intelligence.use", role, { action: "availability" }),
     estimate: (prompt) => call(Estimate, "intelligence.use", prompt.role, { action: "estimate", prompt }),
-    generate: (prompt) => call(Generation, "intelligence.use", prompt.role, { action: "generate", prompt }),
+    usage: (role, days) => call(Usage, "intelligence.use", role, { action: "usage", days }),
+    generate: (prompt, schema) =>
+      call(
+        Generation,
+        "intelligence.use",
+        prompt.role,
+        schema ? { action: "structured", prompt, schema } : { action: "generate", prompt }
+      ),
     structured: (prompt, schema) =>
       call(Generation, "intelligence.use", prompt.role, { action: "structured", prompt, schema }).pipe(
         Effect.flatMap((result) =>

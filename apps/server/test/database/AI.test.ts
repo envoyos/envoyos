@@ -8,7 +8,7 @@ import { retrieve } from "@envoyos/ai/context/Retrieval"
 import * as Compare from "@envoyos/ai/evaluations/Compare"
 import { estimate, generate, stream } from "@envoyos/ai/Gateway"
 import * as Models from "@envoyos/ai/Models"
-import { costs } from "@envoyos/ai/Reports"
+import { costs, usage } from "@envoyos/ai/Reports"
 import { languageModel } from "@envoyos/ai/Runtime"
 import { openAiClient } from "@envoyos/ai/runtime/OpenAI"
 import { ReadCache } from "@envoyos/cache/ReadCache"
@@ -355,6 +355,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         yield* install(3, 900000)
         yield* run("drafting")
 
+        const report = yield* usage(actor, "alpha", "classification", 2)
+
+        assert.strictEqual(report.day.spentMicros, 900000)
+        assert.strictEqual(report.month.capMicros, 10000000)
+        assert.strictEqual(report.month.spentMicros, 9700000)
+        assert.deepEqual(report.history.map((row) => row.costMicros), [1980000])
+        const inaccessible = yield* Effect.flip(usage(actor, "another-app", "drafting", 2))
+        assert.strictEqual(inaccessible._tag === "AIError" && inaccessible.reason, "Denied")
+
         yield* install(4, 30000)
         const rejected = yield* Effect.flip(run("classification"))
 
@@ -467,9 +476,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
           required: ["count"],
           additionalProperties: false
         }
-        const response = yield* generate(actor, "alpha", { ...prompt(), mode: "structured", schema })
+        const response = yield* generate(actor, "alpha", {
+          ...prompt(),
+          mode: "structured",
+          schema,
+          system: "Read this image",
+          media: { mime: "image/png", base64: "AA==" }
+        })
 
         assert.deepEqual(response.object, { count: 7 })
+        assert.strictEqual(response.usage?.input, 6)
 
         const malformed = yield* Effect.flip(
           generate(actor, "alpha", { ...prompt(), mode: "structured", schema: { type: "string" } })

@@ -15,7 +15,6 @@ import { reports, runs } from "@envoyos/workflows/Schema"
 import { and, desc, eq, gt, isNotNull, isNull, sql, type SQLWrapper } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
-import { extensions } from "../Applications.ts"
 import { alphaItems, betaItems } from "../fixtures/Schema.ts"
 import { publicFiles } from "./PublicFiles.ts"
 
@@ -225,10 +224,7 @@ function demos(app: string): Provider {
 export const providers = (apps: ReadonlyArray<string>) => apps.flatMap((app) => {
   const table = app === "alpha" ? alphaItems : app === "beta" ? betaItems : undefined
   const shared = [files(app), publicFiles(app), publishedReports(app)]
-  const sources = table ? [notes(app, table), demos(app), ...shared] : [
-    ...shared,
-    ...extensions([app]).flatMap((entry) => entry.search ?? [])
-  ]
+  const sources = table ? [notes(app, table), demos(app), ...shared] : shared
   if (!registered(sources)) throw new Error("Invalid search providers for " + app)
   return sources
 })

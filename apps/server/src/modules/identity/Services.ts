@@ -4,15 +4,18 @@
  * @since 0.0.1
  */
 import * as Runs from "@envoyos/agents/Runs"
+import * as Connections from "@envoyos/ai/Connections"
 import { AIError } from "@envoyos/ai/Errors"
 import * as Gateway from "@envoyos/ai/Gateway"
 import * as Models from "@envoyos/ai/Models"
+import { usage } from "@envoyos/ai/Reports"
 import { Prompt, ServiceError } from "@envoyos/api/Installed"
 import type { Installation } from "@envoyos/applications/Registry"
-import type { Database } from "@envoyos/database/Database"
+import { Database } from "@envoyos/database/Database"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import { search } from "@envoyos/integrations/Catalogue"
+import { linkStatus } from "@envoyos/notifications/TelegramCommands"
 import { submission } from "@envoyos/protocol/Agents"
 import { request } from "@envoyos/protocol/AI"
 import { Effect, Schema, Stream } from "effect"
@@ -22,10 +25,14 @@ import { publishInstalled } from "../events/Publish.ts"
 import { connections } from "../integrations/Installed.ts"
 import { notify } from "../notifications/Installed.ts"
 import { emitInstalled } from "../telemetry/Installed.ts"
-import { jobs } from "../workflows/Installed.ts"
+import { jobs } from "../workflows/Jobs.ts"
 
 const modelInput = Schema.Union([
   Schema.Struct({ action: Schema.Literal("availability") }),
+  Schema.Struct({
+    action: Schema.Literal("usage"),
+    days: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 90 }))
+  }),
   Schema.Struct({ action: Schema.Literal("structured"), prompt: Prompt, schema: Schema.JsonObject }),
   Schema.Struct({ action: Schema.Literals(["generate", "stream", "embed", "estimate"]), prompt: Prompt })
 ])
@@ -112,6 +119,12 @@ export const serve = Effect.fn("Installed.service")(function*(
   return yield* Effect.gen(function*() {
     if (operation === "events.publish") return json(yield* publishInstalled(principal, client, resource, payload))
     if (operation === "telemetry.emit") return json(yield* emitInstalled(app, client.slug, resource, payload))
+    if (operation === "telegram.commands") {
+      if (resource !== "link" || payload !== null) return yield* new ServiceError({ reason: "Invalid" })
+      const db = yield* Database
+
+      return json(yield* db.transaction((tx) => linkStatus(tx, principal.owner)))
+    }
     if (operation === "notifications.send") return json(yield* notify(principal.owner, client, resource, payload))
     if (operation === "jobs.run") return json(yield* jobs(app, principal.owner, resource, payload))
     if (operation === "agents.run") return json(yield* agents(principal, app, resource, payload))
@@ -122,13 +135,30 @@ export const serve = Effect.fn("Installed.service")(function*(
 
     const input = yield* Schema.decodeUnknownEffect(modelInput, { onExcessProperty: "error" })(payload)
     const assigned = Models.assigned(yield* Models.list(principal), app, resource)
-    if (input.action === "availability") return json(Boolean(assigned))
+    if (input.action === "availability" || input.action === "usage") {
+      const ready = assigned && (!assigned.connection ||
+        (yield* Connections.list(principal)).some((item) => item.id === assigned.connection && item.enabled))
+
+      if (input.action === "availability") return json(Boolean(ready))
+      const report = yield* usage(principal, app, resource, input.days)
+      return json({
+        ...report,
+        model: ready ? assigned.model : null,
+        ...(ready ? { assignment: { profile: assigned.name, revision: assigned.revision } } : {})
+      })
+    }
     if (!assigned) return yield* new ServiceError({ reason: "NotConfigured" })
 
-    const { key, role: name, input: prompt, privacy, maxOutputTokens, maxCost, tools } = input.prompt
+    const { key, role: name, input: prompt, privacy, maxOutputTokens, maxCost, tools, image, system } = input.prompt
+    const pin = input.prompt.assignment
+    if (pin && (pin.profile !== assigned.name || pin.revision !== assigned.revision)) {
+      return yield* new ServiceError({ reason: "Conflict" })
+    }
+
     const mode = input.action === "structured" ? "structured" : input.action === "embed" ? "embedding" : "text"
     if (
-      name !== resource || !role.modes.includes(mode) || (streaming && !role.streaming) ||
+      name !== resource || !role.modes.includes(mode) ||
+      (image && (mode !== "structured" || !role.modes.includes("vision"))) || (streaming && !role.streaming) ||
       (tools?.length && !role.tools)
     ) {
       return yield* new ServiceError({ reason: "Denied" })
@@ -137,15 +167,18 @@ export const serve = Effect.fn("Installed.service")(function*(
     const query = yield* Schema.decodeUnknownEffect(request)({
       key,
       profile: name,
+      ...(pin ? { revision: pin.revision } : {}),
       prompt,
       privacy,
       mode,
       ...(maxOutputTokens !== undefined ? { maxTokens: maxOutputTokens } : {}),
       ...(maxCost !== undefined ? { maxCost } : {}),
+      ...(system ? { system } : {}),
       ...(tools ? { tools } : {}),
+      ...(image ? { media: image } : {}),
       ...(input.action === "structured" ? { schema: input.schema } : {})
     })
-    const source = { requireRole: true }
+    const source = { requireRole: true, ...(pin ? { pinnedProfile: pin.profile } : {}) }
     if (input.action === "estimate") return json(yield* Gateway.estimate(principal, app, query, source))
     if (streaming) {
       const context = yield* Effect.context<Database | Credentials>()

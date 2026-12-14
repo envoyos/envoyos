@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { fixtureApplications, registeredApplications } from "@envoyos/protocol/Application"
+import { fixtureApplications } from "@envoyos/protocol/Application"
 import { Config, Effect, FileSystem } from "effect"
 import { createHash } from "node:crypto"
 
@@ -18,12 +18,7 @@ import { createHash } from "node:crypto"
 export const edgeConfig = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const disabled = (yield* Config.String("DISABLED").pipe(Config.withDefault(""))).split(",")
-  const apps = [
-    ...fixtureApplications("os.localhost"),
-    ...registeredApplications("os.localhost").filter((app) => app.capabilities?.includes("web"))
-  ].filter((
-    app
-  ) => !disabled.includes(app.id))
+  const apps = fixtureApplications("os.localhost").filter((app) => !disabled.includes(app.id))
 
   const sites = apps.map(({ id, host, proxy }) => {
     const route = proxy ?
@@ -34,7 +29,7 @@ export const edgeConfig = Effect.gen(function*() {
       ""
     return `${host} {
   ${route}
-  import static ${id === "alpha" || id === "beta" ? id : "products/" + id}
+  import static ${id}
 }`
   })
 

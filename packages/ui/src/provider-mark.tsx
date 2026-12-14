@@ -13,7 +13,6 @@ const providerMarks = new Map([
   ["google", new URL("./providers/google.svg?no-inline", import.meta.url).href],
   ["openai", new URL("./providers/openai.svg?no-inline", import.meta.url).href],
   ["posthog", new URL("./providers/posthog.svg?no-inline", import.meta.url).href],
-  ["tide", new URL("./providers/tide.svg?no-inline", import.meta.url).href],
   ["vercel", new URL("./providers/vercel.svg?no-inline", import.meta.url).href]
 ])
 
@@ -34,7 +33,7 @@ export function ProviderMark({ provider }: { provider: string }) {
 
   const tone = ["vercel", "anthropic"].includes(id)
     ? "invert dark:invert-0"
-    : ["github", "openai", "tide"].includes(id)
+    : ["github", "openai"].includes(id)
     ? "dark:invert"
     : ""
 

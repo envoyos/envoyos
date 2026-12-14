@@ -15,7 +15,7 @@ import { Clock, Effect, Random, Schema } from "effect"
 
 import { approved } from "./Approvals.ts"
 import { dispatchOrder } from "./DispatchPolicy.ts"
-import { AutomationProof, ToolProof, validatePayload } from "./Installed.ts"
+import { AutomationProof, submitIn, TelegramProof, ToolProof, validatePayload } from "./Installed.ts"
 import { conflict, denied } from "./Jobs.ts"
 import { leaseMs } from "./machines/Access.ts"
 import { attempts, type Run, runs } from "./Schema.ts"
@@ -60,7 +60,8 @@ export const exchange = Effect.fn("Workers.exchange")(function*<E>(
   call: Call,
   token: string,
   command: typeof Command.Type,
-  allowed: (tx: Transaction, app: string, principal: string, proof: typeof ToolProof.Type) => Effect.Effect<boolean, E>
+  allowed: (tx: Transaction, app: string, principal: string, proof: typeof ToolProof.Type) => Effect.Effect<boolean, E>,
+  currentLink?: (tx: Transaction, owner: string) => Effect.Effect<{ readonly link: string } | null, E>
 ) {
   const { tx } = call
   const { worker, operation, installation: app } = command
@@ -84,6 +85,12 @@ export const exchange = Effect.fn("Workers.exchange")(function*<E>(
     if (!actor || row.installationRevision !== installation.revision) return false
 
     if (row.checkpoint === null) return true
+    if (Schema.is(TelegramProof)(row.checkpoint)) {
+      if (!currentLink || !installation.grants.includes("telegram.commands")) return false
+      const link = yield* currentLink(tx, row.principal)
+
+      return link?.link === row.checkpoint.link
+    }
     if (Schema.is(AutomationProof)(row.checkpoint)) {
       const [item] = yield* tx.select({ run: executions, rule: rules }).from(executions).innerJoin(
         rules,
@@ -129,6 +136,29 @@ export const exchange = Effect.fn("Workers.exchange")(function*<E>(
     ) => job.name)
     if (!names.length) return null
 
+    // A signed periodic job has one durable key per UTC window. The policy row serializes concurrent polls.
+    for (const job of definitions) {
+      if (!job.intervalMinutes || !names.includes(job.name)) continue
+      const window = Math.floor(now / (job.intervalMinutes * 60000))
+      const [principal] = yield* tx.select({ id: owner.id }).from(owner).limit(1)
+      if (!principal) break
+
+      yield* submitIn(
+        tx,
+        app,
+        principal.id,
+        {
+          job: job.name,
+          version: job.version,
+          input: {},
+          key: `interval:${installation.revision}:${window}`
+        },
+        undefined,
+        undefined,
+        "interval"
+      ).pipe(Effect.catchTag("JobError", (error) => error.reason === "Busy" ? Effect.void : Effect.fail(error)))
+    }
+
     const [row] = yield* tx.select().from(runs).where(and(
       eq(runs.app, app),
       eq(runs.installationRevision, installation.revision),
@@ -156,6 +186,10 @@ export const exchange = Effect.fn("Workers.exchange")(function*<E>(
     const [traceId, parentSpanId] = row.originatingSpan?.split(":") ?? []
     return {
       id: row.id,
+      owner: row.principal,
+      ...(Schema.is(ToolProof)(row.checkpoint) && { tool: row.checkpoint }),
+      ...(Schema.is(TelegramProof)(row.checkpoint) &&
+        { telegram: { link: row.checkpoint.link, ...(row.checkpoint.photo && { photo: true as const }) } }),
       job: row.job,
       version: row.version,
       input: row.input,
@@ -186,7 +220,11 @@ export const exchange = Effect.fn("Workers.exchange")(function*<E>(
 
   if (operation._tag === "Service") {
     if (operation.capability === "events.publish" && Schema.is(AutomationProof)(row.checkpoint)) return yield* denied
-    if (!definition.capabilities?.includes(operation.capability)) return yield* denied
+    if (
+      !installation.grants.includes(operation.capability) ||
+      !(definition.capabilities?.includes(operation.capability) ||
+        definition.optionalCapabilities?.includes(operation.capability))
+    ) return yield* denied
     return true
   }
 

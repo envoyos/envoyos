@@ -11,10 +11,13 @@ import * as Inbox from "@envoyos/notifications/Inbox"
 import { invite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { save } from "@envoyos/notifications/Preferences"
 import { challenges, deliveries } from "@envoyos/notifications/Schema"
-import { route } from "@envoyos/notifications/TelegramCommands"
+import { linkStatus, route } from "@envoyos/notifications/TelegramCommands"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { deliver } from "@envoyos/notifications/Transport"
+import type { Command } from "@envoyos/sdk/Jobs"
+import { readPhoto } from "@envoyos/telegram/Photo"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
+import { exchange } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, Schema } from "effect"
@@ -32,6 +35,7 @@ const origin = "https://os.localhost"
 
 const now = Date.UTC(2026, 9, 31, 23, 50)
 
+const telegramOwner = randomUUID()
 const actor = { kind: "owner", id: randomUUID(), fresh: true } as const
 
 const call = (tx: Transaction) => ({ tx, actor, apps: ["alpha"], origin, now, traceId: randomUUID() })
@@ -206,11 +210,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
     yield* Effect.gen(function*() {
       yield* TestClock.setTime(Date.UTC(2027, 0, 3))
       const db = yield* Database
-      const account = randomUUID()
+      const account = telegramOwner
       const journal = botApp("journal")
       const tasks = botApp("tasks")
 
-      yield* db.insert(owner).values({ id: account })
+      yield* db.insert(owner).values({ id: account }).onConflictDoNothing()
       yield* db.insert(installations).values([journal, tasks])
 
       const invite = yield* Pairing.invite(account).pipe(
@@ -319,17 +323,125 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       }
       assert.strictEqual((yield* request(webhookToken, click)).status, 200)
       assert.strictEqual((yield* request(webhookToken, click)).status, 200)
+      const link = yield* db.transaction((tx) => linkStatus(tx, account))
+      const response = {
+        ...alert,
+        dedupe: "reply",
+        summary: "Choose an action",
+        interaction: {
+          command: "create",
+          choices: [{ label: "Save", key: "opaque.action" }, { label: "Later", key: "opaque.later" }]
+        }
+      }
+      assert.strictEqual((yield* Effect.flip(notify(account, journal, "review", response)))._tag, "ServiceError")
+      yield* db.transaction((tx) => save(tx, account, {
+        app: "*",
+        category: "*",
+        rule: { channels: ["telegram"], timezone: "UTC", urgentBypass: false }
+      }))
+      yield* notify(account, journal, "review", response, undefined, link!.link)
+      yield* tick
+      assert.include(telegram[2], "journal · Choose an action")
+      assert.include(telegram[2], "Save")
+      assert.notInclude(telegram[2], "opaque.action")
+      assert.strictEqual(
+        yield* route({ ...message, text: "", token: button(telegram[2]), raw: { update_id: 9 } }),
+        "queued"
+      )
       yield* Pairing.unlink(account)
       assert.strictEqual(yield* route({ ...message, token: button(telegram[1]), raw: { update_id: 7 } }), "unlinked")
       const jobs = yield* db.select({ app: runs.app, input: runs.input }).from(runs).where(eq(runs.principal, account))
       assert.sameDeepMembers(jobs, [
         { app: journal.id, input: { command: "create", text: "One" } },
+        { app: journal.id, input: { command: "create", text: "", interaction: "opaque.action" } },
         { app: journal.id, input: { command: "create", text: "reply", interaction: "one" } },
         { app: tasks.id, input: { command: "create", text: "Two" } },
         { app: tasks.id, input: { command: "create", text: "", interaction: "one" } }
       ])
     }).pipe(Effect.provide([services, runtime]))
   }))
+
+  it.effect("a photo belongs to its linked worker lease and the file identifier stays with the issuer", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const account = telegramOwner
+        const token = randomUUID()
+        const app = { ...botApp("albums"), credential: sha256Base64Url(token) }
+        yield* db.insert(owner).values({ id: account }).onConflictDoNothing()
+        yield* db.insert(installations).values(app)
+        const invite = yield* Pairing.invite(account).pipe(
+          Effect.provideService(TelegramConfig, { token: Redacted.make("333:test"), username: "albums_test" })
+        )
+        yield* Pairing.redeem(new URL(invite!.url).searchParams.get("start")!, {
+          chatId: "333",
+          telegramUserId: "333",
+          name: null
+        })
+        const send = (update_id: number, file_size: number) => route({
+          chat: "333",
+          user: "333",
+          text: "/app albums create file",
+          raw: { update_id, message: { photo: [{ file_id: "private-file", width: 300, height: 300, file_size }] } }
+        })
+        assert.strictEqual(yield* send(201, 5000001), "invalid")
+        assert.strictEqual(yield* send(202, 3), "queued")
+        const worker = randomUUID()
+        const poll = (operation: typeof Command.Type["operation"]) =>
+          db.transaction((tx) =>
+            exchange(
+              { tx, actor: undefined, origin, traceId: randomUUID(), now: 0, apps: [] },
+              token,
+              {
+                installation: app.id,
+                worker,
+                release: "1.0.0",
+                application: app.slug,
+                operation
+              },
+              () => Effect.succeed(false),
+              linkStatus
+            )
+          )
+        const claim = yield* poll({ _tag: "Claim" })
+        if (!claim || claim === true) return assert.fail("Expected claim")
+        assert.strictEqual(claim.telegram?.photo, true)
+        assert.notInclude(JSON.stringify(claim), "private-file")
+        const request = {
+          _tag: "Service" as const,
+          id: claim.id,
+          generation: claim.generation,
+          capability: "telegram.commands" as const,
+          resource: "photo",
+          payload: null
+        }
+        assert.strictEqual(yield* poll(request), true)
+        yield* Pairing.unlink(account)
+        yield* Effect.flip(poll(request))
+      }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("returns only photo bytes and bounds the real stream even without a declared length", () =>
+    Effect.gen(function*() {
+      const fetchPhoto = (size: number) =>
+        readPhoto("telegram-file").pipe(
+          Effect.provide(
+            ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEGRAM_BOT_TOKEN: "123:" + secretHex() }))
+          ),
+          Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
+            assert.strictEqual(init?.redirect, "manual")
+            if (String(url).endsWith("/getFile")) {
+              return Response.json({ ok: true, result: { file_path: "photos/image.jpg" } })
+            }
+            const image = new Response(new Uint8Array(size))
+            Object.defineProperty(image, "url", { value: String(url) })
+            return image
+          })
+        )
+      assert.strictEqual(yield* fetchPhoto(3), "AAAA")
+      assert.strictEqual(yield* Effect.flip(fetchPhoto(5000001)), "PhotoUnavailable")
+    }))
 
   it.effect("requires mailbox control even with a forwarded link and invalidates old codes on resend", () =>
     Effect.gen(function*() {

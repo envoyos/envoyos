@@ -170,7 +170,15 @@ it.effect(
           Stream.concat(Stream.make(new TextEncoder().encode("open")), Stream.never)
         )
       ).pipe(Layer.provide(auth.protect))
-      const { handler, dispose } = HttpRouter.toWebHandler(Layer.mergeAll(auth.routes, generate, live), {
+      const owner = HttpRouter.add(
+        "GET",
+        "/owner",
+        auth.owner.pipe(Effect.match({
+          onSuccess: ({ actor }) => HttpServerResponse.text(actor.id),
+          onFailure: () => HttpServerResponse.empty({ status: 401 })
+        }))
+      )
+      const { handler, dispose } = HttpRouter.toWebHandler(Layer.mergeAll(auth.routes, generate, live, owner), {
         disableLogger: true
       })
       yield* Effect.addFinalizer(() => Effect.promise(dispose))
@@ -195,6 +203,10 @@ it.effect(
       const cookie = "__Host-installed=" + token
       assert.include(completed.headers.get("set-cookie")!, cookie)
       assert.strictEqual((yield* request("/auth/session", { cookie, host: "other.example.org" })).status, 401)
+      assert.strictEqual((yield* request("/owner", { cookie })).status, 200)
+      mode = "guest"
+      assert.strictEqual((yield* request("/owner", { cookie })).status, 401)
+      mode = "active"
       const session = yield* request("/auth/session", { cookie })
       assert.strictEqual(session.status, 200)
       assert.notInclude(yield* Effect.promise(() => session.text()), token)

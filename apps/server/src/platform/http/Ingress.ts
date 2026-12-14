@@ -12,7 +12,6 @@ import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } fr
 import { randomUUID } from "node:crypto"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { extensions } from "../../modules/Applications.ts"
 import { admissionLayer } from "../ratelimit/Admission.ts"
 import { acceptsBody } from "./Body.ts"
 import { origins } from "./Origin.ts"
@@ -29,13 +28,6 @@ export const ingress = (config: ServerConfig) =>
   HttpRouter.middleware(
     Effect.gen(function*() {
       const allowed = origins(config)
-      const policies = new Map(
-        yield* Effect.forEach(extensions(config.apps.map((app) => app.id)), (entry) => Effect.gen(function*() {
-          const policy = entry.http
-          const extension = policy?.extensionOrigin ? yield* policy.extensionOrigin : undefined
-          return [entry.id, { ...policy, extension }] as const
-        }))
-      )
       const permits = yield* Semaphore.make(64)
       const admit = yield* admissionLayer
       // Local demo traffic has its own budget so it cannot exhaust the owner’s write quota.
@@ -80,9 +72,6 @@ export const ingress = (config: ServerConfig) =>
           span.attribute("app", app)
           span.attribute("requestId", requestId)
 
-          const policy = policies.get(prefix)
-          const extension = Boolean(origin && origin === policy?.extension)
-          const methods = policy?.methods ?? []
           const fallback = known.has(path)
             ? path
             : path.startsWith("/system/applications/")
@@ -104,10 +93,10 @@ export const ingress = (config: ServerConfig) =>
           const reject = (status: number, _tag: string) =>
             HttpServerResponse.jsonUnsafe({ _tag, requestId }, { status })
           const trusted = /^\/[a-zA-Z0-9./_-]*$/.test(path) && !path.includes("..") && !path.includes("//") &&
-            allowed(host, path, origin, extension && policy?.allowsExtension?.(path) === true)
+            allowed(host, path, origin)
 
           const dispatch = Effect.gen(function*() {
-            if (!trusted || (extension && request.headers.cookie)) {
+            if (!trusted) {
               return reject(403, "Forbidden")
             }
 
@@ -118,23 +107,22 @@ export const ingress = (config: ServerConfig) =>
               return HttpServerResponse.empty({
                 status: 204,
                 headers: {
-                  "access-control-allow-methods": ["GET", "POST", ...methods].join(", "),
+                  "access-control-allow-methods": "GET, POST",
                   "access-control-allow-headers":
-                    "Content-Type, Authorization, Idempotency-Key, X-CSRF, X-Share, Range, traceparent, b3" +
-                    (policy?.headers?.length ? ", " + policy.headers.join(", ") : "")
+                    "Content-Type, Authorization, Idempotency-Key, X-CSRF, X-Share, Range, traceparent, b3"
                 }
               })
             }
 
             if (
-              method !== "GET" && method !== "POST" && !methods.some((verb) => verb === method) &&
+              method !== "GET" && method !== "POST" &&
               !(path === "/mcp" && method === "DELETE")
             ) {
               return reject(405, "MethodNotAllowed")
             }
 
             return yield* Effect.gen(function*() {
-              if (!(yield* acceptsBody(request, policy?.bodyLimit?.(path, method)))) {
+              if (!(yield* acceptsBody(request))) {
                 return reject(413, "PayloadTooLarge")
               }
               return yield* Effect.provideService(route, RequestId, requestId)
@@ -180,7 +168,7 @@ export const ingress = (config: ServerConfig) =>
             vary: "Origin",
             ...(trusted && origin
               ? {
-                ...(extension ? {} : { "access-control-allow-credentials": "true" }),
+                "access-control-allow-credentials": "true",
                 "access-control-allow-origin": origin,
                 "access-control-expose-headers":
                   "X-Request-Id, X-Trace-Id, Content-Disposition, Content-Range, Accept-Ranges, Retry-After"

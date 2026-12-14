@@ -43,22 +43,10 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
           version: change.version,
           migrations: 0,
           notes: "",
-          result: "Update installed.",
-          apps: [...status.apps, {
-            id: "notes",
-            name: "Notes",
-            description: "Write and share Markdown notes.",
-            enabled: false
-          }]
+          result: "Update installed."
         }]
-      } else if (change.action === "check") {
-        fixtures.updates = [{ ...status, checkedAt: Date.now(), result: "Checked for updates." }]
       } else {
-        fixtures.updates = [{
-          ...status,
-          result: "App catalog updated.",
-          apps: status.apps.map((app) => app.id === change.app ? { ...app, enabled: !app.enabled } : app)
-        }]
+        fixtures.updates = [{ ...status, checkedAt: Date.now(), result: "Checked for updates." }]
       }
       return
     }

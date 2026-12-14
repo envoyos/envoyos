@@ -617,12 +617,7 @@ export function createWorld(scenario: string) {
       channel: "stable",
       mode: "notify",
       migrations: 2,
-      notes: "Adds Notes to the app catalog and improves sync reliability in Tide.",
-      apps: [
-        { id: "tide", name: "Tide", description: "Plan posts and track account growth.", enabled: true },
-        { id: "drive", name: "Drive", description: "Store files and share private links.", enabled: true },
-        { id: "photos", name: "Photos", description: "Organize photos and albums.", enabled: false }
-      ],
+      notes: "Improves recovery checks and search indexing.",
       pending: false,
       result: null
     }],

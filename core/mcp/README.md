@@ -12,7 +12,7 @@ An MCP client can discover tools and invoke them on behalf of the owner. The ser
 
 [Server.ts](src/Server.ts) exposes the shared Model Context Protocol endpoint over HTTP. [Access.ts](src/Access.ts) verifies the client and session. [Catalogue.ts](src/Catalogue.ts) limits discovery to the client's grants.
 
-Register application tools with the [application module](../../apps/server/src/modules/Applications.ts). [Native.ts](src/Native.ts) records calls to those tools.
+Declare application tools in the [release manifest](../../packages/sdk/src/Application.ts). [Installed.ts](src/Installed.ts) checks availability and dispatches calls.
 
 ## Check the result
 

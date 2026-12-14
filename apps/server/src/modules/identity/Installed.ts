@@ -7,7 +7,9 @@ import { Exchange, Reply } from "@envoyos/api/Installed"
 import { allowsLogin, decide, record, requireCredential, visible } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
 import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
+import { owner } from "@envoyos/identity/passkeys/Schema"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
+import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import * as ByteSize from "effect/ByteSize"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -51,7 +53,33 @@ const authorize = Effect.fnUntraced(
       return { ...binding, _tag: request._tag, token }
     }
 
-    const session = yield* resolve(call, request.token, key, client.origin)
+    const session = typeof request.token === "string" ?
+      yield* resolve(call, request.token, key, client.origin) :
+      yield* Effect.gen(function*() {
+        if (
+          request._tag !== "Data" || typeof request.token === "string" ||
+          request.token.release !== client.release.manifest.version ||
+          !client.grants.includes("services.background") ||
+          ![
+            "storage.objects.reserve",
+            "storage.objects.write",
+            "storage.objects.publish",
+            "storage.objects.read",
+            "storage.objects.delete",
+            "intelligence.use",
+            "notifications.send",
+            "telegram.commands",
+            "telemetry.emit"
+          ].includes(request.operation)
+        ) return yield* denied
+
+        const [principal] = yield* call.tx.select({ id: owner.id }).from(owner).where(
+          eq(owner.id, request.token.backend)
+        )
+        if (!principal) return yield* denied
+
+        return { actor: { id: principal.id, kind: "owner" as const, fresh: false } }
+      })
     if (!session) return yield* denied
     const current = { ...call, actor: session.actor }
     if (!(yield* allowsLogin(current, client))) return yield* denied
@@ -82,6 +110,7 @@ const authorize = Effect.fnUntraced(
           "events.publish",
           "jobs.run",
           "notifications.send",
+          "telegram.commands",
           "telemetry.emit",
           "intelligence.use",
           "agents.run",
@@ -140,7 +169,7 @@ export const installedRoutes = (config: Pick<ServerConfig, "domain" | "suffix">)
       ) return yield* denied
 
       const input = yield* request.json.pipe(
-        Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(2097152)),
+        Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(8388608)),
         Effect.flatMap(Schema.decodeUnknownEffect(Exchange, { onExcessProperty: "error" })),
         Effect.catch(() => denied)
       )

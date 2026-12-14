@@ -6,21 +6,26 @@
  */
 import { attempts, blockedCapabilities, pausedSchedules } from "@envoyos/database/schema/Workloads"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
-import { registeredProducts } from "@envoyos/protocol/Application"
 import { documents } from "@envoyos/search/Schema"
 import { inventory, lockQuota, usage } from "@envoyos/storage/uploads/Quota"
 import { quotas } from "@envoyos/storage/uploads/Schema"
 import { and, desc, eq, inArray } from "drizzle-orm"
-import { Cron, Effect, Schema } from "effect"
+import { type Config, Cron, Effect, Schema } from "effect"
 
-import { extensions } from "../Applications.ts"
+interface ScheduleSource {
+  readonly id: string
+  readonly scheduler: {
+    readonly enabled: Config.Config<boolean>
+    readonly schedules: ReadonlyArray<{ readonly name: string; readonly cron: Cron.Cron }>
+  }
+}
 
 /** @internal */
 export class QuotaConflict extends Schema.TaggedError<QuotaConflict>()("QuotaConflict", {}) {}
 
 /** @internal */
 export const workloads = Effect.fnUntraced(
-  function*({ actor, apps, now, tx }: Call, modules: ReturnType<typeof extensions> = extensions(apps)) {
+  function*({ actor, apps, now, tx }: Call, modules: ReadonlyArray<ScheduleSource> = []) {
     if (actor?.kind !== "owner") return yield* denied
 
     const storage = yield* inventory(tx, apps, actor.id)
@@ -29,13 +34,9 @@ export const workloads = Effect.fnUntraced(
 
     return yield* Effect.forEach(apps, (app) => Effect.gen(function*() {
       const entry = modules.find((item) => item.id === app)
-      const product = registeredProducts.find((item) => item.id === app)
       const enabled = entry?.scheduler ? yield* entry.scheduler.enabled : false
-      const capabilities = new Set(product?.capabilities)
-      if (entry?.mcp) capabilities.add("mcp")
+      const capabilities = new Set<string>()
       if (entry?.scheduler) capabilities.add("schedules")
-      if (entry?.search?.length) capabilities.add("search")
-      if (product?.events?.length) capabilities.add("events")
 
       const runs = yield* tx.select({
         id: attempts.id,
@@ -89,7 +90,7 @@ export const changeQuota = Effect.fnUntraced(function*(
 export const changeSchedule = Effect.fnUntraced(function*(
   call: Call,
   input: { app: string; name: string; paused: boolean },
-  modules: ReturnType<typeof extensions> = extensions(call.apps)
+  modules: ReadonlyArray<ScheduleSource> = []
 ) {
   const { actor, tx } = call
   const { app, name, paused } = input

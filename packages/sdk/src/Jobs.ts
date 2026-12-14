@@ -39,8 +39,15 @@ export const Declaration = Schema.Struct({
   timeout: Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 86400000 })),
   attempts: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10 })),
   concurrency: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 32 })),
+  /** Run once per UTC interval while a worker is connected. The input must accept an empty object. */
+  intervalMinutes: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 }))),
+  optionalCapabilities: Schema.optionalKey(Schema.Array(capability)),
   capabilities: Schema.optionalKey(Schema.Array(capability))
-})
+}).check(Schema.makeFilter((job) => {
+  if (!job.intervalMinutes) return true
+  const schema = SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(job.input))
+  return Schema.is(schema)({}) || "Periodic jobs must accept an empty input object"
+}))
 
 /**
  * Each name resolves to one version in the active release.
@@ -100,6 +107,9 @@ const id = Schema.String.check(Schema.isUUID())
  * @since 0.0.1
  */
 export const Assignment = Schema.Struct({
+  owner: id,
+  tool: Schema.optionalKey(Schema.Struct({ client: id, tool: Schema.String, write: Schema.Boolean })),
+  telegram: Schema.optionalKey(Schema.Struct({ link: id, photo: Schema.optionalKey(Schema.Literal(true)) })),
   id,
   generation: version,
   job,
@@ -128,7 +138,17 @@ export const Command = Schema.Struct({
     Schema.TaggedStruct("Renew", lease),
     Schema.TaggedStruct("Service", {
       ...lease,
-      capability: Schema.Literals(["notifications.send", "events.publish"]),
+      capability: Schema.Literals([
+        "notifications.send",
+        "events.publish",
+        "telegram.commands",
+        "intelligence.use",
+        "storage.objects.read",
+        "storage.objects.write",
+        "storage.objects.reserve",
+        "storage.objects.publish",
+        "storage.objects.delete"
+      ]),
       resource: Schema.String,
       payload: Schema.Json
     }),

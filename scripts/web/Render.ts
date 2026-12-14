@@ -4,8 +4,7 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { registeredProducts } from "@envoyos/protocol/Application"
-import { deploymentProvider, installationConfig } from "@envoyos/protocol/InstallationConfig"
+import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
 import { ConfigProvider, Effect, FileSystem } from "effect"
 
@@ -13,17 +12,10 @@ Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const config = yield* installationConfig
   const routes = [yield* fs.readFileString("/etc/caddy/Caddyfile")]
-  const sites = [
-    "home",
-    "share",
-    "console",
-    ...registeredProducts.filter((p) => config.apps[p.id] && p.capabilities?.includes("web")).map((p) => p.id)
-  ]
+  const sites = ["home", "share", "console"]
   for (const id of sites) {
     const app = config.apps[id]!
-    const dir = ["home", "console", "share"].includes(id)
-      ? "sites/" + id
-      : "products/" + id
+    const dir = "sites/" + id
     const manifestPath = "/assets/" + (id === "share" ? id : "app") + ".webmanifest"
     const root = "/srv/" + dir
     const html = yield* fs.readFileString(root + "/index.html")
@@ -36,9 +28,6 @@ Effect.gen(function*() {
       const template = yield* fs.readFileString(root + auth)
       yield* fs.writeFileString("/tmp/" + dir + auth, manifestFor(template, config.apps.auth!))
     }
-    if (dir.startsWith("products/")) {
-      routes.push("http://" + new URL(app.origin).hostname + ":8080 {\n import site " + dir + "\n}")
-    }
   }
   if (config.developerTools) {
     routes.push(
@@ -46,4 +35,4 @@ Effect.gen(function*() {
     )
   }
   yield* fs.writeFileString("/tmp/edge.caddy", routes.join("\n"))
-}).pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(deploymentProvider())]), NodeRuntime.runMain)
+}).pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]), NodeRuntime.runMain)

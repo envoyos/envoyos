@@ -11,7 +11,6 @@ import { Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { buildFixtures } from "../fixtures/Build.ts"
-import { buildProducts } from "../web/Products.ts"
 import { buildSystem } from "../web/System.ts"
 import { edgeConfig } from "./Edge.ts"
 
@@ -152,7 +151,6 @@ export const dev = Command.make(
   ({ valkey, telemetry, full }) =>
     buildFixtures.pipe(
       Effect.andThen(buildSystem),
-      Effect.andThen(buildProducts()),
       Effect.andThen(compose("up", valkey || full, telemetry || full))
     )
 ).pipe(

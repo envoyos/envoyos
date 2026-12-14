@@ -5,8 +5,6 @@
  */
 import { Schema } from "effect"
 
-import { applicationId } from "./Identifiers.ts"
-
 const version = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 
 /**
@@ -23,13 +21,7 @@ export const releaseStatus = Schema.Struct({
   checkedAt: Schema.NullOr(Schema.Int),
   result: Schema.NullOr(Schema.String),
   notes: Schema.optionalKey(Schema.String),
-  migrations: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
-  apps: Schema.Array(Schema.Struct({
-    id: applicationId,
-    name: Schema.NonEmptyString,
-    enabled: Schema.Boolean,
-    description: Schema.optionalKey(Schema.String)
-  }))
+  migrations: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))
 })
 
 /**
@@ -40,8 +32,7 @@ export const releaseStatus = Schema.Struct({
  */
 export const releaseAction = Schema.Union([
   Schema.Struct({ action: Schema.Literal("check") }),
-  Schema.Struct({ action: Schema.Literal("apply"), version }),
-  Schema.Struct({ action: Schema.Literals(["enable", "disable"]), app: applicationId })
+  Schema.Struct({ action: Schema.Literal("apply"), version })
 ])
 
 /**

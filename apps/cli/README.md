@@ -40,4 +40,4 @@ Use `jobs list`, `traces list`, `storage usage` and `ai --help` to investigate a
 
 ## Operate the host
 
-Follow the [installation guide](../../docs/operations/installation.md). Run `envoyos apps installed` inside the installation directory to inspect local apps. Use `envoyos operator --help` there for privileged server commands. These commands need local Docker access. Use `create app <id> --workspace` for a private platform module. The `--server` option also selects workspace mode. These and the widget, command, job and integration generators require a platform checkout with workspace dependencies.
+Follow the [installation guide](../../docs/operations/installation.md). Run `envoyos app list` inside the installation directory to inspect local apps. Use `envoyos operator --help` there for privileged server commands. These commands need local Docker access.

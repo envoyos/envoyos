@@ -257,8 +257,8 @@ export const resolve = Effect.fn("AI.resolve")(
     if (privacy === "restricted" && !principal.fresh) return yield* reject("Denied")
 
     if (
-      (mode === "vision" || mode === "transcription") !== Boolean(input.media) ||
-      input.media && !input.media.mime.startsWith(mode === "vision" ? "image/" : "audio/") ||
+      mode !== "structured" && (mode === "vision" || mode === "transcription") !== Boolean(input.media) ||
+      input.media && !input.media.mime.startsWith(mode === "transcription" ? "audio/" : "image/") ||
       (mode === "structured" || mode === "rerank") !== Boolean(input.schema) ||
       input.tools?.length && mode !== "text" ||
       streaming && !["text", "structured", "vision", "rerank"].includes(mode)
@@ -286,6 +286,7 @@ export const resolve = Effect.fn("AI.resolve")(
     const eligible = items.filter((profile) =>
       (engine !== "ollama" || profile.provider === "ollama") && profile.enabled && profile.modes.includes(mode) &&
       profile.privacy.includes(privacy) &&
+      (!input.media || mode !== "structured" || profile.modes.includes("vision")) &&
       (!streaming || profile.streaming) && (!input.tools?.length || profile.tools) &&
       (!input.maxTokens || input.maxTokens <= profile.maxTokens) &&
       (privacy !== "private" && privacy !== "restricted" || profile.provider === "ollama")

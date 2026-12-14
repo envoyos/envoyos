@@ -166,12 +166,51 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   assert.isNull(yield* claim)
   const approval = (yield* Approvals.list(account)).find((a) => a.run === tool.id)!
   yield* Approvals.decide(approval.id, account, approval.digest, "approve")
-  assert.containsSubset(yield* claim, { id: tool.id, generation: 2 })
+  assert.containsSubset(yield* claim, { id: tool.id, generation: 2, owner: account, tool: proof })
   yield* db.update(clients).set({ revoked: true }).where(eq(clients.id, proof.client))
   yield* Effect.flip(poll({ ...complete, id: tool.id }))
   yield* cancel(app, account, tool.id)
   yield* recoverInstalled()
 
+  const [{ release }] = yield* db.select({ release: installations.release }).from(installations).where(
+    eq(installations.id, app)
+  )
+  const periodic = make({
+    name: "document.tick",
+    version: 1,
+    timeout: 60000,
+    intervalMinutes: 1,
+    concurrency: 1,
+    attempts: 1,
+    input: Schema.Struct({ scheduled: Schema.optionalKey(Schema.Boolean) }),
+    output: Schema.Boolean,
+    optionalCapabilities: ["notifications.send", "telegram.commands"]
+  })
+  yield* db.update(installations).set({
+    release: {
+      ...release,
+      manifest: {
+        ...release.manifest,
+        capabilities: { required: grants, optional: ["telegram.commands"] },
+        jobs: [...release.manifest.jobs!, periodic]
+      }
+    }
+  }).where(eq(installations.id, app))
+  assert.throws(() => make({ ...periodic, input: Schema.Struct({ required: Schema.String }), output: Schema.Boolean }))
+  yield* Effect.flip(submit(app, account, { job: periodic.name, version: 1, input: {}, key: randomUUID() }))
+  const first = yield* claim
+  if (!first || first === true) return assert.fail("Expected periodic assignment")
+  assert.strictEqual(first.job, periodic.name)
+  const use = { ...service, id: first.id, generation: first.generation }
+  assert.strictEqual(yield* poll(use), true)
+  yield* Effect.flip(poll({ ...use, capability: "telegram.commands", resource: "link", payload: null }))
+  assert.strictEqual(yield* poll({ _tag: "Complete", id: first.id, generation: first.generation, output: true }), true)
+  assert.isNull(yield* claim)
+  yield* TestClock.adjust("1 minute")
+  const next = yield* claim
+  if (!next || next === true) return assert.fail("Expected the next interval")
+  assert.notStrictEqual(first.id, next.id)
+  assert.strictEqual(yield* poll({ _tag: "Complete", id: next.id, generation: next.generation, output: true }), true)
   const pending = yield* submit(app, account, { ...request, key: randomUUID() })
   yield* db.update(installations).set({ revision: 2, grants: [] }).where(eq(installations.id, app))
   yield* Effect.flip(claim)

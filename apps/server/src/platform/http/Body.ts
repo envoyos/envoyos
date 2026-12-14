@@ -17,13 +17,15 @@ const generation = /^\/[a-z][a-z0-9-]*\/ai\/(?:generate|structured|stream|prompt
  * @category operations
  * @since 0.0.1
  */
-export const acceptsBody = (request: HttpServerRequest.HttpServerRequest, appLimit?: number) => {
+export const acceptsBody = (request: HttpServerRequest.HttpServerRequest) => {
   const path = request.url.split("?")[0]
   const limit = generation.test(path)
     ? 13 * 1024 * 1024
     : path === "/system/telemetry/webhook"
     ? 128 * 1024
-    : appLimit ?? 64 * 1024
+    : (path === "/installed/session" || path === "/installed/worker")
+    ? 8 * 1024 * 1024
+    : 64 * 1024
 
   if (Number(request.headers["content-length"]) > limit) return Effect.succeed(false)
   if (request.method === "GET") return Effect.succeed(true)

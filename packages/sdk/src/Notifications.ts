@@ -7,7 +7,7 @@ import { Context, type Effect, Schema } from "effect"
 
 import { modelName } from "./Identifiers.ts"
 import type { ServiceError } from "./Intelligence.ts"
-import { Command } from "./Telegram.ts"
+import { Interaction } from "./Telegram.ts"
 
 /**
  * The owner can set routing rules for each category.
@@ -33,7 +33,7 @@ export const Alert = Schema.Struct({
   urgency: Schema.Literals(["normal", "high", "urgent"]),
   dedupe: modelName,
   group: Schema.optionalKey(modelName),
-  interaction: Schema.optionalKey(Schema.Struct({ command: Command }))
+  interaction: Schema.optionalKey(Interaction)
 })
 
 /**

@@ -49,27 +49,6 @@ const simple = (
   description: string
 ) => Command.make(action, {}, () => execute({ action })).pipe(Command.withDescription(description))
 
-const toggle = (action: "enable" | "disable") =>
-  Command.make(action, { app: Argument.String("app") }, ({ app }) => execute({ action, app }))
-
-/**
- * Manage apps from the host installation directory.
- * @stability unstable
- * @category commands
- * @since 0.0.1
- */
-export const hostAppCommands = [
-  Command.make(
-    "installed",
-    { json: Flag.Boolean("json").pipe(Flag.withDefault(false)) },
-    ({ json }) => execute({ action: "list", json })
-  ).pipe(
-    Command.withDescription("List the local release catalog and enabled apps")
-  ),
-  toggle("enable"),
-  toggle("disable")
-] as const
-
 const update = Command.make("update").pipe(Command.withSubcommands([
   Command.make("check", {}, () => execute({ action: "check" })),
   Command.make("plan", {}, () => execute({ action: "plan" })),

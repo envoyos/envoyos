@@ -48,6 +48,7 @@ export const receiver = Effect.gen(function*() {
         return
       }
       if (request.url === "/api.telegram.org" && !body.includes("workspace notification")) {
+        if (body.includes("inline_keyboard")) telegram.push(body)
         response.end(
           JSON.stringify({ ok: true, result: { message_id: 77, date: 1777102000, chat: { id: 617, type: "private" } } })
         )

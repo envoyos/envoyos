@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import { CameraIcon, ChartLineIcon, FolderIcon, LayoutGridIcon, ServerIcon } from "@envoyos/ui/icons"
-import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { createContext, use, useState } from "react"
 import { identity } from "./IdentityMark.tsx"
 
@@ -20,7 +19,6 @@ export const AppIdentities = createContext<
 
 const appMarks = new Map([
   ["system", [ServerIcon, "bg-field", "text-icon"] as const],
-  ["tide", [null, "bg-white [&_img]:invert-0!", "text-sky-600 dark:text-sky-300"] as const],
   ["drive", [FolderIcon, "bg-amber-500/15", "text-amber-700 dark:text-amber-300"] as const],
   ["photos", [CameraIcon, "bg-rose-500/15", "text-rose-600 dark:text-rose-300"] as const],
   ["analytics", [ChartLineIcon, "bg-teal-500/15", "text-teal-700 dark:text-teal-300"] as const]
@@ -60,7 +58,7 @@ export function AppMark({ app, large = false }: { app: string; large?: boolean }
         ? "size-10 rounded-[11px] " + background + " " + color
         : "size-4 [&_img]:size-4 " + color)}
     >
-      {Icon ? <Icon size={large ? 22 : 15} /> : <ProviderMark provider={app} />}
+      <Icon size={large ? 22 : 15} />
     </span>
   )
 }

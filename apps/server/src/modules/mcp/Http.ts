@@ -10,11 +10,10 @@ import { IntegrationError, type Principal } from "@envoyos/integrations/Authorit
 import * as Clients from "@envoyos/mcp/Clients"
 import { catalogue } from "@envoyos/mcp/Installed"
 import { server } from "@envoyos/mcp/Server"
-import { Effect, Layer } from "effect"
+import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { extensions } from "../Applications.ts"
 import { session } from "../identity/BrowserSession.ts"
 import { availableApps } from "../integrations/Installed.ts"
 import { failure } from "../system/Access.ts"
@@ -30,8 +29,7 @@ const audience = (config: ServerConfig) => "https://mcp." + config.domain + conf
  */
 export const endpoint = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
-  const native = extensions(apps).flatMap((entry) => entry.mcp ? [entry.mcp.registrations] : [])
-  return server(audience(config), apps, Layer.mergeAll(Layer.empty, ...native))
+  return server(audience(config), apps)
 }
 
 /**
@@ -44,7 +42,6 @@ export const endpoint = (config: ServerConfig) => {
 export const mcpRoutes = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
 
-  const native = extensions(apps).filter((entry) => entry.mcp)
   const owner = <A, E, R>(
     work: (principal: Principal & { tools: Effect.Success<ReturnType<typeof catalogue>> }) => Effect.Effect<A, E, R>
   ) =>
@@ -61,10 +58,9 @@ export const mcpRoutes = (config: ServerConfig) => {
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(mcp), "mcp", (handlers) => handlers.handleAll({
     catalogue: () =>
       owner(({ tools }) =>
-        Effect.succeed([
-          ...native.flatMap((entry) => entry.mcp?.catalogue ?? []),
-          ...tools.map(({ name, access, description, kind, app }) => ({ name, access, description, kind, app }))
-        ])
+        Effect.succeed(
+          tools.map(({ name, access, description, kind, app }) => ({ name, access, description, kind, app }))
+        )
       ),
     clients: () => owner((actor) => Clients.list(actor.owner)),
     issue: ({ payload }) =>
@@ -81,10 +77,7 @@ export const mcpRoutes = (config: ServerConfig) => {
           ) return yield* denied
           return { ...scope, revision: available[0].revision }
         }))
-        return yield* Clients.issue(actor, audience(config), { ...payload, scopes }, [
-          ...native.map((entry) => entry.id),
-          ...actor.tools.map((t) => t.app)
-        ])
+        return yield* Clients.issue(actor, audience(config), { ...payload, scopes }, actor.tools.map((t) => t.app))
       })),
     revoke: ({ params }) => owner((actor) => Clients.revoke(actor, params.id, "client")),
     sessions: () => owner((actor) => Clients.sessions(actor.owner)),

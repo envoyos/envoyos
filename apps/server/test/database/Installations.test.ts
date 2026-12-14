@@ -11,7 +11,7 @@ import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseSession } from "./InstalledSession.ts"
 
-function publisher(slug: string) {
+function publisher(slug: string, background = false) {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519")
   return (version: string) => {
     const manifest = {
@@ -31,7 +31,14 @@ function publisher(slug: string) {
       }],
       capabilities: {
         required: ["entries.read"],
-        optional: ["entries.write", "search.index", "intelligence.use", "connections.list", "agents.run"]
+        optional: [
+          "services.background",
+          "entries.write",
+          "search.index",
+          "intelligence.use",
+          "connections.list",
+          "agents.run"
+        ]
       }
     }
     const descriptor = JSON.stringify({
@@ -50,7 +57,14 @@ function publisher(slug: string) {
         signature: sign(null, signingBytes(descriptor), privateKey).toString("base64url")
       },
       origin: "https://" + slug + ".os.localhost",
-      grants: ["entries.read", "search.index", "intelligence.use", "connections.list", "agents.run"]
+      grants: [
+        "entries.read",
+        "search.index",
+        "intelligence.use",
+        "connections.list",
+        "agents.run",
+        ...(background ? ["services.background"] : [])
+      ]
     }
   }
 }
@@ -85,7 +99,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           yield* Effect.flip(run(apply))
           return { id: plan.id, credential, apply }
         })
-        const journal = publisher("journal")
+        const journal = publisher("journal", true)
         const release = journal("1.0.0")
         yield* Effect.flip(run({ action: "plan", ...release, origin: "https://api.os.localhost" }))
         yield* Effect.flip(run({ action: "plan", ...release, grants: [] }))
@@ -124,7 +138,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         }))
         const rows = yield* transaction(inventory)
         assert.strictEqual(rows.find((r) => r.id === first.id)?.lastUsed, 1234)
-        const revoked = yield* exerciseSession(db, first, second)
+        const sessions = yield* exerciseSession(db, first, second)
         assert.isFalse(JSON.stringify(rows).includes(first.credential))
         yield* run({ action: "lock", slug: "journal", name: "Private", revision: 1 })
         yield* Effect.flip(transaction((call) => change(call, first.id, { action: "reset", revision: 2 })))
@@ -132,12 +146,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         yield* run({ action: "disable", slug: "journal", revision: 2 })
         yield* Effect.flip(transaction((call) => requireCredential(call, first.id, first.credential)))
         assert.deepStrictEqual((yield* transaction(listActive)).map((r) => r.id), [second.id])
+        yield* sessions.disabled
         yield* run({ action: "enable", slug: "journal", revision: 3 })
         assert.strictEqual(
           (yield* transaction((call) => requireCredential(call, first.id, first.credential))).revision,
           4
         )
-        yield* revoked
+        yield* sessions.reenabled
         const moved = yield* install({ ...tasks("1.1.0"), origin: "https://todo.os.localhost" })
         assert.strictEqual(moved.id, second.id)
         yield* Effect.flip(transaction((call) => requireCredential(call, second.id, second.credential)))

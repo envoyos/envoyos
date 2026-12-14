@@ -80,7 +80,7 @@ export const intelligence = HttpApiGroup.make("intelligence").add(
       name: Schema.String,
       role: Schema.String,
       title: Schema.String,
-      modes: Schema.Array(Schema.Literals(["text", "structured", "embedding"])),
+      modes: Schema.Array(Schema.Literals(["text", "structured", "embedding", "vision"])),
       streaming: Schema.Boolean,
       tools: Schema.Boolean
     })),

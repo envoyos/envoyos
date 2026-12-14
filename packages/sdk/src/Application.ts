@@ -52,7 +52,7 @@ export const Manifest = Schema.Struct({
     Schema.Array(Schema.Struct({
       role: modelName,
       title: displayName,
-      modes: Schema.Array(Schema.Literals(["text", "structured", "embedding"])).check(Schema.isMinLength(1)),
+      modes: Schema.Array(Schema.Literals(["text", "structured", "embedding", "vision"])).check(Schema.isMinLength(1)),
       streaming: Schema.Boolean,
       tools: Schema.Boolean
     })).check(Schema.isMaxLength(64))
@@ -79,7 +79,9 @@ export const Manifest = Schema.Struct({
         if (entries && new Set(entries.map((item) => item.name)).size !== entries.length) return "Duplicate declaration"
       }
       for (const job of jobs ?? []) {
-        if (job.capabilities?.some((capability) => !all.includes(capability))) return "Unknown job capability"
+        if (
+          [...job.capabilities ?? [], ...job.optionalCapabilities ?? []].some((capability) => !all.includes(capability))
+        ) return "Unknown job capability"
       }
       for (const tool of tools ?? []) {
         const job = jobs?.find((item) => item.name === tool.job)

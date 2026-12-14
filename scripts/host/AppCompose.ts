@@ -41,7 +41,12 @@ export function composeFile(app: Deployment) {
         cpus: 1,
         mem_limit: "512m",
         pids_limit: 128,
-        ...app.manual ? {} : { env_file: [{ path: "./app.env", format: "raw" }] },
+        ...app.manual ? {} : {
+          env_file: [
+            { path: "../settings.env", required: false, format: "raw" },
+            { path: "./app.env", format: "raw" }
+          ]
+        },
         environment: {
           PORT: "4100",
           HOST: "0.0.0.0",

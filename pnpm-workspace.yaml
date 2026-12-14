@@ -2,7 +2,6 @@ packages:
   - apps/*
   - packages/*
   - core/*
-  - modules/*/*
   - scripts
   - fixtures/apps
 

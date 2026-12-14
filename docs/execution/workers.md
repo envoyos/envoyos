@@ -38,6 +38,10 @@ The equivalent owner routes live under `/system/machines`. Use a fresh owner ses
 
 Declare jobs in the signed manifest and grant `jobs.run`. Each job may require additional grants. Run `run(manifest, handlers, capacity)` from `@envoyos/runtime/Worker` with `FetchHttpClient.layer`. Set `ENVOYOS_ISSUER` to the API HTTPS origin, `ENVOYOS_INSTALLATION` to the installation UUID and `ENVOYOS_CREDENTIAL` to the backend credential. Keep it off the browser. Journal starts this worker with the installed API. The default is two slots.
 
+List required operations in the job’s `capabilities` and additional operations in `optionalCapabilities`. An optional operation still needs an active grant when called. The runtime provides an `InstalledSession` scoped to the current assignment and its owner. For MCP, check `assignment.tool` against the selected tool and its write risk before changing data.
+
+Set `intervalMinutes` to an integer from 1 to 1,440 for periodic work. The input schema must accept `{}`. The host submits one job per UTC interval while a worker polls. Missed windows are skipped.
+
 Each slot long polls `POST /installed/worker` for up to ten seconds. A claim leases the run for at most 45 seconds. The worker renews every 12 seconds and interrupts work on lease loss. The scheduler recovers expired attempts within the signed retry count and deadline. Late results cannot replace a newer generation. An installation revision change fences outstanding work.
 
 Save the assignment ID and result in the same database transaction as the change. Return that result on redelivery. For external writes pass the same ID as the provider’s idempotency key. Reconcile uncertain results if the provider cannot deduplicate. A manual rerun has a new ID and can repeat side effects.

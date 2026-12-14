@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { registeredProducts } from "@envoyos/protocol/Application"
 import * as Telemetry from "@envoyos/protocol/Telemetry"
 import { Console, Effect, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
@@ -77,38 +76,37 @@ const grants = Object.entries(revocations).map(([resource, operation]) =>
   )
 )
 
-const logs = (product?: string) =>
-  Command.make("logs", {
-    ...target,
-    ...period,
-    ...product ? {} : { app },
-    level: Flag.Literals("level", Telemetry.level.literals).pipe(Flag.withDefault("")),
-    follow: Flag.Boolean("follow").pipe(Flag.withDefault(false))
-  }, (flags) => Effect.gen(function*() {
-    const api = yield* remote(flags.context)
-    let previous = new Set<string>()
+const logs = Command.make("logs", {
+  ...target,
+  ...period,
+  app,
+  level: Flag.Literals("level", Telemetry.level.literals).pipe(Flag.withDefault("")),
+  follow: Flag.Boolean("follow").pipe(Flag.withDefault(false))
+}, (flags) => Effect.gen(function*() {
+  const api = yield* remote(flags.context)
+  let previous = new Set<string>()
 
-    while (true) {
-      const rows = yield* api.read("logs", {
-        app: product ?? (flags.app || undefined),
-        level: flags.level || undefined,
-        since: flags.since
-      })
-      if (!Array.isArray(rows)) return yield* Effect.fail("Invalid log response.")
+  while (true) {
+    const rows = yield* api.read("logs", {
+      app: flags.app || undefined,
+      level: flags.level || undefined,
+      since: flags.since
+    })
+    if (!Array.isArray(rows)) return yield* Effect.fail("Invalid log response.")
 
-      if (!flags.follow) return yield* print(rows, flags.json)
+    if (!flags.follow) return yield* print(rows, flags.json)
 
-      const current = new Set<string>()
-      for (const row of rows) {
-        const key = JSON.stringify(row)
-        current.add(key)
-        if (!previous.has(key)) yield* print(row, flags.json)
-      }
-
-      previous = current
-      yield* Effect.sleep("5 seconds")
+    const current = new Set<string>()
+    for (const row of rows) {
+      const key = JSON.stringify(row)
+      current.add(key)
+      if (!previous.has(key)) yield* print(row, flags.json)
     }
-  })).pipe(Command.withDescription("Read recent log records. Use --follow to poll every five seconds."))
+
+    previous = current
+    yield* Effect.sleep("5 seconds")
+  }
+})).pipe(Command.withDescription("Read recent log records. Use --follow to poll every five seconds."))
 
 const traces = Command.make("traces").pipe(
   Command.withDescription("Find traces or inspect their spans."),
@@ -140,14 +138,13 @@ const metrics = Command.make("metrics").pipe(
   )
 )
 
-const usage = (product?: string) =>
-  Command.make("usage", {
-    ...target,
-    ...product ? {} : { app },
-    since: Flag.Literals("since", Telemetry.window.literals).pipe(Flag.withDefault("24h" as const))
-  }, (flags) => snapshot(flags, "usage", { app: product ?? (flags.app || undefined), since: flags.since })).pipe(
-    Command.withDescription("Show AI token counts, settled costs and reservations in microdollars.")
-  )
+const usage = Command.make("usage", {
+  ...target,
+  app,
+  since: Flag.Literals("since", Telemetry.window.literals).pipe(Flag.withDefault("24h" as const))
+}, (flags) => snapshot(flags, "usage", { app: flags.app || undefined, since: flags.since })).pipe(
+  Command.withDescription("Show AI token counts, settled costs and reservations in microdollars.")
+)
 
 const intelligence = Command.make("ai").pipe(
   Command.withDescription("Inspect model configuration and AI spend."),
@@ -155,7 +152,7 @@ const intelligence = Command.make("ai").pipe(
     ...["providers", "models", "budgets"].map((resource) =>
       Command.make(resource).pipe(Command.withSubcommands([read("list", resource, "List AI " + resource + ".")]))
     ),
-    usage()
+    usage
   ])
 )
 
@@ -237,7 +234,7 @@ export const remoteCommands = [
       (flags) => snapshot(flags, "metrics", { panel: "infrastructure", since: flags.since })
     )
   ])),
-  logs(),
+  logs,
   traces,
   metrics,
   Command.make("telemetry").pipe(
@@ -251,16 +248,3 @@ export const remoteCommands = [
   Command.make("mcp").pipe(Command.withSubcommands([read("clients", "mcp", "List registered MCP clients.")])),
   ...grants
 ]
-
-/** @internal */
-export const productCommands = registeredProducts.map(({ id, name }) =>
-  Command.make(id).pipe(
-    Command.withDescription("Inspect " + name + " on the selected installation."),
-    Command.withSubcommands([
-      Command.make("status", target, (flags) => inspect(flags.context, id, flags.json)),
-      Command.make("jobs", target, (flags) => snapshot(flags, "jobs", { app: id })),
-      logs(id),
-      usage(id)
-    ])
-  )
-)

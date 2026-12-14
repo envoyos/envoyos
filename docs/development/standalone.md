@@ -55,10 +55,16 @@ Edit the same entry on two devices while one is offline. Reconnect, compare both
 4. Use the generated client for a tags query. Invalidate that query on successful writes. Add the screen under `web/src/routes` if the project has a browser.
 5. Restart twice and run `pnpm check`, `envoyos app build` and `envoyos app release --dry-run`. The last command verifies artifacts locally. It never uploads them.
 
-Use [workspace modules](applications.md) only for trusted code that runs inside the platform.
-
 ## Enable Journal writing tools
 
 Journal can save entries without a model or a connected account. For an installed Journal, grant `intelligence.use` in Console, then assign profiles to its roles under Model access. Use a local profile for related entries. Journal compares the draft with up to five recent entries. Summaries, tags and rewrites default to private processing. Approval for an external request applies to one draft submission.
 
 To list GitHub issues, grant `connections.list` and `connections.execute`. Bind the `journal` slot to a GitHub account and repository with `github.issues.list`. That operation sends no draft text to GitHub.
+
+## Installed workers and app settings
+
+Declare `intervalMinutes` on a job to request one run per UTC window. Its input must accept `{}`. A worker claim admits the run under the installation’s current revision, hours and capacity. Missed windows are skipped. Set `attempts: 1` for actions that cannot be replayed safely. List optional operations under `optionalCapabilities` and handle denial inside the job. The host checks the current grant and lease for each call.
+
+Request `services.background` only when work must continue outside a browser session. The backend can then use `installed(manifest)`’s `background(ownerId)` for owner-scoped services. This grants no service by itself. The issuer verifies the installation credential, active release, owner and operation. Keep the owner ID in trusted application state. Use the worker’s installed session inside leased jobs.
+
+On a managed host, put optional app variables in `state/applications/<project>/<installation-id>/settings.env` before applying the plan. Create the directory privately and restrict the file to its owner. Use raw `NAME=value` lines without shell quoting. The file survives updates. Generated credentials and installation bindings take precedence. Recreate the app container to pick up edits. On a manual deployment set these variables on the application service directly.

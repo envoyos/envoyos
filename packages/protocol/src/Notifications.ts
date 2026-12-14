@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Command } from "@envoyos/sdk/Telegram"
+import { Interaction } from "@envoyos/sdk/Telegram"
 import { DateTime, Option, Schema } from "effect"
 
 const text = (limit: number) => Schema.NonEmptyString.check(Schema.isMaxLength(limit), Schema.isTrimmed())
@@ -28,7 +28,8 @@ export const notification = Schema.Struct({
   summary: text(1024),
   dedupe: key,
   group: Schema.optionalKey(key),
-  interaction: Schema.optionalKey(Schema.Struct({ command: Command })),
+  interaction: Schema.optionalKey(Interaction),
+  addressedLink: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
   resource: Schema.optionalKey(Schema.Struct({
     type: Schema.Literals(["run", "approval", "execution"]),
     id: Schema.String.check(Schema.isUUID())

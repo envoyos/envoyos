@@ -1,5 +1,5 @@
 /**
- * Review a specific release or change one app in the installed catalog.
+ * Review the host release and independent app versions.
  * @stability unstable
  * @since 0.0.1
  */
@@ -40,7 +40,7 @@ function Release({ status }: { status: typeof installation.Type }) {
   const command = operator.command("installationChange")
   const { submit, result } = useMutation(command)
   const [review, setReview] = useState<Review>()
-  const { available, version, migrations, pending, apps, checkedAt } = status
+  const { available, version, migrations, pending, checkedAt } = status
   const busy = result.waiting || pending
   const failed = result._tag === "Failure" && !result.waiting
   const close = () => {
@@ -106,7 +106,7 @@ function Release({ status }: { status: typeof installation.Type }) {
                   change: { action: "apply", version: available },
                   title: "Install version " + available + "?",
                   description:
-                    "The host will back up this installation before updating. Services may be briefly unavailable. New apps stay disabled.",
+                    "The host will back up this installation before updating. Services may be briefly unavailable.",
                   confirm: "Install update"
                 })}
               >
@@ -143,49 +143,6 @@ function Release({ status }: { status: typeof installation.Type }) {
           </p>
         )}
         {!review && problem}
-      </section>
-      <section className="grid gap-3">
-        <header className="flex items-center justify-between gap-2">
-          <h2 className="font-medium">App catalog</h2>
-          <span className="text-xs text-fg-muted">
-            {apps.filter((app) => app.enabled).length} of {apps.length} enabled
-          </span>
-        </header>
-        <ul className="divide-y divide-hairline overflow-hidden rounded-xl border border-hairline">
-          {!apps.length && <li className="p-4 text-fg-muted">No optional apps in this release.</li>}
-          {apps.map((app) => (
-            <li key={app.id} className="flex items-center gap-3 p-4">
-              <AppMark app={app.id} large />
-              <div className="mr-auto min-w-0 space-y-1">
-                <h3 className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
-                  {app.name}
-                  <span className="inline-flex items-center gap-1.5 text-xs font-normal text-fg-muted">
-                    <span className={"size-1.5 rounded-full " + (app.enabled ? "bg-teal-500" : "bg-icon-muted")} />
-                    {app.enabled ? "Enabled" : "Disabled"}
-                  </span>
-                </h3>
-                {app.description && <p className="text-xs text-fg-muted wrap-anywhere">{app.description}</p>}
-              </div>
-              <Button
-                size="sm"
-                className="w-20 shrink-0"
-                disabled={busy}
-                variant={app.enabled ? "ghost" : "secondary"}
-                aria-label={(app.enabled ? "Disable " : "Enable ") + app.name}
-                onClick={() => setReview({
-                  change: { action: app.enabled ? "disable" : "enable", app: app.id },
-                  title: (app.enabled ? "Disable " : "Enable ") + app.name + "?",
-                  description: app.enabled
-                    ? "The app will become unavailable. Its stored data will be preserved. The host may restart services."
-                    : "The host will activate this app and may restart services. Check its DNS and HTTPS settings before opening it.",
-                  confirm: app.enabled ? "Disable app" : "Enable app"
-                })}
-              >
-                {app.enabled ? "Disable" : "Enable"}
-              </Button>
-            </li>
-          ))}
-        </ul>
       </section>
       <InstalledReleases />
       {review && (
@@ -225,7 +182,7 @@ export function UpdatesScreen() {
       <ServerIcon size={24} className="mb-2 text-fg-muted" />
       <h2 className="font-medium">Updates are managed on the host</h2>
       <p className="text-fg-muted">
-        Run envoyos service on the host to check releases and manage apps from Console.
+        Run envoyos service on the host to check host releases from Console.
       </p>
       <InstalledReleases />
     </section>

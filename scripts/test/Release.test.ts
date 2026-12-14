@@ -7,8 +7,9 @@ import { generateKeyPairSync } from "node:crypto"
 
 import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
 import { planRelease } from "../distribution/ReleasePlan.ts"
+import { composeFile } from "../host/AppCompose.ts"
 import { signRelease } from "../host/AppRelease.ts"
-import { composeEnvironment, readEnvironment, withApps } from "../host/Environment.ts"
+import { composeEnvironment, readEnvironment } from "../host/Environment.ts"
 import { upgradeProblem } from "../host/Installation.ts"
 import { activate, stage } from "../release/Site.ts"
 
@@ -82,12 +83,11 @@ it("accepts an authenticated release and rejects image substitution or a differe
       recovery: "ghcr.io/example/os/recovery@sha256:" + digest
     },
     installer: { url: "https://example.org/os.tar.gz", sha256: digest },
-    migrations: ["20261213161830_baseline:" + digest],
-    apps: [{ id: "tide", name: "Tide" }]
+    migrations: ["20261213161830_baseline:" + digest]
   }
   const next = { ...release, version: "1.1.0" }
   assert.match(upgradeProblem(next, release) ?? "", /Older/)
-  assert.match(upgradeProblem(release, { ...release, apps: [] }) ?? "", /changed/)
+  assert.match(upgradeProblem(release, { ...release, revision: "b".repeat(40) }) ?? "", /changed/)
   assert.match(upgradeProblem(release, { ...next, migrations: [] }) ?? "", /diverges/)
   assert.strictEqual(
     upgradeProblem(release, { ...next, migrations: [...release.migrations, "new:" + digest] }),
@@ -143,28 +143,21 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     const directory = "research/scratchpad"
     yield* fs.makeDirectory(directory, { recursive: true })
     const root = yield* fs.makeTempDirectoryScoped({ directory, prefix: "host-" })
-    const input = "OS_DOMAIN=test.example.org\nOS_APPS= # optional\nOS_NAME='Studio 42'\n"
-    const apps = [{ id: "tide", name: "Tide" }]
+    const input = "OS_DOMAIN=test.example.org\nOS_NAME='Studio 42'\n"
 
     yield* fs.makeDirectory(path.join(root, "env"))
     yield* fs.writeFileString(path.join(root, ".env"), input)
     yield* fs.writeFileString(path.join(root, "env/infrastructure.env"), "AXIOM_TOKEN=private\n")
     yield* fs.writeFileString(path.join(root, "env/tide.env"), "TIDE_NAME=Social\nTIDE_AUDIT_IP_SALT=internal\n")
 
-    const initial = composeEnvironment(yield* readEnvironment(root), apps)
-    const edited = withApps(input, ["tide"])
-    const selected = composeEnvironment(yield* readEnvironment(root, edited), apps)
-
-    assert.strictEqual(edited, "OS_DOMAIN=test.example.org\nOS_APPS=tide # optional\nOS_NAME='Studio 42'\n")
-    assert.strictEqual(initial.edge, "OS_DOMAIN=test.example.org\nOS_APPS=\nOS_NAME=Studio 42\n")
+    const initial = composeEnvironment(yield* readEnvironment(root))
+    assert.strictEqual(initial.edge, "OS_DOMAIN=test.example.org\nOS_NAME=Studio 42\n")
     assert.notInclude(Redacted.value(initial.server), "TIDE_AUDIT_IP_SALT")
-    assert.strictEqual(selected.edge, "OS_DOMAIN=test.example.org\nOS_APPS=tide\nOS_NAME=Studio 42\nTIDE_NAME=Social\n")
-    assert.include(Redacted.value(selected.server), "AXIOM_TOKEN=private")
-    assert.include(Redacted.value(selected.server), "TIDE_AUDIT_IP_SALT=internal")
-    assert.isTrue(yield* Effect.isFailure(readEnvironment(root, edited + "TIDE_NAME=Duplicate\n")))
+    assert.include(Redacted.value(initial.server), "AXIOM_TOKEN=private")
+    assert.isTrue(yield* Effect.isFailure(readEnvironment(root, input + "OS_NAME=Duplicate\n")))
   }).pipe(Effect.provide(NodeServices.layer)))
 
-it.effect("initializes an empty host only after validating app selection and preserves a configured installation", () =>
+it.effect("rejects obsolete app selection and preserves a configured installation", () =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
@@ -177,7 +170,7 @@ it.effect("initializes an empty host only after validating app selection and pre
     const pem = generateKeyPairSync("ed25519").publicKey.export({ format: "pem", type: "spki" }).toString()
     yield* fs.writeFileString(path.join(root, "publisher.pem"), pem)
 
-    const init = (apps: string) => spawner.exitCode(ChildProcess.make("node", [
+    const init = (apps?: string) => spawner.exitCode(ChildProcess.make("node", [
       "--conditions=workspace-source",
       path.resolve("apps/cli/src/Main.ts"),
       "init",
@@ -192,20 +185,19 @@ it.effect("initializes an empty host only after validating app selection and pre
       "home.example.org",
       "--name",
       "Studio #1",
-      "--apps",
-      apps
+      ...(apps ? ["--apps", apps] : [])
     ], { cwd, stdin: "ignore" }))
 
     assert.notStrictEqual(yield* init("sample,sample"), 0)
     assert.deepStrictEqual(yield* fs.readDirectory(cwd), [])
-    assert.strictEqual(yield* init(""), 0)
+    assert.strictEqual(yield* init(), 0)
 
     const values = Redacted.value(yield* readEnvironment(cwd))
     assert.strictEqual(values.OS_UPDATE_CHANNEL, "rc")
-    assert.strictEqual(values.OS_APPS, "")
+    assert.isUndefined(values.OS_APPS)
     assert.strictEqual(values.OS_NAME, "Studio #1")
     assert.strictEqual(yield* fs.readFileString(path.join(cwd, "publisher.pem")), pem)
-    assert.notStrictEqual(yield* init(""), 0)
+    assert.notStrictEqual(yield* init(), 0)
     assert.deepStrictEqual(Redacted.value(yield* readEnvironment(cwd)), values)
   }).pipe(Effect.provide(NodeServices.layer)))
 
@@ -235,3 +227,21 @@ it.effect("binds application authority and the image to the publisher before ins
       assert.isTrue(yield* Effect.isFailure(signRelease(manifest, invalid, 1, 2, key)))
     }
   }))
+
+it("keeps operator settings outside the release and gives generated credentials precedence", () => {
+  const app = {
+    id: "f29364ca-1158-4589-973a-027d2486aabb",
+    slug: "journal",
+    origin: "https://journal.example.org",
+    issuer: "https://api.example.org",
+    version: "1.0.0",
+    image: "example",
+    port: 4101,
+    manual: false
+  }
+  assert.deepEqual(composeFile(app).services.app.env_file, [
+    { path: "../settings.env", required: false, format: "raw" },
+    { path: "./app.env", format: "raw" }
+  ])
+  assert.isUndefined(composeFile({ ...app, manual: true }).services.app.env_file)
+})

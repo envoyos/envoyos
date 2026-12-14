@@ -36,10 +36,6 @@ export const requestInstallationChange = Effect.fnUntraced(function*(payload: ty
 
   const { status, directory, request } = control
   if (payload.action === "apply" && payload.version !== status.available) return yield* new InstallationConflict()
-  if ("app" in payload) {
-    const app = status.apps.find((item) => item.id === payload.app)
-    if (!app || app.enabled === (payload.action === "enable")) return yield* new InstallationConflict()
-  }
 
   const fs = yield* FileSystem.FileSystem
   // Link a complete file so a simultaneous host read never sees partial JSON or a replaced request.

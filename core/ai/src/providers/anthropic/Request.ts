@@ -41,6 +41,7 @@ export function build(profile: Profile, input: typeof AI.request.Type, stream: b
       stream,
       temperature: profile.temperature,
       max_tokens: input.maxTokens ?? profile.maxTokens,
+      ...(input.system ? { system: input.system } : {}),
       messages: [{ role: "user", content }],
       ...schema && { output_config: { format: { type: "json_schema", schema } } },
       ...input.tools?.length && {

@@ -18,13 +18,9 @@ import {
 } from "effect/http"
 import { createHash, randomBytes } from "node:crypto"
 
-/**
- * The configured issuer did not return a trustworthy response.
- * @stability unstable
- * @category errors
- * @since 0.0.1
- */
-export class IssuerUnavailable extends Schema.TaggedError<IssuerUnavailable>()("IssuerUnavailable", {}) {}
+import { IssuerUnavailable, readStream } from "./ServiceResponse.ts"
+
+export { IssuerUnavailable }
 
 type Decision = Extract<typeof Reply.Type, { _tag: "Check" }>
 
@@ -160,25 +156,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     )
   })
 
-  const authenticate = Effect.gen(function*() {
-    const req = yield* browser
-    const token = req.cookies["__Host-installed"]
-    if (!token) return yield* new AccessDenied()
-    const result = yield* request({ ...binding, _tag: "Session", token })
-    if (result._tag !== "Session") return yield* new IssuerUnavailable()
-    const { actor, csrf, revision, name, icon } = result
-    if (
-      req.method !== "GET" && req.method !== "HEAD" && (req.headers.origin !== origin || req.headers["x-csrf"] !== csrf)
-    ) {
-      return yield* new AccessDenied()
-    }
-    const check = Effect.fnUntraced(function*(operation: string, resource: string) {
-      const { required, optional } = manifest.capabilities
-      if (!required.includes(operation) && !optional.includes(operation)) return yield* new AccessDenied()
-      const decision = yield* request({ ...binding, _tag: "Check", operation, resource, token })
-      if (decision._tag !== "Check") return yield* new IssuerUnavailable()
-      return decision
-    })
+  const operations = (token: string | { backend: string; release: string }) => {
     const invoke = Effect.fnUntraced(function*(operation: string, resource: string, payload: Schema.Json) {
       const { required, optional } = manifest.capabilities
       if (!required.includes(operation) && !optional.includes(operation)) return yield* new AccessDenied()
@@ -204,24 +182,45 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
         Effect.mapError(() => new IssuerUnavailable())
       )
       if (response.status === 401 || response.status === 403) return yield* new AccessDenied()
-      if (response.status !== 200 || response.headers["content-type"] !== "application/x-ndjson") {
-        return yield* new IssuerUnavailable()
-      }
+      if (response.status !== 200) return yield* new IssuerUnavailable()
 
-      return response.stream.pipe(
-        Stream.decodeText(),
-        Stream.splitLines,
-        Stream.mapEffect((line) => Schema.decodeUnknownEffect(Schema.fromJsonString(Reply))(line)),
-        Stream.mapEffect((reply) =>
-          reply._tag === "Data" && reply.allowed && reply.installation === installation &&
-            reply.origin === origin && reply.issuer === issuer && reply.application === manifest.id
-            ? Effect.succeed(reply.value) :
-            Effect.fail(new IssuerUnavailable())
-        ),
-        Stream.mapError(() => new IssuerUnavailable())
-      )
+      return readStream(response, binding)
     }))
 
+    return { invoke, stream }
+  }
+
+  // The issuer requires an explicit background grant and verifies the owner and release on every call.
+  const background = (id: string) => InstalledSession.of({
+    installation,
+    name: manifest.name,
+    revision: 0,
+    actor: { kind: "owner", id, fresh: false },
+    csrf: "",
+    check: () => Effect.fail(new AccessDenied()),
+    ...operations({ backend: id, release: manifest.version })
+  })
+
+  const authenticate = Effect.gen(function*() {
+    const req = yield* browser
+    const token = req.cookies["__Host-installed"]
+    if (!token) return yield* new AccessDenied()
+    const result = yield* request({ ...binding, _tag: "Session", token })
+    if (result._tag !== "Session") return yield* new IssuerUnavailable()
+    const { actor, csrf, revision, name, icon } = result
+    if (
+      req.method !== "GET" && req.method !== "HEAD" && (req.headers.origin !== origin || req.headers["x-csrf"] !== csrf)
+    ) {
+      return yield* new AccessDenied()
+    }
+    const check = Effect.fnUntraced(function*(operation: string, resource: string) {
+      const { required, optional } = manifest.capabilities
+      if (!required.includes(operation) && !optional.includes(operation)) return yield* new AccessDenied()
+      const decision = yield* request({ ...binding, _tag: "Check", operation, resource, token })
+      if (decision._tag !== "Check") return yield* new IssuerUnavailable()
+      return decision
+    })
+    const { invoke, stream } = operations(token)
     const revoked = request({ ...binding, _tag: "Session", token }).pipe(
       Effect.delay("5 seconds"),
       Effect.forever,
@@ -283,5 +282,10 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     ),
     session
   )
-  return { routes, protect, protectWith }
+  // Mixed authentication routes must never mistake a guest for the owner, even in a guest-enabled app.
+  const owner = authenticate.pipe(
+    Effect.filterOrFail((session) => session.actor.kind === "owner", () => new AccessDenied())
+  )
+
+  return { routes, protect, protectWith, owner, background }
 })

@@ -35,7 +35,7 @@ An [envoyos backup](operations/installation.md#recovery) covers the local Postgr
 
 ## Build an application
 
-1. [Build an independent app](development/standalone.md) and [install its signed release](operations/applications.md). Reserve [workspace modules](development/applications.md) for trusted code that ships with the host.
+1. [Build an independent app](development/standalone.md) and [install its signed release](operations/applications.md). Review [app boundaries](development/applications.md) before choosing grants.
 2. [Connect accounts](connections/integrations.md) and [choose provider operations](connections/providers.md). See [developer accounts](connections/developer-providers.md) and [Resend and Anthropic](connections/communication-providers.md) for permissions.
 3. [Handle webhooks](connections/webhooks.md), [publish events](execution/events.md), [schedule work](execution/scheduling.md) and [notify the owner](execution/notifications.md).
 4. [Add model context and tools](intelligence/README.md) when the app needs them.

@@ -4,7 +4,6 @@
  * @since 0.0.1
  */
 import { secretHex } from "@envoyos/crypto/Random"
-import { registeredProducts } from "@envoyos/protocol/Application"
 import { Effect, FileSystem, Redacted, Schema } from "effect"
 import { createPublicKey, randomBytes, randomUUID } from "node:crypto"
 
@@ -51,9 +50,9 @@ export const write = (file: string, value: unknown, mode = 0o600) =>
 
 /** @internal */
 export const initialize = Effect.fnUntraced(
-  function*(input: Omit<Settings, "project"> & { pem: string; apps: ReadonlyArray<string>; name: string }) {
+  function*(input: Omit<Settings, "project"> & { pem: string; name: string }) {
     const fs = yield* FileSystem.FileSystem
-    const { pem, apps, name, ...choices } = input
+    const { pem, name, ...choices } = input
     const config = yield* Schema.decodeUnknownEffect(settings)({
       ...choices,
       project: "os-" + randomBytes(8).toString("hex")
@@ -71,14 +70,8 @@ export const initialize = Effect.fnUntraced(
     if (/["\\\r\n\0]/.test(name)) {
       return yield* Effect.fail("Choose a single-line name without double quotes or backslashes.")
     }
-    if (apps.some((id) => !registeredProducts.some((product) => product.id === id))) {
-      return yield* Effect.fail(
-        "Unknown application. Available IDs: " + registeredProducts.map((app) => app.id).join(", ")
-      )
-    }
-
-    const environment = initialEnvironment(config, apps, name)
-    yield* validateEnvironment(yield* readEnvironment(".", environment), registeredProducts)
+    const environment = initialEnvironment(config, name)
+    yield* validateEnvironment(yield* readEnvironment(".", environment))
 
     yield* fs.chmod(".", 0o700)
     yield* fs.makeDirectory("secrets", { mode: 0o700 })

@@ -1,13 +1,13 @@
 # API server
 
-The server hosts the platform API and runs enabled product modules. [main.ts](src/main.ts) loads the deployment configuration. [Runtime.ts](src/Runtime.ts) assembles services for the selected role.
+The server hosts the platform API and authorizes installed application calls. [main.ts](src/main.ts) loads the deployment configuration. [Runtime.ts](src/Runtime.ts) assembles services for the selected role.
 
-| Change                        | Start here                                                                                                        |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Register a product            | [Installed modules](src/modules/Installed.ts) and the [application guide](../../docs/development/applications.md) |
-| Check host and request policy | [HTTP ingress](src/platform/http/Ingress.ts)                                                                      |
-| Change a public endpoint      | [API contracts](../../packages/api/README.md) and the matching [module](src/modules)                              |
-| Change a table                | [Database guide](../../docs/platform/database.md) and [migrations](drizzle)                                       |
+| Change                        | Start here                                                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Register a product            | [Signed installation](../../docs/operations/applications.md) and [application boundaries](../../docs/development/applications.md) |
+| Check host and request policy | [HTTP ingress](src/platform/http/Ingress.ts)                                                                                      |
+| Change a public endpoint      | [API contracts](../../packages/api/README.md) and the matching [module](src/modules)                                              |
+| Change a table                | [Database guide](../../docs/platform/database.md) and [migrations](drizzle)                                                       |
 
 Run `pnpm dev` at the repository root for local HTTPS and dependencies. Choose a [test suite](test/README.md) that exercises the behavior you changed.
 
@@ -19,4 +19,4 @@ Run `pnpm dev` at the repository root for local HTTPS and dependencies. Choose a
 
 ## Diagnose missing routes
 
-Check `OS_APPS` and the module registration first. A static site can load even when its corresponding API module is disabled. If work is accepted but never finishes, check which runtime roles are running and inspect the job in Console before retrying it.
+Check the deployment status, origin and grants with `envoyos app list` and Console. App endpoints run on the app origin. If work is accepted but never finishes, check which runtime roles are running and inspect the job in Console before retrying it.

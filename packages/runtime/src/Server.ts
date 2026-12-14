@@ -6,7 +6,7 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { Config, Effect, Layer } from "effect"
-import { HttpRouter, HttpServerResponse } from "effect/http"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
 /**
@@ -37,8 +37,17 @@ export const health = ({ id, version, format }: Manifest) =>
  * @category routes
  * @since 0.0.1
  */
-export const web = ({ icon }: Manifest) =>
-  Layer.mergeAll(
+export const web = ({ icon }: Manifest, options?: { readonly history?: ReadonlyArray<string> }) => {
+  const index = HttpServerResponse.file("dist/web/index.html", {
+    contentType: "text/html; charset=utf-8",
+    headers: {
+      "x-robots-tag": "noindex, nofollow",
+      "cache-control": "no-cache",
+      "content-security-policy": "frame-ancestors 'none'; base-uri 'none'"
+    }
+  }).pipe(Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 503 }))))
+
+  return Layer.mergeAll(
     icon ?
       HttpRouter.add(
         "GET",
@@ -52,18 +61,23 @@ export const web = ({ icon }: Manifest) =>
         }).pipe(Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 404 }))))
       ) :
       Layer.empty,
-    HttpRouter.add(
-      "GET",
-      "/",
-      HttpServerResponse.file("dist/web/index.html", {
-        contentType: "text/html; charset=utf-8",
-        headers: {
-          "x-robots-tag": "noindex, nofollow",
-          "cache-control": "no-cache",
-          "content-security-policy": "frame-ancestors 'none'; base-uri 'none'"
-        }
-      }).pipe(Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 503 }))))
-    ),
+    HttpRouter.add("GET", "/", index),
+    options?.history?.length ?
+      HttpRouter.add(
+        "GET",
+        "/*",
+        Effect.gen(function*() {
+          const request = yield* HttpServerRequest.HttpServerRequest
+          const path = new URL(request.url, "https://local").pathname
+
+          if (!options.history?.some((root) => path === root || path.startsWith(root + "/"))) {
+            return HttpServerResponse.empty({ status: 404 })
+          }
+
+          return yield* index
+        })
+      ) :
+      Layer.empty,
     HttpRouter.add(
       "GET",
       "/assets/:file",
@@ -75,9 +89,10 @@ export const web = ({ icon }: Manifest) =>
           svg: "image/svg+xml",
           png: "image/png",
           woff2: "font/woff2",
-          webp: "image/webp"
+          webp: "image/webp",
+          webmanifest: "application/manifest+json"
         }
-        const ext = file && /^[a-zA-Z0-9_.-]+\.(js|css|svg|png|woff2|webp)$/.exec(file)?.[1]
+        const ext = file && /^[a-zA-Z0-9_.-]+\.(js|css|svg|png|woff2|webp|webmanifest)$/.exec(file)?.[1]
         if (!ext) return HttpServerResponse.empty({ status: 404 })
         return yield* HttpServerResponse.file("dist/web/assets/" + file, {
           contentType: types[ext],
@@ -86,3 +101,4 @@ export const web = ({ icon }: Manifest) =>
       })
     )
   )
+}

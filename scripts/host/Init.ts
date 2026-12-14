@@ -3,7 +3,6 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { registeredProducts } from "@envoyos/protocol/Application"
 import { Console, Effect, FileSystem, Option, Schema } from "effect"
 import { Command, Flag, Prompt } from "effect/cli"
 import { stdin } from "node:process"
@@ -26,7 +25,6 @@ export const init = Command.make(
   {
     domain: Flag.String("domain").pipe(Flag.withDescription("Permanent Home hostname"), Flag.withDefault("")),
     name: Flag.String("name").pipe(Flag.withDescription("Workspace display name"), Flag.optional),
-    apps: Flag.String("apps").pipe(Flag.withDescription("Comma-separated app IDs. Omit for core only."), Flag.optional),
     port: Flag.Int("port").pipe(Flag.withDescription("Loopback HTTP port (default 8080)"), Flag.optional),
     valkey: Flag.Boolean("valkey").pipe(Flag.withDefault(false), Flag.withDescription("Run a private Valkey instance")),
     feed: Flag.String("feed").pipe(Flag.withDescription("Signed channel directory URL"), Flag.withDefault(channels)),
@@ -52,8 +50,6 @@ export const init = Command.make(
 
     let domain = options.domain.trim().toLowerCase()
     let name = Option.getOrElse(options.name, () => "")
-    const ids = Option.getOrElse(options.apps, () => "")
-    let apps = ids ? ids.split(",").map((id) => id.trim()) : []
     let valkey = options.valkey
     let port = Option.getOrElse(options.port, () => 8080)
 
@@ -68,13 +64,6 @@ export const init = Command.make(
 
       if (Option.isNone(options.name)) {
         name = yield* Prompt.String({ message: "Workspace name (default Workspace)" })
-      }
-
-      if (Option.isNone(options.apps) && registeredProducts.length) {
-        apps = yield* Prompt.MultiSelect({
-          message: "Optional applications (space to toggle, enter to continue)",
-          choices: registeredProducts.map(({ id, name }) => ({ title: name, value: id }))
-        })
       }
 
       if (!valkey) valkey = yield* Prompt.Confirm({ message: "Start a private Valkey cache?" })
@@ -94,7 +83,6 @@ export const init = Command.make(
     yield* initialize({
       domain,
       name: name.trim(),
-      apps,
       valkey,
       port,
       pem,

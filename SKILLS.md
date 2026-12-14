@@ -14,7 +14,7 @@ Read the [operator guide](docs/operations/installation.md). Inspect the target w
 Ask only for missing decisions. Group them in one short message.
 
 - **Host** — Which permanent domain, server and DNS account should I use? Who terminates HTTPS? Which changes and costs have you approved?
-- **Apps** — Check which apps the build contains. Ask which ones to enable and confirm their names and subdomains.
+- **Apps** — Ask for the signed release and trusted publisher key for each app. Confirm origins, grants and deployment mode before installing.
 - **Identity** — Which public name, icon, logo, theme, language, time zone and support links should I use? Do you want separate names or preview images per app?
 - **Services** — Where should files and backups live? May logs, traces, email, AI prompts or search content leave this host? Ask about region, retention and spending limits before selecting paid services.
 - **Operations** — Who approves upgrades, new apps and downtime? Where should backup failures and update notices go?
@@ -36,7 +36,7 @@ Summarize the chosen architecture, costs, data destinations and any existing res
 2. Confirm the release and publisher key through independent channels. [Verify the manifest and archive](docs/operations/publishing.md#verify-the-first-download) before running the installer. Stop on a signature, version or digest mismatch.
 3. Follow [first install](docs/operations/installation.md#first-install) to initialize a new private directory. Use the approved permanent Home hostname without a scheme or port. Choose Valkey at initialization if requested. Keep automatic updates off unless approved.
 4. From that directory, run the verified installer with `config example --full`. Edit the generated `.env`, preserving the feed, keys and host settings. Use [Configure services](#configure-services). Run `config validate` and then `deploy` with the verified installer. Subsequent commands use the installed `envoyos`.
-5. Run `envoyos doctor` and `envoyos apps installed`. Set up DNS and HTTPS for the root, `api`, `console`, `share`, `mcp` and enabled app hosts. Preserve the Host header and streaming to the loopback edge. Use the configured port, which defaults to 8080.
+5. Run `envoyos doctor` and `envoyos app list`. Set up DNS and HTTPS for the root, `api`, `console`, `share` and `mcp`. Give each [installed app](docs/operations/applications.md) its own origin and port. Preserve the Host header and streaming to the loopback edge. Use the configured port, which defaults to 8080.
 6. [Enroll and verify](#enroll-and-verify).
 
 ## Build from source
@@ -51,15 +51,14 @@ Use an approved commit. Record its SHA, image digests, enabled apps, volumes and
 
 ## Configure services
 
-For the portable installer, use one value per key across `.env`, `env/infrastructure.env` and enabled `env/<app>.env` files. Keep the generated audit salt. Adapt this example to approved choices. An empty `OS_APPS=` selects core services alone.
+For the portable installer, use one value per key across `.env` and `env/infrastructure.env`. Keep the generated audit salt. Adapt this example to approved choices.
 
 ```dotenv
 OS_NAME="My workspace"
-OS_APPS=
 OS_DEFAULT_TIMEZONE=Asia/Kolkata
 ```
 
-Use `config example --app home` or another app ID for supported fields. Place public artwork in `branding/`. Never put secrets in artwork, client bundles or branding fields.
+Use `config example --app home` or substitute `auth`, `console` or `share` to list supported fields. Place public artwork in `branding/`. Never put secrets in artwork, client bundles or branding fields.
 
 - Follow [provider configuration](docs/platform/infrastructure.md). A single server can use memory cache and PostgreSQL search. Keep optional integrations off until approved.
 - For [object storage](docs/platform/storage.md), verify signed uploads and downloads from each permitted browser origin. With the manual edge, set `SHARE_STORAGE_ORIGIN` to the HTTPS origin used in signed URLs. Use independent backup credentials.
@@ -77,6 +76,6 @@ Use `config example --app home` or another app ID for supported fields. Place pu
 
 Preserve the domain, key material, volumes and app choices. Review migration changes and take a verified backup before applying anything. New apps require explicit approval.
 
-- With the installer, run `envoyos update check`, then `envoyos update plan`. Apply the approved version with `envoyos update apply "$VERSION"`. Use `envoyos apps installed` to check available apps. Configure DNS, TLS and permissions before enabling one. For environment changes run `envoyos config validate`, `envoyos config plan` and `envoyos config apply`.
+- With the installer, run `envoyos update check`, then `envoyos update plan`. Apply the approved version with `envoyos update apply "$VERSION"`. Use `envoyos app list` to inspect installed apps. Check publisher, DNS, TLS and permissions before [installing an app](docs/operations/applications.md). For environment changes run `envoyos config validate`, `envoyos config plan` and `envoyos config apply`.
 - For source deployments, stage matching images and web assets. Rehearse migrations on a restored copy. Apply once, switch the services together, then repeat verification without enrolling again.
 - On failure, stop writes and preserve evidence. Roll back only when migration histories are compatible. Otherwise restore the matching database, object versions and release using the [recovery procedure](docs/operations/recovery.md). Never discard the original installation during diagnosis.

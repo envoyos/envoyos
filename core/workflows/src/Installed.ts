@@ -21,6 +21,12 @@ import { locked, terminal, transition } from "./Transitions.ts"
 import { policy } from "./WorkerPolicies.ts"
 
 /** @internal */
+export const TelegramProof = Schema.Struct({
+  link: Schema.String.check(Schema.isUUID()),
+  photo: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(512)))
+})
+
+/** @internal */
 export const AutomationProof = Schema.Struct({ automation: Schema.String, step: Schema.Int })
 
 /** @internal */
@@ -66,12 +72,14 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   principal: string,
   request: typeof Submission.Type,
   parent?: string,
-  proof?: typeof ToolProof.Type | typeof AutomationProof.Type
+  proof?: typeof ToolProof.Type | typeof AutomationProof.Type | typeof TelegramProof.Type,
+  source?: "interval"
 ) {
   if (!Schema.is(Submission)(request)) return yield* invalid
 
   const { job, version, input } = request
   const { definition, revision } = yield* workload(tx, app, job)
+  if ((source === "interval") !== (definition.intervalMinutes !== undefined)) return yield* denied
   if (version !== definition.version) return yield* conflict
 
   const [actor] = yield* tx.select({ id: owner.id }).from(owner).where(eq(owner.id, principal)).for("share")

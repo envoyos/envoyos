@@ -3,54 +3,27 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { active } from "@envoyos/applications/Registry"
+import { active, decide } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import { allowedTool } from "@envoyos/mcp/Installed"
-import { ServiceError } from "@envoyos/sdk/Intelligence"
-import { Command, Result, Submission } from "@envoyos/sdk/Jobs"
-import { cancel, inspect, submit } from "@envoyos/workflows/Installed"
+import { linkStatus } from "@envoyos/notifications/TelegramCommands"
+import { Command } from "@envoyos/sdk/Jobs"
+import { readPhoto } from "@envoyos/telegram/Photo"
+import { TelegramProof } from "@envoyos/workflows/Installed"
 import { JobError } from "@envoyos/workflows/Jobs"
 import { exchange } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { ByteSize, Effect, Schema } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { serve } from "../identity/Services.ts"
+import { storageOperation } from "../storage/Installed.ts"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { publishInstalled } from "../events/Publish.ts"
 import { context } from "../identity/BrowserSession.ts"
 import { notify } from "../notifications/Installed.ts"
-
-const action = Schema.Union([
-  Schema.TaggedStruct("Submit", { request: Submission }),
-  Schema.TaggedStruct("Inspect", {}),
-  Schema.TaggedStruct("Cancel", {})
-])
-
-/** @internal */
-export const jobs = Effect.fn("Installed.jobs")(
-  function*(app: string, owner: string, resource: string, payload: Schema.Json) {
-    const command = yield* Schema.decodeUnknownEffect(action, { onExcessProperty: "error" })(payload)
-
-    if (command._tag === "Submit" && resource !== command.request.job) {
-      return yield* new ServiceError({ reason: "Denied" })
-    }
-    if (command._tag === "Cancel") {
-      yield* cancel(app, owner, resource)
-      return true
-    }
-
-    const row = command._tag === "Submit"
-      ? yield* submit(app, owner, command.request)
-      : yield* inspect(app, owner, resource)
-
-    return yield* Schema.decodeUnknownEffect(Result)(row)
-  },
-  Effect.catchTag("JobError", (error) => new ServiceError({
-    reason: error.reason === "Busy" ? "Limited" : error.reason === "Expired" ? "Conflict" : error.reason
-  }))
-)
 
 /**
  * Reauthorize on every poll and release the SQL transaction between polls.
@@ -73,7 +46,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">) =>
       ) return yield* denied
 
       const command = yield* request.json.pipe(
-        Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(524288)),
+        Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(8388608)),
         Effect.flatMap(Schema.decodeUnknownEffect(Command, { onExcessProperty: "error" })),
         Effect.catch(() => denied)
       )
@@ -83,14 +56,63 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">) =>
       for (let attempt = 0; attempt < 10; attempt++) {
         const result = yield* db.transaction((tx) => Effect.gen(function*() {
           const call = yield* context(tx, request, [])
-          const reply = yield* exchange(call, token, command, allowedTool)
+          const reply = yield* exchange(call, token, command, allowedTool, linkStatus)
           const op = command.operation
           if (op._tag !== "Service") return reply
           if (reply !== true) return yield* denied
           const installation = yield* active(call, command.installation)
-          const [{ owner }] = yield* tx.select({ owner: runs.principal }).from(runs).where(eq(runs.id, op.id))
+          const [{ owner, checkpoint }] = yield* tx.select({ owner: runs.principal, checkpoint: runs.checkpoint }).from(
+            runs
+          ).where(eq(runs.id, op.id))
+          const current = { ...call, actor: { kind: "owner" as const, id: owner, fresh: false } }
+          const authorization = yield* decide(current, installation, {
+            operation: op.capability,
+            resource: op.resource
+          })
+          if (authorization.decision !== "allow") return yield* denied
+          if (op.capability === "telegram.commands") {
+            if (op.payload !== null) return yield* denied
+            if (op.resource === "link") return { value: yield* linkStatus(tx, owner) }
+            if (op.resource !== "photo" || !Schema.is(TelegramProof)(checkpoint) || !checkpoint.photo) {
+              return yield* denied
+            }
+            // Release SQL locks before the network call, then recheck the lease and link before disclosing bytes.
+            const photo = checkpoint.photo
+            return Effect.gen(function*() {
+              const value = yield* readPhoto(photo)
+              yield* db.transaction((check) => Effect.gen(function*() {
+                const current = yield* context(check, request, [])
+                if ((yield* exchange(current, token, command, allowedTool, linkStatus)) !== true) return yield* denied
+              }))
+              return HttpServerResponse.jsonUnsafe({ value }, { headers })
+            })
+          }
+          if (op.capability === "intelligence.use") {
+            return serve(
+              { owner, apps: [installation.id], trace: call.traceId, fresh: false },
+              installation,
+              "https://api." + config.domain + config.suffix,
+              op.capability,
+              op.resource,
+              op.payload
+            )
+          }
+          if (op.capability.startsWith("storage.")) {
+            const value = yield* storageOperation(current, installation, op.capability, op.resource, op.payload)
+            if (Effect.isEffect(value)) {
+              return Effect.map(value, (receipt) => HttpServerResponse.jsonUnsafe({ value: receipt }, { headers }))
+            }
+            return { value }
+          }
           if (op.capability === "notifications.send") {
-            return (yield* notify(owner, installation, op.resource, op.payload, tx)).id
+            return (yield* notify(
+              owner,
+              installation,
+              op.resource,
+              op.payload,
+              tx,
+              Schema.is(TelegramProof)(checkpoint) ? checkpoint.link : undefined
+            )).id
           }
           return yield* publishInstalled(
             { owner, apps: [installation.id], trace: call.traceId, fresh: false },
@@ -101,6 +123,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">) =>
           )
         }))
 
+        if (Effect.isEffect(result)) return yield* result
         if (result !== null) return HttpServerResponse.jsonUnsafe(result, { headers })
         yield* Effect.sleep("1 second")
       }

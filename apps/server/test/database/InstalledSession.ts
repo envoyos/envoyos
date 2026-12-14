@@ -8,6 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
+import { owner as ownerTable } from "@envoyos/identity/passkeys/Schema"
 import { issueCode, login, resolve } from "@envoyos/identity/Sessions"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Clock, Effect, Layer, Schema } from "effect"
@@ -88,6 +89,31 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   const query = { ...read, _tag: "Data", operation: "intelligence.use", resource: "summary" }
   const prompt = { role: "summary", key: randomUUID(), input: "Private entry", privacy: "private" }
   const generate = { ...query, payload: { action: "generate", prompt } }
+  yield* db.insert(ownerTable).values({ id: actor.id })
+
+  const token = { backend: actor.id, release: "1.0.0" }
+  const background = { ...generate, token }
+  assert.containsSubset(yield* post(background), { allowed: true, value: { failure: "NotConfigured" } })
+  assert.strictEqual((yield* send({ ...background, token: { ...token, backend: randomUUID() } })).status, 401)
+  assert.strictEqual((yield* send({ ...background, token: { ...token, release: "1.1.0" } })).status, 401)
+  assert.strictEqual(
+    (yield* send({ ...background, operation: "connections.list", resource: "bindings", payload: {} })).status,
+    401
+  )
+  assert.containsSubset(yield* post({ ...background, operation: "notifications.send" }), {
+    allowed: false,
+    value: null
+  })
+
+  // The same signed capability is optional and ungranted in the second installation.
+  const ungranted = {
+    ...background,
+    application: "tasks",
+    origin: "https://tasks.os.localhost",
+    installation: tasks.id
+  }
+  assert.strictEqual((yield* send(ungranted, tasks.credential)).status, 401)
+
   assert.containsSubset(yield* post(generate), { value: { failure: "NotConfigured" } })
   assert.containsSubset(yield* post({ ...query, operation: "connections.list", resource: "bindings", payload: {} }), {
     value: []
@@ -223,8 +249,14 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     yield* invitationAccess(owner, "cancel", { id: invitation.id })
     assert.isFalse(yield* allowsLogin(guest, row))
   }))
-  return Effect.gen(function*() {
-    assert.strictEqual((yield* send({ _tag: "Session", token: result.token })).status, 401)
-    assert.strictEqual((yield* send(read)).status, 401)
-  })
+  return {
+    disabled: Effect.gen(function*() {
+      assert.strictEqual((yield* send(background)).status, 401)
+    }),
+    reenabled: Effect.gen(function*() {
+      assert.strictEqual((yield* send({ _tag: "Session", token: result.token })).status, 401)
+      assert.strictEqual((yield* send(read)).status, 401)
+      assert.containsSubset(yield* post(background), { allowed: true, value: { failure: "NotConfigured" } })
+    })
+  }
 })

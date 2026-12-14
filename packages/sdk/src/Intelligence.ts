@@ -36,6 +36,11 @@ export class ServiceError extends Schema.TaggedError<ServiceError>()("ServiceErr
   ])
 }) {}
 
+const assignment = Schema.Struct({
+  profile: modelName,
+  revision: Schema.Int.check(Schema.isGreaterThan(0))
+})
+
 /**
  * Maximum cost is in millionths of a dollar. The caller must classify each input.
  * @stability unstable
@@ -44,11 +49,17 @@ export class ServiceError extends Schema.TaggedError<ServiceError>()("ServiceErr
  */
 export const Prompt = Schema.Struct({
   role: modelName,
+  assignment: Schema.optionalKey(assignment),
   key: modelName,
   input: Schema.NonEmptyString,
   privacy: Schema.Literals(["public", "internal", "confidential", "private", "restricted"]),
   maxOutputTokens: Schema.optionalKey(Schema.Int),
+  system: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(100000))),
   maxCost: Schema.optionalKey(Schema.Int),
+  image: Schema.optionalKey(Schema.Struct({
+    mime: Schema.Literals(["image/jpeg", "image/png", "image/webp"]),
+    base64: Schema.NonEmptyString.check(Schema.isMaxLength(6666668))
+  })),
   tools: Schema.optionalKey(Schema.Array(Schema.Struct({
     name: modelName,
     description: Schema.String,
@@ -73,6 +84,13 @@ export const Generation = Schema.Struct({
   object: Schema.optionalKey(Schema.Json),
   vector: Schema.optionalKey(Schema.Array(Schema.Finite)),
   tools: Schema.Array(proposal),
+  usage: Schema.optionalKey(Schema.Struct({
+    input: Schema.Int,
+    output: Schema.Int,
+    cached: Schema.Int,
+    cacheWrite: Schema.optionalKey(Schema.Int),
+    reasoning: Schema.Int
+  })),
   reserved: Schema.Int,
   cost: Schema.NullOr(Schema.Int)
 })
@@ -105,6 +123,31 @@ export const Estimate = Schema.Struct({
   reserved: Schema.Int
 })
 
+const window = Schema.Struct({
+  spentMicros: Schema.Int,
+  capMicros: Schema.NullOr(Schema.Int),
+  paused: Schema.Boolean
+})
+
+/**
+ * Current assignment, installation-wide UTC budget windows and role-specific settled history.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Usage = Schema.Struct({
+  model: Schema.NullOr(Schema.String),
+  assignment: Schema.optionalKey(assignment),
+  day: window,
+  month: window,
+  history: Schema.Array(Schema.Struct({
+    day: Schema.String,
+    model: Schema.String,
+    calls: Schema.Int,
+    costMicros: Schema.Int
+  }))
+})
+
 type Request = typeof Prompt.Type
 type Result<A> = Effect.Effect<A, ServiceError>
 
@@ -117,7 +160,8 @@ type Result<A> = Effect.Effect<A, ServiceError>
 export class Intelligence extends Context.Service<Intelligence, {
   readonly availability: (role: string) => Result<boolean>
   readonly estimate: (input: Request) => Result<typeof Estimate.Type>
-  readonly generate: (input: Request) => Result<typeof Generation.Type>
+  readonly usage: (role: string, days: number) => Result<typeof Usage.Type>
+  readonly generate: (input: Request, schema?: Schema.JsonObject) => Result<typeof Generation.Type>
   readonly stream: (input: Request) => Stream.Stream<typeof Chunk.Type, ServiceError>
   readonly embed: (input: Request) => Result<ReadonlyArray<number>>
   readonly structured: (input: Request, schema: Schema.JsonObject) => Result<Schema.Json>
@@ -198,6 +242,20 @@ export function testLayer(roles: Readonly<Record<string, typeof Generation.Type 
 
   return Layer.succeed(Intelligence, {
     generate,
+    usage: (role) => {
+      const response = Object.hasOwn(roles, role) ? roles[role] : undefined
+      if (response instanceof ServiceError) return Effect.fail(response)
+
+      const window = { spentMicros: 0, capMicros: null, paused: false }
+
+      return Effect.succeed({
+        model: response?.profile ?? null,
+        ...(response ? { assignment: { profile: response.profile, revision: response.revision } } : {}),
+        day: window,
+        month: window,
+        history: []
+      })
+    },
     availability: (role) => Effect.succeed(Object.hasOwn(roles, role)),
     estimate: (input) =>
       Effect.map(generate(input), ({ profile, revision, provider, reserved, cost }) => ({

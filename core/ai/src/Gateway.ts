@@ -106,7 +106,10 @@ const run = Effect.fn("AI.generate")(function*(
       const { counts, payload } = response.value
       const cost = yield* finish(row.id, profile, first ?? (yield* Clock.currentTimeMillis), counts)
 
-      return { result: { ...metadata, ...payload, cost }, started: first !== null } as const
+      return {
+        result: { ...metadata, ...payload, ...(counts ? { usage: counts } : {}), cost },
+        started: first !== null
+      } as const
     }))
 
     if (outcome.retry) {

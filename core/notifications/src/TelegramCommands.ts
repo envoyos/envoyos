@@ -5,12 +5,20 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { Database } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { submitIn } from "@envoyos/workflows/Installed"
 import { and, eq, gt, isNotNull } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { interactions, telegramLinks, updates } from "./Schema.ts"
+
+/** @internal */
+export const linkStatus = Effect.fnUntraced(function*(tx: Transaction, owner: string) {
+  const [current] = yield* tx.select({ link: telegramLinks.id, linkedAt: telegramLinks.linkedAt })
+    .from(telegramLinks).where(eq(telegramLinks.owner, owner)).for("share")
+
+  return current ?? null
+})
 
 const active = and(
   eq(installations.status, "active"),
@@ -31,6 +39,16 @@ export const commands = Effect.gen(function*() {
 })
 
 const envelope = Schema.Struct({ update_id: Schema.Int })
+const photoMessage = Schema.Struct({
+  message: Schema.Struct({
+    photo: Schema.NonEmptyArray(Schema.Struct({
+      file_id: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
+      width: Schema.Int,
+      height: Schema.Int,
+      file_size: Schema.optionalKey(Schema.Int)
+    }))
+  })
+})
 const keyboard = Schema.Struct({
   message: Schema.Struct({
     reply_to_message: Schema.Struct({
@@ -119,12 +137,26 @@ export const route = Effect.fn("Telegram.route")(function*(event: {
 
     if (!job?.capabilities?.includes("telegram.commands")) return "denied" as const
 
-    yield* submitIn(tx, app.id, link.owner, {
-      job: job.name,
-      version: job.version,
-      key: "telegram:" + link.id + ":" + update,
-      input: { command, text: reply ? event.text : direct![3] ?? "", ...(reply && { interaction: reply.dedupe }) }
-    })
+    const photo = Schema.is(photoMessage)(event.raw)
+      ? event.raw.message.photo.reduce((best, size) =>
+        size.width * size.height > best.width * best.height ? size : best
+      )
+      : undefined
+    if (photo && (photo.file_size ?? 0) > 5_000_000) return "invalid" as const
+
+    yield* submitIn(
+      tx,
+      app.id,
+      link.owner,
+      {
+        job: job.name,
+        version: job.version,
+        key: "telegram:" + link.id + ":" + update,
+        input: { command, text: reply ? event.text : direct![3] ?? "", ...(reply && { interaction: reply.dedupe }) }
+      },
+      undefined,
+      { link: link.id, ...(photo && { photo: photo.file_id }) }
+    )
 
     return "queued" as const
   })).pipe(

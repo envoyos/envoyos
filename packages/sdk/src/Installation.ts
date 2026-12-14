@@ -30,7 +30,10 @@ export const Exchange = Schema.Union([
   Schema.TaggedStruct("Session", { ...binding, token }),
   Schema.TaggedStruct("Data", {
     ...binding,
-    token,
+    token: Schema.Union([
+      token,
+      Schema.Struct({ backend: Schema.String.check(Schema.isUUID()), release: Schema.String })
+    ]),
     operation: capability,
     resource: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
     payload: Schema.Json

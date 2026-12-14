@@ -96,7 +96,9 @@ export const migrate = Effect.fn("App.migrate")(function*(app: string, steps: ty
 
     const count = yield* applied(app, plan)
     for (const step of plan.slice(count)) {
-      yield* sql.unsafe(step.sql).unprepared
+      for (const statement of step.sql.split("--> statement-breakpoint")) {
+        if (statement.trim()) yield* sql.unsafe(statement).unprepared
+      }
       yield* sql`INSERT INTO app_migrations (version,app,digest) VALUES (${step.version},${app},${step.digest})`
     }
 

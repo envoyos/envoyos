@@ -17,7 +17,8 @@ export const notify = Effect.fn("Installed.notify")(function*(
   client: Installation,
   category: string,
   payload: Schema.Json,
-  transaction?: Transaction
+  transaction?: Transaction,
+  addressedLink?: string
 ) {
   const alert = yield* Schema.decodeUnknownEffect(Alert, { onExcessProperty: "error" })(payload)
   const db = yield* Database
@@ -38,7 +39,13 @@ export const notify = Effect.fn("Installed.notify")(function*(
       )
     ) return yield* new ServiceError({ reason: "Denied" })
 
-    return yield* send(tx, owner, { ...alert, app: app.id })
+    if (alert.interaction?.choices && !addressedLink) return yield* new ServiceError({ reason: "Denied" })
+
+    return yield* send(tx, owner, {
+      ...alert,
+      app: app.id,
+      ...(addressedLink && { addressedLink })
+    })
   })
   return yield* (transaction ? write(transaction) : db.transaction(write))
 })

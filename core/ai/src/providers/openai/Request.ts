@@ -57,7 +57,10 @@ export function build(profile: Profile, input: typeof AI.request.Type, stream: b
       model,
       stream,
       temperature,
-      messages: [{ role: "user", content }],
+      messages: [
+        ...(input.system ? [{ role: "system", content: input.system }] : []),
+        { role: "user", content }
+      ],
       ...(profile.provider === "openai" ? { max_completion_tokens: tokens } : { max_tokens: tokens }),
       ...stream && { stream_options: { include_usage: true } },
       ...schema &&

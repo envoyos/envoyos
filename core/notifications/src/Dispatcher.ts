@@ -40,7 +40,8 @@ const claim = Effect.fnUntraced(function*(id: string) {
 
     const selected: Array<string> = []
     const admitted = new Map<string, number>()
-    let button: { app: string; token: string } | undefined
+    let buttons: Array<{ label: string; token: string }> = []
+    let answer: string | undefined
 
     for (const { delivery, source } of candidates) {
       const rule = yield* resolve(tx, channel.owner, source.content)
@@ -52,7 +53,11 @@ const claim = Effect.fnUntraced(function*(id: string) {
 
       const denied = installed && (!app?.credential || app.status !== "active" || !app.healthy ||
         !app.grants.includes("notifications.send") || !app.release.manifest.notifications?.includes(content.category))
-      const disabled = channel.verified === null || channel.disabled !== null || source.owner !== channel.owner ||
+      const wrongLink = content.addressedLink !== undefined &&
+        (channel.kind !== "telegram" || content.addressedLink !== channel.destination ||
+          !app?.grants.includes("telegram.commands"))
+      const disabled = wrongLink || channel.verified === null || channel.disabled !== null ||
+        source.owner !== channel.owner ||
         source.at < channel.created
       const when = denied || disabled ? null : due(rule, channel.kind, content.urgency, source.at, now)
 
@@ -77,7 +82,7 @@ const claim = Effect.fnUntraced(function*(id: string) {
         app.grants.includes("telegram.commands") && app.grants.includes("jobs.run") &&
         app.release.manifest.telegram?.some((item) => item.command === content.interaction?.command)
 
-      if ((!rule.digest || interactive) && selected.length) continue
+      if ((!rule.digest || interactive || content.addressedLink) && selected.length) continue
 
       // One channel lock serializes admission. Count distinct occurrences, including uncertain sends.
       if (rule.dailyLimit !== undefined && delivery.sentAt === null) {
@@ -108,21 +113,26 @@ const claim = Effect.fnUntraced(function*(id: string) {
       }
 
       if (interactive && app && content.interaction) {
-        button = { app: app.slug, token: opaqueToken() }
-        yield* tx.insert(interactions).values({
-          hash: sha256Base64Url(button.token),
+        const choices = content.addressedLink && content.interaction.choices
+          ? content.interaction.choices
+          : [{ label: "Respond to " + app.slug, key: content.dedupe }]
+        buttons = choices.map(({ label }) => ({ label, token: opaqueToken() }))
+
+        yield* tx.insert(interactions).values(buttons.map(({ token }, index) => ({
+          hash: sha256Base64Url(token),
           link: channel.destination,
           app: app.id,
           revision: app.revision,
-          command: content.interaction.command,
-          dedupe: content.dedupe,
+          command: content.interaction!.command,
+          dedupe: choices[index].key,
           expires: now + 900000
-        })
+        })))
       }
 
+      if (content.addressedLink && app) answer = app.slug + " · " + content.summary
       selected.push(delivery.id)
 
-      if (!rule.digest || interactive) break
+      if (!rule.digest || interactive || answer) break
     }
 
     if (!selected.length) return
@@ -141,7 +151,7 @@ const claim = Effect.fnUntraced(function*(id: string) {
       attempts: sql`${deliveries.attempts}+1`
     }).where(inArray(deliveries.id, selected))
 
-    return { batch, channel, button, total: selected.length }
+    return { batch, channel, buttons, answer, total: selected.length }
   }))
 })
 
@@ -152,7 +162,7 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
 
   const db = yield* Database
   const credentials = yield* Credentials
-  const { batch, channel, button, total } = claimed
+  const { batch, channel, buttons, answer, total } = claimed
 
   const delivery = yield* db.transaction((tx) => Effect.gen(function*() {
     const now = yield* Clock.currentTimeMillis
@@ -179,11 +189,11 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
       return deliver(
         { kind: "telegram", chat: link.chatId.split("/")[0] },
         {
-          ...(button && { button }),
-          text: total === 1
+          buttons,
+          text: answer ?? (total === 1
             ? "You have a new workspace notification."
-            : "You have " + total + " new workspace notifications.",
-          link: host.replace("https://api.", "https://console.") + "/inbox"
+            : "You have " + total + " new workspace notifications."),
+          ...(!answer && { link: host.replace("https://api.", "https://console.") + "/inbox" })
         },
         batch
       )
@@ -233,8 +243,10 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
 
     if (!rows.length) return
 
-    if (button && result.outcome !== "accepted" && result.outcome !== "unknown") {
-      yield* tx.delete(interactions).where(eq(interactions.hash, sha256Base64Url(button.token)))
+    if (buttons.length && result.outcome !== "accepted" && result.outcome !== "unknown") {
+      yield* tx.delete(interactions).where(
+        inArray(interactions.hash, buttons.map(({ token }) => sha256Base64Url(token)))
+      )
     }
 
     yield* tx.update(receipts).set({ finished: updated, outcome: result.outcome, status: result.status }).where(

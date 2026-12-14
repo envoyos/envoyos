@@ -19,8 +19,8 @@ export function origins(config: ServerConfig) {
   const api = "api." + home
   const endpoints = new Map(config.apps.map((app) => [app.id, { host: app.host + config.suffix, proxy: app.proxy }]))
 
-  return (host: string | undefined, path: string, origin: string | undefined, extensionAllowed = false) => {
-    if (path === "/installed/session") return host === api && origin === undefined
+  return (host: string | undefined, path: string, origin: string | undefined) => {
+    if (path === "/installed/session" || path === "/installed/worker") return host === api && origin === undefined
     if (path === "/public/installation.json") {
       return host === api &&
         (origin === undefined || origin === "https://" + api || origin.startsWith("chrome-extension://"))
@@ -59,7 +59,6 @@ export function origins(config: ServerConfig) {
     const endpoint = endpoints.get(path.split("/")[1])
 
     if (host !== api && (!endpoint?.proxy || host !== endpoint.host)) return false
-    if (endpoint && extensionAllowed) return true
     if (origin === undefined) return true
     if (origin === "https://" + host) return true
 

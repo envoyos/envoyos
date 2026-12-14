@@ -76,10 +76,8 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?set installation domain}
       OS_DOMAIN: ${DOMAIN:?set installation domain}
-      OS_APPS: ${OS_APPS:-}
       ENVIRONMENT: production
       ROLE: all
-      DISABLED: ${DISABLED:-}
       FIXTURES: "false"
       RUNTIME_PASSWORD_FILE: /run/secrets/runtime_password
       ENGINE_PASSWORD_FILE: /run/secrets/engine_password
@@ -122,8 +120,6 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?set installation domain}
       OS_DOMAIN: ${DOMAIN:?set installation domain}
-      OS_APPS: ${OS_APPS:-}
-      DISABLED: ${DISABLED:-}
     healthcheck:
       test:
         - CMD-SHELL

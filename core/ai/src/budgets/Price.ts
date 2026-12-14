@@ -74,7 +74,8 @@ export const charge = Effect.fnUntraced(function*(pricing: typeof AI.pricing.Typ
 export const estimate = Effect.fnUntraced(function*(profile: Profile, input: typeof AI.request.Type, sdkTools = false) {
   const pricing = profile.pricing
   const output = input.mode === "embedding" ? 0 : input.maxTokens ?? profile.maxTokens
-  const bytes = Buffer.byteLength(input.prompt) + Buffer.byteLength(JSON.stringify([input.tools, input.schema]))
+  const bytes = Buffer.byteLength(input.prompt) + Buffer.byteLength(input.system ?? "") +
+    Buffer.byteLength(JSON.stringify([input.tools, input.schema]))
 
   if (!pricing || pricing.expiresAt !== undefined && pricing.expiresAt <= (yield* Clock.currentTimeMillis)) {
     return yield* reject("Unpriced")

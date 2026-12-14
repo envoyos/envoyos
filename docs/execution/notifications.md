@@ -44,6 +44,10 @@ Declare `telegram: [{ command: "create", job: "entry.create" }]` in the applicat
 
 To request a reply, add `interaction: { command: "create" }` to an alert. The Telegram button queues the job with empty text. A direct reply to that notification supplies text instead. Both include `interaction` set to the original deduplication key. The first response consumes the token. Tokens expire after 15 minutes or when the chat is unlinked or the installation revision changes. Unaddressed messages never go to an app. Repeated Telegram updates reuse the same job.
 
+In a worker, check `assignment.telegram?.link` before handling a command. Call `session.invoke("telegram.commands", "link", null)` on the installed session for the current opaque link and its pairing time. Unlinking revokes active commands. If `assignment.telegram.photo` is true, use `session.invoke("telegram.commands", "photo", null)` to receive up to 5,000,000 bytes encoded as base64. Only the worker holding this lease may fetch the attached photo. Check the image format before storing it.
+
+A Telegram command job with `notifications.send` can send its answer to the same private chat. The host prefixes the summary with the application name. To offer actions, add `interaction: { command: "choose", choices: [{ label: "Save", key: "save.42" }] }`. Register `choose` in the manifest. The next job receives the selected key as `input.interaction`. The host keeps the keys private and sends single-use tokens to Telegram. Ordinary alerts show a generic notification outside the inbox.
+
 ### Browser delivery
 
 Publish `@envoyos/client/NotificationWorker` as a module worker on each application subdomain under its own root scope. If an application already has a worker, import the module there. Run `registerPush` from `@envoyos/client/Push` in a [user gesture](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe) with a FetchHttpClient layer. Pass the application's API prefix as `baseUrl`, the app session's `csrf`, the same-origin `workerUrl`, a stable `device` ID and a display `label`.

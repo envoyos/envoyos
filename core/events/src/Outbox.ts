@@ -7,7 +7,7 @@
 import type { Transaction } from "@envoyos/database/Database"
 import { sql } from "drizzle-orm"
 import { Effect } from "effect"
-import { allowsEvent, definition, type Envelope, EventError } from "./Events.ts"
+import { definition, type Envelope, EventError } from "./Events.ts"
 
 /**
  * Appends a reference and its deliveries to the caller's transaction.
@@ -32,7 +32,7 @@ export const publish = Effect.fn("Events.publish")(
     const contract = definition(change.name, change.version ?? 1)
 
     if (
-      !contract || !change.id || !change.app || !allowsEvent(change.app, change.name, contract.version) ||
+      !contract || !change.id || !change.app ||
       change.revision !== undefined && (!Number.isSafeInteger(change.revision) || change.revision < 0)
     ) return yield* new EventError({ reason: "Invalid" })
 

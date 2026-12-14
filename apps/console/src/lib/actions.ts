@@ -127,7 +127,9 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
       return row.revoked
         ? []
         : [
-          ...(!row.confirmed && row.guest ? ["confirm" as const] : []),
+          ...(!row.confirmed && row.guest && typeof row.expires === "number" && row.expires > Date.now()
+            ? ["confirm" as const]
+            : []),
           ...(row.demo === true ? ["reset" as const] : []),
           "remove"
         ]

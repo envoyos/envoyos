@@ -4,7 +4,7 @@ Home handles owner enrollment and passkey sign-in. Each application receives its
 
 ## Enroll the first owner
 
-1. Open the private bootstrap link on the configured Home origin while the link is valid.
+1. Open `/auth` on the configured Home origin and enter the private bootstrap secret before it expires.
 2. Create a passkey and save the recovery codes somewhere you can reach without the installation.
 3. Add another passkey on a separate device. Open Console and complete the redirect through `/auth`.
 

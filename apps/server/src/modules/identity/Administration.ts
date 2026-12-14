@@ -97,7 +97,7 @@ export const administration = Effect.fnUntraced(
       return HttpServerResponse.jsonUnsafe({ ok: true }).pipe(cookie(familyCookie, "", "0 seconds"))
     }
     if (op === "vault-rotate") {
-      const service = yield* Credentials.pipe(Effect.provide(Credentials.layer))
+      const service = yield* Credentials
       return HttpServerResponse.jsonUnsafe(yield* service.rotate(call))
     }
 

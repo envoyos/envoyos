@@ -15,7 +15,6 @@ import { bigint, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid
  * @since 0.0.1
  */
 export const workflowSchema = pgSchema("workflows")
-const time = () => bigint({ mode: "number" })
 
 /**
  * Run state and the unique replay key per application, principal and job.
@@ -34,7 +33,7 @@ export const runs = workflowSchema.table("runs", {
   environment: text().notNull().default("private"),
   grant: uuid(),
   binding: uuid(),
-  bindingRevision: time(),
+  bindingRevision: bigint({ mode: "number" }),
   target: uuid(),
   key: text().notNull(),
   digest: text().notNull(),
@@ -44,10 +43,10 @@ export const runs = workflowSchema.table("runs", {
   priority: integer().notNull().default(2),
   generation: integer().notNull().default(1),
   failures: integer().notNull().default(0),
-  created: time().notNull(),
-  updated: time().notNull(),
-  deadline: time().notNull(),
-  due: time().notNull(),
+  created: bigint({ mode: "number" }).notNull(),
+  updated: bigint({ mode: "number" }).notNull(),
+  deadline: bigint({ mode: "number" }).notNull(),
+  due: bigint({ mode: "number" }).notNull(),
   dispatched: text(),
   progress: integer().notNull().default(0),
   sequence: integer().notNull().default(0),
@@ -68,7 +67,6 @@ export const runs = workflowSchema.table("runs", {
  * @since 0.0.1
  */
 export type Run = typeof runs.$inferSelect
-const runId = () => uuid().notNull().references(() => runs.id, { onDelete: "cascade" })
 
 /**
  * One worker lease and outcome per execution generation.
@@ -78,13 +76,13 @@ const runId = () => uuid().notNull().references(() => runs.id, { onDelete: "casc
  * @since 0.0.1
  */
 export const attempts = workflowSchema.table("attempts", {
-  run: runId(),
+  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
   generation: integer().notNull(),
   machine: text().notNull(),
-  started: time().notNull(),
-  finished: time(),
+  started: bigint({ mode: "number" }).notNull(),
+  finished: bigint({ mode: "number" }),
   outcome: text(),
-  lease: time()
+  lease: bigint({ mode: "number" })
 }, (r) => [primaryKey({ columns: [r.run, r.generation] })])
 
 /**
@@ -96,13 +94,13 @@ export const attempts = workflowSchema.table("attempts", {
  */
 export const approvals = workflowSchema.table("approvals", {
   id: uuid().primaryKey().defaultRandom(),
-  run: runId(),
+  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
   generation: integer().notNull(),
   digest: text().notNull(),
   approver: text().notNull(),
-  expires: time().notNull(),
+  expires: bigint({ mode: "number" }).notNull(),
   decision: text(),
-  decided: time()
+  decided: bigint({ mode: "number" })
 }, (r) => [unique().on(r.run, r.generation)])
 
 /**
@@ -113,9 +111,9 @@ export const approvals = workflowSchema.table("approvals", {
  * @since 0.0.1
  */
 export const history = workflowSchema.table("history", {
-  run: runId(),
+  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
   sequence: integer().notNull(),
-  at: time().notNull(),
+  at: bigint({ mode: "number" }).notNull(),
   actor: text().notNull(),
   state: text().$type<typeof runStatus.Type>().notNull(),
   detail: text().notNull(),
@@ -130,8 +128,8 @@ export const history = workflowSchema.table("history", {
  * @since 0.0.1
  */
 export const reports = workflowSchema.table("reports", {
-  run: runId().primaryKey(),
+  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }).primaryKey(),
   resource: uuid().notNull(),
-  published: time(),
-  compensated: time()
+  published: bigint({ mode: "number" }),
+  compensated: bigint({ mode: "number" })
 })

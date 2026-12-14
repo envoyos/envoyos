@@ -14,6 +14,7 @@
     "@effect/platform-node": "catalog:",
     "@envoyos/agents": "workspace:*",
     "@envoyos/ai": "workspace:*",
+    "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",

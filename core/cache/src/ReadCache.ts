@@ -4,14 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Cache, Clock, Context, Effect, Layer, Metric, Option, Schema, Semaphore } from "effect"
-import { createHash } from "node:crypto"
 
 import { cacheConfig, connect } from "./Valkey.ts"
-
-const requests = Metric.counter("platform_cache_requests_total", { incremental: true })
-
-const hitPercent = Metric.gauge("platform_cache_hit_percent")
 
 const policies = {
   settings: { capacity: 512, ttl: 60000 },
@@ -74,15 +70,24 @@ const make = Effect.gen(function*() {
   })
 
   const record = Effect.fnUntraced(function*(operation: Operation, result: "local" | "valkey" | "miss") {
-    yield* Metric.update(Metric.withAttributes(requests, { operation, result }), 1)
-    yield* Metric.update(hitPercent, 100 * (counts.hits + counts.remoteHits) / (counts.hits + counts.misses))
+    yield* Metric.update(
+      Metric.withAttributes(Metric.counter("platform_cache_requests_total", { incremental: true }), {
+        operation,
+        result
+      }),
+      1
+    )
+    yield* Metric.update(
+      Metric.gauge("platform_cache_hit_percent"),
+      100 * (counts.hits + counts.remoteHits) / (counts.hits + counts.misses)
+    )
   })
 
   const read = Effect.fnUntraced(
     function*<A, I, E, R>(input: ReadKey, schema: Schema.Codec<A, I>, load: Effect.Effect<A, E, R>) {
       const { operation, app, audience, revision, args } = input
       const key = prefix(operation, app) +
-        createHash("sha256").update(JSON.stringify([audience, revision, args])).digest("hex")
+        sha256Hex(JSON.stringify([audience, revision, args]))
       const cache = caches[operation]
       const policy = policies[operation]
 

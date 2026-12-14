@@ -14,7 +14,6 @@ import { definition } from "./Jobs.ts"
 import { approvals, type Run, runs } from "./Schema.ts"
 import { terminal, transition } from "./Transitions.ts"
 
-const queued = Metric.gauge("platform_workflow_ready_sample")
 const claimed: Array<Run["status"]> = ["running", "dispatching", "cancelling"]
 
 /**
@@ -43,7 +42,7 @@ export const reserve = Effect.fn("Queue.reserve")(function*(apps: ReadonlyArray<
       .orderBy(...dispatchOrder).limit(128).for("update", {
         skipLocked: true
       })
-    yield* Metric.update(queued, ready.length)
+    yield* Metric.update(Metric.gauge("platform_workflow_ready_sample"), ready.length)
     const offered = pending.filter((row) => row.status === "dispatching" && !row.dispatched)
     for (const row of ready) {
       const item = definition(row.job, row.version)

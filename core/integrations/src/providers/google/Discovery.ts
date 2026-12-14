@@ -9,10 +9,6 @@ import { Effect, Schema } from "effect"
 import { type Credential, ProviderError } from "../Contract.ts"
 import { send } from "../Transport.ts"
 
-const malformed = new ProviderError({ reason: "Rejected" })
-
-const invalid = new ProviderError({ reason: "Invalid" })
-
 /**
  * Fixed Google API origin.
  *
@@ -46,7 +42,7 @@ export const identify = Effect.fn("Provider.identify")(
     const subject = account.sub
 
     if (typeof subject !== "string" && typeof subject !== "number" || !String(subject).trim()) {
-      return yield* malformed
+      return yield* new ProviderError({ reason: "Rejected" })
     }
 
     return { subject: String(subject), label: typeof account.email === "string" ? account.email : String(subject) }
@@ -67,7 +63,7 @@ export const nextPage = Effect.fnUntraced(
     }
 
     if (typeof data.nextPageToken !== "string" || !data.nextPageToken || data.nextPageToken.length > 2048) {
-      return yield* malformed
+      return yield* new ProviderError({ reason: "Rejected" })
     }
 
     return data.nextPageToken
@@ -102,7 +98,7 @@ export const discover = Effect.fn("Provider.discover")(
     const mime = mimeTypes.get(kind)
 
     if (!calendar && !tasks && kind !== "file" && !mime) {
-      return yield* invalid
+      return yield* new ProviderError({ reason: "Invalid" })
     }
 
     const host = tasks ? "https://tasks.googleapis.com" : origin
@@ -123,14 +119,14 @@ export const discover = Effect.fn("Provider.discover")(
     const values = response[calendar || tasks ? "items" : "files"] ?? []
 
     if (!Schema.is(rows)(values)) {
-      return yield* malformed
+      return yield* new ProviderError({ reason: "Rejected" })
     }
 
     const targets: Array<{ id: string; label: string; kind: string }> = []
 
     for (const value of values) {
       if (typeof value.id !== "string" || !value.id) {
-        return yield* malformed
+        return yield* new ProviderError({ reason: "Rejected" })
       }
 
       const label = value.summary ?? value.title ?? value.name

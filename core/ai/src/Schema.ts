@@ -22,8 +22,6 @@ const scope = () => ({
   environment: text().$type<typeof environment.Type>().notNull()
 })
 
-const amount = (column: string) => bigint(column, { mode: "number" })
-
 /**
  * Immutable model settings. Routing selects the latest revision per profile.
  *
@@ -38,7 +36,7 @@ export const profiles = ai.table("profiles", {
   revision: integer().notNull(),
   current: boolean().notNull(),
   config: jsonb().$type<typeof AI.profile.Type>().notNull(),
-  created: amount("created").notNull()
+  created: bigint("created", { mode: "number" }).notNull()
 }, (table) => [uniqueIndex("model_revision").on(table.owner, table.environment, table.name, table.revision)])
 
 /**
@@ -81,17 +79,17 @@ export const requests = ai.table("requests", {
   state: text().notNull(),
   reason: text(),
   pricing: integer(),
-  reserved: amount("reserved").notNull(),
-  cost: amount("cost"),
+  reserved: bigint("reserved", { mode: "number" }).notNull(),
+  cost: bigint("cost", { mode: "number" }),
   estimated: integer().notNull(),
   input: integer(),
   cached: integer(),
   output: integer(),
   reasoning: integer(),
   tools: integer(),
-  started: amount("started").notNull(),
-  first: amount("first"),
-  finished: amount("finished")
+  started: bigint("started", { mode: "number" }).notNull(),
+  first: bigint("first", { mode: "number" }),
+  finished: bigint("finished", { mode: "number" })
 }, (table) => [
   uniqueIndex("invocation_attempt").on(table.owner, table.environment, table.app, table.key, table.attempt),
   index("usage_period").on(table.owner, table.environment, table.started)

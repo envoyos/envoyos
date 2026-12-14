@@ -25,10 +25,11 @@ import type { Fault } from "./Envelope.ts"
 import { resolveFrame, serverFrame } from "./Location.ts"
 import { transport } from "./Transport.ts"
 
-const reports = Metric.counter("platform_error_reports_total", { incremental: true })
-
 const record = (status: "reported" | "rejected" | "dropped" | "unmapped") =>
-  Metric.update(Metric.withAttributes(reports, { status }), 1)
+  Metric.update(
+    Metric.withAttributes(Metric.counter("platform_error_reports_total", { incremental: true }), { status }),
+    1
+  )
 
 const make = Effect.fnUntraced(function*(revision: string) {
   const deliver = yield* transport(revision)

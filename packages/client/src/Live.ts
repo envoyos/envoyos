@@ -31,7 +31,6 @@ export interface Subscription {
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(LiveMessage))
 const capacity = 32
-const reconnects = Metric.counter("platform_live_reconnects")
 
 /**
  * Opens a credentialed stream when consumed. An initial refresh follows server registration
@@ -77,7 +76,7 @@ export const subscribe = ({ app, baseUrl, id, onStatus, resource }: Subscription
       onStatus?.("connecting")
       source = new EventSource(url, { withCredentials: true })
       source.onopen = () => {
-        if (opened) reconnects.updateUnsafe(1, context)
+        if (opened) Metric.counter("platform_live_reconnects").updateUnsafe(1, context)
         opened = true
         onStatus?.("connected")
       }

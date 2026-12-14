@@ -7,8 +7,6 @@
 import { core } from "@envoyos/database/schema/Idempotency"
 import { bigint, boolean, index, text, uuid } from "drizzle-orm/pg-core"
 
-const deadline = () => bigint("expires_at", { mode: "number" }).notNull()
-
 /**
  * Parent sessions whose removal also revokes their application sessions.
  *
@@ -22,7 +20,7 @@ export const families = core.table("session_families", {
   subject: uuid().notNull(),
   kind: text({ enum: ["owner", "guest"] }).notNull(),
   verified: bigint({ mode: "number" }).notNull(),
-  expires: deadline()
+  expires: bigint("expires_at", { mode: "number" }).notNull()
 })
 
 /**
@@ -54,7 +52,7 @@ export const flows = core.table("authorization_codes", {
   challenge: text().notNull(),
   code: text(),
   family: uuid().references(() => families.id, { onDelete: "cascade" }),
-  expires: deadline()
+  expires: bigint("expires_at", { mode: "number" }).notNull()
 })
 
 /**

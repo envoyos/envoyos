@@ -28,14 +28,13 @@ From the first stable release, use `brew install envoy1084/tap/personal-os` or r
 
 Install Node.js 26.15.0 and pnpm 12.29.0. From the repository root, run `pnpm install --frozen-lockfile`. Pick one command and open its URL. These previews use sample records.
 
-| Site    | Command                | URL                                                    |
-| ------- | ---------------------- | ------------------------------------------------------ |
-| Home    | `pnpm preview:home`    | [Launcher](http://localhost:4001/?preview=home)        |
-| Auth    | Same Home process      | [Enrollment](http://localhost:4001/auth?preview=setup) |
-| Share   | `pnpm preview:share`   | [Shared file](http://localhost:4003/?preview=file)     |
-| Console | `pnpm preview:console` | [Workspace](http://localhost:4004/?preview=workspace)  |
-
-| Platform UI kit | `pnpm preview:uikit` | [Components](http://localhost:4000/) |
+| Site            | Command                | URL                                                    |
+| --------------- | ---------------------- | ------------------------------------------------------ |
+| Home            | `pnpm preview:home`    | [Launcher](http://localhost:4001/?preview=home)        |
+| Auth            | Same Home process      | [Enrollment](http://localhost:4001/auth?preview=setup) |
+| Share           | `pnpm preview:share`   | [Shared file](http://localhost:4003/?preview=file)     |
+| Console         | `pnpm preview:console` | [Workspace](http://localhost:4004/?preview=workspace)  |
+| Platform UI kit | `pnpm preview:uikit`   | [Components](http://localhost:4000/)                   |
 
 For a local installation with PostgreSQL and object storage, start Docker and follow [local development](docs/development/README.md). Use `pnpm dev:stop` to stop the services and keep their volumes.
 

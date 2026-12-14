@@ -9,6 +9,7 @@ COPY core/database/package.json core/database/
 COPY core/identity/package.json core/identity/
 COPY core/sharing/package.json core/sharing/
 COPY core/storage/package.json core/storage/
+COPY core/crypto/package.json core/crypto/
 COPY core/cache/package.json core/cache/
 COPY core/settings/package.json core/settings/
 COPY core/search/package.json core/search/
@@ -36,6 +37,7 @@ COPY core/database core/database
 COPY core/identity core/identity
 COPY core/sharing core/sharing
 COPY core/storage core/storage
+COPY core/crypto core/crypto
 COPY core/cache core/cache
 COPY core/settings core/settings
 COPY core/search core/search
@@ -59,6 +61,7 @@ COPY --from=build /workspace/core/database/dist core/database/dist
 COPY --from=build /workspace/core/identity/dist core/identity/dist
 COPY --from=build /workspace/core/sharing/dist core/sharing/dist
 COPY --from=build /workspace/core/storage/dist core/storage/dist
+COPY --from=build /workspace/core/crypto/dist core/crypto/dist
 COPY --from=build /workspace/core/cache/dist core/cache/dist
 COPY --from=build /workspace/core/settings/dist core/settings/dist
 COPY --from=build /workspace/core/search/dist core/search/dist

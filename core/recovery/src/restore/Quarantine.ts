@@ -35,8 +35,6 @@ export class QuarantineError extends Schema.TaggedError<QuarantineError>()("Quar
   reason: Schema.Literals(["NotIsolated", "WrongPhase", "InvalidEvidence", "Conflict"])
 }) {}
 
-const conflict = new QuarantineError({ reason: "Conflict" })
-
 const isolated = Effect.fnUntraced(function*(tx: Transaction) {
   const { rows: [host] } = yield* tx.execute<{ enabled: boolean }>(sql`
     select current_setting('workspace.isolated_restore', true) = 'on' as enabled
@@ -136,12 +134,12 @@ export const reviewConnection = Effect.fn("Recovery.reviewConnection")(function*
     const [account] = yield* tx.select().from(connections).innerJoin(owner, eq(owner.id, connections.owner))
       .where(eq(connections.id, id)).for("update")
 
-    if (!account) return yield* conflict
+    if (!account) return yield* new QuarantineError({ reason: "Conflict" })
 
     const row = account.connections
 
     if (row.state === "active") return { id, state: row.state }
-    if (row.state !== "quarantined") return yield* conflict
+    if (row.state !== "quarantined") return yield* new QuarantineError({ reason: "Conflict" })
 
     const [credential] = yield* tx.update(vault).set({ suspended: false }).where(and(
       eq(vault.id, row.credential),
@@ -151,7 +149,7 @@ export const reviewConnection = Effect.fn("Recovery.reviewConnection")(function*
       eq(vault.suspended, true)
     )).returning({ id: vault.id })
 
-    if (!credential) return yield* conflict
+    if (!credential) return yield* new QuarantineError({ reason: "Conflict" })
 
     yield* tx.update(connections).set({ state: "active" }).where(eq(connections.id, id))
     yield* audit(call, "recovery.connection", id)
@@ -182,7 +180,7 @@ export const reconcile = Effect.fn("Recovery.reconcile")(
 
       const run = yield* locked(tx, runId)
 
-      if (run.key !== key) return yield* conflict
+      if (run.key !== key) return yield* new QuarantineError({ reason: "Conflict" })
 
       const detail = "recovery " + outcome + " " + digest(JSON.stringify([entry.point, key, evidence.trim()]))
 
@@ -190,13 +188,15 @@ export const reconcile = Effect.fn("Recovery.reconcile")(
         const [decision] = yield* tx.select({ detail: history.detail }).from(history)
           .where(and(eq(history.run, runId), eq(history.sequence, run.sequence), eq(history.actor, "recovery")))
 
-        if (decision?.detail !== detail) return yield* conflict
+        if (decision?.detail !== detail) return yield* new QuarantineError({ reason: "Conflict" })
 
         return { id: run.id, status: run.status, generation: run.generation }
       }
 
       if (outcome === "absent") {
-        if (call.now >= run.deadline || run.job === "report.generate" && run.checkpoint) return yield* conflict
+        if (call.now >= run.deadline || run.job === "report.generate" && run.checkpoint) {
+          return yield* new QuarantineError({ reason: "Conflict" })
+        }
 
         yield* authorize(tx, run)
       }

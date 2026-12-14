@@ -4,24 +4,24 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Config, Effect, FileSystem, Option, Schema, Stream } from "effect"
-import { createHash, createPrivateKey, createPublicKey, sign, verify } from "node:crypto"
+import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto"
 import { isAbsolute, join } from "node:path"
 
 import { identifier, RecoveryError, verified } from "../RecoveryPoint.ts"
 
-const invalid = new RecoveryError({ reason: "Archive" })
 const directory = Effect.gen(function*() {
   const root = yield* Config.option(Config.NonEmptyString("RECOVERY_REPOSITORY"))
-  if (Option.isSome(root)) return isAbsolute(root.value) ? root.value : yield* invalid
+  if (Option.isSome(root)) return isAbsolute(root.value) ? root.value : yield* new RecoveryError({ reason: "Archive" })
   const provider = yield* Config.option(Config.String("BACKUP_PROVIDER"))
   if (Option.getOrUndefined(provider) === "filesystem") return yield* Config.NonEmptyString("BACKUP_DIRECTORY")
 })
 
 const bucket = Effect.gen(function*() {
   const provider = yield* StorageProvider
-  if (!provider.isolatedBucket("recovery")) return yield* invalid
+  if (!provider.isolatedBucket("recovery")) return yield* new RecoveryError({ reason: "Archive" })
   return provider
 })
 
@@ -37,23 +37,25 @@ const maximum = 32 * 1024 ** 2
  * @since 0.0.1
  */
 export const load = Effect.fnUntraced(function*(id: string, type: File) {
-  if (!Schema.is(identifier)(id)) return yield* invalid
+  if (!Schema.is(identifier)(id)) return yield* new RecoveryError({ reason: "Archive" })
   const root = yield* directory
   if (root) {
     const fs = yield* FileSystem.FileSystem
     const name = join(root, id + "." + type)
     const info = yield* fs.lstat(name)
-    if (info.type !== "File" || info.size <= 0 || info.size > maximum) return yield* invalid
+    if (info.type !== "File" || info.size <= 0 || info.size > maximum) {
+      return yield* new RecoveryError({ reason: "Archive" })
+    }
     return Buffer.from(yield* fs.readFile(name))
   }
 
   const provider = yield* bucket
   const key = path(type, id)
   const { size } = yield* provider.head("recovery", key)
-  if (size <= 0 || size > maximum) return yield* invalid
+  if (size <= 0 || size > maximum) return yield* new RecoveryError({ reason: "Archive" })
   const source = yield* provider.read("recovery", key, { start: 0, end: size - 1 })
   const bytes = Buffer.concat(yield* Stream.runCollect(source))
-  if (bytes.length !== size) return yield* invalid
+  if (bytes.length !== size) return yield* new RecoveryError({ reason: "Archive" })
   return bytes
 })
 
@@ -64,9 +66,7 @@ export const load = Effect.fnUntraced(function*(id: string, type: File) {
  * @category operations
  * @since 0.0.1
  */
-export const checksum = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex")
-
-const signature = new RecoveryError({ reason: "Signature" })
+export { sha256Hex as checksum }
 
 /**
  * Use an independent Ed25519 signing key. Verification keys travel out of band.
@@ -84,11 +84,11 @@ export const seal = Effect.fnUntraced(function*(record: unknown) {
     try: () => {
       const privateKey = createPrivateKey(key)
 
-      if (privateKey.asymmetricKeyType !== "ed25519") throw signature
+      if (privateKey.asymmetricKeyType !== "ed25519") throw new RecoveryError({ reason: "Signature" })
 
       return JSON.stringify({ body, signature: sign(null, Buffer.from(body), privateKey).toString("base64") })
     },
-    catch: () => signature
+    catch: () => new RecoveryError({ reason: "Signature" })
   })
 })
 
@@ -104,7 +104,9 @@ const envelope = Schema.fromJsonString(Schema.Struct({ body: Schema.String, sign
 export const authenticate = Effect.fnUntraced(function*(text: string) {
   const fs = yield* FileSystem.FileSystem
   const key = yield* fs.readFileString(yield* Config.String("RECOVERY_PUBLIC_FILE"))
-  const signed = yield* Schema.decodeUnknownEffect(envelope)(text).pipe(Effect.mapError(() => signature))
+  const signed = yield* Schema.decodeUnknownEffect(envelope)(text).pipe(
+    Effect.mapError(() => new RecoveryError({ reason: "Signature" }))
+  )
 
   const valid = yield* Effect.try({
     try: () => {
@@ -113,10 +115,10 @@ export const authenticate = Effect.fnUntraced(function*(text: string) {
       return publicKey.asymmetricKeyType === "ed25519" &&
         verify(null, Buffer.from(signed.body), publicKey, Buffer.from(signed.signature, "base64"))
     },
-    catch: () => signature
+    catch: () => new RecoveryError({ reason: "Signature" })
   })
 
-  if (!valid) return yield* signature
+  if (!valid) return yield* new RecoveryError({ reason: "Signature" })
 
   return signed.body
 })
@@ -130,7 +132,9 @@ export const authenticate = Effect.fnUntraced(function*(text: string) {
  */
 export const publish = Effect.fnUntraced(function*(id: string, type: File, content: string | Uint8Array) {
   const bytes = Buffer.from(content)
-  if (!Schema.is(identifier)(id) || !bytes.length || bytes.length > maximum) return yield* invalid
+  if (!Schema.is(identifier)(id) || !bytes.length || bytes.length > maximum) {
+    return yield* new RecoveryError({ reason: "Archive" })
+  }
   const root = yield* directory
   if (!root) return yield* (yield* bucket).put("recovery", path(type, id), bytes)
   const fs = yield* FileSystem.FileSystem

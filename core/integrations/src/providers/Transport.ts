@@ -9,22 +9,14 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { type Credential, type Operation, ProviderError, type Request } from "./Contract.ts"
 
-const denied = new ProviderError({ reason: "Denied" })
-
-const unavailable = new ProviderError({ reason: "Temporary" })
-
-const uncertain = new ProviderError({ reason: "Unknown" })
-
-const malformed = new ProviderError({ reason: "Rejected" })
-
 const base = Effect.fnUntraced(function*(provider: Operation["provider"], origin: string, host: string) {
-  if (provider === "workspace") return yield* denied
+  if (provider === "workspace") return yield* new ProviderError({ reason: "Denied" })
 
   const fixtures = yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))
   const override = yield* Config.option(Config.String("PROVIDER_FIXTURE_ORIGIN"))
 
   if (provider !== "google" && provider !== "posthog" && (origin !== host || !/^https:\/\/[a-z.]+$/.test(host))) {
-    return yield* denied
+    return yield* new ProviderError({ reason: "Denied" })
   }
 
   if (fixtures && Option.isSome(override)) {
@@ -33,19 +25,19 @@ const base = Effect.fnUntraced(function*(provider: Operation["provider"], origin
     if (
       !url || url.origin !== override.value || url.protocol !== "http:" || url.hostname !== "127.0.0.1" || !url.port
     ) {
-      return yield* denied
+      return yield* new ProviderError({ reason: "Denied" })
     }
 
     if (provider !== "posthog" || origin === url.origin) {
       return url.origin
     }
 
-    return yield* denied
+    return yield* new ProviderError({ reason: "Denied" })
   }
 
   if (provider === "google") {
     if (origin !== "https://www.googleapis.com" || !/^https:\/\/[a-z]+\.googleapis\.com$/.test(host)) {
-      return yield* denied
+      return yield* new ProviderError({ reason: "Denied" })
     }
 
     return host
@@ -62,11 +54,11 @@ const base = Effect.fnUntraced(function*(provider: Operation["provider"], origin
       origin
     )
   ) {
-    return yield* denied
+    return yield* new ProviderError({ reason: "Denied" })
   }
 
   return origin
-}, Effect.catchTag("ConfigError", () => Effect.fail(denied)))
+}, Effect.catchTag("ConfigError", () => Effect.fail(new ProviderError({ reason: "Denied" }))))
 
 /**
  * Sends one request without following redirects or propagating private URL parameters to traces.
@@ -91,7 +83,7 @@ export const send = Effect.fn("Provider.send")(function*(
     !url || url.origin !== origin || url.pathname !== request.path || url.username || url.password || url.search ||
     url.hash
   ) {
-    return yield* denied
+    return yield* new ProviderError({ reason: "Denied" })
   }
 
   for (const [name, value] of Object.entries(request.query ?? {})) {
@@ -114,7 +106,7 @@ export const send = Effect.fn("Provider.send")(function*(
       Effect.mapError(() => new ProviderError({ reason: "Invalid" }))
     )
 
-  const failure = write ? uncertain : unavailable
+  const failure = write ? new ProviderError({ reason: "Unknown" }) : new ProviderError({ reason: "Temporary" })
 
   return yield* Effect.scoped(Effect.gen(function*() {
     const client = HttpClient.withScope(yield* HttpClient.HttpClient)
@@ -126,7 +118,7 @@ export const send = Effect.fn("Provider.send")(function*(
     }
 
     if (status === 403) {
-      return yield* denied
+      return yield* new ProviderError({ reason: "Denied" })
     }
 
     if (status === 404) {
@@ -147,7 +139,7 @@ export const send = Effect.fn("Provider.send")(function*(
     }
 
     if (status < 200 || status >= 300) {
-      return yield* malformed
+      return yield* new ProviderError({ reason: "Rejected" })
     }
 
     if (status === 204) {
@@ -161,7 +153,7 @@ export const send = Effect.fn("Provider.send")(function*(
       size += bytes.length
 
       if (size > 4 * 1024 * 1024) {
-        return Effect.fail(write ? uncertain : malformed)
+        return Effect.fail(write ? new ProviderError({ reason: "Unknown" }) : new ProviderError({ reason: "Rejected" }))
       }
 
       chunks.push(bytes)
@@ -176,17 +168,19 @@ export const send = Effect.fn("Provider.send")(function*(
     const raw = Buffer.concat(chunks).toString()
 
     if (raw.includes(Redacted.value(credential.token))) {
-      return yield* (write ? uncertain : malformed)
+      return yield* (write ? new ProviderError({ reason: "Unknown" }) : new ProviderError({ reason: "Rejected" }))
     }
 
     const decoded = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(raw).pipe(
-      Effect.mapError(() => write ? uncertain : malformed)
+      Effect.mapError(() =>
+        write ? new ProviderError({ reason: "Unknown" }) : new ProviderError({ reason: "Rejected" })
+      )
     )
 
     if (provider === "github" && Array.isArray(decoded)) return { items: decoded } as Schema.JsonObject
 
     if (!Schema.is(Schema.JsonObject)(decoded) || provider === "cloudflare" && decoded.success !== true) {
-      return yield* (write ? uncertain : malformed)
+      return yield* (write ? new ProviderError({ reason: "Unknown" }) : new ProviderError({ reason: "Rejected" }))
     }
 
     return decoded

@@ -36,8 +36,6 @@ if (registered.size !== operations.length) {
   throw new Error("Duplicate provider operation")
 }
 
-const invalid = new ProviderError({ reason: "Invalid" })
-
 /**
  * Validates a caller's input before charging rate budgets or requesting approval.
  *
@@ -47,15 +45,15 @@ const invalid = new ProviderError({ reason: "Invalid" })
  */
 export const validate = Effect.fn("Provider.validate")(function*(operation: Operation, input: unknown) {
   if (registered.get(operation.name) !== operation) {
-    return yield* invalid
+    return yield* new ProviderError({ reason: "Invalid" })
   }
 
   if (!Schema.is(Schema.JsonObject)(input)) {
-    return yield* invalid
+    return yield* new ProviderError({ reason: "Invalid" })
   }
 
   return yield* Schema.decodeUnknownEffect(operation.input, { onExcessProperty: "error" })(input).pipe(
-    Effect.mapError(() => invalid)
+    Effect.mapError(() => new ProviderError({ reason: "Invalid" }))
   )
 })
 
@@ -95,14 +93,14 @@ export const execute = Effect.fn("Provider.execute")(
     const { target, cursor } = choice
 
     if (!adapters[operation.provider].validTarget(target, operation.target)) {
-      return yield* invalid
+      return yield* new ProviderError({ reason: "Invalid" })
     }
 
     if (
       cursor &&
       (!operation.paged || cursor.length > 2048 || operation.provider === "posthog" && !/^\d{1,12}$/.test(cursor))
     ) {
-      return yield* invalid
+      return yield* new ProviderError({ reason: "Invalid" })
     }
 
     const request = operation.request(target, input)

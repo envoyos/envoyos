@@ -13,24 +13,39 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { access } from "../system/Access.ts"
 
-const duration = Metric.histogram("platform_browser_duration_ms", {
-  boundaries: [10, 25, 50, 100, 200, 500, 1000, 1800, 2500, 4000, 8000, 15000, 30000]
-})
-
-const layout = Metric.histogram("platform_browser_cls", { boundaries: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5] })
-
-const events = Metric.counter("platform_browser_events_total", { incremental: true })
-
 const observe = Effect.fnUntraced(function*(app: string, event: typeof observation.Type) {
   if (event._tag === "duration") {
-    return yield* Metric.update(Metric.withAttributes(duration, { app, operation: event.operation }), event.value)
+    return yield* Metric.update(
+      Metric.withAttributes(
+        Metric.histogram("platform_browser_duration_ms", {
+          boundaries: [10, 25, 50, 100, 200, 500, 1000, 1800, 2500, 4000, 8000, 15000, 30000]
+        }),
+        { app, operation: event.operation }
+      ),
+      event.value
+    )
   }
 
-  if (event._tag === "shift") return yield* Metric.update(Metric.withAttributes(layout, { app }), event.value)
+  if (event._tag === "shift") {
+    return yield* Metric.update(
+      Metric.withAttributes(
+        Metric.histogram("platform_browser_cls", { boundaries: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5] }),
+        { app }
+      ),
+      event.value
+    )
+  }
 
   const status = event._tag === "api_failure" ? event.status : "error"
 
-  yield* Metric.update(Metric.withAttributes(events, { app, operation: event._tag, status }), 1)
+  yield* Metric.update(
+    Metric.withAttributes(Metric.counter("platform_browser_events_total", { incremental: true }), {
+      app,
+      operation: event._tag,
+      status
+    }),
+    1
+  )
 
   if (event._tag === "resource") return
 

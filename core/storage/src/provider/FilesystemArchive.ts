@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Config, Effect, FileSystem, type PlatformError, Stream } from "effect"
-import { createHash } from "node:crypto"
 import { isAbsolute, join } from "node:path"
 
 import { invalid, ProviderError } from "./Errors.ts"
@@ -28,7 +28,7 @@ export const filesystemArchive = Effect.gen(function*() {
     return yield* invalid
   }
 
-  const path = (key: string) => join(root, createHash("sha256").update(key).digest("hex"))
+  const path = (key: string) => join(root, sha256Hex(key))
 
   const publish = Effect.fnUntraced(function*(key: string, source: Stream.Stream<Uint8Array, ProviderError>) {
     const temporary = yield* fs.makeTempFileScoped({ directory: root }).pipe(Effect.mapError(failure))

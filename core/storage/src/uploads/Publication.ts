@@ -4,12 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { and, eq, isNull } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
-import { createHash, randomUUID } from "node:crypto"
+import { randomUUID } from "node:crypto"
 
 import { type Access, event, UploadError } from "../Contract.ts"
 import { StorageProvider } from "../provider/StorageProvider.ts"
@@ -85,7 +86,7 @@ export const publish = Effect.fnUntraced(
     const staged = yield* Effect.forEach(outputs, ({ variant, body }) => Effect.gen(function*() {
       const preview = variant === "auto-preview"
       const path = app + "/objects/" + randomUUID()
-      const sha256 = createHash("sha256").update(body).digest("hex")
+      const sha256 = sha256Hex(body)
       yield* provider.put(location, path, body)
       const verified = yield* provider.verify(location, path)
       if (verified.size !== body.length || verified.sha256 !== sha256) {

@@ -11,12 +11,6 @@ import { Clock, Effect, Metric, Random } from "effect"
 import { type Envelope, supports } from "./Events.ts"
 import { attempts, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
 
-const recent = Metric.gauge("platform_events_published_last_minute")
-const backlog = Metric.gauge("platform_events_backlog")
-const oldest = Metric.gauge("platform_events_oldest_ms")
-const failed = Metric.counter("platform_events_failures")
-const duration = Metric.gauge("platform_events_last_delivery_ms")
-const delivered = Metric.counter("platform_events_delivered")
 const key = (event: string, subscriber: string) =>
   and(eq(deliveries.event, event), eq(deliveries.subscriber, subscriber))
 
@@ -149,8 +143,11 @@ export const acknowledge = Effect.fn("Events.acknowledge")(function*(claim: Clai
         eq(attempts.generation, claim.generation)
       )
     )
-    yield* Metric.update(result === "completed" ? delivered : failed, 1)
-    yield* Metric.update(duration, now - claim.started)
+    yield* Metric.update(
+      result === "completed" ? Metric.counter("platform_events_delivered") : Metric.counter("platform_events_failures"),
+      1
+    )
+    yield* Metric.update(Metric.gauge("platform_events_last_delivery_ms"), now - claim.started)
     return true
   }))
 })
@@ -199,13 +196,16 @@ export const dispatch = Effect.fn("Events.dispatch")(function*(consumers: Readon
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
   const [published] = yield* db.select({ total: count() }).from(outbox).where(gt(outbox.occurred, now - 60000))
-  yield* Metric.update(recent, published.total)
+  yield* Metric.update(Metric.gauge("platform_events_published_last_minute"), published.total)
   const [summary] = yield* db.select({ total: count(), oldest: min(outbox.occurred) }).from(deliveries).innerJoin(
     outbox,
     eq(deliveries.event, outbox.id)
   ).where(inArray(deliveries.state, ["pending", "claimed", "retry"]))
-  yield* Metric.update(backlog, summary.total)
-  yield* Metric.update(oldest, summary.oldest ? Math.max(0, now - summary.oldest) : 0)
+  yield* Metric.update(Metric.gauge("platform_events_backlog"), summary.total)
+  yield* Metric.update(
+    Metric.gauge("platform_events_oldest_ms"),
+    summary.oldest ? Math.max(0, now - summary.oldest) : 0
+  )
   yield* Effect.forEach(consumers, ([id, consume]) => Effect.gen(function*() {
     const claims = yield* reserve(id)
     yield* Effect.forEach(claims, (claim) =>

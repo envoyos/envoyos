@@ -5,7 +5,7 @@ Target the platform release `0.0.1`. Use `@envoyos/*` for workspace packages. Ke
 ## Where work belongs
 
 - Keep platform plans in the root `research/`. The runtime, infrastructure, shared contracts, Console, Home, system UI and release work belong there.
-- Give each product its own `modules/<id>/research/`. Keep the whole product together, including its frontend, server, schema, design system and extensions. A product has its own numbering starting at 001.
+- Keep each independent product in its own repository with its own `research/`. Keep the whole product together, including its frontend, server, schema, design system and extensions. A product has its own numbering starting at 001.
 - For work that crosses a boundary, put the common contract and rollout in the root plan. Link each product's adoption plan in both directions. Keep one owner for each decision.
 - In a fresh clone, add a line containing `research/` to the local exclude file returned by `git rev-parse --git-path info/exclude` if absent. The unanchored rule covers every depth. Never force-add local research. Keep durable architecture decisions and runbooks in tracked docs when the behavior lands.
 - At each scope, create `plan/`, `progress/` and `scratchpad/` under its research folder. Read relevant root and module plans, latest progress and legacy `progress.md` before work. Use the next local plan number. Write `progress/NNN-P-slug.md` for step P of plan NNN. For unplanned work use `progress/000-YYYY-MM-DD-slug.md`. Include status, date, evidence, commits and next action. Never import scratch work.
@@ -48,9 +48,17 @@ Follow Effect TSDoc conventions in source modules. Start each module with a shor
 
 Before committing, reread the diff as an external maintainer. Check for duplicate domain rules, redundant queries, unnecessary indirection, missing TSDoc and stale examples. Verify public behavior after moving code.
 
+## Declarations and package boundaries
+
+- Inline Drizzle column builders, UUID defaults, metric instruments and tagged error construction where used. A column should show its type, nullability, references and default. Construct errors at the failure site so stack traces point to the failing operation.
+- Keep a named declaration when it owns a real policy, shared constraints across columns, a public contract or a lifetime such as a scoped service or a React atom. Preserve identity where callers depend on it. Review definitions and their references together in each file.
+- Use Node’s `randomUUID()` directly. Use `@envoyos/crypto/Digest` for hex SHA-256 over bytes or UTF-8. Keep token encodings and signing rules with their owners. Database transactions and migrations belong in database. Exporters and trace policy belong in telemetry.
+- Add a package for an independently testable contract used by multiple domains. Give it specific exports and a browser or server boundary. Avoid a general utilities package. Keep credentials, admin clients, database roles and provider implementations out of public exports.
+- Treat app capabilities as requests. Check the installation grant, actor, resource scope and quota at the service boundary on every execution path. A frontend toggle never grants access.
+
 ## Browser applications
 
-- Before changing a web app, inspect the equivalent route, screen and atoms in both `~/Projects/Personal/bluechip/apps/web/src` and `~/Projects/Personal/tide/apps/web/src`. Follow their filenames, folder boundaries, imports and loading patterns. If those checkouts are unavailable, use the existing Console features and these rules.
+- Before changing a web app, inspect the equivalent route, screen and atoms in both `~/Projects/Personal/bluechip/apps/web/src` and `~/Projects/envoyos/tide/web/src`. Follow their filenames, folder boundaries, imports and loading patterns. If those checkouts are unavailable, use the existing Console features and these rules.
 - Use `src/client.tsx`, `router.tsx`, `routes/__root.tsx` and the signed-in layout `routes/_app.tsx`. Give each destination its own thin file under `routes/_app/`. Group nested pages by URL and use named params for record IDs. Do not use a catch-all page, a page switch or a common renderer that selects every screen by pathname.
 - Each route imports its named feature screen and declares its data preload. Keep page composition in `features/<domain>/screens/<Name>Screen.tsx`. Put domain queries and mutations in that feature’s `atoms/`, UI in `components/`, React hooks in `hooks/` and pure rules and types in `model/`. Add only directories with real code. Do not collect unrelated domains in a generic records feature.
 - Reserve top-level `atoms/`, `components/`, `hooks/`, `lib/` and `providers/` for code shared across features. Keep the shell responsible for navigation and layout. Keep preview activation in `preview/install.ts`, fixtures under `preview/world/` and simulated changes in `preview/actions.ts`. Preview must never call the live API.

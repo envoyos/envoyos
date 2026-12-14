@@ -11,9 +11,6 @@ import { type inventory, InventoryError } from "./Checkpoint.ts"
 
 type Product = NonNullable<typeof inventory.Type["products"]>[number]
 
-const mismatch = new InventoryError({ reason: "Mismatch", ids: [] })
-const integrity = new InventoryError({ reason: "Integrity", ids: [] })
-
 /**
  * List the product namespace in provider order on both sides of the database checkpoint.
  *
@@ -30,7 +27,7 @@ export const listProducts = Effect.fnUntraced(function*() {
     const page = yield* provider.list(provider.primary, "products/", cursor)
 
     for (const item of page.items) {
-      if (!item.etag) return yield* mismatch
+      if (!item.etag) return yield* new InventoryError({ reason: "Mismatch", ids: [] })
       items.push(item)
     }
 
@@ -55,12 +52,12 @@ export const describeProducts = Effect.fnUntraced(function*(items: Effect.Succes
     const [, app, ...parts] = item.key.split("/")
     const key = parts.join("/")
 
-    if (!app || !key) return yield* mismatch
+    if (!app || !key) return yield* new InventoryError({ reason: "Mismatch", ids: [] })
 
     const { contentType, bytes } = yield* provider.product(app).head(key)
     const { size, sha256 } = yield* provider.verify(provider.primary, item.key)
 
-    if (size !== item.size || size !== bytes) return yield* mismatch
+    if (size !== item.size || size !== bytes) return yield* new InventoryError({ reason: "Mismatch", ids: [] })
 
     products.push({ app, key, contentType, bytes, sha256 })
   }
@@ -96,12 +93,14 @@ export const transferProduct = Effect.fnUntraced(
 
     const result = yield* provider.verify(location, destination)
 
-    if (result.size !== item.bytes || result.sha256 !== item.sha256) return yield* integrity
+    if (result.size !== item.bytes || result.sha256 !== item.sha256) {
+      return yield* new InventoryError({ reason: "Integrity", ids: [] })
+    }
 
     if (mode === "restore") {
       const restored = yield* provider.product(item.app).head(item.key)
 
-      if (restored.contentType !== item.contentType) return yield* integrity
+      if (restored.contentType !== item.contentType) return yield* new InventoryError({ reason: "Integrity", ids: [] })
     }
   }
 )

@@ -230,10 +230,6 @@ export const panels: Record<
   ) => Effect.Effect<Record<string, number>, Effect.Error<ReturnType<Reader>>, Database>
 > = readers
 
-const subscriberAge = Metric.gauge("platform_subscriber_oldest_seconds")
-
-const subscriberCount = Metric.gauge("platform_subscriber_pending")
-
 /**
  * Poll once from the scheduler. Keep subscriber identifiers out of metric names.
  *
@@ -257,7 +253,9 @@ export const collect = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) 
       const measurement = name.slice(name.lastIndexOf(".") + 1)
 
       if (measurement === "seconds" || measurement === "pending") {
-        const metric = measurement === "seconds" ? subscriberAge : subscriberCount
+        const metric = measurement === "seconds"
+          ? Metric.gauge("platform_subscriber_oldest_seconds")
+          : Metric.gauge("platform_subscriber_pending")
 
         yield* Metric.update(Metric.withAttributes(metric, { subscriber: label }), value)
       } else if (apps.includes(label)) {

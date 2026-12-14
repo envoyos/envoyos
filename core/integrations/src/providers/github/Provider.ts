@@ -33,8 +33,6 @@ export const kinds = ["repository"] as const
  */
 export const operations: ReadonlyArray<Operation> = [...code, ...collaboration, ...automation]
 
-const malformed = new ProviderError({ reason: "Rejected" })
-
 /**
  * Resolve the signed-in user by integer ID. A renamed login changes only the label.
  *
@@ -45,7 +43,9 @@ const malformed = new ProviderError({ reason: "Rejected" })
 export const identify = Effect.fn("GitHub.identify")(function*(credential: Credential) {
   const user = yield* send("github", credential, origin, { path: "/user" })
 
-  if (!Schema.is(number)(user.id) || typeof user.login !== "string") return yield* malformed
+  if (!Schema.is(number)(user.id) || typeof user.login !== "string") {
+    return yield* new ProviderError({ reason: "Rejected" })
+  }
 
   return { subject: String(user.id), label: user.login }
 })
@@ -67,7 +67,7 @@ export const discover = Effect.fn("GitHub.discover")(function*(credential: Crede
     query: { page: cursor, per_page: 100, sort: "full_name", direction: "asc" }
   })
 
-  if (!Schema.is(repositories)(response.items)) return yield* malformed
+  if (!Schema.is(repositories)(response.items)) return yield* new ProviderError({ reason: "Rejected" })
 
   const targets = response.items.map(({ id, full_name }) => ({ id: String(id), label: full_name, kind }))
 

@@ -9,8 +9,6 @@ import { randomBytes, randomUUID } from "node:crypto"
 
 import { Items } from "../../src/modules/fixtures/Items.ts"
 
-const password = () => randomBytes(24).toString("hex")
-
 const start = Effect.fnUntraced(function*(storage: boolean) {
   const project = "workspace-test-" + randomUUID()
   const env = {
@@ -18,12 +16,12 @@ const start = Effect.fnUntraced(function*(storage: boolean) {
     HTTPS_PORT: "0",
     S3_PORT: "0",
     VALKEY_PORT: "0",
-    PG_PASSWORD: password(),
-    RUNTIME_PASSWORD: password(),
-    MIGRATOR_PASSWORD: password(),
-    ENGINE_PASSWORD: password(),
-    S3_SECRET: password(),
-    VALKEY_PASSWORD: password()
+    PG_PASSWORD: randomBytes(24).toString("hex"),
+    RUNTIME_PASSWORD: randomBytes(24).toString("hex"),
+    MIGRATOR_PASSWORD: randomBytes(24).toString("hex"),
+    ENGINE_PASSWORD: randomBytes(24).toString("hex"),
+    S3_SECRET: randomBytes(24).toString("hex"),
+    VALKEY_PASSWORD: randomBytes(24).toString("hex")
   }
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
 

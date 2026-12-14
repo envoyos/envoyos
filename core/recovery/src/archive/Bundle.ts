@@ -24,7 +24,6 @@ const required = [
   "runtime_password",
   "valkey_password"
 ]
-const invalid = new RecoveryError({ reason: "Incomplete" })
 
 /**
  * Protect the selected configuration with the same recipient as the private inventory.
@@ -38,7 +37,7 @@ export const capture = Effect.fn("Recovery.bundle")(function*(id: string) {
   const source = yield* Config.String("RECOVERY_KIT")
   const names = yield* fs.readDirectory(source)
 
-  if (required.some((name) => !names.includes(name))) return yield* invalid
+  if (required.some((name) => !names.includes(name))) return yield* new RecoveryError({ reason: "Incomplete" })
 
   const entries = yield* Effect.forEach(
     names,
@@ -46,7 +45,9 @@ export const capture = Effect.fn("Recovery.bundle")(function*(id: string) {
       const path = join(source, name)
       const stat = yield* fs.lstat(path)
 
-      if (stat.type !== "File" || stat.size <= 0 || stat.size > 1048576) return yield* invalid
+      if (stat.type !== "File" || stat.size <= 0 || stat.size > 1048576) {
+        return yield* new RecoveryError({ reason: "Incomplete" })
+      }
 
       const bytes = yield* fs.readFile(path)
 
@@ -60,7 +61,7 @@ export const capture = Effect.fn("Recovery.bundle")(function*(id: string) {
 
   yield* publish(id, "age", bytes)
 
-  if (checksum(yield* load(id, "age")) !== digest) return yield* invalid
+  if (checksum(yield* load(id, "age")) !== digest) return yield* new RecoveryError({ reason: "Incomplete" })
 
   return digest
 })
@@ -77,12 +78,14 @@ export const open = Effect.fn("Recovery.openBundle")(
     const fs = yield* FileSystem.FileSystem
     const bytes = yield* load(point.id, "age")
 
-    if (checksum(bytes) !== point.bundle) return yield* invalid
+    if (checksum(bytes) !== point.bundle) return yield* new RecoveryError({ reason: "Incomplete" })
 
     const json = yield* decrypt(bytes)
     const entries = yield* Schema.decodeUnknownEffect(files)(json.toString("utf8"))
 
-    if (required.some((name) => !Object.hasOwn(entries, name))) return yield* invalid
+    if (required.some((name) => !Object.hasOwn(entries, name))) {
+      return yield* new RecoveryError({ reason: "Incomplete" })
+    }
 
     if (output) {
       yield* fs.makeDirectory(output, { mode: 0o700 })

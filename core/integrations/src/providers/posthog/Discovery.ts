@@ -9,10 +9,6 @@ import { Effect, Schema } from "effect"
 import { type Credential, identifier, ProviderError } from "../Contract.ts"
 import { send } from "../Transport.ts"
 
-const malformed = new ProviderError({ reason: "Rejected" })
-
-const invalid = new ProviderError({ reason: "Invalid" })
-
 /**
  * Default US instance for resolving relative pagination links.
  *
@@ -46,7 +42,7 @@ export const identify = Effect.fn("Provider.identify")(
     const subject = account.uuid ?? account.id
 
     if (typeof subject !== "string" && typeof subject !== "number" || !String(subject).trim()) {
-      return yield* malformed
+      return yield* new ProviderError({ reason: "Rejected" })
     }
 
     return { subject: String(subject), label: typeof account.email === "string" ? account.email : String(subject) }
@@ -75,13 +71,13 @@ export const nextPage = Effect.fnUntraced(
     }
 
     if (typeof data.next !== "string") {
-      return yield* malformed
+      return yield* new ProviderError({ reason: "Rejected" })
     }
 
     const offset = URL.parse(data.next, origin)?.searchParams.get("offset")
 
     if (!offset || !/^\d{1,12}$/.test(offset)) {
-      return yield* malformed
+      return yield* new ProviderError({ reason: "Rejected" })
     }
 
     return offset
@@ -98,7 +94,7 @@ const rows = Schema.Array(Schema.JsonObject)
  * @since 0.0.1
  */
 export const discover = Effect.fnUntraced(function*(credential: Credential, kind: string, cursor?: string) {
-  if (kind !== "project") return yield* invalid
+  if (kind !== "project") return yield* new ProviderError({ reason: "Invalid" })
 
   const account = yield* profile(credential)
   const organizations = Schema.is(rows)(account.organizations) && account.organizations.length
@@ -108,23 +104,23 @@ export const discover = Effect.fnUntraced(function*(credential: Credential, kind
     : []
 
   if (!organizations.length) {
-    return yield* malformed
+    return yield* new ProviderError({ reason: "Rejected" })
   }
 
   if (cursor && cursor.split(":").length !== 2) {
-    return yield* invalid
+    return yield* new ProviderError({ reason: "Invalid" })
   }
 
   const [organization, offset] = cursor?.split(":") ?? [String(organizations[0].id), "0"]
 
   if (!Schema.is(identifier)(organization) || !/^\d{1,12}$/.test(offset)) {
-    return yield* invalid
+    return yield* new ProviderError({ reason: "Invalid" })
   }
 
   const index = organizations.findIndex((item) => item.id === organization)
 
   if (index < 0) {
-    return yield* invalid
+    return yield* new ProviderError({ reason: "Invalid" })
   }
 
   const response = yield* send("posthog", credential, "", {
@@ -133,7 +129,7 @@ export const discover = Effect.fnUntraced(function*(credential: Credential, kind
   })
 
   if (!Schema.is(rows)(response.results)) {
-    return yield* malformed
+    return yield* new ProviderError({ reason: "Rejected" })
   }
 
   const next = yield* nextPage(response, offset)
@@ -142,7 +138,7 @@ export const discover = Effect.fnUntraced(function*(credential: Credential, kind
 
   for (const item of response.results) {
     if (!/^\d+$/.test(String(item.id))) {
-      return yield* malformed
+      return yield* new ProviderError({ reason: "Rejected" })
     }
 
     targets.push({

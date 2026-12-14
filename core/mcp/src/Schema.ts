@@ -16,8 +16,6 @@ import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, text, uui
  */
 export const mcp = pgSchema("mcp")
 
-const moment = (name: string) => bigint(name, { mode: "number" }).notNull()
-
 /**
  * Tokens are revealed only once. Each client is confined to one deployment and its approved app scopes.
  *
@@ -34,14 +32,12 @@ export const clients = mcp.table("clients", {
   audience: text().notNull(),
   digest: text().notNull().unique(),
 
-  created: moment("created"),
-  expires: moment("expires"),
+  created: bigint("created", { mode: "number" }).notNull(),
+  expires: bigint("expires", { mode: "number" }).notNull(),
   revoked: boolean().notNull().default(false),
-  window: moment("window"),
+  window: bigint("window", { mode: "number" }).notNull(),
   requests: integer().notNull().default(0)
 }, (table) => [index("mcp_owner").on(table.owner)])
-
-const client = () => uuid().notNull().references(() => clients.id)
 
 /**
  * A binding revision fixes the connection, target and environment chosen by the owner.
@@ -51,7 +47,7 @@ const client = () => uuid().notNull().references(() => clients.id)
  * @since 0.0.1
  */
 export const grants = mcp.table("grants", {
-  client: client(),
+  client: uuid().notNull().references(() => clients.id),
   app: text().notNull(),
   binding: uuid().notNull(),
   revision: integer().notNull(),
@@ -69,9 +65,9 @@ export const grants = mcp.table("grants", {
 export const sessions = mcp.table("sessions", {
   id: uuid().primaryKey().defaultRandom(),
   digest: text().notNull().unique(),
-  client: client(),
-  started: moment("started"),
-  expires: moment("expires"),
+  client: uuid().notNull().references(() => clients.id),
+  started: bigint("started", { mode: "number" }).notNull(),
+  expires: bigint("expires", { mode: "number" }).notNull(),
   closed: boolean().notNull().default(false)
 }, (table) => [index("mcp_session_client").on(table.client)])
 
@@ -84,10 +80,10 @@ export const sessions = mcp.table("sessions", {
  */
 export const invocations = mcp.table("invocations", {
   id: uuid().primaryKey().defaultRandom(),
-  client: client(),
+  client: uuid().notNull().references(() => clients.id),
   operation: text().notNull(),
   binding: uuid(),
   state: text().notNull(),
   trace: text().notNull(),
-  started: moment("started")
+  started: bigint("started", { mode: "number" }).notNull()
 }, (table) => [index("mcp_activity_client").on(table.client, table.started)])

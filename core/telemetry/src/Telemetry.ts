@@ -15,18 +15,6 @@ import { waterfall } from "./tracing/Waterfall.ts"
 
 const enabledUrl = Schema.String.check(Schema.isPattern(/^https?:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?$/))
 
-const latency = Metric.histogram("platform_http_duration_seconds", {
-  boundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60]
-})
-
-const requests = Metric.counter("platform_http_requests_total", { incremental: true })
-
-const operations = Metric.counter("platform_operations_total", { incremental: true })
-
-const duration = Metric.histogram("platform_operation_duration_seconds", {
-  boundaries: [0.001, 0.005, 0.025, 0.1, 0.5, 1, 5, 30, 60]
-})
-
 const severity = { Trace: 1, Debug: 5, Info: 9, Warn: 13, Error: 17, Fatal: 21, All: 1, None: 0 }
 
 const messages = new Set([
@@ -69,8 +57,19 @@ export const observeHttp = (app: string, operation: string, status: number, ms: 
   const labels = { app, operation, status: Math.floor(status / 100) + "xx" }
 
   return Effect.all([
-    Metric.update(Metric.withAttributes(requests, labels), 1),
-    Metric.update(Metric.withAttributes(latency, labels), ms / 1000)
+    Metric.update(
+      Metric.withAttributes(Metric.counter("platform_http_requests_total", { incremental: true }), labels),
+      1
+    ),
+    Metric.update(
+      Metric.withAttributes(
+        Metric.histogram("platform_http_duration_seconds", {
+          boundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60]
+        }),
+        labels
+      ),
+      ms / 1000
+    )
   ], { discard: true })
 }
 
@@ -112,8 +111,16 @@ export const telemetry = (config: { revision: string; role: string }) =>
       ...(history ? { retain: history.span } : {}),
       emit: (span) => destination?.span(span),
       observe(operation, elapsed, outcome) {
-        Metric.withAttributes(operations, { operation, outcome }).updateUnsafe(1, context)
-        Metric.withAttributes(duration, { operation }).updateUnsafe(elapsed / 1000, context)
+        Metric.withAttributes(Metric.counter("platform_operations_total", { incremental: true }), {
+          operation,
+          outcome
+        }).updateUnsafe(1, context)
+        Metric.withAttributes(
+          Metric.histogram("platform_operation_duration_seconds", {
+            boundaries: [0.001, 0.005, 0.025, 0.1, 0.5, 1, 5, 30, 60]
+          }),
+          { operation }
+        ).updateUnsafe(elapsed / 1000, context)
       }
     })
 

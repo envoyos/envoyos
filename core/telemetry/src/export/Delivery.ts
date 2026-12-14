@@ -10,8 +10,6 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { attributes } from "../Attributes.ts"
 import { snapshot } from "./Metrics.ts"
 
-const lost = Metric.counter("platform_telemetry_dropped_total", { incremental: true })
-
 const scope = { name: "@envoyos/telemetry", version: "0.0.1" }
 
 /**
@@ -38,12 +36,19 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.provideService(HttpClient.TracerPropagationEnabled, false),
       Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
-      Effect.catch(() => Metric.update(Metric.withAttributes(lost, { signal }), size))
+      Effect.catch(() =>
+        Metric.update(
+          Metric.withAttributes(Metric.counter("platform_telemetry_dropped_total", { incremental: true }), { signal }),
+          size
+        )
+      )
     )
 
   const channel = (signal: "traces" | "logs") => {
     const items: Array<object> = []
-    const drops = Metric.withAttributes(lost, { signal })
+    const drops = Metric.withAttributes(Metric.counter("platform_telemetry_dropped_total", { incremental: true }), {
+      signal
+    })
     const offer = (item: object) => {
       if (items.length >= 512) drops.updateUnsafe(1, context)
       else items.push(item)

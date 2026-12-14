@@ -28,12 +28,6 @@ export class WebhookError extends Schema.TaggedError<WebhookError>()("WebhookErr
   reason: Schema.Literals(["Invalid", "Conflict", "Missing"])
 }) {}
 
-const invalid = new WebhookError({ reason: "Invalid" })
-
-const missing = new WebhookError({ reason: "Missing" })
-
-const conflict = new WebhookError({ reason: "Conflict" })
-
 /**
  * Registers an encrypted key for one active connection or one approved target.
  *
@@ -45,7 +39,9 @@ export const create = Effect.fn("Webhooks.create")(function*(call: Call, request
   const { actor, tx } = call
 
   if (actor?.kind !== "owner" || !actor.fresh) return yield* denied
-  if (!Schema.is(registration)(request) || new Set(request.events).size !== request.events.length) return yield* invalid
+  if (!Schema.is(registration)(request) || new Set(request.events).size !== request.events.length) {
+    return yield* new WebhookError({ reason: "Invalid" })
+  }
 
   const id = randomUUID()
 
@@ -72,7 +68,7 @@ export const create = Effect.fn("Webhooks.create")(function*(call: Call, request
       !request.events.every((name) =>
         catalogue.some((entry) => entry.name === name && entry.subscribers.includes("webhooks"))
       )
-    ) return yield* invalid
+    ) return yield* new WebhookError({ reason: "Invalid" })
 
     return { app: request.app, destination: request.destination }
   })
@@ -111,10 +107,10 @@ export const change = Effect.fn("Webhooks.change")(
       and(eq(endpoints.id, id), eq(endpoints.owner, actor.id))
     ).for("update")
 
-    if (!endpoint) return yield* missing
+    if (!endpoint) return yield* new WebhookError({ reason: "Missing" })
 
     if ("key" in request) {
-      if (!Schema.is(signingKey)(request.key)) return yield* invalid
+      if (!Schema.is(signingKey)(request.key)) return yield* new WebhookError({ reason: "Invalid" })
 
       const credential = yield* (yield* Credentials).store(call, "webhooks", id, Redacted.make(request.key))
 
@@ -178,7 +174,7 @@ export const history = Effect.fn("Webhooks.history")(function*(call: Call, id: s
     and(eq(endpoints.id, id), eq(endpoints.owner, call.actor.id))
   )
 
-  if (!endpoint) return yield* missing
+  if (!endpoint) return yield* new WebhookError({ reason: "Missing" })
 
   const incoming = yield* tx.select({ id: receipts.id, kind: receipts.kind, received: receipts.received }).from(
     receipts
@@ -220,11 +216,11 @@ export const replay = Effect.fn("Webhooks.replay")(function*(call: Call, id: str
       and(eq(deliveries.id, id), eq(endpoints.owner, call.actor.id))
     ).for("update")
 
-  if (!row) return yield* missing
+  if (!row) return yield* new WebhookError({ reason: "Missing" })
 
   if (
     (action === "retry" ? row.state !== "failed" : row.state !== "unknown") || (!row.enabled && action !== "confirmed")
-  ) return yield* conflict
+  ) return yield* new WebhookError({ reason: "Conflict" })
 
   const state = action === "confirmed" ? "accepted" : "pending"
 

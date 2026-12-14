@@ -421,6 +421,9 @@ importers:
       '@envoyos/cache':
         specifier: workspace:*
         version: link:../../core/cache
+      '@envoyos/crypto':
+        specifier: workspace:*
+        version: link:../../core/crypto
       '@envoyos/database':
         specifier: workspace:*
         version: link:../../core/database
@@ -687,6 +690,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/crypto':
+        specifier: workspace:*
+        version: link:../crypto
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -696,6 +702,12 @@ importers:
       redis:
         specifier: 6.4.0
         version: 6.4.0
+
+  core/crypto:
+    dependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
 
   core/database:
     dependencies:
@@ -759,6 +771,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/crypto':
+        specifier: workspace:*
+        version: link:../crypto
       '@envoyos/database':
         specifier: workspace:*
         version: link:../database
@@ -889,6 +904,9 @@ importers:
       '@envoyos/ai':
         specifier: workspace:*
         version: link:../ai
+      '@envoyos/crypto':
+        specifier: workspace:*
+        version: link:../crypto
       '@envoyos/database':
         specifier: workspace:*
         version: link:../database
@@ -934,6 +952,9 @@ importers:
       '@envoyos/cache':
         specifier: workspace:*
         version: link:../cache
+      '@envoyos/crypto':
+        specifier: workspace:*
+        version: link:../crypto
       '@envoyos/database':
         specifier: workspace:*
         version: link:../database
@@ -1006,6 +1027,9 @@ importers:
       '@effect/sql-pg':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)
+      '@envoyos/crypto':
+        specifier: workspace:*
+        version: link:../crypto
       '@envoyos/database':
         specifier: workspace:*
         version: link:../database

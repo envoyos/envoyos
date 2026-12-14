@@ -12,8 +12,6 @@ const identity = () => ({
   key: text().notNull()
 })
 
-const revision = () => bigint({ mode: "number" }).notNull()
-
 // Keep the revision after the last reset so an old tab cannot reuse revision zero.
 /**
  * Owner and key revisions shared across override scopes, including after a reset.
@@ -24,7 +22,7 @@ const revision = () => bigint({ mode: "number" }).notNull()
  */
 export const revisions = core.table("setting_revisions", {
   ...identity(),
-  revision: revision()
+  revision: bigint({ mode: "number" }).notNull()
 }, (row) => [primaryKey({ columns: [row.owner, row.key] })])
 
 /**
@@ -39,6 +37,6 @@ export const overrides = core.table("setting_overrides", {
   scope: text({ enum: ["owner", "application", "device"] }).notNull(),
   target: text().notNull(),
   version: integer().notNull(),
-  revision: revision(),
+  revision: bigint({ mode: "number" }).notNull(),
   value: jsonb().notNull()
 }, (row) => [primaryKey({ columns: [row.owner, row.key, row.scope, row.target] })])

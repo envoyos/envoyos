@@ -18,8 +18,6 @@ import { connections } from "../Schema.ts"
  */
 export const webhooks = pgSchema("webhooks")
 
-const time = (name: string) => bigint(name, { mode: "number" })
-
 /**
  * Endpoint ownership and signing key reference. Only receivers have a connection.
  *
@@ -42,10 +40,10 @@ export const endpoints = webhooks.table(
     credential: uuid().notNull().references(() => vault.id),
     version: integer().notNull().default(1),
     enabled: boolean().notNull().default(true),
-    since: time("since").notNull(),
+    since: bigint("since", { mode: "number" }).notNull(),
     rejected: integer().notNull().default(0),
     lastFailure: text("last_failure"),
-    lastRejected: time("last_rejected")
+    lastRejected: bigint("last_rejected", { mode: "number" })
   },
   (t) => [
     index("hook_owner").on(t.owner),
@@ -71,7 +69,7 @@ export const receipts = webhooks.table(
     delivery: text().notNull(),
     kind: text().notNull(),
     digest: text().notNull(),
-    received: time("received").notNull()
+    received: bigint("received", { mode: "number" }).notNull()
   },
   (t) => [
     uniqueIndex("hook_receipt").on(t.provider, t.connection, t.delivery),
@@ -98,8 +96,8 @@ export const deliveries = webhooks.table(
     ),
     generation: integer().notNull().default(0),
     failures: integer().notNull().default(0),
-    created: time("created").notNull(),
-    due: time("due").notNull()
+    created: bigint("created", { mode: "number" }).notNull(),
+    due: bigint("due", { mode: "number" }).notNull()
   },
   (t) => [
     uniqueIndex("hook_delivery").on(t.endpoint, t.event),
@@ -119,8 +117,8 @@ export const attempts = webhooks.table("attempts", {
   delivery: uuid().notNull().references(() => deliveries.id),
   generation: integer().notNull(),
   version: integer().notNull(),
-  started: time("started").notNull(),
-  elapsed: time("elapsed"),
+  started: bigint("started", { mode: "number" }).notNull(),
+  elapsed: bigint("elapsed", { mode: "number" }),
   status: integer(),
   outcome: text().notNull(),
   reason: text()

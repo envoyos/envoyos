@@ -5,13 +5,13 @@
  * @since 0.0.1
  */
 import { NodeServices } from "@effect/platform-node"
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { processingLimit } from "@envoyos/storage/Contract"
 import { UploadScanner } from "@envoyos/storage/provider/ProductObjects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import type { Derivative } from "@envoyos/storage/uploads/Publication"
 import type { Upload } from "@envoyos/storage/uploads/Schema"
 import { Config, Effect, Layer } from "effect"
-import { createHash } from "node:crypto"
 
 import { preview, recognize, scan } from "./Files.ts"
 import { collect, ProcessingError } from "./Transport.ts"
@@ -43,7 +43,7 @@ export const prepareUpload = Effect.fn("Processing.upload")(
 
     const provider = yield* StorageProvider
     const bytes = scanned ?? (yield* collect(yield* provider.read(row.location, key)))
-    if (bytes.length !== row.bytes || createHash("sha256").update(bytes).digest("hex") !== row.sha256) {
+    if (bytes.length !== row.bytes || sha256Hex(bytes) !== row.sha256) {
       return yield* new ProcessingError({ reason: "Unavailable" })
     }
 

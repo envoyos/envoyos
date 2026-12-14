@@ -16,7 +16,7 @@ import { bigint, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from 
  * @since 0.0.1
  */
 export const events = pgSchema("events")
-const numberColumn = (name: string) => bigint(name, { mode: "number" })
+
 const target = () => ({ app: text().notNull(), resource: text().notNull(), resourceId: text("resource_id").notNull() })
 
 /**
@@ -28,7 +28,7 @@ const target = () => ({ app: text().notNull(), resource: text().notNull(), resou
  */
 export const revisions = events.table("revisions", {
   ...target(),
-  revision: numberColumn("revision").notNull()
+  revision: bigint("revision", { mode: "number" }).notNull()
 }, (t) => [primaryKey({ columns: [t.app, t.resource, t.resourceId] })])
 
 /**
@@ -45,8 +45,8 @@ export const outbox = events.table(
     ...target(),
     name: text().notNull(),
     version: integer().notNull(),
-    revision: numberColumn("revision").notNull(),
-    occurred: numberColumn("occurred").notNull(),
+    revision: bigint("revision", { mode: "number" }).notNull(),
+    occurred: bigint("occurred", { mode: "number" }).notNull(),
     trace: text().notNull(),
     originatingSpan: text("originating_span").default(
       sql`nullif(current_setting('workspace.originating_span', true), '')`
@@ -92,7 +92,7 @@ export const deliveries = events.table("deliveries", {
   state: text().$type<DeliveryState>().notNull().default("pending"),
   generation: integer().notNull().default(0),
   failures: integer().notNull().default(0),
-  due: numberColumn("due").notNull(),
+  due: bigint("due", { mode: "number" }).notNull(),
   error: text()
 }, (t) => [primaryKey({ columns: [t.event, t.subscriber] }), index("delivery_due").on(t.subscriber, t.state, t.due)])
 
@@ -106,7 +106,7 @@ export const deliveries = events.table("deliveries", {
 export const attempts = events.table("attempts", {
   ...identity(),
   generation: integer().notNull(),
-  started: numberColumn("started").notNull(),
+  started: bigint("started", { mode: "number" }).notNull(),
   outcome: text().notNull(),
   error: text()
 }, (t) => [primaryKey({ columns: [t.event, t.subscriber, t.generation] })])
@@ -120,7 +120,7 @@ export const attempts = events.table("attempts", {
  */
 export const receipts = events.table("receipts", {
   ...identity(),
-  completed: numberColumn("completed").notNull()
+  completed: bigint("completed", { mode: "number" }).notNull()
 }, (t) => [primaryKey({ columns: [t.event, t.subscriber] })])
 
 /**
@@ -137,7 +137,7 @@ export const audit = events.table("audit", {
   actor: uuid().notNull(),
   reason: text().notNull(),
   action: text().notNull(),
-  at: numberColumn("at").notNull()
+  at: bigint("at", { mode: "number" }).notNull()
 })
 
 /**

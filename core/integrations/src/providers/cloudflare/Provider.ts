@@ -32,8 +32,6 @@ export const kinds = ["zone", "cloudflareAccount"] as const
  */
 export const operations: ReadonlyArray<Operation> = [...accounts, ...zones]
 
-const malformed = new ProviderError({ reason: "Rejected" })
-
 /**
  * Pin a user token by its token ID. A different token requires a new connection.
  *
@@ -44,7 +42,9 @@ const malformed = new ProviderError({ reason: "Rejected" })
 export const identify = Effect.fn("Cloudflare.identify")(function*(credential: Credential) {
   const { result } = yield* send("cloudflare", credential, origin, { path: "/client/v4/user/tokens/verify" })
 
-  if (!Schema.is(Schema.JsonObject)(result) || !Schema.is(resource)(result.id)) return yield* malformed
+  if (!Schema.is(Schema.JsonObject)(result) || !Schema.is(resource)(result.id)) {
+    return yield* new ProviderError({ reason: "Rejected" })
+  }
 
   if (result.status !== "active") return yield* new ProviderError({ reason: "Unauthorized" })
 
@@ -70,7 +70,7 @@ export const discover = Effect.fn("Cloudflare.discover")(function*(credential: C
     query: { page: cursor, per_page: 50 }
   })
 
-  if (!Schema.is(resources)(result)) return yield* malformed
+  if (!Schema.is(resources)(result)) return yield* new ProviderError({ reason: "Rejected" })
 
   const targets = result.map(({ id, name }) => ({ id, label: name, kind }))
 

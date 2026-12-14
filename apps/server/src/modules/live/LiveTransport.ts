@@ -56,8 +56,6 @@ const nats = Effect.gen(function*() {
   }
 })
 
-const failure = Metric.counter("platform_live_transport_errors")
-const healthy = Metric.gauge("platform_live_transport_available")
 const packet = Schema.fromJsonString(
   Schema.Struct({ source: Schema.String.check(Schema.isUUID()), hint: Schema.optionalKey(LiveHint) })
 )
@@ -91,10 +89,10 @@ export const transport = Effect.fnUntraced(
     let interrupted = false
 
     const unavailable = Effect.gen(function*() {
-      yield* Metric.update(failure, 1)
+      yield* Metric.update(Metric.counter("platform_live_transport_errors"), 1)
       if (interrupted) return
       interrupted = true
-      yield* Metric.update(healthy, 0)
+      yield* Metric.update(Metric.gauge("platform_live_transport_available"), 0)
       yield* Effect.logWarning("live transport unavailable")
     })
 
@@ -119,7 +117,7 @@ export const transport = Effect.fnUntraced(
         const { message } = yield* Queue.take(messages)
         const value = decode(message)
         if (Option.isNone(value)) {
-          yield* Metric.update(failure, 1)
+          yield* Metric.update(Metric.counter("platform_live_transport_errors"), 1)
           continue
         }
         const payload = value.value
@@ -127,7 +125,7 @@ export const transport = Effect.fnUntraced(
           if (payload.hint) yield* deliver(payload.hint)
         } else if (!payload.hint) {
           acknowledged = true
-          yield* Metric.update(healthy, 1)
+          yield* Metric.update(Metric.gauge("platform_live_transport_available"), 1)
           if (interrupted) {
             interrupted = false
             yield* deliver("refresh")

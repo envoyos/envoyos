@@ -18,8 +18,6 @@ type Incident = typeof incident.Type
  */
 export const telemetry = pgSchema("telemetry")
 
-const millis = (name: string) => bigint(name, { mode: "number" })
-
 /**
  * One occurrence per fingerprint and firing time. Resolution is terminal for this occurrence.
  *
@@ -34,11 +32,11 @@ export const incidents = telemetry.table("incidents", {
   rule: text().notNull(),
   app: text(),
   severity: text().$type<Incident["severity"]>().notNull(),
-  started: millis("started").notNull(),
-  detected: millis("detected").notNull(),
-  acknowledged: millis("acknowledged"),
-  resolved: millis("resolved"),
-  silencedUntil: millis("silenced_until")
+  started: bigint("started", { mode: "number" }).notNull(),
+  detected: bigint("detected", { mode: "number" }).notNull(),
+  acknowledged: bigint("acknowledged", { mode: "number" }),
+  resolved: bigint("resolved", { mode: "number" }),
+  silencedUntil: bigint("silenced_until", { mode: "number" })
 }, (row) => [
   uniqueIndex("incident_occurrence").on(row.environment, row.fingerprint, row.started),
   index("incident_recent").on(row.environment, row.started, row.id)
@@ -54,6 +52,6 @@ export const incidents = telemetry.table("incidents", {
 export const notes = telemetry.table("notes", {
   id: uuid().primaryKey().defaultRandom(),
   incident: uuid().notNull().references(() => incidents.id, { onDelete: "cascade" }),
-  at: millis("at").notNull(),
+  at: bigint("at", { mode: "number" }).notNull(),
   body: text().notNull()
 }, (row) => [index("incident_notes").on(row.incident, row.at)])

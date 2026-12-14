@@ -32,8 +32,6 @@ export const kinds = ["vercelProject"] as const
  */
 export const operations: ReadonlyArray<Operation> = [...deployments, ...domains]
 
-const malformed = new ProviderError({ reason: "Rejected" })
-
 /**
  * Resolve a Vercel user ID independently of the token's default team.
  *
@@ -44,7 +42,9 @@ const malformed = new ProviderError({ reason: "Rejected" })
 export const identify = Effect.fn("Vercel.identify")(function*(credential: Credential) {
   const { user } = yield* send("vercel", credential, origin, { path: "/v2/user" })
 
-  if (!Schema.is(Schema.JsonObject)(user) || typeof user.id !== "string" || !user.id) return yield* malformed
+  if (!Schema.is(Schema.JsonObject)(user) || typeof user.id !== "string" || !user.id) {
+    return yield* new ProviderError({ reason: "Rejected" })
+  }
 
   return { subject: user.id, label: typeof user.username === "string" ? user.username : user.id }
 })
@@ -80,13 +80,13 @@ export const discover = Effect.fn("Vercel.discover")(function*(credential: Crede
   })
 
   if (!Schema.is(teams)(membership.teams) || !Schema.is(Schema.JsonObject)(membership.pagination)) {
-    return yield* malformed
+    return yield* new ProviderError({ reason: "Rejected" })
   }
 
   const [team] = membership.teams
   const nextTeam = membership.pagination.next
 
-  if (nextTeam != null && !Schema.is(timestamp)(nextTeam)) return yield* malformed
+  if (nextTeam != null && !Schema.is(timestamp)(nextTeam)) return yield* new ProviderError({ reason: "Rejected" })
 
   const response = yield* send("vercel", credential, origin, {
     path: "/v10/projects",
@@ -94,7 +94,7 @@ export const discover = Effect.fn("Vercel.discover")(function*(credential: Crede
   })
 
   if (!Schema.is(projects)(response.projects) || !Schema.is(Schema.JsonObject)(response.pagination)) {
-    return yield* malformed
+    return yield* new ProviderError({ reason: "Rejected" })
   }
 
   const continuation = response.pagination.next
@@ -102,12 +102,12 @@ export const discover = Effect.fn("Vercel.discover")(function*(credential: Crede
   if (
     continuation != null && !Schema.is(timestamp)(continuation) &&
     (typeof continuation !== "string" || !/^[a-zA-Z0-9=_-]{1,1900}$/.test(continuation))
-  ) return yield* malformed
+  ) return yield* new ProviderError({ reason: "Rejected" })
 
   const targets: Array<{ id: string; kind: string; label: string }> = []
 
   for (const project of response.projects) {
-    if (team && project.accountId !== team.id) return yield* malformed
+    if (team && project.accountId !== team.id) return yield* new ProviderError({ reason: "Rejected" })
 
     const scope = Schema.is(teamId)(project.accountId) ? project.accountId + "~" : ""
 

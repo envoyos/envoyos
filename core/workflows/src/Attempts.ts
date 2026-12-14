@@ -29,11 +29,6 @@ export type Outcome =
   | { kind: "failure"; reason: string; temporary: boolean }
   | { kind: "uncertain" }
 
-const duration = Metric.gauge("platform_workflow_last_attempt_ms")
-const starts = Metric.counter("platform_workflow_attempts")
-const retried = Metric.counter("platform_workflow_retries")
-const queueDelay = Metric.gauge("platform_workflow_last_queue_ms")
-
 const permitted = Effect.fnUntraced(function*(tx: Transaction, row: Run, apps: ReadonlyArray<string>) {
   if (row.app !== "system" && !apps.includes(row.app)) return false
   return yield* authorize(tx, row).pipe(
@@ -71,8 +66,8 @@ export const begin = Effect.fn("Attempts.begin")(
         return
       }
       yield* tx.insert(attempts).values({ run: id, generation, machine: runner, started: now, lease: now + 60000 })
-      yield* Metric.update(starts, 1)
-      yield* Metric.update(queueDelay, Math.max(0, now - row.due))
+      yield* Metric.update(Metric.counter("platform_workflow_attempts"), 1)
+      yield* Metric.update(Metric.gauge("platform_workflow_last_queue_ms"), Math.max(0, now - row.due))
       return yield* transition(tx, row, runner, "started", { status: "running" })
     }))
   }
@@ -85,7 +80,7 @@ const failed = Effect.fnUntraced(
     if (!temporary || failures >= (definition(row.job, row.version)?.attempts ?? 1) || now + delay >= row.deadline) {
       return yield* transition(tx, row, actor, reason, { status: "failed", failure: reason, failures })
     }
-    yield* Metric.update(retried, 1)
+    yield* Metric.update(Metric.counter("platform_workflow_retries"), 1)
     return yield* transition(tx, row, actor, reason, {
       status: "retrying",
       due: now + delay,
@@ -172,7 +167,7 @@ export const finish = Effect.fn("Attempts.finish")(
       yield* tx.update(attempts).set({ finished: now, outcome: updated.status, lease: null }).where(
         and(eq(attempts.run, id), eq(attempts.generation, generation))
       )
-      yield* Metric.update(duration, now - attempt.started)
+      yield* Metric.update(Metric.gauge("platform_workflow_last_attempt_ms"), now - attempt.started)
       yield* Effect.logInfo("workflow attempt").pipe(
         Effect.annotateLogs({
           run: id,

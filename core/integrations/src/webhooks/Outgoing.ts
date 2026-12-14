@@ -14,10 +14,6 @@ import { attempts, deliveries, endpoints } from "./Schema.ts"
 import { sign } from "./Signature.ts"
 import { destination, type Dispatch, type Response, send } from "./Transport.ts"
 
-const latency = Metric.gauge("platform_webhook_last_ms")
-
-const attemptsSent = Metric.counter("platform_webhook_attempts")
-
 /**
  * Fan out only scoped references to approved destinations in the subscriber receipt transaction.
  *
@@ -196,8 +192,8 @@ const complete = Effect.fnUntraced(function*(job: Claim, response: Response | un
       and(eq(attempts.delivery, id), eq(attempts.generation, generation))
     )
 
-    yield* Metric.update(latency, elapsed)
-    yield* Metric.update(attemptsSent, 1)
+    yield* Metric.update(Metric.gauge("platform_webhook_last_ms"), elapsed)
+    yield* Metric.update(Metric.counter("platform_webhook_attempts"), 1)
   }))
 })
 

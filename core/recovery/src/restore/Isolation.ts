@@ -15,9 +15,6 @@ import { RecoveryError } from "../RecoveryPoint.ts"
 import { isolation, points } from "../Schema.ts"
 import * as Quarantine from "./Quarantine.ts"
 
-const denied = new RecoveryError({ reason: "Isolation" })
-const conflict = new RecoveryError({ reason: "Conflict" })
-
 const status = Effect.gen(function*() {
   const db = yield* Database
   const { rows: [host] } = yield* db.execute<{ isolated: boolean; boundary: string | null }>(sql`
@@ -40,8 +37,10 @@ export const admit = Effect.fnUntraced(function*(enrollment: boolean) {
   const { isolated, entry, boundary } = yield* status
 
   if (enrollment) {
-    if (!isolated || entry?.phase !== "restored") return yield* denied
-  } else if (isolated || boundary || (entry && entry.phase !== "released")) return yield* denied
+    if (!isolated || entry?.phase !== "restored") return yield* new RecoveryError({ reason: "Isolation" })
+  } else if (isolated || boundary || (entry && entry.phase !== "released")) {
+    return yield* new RecoveryError({ reason: "Isolation" })
+  }
 })
 
 /**
@@ -54,13 +53,13 @@ export const admit = Effect.fnUntraced(function*(enrollment: boolean) {
 export const prepare = Effect.fn("Recovery.prepare")(function*(id: string) {
   const { isolated, entry, boundary } = yield* status
 
-  if (!isolated) return yield* denied
+  if (!isolated) return yield* new RecoveryError({ reason: "Isolation" })
 
   const db = yield* Database
   const point = yield* Repository.read(id)
   const { backupId, timeline, targetTime } = point.database
 
-  if (boundary !== [backupId, timeline, targetTime].join("/")) return yield* conflict
+  if (boundary !== [backupId, timeline, targetTime].join("/")) return yield* new RecoveryError({ reason: "Conflict" })
 
   const revision = yield* Config.String("REVISION")
   const image = yield* Config.String("IMAGE")
@@ -73,7 +72,9 @@ export const prepare = Effect.fn("Recovery.prepare")(function*(id: string) {
 
   const [original] = yield* db.select().from(points).where(eq(points.id, id))
 
-  if (original?.state !== "Pending" || original.started !== point.started) return yield* conflict
+  if (original?.state !== "Pending" || original.started !== point.started) {
+    return yield* new RecoveryError({ reason: "Conflict" })
+  }
 
   if (!entry || (entry.point !== id && entry.phase === "released")) {
     const changed = yield* Clock.currentTimeMillis
@@ -84,11 +85,11 @@ export const prepare = Effect.fn("Recovery.prepare")(function*(id: string) {
       set: sealed,
       setWhere: eq(isolation.phase, "released")
     })
-  } else if (entry.point !== id) return yield* conflict
+  } else if (entry.point !== id) return yield* new RecoveryError({ reason: "Conflict" })
 
   const current = (yield* status).entry
 
-  if (current?.point !== id || current.phase === "released") return yield* conflict
+  if (current?.point !== id || current.phase === "released") return yield* new RecoveryError({ reason: "Conflict" })
   if (current.phase === "restored") return current
 
   yield* Quarantine.quarantine()
@@ -105,7 +106,7 @@ export const prepare = Effect.fn("Recovery.prepare")(function*(id: string) {
     changed: yield* Clock.currentTimeMillis
   }).where(and(eq(isolation.point, id), eq(isolation.phase, "quarantined"))).returning()
 
-  if (!updated) return yield* conflict
+  if (!updated) return yield* new RecoveryError({ reason: "Conflict" })
 
   return updated
 })
@@ -130,7 +131,7 @@ export const release = Effect.fn("Recovery.release")(function*(id: string, held:
     changed: yield* Clock.currentTimeMillis
   }).where(and(eq(isolation.point, id), eq(isolation.phase, "restored"))).returning()
 
-  if (!updated) return yield* conflict
+  if (!updated) return yield* new RecoveryError({ reason: "Conflict" })
 
   return updated
 })

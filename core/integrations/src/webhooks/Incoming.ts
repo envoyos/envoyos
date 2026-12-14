@@ -4,13 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { publish } from "@envoyos/events/Outbox"
 import type { Call } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { relayEvent } from "@envoyos/protocol/Webhooks"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
-import { createHash } from "node:crypto"
 
 import { connections } from "../Schema.ts"
 import { endpoints, receipts } from "./Schema.ts"
@@ -69,8 +69,8 @@ export const receive = Effect.fn("Webhooks.receive")(
 
     if (Option.isNone(payload) || !endpoint.events.includes(payload.value.type)) return yield* reject("InvalidEvent")
 
-    const delivery = createHash("sha256").update(message.id).digest("hex")
-    const digest = createHash("sha256").update(message.body).digest("hex")
+    const delivery = sha256Hex(message.id)
+    const digest = sha256Hex(message.body)
 
     const [saved] = yield* tx.insert(receipts).values({
       endpoint: id,

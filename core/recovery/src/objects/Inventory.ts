@@ -16,32 +16,33 @@ import { describeProducts, listProducts } from "./Products.ts"
 import { transfer } from "./Transfer.ts"
 
 const archive = "recovery"
-const invalid = new InventoryError({ reason: "Invalid", ids: [] })
-const integrity = new InventoryError({ reason: "Integrity", ids: [] })
+
 const maximum = 32 * 1024 ** 2
 const format = Schema.fromJsonString(inventory)
 
 const load = Effect.fnUntraced(function*(id: string) {
-  if (!Schema.is(digest)(id)) return yield* invalid
+  if (!Schema.is(digest)(id)) return yield* new InventoryError({ reason: "Invalid", ids: [] })
 
   const provider = yield* StorageProvider
 
-  if (!provider.isolatedBucket(archive)) return yield* invalid
+  if (!provider.isolatedBucket(archive)) return yield* new InventoryError({ reason: "Invalid", ids: [] })
 
   const key = "inventories/" + id
   const { size } = yield* provider.head(archive, key)
 
-  if (size <= 0 || size > maximum) return yield* invalid
+  if (size <= 0 || size > maximum) return yield* new InventoryError({ reason: "Invalid", ids: [] })
 
   const body = yield* provider.read(archive, key, { start: 0, end: size - 1 })
   const bytes = Buffer.concat(yield* Stream.runCollect(body))
 
-  if (bytes.length !== size || checksum(bytes) !== id) return yield* integrity
+  if (bytes.length !== size || checksum(bytes) !== id) {
+    return yield* new InventoryError({ reason: "Integrity", ids: [] })
+  }
 
   const plaintext = yield* decrypt(bytes)
 
   return yield* Schema.decodeUnknownEffect(format)(new TextDecoder().decode(plaintext)).pipe(
-    Effect.mapError(() => invalid)
+    Effect.mapError(() => new InventoryError({ reason: "Invalid", ids: [] }))
   )
 })
 
@@ -55,16 +56,18 @@ const load = Effect.fnUntraced(function*(id: string) {
 export const capture = Effect.fn("Recovery.capture")(function*() {
   const provider = yield* StorageProvider
 
-  if (!provider.isolatedBucket(archive)) return yield* invalid
+  if (!provider.isolatedBucket(archive)) return yield* new InventoryError({ reason: "Invalid", ids: [] })
 
   const before = yield* listProducts()
 
   return yield* checkpoint(Effect.fnUntraced(function*(boundary) {
     const snapshot = { ...boundary, products: yield* describeProducts(before) }
-    const json = yield* Schema.encodeEffect(format)(snapshot).pipe(Effect.mapError(() => invalid))
+    const json = yield* Schema.encodeEffect(format)(snapshot).pipe(
+      Effect.mapError(() => new InventoryError({ reason: "Invalid", ids: [] }))
+    )
     const encrypted = yield* encrypt(new TextEncoder().encode(json))
 
-    if (encrypted.length > maximum) return yield* invalid
+    if (encrypted.length > maximum) return yield* new InventoryError({ reason: "Invalid", ids: [] })
 
     const id = checksum(encrypted)
     const key = "inventories/" + id
@@ -78,7 +81,9 @@ export const capture = Effect.fn("Recovery.capture")(function*() {
 
     const stored = yield* provider.verify(archive, key)
 
-    if (stored.sha256 !== id || stored.size !== encrypted.length) return yield* integrity
+    if (stored.sha256 !== id || stored.size !== encrypted.length) {
+      return yield* new InventoryError({ reason: "Integrity", ids: [] })
+    }
 
     return { targetTime: snapshot.targetTime, lsn: snapshot.lsn, digest: id, ...stats }
   }))

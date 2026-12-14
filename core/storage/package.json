@@ -14,6 +14,7 @@
     "@aws-sdk/client-s3": "3.1189.0",
     "@aws-sdk/s3-request-presigner": "3.1189.0",
     "@effect/sql-pg": "catalog:",
+    "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/identity": "workspace:*",
     "@types/node": "catalog:",

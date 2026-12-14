@@ -40,8 +40,6 @@ const domain = Schema.Struct({ id, name: hostname, status: Schema.NonEmptyString
 
 const page = Schema.Struct({ data: Schema.Array(domain), has_more: Schema.Boolean })
 
-const malformed = new ProviderError({ reason: "Rejected" })
-
 /**
  * The domain ID selects the DNS record. The name fixes the email sender suffix.
  *
@@ -58,7 +56,9 @@ export function validTarget(target: string) {
 const domains = Effect.fnUntraced(function*(credential: Credential, limit: number, after?: string) {
   const response = yield* send("resend", credential, origin, { path: "/domains", query: { limit, after } })
 
-  return yield* Schema.decodeUnknownEffect(page)(response).pipe(Effect.mapError(() => malformed))
+  return yield* Schema.decodeUnknownEffect(page)(response).pipe(
+    Effect.mapError(() => new ProviderError({ reason: "Rejected" }))
+  )
 })
 
 /**
@@ -91,7 +91,7 @@ export const discover = Effect.fn("Resend.discover")(function*(credential: Crede
   const result = yield* domains(credential, 100, cursor)
   const next = result.has_more ? result.data.at(-1)?.id : null
 
-  if (next === undefined || next === cursor) return yield* malformed
+  if (next === undefined || next === cursor) return yield* new ProviderError({ reason: "Rejected" })
 
   const targets = result.data.map(({ id, name }) => ({ id: id + "~" + name, kind, label: name }))
 

@@ -11,10 +11,6 @@ import { Clock, Effect, Metric, Schema } from "effect"
 import { EventError, supports } from "./Events.ts"
 import { audit, deliveries, outbox, receipts, subscribers } from "./Schema.ts"
 
-const replayed = Metric.counter("platform_events_replayed")
-const invalid = new EventError({ reason: "Invalid" })
-const missing = new EventError({ reason: "Missing" })
-
 /**
  * Locks the event to serialize replays. Rebuilding search can never reissue live or remote effects.
  *
@@ -24,19 +20,19 @@ const missing = new EventError({ reason: "Missing" })
  */
 export const recover = Effect.fn("Events.recover")(
   function*(event: string, actor: string, request: typeof replay.Type) {
-    if (!Schema.is(replay)(request)) return yield* invalid
+    if (!Schema.is(replay)(request)) return yield* new EventError({ reason: "Invalid" })
     const db = yield* Database
     const at = yield* Clock.currentTimeMillis
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const [fact] = yield* tx.select().from(outbox).where(eq(outbox.id, event)).for("update")
-      if (!fact) return yield* missing
+      if (!fact) return yield* new EventError({ reason: "Missing" })
       const rows = yield* tx.select().from(deliveries).where(eq(deliveries.event, event)).for("update")
       const { action, reason, preview } = request
       const selected: Array<string> = []
       if (action === "rebuild") {
         const subscriber = "search.rebuild"
         if (!supports(fact, subscriber) || request.subscriber && request.subscriber !== subscriber) {
-          return yield* invalid
+          return yield* new EventError({ reason: "Invalid" })
         }
         const previous = rows.find((row) => row.subscriber === subscriber)
         if (previous && previous.state !== "completed" && previous.state !== "failed") return selected
@@ -49,14 +45,14 @@ export const recover = Effect.fn("Events.recover")(
           })
         }
       } else {
-        if (action !== "retry" && !request.subscriber) return yield* invalid
+        if (action !== "retry" && !request.subscriber) return yield* new EventError({ reason: "Invalid" })
         for (const row of rows) {
           const subscriber = row.subscriber
           if (request.subscriber && subscriber !== request.subscriber) continue
           if (action === "retry" ? row.state !== "failed" && row.state !== "quarantined" : row.state !== "unknown") {
             continue
           }
-          if (!supports(fact, subscriber)) return yield* invalid
+          if (!supports(fact, subscriber)) return yield* new EventError({ reason: "Invalid" })
           selected.push(subscriber)
           if (preview) continue
           if (action === "confirmed") {
@@ -71,7 +67,7 @@ export const recover = Effect.fn("Events.recover")(
         }
       }
       if (!preview && selected.length) {
-        yield* Metric.update(replayed, selected.length)
+        yield* Metric.update(Metric.counter("platform_events_replayed"), selected.length)
         yield* tx.insert(audit).values(selected.map((subscriber) => ({ event, subscriber, actor, action, reason, at })))
       }
       return selected
@@ -88,14 +84,14 @@ export const recover = Effect.fn("Events.recover")(
  */
 export const configure = Effect.fn("Events.configure")(
   function*(subscriber: string, actor: string, request: typeof control.Type) {
-    if (!Schema.is(control)(request)) return yield* invalid
+    if (!Schema.is(control)(request)) return yield* new EventError({ reason: "Invalid" })
     const db = yield* Database
     const at = yield* Clock.currentTimeMillis
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const [updated] = yield* tx.update(subscribers).set({ mode: request.mode, capacity: request.capacity }).where(
         eq(subscribers.id, subscriber)
       ).returning()
-      if (!updated) return yield* missing
+      if (!updated) return yield* new EventError({ reason: "Missing" })
       yield* tx.insert(audit).values({
         actor,
         subscriber,
@@ -116,7 +112,7 @@ export const configure = Effect.fn("Events.configure")(
  * @since 0.0.1
  */
 export const prune = Effect.fn("Events.prune")(function*(days: number, apply: boolean) {
-  if (!Number.isInteger(days) || days < 1 || days > 3650) return yield* invalid
+  if (!Number.isInteger(days) || days < 1 || days > 3650) return yield* new EventError({ reason: "Invalid" })
   const db = yield* Database
   const before = (yield* Clock.currentTimeMillis) - days * 86400000
   return yield* db.transaction((tx) => Effect.gen(function*() {

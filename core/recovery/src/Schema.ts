@@ -15,8 +15,6 @@ import { bigint, boolean, index, integer, pgSchema, text, uuid } from "drizzle-o
  */
 export const recovery = pgSchema("recovery")
 
-const millis = (name: string) => bigint(name, { mode: "number" })
-
 /**
  * A failed or interrupted checkpoint never replaces the last verified one.
  *
@@ -26,13 +24,13 @@ const millis = (name: string) => bigint(name, { mode: "number" })
  */
 export const points = recovery.table("points", {
   id: uuid().primaryKey(),
-  started: millis("started").notNull(),
+  started: bigint("started", { mode: "number" }).notNull(),
   state: text().$type<"Pending" | "Verified" | "Unusable">().notNull(),
-  target: millis("target"),
-  verified: millis("verified"),
+  target: bigint("target", { mode: "number" }),
+  verified: bigint("verified", { mode: "number" }),
   backup: text(),
   count: integer(),
-  bytes: millis("bytes"),
+  bytes: bigint("bytes", { mode: "number" }),
   digest: text()
 }, (row) => [index("recovery_latest").on(row.state, row.started)])
 
@@ -45,16 +43,16 @@ export const points = recovery.table("points", {
  */
 export const checks = recovery.table("checks", {
   kind: text().primaryKey(),
-  at: millis("at").notNull(),
+  at: bigint("at", { mode: "number" }).notNull(),
   healthy: boolean().notNull(),
-  archived: millis("archived"),
-  oldest: millis("oldest"),
+  archived: bigint("archived", { mode: "number" }),
+  oldest: bigint("oldest", { mode: "number" }),
   pending: integer(),
-  free: millis("free"),
+  free: bigint("free", { mode: "number" }),
   failures: integer(),
-  duration: millis("duration"),
-  databaseLoss: millis("database_loss"),
-  objectLoss: millis("object_loss"),
+  duration: bigint("duration", { mode: "number" }),
+  databaseLoss: bigint("database_loss", { mode: "number" }),
+  objectLoss: bigint("object_loss", { mode: "number" }),
   point: uuid()
 })
 
@@ -69,5 +67,5 @@ export const isolation = recovery.table("isolation", {
   id: text().primaryKey(),
   point: uuid().notNull(),
   phase: text().$type<"sealed" | "quarantined" | "restored" | "released">().notNull(),
-  changed: millis("changed").notNull()
+  changed: bigint("changed", { mode: "number" }).notNull()
 })

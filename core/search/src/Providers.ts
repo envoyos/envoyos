@@ -4,10 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import type { Database } from "@envoyos/database/Database"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { type Effect, Schema } from "effect"
-import { createHash } from "node:crypto"
 
 const key = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,255}$/))
 const path = Schema.String.check(Schema.isPattern(/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/))
@@ -124,7 +124,7 @@ export function registered(providers: ReadonlyArray<Provider>) {
  * @category encoding
  * @since 0.0.1
  */
-export const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex")
+export const digest = (value: unknown) => sha256Hex(JSON.stringify(value))
 
 /**
  * Identifies the resource, owner and searchable content for a freshness check.

@@ -11,8 +11,6 @@ import { transport } from "./LiveTransport.ts"
 
 type Hint = typeof LiveHint.Type
 type Invalidation = Hint | "refresh"
-const active = Metric.gauge("platform_live_connections")
-const dropped = Metric.counter("platform_live_dropped")
 
 const make = Effect.gen(function*() {
   const clients = new Set<(hint: Invalidation) => Effect.Effect<void>>()
@@ -36,7 +34,7 @@ const make = Effect.gen(function*() {
       if (hint !== "refresh" && !accept(hint)) return
       if (!(yield* PubSub.publish(inbox, hint))) {
         refresh = true
-        yield* Metric.update(dropped, 1)
+        yield* Metric.update(Metric.counter("platform_live_dropped"), 1)
       }
     })
 
@@ -44,11 +42,11 @@ const make = Effect.gen(function*() {
       Effect.sync(() => clients.add(send)),
       () => Effect.gen(function*() {
         clients.delete(send)
-        yield* Metric.update(active, clients.size)
+        yield* Metric.update(Metric.gauge("platform_live_connections"), clients.size)
         yield* PubSub.shutdown(inbox)
       })
     )
-    yield* Metric.update(active, clients.size)
+    yield* Metric.update(Metric.gauge("platform_live_connections"), clients.size)
 
     return Effect.gen(function*() {
       // The timeout also bounds idle-session revocation latency.

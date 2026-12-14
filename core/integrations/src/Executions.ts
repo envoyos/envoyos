@@ -24,12 +24,6 @@ type Receipt = typeof executions.$inferSelect
 
 type Invocation = typeof invocation.Type
 
-const elapsed = Metric.gauge("platform_integrations_last_duration_ms")
-
-const attempts = Metric.counter("platform_integrations_requests")
-
-const failures = Metric.counter("platform_integrations_failures")
-
 const actions = (owner: string, app: string, key: string) =>
   and(eq(executions.owner, owner), eq(executions.app, app), eq(executions.key, key))
 
@@ -147,7 +141,7 @@ const send = Effect.fnUntraced(function*(principal: Principal, row: Receipt, req
 
   if (account.id !== access.account.id || account.revision !== access.account.revision) return yield* reject("Conflict")
 
-  yield* Metric.update(attempts, 1)
+  yield* Metric.update(Metric.counter("platform_integrations_requests"), 1)
 
   if (operation.provider === "workspace") {
     const local = yield* LocalTools
@@ -198,9 +192,9 @@ export const invoke = Effect.fn("Integrations.invoke")(
       : null
     const state = reason === "Unknown" ? "unknown" : reason ? "failed" : "completed"
 
-    yield* Metric.update(elapsed, Math.max(0, now - row.updated))
+    yield* Metric.update(Metric.gauge("platform_integrations_last_duration_ms"), Math.max(0, now - row.updated))
 
-    if (error) yield* Metric.update(failures, 1)
+    if (error) yield* Metric.update(Metric.counter("platform_integrations_failures"), 1)
 
     const receipt = yield* db.transaction((tx) => Effect.gen(function*() {
       const [updated] = yield* tx.update(executions).set({ updated: now, state, reason }).where(and(

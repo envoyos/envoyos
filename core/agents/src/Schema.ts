@@ -8,10 +8,6 @@ import type { definition, grant, status } from "@envoyos/protocol/Agents"
 import type { environment } from "@envoyos/protocol/Integrations"
 import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
 
-const deployment = () => text().$type<typeof environment.Type>().notNull()
-
-const time = () => bigint({ mode: "number" })
-
 /**
  * Storage shared by the agent runtime and its instruction library.
  *
@@ -44,14 +40,14 @@ export const controls = agents.table("controls", {
 export const definitions = agents.table("definitions", {
   id: uuid().notNull(),
   owner: uuid().notNull(),
-  environment: deployment(),
+  environment: text().$type<typeof environment.Type>().notNull(),
   app: text().notNull(),
   revision: integer().notNull(),
   active: boolean().notNull(),
   policy: jsonb().$type<typeof definition.Type>().notNull(),
-  created: time().notNull(),
-  next: time(),
-  eventAfter: time(),
+  created: bigint({ mode: "number" }).notNull(),
+  next: bigint({ mode: "number" }),
+  eventAfter: bigint({ mode: "number" }),
   lastEvent: uuid()
 }, (table) => [
   primaryKey({ columns: [table.id, table.revision] }),
@@ -70,7 +66,7 @@ export const runs = agents.table("runs", {
   originatingSpan: text("originating_span"),
   id: uuid().primaryKey(),
   owner: uuid().notNull(),
-  environment: deployment(),
+  environment: text().$type<typeof environment.Type>().notNull(),
   app: text().notNull(),
   agent: uuid().notNull(),
   revision: integer().notNull(),
@@ -85,16 +81,16 @@ export const runs = agents.table("runs", {
   generation: integer().notNull().default(0),
   turn: integer().notNull().default(0),
   calls: integer().notNull().default(0),
-  cost: time().notNull().default(0),
-  budget: time().notNull(),
+  cost: bigint({ mode: "number" }).notNull().default(0),
+  budget: bigint({ mode: "number" }).notNull(),
   state: uuid(),
   receipt: uuid(),
   reason: text(),
-  due: time().notNull(),
-  created: time().notNull(),
-  updated: time().notNull(),
-  deadline: time().notNull(),
-  expires: time().notNull()
+  due: bigint({ mode: "number" }).notNull(),
+  created: bigint({ mode: "number" }).notNull(),
+  updated: bigint({ mode: "number" }).notNull(),
+  deadline: bigint({ mode: "number" }).notNull(),
+  expires: bigint({ mode: "number" }).notNull()
 }, (table) => [
   unique().on(table.owner, table.environment, table.app, table.key),
   index("agent_queue").on(table.status, table.due),
@@ -116,7 +112,7 @@ export const steps = agents.table("steps", {
   kind: text().notNull(),
   operation: text(),
   reference: uuid(),
-  created: time().notNull()
+  created: bigint({ mode: "number" }).notNull()
 }, (table) => [primaryKey({ columns: [table.run, table.generation] })])
 
 /**

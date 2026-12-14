@@ -32,12 +32,12 @@ const model = Schema.Struct({ id: identifier, display_name: Schema.NonEmptyStrin
 
 const page = Schema.Struct({ data: Schema.Array(model), has_more: Schema.Boolean })
 
-const malformed = new ProviderError({ reason: "Rejected" })
-
 const models = Effect.fnUntraced(function*(credential: Credential, limit: number, after_id?: string) {
   const response = yield* send("anthropic", credential, origin, { path: "/v1/models", query: { limit, after_id } })
 
-  return yield* Schema.decodeUnknownEffect(page)(response).pipe(Effect.mapError(() => malformed))
+  return yield* Schema.decodeUnknownEffect(page)(response).pipe(
+    Effect.mapError(() => new ProviderError({ reason: "Rejected" }))
+  )
 })
 
 /**
@@ -71,7 +71,7 @@ export const discover = Effect.fn("Anthropic.discover")(
     const result = yield* models(credential, 100, cursor)
     const next = result.has_more ? result.data.at(-1)?.id : null
 
-    if (next === undefined || next === cursor) return yield* malformed
+    if (next === undefined || next === cursor) return yield* new ProviderError({ reason: "Rejected" })
 
     const targets = result.data.map(({ id, display_name }) => ({ id, kind, label: display_name }))
 

@@ -4,12 +4,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import type { Database, Transaction } from "@envoyos/database/Database"
 import { databaseReason } from "@envoyos/database/DatabaseError"
 import { idempotency } from "@envoyos/database/schema/Idempotency"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import { Effect, Schema } from "effect"
-import { createHash } from "node:crypto"
 
 /**
  * An existing key refers to a different request.
@@ -28,8 +28,6 @@ export class Conflict extends Schema.TaggedError<Conflict>()("Conflict", {}) {}
  * @since 0.0.1
  */
 export class Unavailable extends Schema.TaggedError<Unavailable>()("Unavailable", {}) {}
-
-const digest = (value: string) => createHash("sha256").update(value).digest("hex")
 
 interface Mutation {
   readonly authorize: (
@@ -57,9 +55,9 @@ export const runOnce = Effect.fn("Idempotency.runOnce")(function*(db: Database["
       principal,
       application: mutation.application,
       operation: mutation.operation,
-      keyDigest: digest(mutation.key)
+      keyDigest: sha256Hex(mutation.key)
     }
-    const requestDigest = digest(mutation.canonicalRequest)
+    const requestDigest = sha256Hex(mutation.canonicalRequest)
 
     // A competing insert waits for the winner's commit or rollback before returning.
     const [claim] = yield* tx.insert(idempotency).values({

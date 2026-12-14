@@ -65,3 +65,19 @@ bash "$publisher" promote
 test "$(grep -c '^dist-tag add .* beta ' calls)" = 5
 printf x >>artifacts/npm-integrity.txt
 if bash "$publisher" promote; then exit 1; fi
+
+# Exercise both bootstrap paths under the system Bash, including macOS Bash 3.2.
+cat >npm <<'NPM'
+#!/usr/bin/env bash
+set -eu
+if [[ $1 == whoami ]]; then exit 0; fi
+jq -e '.version == "0.0.0" and .exports == {}' package.json >/dev/null
+echo "$@" >>"$RELEASE_DIR/bootstrap-calls"
+NPM
+printf '%s\n' '#!/bin/sh' 'echo 404' >curl
+export RELEASE_DIR="$work/artifacts"
+cd "$root"
+/bin/bash scripts/distribution/Bootstrap.sh
+/bin/bash scripts/distribution/Bootstrap.sh --publish
+test "$(grep -c '^publish .*--tag bootstrap .*--dry-run' "$RELEASE_DIR/bootstrap-calls")" = 5
+test "$(grep -c '^publish .*--tag bootstrap .*--ignore-scripts$' "$RELEASE_DIR/bootstrap-calls")" = 5

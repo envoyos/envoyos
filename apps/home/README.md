@@ -12,11 +12,15 @@ Activity shows your inbox, approvals and recent runs. Installed apps open on the
 
 ## Personalize Home
 
-Open **Wallpaper → Live** to find animated backgrounds. Each keeps its own speed, pause setting and enabled effects. Motion stops when the tab is hidden or your device requests reduced motion. Daily rotation uses the bundled gallery.
+Open **Wallpaper** to select Alpine glow, Moss garden or Far orbit. Each scene remembers its speed, pause setting and enabled effects. You can also upload a photo for a still background. Motion stops when the tab is hidden or your device requests reduced motion. Daily rotates through the three scenes. Adaptive switches to Far orbit in dark mode.
 
 Open **Widgets** to add sticky notes, world clocks, countdowns or groups of links. Add several instances of the same type. Click a personal widget’s title to edit it. Drag cards to reorder them or use the move buttons in settings. You can hide or compact individual cards.
 
 Installed apps can offer text, metrics, trends, lists and shortcut groups. Enable each card in Widgets. Home draws these cards from public, signed release metadata. Follow the card’s link for private or live data. Personal widgets use Home preferences. Preview changes last for the browser session.
+
+## Account screens
+
+Sign-in uses Alpine glow in light mode and Far orbit in dark mode. It never loads a personal wallpaper before authentication. Use **More options** to enroll, recover access, manage passkeys or pair a device.
 
 ## Run locally
 

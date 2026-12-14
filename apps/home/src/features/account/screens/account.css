@@ -1,60 +1,89 @@
 @reference "@envoyos/ui/system.css";
 
 .access-shell:has(#passkeys) {
+  @apply bg-transparent gap-y-6 pb-12;
+
   & > header {
-    @apply [padding:1rem_clamp(1rem,_3vw,_2.5rem)];
+    @apply bg-panel border-b border-hairline py-1.5 px-3 text-fg;
+  }
+
+  & > header > span {
+    @apply gap-2 text-[13px] font-semibold tracking-tight;
+  }
+
+  & > header > span :is(svg, img) {
+    @apply size-5;
+  }
+
+  & > footer {
+    @apply mx-auto rounded-xl bg-panel p-3 shadow-control;
   }
 
   & .access-panel {
-    @apply w-[min(23rem,_100%_-_2.5rem)] text-[0.8125rem] [padding-block:2rem_max(5rem,_14vh)];
+    @apply w-[min(25rem,calc(100%_-_2rem))] rounded-[20px] border border-hairline bg-panel p-5 text-[13px] sm:p-7;
+    box-shadow: 0 1px 2px #0001, 0 6px 20px #0002, 0 22px 70px #080b2540;
+  }
+
+  & .access-panel img {
+    @apply m-0 rounded-[22%];
+  }
+
+  & .access-panel h1 {
+    @apply text-[22px] font-semibold tracking-[-0.035em] text-ink;
+  }
+
+  & .access-panel :is(section, #welcome) {
+    @apply gap-2.5;
   }
 
   & .account-emblem {
-    @apply grid place-items-center relative isolate h-25;
+    @apply relative isolate grid w-full h-20 place-items-center mb-1;
   }
 
   & .account-emblem::before {
-    @apply [content:""] absolute -z-1 w-full h-52 [background:repeating-radial-gradient(circle,_transparent_0_15px,_var(--color-border)_15px_16px)] [mask-image:radial-gradient(circle,_black_10%,_transparent_65%)];
+    @apply absolute -z-1 h-36 w-full content-[""];
+    background: radial-gradient(var(--color-icon-muted) 0.7px, transparent 1px) center / 9px 9px;
+    mask-image: radial-gradient(ellipse, #0006, transparent 68%);
   }
 
-  & .account-emblem svg {
-    @apply [box-shadow:var(--elevation-raised)];
+  & .account-emblem :is(svg,img) {
+    @apply shadow-raised;
   }
 
   & #welcome {
-    @apply gap-3.5 justify-items-center;
+    @apply justify-items-center;
   }
 
-  & #welcome h1 {
-    @apply text-[1.5rem] font-[560] tracking-[-0.04em];
+  & .access-panel button:not(.access-options) {
+    @apply w-full min-h-9 rounded-lg text-[13px] font-medium gap-2 pointer-coarse:min-h-11;
   }
 
-  & #login {
-    @apply w-[min(100%,_18rem)] mt-3.5 h-10 bg-ink text-on-ink text-[0.875rem] rounded-[0.5rem] [box-shadow:var(--elevation-control)];
+  & .access-panel button:not(.access-options) svg {
+    @apply size-4;
   }
 
-  & #login:hover {
-    @apply bg-ink-hover;
+  & #welcome #login {
+    @apply mt-3 min-h-10 bg-ink text-on-ink text-sm shadow-control hover:bg-ink-hover active:opacity-85;
   }
 
-  & #login:active {
-    @apply [opacity:0.86];
+  & #welcome #login svg {
+    @apply size-4.5;
   }
 
   & .access-options {
-    @apply flex items-center gap-2 min-h-8;
+    @apply flex items-center gap-2 min-h-8 pointer-coarse:min-h-11;
   }
 
   & .access-options::after {
-    @apply [content:""] w-1.5 h-1.5 [border:solid_currentColor] [border-width:0_1px_1px_0] [transform:translateY(-1px)_rotate(45deg)];
+    @apply size-1.5 border-b border-r border-current -translate-y-px rotate-45 content-[""];
   }
 
   & .access-options[aria-expanded="true"]::after {
-    @apply [transform:translateY(1px)_rotate(225deg)];
+    @apply translate-y-px rotate-225;
   }
 
   & #account {
-    @apply gap-1 mb-2.5;
+    @apply grid-cols-[auto_1fr] items-center gap-3 pb-4;
   }
 
   & #account :is(h1,p) {
@@ -62,44 +91,114 @@
   }
 
   & #account h1 {
-    @apply text-[1.5rem];
+    @apply text-lg;
+  }
+
+  & #account > svg {
+    @apply size-11 m-0 p-0 rounded-xl shadow-none;
   }
 
   & summary {
-    @apply m-0 min-h-16 py-2 px-3 gap-3 text-[0.875rem];
+    @apply -mx-2 min-h-15 gap-3 p-2 text-[13px] text-ink;
   }
 
   & summary > svg {
     @apply shrink-0;
   }
 
+  & summary > svg:first-child {
+    @apply size-8 rounded-lg bg-field p-2 text-fg shadow-hairline;
+  }
+
   & summary small {
-    @apply block mt-[2px] font-[400] text-[0.75rem] text-fg-muted;
+    @apply block mt-0.5 text-xs font-normal text-fg-muted;
+  }
+
+  & details[open] {
+    @apply pb-0;
   }
 
   & details[open] summary {
-    @apply px-0 mb-4 border-b border-hairline rounded-none;
+    @apply mx-0 mb-4 px-0 pt-0 pb-4 border-b border-hairline rounded-none text-base font-semibold tracking-tight hover:bg-transparent;
   }
 
-  & details[open] > button, & #logout {
-    @apply min-h-9 rounded-[0.5rem] text-[0.8125rem];
+  & details[open] summary > svg:first-child {
+    @apply size-10 p-2.5 rounded-xl;
+  }
+
+  & details[open] summary > svg:last-child {
+    @apply rotate-90 size-4;
+  }
+
+  & details[open] summary small {
+    @apply tracking-normal;
+  }
+
+  & #passkeys-options > p {
+    @apply text-pretty;
+  }
+
+  & .access-panel input:not([type=file]) {
+    @apply h-9 rounded-lg pointer-coarse:h-11;
+  }
+
+  & #request:not(:empty) {
+    @apply text-xs px-3;
+  }
+
+  & #request dd {
+    @apply text-ink;
+  }
+
+  & #request dd:first-of-type {
+    @apply font-medium;
   }
 
   & #logout {
-    @apply mt-3 [box-shadow:var(--elevation-hairline)];
+    @apply mt-4 text-fg-muted shadow-hairline;
   }
 
   & :is(summary, .access-options):focus-visible {
-    @apply outline-1 outline-focus [outline-offset:2px];
+    @apply outline-2 outline-focus outline-offset-2;
   }
 
-  &:has(#review:not([hidden])) .account-emblem {
+  & #invitation-proof label {
+    @apply mt-2;
+  }
+
+  & #invitation-proof #proof {
+    @apply text-center text-base tracking-[0.32em];
+  }
+
+  & #review > svg {
+    @apply text-danger-fg;
+  }
+
+  & #target {
+    @apply rounded-lg bg-field px-3 py-2.5 text-fg;
+  }
+
+  & .access-panel:has(#review:not([hidden])) #passkeys,
+  & .access-panel:not(:has(#status[data-error])) #verify-review,
+  & .access-panel:has(:is(#backup, #invitation-proof):not([hidden])) #review {
     @apply hidden;
   }
 
-  @media (pointer: coarse) {
-    & :is(.access-options, details[open] > button, #logout) {
-      @apply min-h-11;
-    }
+  & #status:not(:empty) {
+    @apply mt-4 p-2.5 rounded-lg text-xs text-fg-muted bg-field;
+  }
+
+  & #status[data-error] {
+    @apply bg-danger-tint text-danger-fg;
+  }
+
+  & #codes:not(:empty) {
+    @apply my-1 bg-field tracking-wide;
+  }
+}
+
+@media (max-height: 740px) {
+  .account-desktop > button[aria-label="Preview controls"] {
+    @apply absolute bottom-2;
   }
 }

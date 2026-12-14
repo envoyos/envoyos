@@ -59,15 +59,15 @@ export function OwnerProfile() {
   }
 
   return (
-    <fieldset className="rounded-lg border border-hairline p-3">
+    <fieldset className="rounded-xl border border-hairline p-3.5">
       <legend className="px-1 font-medium">Owner setup</legend>
-      <div className="flex items-center gap-3">
+      <div className="flex items-end gap-3">
         <label
-          className="relative size-12 shrink-0 cursor-pointer overflow-hidden rounded-full bg-field focus-within:ring-2 focus-within:ring-focus hover:bg-hover"
+          className="relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-full bg-field focus-within:ring-2 focus-within:ring-focus hover:bg-hover"
           title="Choose a public photo"
         >
           <canvas ref={canvas} width={256} height={256} hidden={!photo} className="size-full" />
-          {!photo && <CameraIcon size={19} className="m-auto mt-3.5 text-fg-muted" />}
+          {!photo && <CameraIcon size={19} className="m-auto mt-3 text-fg-muted" />}
           <input
             type="file"
             aria-label="Choose owner photo"
@@ -100,7 +100,7 @@ export function OwnerProfile() {
       <p className="text-xs text-pretty!">
         {busy
           ? "Preparing photo…"
-          : "Your name and photo are optional. Both appear publicly on Home, Console and link previews."}
+          : "If added, your name and photo appear publicly on Home, Console and link previews."}
       </p>
       <Button variant="primary" className="min-h-9 rounded-lg" data-mode="bootstrap">
         <UserPlus />Enroll owner

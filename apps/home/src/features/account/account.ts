@@ -91,6 +91,7 @@ export function bindAccount(root: HTMLElement) {
   })
 
   function run(task: Effect.Effect<void, unknown>) {
+    delete status.dataset.error
     status.textContent = "Verifying…"
     buttons.forEach((item) => {
       item.disabled = true
@@ -98,6 +99,7 @@ export function bindAccount(root: HTMLElement) {
 
     pending = Effect.runFork(task.pipe(
       Effect.catch(() => Effect.sync(() => {
+        status.dataset.error = "true"
         status.textContent = "Unable to verify access. Check your credentials and try again."
       })),
       Effect.ensuring(Effect.sync(() =>
@@ -158,7 +160,7 @@ export function bindAccount(root: HTMLElement) {
   click(root.querySelector<HTMLButtonElement>("#claim")!, () => run(claim))
   click(root.querySelector<HTMLButtonElement>("#logout")!, () => run(logout))
 
-  for (const button of root.querySelectorAll<HTMLButtonElement>("#passkeys button[data-mode]")) {
+  for (const button of root.querySelectorAll<HTMLButtonElement>(":is(#review, #passkeys) button[data-mode]")) {
     click(button, () => {
       const mode = button.dataset.mode
       if (!mode || (mode === "codes" && !confirm("Invalidate all existing recovery codes?"))) return
@@ -208,13 +210,14 @@ export function bindAccount(root: HTMLElement) {
   const revision = Number(review.get("revision"))
 
   if (
-    target && Schema.is(Schema.String.check(Schema.isUUID()))(target) && operation &&
+    !invitationLink && target && Schema.is(Schema.String.check(Schema.isUUID()))(target) && operation &&
     ["revoke", "cancel", "share-revoke", "binding-revoke"].includes(operation)
   ) {
     const section = root.querySelector<HTMLElement>("#review")!
 
     section.hidden = false
     root.querySelector<HTMLElement>("#target")!.textContent = operation + " · " + target
+    click(root.querySelector<HTMLButtonElement>("#cancel-revoke")!, () => location.replace("/auth"))
     click(root.querySelector<HTMLButtonElement>("#revoke")!, () => run(Effect.gen(function*() {
       yield* post(operation, operation === "binding-revoke" ? { id: target, revision } : { id: target })
 

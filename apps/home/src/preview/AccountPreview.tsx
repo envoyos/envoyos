@@ -86,7 +86,10 @@ function bindExample(root: HTMLElement, state: string) {
     visible("review")
     target("target").textContent = "Studio laptop · read-only access"
   }
-  if (state === "denied") status.textContent = "Unable to verify access. Check your credentials and try again."
+  if (state === "denied") {
+    status.dataset.error = "true"
+    status.textContent = "Unable to verify access. Check your credentials and try again."
+  }
   if (state === "signed") {
     visible("account")
     status.textContent = "Signed in."
@@ -108,6 +111,7 @@ function bindExample(root: HTMLElement, state: string) {
     "cancel-review": "auth",
     "check-proof": "signed",
     revoke: "auth",
+    "cancel-revoke": "auth",
     add: "signed"
   }
 

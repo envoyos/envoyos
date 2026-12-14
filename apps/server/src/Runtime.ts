@@ -22,6 +22,7 @@ import { admit } from "@envoyos/recovery/restore/Isolation"
 import { pendingBatch } from "@envoyos/search/External"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
+import type { PollOperation } from "@envoyos/telemetry/Telemetry"
 import { engine, type Operations } from "@envoyos/workflows/Engine"
 import { installRepair } from "@envoyos/workflows/Schedules"
 import { Config, Duration, Effect, Layer, Metric } from "effect"
@@ -46,7 +47,7 @@ const samplePool = Effect.gen(function*() {
   yield* Metric.update(Metric.gauge("platform_pool_checkout_ms"), Duration.toMillis(wait))
 })
 
-const poll = <A, E, R>(name: string, work: Effect.Effect<A, E, R>, delay: number, polling?: Polling) =>
+const poll = <A, E, R>(name: PollOperation, work: Effect.Effect<A, E, R>, delay: number, polling?: Polling) =>
   repeatPoll(
     work.pipe(
       Effect.withSpan(name),

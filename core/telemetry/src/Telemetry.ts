@@ -19,34 +19,66 @@ const enabledUrl = Schema.String.check(Schema.isPattern(/^https?:\/\/[A-Za-z0-9.
 
 const severity = { Trace: 1, Debug: 5, Info: 9, Warn: 13, Error: 17, Fatal: 21, All: 1, None: 0 }
 
-const messages = new Set([
-  "http",
-  "application measurement",
-  "draining",
-  "ready",
-  "request-failure",
-  "database-write-failed",
-  "identity-command-failed",
-  "Agent step failed",
-  "Agent scheduler pass failed",
-  "Workflow dispatch failed",
-  "Event dispatch failed",
-  "Schedule submission failed",
-  "Notification channel unavailable",
-  "Runner registered",
-  "workflow attempt",
-  "Storage copy abort failed",
-  "Storage quota exceeded",
-  "live authorization unavailable",
-  "live transport unavailable",
-  "Scheduler pass failed. Retrying on the next pass.",
-  "Memory.expire failed",
-  "Integrations.sync failed",
-  "Integrations.recover failed",
-  "Integrations.health failed",
-  "Webhooks.deliver failed",
-  "Notifications.deliver failed",
-  "Telemetry.collect failed"
+const polls = [
+  "Recovery.health",
+  "Telemetry.pool",
+  "Telemetry.collect",
+  "Automations.tick",
+  "Workloads.expire",
+  "Search.publish",
+  "Memory.expire",
+  "Integrations.sync",
+  "Integrations.recover",
+  "Integrations.health",
+  "Webhooks.poll",
+  "Notifications.poll"
+] as const
+
+/**
+ * Scheduled operations whose failure messages may leave the server.
+ * @stability unstable
+ * @category models
+ * @since 0.1.0
+ */
+export type PollOperation = typeof polls[number]
+
+// Console reads only the operation attribute because provider log bodies can contain private text.
+const messages = new Map<string, string>([
+  ...polls.map((name) => [name + " failed", name] as const),
+  ["http", "http"],
+  ["application measurement", "Applications.measure"],
+  ["draining", "draining"],
+  ["ready", "ready"],
+  ["request-failure", "request-failure"],
+  ["database-write-failed", "database-write-failed"],
+  ["identity-command-failed", "identity-command-failed"],
+  ["Agent step failed", "Agents.step"],
+  ["Agent scheduler pass failed", "Agents.tick"],
+  ["Agent trigger deferred", "Agents.trigger"],
+  ["Workflow dispatch failed", "Workflows.dispatch"],
+  ["Workload heartbeat failed", "Workloads.heartbeat"],
+  ["Workload outcome write failed", "Workloads.outcome"],
+  ["Event dispatch failed", "Events.dispatch"],
+  ["Schedule submission failed", "Schedules.submit"],
+  ["Scheduler pass failed. Retrying on the next pass.", "Workflows.tick"],
+  ["Scheduler notifications unavailable. Polling until reconnect.", "Scheduler.notifications"],
+  ["Notification channel unavailable", "Notifications.deliver"],
+  ["Runner registered", "Workers.register"],
+  ["workflow attempt", "Workflows.attempt"],
+  ["Storage copy abort failed", "Storage.abortCopy"],
+  ["Storage quota exceeded", "Storage.quota"],
+  ["Storage verification interrupted", "Uploads.complete"],
+  ["live authorization unavailable", "Live.authorize"],
+  ["live transport unavailable", "Live.transport"],
+  ["Search provider unavailable, using PostgreSQL", "Search.query"],
+  ["Tool cancellation could not be confirmed", "Mcp.cancel"],
+  ["Account health check unavailable", "Accounts.probe"],
+  ["Telegram adapter unavailable", "Telegram.adapter"],
+  ["Telegram command menu unavailable", "Telegram.menu"],
+  ["Telegram: polling for updates", "Telegram.poll"],
+  ["Telegram polling unavailable", "Telegram.poll"],
+  ["Telegram confirmation failed", "Telegram.confirm"],
+  ["Telegram reply failed", "Telegram.reply"]
 ])
 
 /**
@@ -136,13 +168,19 @@ export const telemetry = (config: { revision: string; role: string }) =>
     const logger = Logger.make<unknown, void>(({ message, fiber, logLevel, date, cause }) => {
       const priority = severity[logLevel]
       if (priority < levels.stdout && priority < levels.output) return
-      const first = Array.isArray(message) ? message[0] : message
-      const text = typeof first === "string" && messages.has(first) ? first : "runtime"
+
+      const first: unknown = Array.isArray(message) ? message[0] : message
+      const operation = typeof first === "string" ? messages.get(first) : undefined
+      const text = operation ? first : "runtime"
+
       const metadata = fields(Object.entries(fiber.getRef(References.CurrentLogAnnotations)))
+      metadata.operation ??= operation ?? "runtime"
       metadata.service = config.role
-      if (text === "runtime") {
+
+      if (!operation) {
         Metric.counter("platform_telemetry_redacted_messages_total", { incremental: true }).updateUnsafe(1, context)
       }
+
       const span = fiber.cache.span
 
       if (cause.reasons.length) metadata.reason = failureCode(cause)
@@ -164,7 +202,6 @@ export const telemetry = (config: { revision: string; role: string }) =>
       if (!endpoint) {
         history.log({
           ...metadata,
-          operation: metadata.operation ?? text,
           at: date.getTime(),
           outcome: logLevel,
           trace: traceId,

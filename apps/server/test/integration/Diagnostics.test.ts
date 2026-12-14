@@ -1,7 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { attemptSpan, submissionTrace } from "@envoyos/database/TraceContext"
-import { delivery } from "@envoyos/telemetry/export/Delivery"
 import { httpLog } from "@envoyos/telemetry/LogPolicy"
 import { requests } from "@envoyos/telemetry/operations/Axiom"
 import { read } from "@envoyos/telemetry/operations/Diagnostics"
@@ -313,6 +312,19 @@ it.effect("keeps production failures and slow requests without logging ordinary 
     )
     yield* disabled(500, 200)
     assert.lengthOf((yield* read({ kind: "logs" })).rows, 3)
+
+    yield* Effect.logError("Notifications.poll failed")
+    yield* Effect.logWarning("Telegram reply failed")
+    yield* Effect.logError("Workload heartbeat failed")
+    yield* Effect.logError("Unreviewed.poll failed")
+
+    const recent = (yield* read({ kind: "logs" })).rows.slice(0, 4)
+    assert.deepStrictEqual(recent.map((row) => row.operation), [
+      "runtime",
+      "Workloads.heartbeat",
+      "Telegram.reply",
+      "Notifications.poll"
+    ])
   }).pipe(
     Effect.provide(
       telemetry({ revision: "test", role: "server" }).pipe(
@@ -326,27 +338,61 @@ it.effect("keeps production failures and slow requests without logging ordinary 
     )
   ))
 
-it.effect("exports the heartbeat role once across OTLP resource and point attributes", () =>
+it.effect("exports one heartbeat role and only approved operational messages over OTLP", () =>
   Effect.gen(function*() {
     const payloads: Array<string> = []
+    const logs: Array<string> = []
     const receiver = HttpRouter.serve(
-      HttpRouter.add(
-        "POST",
-        "/v1/metrics",
-        Effect.fnUntraced(function*(request) {
-          payloads.push(yield* request.text)
-          return HttpServerResponse.jsonUnsafe({})
-        })
+      Layer.merge(
+        HttpRouter.add(
+          "POST",
+          "/v1/metrics",
+          Effect.fnUntraced(function*(request) {
+            payloads.push(yield* request.text)
+            return HttpServerResponse.jsonUnsafe({})
+          })
+        ),
+        HttpRouter.add(
+          "POST",
+          "/v1/logs",
+          Effect.fnUntraced(function*(request) {
+            logs.push(yield* request.text)
+            return HttpServerResponse.jsonUnsafe({})
+          })
+        )
       ),
       { disableLogger: true, disableListenLog: true }
     ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
 
-    yield* HttpServer.addressFormattedWith((origin) => delivery(origin, { role: "server" })).pipe(
-      Effect.scoped,
-      Effect.provide([receiver, FetchHttpClient.layer])
-    )
+    const marker = randomUUID()
+
+    yield* HttpServer.addressFormattedWith((origin) =>
+      Effect.gen(function*() {
+        yield* Effect.logError("Webhooks.poll failed", marker)
+        yield* Effect.logWarning("Search provider unavailable, using PostgreSQL")
+        yield* Effect.logError(marker + ".poll failed")
+      }).pipe(
+        Effect.provide(
+          telemetry({ revision: "test", role: "server" }).pipe(
+            Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+              TELEMETRY_PROVIDER: "axiom",
+              TELEMETRY_ENDPOINT: origin,
+              LOG_LEVEL: "OFF",
+              TELEMETRY_LOG_LEVEL: "WARN"
+            })))
+          )
+        )
+      )
+    ).pipe(Effect.provide(receiver))
 
     assert.lengthOf(payloads, 1)
     assert.include(payloads[0], "platform_heartbeat_timestamp_seconds")
     assert.lengthOf(payloads[0].match(/"key":"role"/g) ?? [], 1)
+
+    assert.lengthOf(logs, 1)
+    assert.include(logs[0], "\"body\":{\"stringValue\":\"Webhooks.poll failed\"}")
+    assert.include(logs[0], "\"key\":\"operation\",\"value\":{\"stringValue\":\"Webhooks.poll\"}")
+    assert.include(logs[0], "\"body\":{\"stringValue\":\"Search provider unavailable, using PostgreSQL\"}")
+    assert.include(logs[0], "\"body\":{\"stringValue\":\"runtime\"}")
+    assert.notInclude(logs[0], marker)
   }))

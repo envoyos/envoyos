@@ -12,6 +12,8 @@ Server processes attach trace IDs to requests and emit spans, logs and metrics. 
 
 [Provider.ts](src/Provider.ts) selects how the installation reads and exports telemetry. [Telemetry.ts](src/Telemetry.ts) installs the tracer, structured logger, and OpenTelemetry exporter for a server process.
 
+Register each fixed server log message and its operation in [Telemetry.ts](src/Telemetry.ts). Console reads the operation from local history or OTLP attributes. The logger replaces unrecognized message text with `runtime`.
+
 Review new export fields in [Attributes.ts](src/Attributes.ts). Keep raw requests, credentials, and error payloads out of exported attributes. Browser collection lives in [telemetry-browser](../../packages/telemetry-browser/README.md).
 
 ## Check the result

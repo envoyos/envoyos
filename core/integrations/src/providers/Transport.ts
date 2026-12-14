@@ -107,7 +107,7 @@ export const send = Effect.fn("Provider.send")(function*(
       Effect.mapError(() => new ProviderError({ reason: "Invalid" }))
     )
 
-  const failure = write ? new ProviderError({ reason: "Unknown" }) : new ProviderError({ reason: "Temporary" })
+  const failureReason = write ? "Unknown" : "Temporary"
 
   return yield* Effect.scoped(Effect.gen(function*() {
     const client = HttpClient.withScope(yield* HttpClient.HttpClient)
@@ -136,7 +136,7 @@ export const send = Effect.fn("Provider.send")(function*(
     }
 
     if (status >= 500 || status === 408) {
-      return yield* failure
+      return yield* new ProviderError({ reason: failureReason })
     }
 
     if (status < 200 || status >= 300) {
@@ -191,6 +191,6 @@ export const send = Effect.fn("Provider.send")(function*(
     Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
     Effect.provide(FetchHttpClient.layer),
     Effect.timeout("12 seconds"),
-    Effect.mapError((error) => error instanceof ProviderError ? error : failure)
+    Effect.mapError((error) => error instanceof ProviderError ? error : new ProviderError({ reason: failureReason }))
   )
 })

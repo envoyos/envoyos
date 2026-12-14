@@ -85,7 +85,7 @@ export async function workflowJourney(page: Page, guest: Page, csrf: string, adm
 
   const decide = (digest: string) =>
     request.post(system + "/approvals/" + pending.id + "/approve", { headers: admin, data: { digest } })
-  expect((await decide("wrong")).status()).toBe(401)
+  expect((await decide("wrong")).status()).toBe(403)
   expect((await decide(pending.digest)).status()).toBe(200)
   expect((await decide(pending.digest)).status()).toBe(200)
   await expect.poll(status, { timeout: 10000 }).toBe("completed")

@@ -39,7 +39,7 @@ export function ChargeReview({ requests }: { requests: ReadonlyArray<Entry> }) {
 
   return (
     <details className="mt-3 rounded-lg border border-hairline p-3 text-xs">
-      <summary className="cursor-pointer font-medium text-warning">
+      <summary className="cursor-pointer font-medium text-warning-fg">
         Pending reconciliation · {unresolved.length} recent
       </summary>
       <div className="mt-3 max-h-52 overflow-auto divide-y divide-hairline">

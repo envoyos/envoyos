@@ -31,13 +31,13 @@ export function MetricsScreen() {
               ? <p className="mt-3 text-fg-muted">Unavailable</p>
               : Object.entries(row.values ?? { "": row.value }).map(([key, val]) => (
                 <p key={key} className="mt-2 break-words">
-                  <strong className="font-mono text-xl font-medium text-sky tabular-nums tracking-tight">
+                  <strong className="font-mono text-xl font-medium text-info-fg tabular-nums tracking-tight">
                     {measurement(String(row.name), key, val)}
                   </strong>{" "}
                   <span className="text-xs text-fg-muted">{key}</span>
                 </p>
               ))}
-            {row.freshness === "stale" && <small className="text-warning">Stale sample</small>}
+            {row.freshness === "stale" && <small className="text-warning-fg">Stale sample</small>}
           </article>
         ))}
       </div>

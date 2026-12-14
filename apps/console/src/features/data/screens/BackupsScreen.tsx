@@ -69,7 +69,7 @@ export function BackupsScreen() {
               {checks.map(({ label, at, passed, outcome, earlier }) => (
                 <div key={label} className="grid gap-1">
                   <dt className="text-xs text-fg-muted">{label}</dt>
-                  <dd className={"font-medium " + (passed ? "text-teal-500" : "text-warning")}>{outcome}</dd>
+                  <dd className={"font-medium " + (passed ? "text-valid-fg" : "text-warning-fg")}>{outcome}</dd>
                   <dd className="text-xs text-fg-muted">
                     {at > 0 ? display("started", at) : "No valid report"}
                     {earlier && " · Earlier snapshot"}
@@ -91,7 +91,7 @@ export function BackupsScreen() {
                 <div key={label} data-surface="card" className="rounded-lg bg-panel p-4">
                   <dt className="text-xs text-fg-muted">{label}</dt>
                   <dd className="mt-2 text-xl font-medium tracking-tight tabular-nums">
-                    <span className={warning ? "text-warning" : ""}>{value}</span>
+                    <span className={warning ? "text-warning-fg" : ""}>{value}</span>
                   </dd>
                   <dd className="mt-1 text-xs text-fg-muted">{detail}</dd>
                 </div>

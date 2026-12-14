@@ -81,10 +81,10 @@ function Checks({ installed, ready }: { installed: number; ready: number }) {
                     size={15}
                     className={"mt-0.5 shrink-0 " +
                       (check.ready
-                        ? "text-teal-500"
+                        ? "text-valid-fg"
                         : check.page === "applications"
                         ? "text-fg-muted"
-                        : "text-warning")}
+                        : "text-warning-fg")}
                   />
                 )}
               <div className="min-w-0 flex-1">

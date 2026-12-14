@@ -32,7 +32,7 @@ export function ErrorsScreen() {
               {row.freshness === "current" && (
                 <small className="text-fg-muted">{measurementScope(row, view.since)}</small>
               )}
-              {row.freshness === "stale" && <small className="text-warning">Stale sample</small>}
+              {row.freshness === "stale" && <small className="text-warning-fg">Stale sample</small>}
               {typeof row.trace === "string" && (
                 <a className="inline-block mt-2 text-xs hover:underline" href={href("traces", row.trace)}>
                   Open trace →

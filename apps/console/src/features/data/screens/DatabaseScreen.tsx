@@ -38,7 +38,7 @@ export function DatabaseScreen() {
       <Breakdown label="PostgreSQL connections" groups={[["Connected", used], ["Available", limit - used]]} />
       <StatGrid items={items} />
       {values.database_runtime_owned_tables > 0 && (
-        <p role="alert" className="mx-5 text-amber-500">
+        <p role="alert" className="mx-5 text-warning-fg">
           Review table ownership. The runtime role should only have data access.
         </p>
       )}

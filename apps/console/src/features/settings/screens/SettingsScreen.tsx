@@ -36,10 +36,10 @@ export function SettingsScreen() {
         </div>
       </header>
       {destinations._tag === "Failure" && (
-        <p role="alert" className="text-xs text-warning">Couldn’t verify delivery channels.</p>
+        <p role="alert" className="text-xs text-warning-fg">Couldn’t verify delivery channels.</p>
       )}
       {result._tag === "Failure" && (
-        <p role="alert" className="text-xs text-warning">Apps unavailable. Only global rules can be added.</p>
+        <p role="alert" className="text-xs text-warning-fg">Apps unavailable. Only global rules can be added.</p>
       )}
       {!rows.length && (
         <p className="rounded-lg border border-hairline p-5 text-fg-muted">
@@ -95,7 +95,7 @@ export function SettingsScreen() {
               ))}
             </dl>
             {missing.length > 0 && (
-              <p className="px-4 pb-4 text-xs text-warning">
+              <p className="px-4 pb-4 text-xs text-warning-fg">
                 No verified destination for {missing.join(", ")}.{" "}
                 <a href={href("notifications")} className="underline">Review channels</a>
               </p>

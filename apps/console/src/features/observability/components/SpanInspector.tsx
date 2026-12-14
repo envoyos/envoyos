@@ -60,7 +60,7 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
           <p className="mt-1 text-fg-muted wrap-anywhere">
             {[current.service, current.app, state(current)].filter(Boolean).join(" · ")}
           </p>
-          {typeof current.reason === "string" && <p className="mt-2 text-warning wrap-anywhere">{current.reason}</p>}
+          {typeof current.reason === "string" && <p className="mt-2 text-warning-fg wrap-anywhere">{current.reason}</p>}
         </div>
         <dl className="grid grid-cols-2 gap-2">
           <div>
@@ -72,7 +72,7 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
             <dd className="mt-1">{display("durationMs", current.durationMs)}</dd>
           </div>
         </dl>
-        {afterResponse && <p className="text-warning">Started after the response</p>}
+        {afterResponse && <p className="text-warning-fg">Started after the response</p>}
         {children.length > 0 && timing && (
           <div title="Self time excludes the union of recorded child spans. Missing spans may overstate it.">
             <div className="h-1.5 rounded-full overflow-hidden bg-teal-500/80">
@@ -124,7 +124,7 @@ export function SpanInspector({ current, rows, visible, start, afterResponse, na
                   {!visible.includes(item) && " · Hidden by filter"}
                 </button>
               ))}
-              {!!current.parent && !parent && <p className="text-warning">Parent missing from this trace.</p>}
+              {!!current.parent && !parent && <p className="text-warning-fg">Parent missing from this trace.</p>}
               {!current.parent && !related.length && "No related spans"}
             </div>
           ) :

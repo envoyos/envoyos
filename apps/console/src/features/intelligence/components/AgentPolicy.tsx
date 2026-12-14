@@ -56,7 +56,7 @@ export function AgentPolicy({ row }: { row: Entry }) {
         <h3 className="font-medium">Run policy · Revision {String(row.revision)}</h3>
         <AgentControl app={String(row.app)} paused={row.paused === true} />
       </header>
-      {row.globalPaused === true && <p className="text-warning">All agents are paused across the installation.</p>}
+      {row.globalPaused === true && <p className="text-warning-fg">All agents are paused across the installation.</p>}
       <dl className="grid grid-cols-2 gap-3 rounded-lg border border-hairline p-3 sm:grid-cols-3">
         {[
           ["Model profile", policy.profile],

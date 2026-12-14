@@ -136,7 +136,7 @@ export function BudgetsScreen() {
                 {reset.toLocaleString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })} 00:00 UTC
               </p>
               {usage.unresolved > 0 && (
-                <a href={screen.href("usage")} className="mt-1 block text-warning hover:underline">
+                <a href={screen.href("usage")} className="mt-1 block text-warning-fg hover:underline">
                   {usage.unresolved} pending reconciliation
                 </a>
               )}

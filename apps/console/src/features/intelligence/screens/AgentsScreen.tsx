@@ -24,7 +24,7 @@ export function AgentsScreen() {
   return (
     <ResourceList rows={items}>
       <header className="mx-3 mt-4 flex flex-wrap items-center justify-between gap-2 @min-[720px]:mx-[22px]">
-        <p className={paused ? "text-xs text-warning" : "text-xs text-fg-muted"}>
+        <p className={paused ? "text-xs text-warning-fg" : "text-xs text-fg-muted"}>
           {paused ? "All agent runs are paused." : "Review limits and tool permissions in each agent’s menu."}
         </p>
         <AgentControl paused={paused} />

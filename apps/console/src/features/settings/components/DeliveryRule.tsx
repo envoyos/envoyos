@@ -197,7 +197,7 @@ export function DeliveryRule({ initial, quiet, apps, close, verified }: {
                       })}
                     </div>
                     {verified && v.channels.some((kind) => !verified.has(kind)) && (
-                      <p role="status" className="mt-2 text-xs text-warning">
+                      <p role="status" className="mt-2 text-xs text-warning-fg">
                         No verified destination for{" "}
                         {v.channels.filter((kind) => !verified.has(kind)).join(", ")}. Connect a channel to receive
                         these copies.

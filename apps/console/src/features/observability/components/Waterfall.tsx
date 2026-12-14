@@ -95,9 +95,9 @@ export function Waterfall({ rows, visible }: { rows: ReadonlyArray<Entry>; visib
         {request && <span>HTTP request {display("durationMs", elapsed(request))}</span>}
         {!!later.length && <span>{later.length} started after response</span>}
         <span>{rows.length} spans</span>
-        {skew && <span className="text-warning">Child starts before parent · Check clocks</span>}
-        {rows.length >= 500 && <span className="text-warning">Span limit reached</span>}
-        {!!missing && <span className="text-warning">{missing} without a recorded parent</span>}
+        {skew && <span className="text-warning-fg">Child starts before parent · Check clocks</span>}
+        {rows.length >= 500 && <span className="text-warning-fg">Span limit reached</span>}
+        {!!missing && <span className="text-warning-fg">{missing} without a recorded parent</span>}
         <span>{rows.filter((row) => /error|fail|^2$/i.test(state(row))).length} failed</span>
         {!sort && children.size > 0 && (
           <button

@@ -75,7 +75,7 @@ export function StorageScreen() {
                     <span>
                       {bytes(used + reserved)} <span className="text-fg-muted">of {bytes(limit)}</span>
                     </span>
-                    <span className={limit && percent(used + reserved) >= 90 ? "text-warning" : "text-fg-muted"}>
+                    <span className={limit && percent(used + reserved) >= 90 ? "text-warning-fg" : "text-fg-muted"}>
                       {limit ? Math.round(percent(used + reserved)) + "%" : "No allocation"}
                     </span>
                   </div>

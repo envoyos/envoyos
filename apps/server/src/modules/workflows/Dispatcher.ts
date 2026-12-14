@@ -12,6 +12,7 @@ import { rebuild } from "@envoyos/search/Rebuild"
 import { state } from "@envoyos/search/Schema"
 import { ProviderError, type StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { begin, type Outcome, perform, recover } from "@envoyos/workflows/Attempts"
+import { recoverInstalled } from "@envoyos/workflows/Leases"
 import { expire } from "@envoyos/workflows/Machines"
 import { deliver, sweep } from "@envoyos/workflows/Queue"
 import { submitScheduled } from "@envoyos/workflows/Runs"
@@ -99,6 +100,7 @@ export const execute = (config: ServerConfig, storage: StorageProvider["Service"
 export const tick = Effect.fnUntraced(function*(config: ServerConfig) {
   const apps = config.apps.map((app) => app.id)
   yield* expire
+  yield* recoverInstalled()
   yield* recover(apps)
   yield* sweep()
   yield* schedules(submitScheduled, apps).pipe(Effect.catch(() => Effect.logError("Schedule submission failed")))

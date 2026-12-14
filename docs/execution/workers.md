@@ -33,3 +33,15 @@ Run `pnpm machines inspect <id>` on the server to check the heartbeat. A worker 
 Use `pnpm machines drain <id>` before maintenance. Existing attempts can finish. Run `pnpm machines resume <id>` to accept more work. Use `pnpm machines revoke <id>` to end API access. Already issued download URLs can still work until their expiry.
 
 The equivalent owner routes live under `/system/machines`. Use a fresh owner session for changes. POST to `/:id/capabilities` with `{"capabilities":["image.checksum"],"capacity":2}`. An empty capabilities array removes workload access. POST to `/:id/drain` with `{"draining":true}` or `{"draining":false}`. POST to `/:id/revoke` with `{}`. The `/worker` routes accept worker bearer tokens only. Browser cookies and origin headers are rejected.
+
+## Run an installed application worker
+
+Declare jobs in the signed manifest and grant `jobs.run`. Each job may require additional grants. Run `run(manifest, handlers, capacity)` from `@envoyos/runtime/Worker` with `FetchHttpClient.layer`. Set `ENVOYOS_ISSUER` to the API HTTPS origin, `ENVOYOS_INSTALLATION` to the installation UUID and `ENVOYOS_CREDENTIAL` to the backend credential. Keep it off the browser. Journal starts this worker with the installed API. The default is two slots.
+
+Each slot long polls `POST /installed/worker` for up to ten seconds. A claim leases the run for at most 45 seconds. The worker renews every 12 seconds and interrupts work on lease loss. The scheduler recovers expired attempts within the signed retry count and deadline. Late results cannot replace a newer generation. An installation revision change fences outstanding work.
+
+Save the assignment ID and result in the same database transaction as the change. Return that result on redelivery. For external writes pass the same ID as the provider’s idempotency key. Reconcile uncertain results if the provider cannot deduplicate. A manual rerun has a new ID and can repeat side effects.
+
+In Console, open **Queues → Application workers** to set the maximum outstanding jobs, concurrent jobs and dispatch window in UTC. A window may cross midnight. Pausing accepts jobs and holds dispatch. Draining rejects new jobs and lets active work finish. Stopping also cancels queued runs and refuses lease renewals. It cannot undo work already committed. Deadlines continue during pauses.
+
+The owner API exposes `GET /system/worker-policies` and `POST /system/worker-policies/:id`. Send the current revision with each update. Reload the policy after a conflict.

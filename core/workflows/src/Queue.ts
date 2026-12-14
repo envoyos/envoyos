@@ -29,17 +29,28 @@ export const reserve = Effect.fn("Queue.reserve")(function*(apps: ReadonlyArray<
   return yield* db.transaction((tx) => Effect.gen(function*() {
     yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('workspace.dispatch',0))`)
     const pending = yield* tx.select().from(runs).where(
-      and(ne(runs.job, "image.checksum"), inArray(runs.status, claimed))
+      and(isNull(runs.installationRevision), ne(runs.job, "image.checksum"), inArray(runs.status, claimed))
     )
-    const ready = yield* tx.select().from(runs).where(
+    // A single blocked workload must not occupy the entire candidate page.
+    const eligible = tx.select({
+      id: runs.id,
+      rank: sql<number>`row_number() over (partition by ${runs.app}, ${runs.job} order by ${
+        dispatchOrder[0]
+      },${runs.id})`.as("rank")
+    }).from(runs).where(
       and(
+        isNull(runs.installationRevision),
         inArray(runs.app, ["system", ...apps]),
         inArray(runs.status, ["queued", "retrying"]),
         lte(runs.due, now),
         gt(runs.deadline, now)
       )
     )
-      .orderBy(...dispatchOrder).limit(128).for("update", {
+      .as("eligible")
+
+    const ready = yield* tx.select().from(runs)
+      .where(inArray(runs.id, tx.select({ id: eligible.id }).from(eligible).where(lte(eligible.rank, appCapacity))))
+      .orderBy(...dispatchOrder).for("update", {
         skipLocked: true
       })
     yield* Metric.update(Metric.gauge("platform_workflow_ready_sample"), ready.length)

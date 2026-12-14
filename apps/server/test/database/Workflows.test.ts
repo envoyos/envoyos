@@ -12,6 +12,7 @@ import { begin, finish, recover } from "@envoyos/workflows/Attempts"
 import { reserve, sweep } from "@envoyos/workflows/Queue"
 import { prune } from "@envoyos/workflows/Retention"
 import { cancel, get, inspect, retry, submit } from "@envoyos/workflows/Runs"
+import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { TestClock } from "effect/testing"
@@ -20,6 +21,7 @@ import { scheduler } from "../fixtures/Scheduler.ts"
 
 import { changeCapability, changeSchedule, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { Postgres } from "../setup/Postgres.ts"
+import { exerciseWorker } from "./InstalledJobs.ts"
 
 const account = randomUUID()
 const apps = ["alpha"]
@@ -38,6 +40,11 @@ const report = () => ({
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
+  it.effect("redelivers committed installed work once and checks live MCP approvals", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    yield* enrollment.pipe(Effect.andThen(exerciseWorker(account)), Effect.provide(runtime))
+  }))
+
   it.effect("owner storage controls block new writes without preventing cleanup", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
@@ -115,14 +122,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         ])
         assert.notInclude(JSON.stringify(resumed), "private failure")
 
+        const startedAt = (yield* Clock.currentTimeMillis) + 1000
         yield* db.insert(attempts).values({
           id: randomUUID(),
           app,
           name,
           kind: "schedule",
           status: "running",
-          startedAt: 2000,
-          heartbeat: 2000
+          startedAt,
+          heartbeat: startedAt
         })
         yield* TestClock.adjust("6 minutes")
         yield* expireAttempts
@@ -275,4 +283,31 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
         yield* Effect.flip(retry(row.id, randomUUID()))
       }).pipe(Effect.provide(runtime))
     }))
+
+  it.effect("dispatches an eligible job past 128 pending runs in a saturated group", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    yield* Effect.gen(function*() {
+      const db = yield* enrollment
+      const now = yield* Clock.currentTimeMillis
+
+      yield* db.insert(runs).values(Array.from({ length: 128 }, () => ({
+        app: "blocked",
+        principal: account,
+        job: "demo.echo",
+        status: "queued" as const,
+        key: randomUUID(),
+        digest: "fixture",
+        input: { message: "Hello" },
+        created: now,
+        updated: now,
+        due: now,
+        deadline: now + 60000,
+        priority: 4
+      })))
+      const target = yield* submit({ ...report(), app: "beta" })
+      const offered = yield* reserve(["blocked", "beta"])
+      assert.include(offered.map((item) => item.id), target.id)
+      assert.isAtMost(offered.filter((item) => item.app === "blocked").length, 2)
+    }).pipe(Effect.provide(runtime))
+  }))
 })

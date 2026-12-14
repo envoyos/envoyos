@@ -6,10 +6,17 @@
  */
 import { Exit, Option, Tracer } from "effect"
 
-import { attributes, failureCode, fields } from "../Attributes.ts"
+import { attributes, failureCode, fields, references } from "../Attributes.ts"
 
 const domains = new Set([
   "AI",
+  "Installed",
+  "Registry",
+  "Jobs",
+  "Automations",
+  "Worker",
+  "Workers",
+  "Telegram",
   "Access",
   "AccountOverviews",
   "Accounts",
@@ -144,7 +151,8 @@ const background = new Set([
 ])
 
 const visible = (name: string) =>
-  name === "http.request" || domains.has(name.split(".")[0]) && /^[A-Z][A-Za-z]+\.[a-z][a-zA-Z]+$/.test(name)
+  name === "http.request" || name.length <= 135 && /^Worker\.[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)+$/.test(name) ||
+  domains.has(name.split(".")[0]) && /^[A-Z][A-Za-z]+\.[a-z][a-zA-Z]+$/.test(name)
 
 const kinds = { internal: 1, server: 2, client: 3, producer: 4, consumer: 5 }
 
@@ -166,6 +174,7 @@ type Operation = {
  */
 export interface Waterfall {
   readonly sample: number
+  readonly service?: string
   readonly slowMs: number
   readonly emit: (span: object) => void
   readonly retain?: (entry: Record<string, unknown>, failed: boolean) => void
@@ -203,9 +212,13 @@ export const waterfall = (policy: Waterfall) => {
 
       if (current) owners.set(span, current)
 
-      const inherited = owner?.span.attributes.get("app")
+      if (record && owner) {
+        for (const key of ["app", ...references]) {
+          const inherited = owner.span.attributes.get(key)
 
-      if (record && typeof inherited === "string") span.attribute("app", inherited)
+          if (typeof inherited === "string" && !span.attributes.has(key)) span.attribute(key, inherited)
+        }
+      }
 
       const end = span.end.bind(span)
 
@@ -223,7 +236,13 @@ export const waterfall = (policy: Waterfall) => {
           if (error) owner.failures++
         }
 
-        if (domain || sql) policy.observe?.(sql ? "PostgreSQL.query" : name, elapsed, error ?? "Success")
+        if (domain || sql) {
+          policy.observe?.(
+            sql ? "PostgreSQL.query" : name.startsWith("Worker.") ? "Worker.execute" : name,
+            elapsed,
+            error ?? "Success"
+          )
+        }
 
         if (sql ? !owner?.request && !error && elapsed < policy.slowMs : !record && !(domain && error)) return
         if (!span.sampled || parseInt(span.traceId.slice(-8), 16) / 4294967296 >= policy.sample) return
@@ -241,12 +260,17 @@ export const waterfall = (policy: Waterfall) => {
           safe["db.query.failed"] = current.failures
         }
 
-        if (error) safe["error.type"] = error
+        if (error) {
+          safe["error.type"] = error
+          safe.reason = error
+        }
+        if (policy.service) safe.service = policy.service
 
         safe.outcome ??= error ?? (Number(safe.status) >= 500 ? "Failed" : "Success")
 
         const status = Number(safe.status)
-        const failed = error && error !== "Cancelled" || status >= 500
+        const failed = error && error !== "Cancelled" || status >= 500 || safe.outcome === "Failed" ||
+          safe.outcome === "deny"
         const statement = sql
           ? /^\s*(select|update|delete|insert|with|call)\b/i.exec(String(span.attributes.get("db.query.text")))?.[1]
           : undefined

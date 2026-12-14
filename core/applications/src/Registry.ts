@@ -107,7 +107,7 @@ export const record = Effect.fnUntraced(
     reason = action,
     outcome = "allow"
   ) {
-    yield* call.tx.insert(history).values({
+    const [evidence] = yield* call.tx.insert(history).values({
       installation: row.id,
       at: call.now,
       actor: call.actor?.id ?? "installation",
@@ -120,6 +120,12 @@ export const record = Effect.fnUntraced(
       revision: row.revision,
       digest: row.digest,
       grants: row.grants
+    }).returning({ id: history.id })
+    yield* Effect.annotateCurrentSpan({
+      installationId: row.id,
+      app: row.slug,
+      outcome,
+      ...action === "access" ? { decisionId: evidence.id } : { operationId: evidence.id }
     })
     yield* audit(call, "installation." + action, row.id, outcome)
   }

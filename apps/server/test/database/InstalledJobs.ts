@@ -1,0 +1,182 @@
+import { assert } from "@effect/vitest"
+import { installations } from "@envoyos/applications/Schema"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { Database } from "@envoyos/database/Database"
+import { allowedTool } from "@envoyos/mcp/Installed"
+import { clients } from "@envoyos/mcp/Schema"
+import { type Command, make } from "@envoyos/sdk/Jobs"
+import * as Approvals from "@envoyos/workflows/Approvals"
+import { cancel, inspect, submit } from "@envoyos/workflows/Installed"
+import { exchange, recoverInstalled } from "@envoyos/workflows/Leases"
+import { submitScheduled } from "@envoyos/workflows/Runs"
+import { create, history, tick } from "@envoyos/workflows/Schedules"
+import { change } from "@envoyos/workflows/WorkerPolicies"
+import { eq } from "drizzle-orm"
+import { Clock, Deferred, Effect, Fiber, Schema } from "effect"
+import { TestClock } from "effect/testing"
+import { randomUUID } from "node:crypto"
+
+import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
+
+export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
+  const db = yield* Database
+  const app = randomUUID()
+  const token = randomUUID()
+  const contract = make({
+    name: "document.create",
+    version: 1,
+    timeout: 300000,
+    attempts: 2,
+    capabilities: ["notifications.send"],
+    concurrency: 1,
+    input: Schema.Struct({ title: Schema.String }),
+    output: Schema.Struct({ id: Schema.String })
+  })
+  const grants = ["jobs.run", "mcp.tools", "notifications.send", "events.publish"]
+
+  yield* db.insert(installations).values({
+    id: app,
+    slug: "notes",
+    origin: "https://notes.example.org",
+    publisher: "test",
+    digest: randomUUID(),
+    credential: sha256Base64Url(token),
+    grants,
+    healthy: true,
+    status: "active",
+    revision: 1,
+    release: {
+      version: "1.0.0",
+      manifestDigest: "test",
+      image: "test",
+      apiMajor: 1,
+      schema: { min: 1, max: 1 },
+      features: ["postgres"],
+      manifest: {
+        id: "notes",
+        name: "Notes",
+        description: "Notes",
+        version: "1.0.0",
+        format: 1,
+        capabilities: { required: grants, optional: [] },
+        jobs: [contract, { ...contract, name: "document.tool", capabilities: ["mcp.tools"] }],
+        tools: [{ name: "create", job: "document.tool", description: "Create", risk: "write" }]
+      }
+    }
+  })
+
+  const worker = randomUUID()
+  const poll = Effect.fnUntraced(function*(operation: typeof Command.Type["operation"], secret = token) {
+    const now = yield* Clock.currentTimeMillis
+    return yield* db.transaction((tx) =>
+      exchange({ tx, actor: undefined, origin: "local", traceId: randomUUID(), now, apps: [] }, secret, {
+        installation: app,
+        worker,
+        release: "1.0.0",
+        application: "notes",
+        operation
+      }, allowedTool)
+    )
+  })
+  const claim = poll({ _tag: "Claim" })
+  const request = { job: contract.name, version: 1, input: { title: "First" }, key: randomUUID() }
+  const row = yield* submit(app, account, request).pipe(Effect.withSpan("Notes.create"))
+
+  yield* Effect.flip(poll({ _tag: "Claim" }, randomUUID()))
+  yield* Effect.flip(submit(app, account, { ...request, input: { title: 0 } }))
+  yield* Effect.flip(submit(app, account, { ...request, input: { title: "Different" } }))
+
+  const policy = { capacity: 2, state: "paused" as const, revision: 0, startMinute: 0, endMinute: 1440, concurrency: 2 }
+  yield* change(account, app, policy)
+  assert.isNull(yield* claim)
+  yield* change(account, app, { ...policy, state: "active", revision: 1 })
+
+  // Lose the worker after the commit. A retry with the same operation ID must not insert another record.
+  const apply = Effect.fnUntraced(function*() {
+    const assignment = yield* claim
+    if (!assignment || assignment === true) return assert.fail("Expected an assignment")
+
+    assert.isNotNull(row.originatingSpan)
+    assert.strictEqual(assignment.traceId + ":" + assignment.parentSpanId, row.originatingSpan)
+    return yield* db.insert(alphaItems).values({ id: assignment.id, message: "First" }).onConflictDoNothing()
+      .returning()
+  })
+  const committed = yield* Deferred.make<void>()
+  const interrupted = yield* Effect.forkChild(
+    apply().pipe(Effect.andThen(Deferred.succeed(committed, undefined)), Effect.andThen(Effect.never))
+  )
+  yield* Deferred.await(committed)
+  yield* Fiber.interrupt(interrupted)
+  const service = {
+    _tag: "Service" as const,
+    capability: "notifications.send" as const,
+    resource: "summary.ready",
+    payload: {},
+    id: row.id,
+    generation: 1
+  }
+  assert.strictEqual(yield* poll(service), true)
+  yield* Effect.flip(poll({ ...service, capability: "events.publish" }))
+  yield* TestClock.adjust("46 seconds")
+  yield* Effect.flip(poll(service))
+  yield* recoverInstalled()
+  yield* TestClock.adjust("6 seconds")
+  assert.lengthOf(yield* apply(), 0)
+  yield* Effect.flip(poll(service))
+  assert.strictEqual(yield* poll({ ...service, generation: 2 }), true)
+  const complete = { _tag: "Complete" as const, id: row.id, output: { id: row.id }, generation: 2 }
+  yield* Effect.flip(poll({ ...complete, generation: 1 }))
+  yield* Effect.flip(poll({ ...complete, output: { id: 0 } }))
+  assert.strictEqual(yield* poll(complete), true)
+  yield* Effect.flip(poll({ ...service, generation: 2 }))
+  assert.strictEqual((yield* submit(app, account, request)).status, "completed")
+
+  const scheduled = yield* create(account, {
+    app,
+    job: request.job,
+    input: request.input,
+    rule: { kind: "once", at: (yield* Clock.currentTimeMillis) + 5000 }
+  })
+  yield* TestClock.adjust("6 seconds")
+  yield* Effect.all([tick(submitScheduled, []), tick(submitScheduled, [])], { concurrency: 2 })
+  const occurrences = yield* history(account, scheduled.id)
+  assert.lengthOf(occurrences, 1)
+  const scheduledId = occurrences[0].run
+  assert.containsSubset(yield* claim, { id: scheduledId })
+  yield* cancel(app, account, scheduledId)
+  yield* Effect.flip(poll({ ...complete, id: scheduledId, generation: 1 }))
+  yield* recoverInstalled()
+  assert.strictEqual((yield* inspect(app, account, scheduledId)).status, "cancelled")
+
+  const proof = { client: randomUUID(), tool: "notes.create", write: true }
+  yield* db.insert(clients).values({
+    id: proof.client,
+    owner: account,
+    name: "editor",
+    discovery: "direct",
+    digest: randomUUID(),
+    audience: "local",
+    scopes: [{ app, native: "write", tools: [proof.tool], resources: false, prompts: false, revision: 1 }],
+    created: 0,
+    window: 0,
+    expires: 9999999
+  })
+  const tool = yield* submit(app, account, { ...request, job: "document.tool" }, proof)
+  assert.strictEqual(tool.status, "waiting_approval")
+  assert.isNull(yield* claim)
+  const approval = (yield* Approvals.list(account)).find((a) => a.run === tool.id)!
+  yield* Approvals.decide(approval.id, account, approval.digest, "approve")
+  assert.containsSubset(yield* claim, { id: tool.id, generation: 2 })
+  yield* db.update(clients).set({ revoked: true }).where(eq(clients.id, proof.client))
+  yield* Effect.flip(poll({ ...complete, id: tool.id }))
+  yield* cancel(app, account, tool.id)
+  yield* recoverInstalled()
+
+  const pending = yield* submit(app, account, { ...request, key: randomUUID() })
+  yield* db.update(installations).set({ revision: 2, grants: [] }).where(eq(installations.id, app))
+  yield* Effect.flip(claim)
+  yield* Effect.flip(submit(app, account, request))
+  yield* recoverInstalled()
+  assert.strictEqual((yield* db.select().from(alphaItems).where(eq(alphaItems.id, row.id))).length, 1)
+  yield* Effect.flip(inspect(app, account, pending.id))
+})

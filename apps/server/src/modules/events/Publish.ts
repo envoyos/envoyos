@@ -1,0 +1,69 @@
+/**
+ * Admit a reference once under its signed manifest. Never accept a caller-supplied source.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { Installation } from "@envoyos/applications/Registry"
+import { installations } from "@envoyos/applications/Schema"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { publications } from "@envoyos/events/Schema"
+import type { Principal } from "@envoyos/integrations/Authority"
+import { Publication } from "@envoyos/sdk/Events"
+import { ServiceError } from "@envoyos/sdk/Intelligence"
+import { and, eq, sql } from "drizzle-orm"
+import { Effect, Schema } from "effect"
+
+/** @internal */
+export const publishInstalled = Effect.fn("Installed.publish")(
+  function*(
+    principal: Principal,
+    client: Installation,
+    resource: string,
+    payload: Schema.Json,
+    transaction?: Transaction
+  ) {
+    const input = yield* Schema.decodeUnknownEffect(Publication, { onExcessProperty: "error" })(payload)
+    const contract = client.release.manifest.events?.find((e) => e.name === resource && e.version === input.version)
+
+    if (
+      !contract || input.name !== resource ||
+      Object.keys(input.fields).some((field) => !contract.fields.includes(field))
+    ) return yield* new ServiceError({ reason: "Denied" })
+
+    const db = yield* Database
+    const app = client.id
+    const digest = sha256Base64Url(
+      JSON.stringify([resource, input.version, input.id, input.revision, Object.entries(input.fields).sort()])
+    )
+
+    const write = Effect.fnUntraced(function*(tx: Transaction) {
+      const [current] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
+      if (
+        current?.status !== "active" || !current.healthy || !current.credential ||
+        current.revision !== client.revision || !current.grants.includes("events.publish")
+      ) return yield* new ServiceError({ reason: "Denied" })
+
+      yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${app + input.key},0))`)
+      const [prior] = yield* tx.select().from(publications).where(
+        and(eq(publications.app, app), eq(publications.key, input.key))
+      )
+      if (prior) {
+        if (prior.digest !== digest) return yield* new ServiceError({ reason: "Conflict" })
+        return prior.event
+      }
+
+      const span = yield* Effect.orDie(Effect.currentSpan)
+      yield* tx.execute(sql`select set_config('workspace.originating_span',${span.traceId + ":" + span.spanId},true)`)
+      const { rows: [{ id }] } = yield* tx.execute<{ id: string }>(
+        sql`select events.publish(${app},${
+          client.slug + "." + input.name
+        },${contract.resource},${input.id},${input.revision}::bigint,${principal.trace},null,null,${input.version},'[]'::jsonb) as id`
+      )
+      yield* tx.insert(publications).values({ app, key: input.key, digest, event: id, fields: input.fields })
+
+      return id
+    })
+    return yield* (transaction ? write(transaction) : db.transaction(write))
+  }
+)

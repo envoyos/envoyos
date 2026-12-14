@@ -1,0 +1,254 @@
+/**
+ * Resolve each target at review time and pin every installation revision until the next review.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { installations } from "@envoyos/applications/Schema"
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { EventError } from "@envoyos/events/Events"
+import { executions, outbox, rules } from "@envoyos/events/Schema"
+import { denied } from "@envoyos/identity/Contract"
+import { list } from "@envoyos/integrations/Bindings"
+import { describe } from "@envoyos/integrations/Catalogue"
+import type { Change, Rule } from "@envoyos/protocol/Automation"
+import { and, desc, eq, isNotNull, sql } from "drizzle-orm"
+import { Clock, Effect, Schema } from "effect"
+
+const enabled = and(
+  eq(installations.status, "active"),
+  eq(installations.healthy, true),
+  isNotNull(installations.credential)
+)
+
+/** @internal */
+export const catalogue = Effect.fnUntraced(function*(tx: Transaction, owner: string) {
+  const rows = yield* tx.select().from(installations).where(enabled)
+
+  const bindings = rows.some((row) => row.grants.includes("connections.execute"))
+    ? yield* list({ owner, apps: rows.map((r) => r.id), trace: "automation", fresh: false }, undefined, tx)
+    : []
+  const connections = yield* Effect.forEach(
+    bindings.flatMap((b) =>
+      b.operations.map((operation) => ({ app: b.app, binding: b.id, slot: b.slot, revision: b.revision, operation }))
+    ),
+    Effect.fnUntraced(function*(item) {
+      const { input } = yield* describe(item.operation)
+      return { ...item, input: Schema.is(Schema.JsonObject)(input.schema) ? input.schema : {} }
+    })
+  )
+  return rows.map(({ id, slug, release: { manifest }, grants, revision, name }) => ({
+    id,
+    revision,
+    name: name ?? manifest.name,
+    events: [
+      ...grants.includes("events.publish")
+        ? (manifest.events ?? []).map((event) => ({ ...event, name: slug + "." + event.name }))
+        : [],
+      ...grants.includes("storage.objects.read")
+        ? [{ name: "storage.object.created", resource: "file", version: 1, fields: ["name", "mediaType"] }]
+        : []
+    ],
+    jobs: grants.includes("jobs.run")
+      ? (manifest.jobs ?? []).filter((j) =>
+        j.capabilities?.includes("events.receive") && j.capabilities.every((c) => grants.includes(c))
+      )
+      : [],
+    connections: grants.includes("connections.execute") ? connections.filter((c) => c.app === id) : [],
+    collections: manifest.resources?.map((r) => r.name) ?? [],
+    roles: manifest.intelligence?.map((r) => r.role) ?? [],
+    grants
+  }))
+})
+
+const validateMapping = Effect.fnUntraced(
+  function*(input: Schema.JsonObject, mapping: Readonly<Record<string, string>>) {
+    const properties = input.properties
+    if (
+      !Schema.is(Schema.JsonObject)(properties) || Object.keys(mapping).some((key) => {
+        const property = properties[key]
+        return !Schema.is(Schema.JsonObject)(property) || property.type !== "string"
+      }) ||
+      Array.isArray(input.required) &&
+        input.required.some((key) => typeof key !== "string" || !Object.hasOwn(mapping, key))
+    ) return yield* new EventError({ reason: "Invalid" })
+  }
+)
+
+/** @internal */
+export const review = Effect.fnUntraced(function*(tx: Transaction, owner: string, rule: typeof Rule.Type) {
+  const apps = yield* catalogue(tx, owner)
+  const source = apps.find((a) => a.id === rule.source)
+  const event = source?.events.find((e) => e.name === rule.topic && e.version === rule.version)
+  if (!source || !event) return yield* denied
+
+  const pins: Record<string, number> = { [source.id]: source.revision }
+  const fields = new Set(["id", "revision", ...event.fields.map((field) => "event." + field)])
+  if (rule.filter && !fields.has(rule.filter.field)) return yield* new EventError({ reason: "Invalid" })
+
+  let scanned: string | undefined
+  for (const [index, step] of rule.steps.entries()) {
+    if ("mapping" in step && Object.values(step.mapping).some((field) => !fields.has(field))) {
+      return yield* new EventError({ reason: "Invalid" })
+    }
+    if (step._tag === "job") {
+      const app = apps.find((item) => item.id === step.app)
+      const job = app?.jobs.find((item) => item.name === step.job && item.version === step.version)
+      if (!app || !job) return yield* denied
+
+      yield* validateMapping(job.input, step.mapping)
+      pins[app.id] = app.revision
+      const output = job.output.properties
+      if (output && typeof output === "object") { for (const key of Object.keys(output)) fields.add(index + "." + key) }
+    }
+    if (step._tag === "connection") {
+      const binding = source.connections.find((c) =>
+        c.binding === step.binding && c.revision === step.revision && c.operation === step.operation
+      )
+      if (!binding) return yield* denied
+      yield* validateMapping(binding.input, step.mapping)
+    }
+    if (step._tag === "scan" || step._tag === "ocr") {
+      if (
+        rule.topic !== "storage.object.created" || !source.grants.includes("storage.processing.run") ||
+        !source.collections.includes(step.collection)
+      ) return yield* denied
+      if (
+        step._tag === "ocr" &&
+        !["storage.objects.reserve", "storage.objects.write", "storage.objects.publish"].every((g) =>
+          source.grants.includes(g)
+        )
+      ) return yield* denied
+      if (step._tag === "ocr" && scanned !== step.collection) return yield* new EventError({ reason: "Invalid" })
+      if (step._tag === "scan") scanned = step.collection
+      else fields.add(index + ".text")
+    }
+    if (step._tag === "generate") {
+      if (
+        !source.grants.includes("intelligence.use") || !source.roles.includes(step.role) || !fields.has(step.field) ||
+        !rule.maxCost
+      ) return yield* denied
+      fields.add(index + ".text")
+    }
+  }
+
+  return pins
+})
+
+/** @internal */
+export const overview = Effect.fn("Automation.overview")(function*(owner: string) {
+  const db = yield* Database
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const apps = yield* catalogue(tx, owner)
+    const definitions = yield* tx.select().from(rules).where(eq(rules.owner, owner)).orderBy(desc(rules.created))
+    const recent = yield* tx.select({
+      id: executions.id,
+      rule: executions.rule,
+      event: executions.event,
+      state: executions.state,
+      step: executions.step,
+      created: executions.created,
+      cost: executions.cost,
+      history: executions.history,
+      due: executions.due,
+      trace: outbox.trace,
+      revision: executions.revision
+    })
+      .from(executions).innerJoin(rules, eq(rules.id, executions.rule)).innerJoin(
+        outbox,
+        eq(outbox.id, executions.event)
+      ).where(eq(rules.owner, owner)).orderBy(desc(executions.created)).limit(100)
+    return { apps, definitions, recent }
+  }))
+})
+
+/** @internal */
+export const change = Effect.fn("Automation.change")(function*(owner: string, command: typeof Change.Type) {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    if (command._tag === "save" || command._tag === "preview") {
+      const definition = command.definition
+      const pins = yield* review(tx, owner, definition)
+      if (command._tag === "preview") {
+        return {
+          recipients: Object.keys(pins),
+          steps: definition.steps.map((s) => s._tag),
+          maxCost: definition.maxCost
+        }
+      }
+
+      const { source, topic, version } = definition
+      const values = { source, topic, version, pins, definition }
+      if (!command.id) {
+        const [row] = yield* tx.insert(rules).values({ ...values, owner, revision: 1, created: now }).returning({
+          id: rules.id
+        })
+        return row
+      }
+      const [row] = yield* tx.update(rules).set({ ...values, revision: command.revision + 1 }).where(
+        and(eq(rules.id, command.id), eq(rules.owner, owner), eq(rules.revision, command.revision))
+      ).returning({ id: rules.id })
+      if (!row) return yield* new EventError({ reason: "Conflict" })
+      return row
+    }
+
+    if (command._tag === "pause") {
+      const [row] = yield* tx.update(rules).set({ paused: command.paused }).where(
+        and(eq(rules.owner, owner), eq(rules.id, command.id), eq(rules.revision, command.revision))
+      ).returning({ id: rules.id })
+      if (!row) return yield* new EventError({ reason: "Conflict" })
+      return row
+    }
+
+    if (command._tag === "start") {
+      const [match] = yield* tx.select({ rule: rules.id, revision: rules.revision }).from(rules).innerJoin(
+        outbox,
+        and(eq(outbox.app, sql`${rules.source}::text`), eq(outbox.name, rules.topic), eq(outbox.version, rules.version))
+      ).where(
+        and(eq(rules.owner, owner), eq(rules.id, command.id), eq(outbox.id, command.event), eq(rules.paused, false))
+      )
+      if (!match) return yield* denied
+      const [started] = yield* tx.insert(executions).values({ ...match, event: command.event, created: now, due: now })
+        .onConflictDoNothing().returning({ id: executions.id })
+      if (!started) return yield* new EventError({ reason: "Conflict" })
+      return started
+    }
+
+    const [item] = yield* tx.select({ run: executions, rule: rules }).from(executions).innerJoin(
+      rules,
+      eq(executions.rule, rules.id)
+    ).where(
+      and(
+        eq(executions.id, command.id),
+        eq(rules.owner, owner),
+        eq(executions.revision, rules.revision),
+        eq(rules.paused, false)
+      )
+    ).for("no key update")
+    if (!item) return yield* denied
+    const { run, rule } = item
+    const step = rule.definition.steps[run.step]
+    if (command._tag === "decide") {
+      if (run.state !== "approval" || run.due <= now || step?._tag !== "approval" || command.step !== run.step) {
+        return yield* new EventError({ reason: "Conflict" })
+      }
+      const outcome = command.approve ? "approved" : "rejected"
+      yield* tx.update(executions).set({
+        state: command.approve ? "queued" : "rejected",
+        ...!command.approve && { values: {} },
+        due: now,
+        step: run.step + 1,
+        approvedUntil: run.due,
+        history: [...run.history, { step: run.step, at: now, outcome }]
+      }).where(eq(executions.id, run.id))
+    } else {
+      if (run.state !== "failed" || run.history.length >= 64) return yield* new EventError({ reason: "Conflict" })
+      yield* tx.update(executions).set({
+        state: "queued",
+        due: now,
+        history: [...run.history, { step: run.step, at: now, outcome: "replayed" }]
+      }).where(eq(executions.id, run.id))
+    }
+    return { id: run.id }
+  }))
+})

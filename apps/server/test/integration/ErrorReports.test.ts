@@ -2,7 +2,9 @@ import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { ErrorReporter, reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { transport } from "@envoyos/telemetry/errors/Transport"
+import { deliveryHealth } from "@envoyos/telemetry/operations/Health"
 import { createHistory, LocalHistory } from "@envoyos/telemetry/operations/Local"
+import { telemetry } from "@envoyos/telemetry/Telemetry"
 import { Cause, ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -147,4 +149,62 @@ it.effect("sends only sanitized fault fields to the Axiom error dataset and hono
       assert.strictEqual(JSON.parse(events[0])[0].type, "TypeError")
       assert.isTrue(yield* Effect.isFailure(report("unknown")))
     }).pipe(Effect.provide(receiver))
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("retains internal errors with a remote collector and accounts for throttled and rejected signals", () =>
+  Effect.gen(function*() {
+    const marker = randomUUID()
+    const bot = "bot123456:" + marker
+    const bodies: Array<string> = []
+    const receiver = HttpRouter.serve(
+      HttpRouter.add(
+        "POST",
+        "/v1/:signal",
+        Effect.fnUntraced(function*(request) {
+          bodies.push(yield* request.text)
+          if (request.url === "/v1/traces") {
+            return HttpServerResponse.jsonUnsafe({ partialSuccess: { rejectedSpans: "1" } })
+          }
+          return HttpServerResponse.empty({ status: request.url === "/v1/logs" ? 503 : 200 })
+        })
+      ),
+      { disableLogger: true, disableListenLog: true }
+    ).pipe(Layer.provideMerge(NodeHttpServer.layer(() => createServer(), { port: 0, host: "127.0.0.1" })))
+
+    yield* Effect.gen(function*() {
+      const origin = yield* HttpServer.addressFormattedWith(Effect.succeed)
+      for (const mode of ["axiom", "grafana"]) {
+        const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+          TELEMETRY_PROVIDER: mode,
+          TELEMETRY_ENDPOINT: origin,
+          ERROR_PROVIDER: "internal"
+        }))
+        const before = yield* deliveryHealth("5m").pipe(Effect.provide(settings))
+
+        const faults = yield* Effect.gen(function*() {
+          const reporter = yield* ErrorReporter
+
+          for (let i = 0; i < 6; i++) yield* reporter.capture({ platform: "server", app: "journal", type: "Error" })
+          yield* Effect.void.pipe(Effect.withSpan("Telegram.check"))
+          yield* Effect.logError(bot).pipe(Effect.annotateLogs({ operation: "/api/" + bot + "/sendMessage" }))
+        }).pipe(
+          Effect.withSpan("Telegram.send"),
+          Effect.provide(ErrorReporter.layer("test")),
+          Effect.andThen(deliveryHealth("5m")),
+          Effect.provide(telemetry({ revision: "test", role: "scheduler" }).pipe(Layer.provideMerge(settings)))
+        )
+
+        const after = yield* deliveryHealth("5m").pipe(Effect.provide(settings))
+
+        assert.lengthOf(faults.faults, 5)
+        assert.isAbove(after.counts.redacted_messages, before.counts.redacted_messages ?? 0)
+        assert.strictEqual(after.counts.errors_dropped, (before.counts.errors_dropped ?? 0) + 1)
+        assert.strictEqual(after.counts.logs_dropped, (before.counts.logs_dropped ?? 0) + 1)
+        assert.strictEqual(after.counts.traces_exported, (before.counts.traces_exported ?? 0) + 1)
+        assert.strictEqual(after.counts.traces_dropped, (before.counts.traces_dropped ?? 0) + 1)
+        assert.isAbove(after.counts.metrics_exported, before.counts.metrics_exported ?? 0)
+      }
+    }).pipe(Effect.provide(receiver))
+    assert.include(bodies.join(""), "Telegram.send")
+    assert.notInclude(bodies.join(""), marker)
   }).pipe(Effect.provide(NodeServices.layer)))

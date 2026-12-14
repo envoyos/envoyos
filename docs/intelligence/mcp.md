@@ -59,3 +59,9 @@ hour or when the token expires, whichever comes first. Reinitialize on HTTP 404.
 `POST /system/mcp/sessions/:id/close` with the management ID to end one session. To disable the entire client,
 use `POST /system/mcp/clients/:id/revoke`. HTTP 401 means the token failed validation. On HTTP 429, respect
 `Retry-After`. Each client can make 60 requests per minute.
+
+## Expose an installed tool
+
+Declare a job with object input and output schemas and the `mcp.tools` capability. Add a tool with its local name, job, description and `read` or `write` risk to the manifest. Enable `jobs.run`, `mcp.tools` and the job's other grants. Start the [application worker](../execution/workers.md#run-an-installed-application-worker).
+
+For Journal, select `journal.append` when creating the client. A write waits for owner approval. The issuer records the installation revision on the scope and checks it again on each worker handoff. Issue a new token after changing that installation. Cancelling a request cannot undo a write the app has already committed.

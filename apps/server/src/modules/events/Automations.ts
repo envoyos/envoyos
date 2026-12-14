@@ -1,0 +1,282 @@
+/**
+ * Lease a single step. Never keep an authorization transaction open over a worker or provider call.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { generate } from "@envoyos/ai/Gateway"
+import { active } from "@envoyos/applications/Registry"
+import { Database } from "@envoyos/database/Database"
+import { attemptSpan } from "@envoyos/database/TraceContext"
+import { executions, outbox, publications, rules } from "@envoyos/events/Schema"
+import { type Call, denied } from "@envoyos/identity/Contract"
+import { invoke } from "@envoyos/integrations/Executions"
+import { send } from "@envoyos/notifications/Inbox"
+import { objects } from "@envoyos/storage/uploads/Schema"
+import { submitIn } from "@envoyos/workflows/Installed"
+import { and, asc, eq, inArray, lte, sql } from "drizzle-orm"
+import { Clock, Effect, Schema } from "effect"
+
+import { storageOperation } from "../storage/Installed.ts"
+
+const claim = Effect.fnUntraced(function*(now: number) {
+  const db = yield* Database
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const [item] = yield* tx.select({ run: executions, rule: rules, event: outbox, fields: publications.fields })
+      .from(executions).innerJoin(rules, eq(rules.id, executions.rule)).innerJoin(
+        outbox,
+        eq(outbox.id, executions.event)
+      )
+      .leftJoin(publications, eq(publications.event, outbox.id))
+      .where(
+        and(
+          eq(rules.paused, false),
+          inArray(executions.state, ["queued", "waiting", "running", "approval"]),
+          lte(executions.due, now)
+        )
+      )
+      .orderBy(asc(executions.due), asc(executions.id)).limit(1).for("update", { of: executions, skipLocked: true })
+    if (!item) return
+    const { run, rule } = item
+    const generation = run.generation + 1
+    const stop = (state: string) =>
+      tx.update(executions).set({
+        state,
+        values: {},
+        history: [...run.history, { step: run.step, at: now, outcome: state }]
+      }).where(eq(executions.id, run.id)).pipe(Effect.asVoid)
+    if (run.revision !== rule.revision) return yield* stop("superseded")
+    if (run.state === "approval" || run.approvedUntil !== null && run.approvedUntil <= now) {
+      return yield* stop("expired")
+    }
+    if (now - run.created > 7 * 86400000) return yield* stop("expired")
+    if (!run.generation) {
+      const values: Record<string, string> = { id: item.event.resourceId, revision: String(item.event.revision) }
+      for (const [name, value] of Object.entries(item.fields ?? {})) values["event." + name] = value
+      if (rule.topic === "storage.object.created") {
+        const [file] = yield* tx.select({ mediaType: objects.mediaType, name: objects.name, source: objects.sourceId })
+          .from(objects)
+          .where(and(eq(objects.app, rule.source), eq(objects.id, item.event.resourceId)))
+        if (!file || file.source) return yield* stop("filtered")
+        values["event.mediaType"] = file.mediaType
+        values["event.name"] = file.name
+      }
+      const filter = rule.definition.filter
+      if (filter && values[filter.field] !== filter.equals) return yield* stop("filtered")
+
+      yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${rule.id},0))`)
+      const used = yield* tx.$count(
+        executions,
+        and(
+          eq(executions.rule, rule.id),
+          sql`${executions.started} >= ${Math.floor(now / 86400000) * 86400000}`
+        )
+      )
+      if (used >= rule.definition.daily) return yield* stop("limited")
+      run.values = values
+    }
+
+    yield* tx.update(executions).set({
+      generation,
+      started: run.started ?? now,
+      state: "running",
+      values: run.values,
+      due: now + 660000
+    }).where(
+      eq(executions.id, run.id)
+    )
+    return { ...item, generation }
+  }))
+})
+
+type Claim = Exclude<Effect.Success<ReturnType<typeof claim>>, void>
+
+const advance = Effect.fnUntraced(function*(item: Claim) {
+  const { rule, run, event, generation } = item
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+  const { owner, source, definition } = rule
+  const step = definition.steps[run.step]
+  const key = "automation." + run.id + "." + run.step
+  const principal = { owner, apps: [source], trace: event.trace, fresh: false }
+  const values = { ...run.values }
+  const read = Effect.fnUntraced(function*(field: string) {
+    if (!Object.hasOwn(values, field)) return yield* denied
+    return values[field]
+  })
+  const scope = Effect.fnUntraced(function*(tx: Call["tx"]) {
+    const call: Call = {
+      tx,
+      now: yield* Clock.currentTimeMillis,
+      traceId: event.trace,
+      apps: [source],
+      origin: "automation",
+      actor: { id: owner, kind: "owner", fresh: false }
+    }
+    const [current] = yield* tx.select().from(rules).where(eq(rules.id, rule.id)).for("share")
+    if (
+      !current || current.paused || current.revision !== run.revision ||
+      run.approvedUntil !== null && run.approvedUntil <= call.now
+    ) return yield* denied
+
+    for (const [id, revision] of Object.entries(rule.pins)) {
+      if ((yield* active(call, id)).revision !== revision) return yield* denied
+    }
+    return call
+  })
+  yield* db.transaction(scope)
+
+  let reference: string | undefined
+  let cost = run.cost
+  let due = now
+  let state = "queued"
+  let next = run.step + 1
+
+  if (step?._tag === "approval") {
+    state = "approval"
+    next = run.step
+    due = now + step.minutes * 60000
+  } else if (step?._tag === "wait") {
+    due = now + step.seconds * 1000
+  } else if (step?._tag === "notify") {
+    reference = (yield* db.transaction((tx) => Effect.gen(function*() {
+      yield* scope(tx)
+      return yield* send(tx, owner, {
+        app: "system",
+        category: "automation",
+        title: step.title,
+        summary: definition.name,
+        urgency: "normal",
+        dedupe: key
+      })
+    }))).id
+  } else if (step?._tag === "job" || step?._tag === "connection") {
+    const input: Record<string, string> = {}
+    for (const [name, field] of Object.entries(step.mapping)) input[name] = yield* read(field)
+    if (step._tag === "job") {
+      const job = yield* db.transaction((tx) => Effect.gen(function*() {
+        yield* scope(tx)
+        return yield* submitIn(tx, step.app, owner, { job: step.job, version: step.version, key, input }, undefined, {
+          automation: run.id,
+          step: run.step
+        })
+      }))
+      reference = job.id
+      if (job.status === "completed") {
+        if (Schema.is(Schema.JsonObject)(job.output)) {
+          for (const [field, value] of Object.entries(job.output)) {
+            if (typeof value === "string") values[run.step + "." + field] = value
+          }
+        }
+      } else if (["failed", "cancelled", "timed_out"].includes(job.status)) state = "failed"
+      else state = "waiting"
+    } else {
+      const { receipt } = yield* invoke(principal, source, {
+        binding: step.binding,
+        revision: step.revision,
+        operation: step.operation,
+        input,
+        key
+      })
+      reference = receipt.id
+      if (receipt.state !== "completed") {
+        state = ["pending", "running", "unknown"].includes(receipt.state) ? "waiting" : "failed"
+      }
+    }
+  } else if (step?._tag === "generate") {
+    if (cost >= definition.maxCost) return yield* denied
+    const result = yield* generate(
+      principal,
+      source,
+      {
+        profile: step.role,
+        privacy: step.privacy,
+        prompt: yield* read(step.field),
+        key,
+        maxCost: definition.maxCost - cost
+      },
+      { requireRole: true }
+    )
+    reference = result.id
+    if (result.cost === null) return yield* denied
+    cost += result.cost
+    values[run.step + ".text"] = result.text
+  } else if (step) {
+    const task = yield* db.transaction((tx) => Effect.gen(function*() {
+      const call = yield* scope(tx)
+      const installation = yield* active(call, source)
+      if (!installation.grants.includes("storage.processing.run")) return yield* denied
+      return yield* storageOperation(call, installation, "storage.processing.run", step.collection, {
+        id: event.resourceId,
+        kind: step._tag,
+        consent: step.consent
+      })
+    }))
+    if (!Effect.isEffect(task)) return yield* denied
+    const receipt = yield* task
+    reference = receipt.id
+    if (receipt.state === "retry") state = "waiting"
+    else if (receipt.state !== "completed") state = "failed"
+    else if (step._tag === "ocr" && receipt.output) {
+      const result = yield* db.transaction((tx) => Effect.gen(function*() {
+        const call = yield* scope(tx)
+        return yield* storageOperation(call, yield* active(call, source), "storage.objects.read", step.collection, {
+          id: receipt.output
+        })
+      }))
+      if (!Schema.is(Schema.Struct({ body: Schema.String }))(result)) return yield* denied
+      values[run.step + ".text"] = Buffer.from(result.body, "base64").toString("utf8")
+    }
+  }
+
+  if (state === "waiting") {
+    next = run.step
+    due = now + 3000
+  }
+  if (state === "failed") next = run.step
+  const done = state === "queued" && next >= definition.steps.length && step?._tag !== "wait"
+  const history = state === "waiting" && run.history.at(-1)?.outcome === "waiting" ?
+    run.history :
+    [...run.history, {
+      step: run.step,
+      at: yield* Clock.currentTimeMillis,
+      outcome: state === "queued" ? "completed" : state,
+      ...reference && { reference }
+    }]
+  yield* db.update(executions).set({
+    state: done ? "completed" : state,
+    step: next,
+    cost,
+    due,
+    values: done ? {} : values,
+    history
+  })
+    .where(and(eq(executions.id, run.id), eq(executions.generation, generation)))
+})
+
+/** @internal */
+export const tick = Effect.gen(function*() {
+  const now = yield* Clock.currentTimeMillis
+  const db = yield* Database
+  const items = yield* Effect.forEach([0, 1, 2, 3], () => claim(now))
+  yield* Effect.forEach(items, (item) => {
+    if (!item) return Effect.void
+    const { event, run, generation } = item
+
+    return advance(item).pipe(
+      Effect.timeout("10 minutes"),
+      attemptSpan("Automation.advance", event.originatingSpan, event.app, generation, {
+        runId: run.id,
+        eventId: event.id
+      }),
+      Effect.catch((error) => {
+        const outcome = error._tag === "Unauthorized" ? "denied" : "failed"
+        return db.update(executions).set({
+          state: outcome,
+          ...outcome === "denied" && { values: {} },
+          history: [...run.history, { step: run.step, at: now, outcome }]
+        })
+          .where(and(eq(executions.id, run.id), eq(executions.generation, generation))).pipe(Effect.asVoid)
+      })
+    )
+  }, { concurrency: 4, discard: true })
+})

@@ -14,13 +14,14 @@ import { resourceVersion } from "../../src/modules/storage/Access.ts"
 import { storageOperation } from "../../src/modules/storage/Installed.ts"
 import { storageInventory } from "../../src/modules/storage/Inventory.ts"
 
-export const installedStorage = Effect.gen(function*() {
+/** @internal */
+export const installedContext = Effect.gen(function*() {
   const db = yield* Database
   const actor = { kind: "owner", id: randomUUID(), fresh: true } as const
   yield* db.insert(owner).values({ id: actor.id })
   const installation: Installation = {
     id: randomUUID(),
-    slug: "journal",
+    slug: "storage-fixture",
     name: null,
     lockedName: null,
     publisher: "test",
@@ -29,7 +30,7 @@ export const installedStorage = Effect.gen(function*() {
     revision: 1,
     healthy: true,
     status: "active",
-    origin: "https://journal.os.localhost",
+    origin: "https://storage-fixture.os.localhost",
     grants: [
       "storage.objects.share",
       "storage.objects.read",
@@ -41,8 +42,8 @@ export const installedStorage = Effect.gen(function*() {
     release: {
       manifest: {
         format: 1,
-        id: "journal",
-        name: "Journal",
+        id: "storage-fixture",
+        name: "Receipts",
         version: "1.0.0",
         description: "Test",
         resources: [{ name: "entry", label: "Entry" }, { name: "draft", label: "Draft" }],
@@ -56,11 +57,7 @@ export const installedStorage = Effect.gen(function*() {
       version: "1.0.0"
     }
   }
-  yield* db.insert(installations).values({
-    ...installation,
-    slug: "storage-fixture",
-    origin: "https://storage-fixture.os.localhost"
-  })
+  yield* db.insert(installations).values(installation)
   const now = yield* Clock.currentTimeMillis
   const request = { actor, now, apps: [], origin: "local", traceId: randomUUID() }
   const prepare = (operation: string, payload: Schema.Json, resource = "entry", app = installation) =>
@@ -71,6 +68,11 @@ export const installedStorage = Effect.gen(function*() {
       return Effect.isEffect(value) ? yield* value : value
     }
   )
+  return { db, actor, installation, now, request, prepare, invoke }
+})
+
+export const installedStorage = Effect.gen(function*() {
+  const { db, actor, installation, now, request, prepare, invoke } = yield* installedContext
   const body = Buffer.from("abc")
   const input = { bytes: body.length, sha256: sha256Hex(body), name: "note.txt", mediaType: "text/plain" }
   const reserve = (previousId?: string) =>

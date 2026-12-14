@@ -9,7 +9,7 @@ import { Unauthorized } from "@envoyos/identity/Contract"
 import { submitScheduled } from "@envoyos/workflows/Runs"
 import { change, create, history, list, trigger } from "@envoyos/workflows/Schedules"
 import { preview } from "@envoyos/workflows/scheduling/Recurrence"
-import { Clock, Effect } from "effect"
+import { Clock, Effect, Schema } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { owner } from "../system/Access.ts"
@@ -23,7 +23,8 @@ import { owner } from "../system/Access.ts"
  */
 export const schedules = (apps: ReadonlyArray<string>) => {
   const authorized = owner(apps)
-  const allowed = (app: string) => app === "system" || apps.includes(app)
+  const allowed = (app: string) =>
+    app === "system" || apps.includes(app) || Schema.is(Schema.String.check(Schema.isUUID()))(app)
 
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(group), "schedules", (h) => h.handleAll({
     list: () => authorized(list),

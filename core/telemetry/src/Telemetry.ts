@@ -20,6 +20,7 @@ const severity = { Trace: 1, Debug: 5, Info: 9, Warn: 13, Error: 17, Fatal: 21, 
 
 const messages = new Set([
   "http",
+  "application measurement",
   "draining",
   "ready",
   "request-failure",
@@ -86,7 +87,7 @@ export const telemetry = (config: { revision: string; role: string }) =>
     const mode = yield* provider
     const collector = Config.schema(enabledUrl, "TELEMETRY_ENDPOINT")
     const endpoint = mode === "local" ? "" : yield* collector
-    const history = endpoint ? undefined : createHistory()
+    const history = createHistory()
     const sample = yield* Config.schema(
       Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
       "TRACE_SAMPLE"
@@ -107,9 +108,10 @@ export const telemetry = (config: { revision: string; role: string }) =>
     const destination = endpoint ? yield* delivery(endpoint, resource) : undefined
     const context = yield* Effect.context<never>()
     const tracer = waterfall({
+      service: config.role,
       sample,
       slowMs,
-      ...(history ? { retain: history.span } : {}),
+      ...(!endpoint ? { retain: history.span } : {}),
       emit: (span) => destination?.span(span),
       observe(operation, elapsed, outcome) {
         Metric.withAttributes(Metric.counter("platform_operations_total", { incremental: true }), {
@@ -129,6 +131,10 @@ export const telemetry = (config: { revision: string; role: string }) =>
       const first = Array.isArray(message) ? message[0] : message
       const text = typeof first === "string" && messages.has(first) ? first : "runtime"
       const metadata = fields(Object.entries(fiber.getRef(References.CurrentLogAnnotations)))
+      metadata.service = config.role
+      if (text === "runtime") {
+        Metric.counter("platform_telemetry_redacted_messages_total", { incremental: true }).updateUnsafe(1, context)
+      }
       const span = fiber.cache.span
 
       if (cause.reasons.length) metadata.reason = failureCode(cause)
@@ -145,14 +151,16 @@ export const telemetry = (config: { revision: string; role: string }) =>
         spanId
       }
 
-      history?.log({
-        ...metadata,
-        operation: metadata.operation ?? text,
-        at: date.getTime(),
-        outcome: logLevel,
-        trace: traceId,
-        span: spanId
-      }, severity[logLevel])
+      if (!endpoint) {
+        history.log({
+          ...metadata,
+          operation: metadata.operation ?? text,
+          at: date.getTime(),
+          outcome: logLevel,
+          trace: traceId,
+          span: spanId
+        }, severity[logLevel])
+      }
       destination?.log({
         timeUnixNano: String(BigInt(date.getTime()) * BigInt(1000000)),
         severityText: logLevel,
@@ -168,5 +176,5 @@ export const telemetry = (config: { revision: string; role: string }) =>
 
     const signals = Layer.merge(Layer.succeed(Tracer.Tracer, tracer), Logger.layer([logger]))
 
-    return history ? Layer.merge(signals, Layer.succeed(LocalHistory, history)) : signals
+    return Layer.merge(signals, Layer.succeed(LocalHistory, history))
   })).pipe(Layer.provide(FetchHttpClient.layer))

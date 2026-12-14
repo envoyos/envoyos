@@ -2,7 +2,7 @@
 
 In Console, open **Inbox** and select a notification to mark it read. Select the application to open it. Enable **ID** in Display options to copy an ID or follow a linked record. In **Activity**, enable **Trace** to inspect a request. Search accepts labels and original event names.
 
-The owner inbox works without provider credentials. Workflow failures, execution failures and approval requests enter it through the transactional event outbox. An application can call `send(tx, owner, notification)` from `@envoyos/notifications/Inbox` inside its own transaction. Reusing a deduplication key in the same application returns the original item. A new occurrence with the same group and category reopens the item.
+The owner inbox works without provider credentials. Workflow failures, execution failures and approval requests enter it through the transactional event outbox. Installed applications declare category keys in `manifest.notifications` and request `notifications.send`. Provide the `notifications` layer from `@envoyos/runtime/Notifications` and use `yield* (yield* Notifications).send({ category: "review", title: "Review ready", summary: "Open your draft.", urgency: "normal", dedupe: "draft.42" })` with `Notifications` from `@envoyos/sdk/Notifications`. The host identifies the owner and application. The response confirms inbox storage. Reusing a deduplication key in the same application returns the original item. A new occurrence with the same group and category reopens the item.
 
 ## Read and acknowledge
 
@@ -40,6 +40,10 @@ In Console, open Notifications and choose Connect Telegram. Open the private lin
 
 Use /home or /brief for an overview, /apps for installed commands, /inbox for unread alerts and /approvals for approval alerts.
 
+Declare `telegram: [{ command: "create", job: "entry.create" }]` in the application manifest. Request `jobs.run` and `telegram.commands`. Declare the latter in the job’s capabilities and use `TelegramInput` from `@envoyos/sdk/Telegram` as its input schema. Send `/app journal create My first entry` in the linked chat. The job receives `{ command: "create", text: "My first entry" }`. Telegram IDs and credentials stay with the host.
+
+To request a reply, add `interaction: { command: "create" }` to an alert. The Telegram button queues the job with empty text. A direct reply to that notification supplies text instead. Both include `interaction` set to the original deduplication key. The first response consumes the token. Tokens expire after 15 minutes or when the chat is unlinked or the installation revision changes. Unaddressed messages never go to an app. Repeated Telegram updates reuse the same job.
+
 ### Browser delivery
 
 Publish `@envoyos/client/NotificationWorker` as a module worker on each application subdomain under its own root scope. If an application already has a worker, import the module there. Run `registerPush` from `@envoyos/client/Push` in a [user gesture](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe) with a FetchHttpClient layer. Pass the application's API prefix as `baseUrl`, the app session's `csrf`, the same-origin `workerUrl`, a stable `device` ID and a display `label`.
@@ -47,6 +51,8 @@ Publish `@envoyos/client/NotificationWorker` as a module worker on each applicat
 The client reads `GET /:app/notifications/push-key` and posts the subscription to `/:app/notifications/push`. Subscriptions are scoped by owner, browser origin and device. Re-register when the endpoint changes. A 404 or 410 retires that target. Alerts show only a count or generic text and link to the protected API inbox.
 
 ## Routing
+
+In Console, open **Delivery rules** to choose destinations, quiet hours, digest frequency and a limit per 24 hours. Expand an Inbox row to see individual delivery decisions. Each destination counts each app and category separately. Unknown sends count toward the limit. Retrying a rate-limited occurrence uses its original slot.
 
 Save a complete rule with `POST /system/notifications/preferences`. Read overrides with GET on the same path. Routing checks the app and category together, then app, then category, then the global rule. External delivery defaults to off. An empty channel list mutes delivery. A null rule removes the override.
 
@@ -58,6 +64,7 @@ Save a complete rule with `POST /system/notifications/preferences`. Read overrid
     "channels": ["email", "push"],
     "timezone": "Asia/Kolkata",
     "urgentBypass": false,
+    "dailyLimit": 50,
     "quiet": { "start": 1380, "end": 480 },
     "digest": { "minute": 540, "weekday": 1 }
   }

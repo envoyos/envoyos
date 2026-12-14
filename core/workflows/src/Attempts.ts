@@ -194,7 +194,9 @@ export const recover = Effect.fnUntraced(function*(apps: ReadonlyArray<string>) 
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
   const expired = yield* db.select({ id: runs.id, generation: attempts.generation, job: runs.job }).from(attempts)
-    .innerJoin(runs, eq(attempts.run, runs.id)).where(and(isNull(attempts.finished), lte(attempts.lease, now))).limit(
+    .innerJoin(runs, eq(attempts.run, runs.id)).where(
+      and(isNull(runs.installationRevision), isNull(attempts.finished), lte(attempts.lease, now))
+    ).limit(
       100
     )
   for (const row of expired) {

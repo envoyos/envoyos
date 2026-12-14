@@ -13,6 +13,7 @@ import { Clock, Effect, Schema } from "effect"
 
 import { authorize, bindingRevision, guestGrant } from "./Authority.ts"
 import { initialStatus } from "./DispatchPolicy.ts"
+import { submitIn, workload } from "./Installed.ts"
 import { conflict, definition, denied, invalid, JobError, validate } from "./Jobs.ts"
 import { attempts as attemptRows, history, runs } from "./Schema.ts"
 import { locked, terminal, transition } from "./Transitions.ts"
@@ -223,6 +224,18 @@ export const retry = Effect.fn("Runs.retry")(function*(id: string, key: string) 
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const run = yield* locked(tx, id)
     if (!["failed", "cancelled", "timed_out"].includes(run.status)) return yield* conflict
+    if (run.installationRevision !== null) {
+      const { revision } = yield* workload(tx, run.app, run.job)
+      if (revision !== run.installationRevision || run.checkpoint !== null) return yield* denied
+
+      return yield* submitIn(tx, run.app, run.principal, {
+        job: run.job,
+        version: run.version,
+        key: "rerun:" + sha256Base64Url(id + ":" + key),
+        input: yield* Schema.decodeUnknownEffect(Schema.Json)(run.input)
+      }, id)
+    }
+
     yield* authorize(tx, run)
     return yield* accept(
       tx,

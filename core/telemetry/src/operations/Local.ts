@@ -31,10 +31,18 @@ const history = <A>() => {
  * @since 0.0.1
  */
 export const createHistory = () => {
+  const reports = history<Row>()
   const logs = history<{ row: Row; severity: number }>()
   const spans = history<{ row: Row; failed: boolean }>()
 
   return {
+    fault(entry: Record<string, unknown>) {
+      const row = record(entry)
+      reports.add(row)
+      logs.add({ row, severity: 17 })
+    },
+    faults: (from: number, to: number) =>
+      reports.rows().reverse().filter((row) => row.at >= from && row.at <= to).slice(0, 100),
     log: (entry: Record<string, unknown>, severity: number) => logs.add({ row: record(entry), severity }),
     span: (entry: Record<string, unknown>, failed: boolean) => spans.add({ row: record(entry), failed }),
     read(selection: Selection, from: number, to: number) {

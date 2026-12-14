@@ -7,7 +7,7 @@
 import * as Telemetry from "@envoyos/protocol/Telemetry"
 import { Schema } from "effect"
 
-import { fields } from "../Attributes.ts"
+import { fields, references } from "../Attributes.ts"
 
 type Row = typeof Telemetry.records.Type["rows"][number]
 
@@ -45,10 +45,17 @@ export const record = (input: Record<string, unknown>): Row => {
   const count = measurement(input["db.query.count"])
   const operation = typeof input.operation === "string" &&
       /^(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD|PostgreSQL) [a-zA-Z0-9./:_-]{1,96}$/.test(input.operation)
-    ? input.operation
+      && !/bot[0-9]+:/i.test(input.operation) ?
+    input.operation
     : String(safe.operation ?? "unknown")
 
   return {
+    ...Object.fromEntries(references.filter((key) => safe[key]).map((key) => [key, safe[key]])),
+    ...(typeof safe.measuredMs === "number" ? { measuredMs: safe.measuredMs } : {}),
+    ...(typeof safe.reason === "string" ? { reason: safe.reason } : {}),
+    ...(typeof safe.service === "string" ? { service: safe.service } : {}),
+    ...(typeof safe.provider === "string" ? { provider: safe.provider } : {}),
+    ...(typeof safe.attempt === "number" ? { attempt: safe.attempt } : {}),
     at: measurement(input.at) ?? 0,
     app: Schema.is(Telemetry.application)(safe.app) ? safe.app : null,
     operation,

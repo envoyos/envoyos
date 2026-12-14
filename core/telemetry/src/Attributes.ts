@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Cause, Option } from "effect"
+import { Cause, Option, Schema } from "effect"
 
 const codes = new Set([
   "Invalid",
@@ -60,10 +60,36 @@ export const failureCode = (cause: Cause.Cause<unknown>) => {
   return "Failed"
 }
 
-const counters = new Set(["durationMs", "status", "generation", "attempt", "retry", "port", "bytes", "count"])
+/** @internal */
+export const references = [
+  "requestId",
+  "operationId",
+  "runId",
+  "eventId",
+  "deliveryId",
+  "workerId",
+  "decisionId",
+  "installationId",
+  "attemptId"
+]
+
+const validId = Schema.is(Schema.String.check(Schema.isUUID()))
+
+const counters = new Set([
+  "measuredMs",
+  "durationMs",
+  "status",
+  "generation",
+  "attempt",
+  "retry",
+  "port",
+  "bytes",
+  "count"
+])
 const dimensions = new Set([
   "app",
   "role",
+  "service",
   "subscriber",
   "provider",
   "method",
@@ -91,13 +117,17 @@ export const fields = (entries: Iterable<readonly [string, unknown]>) => {
       continue
     }
 
-    if (typeof value !== "string") continue
+    if (typeof value !== "string" || /bot[0-9]+:/i.test(value)) continue
 
-    if (key === "requestId" && /^[a-f0-9-]{36}$/.test(value)) result[key] = value
+    if (key === "app" && validId(value)) {
+      result.installationId = value
+      continue
+    }
+    if (references.includes(key) && validId(value)) result[key] = value
     if ((key === "traceId" || key === "browser.trace_id") && /^[a-f0-9]{32}$/.test(value)) result[key] = value
     if (!dimensions.has(key) || key === "reason" && !codes.has(value)) continue
 
-    if (key === "operation" ? /^[a-zA-Z0-9._:/-]{1,96}$/.test(value) : /^[a-zA-Z0-9_.-]{1,48}$/.test(value)) {
+    if (key === "operation" ? /^[a-zA-Z0-9._:/-]{1,135}$/.test(value) : /^[a-zA-Z0-9_.-]{1,48}$/.test(value)) {
       result[key] = value
     }
   }

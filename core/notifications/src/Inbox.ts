@@ -57,14 +57,16 @@ export const send = Effect.fn("Notifications.send")(
     for (const channel of destinations) {
       const deliverAt = due(rule, channel.kind, content.urgency, at, at)
 
-      if (deliverAt !== null) {
-        yield* tx.insert(deliveries).values({
-          channel: channel.id,
-          occurrence: occurrence.id,
-          due: deliverAt,
-          updated: at
-        })
-      }
+      yield* tx.insert(deliveries).values({
+        channel: channel.id,
+        occurrence: occurrence.id,
+        due: deliverAt ?? at,
+        state: deliverAt === null ? "muted" : "pending",
+        reason: deliverAt === null ? "Disabled by delivery rule" : deliverAt > at
+          ? rule.digest ? "Scheduled digest" : "Quiet hours"
+          : "Ready",
+        updated: at
+      })
     }
 
     yield* publish(tx, {
@@ -221,6 +223,8 @@ export const inspect = Effect.fn("Notifications.inspect")(function*(owner: strin
     at: occurrences.at,
     content: occurrences.content,
     channel: deliveries.channel,
+    label: channels.label,
+    reason: deliveries.reason,
     state: deliveries.state,
     due: deliveries.due,
     attempts: deliveries.attempts,
@@ -229,11 +233,15 @@ export const inspect = Effect.fn("Notifications.inspect")(function*(owner: strin
     started: receipts.started,
     finished: receipts.finished
   }).from(occurrences).leftJoin(deliveries, eq(deliveries.occurrence, occurrences.id)).leftJoin(
+    channels,
+    eq(deliveries.channel, channels.id)
+  ).leftJoin(
     receipts,
     eq(deliveries.batch, receipts.batch)
   ).where(and(eq(occurrences.item, id), eq(occurrences.owner, owner))).orderBy(
     desc(occurrences.at),
     desc(occurrences.id),
+    sql`${deliveries.state} = 'muted'`,
     deliveries.id
   ).limit(100)
 

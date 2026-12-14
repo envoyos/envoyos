@@ -2,7 +2,6 @@ import * as TelegramChat from "@effect/chat-telegram/TelegramChat"
 import { Config } from "effect"
 import * as Chat from "effect/chat/Chat"
 import type * as ChatAdapter from "effect/chat/ChatAdapter"
-import * as ChatHandler from "effect/chat/ChatHandler"
 import type * as ChatInteraction from "effect/chat/ChatInteraction"
 import * as Singleton from "effect/cluster/Singleton"
 import * as Effect from "effect/Effect"
@@ -26,31 +25,13 @@ export const TelegramChatLive: Layer.Layer<Chat.Chat | ChatAdapter.Registry, nev
     const config = yield* TelegramConfig
     if (config.token === undefined) return Layer.empty
     return adapterOf(config.token).pipe(
-      Layer.catch((error) => Layer.effectDiscard(Effect.logError("Telegram's adapter couldn't start", error)))
+      Layer.catch(() => Layer.effectDiscard(Effect.logError("Telegram adapter unavailable")))
     )
   })).pipe(
     Layer.provideMerge(Chat.layer),
     Layer.provide(TelegramConfig.layer),
     Layer.orDie
   )
-
-// Model turns can exceed Telegram's acceptance deadline. Keep them alive under the
-// transport's scope so Telegram doesn't redeliver the same prompt while it streams.
-const messageDelivery = Layer.effect(
-  ChatHandler.ChatHandler,
-  Effect.gen(function*() {
-    const incoming = yield* ChatHandler.ChatHandler
-    const scope = yield* Effect.scope
-    return ChatHandler.ChatHandler.of({
-      handle: (event) =>
-        incoming.handle(event).pipe(
-          Effect.onError((cause) => Effect.logError("Could not answer a Telegram message", cause)),
-          Effect.forkIn(scope),
-          Effect.asVoid
-        )
-    })
-  })
-)
 
 const environment = Config.Literals(["development", "production"], "ENVIRONMENT").pipe(
   Config.withDefault("production")
@@ -70,7 +51,7 @@ export const telegramWebhook = <D extends ChatInteraction.Definition>(
       yield* TelegramChat.setWebhook({ url: origin + path, secretToken })
       yield* TelegramChat.setCommands(commands)
     }))
-    return Layer.merge(TelegramChat.layerWebhook({ path, secretToken }).pipe(Layer.provide(messageDelivery)), register)
+    return Layer.merge(TelegramChat.layerWebhook({ path, secretToken }), register)
       .pipe(
         Layer.provide(adapterOf(config.token))
       )
@@ -85,13 +66,13 @@ export const telegramPolling = <D extends ChatInteraction.Definition>(commands: 
       "workspace.telegram.updates",
       Effect.gen(function*() {
         // A bot with a production webhook rejects polling. Leave its command menu alone.
-        yield* Layer.build(TelegramChat.layerPolling().pipe(Layer.provide(messageDelivery)))
+        yield* Layer.build(TelegramChat.layerPolling())
         yield* TelegramChat.setCommands(commands).pipe(
-          Effect.catch((error) => Effect.logWarning("Telegram's command menu couldn't be set", error))
+          Effect.catch(() => Effect.logWarning("Telegram command menu unavailable"))
         )
         yield* Effect.logInfo("Telegram: polling for updates")
         return yield* Effect.never
-      }).pipe(Effect.catch((error) => Effect.logError("Telegram polling couldn't start", error))),
+      }).pipe(Effect.catch(() => Effect.logError("Telegram polling unavailable"))),
       { shardGroup: "scheduler" }
     ).pipe(Layer.provide(adapterOf(config.token)))
   })).pipe(Layer.provide(TelegramConfig.layer))

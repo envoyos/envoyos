@@ -1,5 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
+import { attemptSpan, submissionTrace } from "@envoyos/database/TraceContext"
 import { requests } from "@envoyos/telemetry/operations/Axiom"
 import { read } from "@envoyos/telemetry/operations/Diagnostics"
 import { snapshot } from "@envoyos/telemetry/operations/Process"
@@ -10,6 +11,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
 
+import { emitInstalled } from "../../src/modules/telemetry/Installed.ts"
 import { traceTree } from "../../src/modules/telemetry/TraceTree.ts"
 
 it.effect("restores trace IDs from Tempo and reads only projected Axiom fields for that trace", () =>
@@ -21,7 +23,7 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
     const queries: Array<string> = []
 
     const receiver = HttpRouter.serve(
-      Layer.merge(
+      Layer.mergeAll(
         HttpRouter.add(
           "GET",
           "/api/search",
@@ -47,6 +49,22 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
             }))
           }
         ),
+        HttpRouter.add("GET", "/loki/api/v1/query_range", () => Effect.succeed(HttpServerResponse.jsonUnsafe({
+          status: "success",
+          data: {
+            result: [{
+              stream: { service_name: "workspace-server" },
+              values: [[String(at) + "000000", token, {
+                trace_id: trace,
+                operation: "Worker.process",
+                severity_text: "Warn",
+                service: "scheduler",
+                requestId: token,
+                body: "private-message"
+              }]]
+            }]
+          }
+        }))),
         HttpRouter.add(
           "POST",
           "/v1/query/_apl",
@@ -86,8 +104,19 @@ it.effect("restores trace IDs from Tempo and reads only projected Axiom fields f
       const local = ConfigProvider.fromUnknown({
         TELEMETRY_PROVIDER: "grafana",
         AXIOM_READ_TOKEN: token,
+        LOKI_URL: origin,
         TEMPO_URL: origin
       })
+      const logs = yield* read({ kind: "logs", trace }).pipe(Effect.provide(ConfigProvider.layer(local)))
+      assert.containsSubset(logs.rows[0], {
+        trace,
+        operation: "Worker.process",
+        outcome: "Warn",
+        service: "scheduler",
+        requestId: token
+      })
+      assert.notInclude(JSON.stringify(logs), "private-message")
+
       const hits = yield* read({ kind: "search", mode: "failures" }).pipe(Effect.provide(ConfigProvider.layer(local)))
 
       assert.strictEqual(hits.rows[0].trace, trace)
@@ -198,6 +227,49 @@ it.effect("serves correlated local logs and traces even with stale remote settin
     assert.isEmpty((yield* read({ kind: "logs", trace: "f".repeat(32) })).rows)
     assert.isEmpty((yield* read({ kind: "logs", level: "error" })).rows)
     assert.isEmpty((yield* read({ kind: "search", mode: "failures" })).rows)
+
+    const runId = randomUUID()
+    const parent = yield* submissionTrace.pipe(Effect.withSpan("Runs.submit"))
+    const attempt = yield* submissionTrace.pipe(attemptSpan("Agents.attempt", parent, "tide", 1, { runId }))
+    const worker = yield* submissionTrace.pipe(
+      Effect.withSpan("Provider.invoke", { attributes: { provider: "fixture" } }),
+      attemptSpan("Worker.document.write", attempt, "tide", 1, { runId })
+    )
+    const tree = yield* read({ kind: "trace", id: parent!.split(":")[0] })
+    const assigned = tree.rows.find((row) => row.operation === "Worker.document.write")
+    assert.strictEqual(assigned?.parent, attempt!.split(":")[1])
+    assert.containsSubset(tree.rows.find((row) => row.span === worker!.split(":")[1])!, {
+      operation: "Provider.invoke",
+      parent: assigned?.span,
+      runId,
+      provider: "fixture"
+    })
+    assert.strictEqual(attempt!.split(":")[0], parent!.split(":")[0])
+    assert.containsSubset(tree.rows.find((row) => row.span === attempt!.split(":")[1])!, {
+      parent: parent!.split(":")[1],
+      runId
+    })
+    const installation = randomUUID()
+    const timing = { outcome: "Success", durationMs: 14.75 }
+
+    assert.isTrue(
+      yield* Effect.isFailure(emitInstalled(installation, "journal", "document.write", {
+        ...timing,
+        app: "system",
+        prompt: marker
+      }))
+    )
+    assert.isTrue(yield* emitInstalled(installation, "journal", "document.write", timing))
+
+    const observed = yield* read({ kind: "logs", app: "journal" })
+
+    assert.lengthOf(observed.rows, 1)
+    assert.containsSubset(observed.rows[0], {
+      installationId: installation,
+      operation: "document.write",
+      measuredMs: 14.75
+    })
+    assert.notInclude(JSON.stringify(observed), marker)
   }).pipe(
     Effect.provide(
       telemetry({ revision: "test", role: "server" }).pipe(

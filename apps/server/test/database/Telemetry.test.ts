@@ -133,6 +133,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         )
         yield* collect(apps)
 
+        const workers = yield* read(apps, "workflows")
+        assert.strictEqual(workers.values.installed_jobs_running, 0)
+        assert.strictEqual(workers.values.installed_jobs_capacity, 0)
+        assert.strictEqual(workers.values.machines_slots, 0)
+        assert.notProperty(workers.values, "machines_utilization_percent")
+
         const first = yield* read(apps, "events")
 
         assert.strictEqual(first.freshness, "current")

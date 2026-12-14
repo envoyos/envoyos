@@ -123,7 +123,10 @@ export const authorization = (audience: string, apps: ReadonlyArray<string>) =>
             return { status }
           })
 
-          if (client.revoked || client.expires <= now || client.scopes.some((s) => !apps.includes(s.app))) {
+          if (
+            client.revoked || client.expires <= now ||
+            client.scopes.some((s) => !apps.includes(s.app) && s.revision === undefined)
+          ) {
             return yield* reject(401)
           }
 

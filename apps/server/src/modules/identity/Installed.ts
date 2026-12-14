@@ -77,7 +77,18 @@ const authorize = Effect.fnUntraced(
         Schema.is(Schema.Struct({ action: Schema.Literal("stream") }))(request.payload)
       ) return yield* denied
       if (decision !== "allow") return { ...binding, _tag: request._tag, allowed: false, value: null }
-      if (["intelligence.use", "agents.run", "connections.list", "connections.execute"].includes(request.operation)) {
+      if (
+        [
+          "events.publish",
+          "jobs.run",
+          "notifications.send",
+          "telemetry.emit",
+          "intelligence.use",
+          "agents.run",
+          "connections.list",
+          "connections.execute"
+        ].includes(request.operation)
+      ) {
         if (session.actor.kind !== "owner") return yield* denied
 
         const principal = { owner: session.actor.id, apps: [client.id], fresh: false, trace: call.traceId }

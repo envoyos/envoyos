@@ -190,41 +190,43 @@ export const resolve = Effect.fnUntraced(
  * @category operations
  * @since 0.0.1
  */
-export const list = Effect.fn("Bindings.list")(function*(principal: Principal, app?: string) {
-  const db = yield* Database
-  const environment = yield* deployment
+export const list = Effect.fn("Bindings.list")(
+  function*(principal: Principal, app?: string, transaction?: Transaction) {
+    const db = transaction ?? (yield* Database)
+    const environment = yield* deployment
 
-  if (app && !principal.apps.includes(app)) return yield* reject("Denied")
+    if (app && !principal.apps.includes(app)) return yield* reject("Denied")
 
-  const now = yield* Clock.currentTimeMillis
-  const rows = yield* db.select({ bindings, connections, suspended: vault.suspended }).from(bindings).innerJoin(
-    connections,
-    eq(bindings.connection, connections.id)
-  )
-    .innerJoin(vault, and(eq(vault.id, connections.credential), eq(vault.owner, principal.owner)))
-    .where(
-      and(
-        eq(bindings.owner, principal.owner),
-        eq(bindings.environment, environment),
-        app ? eq(bindings.app, app) : undefined
-      )
+    const now = yield* Clock.currentTimeMillis
+    const rows = yield* db.select({ bindings, connections, suspended: vault.suspended }).from(bindings).innerJoin(
+      connections,
+      eq(bindings.connection, connections.id)
     )
-  const permissions = yield* db.select().from(grants).where(
-    and(eq(grants.principal, principal.owner), eq(grants.active, true))
-  )
+      .innerJoin(vault, and(eq(vault.id, connections.credential), eq(vault.owner, principal.owner)))
+      .where(
+        and(
+          eq(bindings.owner, principal.owner),
+          eq(bindings.environment, environment),
+          app ? eq(bindings.app, app) : undefined
+        )
+      )
+    const permissions = yield* db.select().from(grants).where(
+      and(eq(grants.principal, principal.owner), eq(grants.active, true))
+    )
 
-  return rows.flatMap(({ bindings: row, connections: account, suspended }) => {
-    const names = permissions.filter((grant) => grant.binding === row.id).map((grant) => grant.operation)
-    const active = names.length > 0 && principal.apps.includes(row.app) && !suspended && row.active &&
-      account.state === "active" &&
-      row.connectionRevision === account.revision &&
-      (row.policy.expiresAt === undefined || row.policy.expiresAt > now)
+    return rows.flatMap(({ bindings: row, connections: account, suspended }) => {
+      const names = permissions.filter((grant) => grant.binding === row.id).map((grant) => grant.operation)
+      const active = names.length > 0 && principal.apps.includes(row.app) && !suspended && row.active &&
+        account.state === "active" &&
+        row.connectionRevision === account.revision &&
+        (row.policy.expiresAt === undefined || row.policy.expiresAt > now)
 
-    if (app && !active) return []
+      if (app && !active) return []
 
-    return [{ ...row, active, provider: account.provider, operations: active ? names : [] }]
-  })
-})
+      return [{ ...row, active, provider: account.provider, operations: active ? names : [] }]
+    })
+  }
+)
 
 /**
  * Revokes an entire slot or an individual grant. Stale approvals cannot survive either edit.

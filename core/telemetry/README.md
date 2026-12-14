@@ -16,6 +16,8 @@ Review new export fields in [Attributes.ts](src/Attributes.ts). Keep raw request
 
 ## Check the result
 
+Use Console Metrics to compare collector acknowledgements with failed exports. The owner endpoint `GET /system/telemetry/delivery?since=15m` reports process counters and recent internal errors independently of remote readers. Keep installation and request IDs in logs and traces. Metrics use bounded labels.
+
 With a configured trace reader, run `pnpm traces inspect TRACE_ID --tree` from the repository root, replacing `TRACE_ID` with the header value. If no trace appears, check sampling, the query window and the reader credentials separately from export credentials.
 
 The AI panel reports the highest percentage used across nonzero budget limits. Each limit counts settled charges and outstanding reservations for its configured application, agent, provider, role and model.

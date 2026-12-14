@@ -5,11 +5,18 @@
  * @since 0.0.1
  */
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Clock, Effect, Metric } from "effect"
+import { Clock, Effect, Metric, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { attributes } from "../Attributes.ts"
 import { snapshot } from "./Metrics.ts"
+
+const rejection = Schema.optionalKey(Schema.Union([Schema.Number, Schema.NumberFromString]))
+const response = Schema.fromJsonString(Schema.Struct({
+  partialSuccess: Schema.optionalKey(
+    Schema.Struct({ rejectedSpans: rejection, rejectedLogRecords: rejection, rejectedDataPoints: rejection })
+  )
+}))
 
 const scope = { name: "@envoyos/telemetry", version: platformVersion }
 
@@ -30,8 +37,28 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
     client.execute(
       HttpClientRequest.post(endpoint + "/v1/" + signal).pipe(HttpClientRequest.bodyJsonUnsafe(body))
     ).pipe(
+      Effect.flatMap((result) => result.text),
       Effect.scoped,
-      Effect.asVoid,
+      Effect.flatMap((text) => Schema.decodeUnknownEffect(response)(text || "{}")),
+      Effect.flatMap(({ partialSuccess }) => {
+        const rejected = partialSuccess?.rejectedSpans ?? partialSuccess?.rejectedLogRecords ??
+          partialSuccess?.rejectedDataPoints ?? 0
+        const lost = Number.isInteger(rejected) && rejected >= 0 && rejected <= size ? rejected : size
+        return Effect.all([
+          Metric.update(
+            Metric.withAttributes(Metric.counter("platform_telemetry_exported_total", { incremental: true }), {
+              signal
+            }),
+            size - lost
+          ),
+          Metric.update(
+            Metric.withAttributes(Metric.counter("platform_telemetry_dropped_total", { incremental: true }), {
+              signal
+            }),
+            lost
+          )
+        ], { discard: true })
+      }),
       Effect.timeout("2 seconds"),
       Effect.interruptible,
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
@@ -81,8 +108,8 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
 
     yield* send(
       "metrics",
-      { resourceMetrics: [{ resource, scopeMetrics: [{ scope, metrics: points }] }] },
-      points.length
+      { resourceMetrics: [{ resource, scopeMetrics: [{ scope, metrics: points.metrics }] }] },
+      points.count
     )
   })
 

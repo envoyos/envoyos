@@ -78,14 +78,22 @@ export const request = Effect.fnUntraced(
       return yield* new ProcessingError({ reason: "Denied" })
     }
 
-    const response = yield* HttpClient.execute(req).pipe(Effect.flatMap(HttpClientResponse.filterStatusOk))
+    // Forward trace context without recording the signed URL, headers or query parameters.
+    const span = yield* Effect.orDie(Effect.currentSpan)
+    const traced = HttpClientRequest.setHeader(
+      req,
+      "traceparent",
+      "00-" + span.traceId + "-" + span.spanId + (span.sampled ? "-01" : "-00")
+    )
+    const response = yield* HttpClient.execute(traced).pipe(Effect.flatMap(HttpClientResponse.filterStatusOk))
 
     return yield* collect(response.stream)
   },
   Effect.provide(FetchHttpClient.layer),
   Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
   Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
-  Effect.timeout("15 seconds")
+  Effect.timeout("15 seconds"),
+  Effect.withSpan("Processing.request", { kind: "client" })
 )
 
 /**

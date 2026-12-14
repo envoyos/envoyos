@@ -220,7 +220,9 @@ export const dispatch = Effect.fn("Events.dispatch")(function*(consumers: Readon
         yield* Effect.annotateCurrentSpan({ subscriber: id, outcome: result })
         yield* acknowledge(claim, result)
       }).pipe(
-        attemptSpan("Events.deliver", claim.event.originatingSpan, claim.event.app, claim.generation)
+        attemptSpan("Events.deliver", claim.event.originatingSpan, claim.event.app, claim.generation, {
+          eventId: claim.event.id
+        })
       ), {
       concurrency: Math.min(64, Math.max(1, claims.length)),
       discard: true

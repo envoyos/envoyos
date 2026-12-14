@@ -1,37 +1,32 @@
 import { assert, layer } from "@effect/vitest"
+import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { invitationAccess, invitationValid } from "@envoyos/identity/access/Invitations"
-import { Credentials } from "@envoyos/identity/Credentials"
-import { platformWebhook } from "@envoyos/notifications/Bot"
+import { owner } from "@envoyos/identity/passkeys/Schema"
 import * as Channels from "@envoyos/notifications/Channels"
 import { tick } from "@envoyos/notifications/Dispatcher"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import { invite, verifyInvite } from "@envoyos/notifications/Invitations"
 import { save } from "@envoyos/notifications/Preferences"
-import { challenges } from "@envoyos/notifications/Schema"
+import { challenges, deliveries } from "@envoyos/notifications/Schema"
+import { route } from "@envoyos/notifications/TelegramCommands"
 import * as Pairing from "@envoyos/notifications/TelegramLinks"
 import { deliver } from "@envoyos/notifications/Transport"
 import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
-import { ConfigProvider, Effect, FileSystem, Layer } from "effect"
-import { FetchHttpClient, HttpRouter } from "effect/http"
+import { runs } from "@envoyos/workflows/Schema"
+import { eq } from "drizzle-orm"
+import { ConfigProvider, Effect, Schema } from "effect"
+import { FetchHttpClient } from "effect/http"
 import * as Redacted from "effect/Redacted"
 import { TestClock } from "effect/testing"
 import { createECDH, randomBytes, randomUUID } from "node:crypto"
-import { createServer } from "node:http"
 
+import { notify } from "../../src/modules/notifications/Installed.ts"
+import { receiver, webhook } from "../fixtures/NotificationReceiver.ts"
+import { botApp } from "../fixtures/Telegram.ts"
 import { Postgres } from "../setup/Postgres.ts"
-
-const secrets = Credentials.layer.pipe(Layer.provide([
-  ConfigProvider.layer(ConfigProvider.fromUnknown({ VAULT_FILE: "key" })),
-  FileSystem.layerNoop({
-    readFileString: () => Effect.succeed(JSON.stringify({
-      current: "current",
-      keys: { current: secretHex() }
-    }))
-  })
-]))
 
 const origin = "https://os.localhost"
 
@@ -40,91 +35,6 @@ const now = Date.UTC(2026, 9, 31, 23, 50)
 const actor = { kind: "owner", id: randomUUID(), fresh: true } as const
 
 const call = (tx: Transaction) => ({ tx, actor, apps: ["alpha"], origin, now, traceId: randomUUID() })
-
-const receiver = Effect.gen(function*() {
-  const calls = new Array<string>()
-  const mail = new Array<string>()
-  const telegram = new Array<string>()
-  const push = new Array<string>()
-  const keys = createECDH("prime256v1")
-  const publicKey = keys.generateKeys().toString("base64url")
-  const token = randomBytes(12).toString("hex")
-
-  const server = createServer((request, response) => {
-    const bytes = new Array<Buffer>()
-
-    request.on("data", (chunk: Buffer) => bytes.push(chunk))
-    request.on("end", () => {
-      const body = Buffer.concat(bytes).toString()
-
-      if (request.url === "/setWebhook" || request.url === "/setMyCommands") {
-        calls.push(request.url.slice(1))
-        response.end(JSON.stringify({ ok: true, result: true }))
-        return
-      }
-      if (request.url === "/api.resend.com" && request.headers.authorization === "Bearer " + token) {
-        mail.push(body)
-        response.statusCode = body.includes("bounce@example.com") ? 422 : 202
-      } else if (request.url === "/api.postmarkapp.com" && request.headers["x-postmark-server-token"] === token) {
-        mail.push(body)
-      } else if (
-        request.url === "/api.twilio.com" &&
-        request.headers.authorization === "Basic " + Buffer.from("AC123:" + token).toString("base64")
-      ) {
-        calls.push(body)
-      } else if (request.url === "/api.telegram.org") {
-        telegram.push(body)
-        response.statusCode = 502
-      } else if (request.url === "/fcm.googleapis.com" && request.headers.authorization?.startsWith("vapid ")) {
-        push.push(body)
-        response.statusCode = 410
-      } else response.statusCode = 403
-
-      response.end("{}")
-    })
-  })
-
-  yield* Effect.acquireRelease(
-    Effect.callback<void>((resume) => {
-      server.listen(0, "127.0.0.1", () => resume(Effect.void))
-    }),
-    () =>
-      Effect.sync(() => {
-        server.closeAllConnections()
-        server.close()
-      })
-  )
-
-  const address = server.address()
-
-  if (!address || typeof address === "string") return yield* Effect.die("No mail receiver port")
-
-  const forward: typeof fetch = (url, init) => {
-    const { hostname, pathname } = new URL(String(url))
-    const method = pathname.split("/").at(-1)
-    const endpoint = hostname === "api.telegram.org" && (method === "setWebhook" || method === "setMyCommands")
-      ? method
-      : hostname
-    return fetch("http://127.0.0.1:" + address.port + "/" + endpoint, init)
-  }
-
-  const settings = ConfigProvider.fromUnknown({
-    RESEND_API_KEY: token,
-    EMAIL_FROM: "owner@example.com",
-    TELEGRAM_BOT_TOKEN: "123:" + token,
-    VAPID_SUBJECT: "mailto:owner@example.com",
-    VAPID_PUBLIC_KEY: publicKey,
-    VAPID_PRIVATE_KEY: keys.getPrivateKey().toString("base64url")
-  })
-
-  const services = Layer.mergeAll(
-    secrets,
-    ConfigProvider.layer(settings),
-    Layer.succeed(FetchHttpClient.Fetch, forward)
-  )
-
-  return { calls, forward, mail, telegram, push, services, token }
-})
 
 const proof = (message: string) => message.match(/\b[0-9]{8}\b/)?.[0] ?? "missing"
 
@@ -151,35 +61,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
   it.effect("only production registers the authenticated Telegram endpoint", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
     const db = yield* Database.pipe(Effect.provide(runtime))
-    const origin = "https://api.example.com"
-    const path = "/integrations/telegram/updates"
     const secret = secretHex()
     for (const environment of ["development", "production"]) {
       const { calls, forward } = yield* receiver
-      const routes = platformWebhook(origin).pipe(
-        Layer.provide(FetchHttpClient.layer),
-        Layer.provide([
-          Layer.succeed(Database, db),
-          Layer.succeed(FetchHttpClient.Fetch, forward),
-          ConfigProvider.layer(ConfigProvider.fromUnknown({
-            ENVIRONMENT: environment,
-            TELEGRAM_BOT_TOKEN: "123:" + secret,
-            TELEGRAM_WEBHOOK_SECRET: secret
-          }))
-        ])
-      )
-      const app = HttpRouter.toWebHandler(routes, { disableLogger: true })
-      const request = (token: string) =>
-        Effect.promise(() =>
-          app.handler(
-            new Request(origin + path, {
-              method: "POST",
-              body: "{}",
-              headers: { "X-Telegram-Bot-Api-Secret-Token": token }
-            })
-          )
-        )
-      yield* Effect.addFinalizer(() => Effect.promise(() => app.dispose()))
+      const request = yield* webhook(db, forward, environment, secret)
       assert.strictEqual((yield* request("wrong")).status, environment === "production" ? 401 : 404)
       if (environment === "production") assert.strictEqual((yield* request(secret)).status, 400)
       assert.sameMembers(calls, environment === "production" ? ["setWebhook", "setMyCommands"] : [])
@@ -313,6 +198,138 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         assert.strictEqual(scheduled.history[0].due, Date.parse("2026-11-01T06:30Z"))
       }).pipe(Effect.provide([services, runtime]))
     }))
+
+  it.effect("routes one linked chat to the selected job and expires replies on unlink", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    const { services, telegram, forward } = yield* receiver
+
+    yield* Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2027, 0, 3))
+      const db = yield* Database
+      const account = randomUUID()
+      const journal = botApp("journal")
+      const tasks = botApp("tasks")
+
+      yield* db.insert(owner).values({ id: account })
+      yield* db.insert(installations).values([journal, tasks])
+
+      const invite = yield* Pairing.invite(account).pipe(
+        Effect.provideService(TelegramConfig, { token: Redacted.make("1000:test"), username: "test_bot" })
+      )
+      const code = new URL(invite!.url).searchParams.get("start")!
+      yield* Pairing.redeem(code, { chatId: "617", telegramUserId: "617", name: null })
+      yield* db.transaction((tx) => save(tx, account, {
+        app: "*",
+        category: "*",
+        rule: { channels: ["telegram"], timezone: "UTC", urgentBypass: false, dailyLimit: 1 }
+      }))
+
+      const alert = {
+        category: "review",
+        urgency: "normal",
+        title: "Secret",
+        summary: "Never preview",
+        dedupe: "one",
+        interaction: { command: "create" }
+      }
+      const item = yield* notify(account, journal, "review", alert)
+      yield* tick
+
+      assert.notInclude(telegram[0], "Secret")
+      const keyboard = Schema.Struct({
+        reply_markup: Schema.Struct({
+          inline_keyboard: Schema.Array(Schema.Array(Schema.Struct({ callback_data: Schema.String })))
+        })
+      })
+      const button = (body: string) =>
+        Schema.decodeUnknownSync(Schema.fromJsonString(keyboard))(body)
+          .reply_markup.inline_keyboard[0][0].callback_data.split("\u001f")[1]
+      const token = button(telegram[0])
+      assert.lengthOf(token, 43)
+      const message = { chat: "617", user: "617", text: "/journal create One", raw: { update_id: 1 } }
+
+      assert.sameMembers(yield* Effect.all([route(message), route(message)], { concurrency: 2 }), [
+        "queued",
+        "duplicate"
+      ])
+      const webhookToken = secretHex()
+      const request = yield* webhook(db, forward, "production", webhookToken)
+      const source = { chat: { id: 617, type: "private" }, from: { id: 617, is_bot: false }, date: 1777102000 }
+      assert.strictEqual(
+        (yield* request(webhookToken, {
+          update_id: 2,
+          message: {
+            ...source,
+            message_id: 42,
+            text: "/app tasks create Two",
+            entities: [{ type: "bot_command", offset: 0, length: 4 }]
+          }
+        })).status,
+        200
+      )
+      assert.strictEqual(yield* route({ ...message, user: "123", token, raw: { update_id: 3 } }), "unlinked")
+      assert.strictEqual(yield* route({ ...message, text: "private", raw: { update_id: 4 } }), "choose")
+      assert.strictEqual(
+        (yield* request(webhookToken, {
+          update_id: 5,
+          message: {
+            ...source,
+            message_id: 43,
+            text: "reply",
+            reply_to_message: {
+              message_id: 40,
+              from: { id: 123, is_bot: true },
+              reply_markup: { inline_keyboard: [[{ callback_data: "respond\u001f" + token }]] }
+            }
+          }
+        })).status,
+        200
+      )
+      assert.strictEqual(yield* route({ ...message, text: "repeat", token, raw: { update_id: 6 } }), "expired")
+
+      const suppressed = yield* notify(account, journal, "review", { ...alert, dedupe: "two" })
+      yield* notify(account, tasks, "review", alert)
+      yield* tick
+      yield* tick
+
+      assert.lengthOf(telegram, 2)
+      assert.strictEqual((yield* Inbox.inspect(account, suppressed.id)).history[0].reason, "Daily limit reached")
+      const [sent] = (yield* Inbox.inspect(account, item.id)).history
+
+      // Reproduce a process loss after the provider received the message and before the receipt settled.
+      yield* db.update(deliveries).set({ state: "sending", due: 0 }).where(eq(deliveries.batch, sent.batch!))
+      yield* tick
+      assert.strictEqual((yield* Inbox.inspect(account, item.id)).history[0].state, "unknown")
+      assert.lengthOf(telegram, 2)
+
+      const callback = "respond\u001f" + button(telegram[1])
+      const click = {
+        update_id: 8,
+        callback_query: {
+          id: "callback",
+          from: source.from,
+          data: callback,
+          message: {
+            ...source,
+            message_id: 47,
+            from: { id: 123, is_bot: true },
+            reply_markup: { inline_keyboard: [[{ callback_data: callback }]] }
+          }
+        }
+      }
+      assert.strictEqual((yield* request(webhookToken, click)).status, 200)
+      assert.strictEqual((yield* request(webhookToken, click)).status, 200)
+      yield* Pairing.unlink(account)
+      assert.strictEqual(yield* route({ ...message, token: button(telegram[1]), raw: { update_id: 7 } }), "unlinked")
+      const jobs = yield* db.select({ app: runs.app, input: runs.input }).from(runs).where(eq(runs.principal, account))
+      assert.sameDeepMembers(jobs, [
+        { app: journal.id, input: { command: "create", text: "One" } },
+        { app: journal.id, input: { command: "create", text: "reply", interaction: "one" } },
+        { app: tasks.id, input: { command: "create", text: "Two" } },
+        { app: tasks.id, input: { command: "create", text: "", interaction: "one" } }
+      ])
+    }).pipe(Effect.provide([services, runtime]))
+  }))
 
   it.effect("requires mailbox control even with a forwarded link and invalidates old codes on resend", () =>
     Effect.gen(function*() {

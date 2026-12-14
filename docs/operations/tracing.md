@@ -26,6 +26,16 @@ Offsets start at the first returned span. Durations include child work. SQL summ
 
 Routine transaction and driver spans stay out of the tree. Sampled HTTP traces include each statement by verb, grouped under its nearest operation. Outside requests a failed statement or one reaching `SLOW_QUERY_MS` (default 100) also appears by verb in sampled traces. It is already included in the summary. Query text, arguments and result rows stay private. The pool checkout probe measures a reservation every 30 seconds on the scheduler. It does not measure the wait of each statement.
 
-Workflow attempts, event deliveries and agent runs link to their originating spans. Open the link in the trace backend to follow a retry. Missing parents appear as roots in the CLI. Sampling or retention can remove a linked trace.
+Event deliveries and agent attempts resume the submitting trace when its identifiers are valid. In Console, select a span to copy its IDs or follow its logs. Use Up and Down to move, Left and Right to fold or expand, and Home and End to jump. A missing parent can reflect window limits, sampling or retention. Clocks on different machines can disagree. The waterfall preserves the recorded times.
+
+## Check delivery
+
+**Metrics → Signal delivery** shows process counters since startup. Acceptance means the collector acknowledged those records. The counters include partial OTLP rejections, queue overflow and failed batches. The redaction count covers log messages replaced with `runtime`. Query access is separate. Check the provider's read credentials if exports succeed and charts show unavailable.
+
+**Errors** shows the latest 100 internal reports in the selected window when `ERROR_PROVIDER=internal`, even with a remote collector. Local history holds 2,048 entries per signal in each process. Restarting clears it. A server cannot read another process's local history.
+
+The request totals come from HTTP metrics or Axiom's HTTP logs. Local counters start at process launch. Activity charts use bounded samples and UTC times. Gaps mean no records were returned. Installed jobs use the combined concurrency limit of active job-enabled apps. Paired worker utilization divides active leases by online slots, capped by the lower of advertised and approved capacity. No slots means no utilization ratio.
 
 `TRACE_SAMPLE` defaults to 1 (100%) on the server. Sampling applies to failed traces too. Metrics are collected independently. Each export queue holds up to 512 records. Check dropped records and freshness after an outage. A shutdown flush cannot restore lost records.
+
+File processors receive a W3C `traceparent` header. The server records a `Processing.request` span without the signed URL, query parameters, credentials or file contents. Installed workers continue the submitting trace when the lease carries a valid trace ID and parent span ID. The worker needs its own exporter if you want its local spans in a remote collector.

@@ -18,7 +18,11 @@ import { request } from "@envoyos/protocol/AI"
 import { Effect, Schema, Stream } from "effect"
 import { HttpServerResponse } from "effect/http"
 
+import { publishInstalled } from "../events/Publish.ts"
 import { connections } from "../integrations/Installed.ts"
+import { notify } from "../notifications/Installed.ts"
+import { emitInstalled } from "../telemetry/Installed.ts"
+import { jobs } from "../workflows/Installed.ts"
 
 const modelInput = Schema.Union([
   Schema.Struct({ action: Schema.Literal("availability") }),
@@ -85,6 +89,7 @@ export const serve = Effect.fn("Installed.service")(function*(
   payload: Schema.Json
 ) {
   const app = client.id
+  yield* Effect.annotateCurrentSpan({ app: client.slug, installationId: client.id })
   const reply = (value: Schema.Json) => ({
     _tag: "Data",
     application: client.slug,
@@ -105,6 +110,10 @@ export const serve = Effect.fn("Installed.service")(function*(
     )
 
   return yield* Effect.gen(function*() {
+    if (operation === "events.publish") return json(yield* publishInstalled(principal, client, resource, payload))
+    if (operation === "telemetry.emit") return json(yield* emitInstalled(app, client.slug, resource, payload))
+    if (operation === "notifications.send") return json(yield* notify(principal.owner, client, resource, payload))
+    if (operation === "jobs.run") return json(yield* jobs(app, principal.owner, resource, payload))
     if (operation === "agents.run") return json(yield* agents(principal, app, resource, payload))
     if (operation !== "intelligence.use") return json(yield* connections(principal, app, operation, resource, payload))
 

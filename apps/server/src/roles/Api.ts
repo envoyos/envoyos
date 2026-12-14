@@ -30,6 +30,7 @@ import { browserTelemetry } from "../modules/telemetry/Browser.ts"
 import { telemetryRoutes } from "../modules/telemetry/Http.ts"
 import { webhookRoutes } from "../modules/webhooks/Http.ts"
 import { management, runRoutes, submissionRoutes } from "../modules/workflows/Http.ts"
+import { workerRoutes } from "../modules/workflows/Installed.ts"
 import { machines } from "../modules/workflows/Machines.ts"
 import { schedules } from "../modules/workflows/Schedules.ts"
 import { directory, operations, workspace } from "../modules/workspace/http.ts"
@@ -93,6 +94,7 @@ export const apiRoutes = (config: ServerConfig) => {
       Layer.provide(HttpApiMiddleware.layerProblemDetails())
     ),
     installedRoutes(config),
+    workerRoutes(config),
     ...fixtures.map((a) => reads(a.id)),
     HttpApiScalar.layer(api, { path: "/docs", scalar: { withDefaultFonts: false, agent: { disabled: true } } })
   )

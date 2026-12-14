@@ -93,3 +93,24 @@ Register the name, version and target consumers in [the event registry](../../co
 Register the subscriber's admission policy in a migration and its implementation in [the server dispatcher](../../apps/server/src/modules/events/Dispatch.ts). Use the supplied idempotency key for remote writes. Return an unknown outcome if the provider may have accepted a write. Keep older decoders while retained envelopes use them. New consumers receive future publications. Plan an explicit backfill for historical data.
 
 Inspect metrics prefixed with `platform_events_` and `platform_live_` for backlog age, attempts, failures, replay, dropped hints, connections and transport health. Use the owner event record for the event ID. When a submitting span exists, the delivery trace links back to it. See the [waterfall guide](../operations/tracing.md). Metric labels exclude resource and event IDs.
+
+## Automate an installed application
+
+Open **Execution → Automations**. The owner can select an installed event, filter one field by exact value and map strings into later steps. **Dry run** checks the current grants, schemas and field references. It sends nothing to apps or providers. Saving pins the participating releases. Review and save again after a grant or release changes.
+
+For example, to record scanned receipts in Journal, follow these steps.
+
+1. Select the source app’s `storage.object.created` event. Filter `event.mediaType` to `image/jpeg`.
+2. Add **Scan file**, **Request approval** and **Extract text**. Use the same collection for both processors. OCR needs read, reserve, write, publish and processing grants. Allow external processing only if intended.
+3. Grant Journal `jobs.run`, `events.receive` and `entries.write`. Add `entry.create`. Map the file name to `title` and the extracted text to `content`.
+4. Add **Notify owner**, set the daily start limit, dry run and save. Approve the matching run before its deadline. Approval must still be valid when the worker claims the job.
+
+Daily limits reset at midnight UTC. AI generation also requires a role, a positive per-run USD limit and the app's normal AI budget. Connection steps use a granted operation at a specific binding revision. Review uncertain provider outcomes in Connections before retrying.
+
+Pause blocks new starts and stops further steps. It cannot reverse a committed write. Retrying a failed step keeps its delivery key. An expired approval requires a new run. After a backup restore, rules are paused and unfinished runs are marked unknown. Check external receipts before resuming.
+
+## Publish from an app
+
+Declare an event such as `entry.created` with its version, resource type and allowed field names. Request `events.publish`. Write a UUID and the event details in your app transaction. After commit, call `publish` from `@envoyos/runtime/Events` under the installed owner session. Keep that UUID on retries. The issuer prefixes the topic with the installation slug. A reused key with a different payload fails.
+
+Send references whenever possible. Declared event fields are stored in PostgreSQL. Never publish secrets or document bodies. Generated Journal sends only the entry ID and revision. Worker writes do not enqueue another Journal event. The issuer also excludes derived files and rejects event publication through an automation lease.

@@ -11,6 +11,7 @@ import { HttpClientRequest } from "effect/http"
 import { dataset, domain } from "../operations/Axiom.ts"
 import { LocalHistory } from "../operations/Local.ts"
 import { execute } from "../operations/Query.ts"
+import { errorProvider } from "../Provider.ts"
 import { destination, type Fault, send } from "./Envelope.ts"
 
 const accepted = Schema.is(Schema.Struct({ ingested: Schema.Literal(1), failed: Schema.Literal(0) }))
@@ -23,8 +24,7 @@ const accepted = Schema.is(Schema.Struct({ ingested: Schema.Literal(1), failed: 
  * @since 0.0.1
  */
 export const transport = Effect.fnUntraced(function*(revision: string) {
-  const mode = yield* Config.schema(Schema.Literals(["internal", "sentry", "axiom"]), "ERROR_PROVIDER")
-    .pipe(Config.withDefault("internal"))
+  const mode = yield* errorProvider
 
   if (mode === "internal") {
     const history = yield* Effect.serviceOption(LocalHistory)
@@ -32,14 +32,14 @@ export const transport = Effect.fnUntraced(function*(revision: string) {
     return (fault: Fault, now: number) => Effect.sync(() => {
       if (Option.isNone(history)) return false
 
-      history.value.log({
+      history.value.fault({
         at: now,
         app: fault.app,
         operation: fault.platform + "." + fault.type,
         outcome: "Error",
         trace: fault.trace?.traceId,
         span: fault.trace?.spanId
-      }, 17)
+      })
 
       return true
     })

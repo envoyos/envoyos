@@ -8,7 +8,7 @@ import { controls, definitions, runs as agentRuns } from "@envoyos/agents/Schema
 import { active } from "@envoyos/agents/State"
 import { requests } from "@envoyos/ai/Schema"
 import type { Transaction } from "@envoyos/database/Database"
-import { deliveries as events, subscribers } from "@envoyos/events/Schema"
+import { deliveries as events, executions as automations, rules, subscribers } from "@envoyos/events/Schema"
 import { executions, syncs } from "@envoyos/integrations/Schema"
 import { deliveries as webhooks } from "@envoyos/integrations/webhooks/Schema"
 import { deliveries as notifications } from "@envoyos/notifications/Schema"
@@ -28,6 +28,14 @@ import { Effect } from "effect"
  */
 export const holdDeliveries = Effect.fnUntraced(function*(tx: Transaction, now: number) {
   yield* tx.update(schedules).set({ paused: true })
+  yield* tx.update(rules).set({ paused: true })
+  yield* tx.update(automations).set({
+    state: "unknown",
+    generation: sql`${automations.generation}+1`,
+    values: {},
+    approvedUntil: null
+  })
+    .where(inArray(automations.state, ["queued", "waiting", "running", "approval", "failed"]))
   yield* tx.update(approvals).set({ decision: "reject", decided: now }).where(isNull(approvals.decision))
   yield* tx.update(reports).set({ published: null, compensated: now }).where(isNotNull(reports.published))
 

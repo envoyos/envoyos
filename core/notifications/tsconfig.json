@@ -26,6 +26,12 @@
     },
     {
       "path": "../crypto"
+    },
+    {
+      "path": "../applications"
+    },
+    {
+      "path": "../workflows"
     }
   ],
   "compilerOptions": {

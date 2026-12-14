@@ -8,6 +8,7 @@ import { reject } from "@envoyos/integrations/Authority"
 import { Config, DateTime, Effect, Option, type Redacted, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 
+import { references } from "../Attributes.ts"
 import { execute } from "./Query.ts"
 import { record, type Selection } from "./Records.ts"
 
@@ -37,6 +38,10 @@ export const dataset = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{1,12
 export const domain = Schema.Literals(["us-east-1.aws.edge.axiom.co", "eu-central-1.aws.edge.axiom.co"])
 
 const projection = (selection: Selection) => {
+  const evidence = [...references, "service", "provider", "reason", "attempt", "measuredMs"].map((key) =>
+    key + "=column_ifexists('attributes." + key + "',column_ifexists('" + key + "',null))"
+  )
+
   if (selection.kind === "logs") {
     const severity = { info: 9, warning: 13, error: 17 }[selection.level ?? "info"]
 
@@ -47,6 +52,7 @@ const projection = (selection: Selection) => {
       ...(selection.level ? ["where column_ifexists(\"severity_number\", 0) >= " + severity] : []),
       [
         "project _time, app",
+        ...evidence,
         "trace=column_ifexists(\"trace_id\", \"\")",
         "span=column_ifexists(\"span_id\", \"\")",
         "durationMs=column_ifexists(\"attributes.durationMs\", column_ifexists(\"durationMs\", -1))",
@@ -73,8 +79,8 @@ const projection = (selection: Selection) => {
 
   return [
     "where " + filter,
-    "project _time, app=column_ifexists(\"attributes.app\",column_ifexists(\"app\",\"\")), trace=trace_id, span=span_id, parent=parent_span_id, operation=name, durationMs=duration / 1ms, outcome=tostring(column_ifexists('status.code','unknown')), " +
-    counters.join(", "),
+    "project _time, app=column_ifexists(\"attributes.app\",column_ifexists(\"app\",\"\")), trace=trace_id, span=span_id, parent=parent_span_id, operation=name, durationMs=duration / 1ms, outcome=tostring(column_ifexists('attributes.outcome',column_ifexists('status.code','unknown'))), " +
+    [...counters, ...evidence].join(", "),
     ...(selection.kind === "search" && selection.app ? [`where app == "${selection.app}"`] : []),
     selection.kind === "trace" ? "order by _time asc" : "order by _time desc",
     selection.kind === "trace" ? "take 500" : "take 100"

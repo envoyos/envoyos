@@ -17,8 +17,9 @@ import { deliveries as notifications } from "@envoyos/notifications/Schema"
 import { objects } from "@envoyos/storage/uploads/Schema"
 import { leaseMs } from "@envoyos/workflows/machines/Access"
 import { machines } from "@envoyos/workflows/machines/Schema"
-import { runs } from "@envoyos/workflows/Schema"
-import { and, count, eq, gt, gte, inArray, isNull, lte, min, or, sql } from "drizzle-orm"
+import { attempts, runs } from "@envoyos/workflows/Schema"
+import { list as workerPolicies } from "@envoyos/workflows/WorkerPolicies"
+import { and, count, eq, gt, gte, inArray, isNotNull, isNull, lte, min, or, sql } from "drizzle-orm"
 import { Clock, Effect, Metric } from "effect"
 
 const age = (now: number, oldest: number | null) => oldest === null ? 0 : Math.max(0, (now - oldest) / 1000)
@@ -26,26 +27,49 @@ const age = (now: number, oldest: number | null) => oldest === null ? 0 : Math.m
 const workflows = Effect.fnUntraced(function*(apps: ReadonlyArray<string>, now: number) {
   const db = yield* Database
   const [queue] = yield* db.select({ total: count(), oldest: min(runs.due) }).from(runs).where(and(
-    inArray(runs.app, apps),
+    or(inArray(runs.app, apps), isNotNull(runs.installationRevision)),
     inArray(runs.status, ["queued", "retrying", "waiting_capacity", "dispatching"]),
+    gt(runs.deadline, now),
     lte(runs.due, now)
   ))
-  const [offline] = yield* db.select({ total: count() }).from(machines).innerJoin(devices, eq(devices.id, machines.id))
-    .where(
-      and(
-        inArray(devices.app, apps),
-        eq(devices.revoked, false),
-        gt(devices.expires, now),
-        gt(machines.capacity, 0),
-        eq(machines.draining, false),
-        or(isNull(machines.heartbeat), lte(machines.heartbeat, now - leaseMs))
-      )
+  const limits = yield* workerPolicies()
+  const [installed] = yield* db.select({ running: count() }).from(runs).where(and(
+    isNotNull(runs.installationRevision),
+    inArray(runs.app, limits.map((item) => item.app)),
+    inArray(runs.status, ["running", "cancelling"])
+  ))
+  const capacity = limits.reduce((sum, item) => sum + item.concurrency, 0)
+  const workers = yield* db.select({
+    heartbeat: machines.heartbeat,
+    slots: sql`least(${machines.capacity},${machines.advertised})`.mapWith(Number),
+    busy: count(runs.id)
+  }).from(machines).innerJoin(devices, eq(devices.id, machines.id)).leftJoin(
+    attempts,
+    and(
+      eq(attempts.machine, sql`${machines.id}::text`),
+      gt(attempts.lease, now),
+      isNull(attempts.finished)
     )
+  ).leftJoin(runs, and(eq(runs.id, attempts.run), isNull(runs.installationRevision))).where(and(
+    inArray(devices.app, apps),
+    eq(devices.revoked, false),
+    gt(devices.expires, now),
+    gt(machines.capacity, 0),
+    eq(machines.draining, false)
+  )).groupBy(machines.id)
+  const online = workers.filter((worker) => worker.heartbeat !== null && worker.heartbeat > now - leaseMs)
+  const slots = online.reduce((sum, worker) => sum + worker.slots, 0)
+  const busy = online.reduce((sum, worker) => sum + worker.busy, 0)
 
   return {
     workflows_queued: queue.total,
     workflows_oldest_seconds: age(now, queue.oldest),
-    machines_stale: offline.total
+    installed_jobs_running: installed.running,
+    installed_jobs_capacity: capacity,
+    machines_stale: workers.length - online.length,
+    machines_slots: slots,
+    machines_busy: busy,
+    ...slots > 0 ? { machines_utilization_percent: 100 * busy / slots } : {}
   }
 })
 

@@ -1,0 +1,190 @@
+/**
+ * Installed workload admission and idempotency share the platform run and history tables.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { installations } from "@envoyos/applications/Schema"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { Database, type Transaction } from "@envoyos/database/Database"
+import { submissionTrace } from "@envoyos/database/TraceContext"
+import { owner } from "@envoyos/identity/passkeys/Schema"
+import { Submission } from "@envoyos/sdk/Jobs"
+import { and, count, eq, notInArray } from "drizzle-orm"
+import { Clock, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
+
+import { isDeepStrictEqual } from "node:util"
+
+import { request as approval } from "./Approvals.ts"
+import { conflict, denied, invalid, JobError } from "./Jobs.ts"
+import { history, runs } from "./Schema.ts"
+import { locked, terminal, transition } from "./Transitions.ts"
+import { policy } from "./WorkerPolicies.ts"
+
+/** @internal */
+export const AutomationProof = Schema.Struct({ automation: Schema.String, step: Schema.Int })
+
+/** @internal */
+export const ToolProof = Schema.Struct({ client: Schema.String, tool: Schema.String, write: Schema.Boolean })
+
+/** @internal */
+export const validatePayload = (contract: Schema.JsonObject, value: unknown) =>
+  Effect.try({
+    try: () => {
+      const schema = SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(contract))
+
+      return Buffer.byteLength(JSON.stringify(value)) <= 262144 && Schema.is(schema)(value)
+    },
+    catch: () => new JobError({ reason: "Invalid" })
+  }).pipe(Effect.flatMap((valid) => valid ? Effect.void : invalid))
+
+/** @internal */
+export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string, job: string) {
+  if (!Schema.is(Schema.String.check(Schema.isUUID()))(app)) return yield* denied
+
+  const [installation] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
+  if (
+    !installation?.credential || installation.status !== "active" || !installation.healthy ||
+    !installation.grants.includes("jobs.run")
+  ) return yield* denied
+
+  const definition = installation.release.manifest.jobs?.find((item) => item.name === job)
+  if (!definition || definition.capabilities?.some((name) => !installation.grants.includes(name))) return yield* denied
+
+  return { definition, revision: installation.revision }
+})
+
+/**
+ * Enqueue work in the transaction that records a subscription, interaction or schedule.
+ * Reusing a key with a different input or release is a conflict.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const submitIn = Effect.fn("Jobs.submitIn")(function*(
+  tx: Transaction,
+  app: string,
+  principal: string,
+  request: typeof Submission.Type,
+  parent?: string,
+  proof?: typeof ToolProof.Type | typeof AutomationProof.Type
+) {
+  if (!Schema.is(Submission)(request)) return yield* invalid
+
+  const { job, version, input } = request
+  const { definition, revision } = yield* workload(tx, app, job)
+  if (version !== definition.version) return yield* conflict
+
+  const [actor] = yield* tx.select({ id: owner.id }).from(owner).where(eq(owner.id, principal)).for("share")
+  if (!actor) return yield* denied
+
+  yield* validatePayload(definition.input, input)
+
+  const key = sha256Base64Url("installed:" + request.key)
+  const digest = sha256Base64Url(JSON.stringify([version, input, parent, proof]))
+  const limits = yield* policy(tx, app)
+  const [prior] = yield* tx.select().from(runs).where(and(
+    eq(runs.app, app),
+    eq(runs.principal, principal),
+    eq(runs.job, job),
+    eq(runs.key, key)
+  ))
+
+  if (prior) {
+    if (
+      prior.installationRevision !== revision || prior.version !== version || prior.parent !== (parent ?? null)
+      || !isDeepStrictEqual(prior.checkpoint, proof ?? null) || !isDeepStrictEqual(prior.input, input)
+    ) return yield* conflict
+    return prior
+  }
+
+  if (limits.state === "stopped" || limits.state === "draining") return yield* denied
+
+  const [pending] = yield* tx.select({ n: count() }).from(runs)
+    .where(and(eq(runs.app, app), notInArray(runs.status, terminal)))
+  if (pending.n >= limits.capacity) return yield* new JobError({ reason: "Busy" })
+
+  const now = yield* Clock.currentTimeMillis
+  const [row] = yield* tx.insert(runs).values({
+    app,
+    principal,
+    job,
+    version,
+    key,
+    input,
+    digest,
+    parent: parent ?? null,
+    installationRevision: revision,
+    checkpoint: proof ?? null,
+    status: proof && "write" in proof && proof.write ? "waiting_approval" : "waiting_capacity",
+    originatingSpan: yield* submissionTrace,
+    created: now,
+    updated: now,
+    due: now,
+    deadline: now + definition.timeout
+  }).returning()
+
+  yield* tx.insert(history).values({
+    run: row.id,
+    sequence: 0,
+    at: now,
+    state: row.status,
+    actor: principal,
+    detail: "accepted",
+    progress: 0
+  })
+
+  if (proof && "write" in proof && proof.write) yield* approval(tx, row)
+
+  return row
+})
+
+/**
+ * Recheck the owner, installation and release before reserving queue capacity.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const submit = Effect.fn("Jobs.submit")(
+  function*(app: string, principal: string, request: typeof Submission.Type, proof?: typeof ToolProof.Type) {
+    return yield* (yield* Database).transaction((tx) => submitIn(tx, app, principal, request, undefined, proof))
+  }
+)
+
+const scoped = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, id: string) {
+  if (!Schema.is(Schema.String.check(Schema.isUUID()))(id)) return yield* invalid
+
+  const row = yield* locked(tx, id)
+  if (row.app !== app || row.principal !== principal || row.installationRevision === null) return yield* denied
+
+  const { revision } = yield* workload(tx, app, row.job)
+  if (revision !== row.installationRevision) return yield* denied
+
+  return row
+})
+
+/**
+ * Return only a run owned by this installation and submitting owner.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const inspect = Effect.fn("Jobs.inspect")(function*(app: string, principal: string, id: string) {
+  return yield* (yield* Database).transaction((tx) => scoped(tx, app, principal, id))
+})
+
+/**
+ * Stop a queued run or withhold renewal of the active generation.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const cancel = Effect.fn("Jobs.cancel")(function*(app: string, principal: string, id: string) {
+  yield* (yield* Database).transaction((tx) => Effect.gen(function*() {
+    const row = yield* scoped(tx, app, principal, id)
+    if (terminal.includes(row.status) || row.status === "cancelling") return
+
+    yield* transition(tx, row, principal, "cancel requested", {
+      status: row.status === "running" ? "cancelling" : "cancelled"
+    })
+  }))
+})

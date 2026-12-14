@@ -56,6 +56,36 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
       }).pipe(Effect.provide(runtime))
     }))
 
+  it.effect("a full batch of failed submissions cannot starve a later due job", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        yield* db.insert(owner).values({ id: randomUUID() }).onConflictDoNothing()
+        const [{ id }] = yield* db.select({ id: owner.id }).from(owner)
+        const now = yield* Clock.currentTimeMillis
+        const blocked = yield* Effect.forEach(Array.from({ length: 32 }), () => create(id, {
+          app: "alpha",
+          job: "demo.echo",
+          input: { message: "blocked" },
+          rule: { kind: "once", at: now + 5000 }
+        }))
+        const ready = yield* create(id, {
+          app: "beta",
+          job: "demo.echo",
+          input: { message: "ready" },
+          rule: { kind: "once", at: now + 6000 }
+        })
+        yield* TestClock.adjust("7 seconds")
+        yield* Effect.flip(
+          tick((tx, request) => request.app === "alpha" ? Effect.fail("offline") : submitScheduled(tx, request))
+        )
+        assert.isEmpty(yield* history(id, blocked[0].id))
+        assert.lengthOf(yield* history(id, ready.id), 1)
+        for (const schedule of blocked) yield* change(id, schedule.id, schedule.revision, "delete")
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("retries a rolled-back repair at its original instant and honors deletion after restart", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

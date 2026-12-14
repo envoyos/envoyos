@@ -29,6 +29,7 @@ import { platformBot, platformWebhook } from "@envoyos/notifications/Bot"
 import { FetchHttpClient } from "effect/http"
 import type { ServerConfig } from "./config/ServerConfig.ts"
 import { enabledModules, extensions } from "./modules/Applications.ts"
+import { tick as automations } from "./modules/events/Automations.ts"
 import { pump } from "./modules/events/Dispatch.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
 import { platform } from "./Platform.ts"
@@ -95,6 +96,7 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
         yield* poll("Telemetry.collect", collect(apps), 30)
       }
 
+      yield* poll("Automations.tick", automations, 1)
       yield* poll("Workloads.expire", expireAttempts, 60)
       const delivery = yield* pendingBatch
       if (delivery) yield* poll("Search.publish", delivery)

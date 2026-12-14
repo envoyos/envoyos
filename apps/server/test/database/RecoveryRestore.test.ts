@@ -2,6 +2,7 @@ import { assert, layer } from "@effect/vitest"
 import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { login, resolve } from "@envoyos/identity/Sessions"
@@ -14,22 +15,25 @@ import { inspect, quarantine, reconcile, reviewConnection } from "@envoyos/recov
 import { isolation } from "@envoyos/recovery/Schema"
 import { shares } from "@envoyos/sharing/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
+import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import { signal } from "@envoyos/workflows/Approvals"
 import { begin, finish } from "@envoyos/workflows/Attempts"
+import * as Machines from "@envoyos/workflows/Machines"
 import { reserve } from "@envoyos/workflows/Queue"
 import { get, submit } from "@envoyos/workflows/Runs"
 import { eq, sql } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, Redacted } from "effect"
+import { Clock, ConfigProvider, Effect, Redacted, Schema } from "effect"
 import { randomBytes, randomUUID } from "node:crypto"
 
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
-layer(Postgres.layer, { timeout: "90 seconds" })("Restored installation", (it) => {
+layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it) => {
   it.effect("invalidates stale access and never resends a message accepted beyond the recovery point", () =>
     Effect.gen(function*() {
-      const { backup } = yield* Postgres
+      const { backup, runtime } = yield* Postgres
+      const storage = yield* StorageProvider.pipe(Effect.provide(runtime))
       const provider = yield* providerReceiver("https://api.os.localhost/integrations/google/callback")
       const account = provider.owner.owner
       const actor = { id: account, kind: "owner", fresh: true } as const
@@ -111,6 +115,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Restored installation", (it) =
           createdAt: now
         }
 
+        yield* storage.put("primary", objectId, new TextEncoder().encode("image"))
         yield* db.insert(blobs).values({ ...image, location: "primary", key: objectId })
         yield* db.insert(objects).values({
           ...image,
@@ -219,6 +224,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Restored installation", (it) =
         assert.deepStrictEqual(received, [sent.key])
         assert.deepStrictEqual((yield* reserve(apps)).map((row) => row.id), [absent.id])
         assert.strictEqual((yield* get(checksum.id)).status, "waiting_capacity")
+        const pair = yield* db.transaction((tx) =>
+          deviceAccess(call(tx), "pair", { app: "alpha", kind: "worker", label: "Restored", actions: ["execute"] })
+        ).pipe(
+          Effect.flatMap(
+            Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String, code: Schema.String, poll: Schema.String }))
+          )
+        )
+        yield* db.transaction((tx) => deviceAccess(call(tx), "approve", pair))
+        const worker = yield* db.transaction((tx) => deviceAccess(call(tx), "poll", pair)).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ token: Schema.String })))
+        )
+        yield* db.transaction((tx) => Machines.configure(call(tx), pair.id, ["image.checksum"], 1))
+        yield* db.transaction((tx) => Machines.heartbeat(call(tx), worker.token, 1))
+        const lease = yield* db.transaction((tx) => Machines.claim(call(tx), worker.token)).pipe(
+          Effect.provideService(StorageProvider, storage)
+        )
+        assert.equal(lease?.run, checksum.id)
         assert.strictEqual((yield* get(sent.id)).status, "completed")
         assert.strictEqual((yield* get(uncertain.id)).status, "reconciling")
       }).pipe(Effect.provide([backup, provider.services]))

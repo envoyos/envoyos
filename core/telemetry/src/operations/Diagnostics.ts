@@ -55,7 +55,7 @@ const span = Schema.Struct({
   name: Schema.String,
   startTimeUnixNano: Schema.String.check(Schema.isPattern(/^[0-9]{1,20}$/)),
   endTimeUnixNano: Schema.String.check(Schema.isPattern(/^[0-9]{1,20}$/)),
-  status: Schema.optionalKey(Schema.Struct({ code: Schema.optionalKey(Schema.String) })),
+  status: Schema.optionalKey(Schema.Struct({ code: Schema.optionalKey(Schema.Union([Schema.String, Schema.Int])) })),
   attributes: Schema.optionalKey(Schema.Array(attribute))
 })
 
@@ -91,7 +91,7 @@ const trace = Effect.fnUntraced(function*(id: string, from: number, to: number) 
       trace: item.traceId,
       parent: item.parentSpanId,
       span: item.spanId,
-      outcome: item.status?.code === "STATUS_CODE_ERROR" ? "Failed" : attributes.outcome
+      outcome: item.status?.code === "STATUS_CODE_ERROR" || item.status?.code === 2 ? "Failed" : attributes.outcome
     })
   }).filter((row) => row.trace === id).sort((left, right) => left.at - right.at)
 })
@@ -148,14 +148,18 @@ const grafana = Effect.fnUntraced(function*(selection: Selection, from: number, 
   })
   const { data } = yield* Schema.decodeUnknownEffect(logs)(response)
 
-  return data.result.flatMap(({ stream, values }) => values.map(([at]) => record({
-    ...stream,
-    at: Number(at) / 1e6,
-    trace: stream.trace_id,
-    span: stream.span_id,
-    outcome: stream.detected_level,
-    durationMs: stream.durationMs
-  }))).sort((left, right) => right.at - left.at).slice(0, 100)
+  return data.result.flatMap(({ stream, values }) => values.map(([at, , metadata]) => {
+    const labels: Record<string, unknown> = { ...stream, ...typeof metadata === "object" && metadata ? metadata : {} }
+    return record({
+      ...labels,
+      at: Number(at) / 1e6,
+      trace: labels.trace_id,
+      span: labels.span_id,
+      outcome: labels.severity_text ?? labels.detected_level,
+      measuredMs: Number(labels.measuredMs),
+      attempt: Number(labels.attempt)
+    })
+  })).sort((left, right) => right.at - left.at).slice(0, 100)
 })
 
 /**

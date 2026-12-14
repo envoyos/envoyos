@@ -134,6 +134,8 @@ export const deliveries = notifications.table(
     due: epochMillis().notNull(),
     attempts: integer().notNull().default(0),
     status: integer(),
+    reason: text(),
+    sentAt: epochMillis("sent_at"),
     batch: uuid(),
     updated: epochMillis().notNull()
   },
@@ -175,3 +177,30 @@ export const challenges = notifications.table("challenges", {
   verified: boolean().notNull().default(false),
   delivery: text().notNull()
 })
+
+/**
+ * A one-use Telegram reply belongs to one link and a specific installation revision.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const interactions = notifications.table("telegram_interactions", {
+  hash: text().primaryKey(),
+  link: uuid().notNull().references(() => telegramLinks.id, { onDelete: "cascade" }),
+  app: uuid().notNull(),
+  revision: integer().notNull(),
+  command: text().notNull(),
+  dedupe: text().notNull(),
+  expires: epochMillis().notNull()
+}, (t) => [index("telegram_interaction_expiry").on(t.expires)])
+
+/**
+ * A provider update and its job commit together. Keep no chat text here.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export const updates = notifications.table("telegram_updates", {
+  id: text().primaryKey(),
+  at: epochMillis().notNull()
+}, (t) => [index("telegram_update_expiry").on(t.at)])

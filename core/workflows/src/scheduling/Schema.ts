@@ -19,6 +19,7 @@ import type { Rule } from "./Recurrence.ts"
  */
 export const schedules = workflowSchema.table("schedules", {
   id: uuid().primaryKey(),
+  installationRevision: integer("installation_revision"),
   owner: text().notNull(),
   app: text().notNull(),
   job: text().notNull(),

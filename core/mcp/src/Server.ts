@@ -15,6 +15,7 @@ import { McpProtocol, McpSchema, McpServer } from "effect/ai"
 
 import { authorization, Current, recheck } from "./Access.ts"
 import * as Catalogue from "./Catalogue.ts"
+import * as Installed from "./Installed.ts"
 import { auditInvocation, unavailable } from "./Invocation.ts"
 
 const validate = { onExcessProperty: "error" } as const
@@ -107,17 +108,26 @@ const invoke = Effect.fn("Mcp.invoke")(
     const db = yield* Database
     const operation = name === "workspace.execute" ? payload.operation : name
     const entries = yield* Catalogue.available
+    const installed = (yield* Installed.visible).find((entry) => entry.name === name)
     const grant = entries.find((entry) => entry.binding === payload.binding && entry.operation === operation)
 
     const result = yield* auditInvocation(
       db,
       client,
       {
-        operation: grant?.operation ?? (Object.hasOwn(Catalogue.helpers, name) ? name : "ungranted"),
+        operation: installed
+          ? installed.name + "@" + installed.job.version
+          : grant?.operation ?? (Object.hasOwn(Catalogue.helpers, name) ? name : "ungranted"),
         binding: grant?.binding ?? null
       },
-      execute(name, payload, registry, entries).pipe(Effect.tap((value) => Catalogue.bounded(value))),
-      (value) => "receipt" in value ? value.receipt.state : "returned"
+      Effect.gen(function*() {
+        if (installed) return yield* Installed.invoke(installed, payload)
+        return yield* execute(name, payload, registry, entries)
+      }).pipe(Effect.tap((value) => Catalogue.bounded(value))),
+      (value) =>
+        !installed && Schema.is(Schema.Struct({ receipt: Schema.Struct({ state: Schema.String }) }))(value)
+          ? value.receipt.state
+          : "returned"
     )
 
     return new McpSchema.CallToolResult({

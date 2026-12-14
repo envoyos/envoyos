@@ -5,9 +5,21 @@
  * @since 0.0.1
  */
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
+import type { Rule } from "@envoyos/protocol/Automation"
 import type { DeliveryState } from "@envoyos/protocol/Events"
 import { sql } from "drizzle-orm"
-import { bigint, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgSchema,
+  primaryKey,
+  text,
+  uniqueIndex,
+  uuid
+} from "drizzle-orm/pg-core"
 
 /**
  * Dedicated namespace for application event history.
@@ -149,3 +161,45 @@ export const audit = events.table("audit", {
  * @since 0.0.1
  */
 export const enabledApps = events.table("enabled_apps", { id: text().primaryKey() })
+
+/** @internal */
+export const publications = events.table("publications", {
+  app: uuid().notNull(),
+  key: uuid().notNull(),
+  digest: text().notNull(),
+  event: uuid().notNull(),
+  fields: jsonb().$type<Readonly<Record<string, string>>>().notNull()
+}, (t) => [primaryKey({ columns: [t.app, t.key] }), index("publication_event").on(t.event)])
+
+/** @internal */
+export const rules = events.table("rules", {
+  id: generatedId(),
+  owner: uuid().notNull(),
+  source: uuid().notNull(),
+  topic: text().notNull(),
+  version: integer().notNull(),
+  revision: integer().notNull(),
+  paused: boolean().notNull().default(false),
+  definition: jsonb().$type<typeof Rule.Type>().notNull(),
+  pins: jsonb().$type<Record<string, number>>().notNull(),
+  created: epochMillis().notNull()
+}, (t) => [index("rule_trigger").on(t.source, t.topic, t.version)])
+
+/** @internal */
+export const executions = events.table("automations", {
+  id: generatedId(),
+  rule: uuid().notNull().references(() => rules.id),
+  event: uuid().notNull(),
+  revision: integer().notNull(),
+  state: text().notNull().default("queued"),
+  step: integer().notNull().default(0),
+  generation: integer().notNull().default(0),
+  created: epochMillis().notNull(),
+  due: epochMillis().notNull(),
+  started: epochMillis(),
+  approvedUntil: epochMillis("approved_until"),
+  history: jsonb().$type<ReadonlyArray<{ step: number; at: number; outcome: string; reference?: string }>>().notNull()
+    .default([]),
+  values: jsonb().$type<Record<string, string>>().notNull().default({}),
+  cost: integer().notNull().default(0)
+}, (t) => [uniqueIndex("automation_once").on(t.rule, t.event), index("automation_due").on(t.state, t.due)])

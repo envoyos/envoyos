@@ -4,15 +4,17 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { and, desc, eq, inArray, lte, notInArray, or } from "drizzle-orm"
-import { Clock, Effect, Result } from "effect"
+import { and, desc, eq, inArray, lte, notInArray, or, sql } from "drizzle-orm"
+import { Clock, Effect, Result, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
+import { submitIn, validatePayload, workload } from "./Installed.ts"
 import { validate } from "./Jobs.ts"
 import { due, preview, type Rule, ScheduleError } from "./scheduling/Recurrence.ts"
 import { occurrences, schedules } from "./scheduling/Schema.ts"
-import { runs } from "./Schema.ts"
+import { policies, runs } from "./Schema.ts"
 import { terminal } from "./Transitions.ts"
 
 type Schedule = typeof schedules.$inferSelect
@@ -40,12 +42,34 @@ const prepare = Effect.fnUntraced(function*(definition: Definition) {
   }
   if (misfire === "catch_up_all" && !allowOverlap) return yield* new ScheduleError({ reason: "Invalid" })
 
+  const [nextAt] = yield* preview(rule, yield* Clock.currentTimeMillis)
+
+  if (Schema.is(Schema.String.check(Schema.isUUID()))(app)) {
+    const db = yield* Database
+    const installationRevision = yield* db.transaction((tx) => Effect.gen(function*() {
+      const current = yield* workload(tx, app, job)
+      yield* validatePayload(current.definition.input, definition.input)
+
+      return current.revision
+    }))
+
+    return {
+      job,
+      app,
+      input: definition.input,
+      rule,
+      misfire,
+      catchUpLimit,
+      allowOverlap,
+      nextAt,
+      installationRevision
+    }
+  }
+
   const input = yield* validate(app, job, definition.input).pipe(
     Effect.catch(() => new ScheduleError({ reason: "Invalid" }))
   )
-  const [nextAt] = yield* preview(rule, yield* Clock.currentTimeMillis)
-
-  return { job, app, input, rule, misfire, catchUpLimit, allowOverlap, nextAt }
+  return { job, app, input, rule, misfire, catchUpLimit, allowOverlap, nextAt, installationRevision: null }
 })
 
 /**
@@ -168,7 +192,21 @@ const submit = Effect.fnUntraced(
     scheduledAt: number | null
   ) {
     const { owner, app, job, input, id, revision } = schedule
-    const run = yield* dispatch(tx, { owner, app, job, input, key: "schedule:" + id + ":" + key })
+    const identity = "schedule:" + id + ":" + key
+    const run = schedule.installationRevision === null
+      ? yield* dispatch(tx, { owner, app, job, input, key: identity })
+      : yield* Effect.gen(function*() {
+        const current = yield* workload(tx, app, job)
+        if (schedule.installationRevision !== current.revision) return yield* new ScheduleError({ reason: "Conflict" })
+
+        const row = yield* submitIn(tx, app, owner, {
+          job,
+          version: current.definition.version,
+          key: identity,
+          input: yield* Schema.decodeUnknownEffect(Schema.Json)(input)
+        })
+        return row.id
+      })
     yield* tx.insert(occurrences).values({ schedule: id, revision, key, scheduledAt, submittedAt, run })
     return run
   }
@@ -199,10 +237,28 @@ export const trigger = Effect.fn("Schedules.trigger")(
 )
 
 const enabled = (apps: ReadonlyArray<string> | undefined) =>
-  apps ? inArray(schedules.app, ["system", ...apps]) : undefined
+  apps ?
+    or(
+      inArray(schedules.app, ["system", ...apps]),
+      sql`exists (
+    select 1 from ${installations} where ${installations.id}::text = ${schedules.app}
+      and ${installations.revision}=${schedules.installationRevision}
+      and ${installations.status}='active' and ${installations.healthy}
+  )`
+    ) :
+    undefined
 
 const ready = (now: number, apps: ReadonlyArray<string> | undefined) =>
-  and(enabled(apps), eq(schedules.deleted, false), eq(schedules.paused, false), lte(schedules.nextAt, now))
+  and(
+    enabled(apps),
+    eq(schedules.deleted, false),
+    eq(schedules.paused, false),
+    lte(schedules.nextAt, now),
+    sql`not exists (
+      select 1 from ${policies} where ${policies.app}::text=${schedules.app}
+      and ${policies.state} in ('draining','stopped')
+    )`
+  )
 
 /**
  * Claims due schedules and commits their occurrences and cursor updates atomically.
@@ -214,23 +270,35 @@ const ready = (now: number, apps: ReadonlyArray<string> | undefined) =>
 export const tick = Effect.fn("Schedules.tick")(function*(dispatch: Dispatch, apps?: ReadonlyArray<string>) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
-  const pending = yield* db.select({ id: schedules.id }).from(schedules).where(ready(now, apps)).orderBy(
-    schedules.nextAt,
-    schedules.id
-  ).limit(32)
+  let cursor: { id: string; at: number } | undefined
+  let remaining = 32
+  let failed: { failure: unknown } | undefined
 
-  // A failed submission rolls back its own cursor without blocking unrelated schedules.
-  const results = yield* Effect.forEach(pending, ({ id }) =>
-    db.transaction((tx) => Effect.gen(function*() {
-      const [schedule] = yield* tx.select().from(schedules).where(and(ready(now, apps), eq(schedules.id, id)))
-        .for("update", { skipLocked: true })
-      if (!schedule || schedule.nextAt === null) return
+  // Failed transactions retain their due time. Advance the scan independently so they
+  // cannot monopolize a full batch and starve unrelated applications.
+  while (remaining > 0) {
+    const after = cursor ? sql`(${schedules.nextAt},${schedules.id}) > (${cursor.at},${cursor.id})` : undefined
+    const pending = yield* db.select({ id: schedules.id, at: schedules.nextAt }).from(schedules)
+      .where(and(ready(now, apps), after)).orderBy(schedules.nextAt, schedules.id).limit(remaining)
+    if (!pending.length) break
 
-      const { times, nextAt } = yield* due(schedule, schedule.nextAt, now)
-      if (times.length && !(yield* busy(tx, schedule))) {
-        for (const at of times) yield* submit(tx, dispatch, schedule, String(at), now, at)
-      }
-      yield* tx.update(schedules).set({ nextAt }).where(eq(schedules.id, id))
-    })).pipe(Effect.result))
-  for (const result of results) if (Result.isFailure(result)) return yield* Effect.fail(result.failure)
+    for (const { id, at } of pending) {
+      if (at === null) continue
+      cursor = { id, at }
+      const result = yield* db.transaction((tx) => Effect.gen(function*() {
+        const [schedule] = yield* tx.select().from(schedules).where(and(ready(now, apps), eq(schedules.id, id)))
+          .for("update", { skipLocked: true })
+        if (!schedule || schedule.nextAt === null) return
+
+        const { times, nextAt } = yield* due(schedule, schedule.nextAt, now)
+        if (times.length && !(yield* busy(tx, schedule))) {
+          for (const at of times) yield* submit(tx, dispatch, schedule, String(at), now, at)
+        }
+        yield* tx.update(schedules).set({ nextAt }).where(eq(schedules.id, id))
+      })).pipe(Effect.result)
+      if (Result.isFailure(result)) failed ??= result
+      else remaining--
+    }
+  }
+  if (failed) return yield* Effect.fail(failed.failure)
 })

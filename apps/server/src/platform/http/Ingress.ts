@@ -78,6 +78,7 @@ export const ingress = (config: ServerConfig) =>
           const method = request.method
 
           span.attribute("app", app)
+          span.attribute("requestId", requestId)
 
           const policy = policies.get(prefix)
           const extension = Boolean(origin && origin === policy?.extension)
@@ -161,7 +162,7 @@ export const ingress = (config: ServerConfig) =>
           const routeTemplate = span.attributes.get("http.route")
           const operation = typeof routeTemplate === "string" ? routeTemplate : fallback
 
-          yield* Effect.annotateCurrentSpan({ method, operation, status: response.status, requestId })
+          yield* Effect.annotateCurrentSpan({ method, operation, status: response.status })
           yield* observeHttp(app, operation, response.status, durationMs)
 
           yield* Effect.logInfo("http").pipe(

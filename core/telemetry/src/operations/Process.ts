@@ -78,9 +78,20 @@ export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.pane
       add("hits", labels.result === "miss" ? 0 : count)
     }
 
-    if (panel === "telemetry" && row.id === "platform_telemetry_dropped_total") add("dropped", count)
+    if (panel === "telemetry" && row.id === "platform_telemetry_redacted_messages_total") {
+      add("redacted_messages", count)
+    }
+
+    if (panel === "telemetry" && row.id === "platform_telemetry_dropped_total") {
+      add("dropped", count)
+      add(String(labels.signal) + "_dropped", count)
+    }
+
+    if (panel === "telemetry" && row.id === "platform_telemetry_exported_total") {
+      add(String(labels.signal) + "_exported", count)
+    }
     if (panel === "browser" && row.id === "platform_browser_events_total") add("events", count)
-    if (panel === "errors" && row.id === "platform_error_reports_total") add("reports", count)
+    if (panel === "errors" && row.id === "platform_error_reports_total") add(String(labels.status), count)
   }
 
   if (samples > 0) {

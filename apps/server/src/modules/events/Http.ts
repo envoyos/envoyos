@@ -11,6 +11,7 @@ import { configure, recover } from "@envoyos/events/Replay"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { owner } from "../system/Access.ts"
+import { change, overview } from "./Rules.ts"
 
 /**
  * Mounts system-only event routes. The session transaction closes before inspecting history.
@@ -22,6 +23,8 @@ import { owner } from "../system/Access.ts"
 export const eventRoutes = (apps: ReadonlyArray<string>) => {
   const authorized = owner(apps)
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(events), "events", (h) => h.handleAll({
+    rules: () => authorized(overview),
+    changeRule: ({ payload }) => authorized((actor) => change(actor, payload)),
     list: ({ query }) => authorized(() => History.list(query)),
     inspect: ({ params }) => authorized(() => History.inspect(params.id)),
     deliveries: ({ params }) => authorized(() => History.deliveryHistory(params.id)),

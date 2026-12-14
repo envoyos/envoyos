@@ -59,3 +59,18 @@ GET `/system/schedules` for IDs, revisions, pause state and upcoming instants. U
 | GET    | `/runs`    | Up to 100 recent submissions with run ID, revision, scheduled time and submission time. Manual runs have a null scheduled time. History survives deletion. |
 
 After an edit conflict, read the latest revision and check the new definition before retrying.
+
+## Schedule an installed job
+
+Use the installation UUID as `app` and the signed job name as `job`. The server checks grants and the input contract, then pins the schedule to that installation revision. Review and update the schedule after an installation change. A stale revision cannot dispatch work.
+
+For Journal, grant `jobs.run` and `notifications.send`. Choose the `summary.ready` category in notification preferences. This payload sends a count of entries updated in the last seven days each Monday. Replace the example UUID.
+
+```json
+{
+  "app": "167d4b73-5d99-45ca-b939-e753dc8fea26",
+  "job": "digest.weekly",
+  "input": {},
+  "rule": { "kind": "cron", "expression": "0 9 * * 1", "timezone": "UTC" }
+}
+```

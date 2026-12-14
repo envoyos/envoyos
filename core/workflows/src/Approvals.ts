@@ -138,7 +138,12 @@ export const decide = Effect.fn("Approvals.decide")(
         actor,
         decision,
         decision === "approve" ?
-          { status: "queued", generation: row.generation + 1, dispatched: null, due: now } :
+          {
+            status: row.installationRevision === null ? "queued" : "waiting_capacity",
+            generation: row.generation + 1,
+            dispatched: null,
+            due: now
+          } :
           { status: "cancelled", failure: "Rejected" }
       )
     }))

@@ -6,7 +6,7 @@
  */
 import { Clock, Effect, Metric } from "effect"
 
-import { attributes, fields } from "../Attributes.ts"
+import { attributes, fields, references } from "../Attributes.ts"
 
 /**
  * Snapshot counters, gauges and histograms with bounded operational labels.
@@ -28,7 +28,7 @@ export const snapshot = Effect.fnUntraced(function*(startTimeUnixNano: string) {
 
     delete labels["browser.trace_id"]
     delete labels.traceId
-    delete labels.requestId
+    for (const key of references) delete labels[key]
 
     const point = { startTimeUnixNano, timeUnixNano, attributes: attributes(labels) }
     let metric = metrics.get(row.id)
@@ -66,12 +66,15 @@ export const snapshot = Effect.fnUntraced(function*(startTimeUnixNano: string) {
     }
   }
 
-  return Array.from(metrics.values(), ({ name, points, type, cumulative }) => ({
-    name,
-    [type]: {
-      dataPoints: points,
-      ...type === "gauge" ? {} : { aggregationTemporality: 2 },
-      ...type === "sum" ? { isMonotonic: cumulative } : {}
-    }
-  }))
+  return {
+    count: Array.from(metrics.values()).reduce((total, metric) => total + metric.points.length, 0),
+    metrics: Array.from(metrics.values(), ({ name, points, type, cumulative }) => ({
+      name,
+      [type]: {
+        dataPoints: points,
+        ...type === "gauge" ? {} : { aggregationTemporality: 2 },
+        ...type === "sum" ? { isMonotonic: cumulative } : {}
+      }
+    }))
+  }
 })

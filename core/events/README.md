@@ -19,3 +19,7 @@ Publish a change through [Outbox.ts](src/Outbox.ts) inside the transaction that 
 Roll back a resource write and confirm that no delivery appears. Then deliver one committed event twice and check for a single side effect. If a provider timed out, reconcile its receipt before replaying the delivery.
 
 See [event delivery](../../docs/execution/events.md) and the [behavior checks](../../apps/server/test/database/Events.test.ts).
+
+## Installed events
+
+The issuer records a publication receipt, allowed fields and an outbox reference in one transaction. A PostgreSQL trigger schedules one run per matching rule and event in that transaction. The scheduler leases steps and rechecks grants before dispatch. See [Automations](../../docs/execution/events.md#automate-an-installed-application) for setup and recovery.

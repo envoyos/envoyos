@@ -102,7 +102,7 @@ const execute = Effect.fn("Agents.execute")(function*(apps: ReadonlyArray<string
 
   yield* advance(principal, row).pipe(
     Effect.timeout(remaining),
-    attemptSpan("Agents.attempt", row.originatingSpan, row.app, generation),
+    attemptSpan("Agents.attempt", row.originatingSpan, row.app, generation, { runId: row.id }),
     Effect.catch((error) => commit(principal, row, "failure", {
       meta: {
         status: "failed",

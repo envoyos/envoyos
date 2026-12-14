@@ -9,6 +9,9 @@
     "**/research"
   ],
   "references": [
+    { "path": "../applications" },
+    { "path": "../events" },
+    { "path": "../../packages/sdk" },
     {
       "path": "../../core/database"
     },

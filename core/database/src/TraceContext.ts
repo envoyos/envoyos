@@ -22,20 +22,25 @@ export const submissionTrace = Effect.currentSpan.pipe(
 )
 
 /**
- * A resumed attempt starts its own trace with a link back to the original operation.
+ * Resume the submitting trace. Never make a background job a child of the scheduler poll.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const attemptSpan = (name: string, origin: string | null, app: string, generation: number) => {
+export const attemptSpan = (
+  name: string,
+  origin: string | null,
+  app: string,
+  generation: number,
+  references: { runId?: string; eventId?: string } = {}
+) => {
   const [traceId, spanId] = (origin ?? "").split(":")
-  const valid = /^[a-f0-9]{32}$/.test(traceId) && /^[a-f0-9]{16}$/.test(spanId)
+  const valid = origin && /^(?!0{32}:)[a-f0-9]{32}:(?!0{16}$)[a-f0-9]{16}$/.test(origin)
 
   return Effect.withSpan(name, {
-    root: true,
+    ...valid ? { parent: Tracer.externalSpan({ traceId, spanId }) } : { root: true },
     kind: "consumer",
-    attributes: { app, generation },
-    links: valid ? [{ span: Tracer.externalSpan({ traceId, spanId }), attributes: {} }] : []
+    attributes: { app, generation, ...references }
   })
 }

@@ -14,6 +14,7 @@ import { McpSchema } from "effect/ai"
 
 import { Current, recheck } from "./Access.ts"
 import { listTools } from "./Clients.ts"
+import * as Installed from "./Installed.ts"
 import { invocations } from "./Schema.ts"
 
 /**
@@ -202,7 +203,8 @@ const tool = (name: string, description: string, schema: Schema.Constraint, read
 export const discover = Effect.gen(function*() {
   const client = yield* Current
   const entries = yield* available
-  if (client.scopes.some((s) => s.native) && entries.length === 0) return []
+  const installed = yield* Installed.discover
+  if (client.scopes.some((s) => s.native) && entries.length === 0) return installed
 
   const names = new Map(entries.map((entry) => [entry.operation, entry]))
   const tools = Object.entries(helpers).filter(([name]) =>
@@ -213,6 +215,7 @@ export const discover = Effect.gen(function*() {
       tool(name, descriptions[name as keyof typeof descriptions], schema, name !== "workspace.execute")
     )
 
+  tools.push(...installed)
   if (client.discovery === "dynamic") return tools
 
   for (const entry of names.values()) {

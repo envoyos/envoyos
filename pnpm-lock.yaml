@@ -875,6 +875,9 @@ importers:
       '@envoyos/agents':
         specifier: workspace:*
         version: link:../agents
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../applications
       '@envoyos/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -890,6 +893,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/workflows':
+        specifier: workspace:*
+        version: link:../workflows
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -908,6 +914,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../applications
       '@envoyos/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -926,6 +935,9 @@ importers:
       '@envoyos/telegram':
         specifier: workspace:*
         version: link:../telegram
+      '@envoyos/workflows':
+        specifier: workspace:*
+        version: link:../workflows
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -1191,12 +1203,18 @@ importers:
       '@effect/sql-pg':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../applications
       '@envoyos/crypto':
         specifier: workspace:*
         version: link:../crypto
       '@envoyos/database':
         specifier: workspace:*
         version: link:../database
+      '@envoyos/events':
+        specifier: workspace:*
+        version: link:../events
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../identity
@@ -1206,6 +1224,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/settings':
         specifier: workspace:*
         version: link:../settings

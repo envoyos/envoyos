@@ -25,6 +25,7 @@ export const workflowSchema = pgSchema("workflows")
  * @since 0.0.1
  */
 export const runs = workflowSchema.table("runs", {
+  installationRevision: integer("installation_revision"),
   originatingSpan: text("originating_span"),
   id: generatedId(),
   app: text().notNull(),
@@ -133,4 +134,20 @@ export const reports = workflowSchema.table("reports", {
   resource: uuid().notNull(),
   published: epochMillis(),
   compensated: epochMillis()
+})
+
+/**
+ * Operator-owned limits shared by all workers for an installation.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const policies = workflowSchema.table("worker_policies", {
+  app: uuid().primaryKey(),
+  state: text({ enum: ["active", "paused", "draining", "stopped"] }).notNull(),
+  concurrency: integer().notNull(),
+  capacity: integer().notNull(),
+  startMinute: integer("start_minute").notNull(),
+  endMinute: integer("end_minute").notNull(),
+  revision: integer().notNull()
 })

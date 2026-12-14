@@ -10,6 +10,7 @@ import { IntegrationError, type Principal } from "@envoyos/integrations/Authorit
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
 import * as Registry from "@envoyos/telemetry/incidents/Registry"
 import * as Diagnostics from "@envoyos/telemetry/operations/Diagnostics"
+import { deliveryHealth } from "@envoyos/telemetry/operations/Health"
 import * as Summaries from "@envoyos/telemetry/operations/Summaries"
 import { Effect } from "effect"
 import { HttpServerResponse } from "effect/http"
@@ -59,6 +60,7 @@ export const telemetryRoutes = (apps: ReadonlyArray<string>) => {
     HttpApi.make("workspace").add(telemetry),
     "telemetry",
     (handlers) => handlers.handleAll({
+      delivery: ({ query }) => owner(() => deliveryHealth(query.since)),
       overview: summary("overview"),
       health: summary("health"),
       applications: summary("applications"),

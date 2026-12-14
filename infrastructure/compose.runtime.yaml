@@ -44,6 +44,13 @@ services:
       VAULT_FILE: /run/secrets/vault
     secrets: [runtime_password, engine_password, vault]
     networks: [application, database, providers]
+    volumes:
+      - type: bind
+        source: /etc/envoyos/branding
+        target: /branding
+        read_only: true
+        bind:
+          create_host_path: false
     read_only: true
     cap_drop: [ALL]
     stop_grace_period: 10s
@@ -66,6 +73,7 @@ services:
     image: ${WEB_IMAGE:?provide the verified web image digest}
     read_only: true
     cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     tmpfs:
       - /tmp:nosuid,nodev,noexec,size=128m
     restart: on-failure

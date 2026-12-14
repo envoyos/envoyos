@@ -46,7 +46,7 @@ Select a known good revision and verify its backend image, schema compatibility 
 Use the matching signed server and web images. The web image includes Home, Console, Share and the [edge routes](../../infrastructure/portable/Caddyfile). It renders page metadata and manifests on startup. Keep the reviewed checkout in a stable root-owned location such as `/opt/envoyos`.
 
 1. Follow [host provisioning](host.md) to start PostgreSQL and restore the encrypted inputs. Keep the Compose project named `workspace` to reuse that database. The stack publishes no host ports.
-2. As root, create `/run/envoyos/candidate.env` with mode `0600`. Replace the placeholders below with verified digests. Append any selected overlays to `COMPOSE_FILE` using absolute paths separated by colons. Include their interpolation variables here, such as `AXIOM_READ_TOKEN` for the Axiom overlay. Keep private values out of `appearance.env`.
+2. As root, create `/run/envoyos/candidate.env` with mode `0600`. Replace the placeholders below with verified digests. Append any selected overlays to `COMPOSE_FILE` using absolute paths separated by colons. Include their interpolation variables here, such as `AXIOM_READ_TOKEN` for the Axiom overlay. Keep private values out of `appearance.env`. For local artwork, put readable public files in `/etc/envoyos/branding` and set paths such as `HOME_ICON=/branding/home.png` in `appearance.env`. The server mounts the directory read-only and serves configured assets through the edge. The provisioner creates the directory. On an older host, run `install -d -m 755 /etc/envoyos/branding` before upgrading.
 
 ```dotenv
 COMPOSE_FILE=/opt/envoyos/infrastructure/compose.yaml:/opt/envoyos/infrastructure/compose.runtime.yaml

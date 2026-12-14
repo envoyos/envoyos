@@ -3,8 +3,16 @@ set -eu
 umask 077
 
 primary() {
-  docker compose -p "${COMPOSE_PROJECT:?select the EnvoyOS project}" \
-    -f "${BACKUP_COMPOSE:-infrastructure/compose.backup.yaml}" "$@"
+  # Cron needs only the running database and a one-shot writer, never the web stack.
+  if [ -n "${BACKUP_COMPOSE:-}" ]; then
+    set -- -f "$BACKUP_COMPOSE" "$@"
+  else
+    set -- -f infrastructure/compose.yaml -f infrastructure/backup/recovery.yaml "$@"
+  fi
+  if [ -f /run/envoyos/compose.env ]; then
+    set -- --env-file /run/envoyos/compose.env "$@"
+  fi
+  COMPOSE_IGNORE_ORPHANS=true docker compose -p "${COMPOSE_PROJECT:?select the EnvoyOS project}" "$@"
 }
 
 writer() {

@@ -8,6 +8,7 @@ services:
     secrets: [runtime_password, vault]
     environment:
       DOMAIN: ${DOMAIN:?use the original installation domain}
+      OS_HOME_SUBDOMAIN: ${OS_HOME_SUBDOMAIN:-}
       ROLE: recovery
       ENVIRONMENT: recovery
       RUNTIME_PASSWORD_FILE: /run/secrets/runtime_password
@@ -18,7 +19,7 @@ services:
     image: ${WEB_IMAGE:?provide the matching static web image}
     entrypoint: ["caddy", "run", "--config", "/etc/caddy/recovery.caddy", "--adapter", "caddyfile"]
     environment:
-      DOMAIN: ${DOMAIN:?use the original installation domain}
+      DOMAIN: ${OS_HOME_SUBDOMAIN:+home.}${DOMAIN:?use the original installation domain}
     volumes:
       - ./Caddyfile:/etc/caddy/recovery.caddy:ro
     networks: [enrollment_link, recovery]

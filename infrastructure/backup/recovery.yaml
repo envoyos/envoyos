@@ -1,5 +1,6 @@
 services:
   server:
+    image: ${IMAGE:?provide the verified server image digest}
     environment:
       BACKUP_ENABLED: "true"
 

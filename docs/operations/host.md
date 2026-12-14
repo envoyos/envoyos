@@ -67,7 +67,7 @@ The service recreates `/run/envoyos` after a restart. For each input below, encr
 - Server settings use `providers.env`, `telemetry.env`, `intelligence.env` and `integrations.env`. Use `appearance.env` for [public browser defaults](appearance-settings.md) shared with the edge. Put one unquoted assignment per line in that file.
 - Storage and monitoring use `storage`, `axiom_token`, `monitor_password`, `redis_exporter` and `heartbeat.curl`.
 - Backup writers use `backup.env`, `backup-storage`, `pgbackrest-writer.conf`, `recovery-signing` and `recovery-public`. Keep restore and retention credentials on separate hosts.
-- Add `compose.env.sops.json` only after [migrating the private runtime](release.md#private-runtime). Without this file the service manages PostgreSQL alone.
+- Add `compose.env.sops.json` only after [migrating the private runtime](release.md#private-runtime). A new installation without this file manages PostgreSQL alone.
 
 For example, in the root Bash session above, read the provider settings from a private file on a memory filesystem.
 
@@ -79,6 +79,12 @@ rm /run/providers.env
 ```
 
 Back up the encrypted files. Startup stops if a selected input fails decryption or is empty. Use `systemctl restart envoyos.service` during a maintenance window after changing secret mounts so the containers reopen the files.
+
+### Return to database-only mode
+
+After the first full startup, `/etc/envoyos/.runtime-enabled` records that the service owns a runtime. If its encrypted configuration disappears, the next reload or boot fails. Restore `compose.env.sops.json` before retrying. Keep the active checkout and configuration in place through shutdown.
+
+To switch deliberately, stop scheduled writers and run `systemctl stop envoyos.service` with the original files in place. Verify that all services from that recipe stopped. Move `compose.env.sops.json` to secure storage, remove `/etc/envoyos/.runtime-enabled` and start the service. PostgreSQL reuses its volume. The base recipe does not run pgBackRest. Keep the archive overlay if continuous protection is required.
 
 ## Provision and verify
 

@@ -23,11 +23,11 @@ Report failures too. Console shows missing, failed and stale observations separa
 ## Prepare off-site recovery
 
 1. Follow [PostgreSQL protection](postgres-backup.md) for pgBackRest and the separate archive reader, writer and retention policies. Protect both EnvoyOS databases as one physical cluster. Do not attach another application's PostgreSQL volume.
-2. Follow [object protection](object-backup.md) for the independent object bucket. Put only live locations in `/run/envoyos/storage`. Materialize the dedicated writer configuration at `/run/envoyos/backup-storage`. Keep restore and retention credentials off the VPS.
+2. Follow [object protection](object-backup.md) for the independent object bucket. Put only live locations in `/run/envoyos/storage`. Materialize the dedicated writer configuration at `/run/envoyos/backup-storage`. Follow [the host guide](host.md#restore-optional-inputs-on-boot) to restore encrypted writer inputs on every boot. Keep restore and retention credentials off the VPS.
 3. Protect `recovery/checkpoints/` in the archive bucket. The writer stores encrypted kits under `age/`, signed staging records under `pending/` and signed restore points under `json/`. Require conditional creation, immutable retention and independent recovery credentials. Allow the reader to list `json/` and read kits and points.
 4. On a trusted machine, generate an age identity with `age-keygen -o identity`. Store it offline and set `RECOVERY_RECIPIENT` to the public output of `age-keygen -y identity`. Give each rotation a distinct `RECOVERY_KEY_ID`. Keep old identities until all dependent points expire.
 5. Generate a separate Ed25519 signing key with `openssl genpkey -algorithm ed25519 -out recovery-signing`. Export its public key with `openssl pkey -in recovery-signing -pubout -out recovery-public`. Preserve a trusted public copy outside the archive. Mount both files under `/run/envoyos` for the writer. Restrict the directory and grant only the operator UID 1000 access. The server needs neither key.
-6. Set `RECOVERY_KIT` to a private directory containing copies of `postgres_password`, `runtime_password`, `engine_password`, `migrator_password`, `valkey_password` and `vault`. Include the matching encrypted SOPS files, runbooks, host topology, DNS records, tunnel and routing configuration, image references and migration instructions. Use flat regular files up to 1 MiB each. Exclude signing keys, offline identities and retention credentials. Keep keys to decrypt SOPS, registry access, DNS recovery codes, provider recovery codes and the archive cipher passphrase independently available.
+6. Set `RECOVERY_KIT` to a private directory containing copies of `postgres_password`, `runtime_password`, `engine_password`, `migrator_password`, `valkey_password` and `vault`. Include the matching encrypted configuration, runbooks, host topology, Home hostname, DNS records, tunnel and routing configuration, image references and migration instructions. Back up public branding files separately. Use flat regular files up to 1 MiB each. Exclude signing keys, offline identities and retention credentials. Keep keys to decrypt SOPS, registry access, DNS recovery codes, provider recovery codes and the archive cipher passphrase independently available.
 7. Keep the Git revision and verified server, backup, recovery and proxy images outside the VPS. Preserve the target CPU architecture. Build the recovery image from the exact production image on the release builder.
 
 ```sh
@@ -35,7 +35,7 @@ docker build --build-arg IMAGE="$IMAGE" \
   -f infrastructure/backup/Dockerfile -t workspace-recovery:local infrastructure/backup
 ```
 
-Set `RECOVERY_IMAGE` to its verified registry digest. Keep the production release digest in `IMAGE`, set `WEB_IMAGE` to the matching web digest and bake the server revision into the recovery image. Use [the backup recipe](../../infrastructure/compose.backup.yaml) with the same project name and volume. It includes storage and Valkey. For a custom stack, set `BACKUP_COMPOSE` to the absolute path of your own recipe. Put any [telemetry overlay](monitoring.md) last in its include list. Validate the full list together. For example, use this command for Axiom.
+Set `RECOVERY_IMAGE` to its verified registry digest. Keep the production release digest in `IMAGE`, set `WEB_IMAGE` to the matching web digest and bake the server revision into the recovery image. Use [the backup recipe](../../infrastructure/compose.backup.yaml) with the same project name and volume. It includes storage and Valkey. For a custom stack, use the absolute path of your own recipe in `COMPOSE_FILE` in the [runtime configuration](release.md#private-runtime). Put any [telemetry overlay](monitoring.md) last in its include list. Validate the full list together. For example, use this command for Axiom.
 
 ```sh
 docker compose -f infrastructure/compose.yaml \
@@ -64,7 +64,9 @@ Keep `product-content/` for the lifetime of every referencing checkpoint. Recove
 
 ## Run and monitor backups
 
-From the source checkout, load the protected project environment and set `COMPOSE_PROJECT` to the existing Compose project name. Keep an absolute path in `BACKUP_COMPOSE` for a custom project. Initialize the stanza and complete a full backup before the first checkpoint.
+From the source checkout, set `COMPOSE_PROJECT` to the running project name (`workspace` by default). The scheduled writer uses the existing database and a one-shot backup container. It reads Compose settings from `/run/envoyos/compose.env` when present. Otherwise supply `IMAGE`, `RECOVERY_IMAGE`, `RECOVERY_KIT`, `RECOVERY_RECIPIENT` and `RECOVERY_KEY_ID` in the operator environment. The default writer does not require `WEB_IMAGE`. For custom mounts or networks, set `BACKUP_COMPOSE` to the absolute path of a complete recipe with the `postgres` and `backup` services.
+
+The [checks schedule](../../infrastructure/backup/checks/crontab) sources `/run/envoyos/backup.env` as shell input on the primary. Use a trusted, root-owned file with shell-safe literal assignments. Include `COMPOSE_PROJECT=workspace` or the actual project name. The writer container also receives these assignments. Keep web credentials and unrelated secrets out of this file. Initialize the stanza and complete a full backup before the first checkpoint.
 
 ```sh
 sh infrastructure/backup/checks/operator.sh observe
@@ -94,7 +96,7 @@ Record the actual outage and any unresolved actions during a separate human rehe
 
 ## Restore for real
 
-1. Fence the old host and all runners. Disable public routes and outgoing delivery. Preserve the original volumes. Keep the owner terminal private and disable command tracing. Choose an empty recovery project. Set `WEB_IMAGE` to the matching web image digest and `DOMAIN` to the original hostname so enrolled passkeys still work. Use the same verified image versions as the selected point.
+1. Fence the old host and all runners. Disable public routes and outgoing delivery. Preserve the original volumes. Keep the owner terminal private and disable command tracing. Choose an empty recovery project. Use the matching web digest for `WEB_IMAGE` and the original apex for `DOMAIN`. Restore `OS_HOME_SUBDOMAIN=home` if Home ran on a subdomain. Keep it unset for an apex deployment. Use the same verified image versions as the selected point.
 2. Run the offline commands from a matching checkout with age, Node and dependencies available. A recovery image can also run the same commands without pnpm. Locate the point and matching keys using the independent repository. Check the signature and all bytes before cutover.
 
 ```sh
@@ -122,7 +124,7 @@ recovery_compose run --rm --no-deps -T operator recovery report
 ```
 
 4. Keep the cluster isolated if preparation fails. A retry can resume after quarantine without reissuing old credentials. Follow [account and workflow review](quarantine.md). Use `recovery review <connection-id>` for one approved account. For a held workflow use `recovery reconcile <run-id> --key <submission-key> --outcome accepted --receipt-file <private-path>` inside the operator. Supply only the decision evidence file through a read-only mount. Use `absent` only with proof. Unknown results stay held.
-5. Open the temporary owner enrollment route. Route only the owner's private browser to `https://example.com/auth` through a trusted local TLS proxy forwarding to loopback port 18080. Preserve the Host header. Do not change public DNS. The private edge serves Home at `/auth` and forwards only enrollment and login requests.
+5. Open the temporary owner enrollment route. Route only the owner's private browser to the original Home URL (`https://example.com/auth` or `https://home.example.com/auth`) through a trusted local TLS proxy forwarding to loopback port 18080. Preserve the Host header. Do not change public DNS. The private edge serves Home at `/auth` and forwards only enrollment and login requests.
 
 ```sh
 recovery_compose up -d --no-deps enrollment enrollment_proxy

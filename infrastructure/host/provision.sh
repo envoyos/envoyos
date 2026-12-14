@@ -27,7 +27,7 @@ done
 /usr/bin/docker compose -f ../compose.yaml config --quiet
 /usr/bin/docker compose -f ../compose.yaml pull --policy missing
 
-install -d -m 755 /etc/envoyos/postgres
+install -d -m 755 /etc/envoyos/postgres /etc/envoyos/branding
 install -m 644 ../postgres/provision.sh ../postgres/provision.sql /etc/envoyos/postgres/
 install -m 600 start.sh /etc/envoyos/start.sh
 install -m 600 ../compose.yaml /etc/envoyos/compose.yaml

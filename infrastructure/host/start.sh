@@ -5,6 +5,9 @@ umask 077
 compose() {
   if [ -f /run/envoyos/compose.env ]; then
     /usr/bin/docker compose --env-file /run/envoyos/compose.env "$@"
+  elif [ -e .runtime-enabled ]; then
+    echo 'Missing active /run/envoyos/compose.env. Restore the selected Compose inputs first.' >&2
+    return 1
   else
     /usr/bin/docker compose -f compose.yaml "$@"
   fi
@@ -14,6 +17,12 @@ compose() {
 if [ "${1:-}" = stop ]; then
   compose down
   exit
+fi
+
+# Keep the last working selection available to ExecStop. The marker survives a reboot.
+if [ ! -f compose.env.sops.json ] && { [ -e .runtime-enabled ] || [ -f /run/envoyos/compose.env ]; }; then
+  echo 'Missing compose.env.sops.json. Restore it or follow the database-only transition in host.md.' >&2
+  exit 1
 fi
 
 decrypt() {
@@ -45,6 +54,9 @@ for input in valkey storage providers.env telemetry.env intelligence.env integra
   fi
 done
 
+if [ -f /run/envoyos/compose.env ]; then
+  : > .runtime-enabled
+fi
 compose up -d --wait --pull never postgres
 compose run --rm -T --no-deps --pull never provision
 if [ -f /run/envoyos/compose.env ]; then

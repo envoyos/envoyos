@@ -9,7 +9,8 @@ import * as Approvals from "@envoyos/workflows/Approvals"
 import { cancel, inspect, submit } from "@envoyos/workflows/Installed"
 import { exchange, recoverInstalled } from "@envoyos/workflows/Leases"
 import { submitScheduled } from "@envoyos/workflows/Runs"
-import { create, history, tick } from "@envoyos/workflows/Schedules"
+import { change as revise, create, history, list, tick, trigger } from "@envoyos/workflows/Schedules"
+import { schedules } from "@envoyos/workflows/scheduling/Schema"
 import { change } from "@envoyos/workflows/WorkerPolicies"
 import { eq } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber, Schema } from "effect"
@@ -198,6 +199,43 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   }).where(eq(installations.id, app))
   assert.throws(() => make({ ...periodic, input: Schema.Struct({ required: Schema.String }), output: Schema.Boolean }))
   yield* Effect.flip(submit(app, account, { job: periodic.name, version: 1, input: {}, key: randomUUID() }))
+  const invalidSchedule = {
+    app,
+    job: periodic.name,
+    input: {},
+    rule: { kind: "interval" as const, everyMs: 60000 }
+  }
+  assert.include(yield* Effect.flip(create(account, invalidSchedule)), { _tag: "ScheduleError", reason: "Invalid" })
+  assert.include(yield* Effect.flip(revise(account, scheduled.id, scheduled.revision, invalidSchedule)), {
+    _tag: "ScheduleError",
+    reason: "Invalid"
+  })
+
+  // Simulate a schedule accepted before periodic jobs were excluded from owner schedules.
+  const now = yield* Clock.currentTimeMillis
+  const [legacy] = yield* db.insert(schedules).values({
+    ...invalidSchedule,
+    id: randomUUID(),
+    owner: account,
+    installationRevision: 1,
+    misfire: "catch_up_once",
+    catchUpLimit: 10,
+    allowOverlap: false,
+    nextAt: now
+  }).returning()
+  assert.include(yield* Effect.flip(trigger(account, legacy.id, randomUUID(), submitScheduled)), {
+    _tag: "ScheduleError",
+    reason: "Invalid"
+  })
+  yield* tick(submitScheduled, [])
+  assert.isFalse(yield* tick(submitScheduled))
+  assert.isEmpty(yield* history(account, legacy.id))
+  assert.containsSubset((yield* list(account)).find((row) => row.id === legacy.id), {
+    paused: true,
+    nextAt: now,
+    revision: 2
+  })
+
   const first = yield* claim
   if (!first || first === true) return assert.fail("Expected periodic assignment")
   assert.strictEqual(first.job, periodic.name)
@@ -212,7 +250,16 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   assert.notStrictEqual(first.id, next.id)
   assert.strictEqual(yield* poll({ _tag: "Complete", id: next.id, generation: next.generation, output: true }), true)
   const pending = yield* submit(app, account, { ...request, key: randomUUID() })
+  const pinned = yield* create(account, {
+    app,
+    job: request.job,
+    input: request.input,
+    rule: { kind: "interval", everyMs: 60000 }
+  })
   yield* db.update(installations).set({ revision: 2, grants: [] }).where(eq(installations.id, app))
+  yield* TestClock.adjust("1 minute")
+  assert.isFalse(yield* tick(submitScheduled))
+  assert.isEmpty(yield* history(account, pinned.id))
   yield* Effect.flip(claim)
   yield* Effect.flip(submit(app, account, request))
   yield* recoverInstalled()

@@ -64,6 +64,8 @@ After an edit conflict, read the latest revision and check the new definition be
 
 Use the installation UUID as `app` and the signed job name as `job`. The server checks grants and the input contract, then pins the schedule to that installation revision. Review and update the schedule after an installation change. A stale revision cannot dispatch work.
 
+Jobs that declare `intervalMinutes` run when [the worker polls](workers.md#run-an-installed-application-worker). You cannot schedule or trigger them separately. The scheduler pauses any existing schedule for these jobs when it becomes due. Edit it to target a different job before resuming, or delete it.
+
 For Journal, grant `jobs.run` and `notifications.send`. Choose the `summary.ready` category in notification preferences. This payload sends a count of entries updated in the last seven days each Monday. Replace the example UUID.
 
 ```json

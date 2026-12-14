@@ -6,7 +6,7 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { and, desc, eq, inArray, lte, notInArray, or, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm"
 import { Clock, Effect, Result, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -48,6 +48,8 @@ const prepare = Effect.fnUntraced(function*(definition: Definition) {
     const db = yield* Database
     const installationRevision = yield* db.transaction((tx) => Effect.gen(function*() {
       const current = yield* workload(tx, app, job)
+      if (current.definition.intervalMinutes !== undefined) return yield* new ScheduleError({ reason: "Invalid" })
+
       yield* validatePayload(current.definition.input, definition.input)
 
       return current.revision
@@ -182,26 +184,33 @@ const busy = Effect.fnUntraced(function*(tx: Transaction, schedule: Schedule) {
   return running !== undefined
 })
 
+const target = Effect.fnUntraced(function*(tx: Transaction, schedule: Schedule) {
+  if (schedule.installationRevision === null) return
+
+  const current = yield* workload(tx, schedule.app, schedule.job)
+  if (schedule.installationRevision !== current.revision) return yield* new ScheduleError({ reason: "Conflict" })
+
+  return current.definition
+})
+
 const submit = Effect.fnUntraced(
   function*(
     tx: Transaction,
     dispatch: Dispatch,
     schedule: Schedule,
+    version: number | undefined,
     key: string,
     submittedAt: number,
     scheduledAt: number | null
   ) {
     const { owner, app, job, input, id, revision } = schedule
     const identity = "schedule:" + id + ":" + key
-    const run = schedule.installationRevision === null
+    const run = version === undefined
       ? yield* dispatch(tx, { owner, app, job, input, key: identity })
       : yield* Effect.gen(function*() {
-        const current = yield* workload(tx, app, job)
-        if (schedule.installationRevision !== current.revision) return yield* new ScheduleError({ reason: "Conflict" })
-
         const row = yield* submitIn(tx, app, owner, {
           job,
-          version: current.definition.version,
+          version,
           key: identity,
           input: yield* Schema.decodeUnknownEffect(Schema.Json)(input)
         })
@@ -231,22 +240,24 @@ export const trigger = Effect.fn("Schedules.trigger")(
       if (previous && previous.revision !== schedule.revision) return yield* new ScheduleError({ reason: "Conflict" })
       if (previous) return previous.run
       if (yield* busy(tx, schedule)) return yield* new ScheduleError({ reason: "Conflict" })
-      return yield* submit(tx, dispatch, schedule, manual, yield* Clock.currentTimeMillis, null)
+
+      const job = yield* target(tx, schedule)
+      if (job?.intervalMinutes !== undefined) return yield* new ScheduleError({ reason: "Invalid" })
+
+      return yield* submit(tx, dispatch, schedule, job?.version, manual, yield* Clock.currentTimeMillis, null)
     }))
   }
 )
 
 const enabled = (apps: ReadonlyArray<string> | undefined) =>
-  apps ?
-    or(
-      inArray(schedules.app, ["system", ...apps]),
-      sql`exists (
-    select 1 from ${installations} where ${installations.id}::text = ${schedules.app}
-      and ${installations.revision}=${schedules.installationRevision}
-      and ${installations.status}='active' and ${installations.healthy}
-  )`
-    ) :
-    undefined
+  or(
+    and(isNull(schedules.installationRevision), apps ? inArray(schedules.app, ["system", ...apps]) : undefined),
+    sql`exists (
+      select 1 from ${installations} where ${installations.id}::text = ${schedules.app}
+        and ${installations.revision}=${schedules.installationRevision}
+        and ${installations.status}='active' and ${installations.healthy}
+    )`
+  )
 
 const ready = (now: number, apps: ReadonlyArray<string> | undefined) =>
   and(
@@ -290,9 +301,16 @@ export const tick = Effect.fn("Schedules.tick")(function*(dispatch: Dispatch, ap
           .for("update", { skipLocked: true })
         if (!schedule || schedule.nextAt === null) return
 
+        const job = yield* target(tx, schedule)
+        // Older versions accepted these schedules. The worker already owns their UTC windows.
+        if (job?.intervalMinutes !== undefined) {
+          yield* tx.update(schedules).set({ paused: true, revision: schedule.revision + 1 }).where(eq(schedules.id, id))
+          return
+        }
+
         const { times, nextAt } = yield* due(schedule, schedule.nextAt, now)
         if (times.length && !(yield* busy(tx, schedule))) {
-          for (const at of times) yield* submit(tx, dispatch, schedule, String(at), now, at)
+          for (const at of times) yield* submit(tx, dispatch, schedule, job?.version, String(at), now, at)
         }
         yield* tx.update(schedules).set({ nextAt }).where(eq(schedules.id, id))
       })).pipe(Effect.result)

@@ -15,8 +15,20 @@ import { exerciseSession } from "./InstalledSession.ts"
 const desktop = {
   shortcuts: [{ id: "entries", name: "Entries", path: "/entries?sort=new#recent" }],
   commands: [{ id: "new", name: "New entry", path: "/new" }],
-  widgets: [{ id: "drafts", name: "Drafts", path: "/drafts", text: "Resume writing" }]
-}
+  widgets: [
+    { id: "drafts", name: "Drafts", path: "/drafts", text: "Resume writing" },
+    { id: "version", name: "Release", path: "/about", kind: "metric", value: "1.0", caption: "Stable" },
+    { id: "size", name: "Download size", path: "/about", kind: "trend", value: "14 MB", points: [20, 23, 14] },
+    { id: "formats", name: "Formats", path: "/import", kind: "list", rows: [{ label: "Text", value: "Markdown" }] },
+    {
+      id: "create",
+      name: "Create",
+      path: "/new",
+      kind: "shortcuts",
+      links: [{ id: "note", name: "Note", path: "/new?type=note" }]
+    }
+  ]
+} as const
 
 function publisher(slug: string, background = false) {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519")

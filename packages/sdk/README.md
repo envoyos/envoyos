@@ -30,11 +30,38 @@ These contracts are experimental. The workspace tests local archives before publ
 
 Use `@envoyos/sdk/Sync` for cursors, mutations, tombstones and conflicts. `@envoyos/sdk/Portability` defines the versioned archive, checksummed objects and import report. Use immutable resource references for relationships. A reference conveys identity only. Apps must independently authorize each operation.
 
-## Desktop links
+## Desktop links and widgets
 
-Web apps can add up to 16 shortcuts, 16 commands and 8 text widgets to the signed manifest. Each list is optional. Keep each ID stable and unique within its list. Use up to 64 lowercase letters, digits, underscores or hyphens, starting with a letter.
+Web apps can add up to 16 shortcuts, 16 commands and 8 widgets to the signed manifest. Each list is optional. Keep each ID stable and unique within its list. Use up to 64 lowercase letters, digits, underscores or hyphens, starting with a letter.
 
-Home resolves each path from the installation’s registered origin. Start paths with a single slash. Encode spaces. A command opens a page, so the destination app must check permissions and confirm any write. Widget text is public release metadata limited to 256 characters. Keep private content in the app.
+Home resolves each path from the installation’s registered origin. Start paths with a single slash. Encode spaces. A command opens a page, so the destination app must check permissions and confirm any write.
+
+Each `DesktopWidget` in `@envoyos/sdk/Application` has an `id`, `name` and `path`. Choose a `kind` to tell Home how to render it.
+
+| Kind              | Fields                                                                    |
+| ----------------- | ------------------------------------------------------------------------- |
+| `text` or omitted | `text` up to 256 characters                                               |
+| `metric`          | `value` and an optional `caption`                                         |
+| `trend`           | Metric fields and `points` with 2 to 64 finite numbers, oldest first      |
+| `list`            | `rows` with 1 to 6 pairs of `label` and `value`                           |
+| `shortcuts`       | `links` with 1 to 6 shortcuts, each with a unique `id`, `name` and `path` |
+
+Values are strings up to 64 characters. Names, captions and labels allow 128 characters. Keep widget content public. Home renders the signed release snapshot until the app updates. Link to an authenticated page for live or private information.
+
+```ts
+import type { DesktopWidget } from "@envoyos/sdk/Application"
+
+const capture = {
+  id: "capture",
+  name: "Quick capture",
+  path: "/new",
+  kind: "shortcuts",
+  links: [
+    { id: "note", name: "New note", path: "/new?type=note" },
+    { id: "task", name: "New task", path: "/new?type=task" }
+  ]
+} satisfies DesktopWidget
+```
 
 ## Shared services
 

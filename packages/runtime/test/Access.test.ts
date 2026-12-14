@@ -86,6 +86,10 @@ it("keeps desktop entries bound to a web app and rejects ambiguous shortcuts", (
   assert.throws(() => Application.make({ ...base, desktop: { shortcuts: [shortcut] } }))
   assert.throws(() => Application.make({ ...app, desktop: { shortcuts: [shortcut, shortcut] } }))
 
+  const widget = { ...shortcut, kind: "shortcuts", links: [shortcut, shortcut] } as const
+
+  assert.throws(() => Application.make({ ...app, desktop: { widgets: [widget] } }))
+
   for (const path of [
     "//external.test",
     "/\\external.test",
@@ -93,7 +97,16 @@ it("keeps desktop entries bound to a web app and rejects ambiguous shortcuts", (
     "https://external.test",
     "javascript:alert(1)"
   ]) {
-    assert.throws(() => Application.make({ ...app, desktop: { commands: [{ ...shortcut, path }] } }))
+    const link = { ...shortcut, path }
+
+    assert.throws(() => Application.make({ ...app, desktop: { commands: [link] } }))
+    assert.throws(() => Application.make({ ...app, desktop: { widgets: [{ ...widget, links: [link] }] } }))
+  }
+
+  for (const points of [[1], [0, Infinity], Array.from({ length: 65 }, (_, index) => index)]) {
+    const trend = { ...shortcut, kind: "trend", value: "10", points } as const
+
+    assert.throws(() => Application.make({ ...app, desktop: { widgets: [trend] } }))
   }
 })
 

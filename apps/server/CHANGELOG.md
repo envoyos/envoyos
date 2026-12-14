@@ -1,5 +1,37 @@
 # @envoyos/server
 
+## 0.1.0-beta.2
+
+### Patch Changes
+
+- Updated dependencies [347b790]
+- Updated dependencies [8f26505]
+- Updated dependencies [96cd927]
+- Updated dependencies [dd4c97f]
+  - @envoyos/sdk@0.1.0-beta.2
+  - @envoyos/applications@0.1.0-beta.2
+  - @envoyos/workflows@0.1.0-beta.2
+  - @envoyos/api@0.1.0-beta.2
+  - @envoyos/protocol@0.1.0-beta.2
+  - @envoyos/agents@0.1.0-beta.2
+  - @envoyos/ai@0.1.0-beta.2
+  - @envoyos/integrations@0.1.0-beta.2
+  - @envoyos/mcp@0.1.0-beta.2
+  - @envoyos/notifications@0.1.0-beta.2
+  - @envoyos/recovery@0.1.0-beta.2
+  - @envoyos/telemetry@0.1.0-beta.2
+  - @envoyos/events@0.1.0-beta.2
+  - @envoyos/sharing@0.1.0-beta.2
+  - @envoyos/settings@0.1.0-beta.2
+  - @envoyos/cache@0.1.0-beta.2
+  - @envoyos/crypto@0.1.0-beta.2
+  - @envoyos/database@0.1.0-beta.2
+  - @envoyos/identity@0.1.0-beta.2
+  - @envoyos/limits@0.1.0-beta.2
+  - @envoyos/search@0.1.0-beta.2
+  - @envoyos/storage@0.1.0-beta.2
+  - @envoyos/telegram@0.1.0-beta.2
+
 ## 0.1.0-beta.1
 
 ### Patch Changes

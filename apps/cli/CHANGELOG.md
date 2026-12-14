@@ -1,5 +1,18 @@
 # @envoyos/cli
 
+## 0.1.0-beta.2
+
+### Patch Changes
+
+- Updated dependencies [347b790]
+- Updated dependencies [8f26505]
+- Updated dependencies [96cd927]
+- Updated dependencies [dd4c97f]
+  - @envoyos/sdk@0.1.0-beta.2
+  - @envoyos/protocol@0.1.0-beta.2
+  - @envoyos/scripts@0.1.0-beta.2
+  - @envoyos/worker@0.1.0-beta.2
+
 ## 0.1.0-beta.1
 
 ### Patch Changes

@@ -26,6 +26,7 @@ env:
 
 jobs:
   checks:
+    if: github.repository == 'envoyos/envoyos' && github.ref == 'refs/heads/main' && (inputs.dry_run || vars.RELEASE_ENABLED == 'true')
     uses: ./.github/workflows/ci.yml
 
   preflight:
@@ -49,6 +50,15 @@ jobs:
         with:
           tap_token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           dry_run: ${{ inputs.dry_run || false }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reviewed-build-${{ github.run_id }}
+          path: ${{ env.RELEASE_DIR }}
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+          compression-level: 0
 
   images:
     needs: preflight
@@ -108,6 +118,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: write
+      id-token: write
       packages: write
     steps:
       - name: Require the reviewed main branch and public key
@@ -121,10 +132,17 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - uses: ./.github/actions/prepare-release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          tap_token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          dry_run: ${{ inputs.dry_run || false }}
+          name: reviewed-build-${{ github.run_id }}
+          path: ${{ env.RELEASE_DIR }}
+      - name: Bind the reviewed build to this release
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version release.json)
+          test "$(cat "$RELEASE_DIR/version")" = "$version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "CHANNEL=$(cat "$RELEASE_DIR/channel")" >> "$GITHUB_ENV"
       - name: Assemble the multi-platform indexes
         if: ${{ !inputs.dry_run }}
         env:
@@ -152,6 +170,9 @@ jobs:
           set -euo pipefail
           node --conditions=workspace-source scripts/distribution/Publish.ts
           node --conditions=workspace-source scripts/distribution/Artifacts.ts
+      - uses: ./.github/actions/npm
+      - name: Publish verified packages under the candidate tag
+        run: bash scripts/distribution/Npm.sh stage
       - name: Publish the reviewed commit and update the channel
         if: ${{ !inputs.dry_run }}
         env:
@@ -165,7 +186,7 @@ jobs:
           fi
           gh release create "v$VERSION" --target "$GITHUB_SHA" --title "EnvoyOS $VERSION" \
             --notes-file notes.md "${flags[@]}" envoyos.tar.gz release.pub "$CHANNEL.json" \
-            envoyos-{linux,darwin}-{amd64,arm64}.tar.gz checksums.txt checksums.sig install.sh envoyos.rb CHANGELOG.md
+            envoyos-{linux,darwin}-{amd64,arm64}.tar.gz checksums.txt checksums.sig install.sh envoyos.rb CHANGELOG.md npm-integrity.txt envoyos-*.tgz
 
   promote:
     needs: publish
@@ -173,6 +194,8 @@ jobs:
     environment: release
     permissions:
       contents: write
+      packages: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -195,12 +218,28 @@ jobs:
           CHANNEL=$(cat channel)
           echo "CHANNEL=$CHANNEL" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          if jq -e 'any(.[]; .tag_name == "channels")' history.json >/dev/null; then
-            gh release upload channels "$CHANNEL.json" --clobber
-          else
-            gh release create channels --target "$GITHUB_SHA" --title "Update channels" \
-              --notes "Verify each signed manifest against the trusted release key." --prerelease --latest=false "$CHANNEL.json"
-          fi
+      - uses: ./.github/actions/npm
+      - name: Promote matching npm packages
+        run: bash scripts/distribution/Npm.sh promote
+      - name: Promote the signed image digests
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for role in server web recovery; do
+            ref="ghcr.io/$GITHUB_REPOSITORY/$role"
+            image=$(jq -er --arg role "$role" '.payload | @base64d | fromjson | .images[$role]' "$RELEASE_DIR/$CHANNEL.json")
+            [[ "$image" == "$ref@sha256:"* ]]
+            tags=(-t "$ref:$CHANNEL")
+            if [[ "$CHANNEL" == stable ]]; then tags+=(-t "$ref:latest"); fi
+            docker buildx imagetools create "${tags[@]}" "$image"
+            for tag in "${tags[@]}"; do
+              [[ "$tag" == -t ]] && continue
+              actual=$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -er .digest)
+              test "$ref@$actual" = "$image"
+            done
+          done
       - name: Update the stable Homebrew formula
         if: env.CHANNEL == 'stable' && !inputs.dry_run
         env:
@@ -215,3 +254,15 @@ jobs:
           if [[ -n "$sha" ]]; then args=(-f "sha=$sha"); fi
           gh api --method PUT "$tap/contents/$formula" -f branch=main "${args[@]}" \
             -f "message=envoyos $VERSION" -f "content=$(base64 -w0 "$RELEASE_DIR/envoyos.rb")" --silent
+      - name: Update signed discovery last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RELEASE_DIR"
+          if jq -e 'any(.[]; .tag_name == "channels")' history.json >/dev/null; then
+            gh release upload channels "$CHANNEL.json" --clobber
+          else
+            gh release create channels --target "$GITHUB_SHA" --title "Update channels" \
+              --notes "Verify each signed manifest against the trusted release key." --prerelease --latest=false "$CHANNEL.json"
+          fi

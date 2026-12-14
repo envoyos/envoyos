@@ -28,6 +28,7 @@ jobs:
         run: pnpm check
       - run: bash scripts/test/Distribution.sh
       - run: sh scripts/test/ReleaseTrain.sh
+      - run: bash scripts/test/Npm.sh
       - run: pnpm build
       - name: Validate host and local service definitions
         run: |

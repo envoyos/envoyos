@@ -4,7 +4,7 @@ set -eu
 umask 077
 output=$(mktemp -d "$RELEASE_DIR/smoke.XXXXXXXX")
 trap 'rm -rf "$output"' EXIT
-cp "$RELEASE_DIR"/envoyos*.tar.gz "$output"
+cp "$RELEASE_DIR"/envoyos*.tar.gz "$RELEASE_DIR/npm-integrity.txt" "$output"
 export RELEASE_DIR="$output"
 openssl genpkey -algorithm Ed25519 -out "$output/test.key"
 RELEASE_PUBLIC_KEY="$(openssl pkey -in "$output/test.key" -pubout)" \
@@ -31,7 +31,7 @@ cli="$HOME/.local/bin/envoyos"
 test "$("$cli" --version)" = "envoyos v$VERSION"
 "$cli" context add demo https://example.org
 "$cli" context list --json | grep -q 'https://example.org'
-"$cli" apps --help | grep -q 'installed'
+"$cli" apps --help | grep -q 'list .*enabled applications'
 "$cli" worker --help | grep -q 'pair'
 "$cli" logs --help | grep -q 'follow'
 

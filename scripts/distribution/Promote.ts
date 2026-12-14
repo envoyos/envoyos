@@ -34,9 +34,11 @@ Effect.gen(function*() {
   const signature = yield* fs.readFile(join(dir, "checksums.sig"))
   const formula = yield* fs.readFile(join(dir, "envoyos.rb"))
   const digest = sha256Hex(formula)
+  const packages = sha256Hex(yield* fs.readFile(join(dir, "npm-integrity.txt")))
 
   if (
     !verify(null, Buffer.from(text), key, signature) || !text.startsWith("# envoyos " + version + "\n") ||
+    !text.split("\n").includes(packages + "  npm-integrity.txt") ||
     !text.split("\n").includes(digest + "  envoyos.rb")
   ) {
     return yield* Effect.fail("Unexpected formula or checksum signature")

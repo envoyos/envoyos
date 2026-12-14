@@ -1,0 +1,15 @@
+name: npm trusted publishing
+description: Pin npm with support for OIDC on both publish and dist-tag
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        cd "$RUNNER_TEMP"
+        curl -fsSL --retry 3 https://registry.npmjs.org/npm/-/npm-12.2.3.tgz -o npm.tgz
+        [[ "$(openssl dgst -sha512 -binary npm.tgz | openssl base64 -A)" == "ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q==" ]]
+        mkdir trusted-npm
+        tar -xzf npm.tgz -C trusted-npm
+        ln -s package/bin/npm-cli.js trusted-npm/npm
+        echo "$RUNNER_TEMP/trusted-npm" >> "$GITHUB_PATH"

@@ -15,17 +15,15 @@ concurrency:
 
 jobs:
   version:
-    if: github.ref == 'refs/heads/main'
+    if: github.repository == 'envoyos/envoyos' && github.ref == 'refs/heads/main' && vars.RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d
+      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
-          version: pnpm release:version
-          title: "chore(release): version EnvoyOS"
-          commit: "chore(release): version EnvoyOS"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          version-script: pnpm release:version
+          pr-title: "chore(release): version EnvoyOS"
+          commit-message: "chore(release): version EnvoyOS"

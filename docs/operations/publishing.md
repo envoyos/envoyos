@@ -30,15 +30,39 @@ Use the existing `envoy1084/homebrew-tap`, or set the `HOMEBREW_TAP` repository 
 gh secret set HOMEBREW_TAP_TOKEN --repo envoyos/envoyos --env release
 ```
 
-Beta and RC skip the tap. No npm credentials are required.
+Beta and RC skip the tap.
+
+## Reserve the npm names once
+
+Sign in with an account allowed to create public packages in the `@envoyos` organization. From the repository root with Bash, jq and npm, inspect the dry run before reserving the names.
+
+```sh
+npm login --registry=https://registry.npmjs.org
+npm whoami
+npm org ls envoyos
+bash scripts/distribution/Bootstrap.sh
+bash scripts/distribution/Bootstrap.sh --publish
+```
+
+The last command publishes five public `0.0.0` reservations under `bootstrap`. Each contains a manifest, README and license. No implementation ships. A retry skips matching reservations and stops on conflicting names. The CLI stays private.
+
+In each package’s **Settings → Trusted Publishing**, add GitHub Actions. Use organization **envoyos**, repository **envoyos**, workflow **release.yml** and environment **release**. Enable direct publish and dist-tag management. Use these settings for `@envoyos/sdk`, `@envoyos/runtime`, `@envoyos/testing`, `@envoyos/react` and `@envoyos/ui`. Review the [npm trusted publishing requirements](https://docs.npmjs.com/trusted-publishers/). CI uses OIDC and provenance without an npm token. The manual reservations have no CI provenance.
+
+## Enable automation
+
+Leave `RELEASE_ENABLED` unset during setup. The version workflow needs permission to open a PR. Allow GitHub Actions to create PRs at both organization and repository level. Keep default token permissions read-only.
+
+When ready, set the Actions repository variable `RELEASE_ENABLED` to `true` and dispatch **Version packages** on main. Approve CI on the generated PR if GitHub requests it. Merging a change to `release.json` starts the release workflow. Review each protected job before approving it.
 
 ## Publish a version
 
 1. Run `pnpm exec changeset`. For a host or CLI change choose `@envoyos/cli`. For a library change choose the affected library. Use minor for breaking changes before 1.0 and patch for compatible fixes. Commit the new file under `.changeset/` with the change.
-2. Merge to main. Review the generated version PR. The private CLI, SDK, runtime, testing, React and UI move together. Dependent private apps can receive separate internal bumps. The CLI version identifies the platform. CI checks all six versions against the record. No npm packages are uploaded.
+2. Merge to main. Review the generated version PR. The CLI and the five public libraries move together. Dependent private apps can receive separate internal bumps. The CLI version identifies the platform. CI checks all six versions against the record.
 3. The initial beta starts at `0.1.0-beta.0`. To switch to RC, run `pnpm exec changeset pre exit`, then `pnpm exec changeset pre enter rc` and include a fresh changeset. For stable, run `pnpm exec changeset pre exit` and review the accumulated notes under `.changeset/pre/`. Commit the mode changes and let CI generate versions. The prerelease counter can continue across channels.
 4. Approve the protected environment only for the reviewed SHA. A dry run on main needs the generated record and public key. To rehearse before approval, dispatch `gh workflow run release.yml --repo envoyos/envoyos --ref main -f dry_run=true`. Leave the pending promotion unapproved or cancel it first. A dry run builds all four binaries and tests the installer with a disposable key.
-5. Use `sh scripts/test/ReleaseTrain.sh` for a local fixture run. It needs Git, jq, npm and the pinned workspace tools. It never publishes. The five tarballs exercise package selection while the real packages remain private.
+5. Use `sh scripts/test/ReleaseTrain.sh` for a local fixture run. It needs Git, jq, npm and the pinned workspace tools. It never publishes. Run `bash scripts/test/Npm.sh` for simulated registry failures. Run `pnpm test:consumer --output research/scratchpad/packages` to build and install the real tarballs in Docker.
+
+CI checks the exact five archives against three starter applications. It signs their integrity list, publishes with provenance under `candidate` and downloads each archive to compare bytes. After verifying the GitHub release, it advances the npm tags (`beta`, `rc` or `latest`) and image channels, then the signed feed. Stable images also receive `latest`. If publishing stops midway, rerun the failed job using the original build artifact within seven days. A conflicting checksum or missing provenance stops publication. Investigate the mismatch before cutting a new version.
 
 Each release includes Linux and macOS binaries for AMD64 and ARM64, a signed checksum list, an installer, a Homebrew formula, deployment files, a channel manifest, the public key and a changelog. Only stable updates GitHub Latest and the tap. The separate `channels` prerelease must allow asset replacement. Hosts fetch the selected `beta.json`, `rc.json` or `stable.json` there.
 

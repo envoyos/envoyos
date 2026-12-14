@@ -1,6 +1,6 @@
 {
   "name": "@envoyos/sdk",
-  "version": "0.0.1",
+  "version": "0.1.0-beta.0",
   "private": false,
   "description": "Effect contracts for EnvoyOS applications, capabilities and platform services.",
   "homepage": "https://github.com/envoyos/envoyos/tree/main/packages/sdk#readme",

@@ -1,0 +1,7 @@
+# @envoyos/worker
+
+## 0.1.0-beta.0
+
+### Patch Changes
+
+- @envoyos/api@0.1.0-beta.0

@@ -11,7 +11,7 @@ import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { retryAfter } from "../../src/platform/ratelimit/Sensitive.ts"
+import { RateClient, retryAfter } from "../../src/platform/ratelimit/Sensitive.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
 const owner = { id: randomUUID(), kind: "owner", fresh: true } as const
@@ -87,6 +87,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
       ).pipe(Effect.provide(runtime))
       assert.lengthOf(results.filter((seconds) => seconds === 0), 30)
       assert.isAbove(yield* retryAfter("inspect").pipe(Effect.provide(runtime)), 0)
+      assert.strictEqual(
+        yield* retryAfter("inspect").pipe(
+          Effect.provideService(RateClient, "another-client"),
+          Effect.provide(runtime)
+        ),
+        0
+      )
       assert.strictEqual(yield* retryAfter("poll").pipe(Effect.provide(runtime)), 0)
     }))
 

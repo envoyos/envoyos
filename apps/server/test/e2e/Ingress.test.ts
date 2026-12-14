@@ -57,9 +57,32 @@ it.effect("enforces the configured read budget without consuming write capacity"
   const client = yield* http("", undefined, "all", { RATE_LIMIT_READ_RPM: "1" })
   const headers = { host: api, origin }
   assert.strictEqual((yield* client.get("/alpha/example", { headers })).status, 200)
-  const excess = yield* client.get("/alpha/example", { headers })
+  const excess = yield* client.get("/alpha/example", {
+    headers: { ...headers, "cf-connecting-ip": "192.0.2.2", "x-forwarded-for": "192.0.2.2" }
+  })
   assert.strictEqual(excess.status, 429)
   assert.isAbove(Number(excess.headers["retry-after"]), 0)
   const body = HttpBody.text(JSON.stringify({ message: "ok" }), "application/json")
   assert.strictEqual((yield* client.post("/alpha/example", { headers, body })).status, 200)
 }))
+
+it.effect("separates trusted visitors and keeps webhook traffic out of sign-in and write budgets", () =>
+  Effect.gen(function*() {
+    const client = yield* http("", undefined, "all", {
+      RATE_LIMIT_CLIENT: "cloudflare",
+      RATE_LIMIT_SECURITY_RPM: "1",
+      RATE_LIMIT_WEBHOOKS_RPM: "1"
+    })
+    const login = (ip: string) => client.post("/identity/begin", {
+      headers: { host: domain, origin: "https://" + domain, "cf-connecting-ip": ip },
+      body: HttpBody.text("{}", "application/json")
+    })
+    const webhook = client.post("/webhooks/test/unknown", { headers: { host: api, "cf-connecting-ip": "192.0.2.1" } })
+    assert.notStrictEqual((yield* webhook).status, 429)
+    assert.strictEqual((yield* webhook).status, 429)
+    const write = yield* client.post("/system/unknown", { headers: { host: api, "cf-connecting-ip": "192.0.2.1" } })
+    assert.notStrictEqual(write.status, 429)
+    assert.notStrictEqual((yield* login("192.0.2.1")).status, 429)
+    assert.strictEqual((yield* login("192.0.2.1")).status, 429)
+    assert.notStrictEqual((yield* login("192.0.2.2")).status, 429)
+  }))

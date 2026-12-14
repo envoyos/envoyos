@@ -1,17 +1,33 @@
 /**
- * Process-local request budgets.
+ * Caller and aggregate request budgets.
  *
  * @stability unstable
  * @since 0.0.1
  */
 import { cacheConfig, connect } from "@envoyos/cache/Valkey"
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { capacity } from "@envoyos/limits/Policy"
-import { Config, Effect, Schema } from "effect"
+import { Config, Effect, Option, Schema } from "effect"
+import type { HttpServerRequest } from "effect/http"
+import { isIP, SocketAddress } from "node:net"
 
 import { charge } from "./Sensitive.ts"
 
-const defaults = { worker: 1200, security: 30, read: 600, write: 120, docs: 60 }
+const defaults = {
+  worker: 1200,
+  security: 30,
+  read: 600,
+  write: 120,
+  docs: 60,
+  webhooks: 120,
+  mcp: 120,
+  installed: 1200
+}
+
 function bucket(method: string, path: string) {
+  if (path.startsWith("/webhooks/")) return "webhooks"
+  if (path === "/mcp") return "mcp"
+  if (path.startsWith("/installed/")) return "installed"
   return path.startsWith("/worker/") ? "worker" : method === "POST" &&
       ["/identity/begin", "/identity/finish", "/identity/inspect", "/identity/approve"].includes(path)
     ? "security"
@@ -21,34 +37,49 @@ function bucket(method: string, path: string) {
     ? "write"
     : "read"
 }
-// Bounds are process-wide. Never trust a caller-supplied IP for quota identity.
-/**
- * Creates an admission counter returning the retry delay in seconds or zero.
- *
- * @stability unstable
- * @category operations
- * @since 0.0.1
- */
+
+/** @internal */
+export const clientKey = Config.Literals(["peer", "forwarded", "cloudflare"], "RATE_LIMIT_CLIENT").pipe(
+  Config.withDefault("peer"),
+  Config.map((source) => (request: HttpServerRequest.HttpServerRequest) => {
+    const peer = Option.getOrElse(request.peerAddress, () => "unknown")
+    const value = source === "cloudflare" ?
+      request.headers["cf-connecting-ip"]
+      : source === "forwarded" ?
+      request.headers["x-forwarded-for"]?.split(",").at(-1)?.trim()
+      : peer
+    const address = value && isIP(value) ? value : peer
+    const normalized = isIP(address) === 6
+      ? new SocketAddress({ family: "ipv6", address }).address.replace(/^::ffff:(?=\d+\.)/, "")
+      : address
+    return sha256Hex(normalized)
+  })
+)
+
+/** @internal */
 export function admission(limits = defaults) {
-  let counts = { worker: 0, security: 0, read: 0, write: 0, docs: 0 }
+  const counts = new Map<string, number>()
   let reset = 0
 
-  return (method: string, path: string, now: number) => {
+  return (method: string, path: string, now: number, client = "unknown") => {
     if (now >= reset) {
-      counts = { worker: 0, security: 0, read: 0, write: 0, docs: 0 }
+      counts.clear()
       reset = now + 60000
     }
 
     const key = bucket(method, path)
+    const slot = key + ":" + client
+    const total = counts.get(key) ?? 0
     const decision = capacity({
       scope: key,
       unit: "requests",
       limit: limits[key],
-      settled: counts[key],
+      settled: counts.get(slot) ?? 0,
       resetsAt: reset
     }, 1)
-    if (decision.blocked) return Math.ceil((reset - now) / 1000)
-    counts[key] = decision.projected
+    if (decision.blocked || total >= limits[key] * 10) return Math.ceil((reset - now) / 1000)
+    counts.set(slot, decision.projected)
+    counts.set(key, total + 1)
     return 0
   }
 }
@@ -75,15 +106,23 @@ export const admissionLayer = Effect.gen(function*() {
   }
   const local = admission(limits)
   const demo = admission(limits)
-  return Effect.fnUntraced(function*(method: string, path: string, now: number, fixture = false) {
-    if (mode === "memory") return (fixture ? demo : local)(method, path, now)
+  return Effect.fnUntraced(function*(method: string, path: string, now: number, client: string, fixture = false) {
+    if (mode === "memory") return (fixture ? demo : local)(method, path, now, client)
     const name = bucket(method, path)
     const key = (fixture ? "http:demo:" : "http:") + name
-    if (!remote) return yield* charge(key, limits[name])
+    if (!remote) return yield* charge(key, limits[name], client)
     const result = yield* remote.send(
       "EVAL",
-      "local n=redis.call('incr',KEYS[1]); if n==1 then redis.call('pexpire',KEYS[1],60000) end; if n>tonumber(ARGV[1]) then return redis.call('pttl',KEYS[1]) end; return 0",
-      "1",
+      `local limit = tonumber(ARGV[1])
+      for i = 1,2 do
+        local n = redis.call('incr', KEYS[i])
+        if n == 1 then redis.call('pexpire', KEYS[i], 60000) end
+        if n > limit then return redis.call('pttl', KEYS[i]) end
+        limit = limit * 10
+      end
+      return 0`,
+      "2",
+      "workspace:" + environment + ":" + key + ":" + client,
       "workspace:" + environment + ":" + key,
       String(limits[name])
     )

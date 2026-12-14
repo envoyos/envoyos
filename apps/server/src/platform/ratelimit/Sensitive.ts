@@ -7,9 +7,12 @@
 import { Database } from "@envoyos/database/Database"
 import { capacity } from "@envoyos/limits/Policy"
 import { sql } from "drizzle-orm"
-import { Effect } from "effect"
+import { Context, Effect } from "effect"
 
 import { limits } from "./Schema.ts"
+
+/** @internal */
+export const RateClient = Context.Reference<string>("RateClient", { defaultValue: () => "unknown" })
 
 const buckets = new Map([
   ["begin", "login"],
@@ -41,7 +44,7 @@ export const retryAfter = Effect.fn("Admission.sensitive")(function*(operation: 
   const bucket = buckets.get(operation)
   if (!bucket) return 0
 
-  return yield* charge(bucket, 30)
+  return yield* charge(bucket, 30, yield* RateClient)
 })
 
 /**
@@ -51,17 +54,24 @@ export const retryAfter = Effect.fn("Admission.sensitive")(function*(operation: 
  * @category operations
  * @since 0.0.1
  */
-export const charge = Effect.fnUntraced(function*(bucket: string, limit: number) {
+export const charge = Effect.fnUntraced(function*(scope: string, limit: number, client: string) {
   const db = yield* Database
   const now = sql`floor(extract(epoch from statement_timestamp()) * 1000)::bigint`
-  const [row] = yield* db.insert(limits).values({ bucket, until: sql`${now}+60000`, used: 1 }).onConflictDoUpdate({
-    target: limits.bucket,
-    set: {
-      used: sql`case when ${limits.until} <= ${now} then 1 else least(${limits.used} + 1, ${limit + 1}) end`,
-      until: sql`case when ${limits.until} <= ${now} then ${now}+60000 else ${limits.until} end`
+  const count = Effect.fnUntraced(function*(bucket: string, limit: number) {
+    const [row] = yield* db.insert(limits).values({ bucket, until: sql`${now}+60000`, used: 1 }).onConflictDoUpdate({
+      target: limits.bucket,
+      set: {
+        used: sql`case when ${limits.until} <= ${now} then 1 else least(${limits.used} + 1, ${limit + 1}) end`,
+        until: sql`case when ${limits.until} <= ${now} then ${now}+60000 else ${limits.until} end`
+      }
+    }).returning({ used: limits.used, remaining: sql<number>`${limits.until}-${now}`.mapWith(Number) })
+    if (bucket === scope && row.used === 1) {
+      yield* db.delete(limits).where(sql`${limits.until} <= ${now}`)
     }
-  }).returning({ used: limits.used, remaining: sql<number>`${limits.until}-${now}`.mapWith(Number) })
-  return capacity({ scope: bucket, unit: "requests", limit, settled: row.used }, 0).blocked
-    ? Math.max(1, Math.ceil(row.remaining / 1000))
-    : 0
+    return capacity({ scope: bucket, unit: "requests", limit, settled: row.used }, 0).blocked
+      ? Math.max(1, Math.ceil(row.remaining / 1000))
+      : 0
+  })
+  const delay = yield* count(scope + ":" + client, limit)
+  return delay || (yield* count(scope, limit * 10))
 })

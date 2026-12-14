@@ -13,7 +13,8 @@ import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } fr
 import { randomUUID } from "node:crypto"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { admissionLayer } from "../ratelimit/Admission.ts"
+import { admissionLayer, clientKey } from "../ratelimit/Admission.ts"
+import { RateClient } from "../ratelimit/Sensitive.ts"
 import { acceptsBody } from "./Body.ts"
 import { origins } from "./Origin.ts"
 import { RequestId } from "./RequestId.ts"
@@ -36,6 +37,7 @@ export const ingress = (config: ServerConfig) =>
         "HTTP_MAX_CONCURRENCY"
       ).pipe(Config.withDefault(64))
       const permits = yield* Semaphore.make(concurrency)
+      const identify = yield* clientKey
       const admit = yield* admissionLayer
       // Local demo traffic has its own budget so it cannot exhaust the owner’s write quota.
       const demos = config.fixtures && config.domain.endsWith(".localhost")
@@ -107,7 +109,8 @@ export const ingress = (config: ServerConfig) =>
               return reject(403, "Forbidden")
             }
 
-            const retry = yield* admit(method, path, start, demos?.has(app))
+            const client = identify(request)
+            const retry = yield* admit(method, path, start, client, demos?.has(app))
             if (retry) return HttpServerResponse.setHeader(reject(429, "RateLimited"), "retry-after", String(retry))
 
             if (method === "OPTIONS") {
@@ -132,7 +135,10 @@ export const ingress = (config: ServerConfig) =>
               if (!(yield* acceptsBody(request, app))) {
                 return reject(413, "PayloadTooLarge")
               }
-              return yield* Effect.provideService(route, RequestId, requestId)
+              return yield* route.pipe(
+                Effect.provideService(RequestId, requestId),
+                Effect.provideService(RateClient, client)
+              )
             }).pipe(permits.withPermitsIfAvailable(1), Effect.map(Option.getOrElse(() => reject(503, "Unavailable"))))
           })
 

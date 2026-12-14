@@ -245,9 +245,20 @@ export const tick = Effect.gen(function*() {
   if (yield* fs.exists("state/applications/" + host.config.project)) {
     yield* reconcile(yield* operatorHost(host.config.project, host.config.domain))
   }
-  const last = (yield* fs.exists("checked.json")) ? yield* fs.stat("checked.json") : null
   const now = yield* Clock.currentTimeMillis
-  if (last?.mtime._tag === "Some" && now - last.mtime.value.getTime() < 6 * 3600000) return
-  if (host.config.mode === "auto") yield* deploy(host)
-  else yield* check(host)
+  for (const path of ["checked.json", "state/failed-check.json"]) {
+    if (!(yield* fs.exists(path))) continue
+    const { mtime } = yield* fs.stat(path)
+    if (mtime._tag === "Some" && now - mtime.value.getTime() < 6 * 3600000) return
+  }
+
+  // The first scheduled check can fail before a verified release exists.
+  const failed = Effect.gen(function*() {
+    yield* write("state/failed-check.json", { at: now })
+    yield* publish("Scheduled update failed. Check the host logs.")
+  })
+
+  yield* (host.config.mode === "auto" ? deploy(host) : check(host)).pipe(
+    Effect.onError(() => failed.pipe(Effect.orDie))
+  )
 })

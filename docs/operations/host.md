@@ -93,4 +93,4 @@ git archive HEAD | docker build -t workspace-verify:0.0.1 -f infrastructure/host
 docker run --rm workspace-verify:0.0.1
 ```
 
-Expect `workspace v0.0.1`. Update the pinned Node image digest with the workspace runtime.
+Expect `workspace` followed by the current version. Update the pinned Node image digest with the workspace runtime.

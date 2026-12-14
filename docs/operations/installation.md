@@ -61,7 +61,7 @@ Schedule this command every minute under the installation account with envoyos a
 cd "$HOME/envoyos" && envoyos service --once
 ```
 
-Each run processes a pending Console request or checks the feed when six hours have elapsed. Console shows the last result under Updates. The server has no Docker socket. Pause the schedule for manual maintenance. A continuous `envoyos service` process needs restarting after an upgrade to load the new CLI.
+Each run processes a pending Console request or checks the feed when six hours have elapsed. A failed scheduled check also waits six hours before retrying. Console shows the last result under Updates and lets you request an earlier check. The server has no Docker socket. Pause the schedule for manual maintenance. A continuous `envoyos service` process needs restarting after an upgrade to load the new CLI.
 
 ```sh
 envoyos update check

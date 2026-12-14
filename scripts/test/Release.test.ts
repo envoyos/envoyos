@@ -4,6 +4,7 @@ import { verify } from "@envoyos/applications/Release"
 import { Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { generateKeyPairSync } from "node:crypto"
+import { createServer } from "node:http"
 
 import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
 import { planRelease } from "../distribution/ReleasePlan.ts"
@@ -67,7 +68,7 @@ it.effect("preserves old lazy assets and leaves the active release unchanged on 
     )
   }).pipe(Effect.provide(NodeServices.layer)))
 
-it("accepts an authenticated release and rejects image substitution or a different publisher", () => {
+function signedFixture() {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519", {
     privateKeyEncoding: { format: "pem", type: "pkcs8" },
     publicKeyEncoding: { format: "pem", type: "spki" }
@@ -85,6 +86,64 @@ it("accepts an authenticated release and rejects image substitution or a differe
     installer: { url: "https://example.org/os.tar.gz", sha256: digest },
     migrations: ["20261213161830_baseline:" + digest]
   }
+  return { privateKey, publicKey, release, digest }
+}
+
+it.effect("reports a failed first scheduled update and waits before trying again", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const { release, privateKey, publicKey } = signedFixture()
+    const project = "os-0123456789abcdef"
+    const directory = "research/scratchpad"
+    yield* fs.makeDirectory(directory, { recursive: true })
+    const cwd = yield* fs.makeTempDirectoryScoped({ directory, prefix: "schedule-" })
+    const feed = createServer((_request, response) => response.writeHead(503).end())
+    yield* Effect.promise<void>(() => new Promise((ready) => feed.listen(0, "127.0.0.1", ready)))
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        feed.close()
+      })
+    )
+    const address = feed.address()
+    if (!address || typeof address === "string") return yield* Effect.die("Expected a local feed port")
+    yield* fs.makeDirectory(path.join(cwd, "state"))
+    yield* fs.makeDirectory(path.join(cwd, "control"))
+    yield* fs.writeFileString(path.join(cwd, "publisher.pem"), publicKey)
+    yield* fs.writeFileString(
+      path.join(cwd, "state/installation.json"),
+      JSON.stringify({
+        project,
+        values: {
+          OS_DOMAIN: "example.org",
+          OS_UPDATE_FEED: "http://127.0.0.1:" + address.port + "/channels",
+          OS_UPDATE_CHANNEL: "stable",
+          OS_UPDATE_MODE: "notify"
+        }
+      })
+    )
+    yield* fs.writeFileString(
+      path.join(cwd, "state.json"),
+      JSON.stringify({
+        current: { signed: encodeRelease(release, privateKey), volume: project + "-0123456789abcdef" },
+        previous: null
+      })
+    )
+    const run = spawner.exitCode(ChildProcess.make("node", [
+      "--conditions=workspace-source",
+      path.resolve("apps/cli/src/Main.ts"),
+      "service",
+      "--once"
+    ], { cwd, stdin: "ignore" }))
+    assert.notStrictEqual(yield* run, 0)
+    assert.include(yield* fs.readFileString(path.join(cwd, "control/status.json")), "Scheduled update failed")
+    assert.isFalse(yield* fs.exists(path.join(cwd, "checked.json")))
+    assert.strictEqual(yield* run, 0)
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it("accepts an authenticated release and rejects image substitution or a different publisher", () => {
+  const { privateKey, publicKey, release, digest } = signedFixture()
   const next = { ...release, version: "1.1.0" }
   assert.match(upgradeProblem(next, release) ?? "", /Older/)
   assert.match(upgradeProblem(release, { ...release, revision: "b".repeat(40) }) ?? "", /changed/)

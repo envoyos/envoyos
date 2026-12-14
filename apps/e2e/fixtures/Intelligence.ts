@@ -152,4 +152,32 @@ export async function intelligenceJourney(
 
   await expect.poll(async () => (await request.get(app + "/agents/runs/" + id)).json(), { timeout: 25000 })
     .toMatchObject({ answer: "Checked" })
+
+  const filters = await post("/ai/profiles", {
+    name: "filters",
+    model: "test",
+    provider: "ollama",
+    apps: [],
+    roles: [{ app: "system", role: "console-filter" }],
+    aliases: [],
+    modes: ["structured"],
+    enabled: true,
+    privacy: ["internal"],
+    context: 4096,
+    maxTokens: 600,
+    streaming: false
+  })
+
+  expect(filters.status()).toBe(200)
+
+  // The fixture returns an agent answer instead of filter rules.
+  const suggestion = await post("/ai/filters", {
+    key: randomUUID(),
+    question: "failed runs",
+    fields: ["status"],
+    dates: []
+  })
+
+  expect(suggestion.status()).toBe(502)
+  expect(await suggestion.json()).toEqual({ _tag: "Malformed" })
 }

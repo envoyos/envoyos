@@ -1,5 +1,6 @@
+import { AIError } from "@envoyos/ai/Errors"
 import { catalogEntry, catalogModel, type profile } from "@envoyos/protocol/AI"
-import { Effect, Schema } from "effect"
+import { Clock, Effect, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
 
 const provider = Schema.Struct({ models: Schema.Record(Schema.String, Schema.Unknown) })
@@ -119,3 +120,20 @@ export const catalogPrices = HttpClient.get("https://models.dev/api.json").pipe(
   Effect.timeout("8 seconds"),
   Effect.provide(FetchHttpClient.layer)
 )
+
+/**
+ * Resolve automatic prices at save time. Enabled profiles require verified rates.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const resolveProfile = Effect.fnUntraced(function*(payload: typeof profile.Type, read: typeof catalogPrices) {
+  if (payload.pricing) return payload
+
+  const catalog = payload.enabled ? read : read.pipe(Effect.orElseSucceed(() => []))
+  const entries = payload.provider === "ollama" ? [] : yield* catalog
+  const config = pricedProfile(payload, entries, yield* Clock.currentTimeMillis)
+
+  if (!config.pricing && config.enabled) return yield* new AIError({ reason: "Unpriced" })
+  return config
+})

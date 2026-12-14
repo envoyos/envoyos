@@ -24,7 +24,7 @@ import type { Credentials } from "@envoyos/identity/Credentials"
 import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import { providers } from "@envoyos/protocol/AI"
 import type { query } from "@envoyos/protocol/Knowledge"
-import { Clock, Effect, Schema, Stream } from "effect"
+import { Effect, Schema, Stream } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
@@ -33,7 +33,7 @@ import { session } from "../identity/BrowserSession.ts"
 import { availableApps } from "../integrations/Installed.ts"
 import { searchPolicy } from "../workspace/http.ts"
 import { providers as searchProviders } from "../workspace/Providers.ts"
-import { catalogPrices, pricedProfile } from "./Catalog.ts"
+import { catalogPrices, resolveProfile } from "./Catalog.ts"
 import { suggestFilters } from "./Filters.ts"
 
 const authorize = (apps: ReadonlyArray<string>, app: string) =>
@@ -69,6 +69,8 @@ const failure = (error: unknown) => {
         )
       case "Unpriced":
         return respond(402, "Budget")
+      case "Malformed":
+        return respond(502, "Malformed")
       case "Limited":
         return respond(429, "Limited")
       case "Conflict":
@@ -135,10 +137,8 @@ export const intelligenceRoutes = (apps: ReadonlyArray<string>) => {
           ),
         configure: ({ payload }) =>
           owner((actor) => Effect.gen(function*() {
-            const config = payload.pricing
-              ? payload
-              : pricedProfile(payload, payload.provider === "ollama" ? [] : yield* read, yield* Clock.currentTimeMillis)
-            if (!config.pricing && config.enabled) return yield* new AIError({ reason: "Unpriced" })
+            const config = yield* resolveProfile(payload, read)
+
             return yield* Models.configure({ ...actor, apps: [...actor.apps, "system"] }, config)
           })),
 

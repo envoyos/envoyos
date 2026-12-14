@@ -53,9 +53,11 @@ Omit the last three fields for local-only access without fallback. Any remote de
 
 ## Model selection and pricing
 
-The server reads the public models.dev catalog for Anthropic, OpenAI, Google Gemini, OpenRouter and Cloudflare Workers AI. It caches successful responses for six hours. The picker lists text models with published rates. Catalog prices expire 30 days after saving. Save the profile again without a pricing override to refresh its rates. Expired or missing prices prevent dispatch. Your key may have access to a subset. **Test connection** checks the provider inventory separately.
+The server reads the public models.dev catalog for Anthropic, OpenAI, Google Gemini, OpenRouter and Cloudflare Workers AI. It caches successful responses for six hours. The picker lists text models with published rates. If the catalog is unavailable, you can still save a disabled profile without rates. Enabled profiles need verified rates. Catalog prices expire 30 days after saving. Save the profile again without a pricing override to refresh its rates. Expired or missing prices prevent dispatch. Your key may have access to a subset. **Test connection** checks the provider inventory separately.
 
 Ollama lists installed models and uses a zero token charge. Only custom OpenAI-compatible connections accept a typed ID. An exact, unique catalog match supplies the rates. Otherwise save the profile disabled until the owner supplies verified pricing through the profiles API.
+
+When a provider returns an unusable response, the gateway returns HTTP 502 with the tag `Malformed`. It omits provider output.
 
 The ledger applies published input, output, cache read, cache write, reasoning and context tier rates when available. Actual charges depend on the usage fields the provider returns. Discounts, special cache durations and media surcharges can differ from the published rates. The API still accepts explicit pricing for negotiated contracts.
 

@@ -16,6 +16,7 @@ import { limited, uuid, workflowErrors } from "./Contract.ts"
 const error = [
   ...workflowErrors,
   limited,
+  Schema.TaggedStruct("Malformed", {}).annotate({ httpApiStatus: 502 }),
   Schema.TaggedStruct("Budget", { constraint: Schema.optionalKey(AI.constraint) }).annotate({ httpApiStatus: 402 })
 ]
 

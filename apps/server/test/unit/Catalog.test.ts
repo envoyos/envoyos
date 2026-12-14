@@ -1,8 +1,9 @@
 import { assert, it } from "@effect/vitest"
 import { Effect } from "effect"
+import { FetchHttpClient } from "effect/http"
 
 import { charge } from "@envoyos/ai/budgets/Price"
-import { pricedProfile, pricesFrom } from "../../src/modules/ai/Catalog.ts"
+import { catalogPrices, pricedProfile, pricesFrom, resolveProfile } from "../../src/modules/ai/Catalog.ts"
 
 it.effect("keeps provider-specific microdollar rates and skips incomplete model entries", () => Effect.gen(function*() {
   const base = {
@@ -79,3 +80,30 @@ it.effect("charges cached reads, writes and reasoning at the applicable context 
     pricedProfile({ ...config, provider: "compatible" }, [...entries, { ...entries[0]!, provider: "openai" }]).pricing
   )
 }))
+
+it.effect("allows disabled drafts during a catalog outage without enabling unpriced models", () =>
+  Effect.gen(function*() {
+    const config = {
+      provider: "compatible",
+      model: "custom",
+      name: "writer",
+      context: 1024,
+      maxTokens: 100,
+      modes: ["text"],
+      apps: [],
+      aliases: [],
+      privacy: ["internal"],
+      enabled: false,
+      streaming: true
+    } as const
+    const offline = catalogPrices.pipe(
+      Effect.provideService(FetchHttpClient.Fetch, () => Promise.resolve(new Response(null, { status: 503 })))
+    )
+
+    assert.deepStrictEqual(yield* resolveProfile(config, offline), config)
+    assert.isTrue(yield* Effect.isFailure(resolveProfile({ ...config, enabled: true }, offline)))
+
+    const price = { revision: 1, input: 1000, output: 3000 }
+    const explicit = { ...config, enabled: true, pricing: price }
+    assert.deepStrictEqual(yield* resolveProfile(explicit, offline), explicit)
+  }))

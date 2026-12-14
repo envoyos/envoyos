@@ -50,12 +50,12 @@ export const suggestFilters = Effect.fn("Console.suggestFilters")(
       { requireRole: true }
     )
     const result = yield* Schema.decodeUnknownEffect(filterResult)(response.object).pipe(
-      Effect.mapError(() => reject("Invalid"))
+      Effect.mapError(() => reject("Malformed"))
     )
     if (
       result.rules.some((rule) => !input.fields.includes(rule.field)) ||
       new Set(result.rules.map((r) => r.field)).size !== result.rules.length
-    ) return yield* Effect.fail(reject("Invalid"))
+    ) return yield* reject("Malformed")
     return result
   }
 )

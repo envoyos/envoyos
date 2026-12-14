@@ -4,8 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Ack, Assignment, Status } from "@envoyos/api/Machines"
-import { Config, Effect, Schema, Stream } from "effect"
+import { Ack, Assignment, leaseMs, Status } from "@envoyos/api/Machines"
+import { Clock, Config, Effect, Schema, Stream } from "effect"
 import { HttpClient } from "effect/http"
 import { createHash } from "node:crypto"
 
@@ -14,17 +14,33 @@ import { WorkerError } from "./Transport.ts"
 
 type Work = NonNullable<typeof Assignment.Type>
 
-const checksum = Effect.fnUntraced(function*(work: Work, send: Send) {
+const checksum = Effect.fnUntraced(function*(work: Work, send: Send, claimed: number) {
   const url = URL.parse(work.url)
   if (!url || url.protocol !== "https:") return yield* new WorkerError({ reason: "InvalidImage" })
   const hash = createHash("sha256")
   let bytes = 0
   const lease = { run: work.run, generation: work.generation }
 
+  // The lease runs from the claim request. Only an acknowledged update extends it, so a missed one is retried.
+  let confirmed = claimed
   const renew = Effect.gen(function*() {
-    yield* Effect.sleep("15 seconds")
-    const percent = Math.min(99, Math.floor(bytes * 100 / Math.max(1, work.bytes)))
-    yield* send("progress", { ...lease, percent }, Ack)
+    const left = confirmed + leaseMs - (yield* Clock.currentTimeMillis)
+    if (left <= 0) return yield* new WorkerError({ reason: "LeaseLost" })
+
+    yield* Effect.gen(function*() {
+      yield* Effect.sleep("15 seconds")
+      const sent = yield* Clock.currentTimeMillis
+      const percent = Math.min(99, Math.floor(bytes * 100 / Math.max(1, work.bytes)))
+      yield* send("progress", { ...lease, percent }, Ack)
+      confirmed = sent
+    }).pipe(
+      Effect.catchIf(
+        (error) => error.reason === "Unavailable",
+        () => Effect.logWarning("worker progress unavailable")
+      ),
+      Effect.timeout(left),
+      Effect.catchTag("TimeoutError", () => Effect.fail(new WorkerError({ reason: "LeaseLost" })))
+    )
   }).pipe(Effect.forever)
 
   const download = Effect.gen(function*() {
@@ -40,7 +56,14 @@ const checksum = Effect.fnUntraced(function*(work: Work, send: Send) {
   }).pipe(Effect.timeout("30 minutes"))
 
   const result = yield* Effect.raceFirst(download, renew).pipe(Effect.result)
-  if (result._tag === "Failure") return yield* send("fail", lease, Ack)
+  if (result._tag === "Failure") {
+    // The server refuses updates for a lost lease, so only report failures it can still record.
+    const error = result.failure
+    if (error instanceof WorkerError && (error.reason === "LeaseLost" || error.reason === "Unauthorized")) {
+      return yield* error
+    }
+    return yield* send("fail", lease, Ack)
+  }
   return yield* send("complete", { ...lease, sha256: result.success }, Ack)
 })
 
@@ -64,10 +87,11 @@ export const start = Effect.fnUntraced(function*(send: Send) {
 
   const pulse = Effect.sleep("15 seconds").pipe(Effect.andThen(heartbeat), Effect.forever)
   const claim = Effect.gen(function*() {
+    const claimed = yield* Clock.currentTimeMillis
     const work = yield* send("claim", {}, Assignment)
     if (!work) return yield* Effect.sleep("5 seconds")
 
-    yield* checksum(work, send).pipe(
+    yield* checksum(work, send, claimed).pipe(
       Effect.tap(() => Effect.logInfo("worker attempt acknowledged")),
       Effect.catch((error) => Effect.logWarning("worker attempt unconfirmed", error.reason)),
       Effect.annotateLogs({ run: work.run, generation: work.generation }),

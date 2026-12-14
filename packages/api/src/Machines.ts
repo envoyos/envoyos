@@ -43,6 +43,15 @@ const inspection = Schema.Struct({
   }))
 })
 
+/**
+ * Milliseconds an attempt stays leased after its claim or last acknowledged progress update.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export { leaseMs } from "@envoyos/sdk/Jobs"
+
 const result = Schema.Struct({ id: uuid })
 
 const lease = { run: uuid, generation: Schema.Int.check(Schema.isGreaterThan(0)) }

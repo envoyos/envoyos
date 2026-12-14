@@ -30,7 +30,7 @@ Submit an `image.checksum` job in the paired app with `{"objectId":"<image UUID>
 
 The worker advertises 1 to 8 slots. The default is 1. The server uses the lower of the approved and advertised capacities. The checksum workload also has a shared limit of four active attempts and a limit of three per application.
 
-Run `pnpm machines inspect <id>` on the server to check the heartbeat. A worker sends a heartbeat every 15 seconds and renews each active attempt separately. After 45 seconds without renewal, the scheduler can offer the checksum to another approved machine. A completion from an older attempt cannot replace the new result. Without an eligible machine the run waits for capacity until its deadline.
+Run `pnpm machines inspect <id>` on the server to check the heartbeat. A worker sends a heartbeat every 15 seconds and renews each active attempt separately. It retries a missed renewal and gives up the attempt only when 45 seconds pass without an acknowledged one. After 45 seconds without renewal, the scheduler can offer the checksum to another approved machine. A completion from an older attempt cannot replace the new result. Without an eligible machine the run waits for capacity until its deadline.
 
 Use `pnpm machines drain <id>` before maintenance. Existing attempts can finish. Run `pnpm machines resume <id>` to accept more work. Use `pnpm machines revoke <id>` to end API access. Already issued download URLs can still work until their expiry.
 
@@ -44,7 +44,7 @@ List required operations in the job’s `capabilities` and additional operations
 
 Set `intervalMinutes` to an integer from 1 to 1,440 for periodic work. The input schema must accept `{}`. The host submits one job per UTC interval while a worker polls. Missed windows are skipped.
 
-Each slot long polls `POST /installed/worker` for up to ten seconds. A claim leases the run for at most 45 seconds. The worker renews every 12 seconds and interrupts work on lease loss. The scheduler recovers expired attempts within the signed retry count and deadline. Late results cannot replace a newer generation. An installation revision change fences outstanding work.
+Each slot long polls `POST /installed/worker` for up to ten seconds. A claim leases the run for at most 45 seconds. The worker renews every 12 seconds and interrupts work on lease loss. A 403 on a renewal or result means the run lost its authorization, for example a paused automation. It ends that run only. A 403 on a claim stops the worker. Output that breaks the job output schema returns 422 and fails the run without a retry. The scheduler recovers expired attempts within the signed retry count and deadline. Late results cannot replace a newer generation. An installation revision change fences outstanding work.
 
 Save the assignment ID and result in the same database transaction as the change. Return that result on redelivery. For external writes pass the same ID as the provider’s idempotency key. Reconcile uncertain results if the provider cannot deduplicate. A manual rerun has a new ID and can repeat side effects.
 

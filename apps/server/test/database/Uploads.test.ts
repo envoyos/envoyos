@@ -10,7 +10,8 @@ import { events, moves } from "@envoyos/storage/maintenance/Schema"
 import { catalog, lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { usage } from "@envoyos/storage/uploads/Quota"
-import { blobs, objects, quotas, uploadParts } from "@envoyos/storage/uploads/Schema"
+import { reserve } from "@envoyos/storage/uploads/Reservation"
+import { blobs, objects, quotas, uploadParts, uploads } from "@envoyos/storage/uploads/Schema"
 import { abort, complete, expire, sign, start, status } from "@envoyos/storage/uploads/Uploads"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Layer } from "effect"
@@ -89,6 +90,17 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
       yield* Effect.gen(function*() {
         const db = yield* Database
         const access = owner()
+        const provider = yield* StorageProvider
+        const before = yield* db.$count(uploads)
+        const unavailable = yield* Effect.flip(
+          reserve(access, proposal(body)).pipe(
+            Effect.provideService(StorageProvider, { ...provider, locations: ["recovery"] })
+          )
+        )
+
+        assert.include(unavailable, { reason: "Unavailable" })
+        assert.strictEqual(yield* db.$count(uploads), before)
+
         const actor = { ...access, principal: access.owner }
         const image = yield* Effect.promise(() =>
           sharp({ create: { width: 80, height: 50, channels: 3, background: "red" } }).jpeg().toBuffer()

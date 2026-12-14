@@ -65,7 +65,7 @@ export const reserve = Effect.fnUntraced(function*(access: Access, input: Upload
 
   const db = yield* Database
   const provider = yield* StorageProvider
-  if (provider.locations.length === 0) return yield* new ProviderError({ reason: "Unavailable" })
+  if (!provider.locations.includes(provider.primary)) return yield* new ProviderError({ reason: "Unavailable" })
 
   const lifetime = yield* ttl
   const { bytes, name, sha256, mediaType } = input

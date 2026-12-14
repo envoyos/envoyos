@@ -2,6 +2,8 @@
 
 Applications store files by object and version ID. The platform tracks capacity, upload progress and publication separately so an incomplete upload cannot become a downloadable version.
 
+A recovery bucket alone cannot accept uploads. Configure a primary object store before reserving capacity.
+
 ## Exercise a resumable upload
 
 1. Run `pnpm dev` from the repository root and sign in to the Alpha fixture. Open `/?uploads` on its origin.

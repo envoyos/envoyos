@@ -148,7 +148,11 @@ export const multipart = (resolve: Resolve) => {
     if (!result.IsTruncated) return { items }
     if (!result.NextKeyMarker) return yield* invalid
 
-    return { items, next: result.NextKeyMarker + "\0" + (result.NextUploadIdMarker ?? "") }
+    const next = result.NextKeyMarker + "\0" + (result.NextUploadIdMarker ?? "")
+
+    if (next === cursor) return yield* invalid
+
+    return { items, next }
   })
 
   return { initiate, signPart, parts, complete, abort, pending }

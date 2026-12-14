@@ -34,6 +34,8 @@ envoyos remote doctor
 envoyos logs --follow
 ```
 
+Use the full Home origin for a context, such as `https://home.example.org`. For environment-based access, set `OS_DOMAIN=example.org` and `OS_HOME_SUBDOMAIN=home` when Home lives on that subdomain. The API stays at `api.example.org`.
+
 Adding a context selects it. Use `context list` and `context use home` to switch. Run `envoyos logout` before removing a context. Removing the name leaves the credential in the keychain.
 
 Use `jobs list`, `traces list`, `storage usage` and `ai --help` to investigate activity. Revocation commands give you a link to confirm in the browser. Use [worker pairing](../worker/README.md) to authorize a machine separately.

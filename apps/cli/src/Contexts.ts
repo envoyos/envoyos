@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Config, Effect, FileSystem, Path, Schema } from "effect"
+import { Config, Effect, FileSystem, Option, Path, Schema } from "effect"
 import { homedir } from "node:os"
 
 const contextName = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,259}$/))
@@ -94,5 +94,27 @@ export const resolveOrigin = Effect.fnUntraced(function*(context: string, input:
   if (!/^[a-z0-9.-]+$/i.test(hostname)) return yield* Effect.fail(invalid)
 
   const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
-  return yield* validate("https://" + hostname + ":" + port)
+  const home = yield* Config.Literals(["", "home"], "OS_HOME_SUBDOMAIN").pipe(Config.withDefault(""))
+  return yield* validate("https://" + (home ? home + "." : "") + hostname + ":" + port)
 })
+
+/** @internal */
+export function apiOrigin(origin: string, html: string) {
+  const host = new URL(origin).host
+  let api = "https://api." + host
+  // A domain starting with home. may itself be the installation root. Only probe the
+  // sibling when the served installation explicitly identifies that exact origin.
+  if (host.startsWith("home.")) {
+    const sibling = "https://api." + host.slice(5)
+    const metadata = /<script type="application\/json" id="os-installation">([^<]+)<\/script>/.exec(html)
+    const installed = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({
+      origins: Schema.Struct({ home: Schema.String, api: Schema.String })
+    })))(metadata?.[1])
+    if (
+      Option.isSome(installed) && installed.value.origins.home === origin && installed.value.origins.api === sibling
+    ) {
+      api = sibling
+    }
+  }
+  return api
+}

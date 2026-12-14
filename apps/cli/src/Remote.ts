@@ -5,7 +5,7 @@
  */
 import { Console, Effect, Redacted, Schema } from "effect"
 
-import { resolveOrigin } from "./Contexts.ts"
+import { apiOrigin, resolveOrigin } from "./Contexts.ts"
 import { credential } from "./Credential.ts"
 
 const pair = Schema.decodeUnknownEffect(Schema.Struct({ code: Schema.String, poll: Schema.String }))
@@ -93,13 +93,17 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
   })
 
   const doctor = Effect.gen(function*() {
-    for (const url of [auth, "https://api." + host + "/health/ready"]) {
-      const response = yield* Effect.tryPromise((signal) => fetch(url, { signal, redirect: "error" })).pipe(
-        Effect.timeout("5 seconds"),
-        Effect.mapError(() => "Unavailable: " + url)
-      )
-      if (!response.ok) return yield* Effect.fail("Unhealthy: " + url + " (HTTP " + response.status + ")")
-    }
+    const check = Effect.fnUntraced(function*(url: string) {
+      const result = yield* Effect.tryPromise(async (signal) => {
+        const response = await fetch(url, { signal, redirect: "error" })
+        return { status: response.status, ok: response.ok, body: await response.text() }
+      }).pipe(Effect.timeout("5 seconds"), Effect.mapError(() => "Unavailable: " + url))
+      if (!result.ok) return yield* Effect.fail("Unhealthy: " + url + " (HTTP " + result.status + ")")
+      return result.body
+    })
+    const html = yield* check(auth)
+    const api = apiOrigin(origin, html)
+    yield* check(api + "/health/ready")
 
     return { host, ready: true }
   })

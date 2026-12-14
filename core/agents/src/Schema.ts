@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { epochMillis, microdollars } from "@envoyos/database/Columns"
 import type { definition, grant, status } from "@envoyos/protocol/Agents"
 import type { environment } from "@envoyos/protocol/Integrations"
-import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
+import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
 
 /**
  * Storage shared by the agent runtime and its instruction library.
@@ -45,9 +46,9 @@ export const definitions = agents.table("definitions", {
   revision: integer().notNull(),
   active: boolean().notNull(),
   policy: jsonb().$type<typeof definition.Type>().notNull(),
-  created: bigint({ mode: "number" }).notNull(),
-  next: bigint({ mode: "number" }),
-  eventAfter: bigint({ mode: "number" }),
+  created: epochMillis().notNull(),
+  next: epochMillis(),
+  eventAfter: epochMillis(),
   lastEvent: uuid()
 }, (table) => [
   primaryKey({ columns: [table.id, table.revision] }),
@@ -81,16 +82,16 @@ export const runs = agents.table("runs", {
   generation: integer().notNull().default(0),
   turn: integer().notNull().default(0),
   calls: integer().notNull().default(0),
-  cost: bigint({ mode: "number" }).notNull().default(0),
-  budget: bigint({ mode: "number" }).notNull(),
+  cost: microdollars().notNull().default(0),
+  budget: microdollars().notNull(),
   state: uuid(),
   receipt: uuid(),
   reason: text(),
-  due: bigint({ mode: "number" }).notNull(),
-  created: bigint({ mode: "number" }).notNull(),
-  updated: bigint({ mode: "number" }).notNull(),
-  deadline: bigint({ mode: "number" }).notNull(),
-  expires: bigint({ mode: "number" }).notNull()
+  due: epochMillis().notNull(),
+  created: epochMillis().notNull(),
+  updated: epochMillis().notNull(),
+  deadline: epochMillis().notNull(),
+  expires: epochMillis().notNull()
 }, (table) => [
   unique().on(table.owner, table.environment, table.app, table.key),
   index("agent_queue").on(table.status, table.due),
@@ -112,7 +113,7 @@ export const steps = agents.table("steps", {
   kind: text().notNull(),
   operation: text(),
   reference: uuid(),
-  created: bigint({ mode: "number" }).notNull()
+  created: epochMillis().notNull()
 }, (table) => [primaryKey({ columns: [table.run, table.generation] })])
 
 /**

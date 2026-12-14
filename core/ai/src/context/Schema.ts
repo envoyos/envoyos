@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import type { index } from "@envoyos/protocol/Knowledge"
-import { bigint, boolean, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { boolean, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 /**
  * PostgreSQL namespace for knowledge records.
@@ -17,11 +18,11 @@ import { bigint, boolean, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizz
 export const knowledge = pgSchema("knowledge")
 
 const scope = () => ({
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   owner: uuid().notNull(),
   environment: text().notNull(),
   app: text().notNull(),
-  created: bigint({ mode: "number" }).notNull()
+  created: epochMillis().notNull()
 })
 
 /**

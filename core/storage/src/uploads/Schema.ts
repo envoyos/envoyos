@@ -4,19 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { byteCount, epochMillis } from "@envoyos/database/Columns"
 import { sql } from "drizzle-orm"
-import {
-  bigint,
-  boolean,
-  foreignKey,
-  index,
-  integer,
-  pgSchema,
-  primaryKey,
-  text,
-  uniqueIndex,
-  uuid
-} from "drizzle-orm/pg-core"
+import { boolean, foreignKey, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 /**
  * PostgreSQL namespace for file metadata, upload reservations and maintenance records.
@@ -29,7 +19,7 @@ export const storage = pgSchema("storage")
 
 const scope = () => ({ app: text().notNull(), owner: text().notNull() })
 const content = () => ({
-  bytes: bigint({ mode: "number" }).notNull(),
+  bytes: byteCount().notNull(),
   sha256: text().notNull()
 })
 
@@ -51,7 +41,7 @@ const descriptors = () => ({
  */
 export const quotas = storage.table("quotas", {
   ...scope(),
-  limitBytes: bigint("limit_bytes", { mode: "number" }).notNull()
+  limitBytes: byteCount("limit_bytes").notNull()
 }, (r) => [primaryKey({ columns: [r.app, r.owner] })])
 
 /**
@@ -67,9 +57,9 @@ export const blobs = storage.table("blobs", {
   ...content(),
   location: text().notNull(),
   key: text().notNull(),
-  createdAt: bigint("created_at", { mode: "number" }).notNull(),
-  reclaimedAt: bigint("reclaimed_at", { mode: "number" }),
-  deletedAt: bigint("deleted_at", { mode: "number" })
+  createdAt: epochMillis("created_at").notNull(),
+  reclaimedAt: epochMillis("reclaimed_at"),
+  deletedAt: epochMillis("deleted_at")
 }, (r) => [
   uniqueIndex("blob_content").on(r.app, r.owner, r.sha256, r.bytes).where(sql`${r.deletedAt} is null`),
   uniqueIndex("blob_location").on(r.location, r.key)
@@ -90,9 +80,9 @@ export const objects = storage.table("objects", {
   blobId: uuid("blob_id").notNull().references(() => blobs.id),
   rootId: uuid("root_id").notNull(),
   version: integer().notNull(),
-  createdAt: bigint("created_at", { mode: "number" }).notNull(),
-  expiresAt: bigint("expires_at", { mode: "number" }),
-  deletedAt: bigint("deleted_at", { mode: "number" })
+  createdAt: epochMillis("created_at").notNull(),
+  expiresAt: epochMillis("expires_at"),
+  deletedAt: epochMillis("deleted_at")
 }, (r) => [
   foreignKey({ columns: [r.sourceId], foreignColumns: [r.id] }),
   foreignKey({ columns: [r.previousId], foreignColumns: [r.id] }),
@@ -126,10 +116,10 @@ export const uploads = storage.table("uploads", {
   providerId: text("provider_id"),
   candidateKey: text("candidate_key"),
   partSize: integer("part_size").notNull(),
-  createdAt: bigint("created_at", { mode: "number" }).notNull(),
-  expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+  createdAt: epochMillis("created_at").notNull(),
+  expiresAt: epochMillis("expires_at").notNull(),
   state: text({ enum: ["pending", "completed", "failed", "expired", "aborted"] }).notNull(),
-  cleanedAt: bigint("cleaned_at", { mode: "number" })
+  cleanedAt: epochMillis("cleaned_at")
 }, (r) => [
   uniqueIndex("upload_retry").on(r.app, r.owner, r.principal, r.keyDigest),
   index("upload_expiry").on(r.state, r.expiresAt),
@@ -171,6 +161,6 @@ export type Upload = typeof uploads.$inferSelect
 export const nativeObjects = storage.table("native_objects", {
   ...scope(),
   key: text().notNull(),
-  bytes: bigint({ mode: "number" }).notNull(),
+  bytes: byteCount().notNull(),
   pending: boolean().notNull()
 }, (r) => [primaryKey({ columns: [r.app, r.owner, r.key] })])

@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import type { incident } from "@envoyos/protocol/Telemetry"
-import { bigint, index, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { index, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 type Incident = typeof incident.Type
 
@@ -26,17 +27,17 @@ export const telemetry = pgSchema("telemetry")
  * @since 0.0.1
  */
 export const incidents = telemetry.table("incidents", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   environment: text().notNull(),
   fingerprint: text().notNull(),
   rule: text().notNull(),
   app: text(),
   severity: text().$type<Incident["severity"]>().notNull(),
-  started: bigint("started", { mode: "number" }).notNull(),
-  detected: bigint("detected", { mode: "number" }).notNull(),
-  acknowledged: bigint("acknowledged", { mode: "number" }),
-  resolved: bigint("resolved", { mode: "number" }),
-  silencedUntil: bigint("silenced_until", { mode: "number" })
+  started: epochMillis().notNull(),
+  detected: epochMillis().notNull(),
+  acknowledged: epochMillis(),
+  resolved: epochMillis(),
+  silencedUntil: epochMillis("silenced_until")
 }, (row) => [
   uniqueIndex("incident_occurrence").on(row.environment, row.fingerprint, row.started),
   index("incident_recent").on(row.environment, row.started, row.id)
@@ -50,8 +51,8 @@ export const incidents = telemetry.table("incidents", {
  * @since 0.0.1
  */
 export const notes = telemetry.table("notes", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   incident: uuid().notNull().references(() => incidents.id, { onDelete: "cascade" }),
-  at: bigint("at", { mode: "number" }).notNull(),
+  at: epochMillis().notNull(),
   body: text().notNull()
 }, (row) => [index("incident_notes").on(row.incident, row.at)])

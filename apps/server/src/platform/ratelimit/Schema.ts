@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { core } from "@envoyos/database/schema/Idempotency"
-import { bigint, integer, text } from "drizzle-orm/pg-core"
+import { epochMillis } from "@envoyos/database/Columns"
+import { core } from "@envoyos/database/schema/Core"
+import { integer, text } from "drizzle-orm/pg-core"
 
 /**
  * One counter and window deadline per sensitive operation bucket.
@@ -16,6 +17,6 @@ import { bigint, integer, text } from "drizzle-orm/pg-core"
  */
 export const limits = core.table("security_limits", {
   bucket: text().primaryKey(),
-  until: bigint({ mode: "number" }).notNull(),
+  until: epochMillis().notNull(),
   used: integer().notNull()
 })

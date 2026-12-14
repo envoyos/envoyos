@@ -3,8 +3,7 @@ import { defineConfig } from "drizzle-kit"
 export default defineConfig({
   dialect: "postgresql",
   schema: [
-    "./core/database/src/schema/Idempotency.ts",
-    "./core/database/src/schema/Workloads.ts",
+    "./core/database/src/schema/*.ts",
     "./core/identity/src/**/Schema.ts",
     "./core/sharing/src/Schema.ts",
     "./core/settings/src/Schema.ts",

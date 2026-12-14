@@ -4,7 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { core } from "@envoyos/database/schema/Idempotency"
+import { epochMillis } from "@envoyos/database/Columns"
+import { core } from "@envoyos/database/schema/Core"
 import { sql } from "drizzle-orm"
 import { bigint, boolean, check, index, text, uuid } from "drizzle-orm/pg-core"
 
@@ -21,7 +22,7 @@ export const owner = core.table("owner", {
   bootstrap: text(),
   displayName: text("display_name"),
   avatar: text(),
-  expiresAt: bigint("expires_at", { mode: "number" })
+  expiresAt: epochMillis("expires_at")
 }, (t) => [
   check("single_owner", sql`${t.singleton}`)
 ])
@@ -54,7 +55,7 @@ export const challenges = core.table("passkey_challenges", {
   mode: text({ enum: ["bootstrap", "recover", "add", "login", "guest"] }).notNull(),
   subject: uuid(),
   proof: text(),
-  expiresAt: bigint("expires_at", { mode: "number" }).notNull()
+  expiresAt: epochMillis("expires_at").notNull()
 }, (t) => [
   index("passkey_expiration").on(t.expiresAt)
 ])

@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { epochMillis } from "@envoyos/database/Columns"
 import { devices } from "@envoyos/identity/access/Schema"
-import { bigint, boolean, integer, text, uuid } from "drizzle-orm/pg-core"
+import { boolean, integer, text, uuid } from "drizzle-orm/pg-core"
 
 import { workflowSchema } from "../Schema.ts"
 
@@ -22,5 +23,5 @@ export const machines = workflowSchema.table("machines", {
   capacity: integer().notNull().default(0),
   advertised: integer().notNull().default(0),
   draining: boolean().notNull().default(false),
-  heartbeat: bigint({ mode: "number" })
+  heartbeat: epochMillis()
 })

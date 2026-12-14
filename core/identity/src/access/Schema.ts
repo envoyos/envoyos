@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { core } from "@envoyos/database/schema/Idempotency"
-import { bigint, boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
+import { epochMillis } from "@envoyos/database/Columns"
+import { core } from "@envoyos/database/schema/Core"
+import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
 
 /**
  * Pairing requests and device grants scoped by app, action and optional resource.
@@ -24,12 +25,12 @@ export const devices = core.table("devices", {
   codeDigest: text("code_digest").unique(),
   pollDigest: text("poll_digest").unique(),
   polls: integer().default(0).notNull(),
-  nextPoll: bigint("next_poll", { mode: "number" }).notNull(),
-  pairUntil: bigint("pair_until", { mode: "number" }).notNull(),
+  nextPoll: epochMillis("next_poll").notNull(),
+  pairUntil: epochMillis("pair_until").notNull(),
   owner: text(),
   tokenDigest: text("token_digest").unique(),
-  expires: bigint({ mode: "number" }),
-  lastUse: bigint("last_use", { mode: "number" }),
+  expires: epochMillis(),
+  lastUse: epochMillis("last_use"),
   revoked: boolean().default(false).notNull()
 }, (row) => [index("devices_pair_until").on(row.pairUntil)])
 
@@ -60,8 +61,8 @@ export const invitations = core.table("invitations", {
   role: text().notNull(),
   digest: text().unique(),
   guestId: text("guest_id").references(() => guests.id),
-  redeemUntil: bigint("redeem_until", { mode: "number" }).notNull(),
-  expires: bigint({ mode: "number" }).notNull(),
+  redeemUntil: epochMillis("redeem_until").notNull(),
+  expires: epochMillis().notNull(),
   confirmed: boolean().default(false).notNull(),
   revoked: boolean().default(false).notNull()
 }, (row) => [index("invitations_recipient").on(row.guestId, row.app)])

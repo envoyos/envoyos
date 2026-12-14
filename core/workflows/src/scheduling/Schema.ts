@@ -4,7 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { bigint, boolean, index, integer, jsonb, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { epochMillis } from "@envoyos/database/Columns"
+import { boolean, index, integer, jsonb, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import { workflowSchema } from "../Schema.ts"
 import type { Rule } from "./Recurrence.ts"
@@ -26,7 +27,7 @@ export const schedules = workflowSchema.table("schedules", {
   misfire: text({ enum: ["skip", "catch_up_once", "catch_up_all"] }).notNull(),
   catchUpLimit: integer("catch_up_limit").notNull(),
   allowOverlap: boolean("allow_overlap").notNull(),
-  nextAt: bigint("next_at", { mode: "number" }),
+  nextAt: epochMillis("next_at"),
   paused: boolean().notNull().default(false),
   deleted: boolean().notNull().default(false),
   revision: integer().notNull().default(1)
@@ -43,8 +44,8 @@ export const occurrences = workflowSchema.table("occurrences", {
   schedule: uuid().notNull().references(() => schedules.id),
   key: text().notNull(),
   revision: integer().notNull(),
-  scheduledAt: bigint("scheduled_at", { mode: "number" }),
-  submittedAt: bigint("submitted_at", { mode: "number" }).notNull(),
+  scheduledAt: epochMillis("scheduled_at"),
+  submittedAt: epochMillis("submitted_at").notNull(),
   run: uuid().notNull()
 }, (row) => [
   primaryKey({ columns: [row.schedule, row.key] }),

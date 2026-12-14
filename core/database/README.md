@@ -2,6 +2,10 @@
 
 Server packages use PostgreSQL for application records, job state and authorization. Runtime queries use a restricted database account. Schema changes use the migration account.
 
+## Choose a column
+
+Use [Columns](src/Columns.ts) for shared units. For example, `id: generatedId()` lets PostgreSQL allocate a UUID. Use `uuid().primaryKey()` when the caller owns the ID. Write `expiresAt: epochMillis("expires_at").notNull()` for an absolute deadline and `elapsed: durationMillis()` for a nullable interval. Use `byteCount()` for sizes and `microdollars()` for AI charges. These numeric columns require safe integers. Keep SQL timestamps, revision counters and foreign keys explicit.
+
 ## Change a table
 
 Start the local stack with `pnpm dev`. Edit the owning package's Drizzle schema, then run these commands from the repository root.

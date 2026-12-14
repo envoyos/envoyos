@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { core } from "@envoyos/database/schema/Idempotency"
-import { bigint, boolean, index, text, uuid } from "drizzle-orm/pg-core"
+import { epochMillis, generatedId } from "@envoyos/database/Columns"
+import { core } from "@envoyos/database/schema/Core"
+import { boolean, index, text, uuid } from "drizzle-orm/pg-core"
 
 /**
  * Parent sessions whose removal also revokes their application sessions.
@@ -15,12 +16,12 @@ import { bigint, boolean, index, text, uuid } from "drizzle-orm/pg-core"
  * @since 0.0.1
  */
 export const families = core.table("session_families", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   digest: text().unique().notNull(),
   subject: uuid().notNull(),
   kind: text({ enum: ["owner", "guest"] }).notNull(),
-  verified: bigint({ mode: "number" }).notNull(),
-  expires: bigint("expires_at", { mode: "number" }).notNull()
+  verified: epochMillis().notNull(),
+  expires: epochMillis("expires_at").notNull()
 })
 
 /**
@@ -52,7 +53,7 @@ export const flows = core.table("authorization_codes", {
   challenge: text().notNull(),
   code: text(),
   family: uuid().references(() => families.id, { onDelete: "cascade" }),
-  expires: bigint("expires_at", { mode: "number" }).notNull()
+  expires: epochMillis("expires_at").notNull()
 })
 
 /**
@@ -63,12 +64,12 @@ export const flows = core.table("authorization_codes", {
  * @since 0.0.1
  */
 export const events = core.table("identity_audit", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   actor: text().notNull(),
   action: text().notNull(),
   target: text().notNull(),
   decision: text().notNull(),
-  at: bigint({ mode: "number" }).notNull(),
+  at: epochMillis().notNull(),
   trace: text().notNull()
 })
 

@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import type { instruction, memory } from "@envoyos/protocol/Library"
-import { bigint, boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 /**
  * PostgreSQL namespace for library records.
@@ -17,11 +18,11 @@ import { bigint, boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uu
 export const library = pgSchema("library")
 
 const scope = () => ({
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   owner: uuid().notNull(),
   environment: text().notNull(),
   revision: integer().notNull(),
-  updated: bigint({ mode: "number" }).notNull()
+  updated: epochMillis().notNull()
 })
 
 /**
@@ -51,6 +52,6 @@ export const memories = library.table("memories", {
   app: text().notNull(),
   reference: uuid().notNull(),
   confirmed: boolean().notNull(),
-  expires: bigint({ mode: "number" }),
+  expires: epochMillis(),
   metadata: jsonb().$type<Omit<typeof memory.Type, "content" | "revision" | "id">>().notNull()
 }, (row) => [index("memory_scope").on(row.owner, row.environment, row.app)])

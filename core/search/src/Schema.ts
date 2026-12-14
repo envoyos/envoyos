@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { epochMillis } from "@envoyos/database/Columns"
 import { sql } from "drizzle-orm"
 import {
   bigint,
@@ -47,7 +48,7 @@ export const documents = searchSchema.table("documents", {
   digest: text().notNull(),
   deleted: boolean().notNull(),
   deliveredTo: text("delivered_to"),
-  indexedAt: bigint("indexed_at", { mode: "number" }).notNull()
+  indexedAt: epochMillis("indexed_at").notNull()
 }, (r) => [
   primaryKey({ columns: [r.app, r.kind, r.id] }),
   index("search_scope").on(r.owner, r.app, r.kind),
@@ -109,5 +110,5 @@ export const rebuilds = searchSchema.table("rebuilds", {
   phase: text({ enum: ["running", "failed", "complete"] }).notNull(),
   processed: integer().notNull(),
   failed: integer().notNull(),
-  updatedAt: bigint("updated_at", { mode: "number" }).notNull()
+  updatedAt: epochMillis("updated_at").notNull()
 })

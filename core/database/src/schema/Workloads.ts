@@ -4,9 +4,10 @@
  * @stability experimental
  * @since 0.0.1
  */
-import { bigint, index, primaryKey, text, uuid } from "drizzle-orm/pg-core"
+import { index, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
-import { core } from "./Idempotency.ts"
+import { epochMillis } from "../Columns.ts"
+import { core } from "./Core.ts"
 
 const workload = () => ({ app: text().notNull(), name: text().notNull() })
 
@@ -33,9 +34,9 @@ export const attempts = core.table("workload_attempts", {
   ...workload(),
   kind: text().$type<"schedule" | "workflow">().notNull(),
   status: text().$type<"running" | "completed" | "failed" | "interrupted">().notNull(),
-  startedAt: bigint("started_at", { mode: "number" }).notNull(),
-  heartbeat: bigint({ mode: "number" }).notNull(),
-  finishedAt: bigint("finished_at", { mode: "number" }),
+  startedAt: epochMillis("started_at").notNull(),
+  heartbeat: epochMillis().notNull(),
+  finishedAt: epochMillis("finished_at"),
   trace: text()
 }, (r) => [
   index("workload_recent").on(r.app, r.startedAt),

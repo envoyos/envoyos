@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import type { registration } from "@envoyos/protocol/Mcp"
-import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
+import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
 /**
  * Shared PostgreSQL namespace for scoped MCP access.
@@ -24,7 +25,7 @@ export const mcp = pgSchema("mcp")
  * @since 0.0.1
  */
 export const clients = mcp.table("clients", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   owner: uuid().notNull(),
   name: text().notNull(),
   scopes: jsonb().$type<typeof registration.Type.scopes>().notNull(),
@@ -32,10 +33,10 @@ export const clients = mcp.table("clients", {
   audience: text().notNull(),
   digest: text().notNull().unique(),
 
-  created: bigint("created", { mode: "number" }).notNull(),
-  expires: bigint("expires", { mode: "number" }).notNull(),
+  created: epochMillis().notNull(),
+  expires: epochMillis().notNull(),
   revoked: boolean().notNull().default(false),
-  window: bigint("window", { mode: "number" }).notNull(),
+  window: epochMillis().notNull(),
   requests: integer().notNull().default(0)
 }, (table) => [index("mcp_owner").on(table.owner)])
 
@@ -63,11 +64,11 @@ export const grants = mcp.table("grants", {
  * @since 0.0.1
  */
 export const sessions = mcp.table("sessions", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   digest: text().notNull().unique(),
   client: uuid().notNull().references(() => clients.id),
-  started: bigint("started", { mode: "number" }).notNull(),
-  expires: bigint("expires", { mode: "number" }).notNull(),
+  started: epochMillis().notNull(),
+  expires: epochMillis().notNull(),
   closed: boolean().notNull().default(false)
 }, (table) => [index("mcp_session_client").on(table.client)])
 
@@ -79,11 +80,11 @@ export const sessions = mcp.table("sessions", {
  * @since 0.0.1
  */
 export const invocations = mcp.table("invocations", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   client: uuid().notNull().references(() => clients.id),
   operation: text().notNull(),
   binding: uuid(),
   state: text().notNull(),
   trace: text().notNull(),
-  started: bigint("started", { mode: "number" }).notNull()
+  started: epochMillis().notNull()
 }, (table) => [index("mcp_activity_client").on(table.client, table.started)])

@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import type { DeliveryState } from "@envoyos/protocol/Events"
 import { sql } from "drizzle-orm"
 import { bigint, index, integer, jsonb, pgSchema, primaryKey, text, uuid } from "drizzle-orm/pg-core"
@@ -41,12 +42,12 @@ export const revisions = events.table("revisions", {
 export const outbox = events.table(
   "outbox",
   {
-    id: uuid().primaryKey().defaultRandom(),
+    id: generatedId(),
     ...target(),
     name: text().notNull(),
     version: integer().notNull(),
     revision: bigint("revision", { mode: "number" }).notNull(),
-    occurred: bigint("occurred", { mode: "number" }).notNull(),
+    occurred: epochMillis().notNull(),
     trace: text().notNull(),
     originatingSpan: text("originating_span").default(
       sql`nullif(current_setting('workspace.originating_span', true), '')`
@@ -92,7 +93,7 @@ export const deliveries = events.table("deliveries", {
   state: text().$type<DeliveryState>().notNull().default("pending"),
   generation: integer().notNull().default(0),
   failures: integer().notNull().default(0),
-  due: bigint("due", { mode: "number" }).notNull(),
+  due: epochMillis().notNull(),
   error: text()
 }, (t) => [primaryKey({ columns: [t.event, t.subscriber] }), index("delivery_due").on(t.subscriber, t.state, t.due)])
 
@@ -106,7 +107,7 @@ export const deliveries = events.table("deliveries", {
 export const attempts = events.table("attempts", {
   ...identity(),
   generation: integer().notNull(),
-  started: bigint("started", { mode: "number" }).notNull(),
+  started: epochMillis().notNull(),
   outcome: text().notNull(),
   error: text()
 }, (t) => [primaryKey({ columns: [t.event, t.subscriber, t.generation] })])
@@ -120,7 +121,7 @@ export const attempts = events.table("attempts", {
  */
 export const receipts = events.table("receipts", {
   ...identity(),
-  completed: bigint("completed", { mode: "number" }).notNull()
+  completed: epochMillis().notNull()
 }, (t) => [primaryKey({ columns: [t.event, t.subscriber] })])
 
 /**
@@ -131,13 +132,13 @@ export const receipts = events.table("receipts", {
  * @since 0.0.1
  */
 export const audit = events.table("audit", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   event: uuid(),
   subscriber: text().notNull(),
   actor: uuid().notNull(),
   reason: text().notNull(),
   action: text().notNull(),
-  at: bigint("at", { mode: "number" }).notNull()
+  at: epochMillis().notNull()
 })
 
 /**

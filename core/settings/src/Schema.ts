@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { core } from "@envoyos/database/schema/Idempotency"
+import { core } from "@envoyos/database/schema/Core"
 import { bigint, integer, jsonb, primaryKey, text, uuid } from "drizzle-orm/pg-core"
 
 const identity = () => ({

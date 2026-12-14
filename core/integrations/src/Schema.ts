@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
 import type { environment } from "@envoyos/protocol/Integrations"
-import { bigint, boolean, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { boolean, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import type { Operation } from "./providers/Contract.ts"
 
@@ -27,7 +28,7 @@ export const integrations = pgSchema("integrations")
  * @since 0.0.1
  */
 export const connections = integrations.table("connections", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   owner: uuid().notNull(),
   provider: text().$type<Operation["provider"]>().notNull(),
   origin: text().notNull(),
@@ -38,13 +39,13 @@ export const connections = integrations.table("connections", {
   scopes: text().array().notNull(),
   revision: integer().notNull().default(1),
   state: text().notNull().default("active"),
-  expires: bigint("expires", { mode: "number" }),
-  lastUsed: bigint("last_used", { mode: "number" }),
-  checked: bigint("checked", { mode: "number" }),
+  expires: epochMillis(),
+  lastUsed: epochMillis("last_used"),
+  checked: epochMillis(),
   health: text().notNull().default("healthy"),
   revocation: text(),
   failures: integer().notNull().default(0),
-  cooldown: bigint("cooldown", { mode: "number" })
+  cooldown: epochMillis()
 }, (t) => [index("account_subject").on(t.owner, t.provider, t.origin, t.subject)])
 
 /**
@@ -62,7 +63,7 @@ export const authorizations = integrations.table("authorizations", {
   label: text().notNull(),
   reconnect: uuid().references(() => connections.id),
   revision: integer(),
-  expires: bigint("expires", { mode: "number" }).notNull()
+  expires: epochMillis().notNull()
 })
 
 /**
@@ -88,7 +89,7 @@ export const targets = integrations.table("targets", {
  * @since 0.0.1
  */
 export const bindings = integrations.table("bindings", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   owner: uuid().notNull(),
   app: text().notNull(),
   slot: text().notNull(),
@@ -126,7 +127,7 @@ export const grants = integrations.table("grants", {
 export const executions = integrations.table(
   "executions",
   {
-    id: uuid().primaryKey().defaultRandom(),
+    id: generatedId(),
     owner: uuid().notNull(),
     app: text().notNull(),
     binding: uuid().notNull().references(() => bindings.id),
@@ -138,8 +139,8 @@ export const executions = integrations.table(
     digest: text().notNull(),
     state: text().notNull(),
     source: text().notNull(),
-    started: bigint("started", { mode: "number" }).notNull(),
-    updated: bigint("updated", { mode: "number" }).notNull(),
+    started: epochMillis().notNull(),
+    updated: epochMillis().notNull(),
     trace: text().notNull(),
     attempts: integer().notNull().default(0),
     reason: text(),
@@ -160,7 +161,7 @@ export const executions = integrations.table(
  * @since 0.0.1
  */
 export const syncs = integrations.table("syncs", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   owner: uuid().notNull(),
   binding: uuid().notNull().references(() => bindings.id),
   revision: integer().notNull(),
@@ -169,10 +170,10 @@ export const syncs = integrations.table("syncs", {
   cursor: uuid(),
   result: uuid(),
   interval: integer().notNull(),
-  due: bigint("due", { mode: "number" }).notNull(),
+  due: epochMillis().notNull(),
   generation: integer().notNull().default(0),
   pages: integer().notNull().default(0),
   state: text().notNull(),
-  lastSuccess: bigint("last_success", { mode: "number" }),
+  lastSuccess: epochMillis("last_success"),
   reason: text()
 }, (t) => [index("sync_due").on(t.state, t.due), uniqueIndex("sync_binding").on(t.binding, t.revision, t.operation)])

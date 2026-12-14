@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { durationMillis, epochMillis, generatedId } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
-import { bigint, boolean, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { boolean, index, integer, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import { connections } from "../Schema.ts"
 
@@ -28,7 +29,7 @@ export const webhooks = pgSchema("webhooks")
 export const endpoints = webhooks.table(
   "endpoints",
   {
-    id: uuid().defaultRandom().primaryKey(),
+    id: generatedId(),
     owner: uuid().notNull(),
     label: text().notNull(),
     provider: text(),
@@ -40,10 +41,10 @@ export const endpoints = webhooks.table(
     credential: uuid().notNull().references(() => vault.id),
     version: integer().notNull().default(1),
     enabled: boolean().notNull().default(true),
-    since: bigint("since", { mode: "number" }).notNull(),
+    since: epochMillis().notNull(),
     rejected: integer().notNull().default(0),
     lastFailure: text("last_failure"),
-    lastRejected: bigint("last_rejected", { mode: "number" })
+    lastRejected: epochMillis("last_rejected")
   },
   (t) => [
     index("hook_owner").on(t.owner),
@@ -62,14 +63,14 @@ export const endpoints = webhooks.table(
 export const receipts = webhooks.table(
   "receipts",
   {
-    id: uuid().defaultRandom().primaryKey(),
+    id: generatedId(),
     endpoint: uuid().notNull().references(() => endpoints.id),
     provider: text().notNull(),
     connection: uuid().notNull().references(() => connections.id),
     delivery: text().notNull(),
     kind: text().notNull(),
     digest: text().notNull(),
-    received: bigint("received", { mode: "number" }).notNull()
+    received: epochMillis().notNull()
   },
   (t) => [
     uniqueIndex("hook_receipt").on(t.provider, t.connection, t.delivery),
@@ -87,7 +88,7 @@ export const receipts = webhooks.table(
 export const deliveries = webhooks.table(
   "deliveries",
   {
-    id: uuid().defaultRandom().primaryKey(),
+    id: generatedId(),
     event: uuid().notNull(),
     endpoint: uuid().notNull().references(() => endpoints.id),
     body: text().notNull(),
@@ -96,8 +97,8 @@ export const deliveries = webhooks.table(
     ),
     generation: integer().notNull().default(0),
     failures: integer().notNull().default(0),
-    created: bigint("created", { mode: "number" }).notNull(),
-    due: bigint("due", { mode: "number" }).notNull()
+    created: epochMillis().notNull(),
+    due: epochMillis().notNull()
   },
   (t) => [
     uniqueIndex("hook_delivery").on(t.endpoint, t.event),
@@ -117,8 +118,8 @@ export const attempts = webhooks.table("attempts", {
   delivery: uuid().notNull().references(() => deliveries.id),
   generation: integer().notNull(),
   version: integer().notNull(),
-  started: bigint("started", { mode: "number" }).notNull(),
-  elapsed: bigint("elapsed", { mode: "number" }),
+  started: epochMillis().notNull(),
+  elapsed: durationMillis(),
   status: integer(),
   outcome: text().notNull(),
   reason: text()

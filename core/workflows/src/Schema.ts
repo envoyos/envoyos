@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import type { runStatus } from "@envoyos/protocol/Workflows"
 import { bigint, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
 
@@ -25,7 +26,7 @@ export const workflowSchema = pgSchema("workflows")
  */
 export const runs = workflowSchema.table("runs", {
   originatingSpan: text("originating_span"),
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   app: text().notNull(),
   job: text().notNull(),
   version: integer().notNull().default(1),
@@ -43,10 +44,10 @@ export const runs = workflowSchema.table("runs", {
   priority: integer().notNull().default(2),
   generation: integer().notNull().default(1),
   failures: integer().notNull().default(0),
-  created: bigint({ mode: "number" }).notNull(),
-  updated: bigint({ mode: "number" }).notNull(),
-  deadline: bigint({ mode: "number" }).notNull(),
-  due: bigint({ mode: "number" }).notNull(),
+  created: epochMillis().notNull(),
+  updated: epochMillis().notNull(),
+  deadline: epochMillis().notNull(),
+  due: epochMillis().notNull(),
   dispatched: text(),
   progress: integer().notNull().default(0),
   sequence: integer().notNull().default(0),
@@ -79,10 +80,10 @@ export const attempts = workflowSchema.table("attempts", {
   run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
   generation: integer().notNull(),
   machine: text().notNull(),
-  started: bigint({ mode: "number" }).notNull(),
-  finished: bigint({ mode: "number" }),
+  started: epochMillis().notNull(),
+  finished: epochMillis(),
   outcome: text(),
-  lease: bigint({ mode: "number" })
+  lease: epochMillis()
 }, (r) => [primaryKey({ columns: [r.run, r.generation] })])
 
 /**
@@ -93,14 +94,14 @@ export const attempts = workflowSchema.table("attempts", {
  * @since 0.0.1
  */
 export const approvals = workflowSchema.table("approvals", {
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
   generation: integer().notNull(),
   digest: text().notNull(),
   approver: text().notNull(),
-  expires: bigint({ mode: "number" }).notNull(),
+  expires: epochMillis().notNull(),
   decision: text(),
-  decided: bigint({ mode: "number" })
+  decided: epochMillis()
 }, (r) => [unique().on(r.run, r.generation)])
 
 /**
@@ -113,7 +114,7 @@ export const approvals = workflowSchema.table("approvals", {
 export const history = workflowSchema.table("history", {
   run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
   sequence: integer().notNull(),
-  at: bigint({ mode: "number" }).notNull(),
+  at: epochMillis().notNull(),
   actor: text().notNull(),
   state: text().$type<typeof runStatus.Type>().notNull(),
   detail: text().notNull(),
@@ -130,6 +131,6 @@ export const history = workflowSchema.table("history", {
 export const reports = workflowSchema.table("reports", {
   run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }).primaryKey(),
   resource: uuid().notNull(),
-  published: bigint({ mode: "number" }),
-  compensated: bigint({ mode: "number" })
+  published: epochMillis(),
+  compensated: epochMillis()
 })

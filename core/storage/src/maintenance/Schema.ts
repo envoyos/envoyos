@@ -4,7 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { bigint, index, text, uuid } from "drizzle-orm/pg-core"
+import { epochMillis } from "@envoyos/database/Columns"
+import { index, text, uuid } from "drizzle-orm/pg-core"
 
 import { blobs, storage } from "../uploads/Schema.ts"
 
@@ -21,8 +22,8 @@ export const events = storage.table("events", {
   owner: text().notNull(),
   kind: text().notNull(),
   target: text().notNull(),
-  createdAt: bigint("created_at", { mode: "number" }).notNull(),
-  publishedAt: bigint("published_at", { mode: "number" })
+  createdAt: epochMillis("created_at").notNull(),
+  publishedAt: epochMillis("published_at")
 }, (r) => [index("storage_dispatch").on(r.publishedAt, r.createdAt)])
 
 /**
@@ -40,8 +41,8 @@ export const moves = storage.table("moves", {
   destination: text().notNull(),
   destinationKey: text("destination_key").notNull(),
   state: text({ enum: ["copying", "switched", "rolledBack", "closed"] }).notNull(),
-  createdAt: bigint("created_at", { mode: "number" }).notNull(),
-  retainUntil: bigint("retain_until", { mode: "number" })
+  createdAt: epochMillis("created_at").notNull(),
+  retainUntil: epochMillis("retain_until")
 }, (r) => [index("move_blob").on(r.blobId, r.state)])
 
 /**
@@ -53,5 +54,5 @@ export const moves = storage.table("moves", {
  */
 export const pins = storage.table("recovery_pins", {
   id: uuid().primaryKey(),
-  expiresAt: bigint("expires_at", { mode: "number" }).notNull()
+  expiresAt: epochMillis("expires_at").notNull()
 })

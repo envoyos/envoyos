@@ -4,8 +4,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { core } from "@envoyos/database/schema/Idempotency"
-import { bigint, boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
+import { byteCount, epochMillis } from "@envoyos/database/Columns"
+import { core } from "@envoyos/database/schema/Core"
+import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
 
 /**
  * Grants with an audience, allowed actions, expiry and explicit public listing consent.
@@ -19,7 +20,7 @@ export const shares = core.table("shares", {
   app: text().notNull(),
   indexPublic: boolean("index_public").default(false).notNull(),
   resourceType: text("resource_type", { enum: ["text", "file", "collection", "drop"] }).default("text").notNull(),
-  maxBytes: bigint("max_bytes", { mode: "number" }).default(1073741824).notNull(),
+  maxBytes: byteCount("max_bytes").default(1073741824).notNull(),
   maxFiles: integer("max_files").default(10).notNull(),
   resourceId: uuid("resource_id").notNull(),
   version: text().notNull(),
@@ -29,11 +30,11 @@ export const shares = core.table("shares", {
   tokenDigest: text("token_digest"),
   passwordHash: text("password_hash"),
   failures: integer().default(0).notNull(),
-  retryAt: bigint("retry_at", { mode: "number" }).default(0).notNull(),
+  retryAt: epochMillis("retry_at").default(0).notNull(),
   limit: integer(),
   uses: integer().default(0).notNull(),
-  expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
-  revokedAt: bigint("revoked_at", { mode: "number" })
+  expiresAt: epochMillis("expires_at").notNull(),
+  revokedAt: epochMillis("revoked_at")
 })
 
 /**
@@ -46,7 +47,7 @@ export const shares = core.table("shares", {
 export const shareSessions = core.table("share_sessions", {
   digest: text().primaryKey(),
   shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }),
-  expiresAt: bigint("expires_at", { mode: "number" }).notNull()
+  expiresAt: epochMillis("expires_at").notNull()
 }, (row) => [index("share_sessions_expiry").on(row.expiresAt)])
 
 /**

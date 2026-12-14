@@ -4,9 +4,10 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { epochMillis, generatedId, microdollars } from "@envoyos/database/Columns"
 import type * as AI from "@envoyos/protocol/AI"
 import type { environment } from "@envoyos/protocol/Integrations"
-import { bigint, boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { boolean, index, integer, jsonb, pgSchema, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 /**
  * Intelligence data shares the existing PostgreSQL transaction boundary.
@@ -31,12 +32,12 @@ const scope = () => ({
  */
 export const profiles = ai.table("profiles", {
   ...scope(),
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   name: text().notNull(),
   revision: integer().notNull(),
   current: boolean().notNull(),
   config: jsonb().$type<typeof AI.profile.Type>().notNull(),
-  created: bigint("created", { mode: "number" }).notNull()
+  created: epochMillis().notNull()
 }, (table) => [uniqueIndex("model_revision").on(table.owner, table.environment, table.name, table.revision)])
 
 /**
@@ -48,7 +49,7 @@ export const profiles = ai.table("profiles", {
  */
 export const limits = ai.table("limits", {
   ...scope(),
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   key: text().notNull(),
   config: jsonb().$type<typeof AI.budget.Type>().notNull()
 }, (table) => [uniqueIndex("budget_scope").on(table.owner, table.environment, table.key)])
@@ -62,7 +63,7 @@ export const limits = ai.table("limits", {
  */
 export const requests = ai.table("requests", {
   ...scope(),
-  id: uuid().primaryKey().defaultRandom(),
+  id: generatedId(),
   app: text().notNull(),
   key: text().notNull(),
   attempt: integer().notNull(),
@@ -79,17 +80,17 @@ export const requests = ai.table("requests", {
   state: text().notNull(),
   reason: text(),
   pricing: integer(),
-  reserved: bigint("reserved", { mode: "number" }).notNull(),
-  cost: bigint("cost", { mode: "number" }),
+  reserved: microdollars().notNull(),
+  cost: microdollars(),
   estimated: integer().notNull(),
   input: integer(),
   cached: integer(),
   output: integer(),
   reasoning: integer(),
   tools: integer(),
-  started: bigint("started", { mode: "number" }).notNull(),
-  first: bigint("first", { mode: "number" }),
-  finished: bigint("finished", { mode: "number" })
+  started: epochMillis().notNull(),
+  first: epochMillis(),
+  finished: epochMillis()
 }, (table) => [
   uniqueIndex("invocation_attempt").on(table.owner, table.environment, table.app, table.key, table.attempt),
   index("usage_period").on(table.owner, table.environment, table.started)

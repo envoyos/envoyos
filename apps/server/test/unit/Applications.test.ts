@@ -1,7 +1,8 @@
 import { assert, it } from "@effect/vitest"
 import { resolveBranding } from "@envoyos/protocol/Branding"
+import { releaseAction } from "@envoyos/protocol/Installation"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
-import { Layer } from "effect"
+import { Layer, Schema } from "effect"
 import { applications } from "../../src/config/Applications.ts"
 import { enabledModules, validateModules } from "../../src/modules/Applications.ts"
 
@@ -14,6 +15,13 @@ it("rejects conflicting ownership even if one app is disabled", () => {
   )
   assert.throws(() => applications(domain, [{ ...alpha, host: "auth." + domain }]), /reserved host/)
   assert.throws(() => applications(domain, [{ ...alpha, host: "*." + domain }]), /Invalid application host/)
+  for (const id of ["home", "os", "alpha-"]) {
+    assert.throws(() => applications(domain, [{ ...alpha, id }]))
+    assert.throws(() => resolveBranding({ OS_SUBDOMAIN: "alternate" }, [{ id, name: "Alternate" }]))
+    assert.isFalse(Schema.is(releaseAction)({ action: "enable", app: id }))
+  }
+
+  assert.throws(() => applications(domain, [{ ...alpha, modelRoles: ["_draft"] }]))
   assert.deepStrictEqual(applications(domain, [alpha, beta], ["beta"]), [alpha])
 })
 

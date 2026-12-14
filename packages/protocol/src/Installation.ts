@@ -5,7 +5,8 @@
  */
 import { Schema } from "effect"
 
-const app = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,62}$/))
+import { applicationId } from "./Identifiers.ts"
+
 const version = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 
 /**
@@ -24,7 +25,7 @@ export const releaseStatus = Schema.Struct({
   notes: Schema.optionalKey(Schema.String),
   migrations: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   apps: Schema.Array(Schema.Struct({
-    id: app,
+    id: applicationId,
     name: Schema.NonEmptyString,
     enabled: Schema.Boolean,
     description: Schema.optionalKey(Schema.String)
@@ -40,7 +41,7 @@ export const releaseStatus = Schema.Struct({
 export const releaseAction = Schema.Union([
   Schema.Struct({ action: Schema.Literal("check") }),
   Schema.Struct({ action: Schema.Literal("apply"), version }),
-  Schema.Struct({ action: Schema.Literals(["enable", "disable"]), app })
+  Schema.Struct({ action: Schema.Literals(["enable", "disable"]), app: applicationId })
 ])
 
 /**

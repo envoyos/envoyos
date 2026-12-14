@@ -5,8 +5,7 @@
  * @since 0.0.1
  */
 import { Schema } from "effect"
-
-const name = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/))
+import { modelName as name } from "./Identifiers.ts"
 
 const id = Schema.String.check(Schema.isUUID())
 

@@ -13,6 +13,8 @@ STUDIO_NAME=Social
 
 Use `studio` in authorization rules and persisted references. Read the configured display name for navigation. Set `OS_APPS=` explicitly for a core-only installation.
 
+[Identifiers.ts](src/Identifiers.ts) lists reserved platform names, including `home` and `os`. Product IDs start with a lowercase letter, contain up to 63 lowercase letters, digits or hyphens, and end in a letter or digit. A custom host cannot override a reserved ID. Model roles start with a letter or digit.
+
 ## Sharing
 
 [Sharing.ts](src/Sharing.ts) defines the owner options, permitted actions, viewer session and public file fields. The Share frontend decodes the same grant that the server returns. The server checks resource access on every use.

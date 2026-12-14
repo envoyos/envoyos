@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { reserved } from "./Application.ts"
+import * as Schema from "effect/Schema"
+import { applicationId, reserved } from "./Identifiers.ts"
 
 const builtins = { home: "Home", auth: "Account", console: "Console", share: "Share" }
 const fields = [
@@ -154,6 +155,8 @@ export function resolveBranding(values: Values, products: ReadonlyArray<Product>
   if (contact && !/^[\w.+-]+@[a-z0-9.-]+$/i.test(contact)) throw new Error("Invalid OS_CONTACT_EMAIL")
   const dev = text("OS_DEVELOPER_TOOLS") ?? "false"
   if (!["true", "false"].includes(dev)) throw new Error("Invalid OS_DEVELOPER_TOOLS")
+  for (const product of products) Schema.decodeUnknownSync(applicationId)(product.id)
+
   const selected = values.OS_APPS?.split(",").map((id) => id.trim()).filter(Boolean) ?? products.map((p) => p.id)
   if (new Set(selected).size !== selected.length || selected.some((id) => !products.some((p) => p.id === id))) {
     throw new Error("Duplicate or unknown OS_APPS entry")

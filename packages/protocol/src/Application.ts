@@ -5,42 +5,10 @@
  */
 import * as Schema from "effect/Schema"
 
+import { applicationId, modelName } from "./Identifiers.ts"
 import products from "./products.json" with { type: "json" }
 
-/**
- * Host names owned by the platform.
- * @stability unstable
- * @category constants
- * @since 0.0.1
- */
-export const reserved = [
-  "auth",
-  "share",
-  "login",
-  "callback",
-  "authorize",
-  "api",
-  "console",
-  "ui",
-  "mcp",
-  "health",
-  "system",
-  "docs",
-  "core",
-  "storage",
-  "events",
-  "search",
-  "identity",
-  "settings",
-  "worker",
-  "workflows",
-  "integrations",
-  "notifications",
-  "webhooks",
-  "intelligence",
-  "public",
-  "information-schema"
-]
+export { reserved } from "./Identifiers.ts"
 
 const destination = Schema.String.check(
   Schema.isPattern(/^\/[a-zA-Z0-9_/-]*$/),
@@ -70,7 +38,7 @@ export const WidgetResult = Schema.Struct({
 })
 
 const product = Schema.Struct({
-  id: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,61}[a-z0-9]$|^[a-z]$/)),
+  id: applicationId,
   name: Schema.NonEmptyString,
   icon: Schema.optionalKey(Schema.NonEmptyString),
   catalog: Schema.optionalKey(destination),
@@ -82,7 +50,7 @@ const product = Schema.Struct({
     search: Schema.Boolean
   }))),
   modelRoles: Schema.optionalKey(
-    Schema.Array(Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_][a-zA-Z0-9_.:-]{0,127}$/)))
+    Schema.Array(modelName)
   ),
   capabilities: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
   actions: Schema.optionalKey(Schema.Array(Schema.Struct(action))),

@@ -15,6 +15,8 @@ export WORKER_CAPACITY=2
 pnpm worker pair --app alpha --label mac
 ```
 
+If Home is at `home.example.com`, keep `OS_DOMAIN=example.com` and set `OS_HOME_SUBDOMAIN=home`.
+
 `alpha` is a development fixture. Substitute an enabled app in your deployment. For local HTTPS, set `DOMAIN=os.localhost`, set `HTTPS_PORT` to the development HTTPS port and point `NODE_EXTRA_CA_CERTS` at the development `.envoyos/root.crt`.
 
 1. Follow [device pairing](../platform/identity.md#pair-a-client) at `/auth` on Home. Inspect the code, app, label, kind `worker` and action `execute`. Approve only your own request within ten minutes.

@@ -2,7 +2,7 @@
 
 Use `envoyos worker` with the installed CLI or `pnpm worker` in a source checkout.
 
-Run approved workloads on a paired machine. Set `OS_DOMAIN` to the Home hostname and `WORKER_FILE` to a private credential path. Use `HTTPS_PORT` for a nonstandard port.
+Run approved workloads on a paired machine. Set `OS_DOMAIN` to the installation domain and `WORKER_FILE` to a private credential path. Set `OS_HOME_SUBDOMAIN=home` when Home runs on the `home.` subdomain. Use `HTTPS_PORT` for a nonstandard port.
 
 1. Run `pnpm worker pair --app <id> --label <name>` at the repository root with your app ID and machine name.
 2. Approve the pairing and run `pnpm worker status`.

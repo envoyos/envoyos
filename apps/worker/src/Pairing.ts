@@ -17,10 +17,15 @@ const credential = Schema.fromJsonString(Schema.Struct({
     disallowEncode: true
   })
 }))
-const hosts = Effect.gen(function*() {
+/** @internal */
+export const hosts = Effect.gen(function*() {
   const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))
+  const home = yield* Config.Literals(["", "home"], "OS_HOME_SUBDOMAIN").pipe(Config.withDefault(""))
   const suffix = (yield* domain) + (port === 443 ? "" : ":" + port)
-  return { auth: "https://" + suffix + "/identity/", server: "https://api." + suffix + "/worker/" }
+  return {
+    auth: "https://" + (home ? home + "." : "") + suffix + "/identity/",
+    server: "https://api." + suffix + "/worker/"
+  }
 })
 
 const Pair = Schema.Struct({ code: Schema.String, poll: Schema.String, pairUntil: Schema.Int })

@@ -16,19 +16,19 @@ Home serves sign-in at `/auth`. Console and Share run on separate hosts. Start w
 - **On a VPS** — Follow the [installation guide](docs/operations/installation.md) if a signed release is available. Verify the publisher key independently.
 - **From source** — Follow the [source build](SKILLS.md#build-from-source) for an unpublished revision or a custom host.
 
-The first planned release is `v0.1.0-beta.0`. Check [GitHub Releases](https://github.com/envoyos/envoyos/releases) for published builds. See [publishing](docs/operations/publishing.md) for the release process.
+The example below installs `v0.1.0-beta.1`. Check [GitHub Releases](https://github.com/envoyos/envoyos/releases) for published builds. See [publishing](docs/operations/publishing.md) for the release process.
 
 ## Install the CLI
 
 Use the [verified installer](docs/operations/publishing.md#verify-the-first-download) for Linux or macOS. If you trust GitHub to deliver the installer, the first beta will also be available with
 
 ```sh
-curl -fsSL https://github.com/envoyos/envoyos/releases/download/v0.1.0-beta.0/install.sh | sh
+curl -fsSL https://github.com/envoyos/envoyos/releases/download/v0.1.0-beta.1/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 envoyos --help
 ```
 
-From the first stable release, use `brew install envoy1084/tap/envoyos` or replace `download/v0.1.0-beta.0` with `latest/download` in the URL. See [terminal access](apps/cli/README.md) to connect to an existing workspace.
+From the first stable release, use `brew install envoy1084/tap/envoyos` or replace `download/v0.1.0-beta.1` with `latest/download` in the URL. See [terminal access](apps/cli/README.md) to connect to an existing workspace.
 
 ## Preview the apps
 

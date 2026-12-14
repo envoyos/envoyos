@@ -64,7 +64,7 @@ Edit the same entry on two devices while one is offline. Reconnect, compare both
 
 ## Add tags
 
-1. Append migration 3 in `server/Migrations.ts`. Create a tags table with a unique name. Keep migrations 1 and 2 unchanged.
+1. Append migration 4 in `server/Migrations.ts`. Create a tags table with a unique name. Keep migrations 1 through 3 unchanged.
 2. Add a Tag schema and a tags group for GET /api/tags in `shared/Api.ts`. Reuse the storage failure contract.
 3. Implement the group in `server/Tags.ts`. Provide it alongside the entries group. Test the empty result and duplicate-name behavior.
 4. Use the generated client for a tags query. Invalidate that query on successful writes. Add the screen under `web/src/routes` if the project has a browser.

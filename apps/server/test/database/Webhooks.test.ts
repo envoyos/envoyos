@@ -221,6 +221,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         assert.deepEqual(result.attempts.map((attempt) => attempt.version), [2, 1])
 
         yield* push()
+        yield* deliver(() => Effect.succeed({ failure: "Connect" }), ["alpha"])
+
+        assert.strictEqual((yield* history).outgoing[0].state, "retry")
+
+        yield* TestClock.adjust("5 seconds")
         yield* deliver(() => Effect.succeed({ failure: "Uncertain" }), ["alpha"])
 
         const current = (yield* history).outgoing[0]

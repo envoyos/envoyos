@@ -151,7 +151,7 @@ function disposition(response: Response | undefined) {
   if (!response) return "failed"
 
   if ("failure" in response) {
-    if (response.failure === "DNS") return "retry"
+    if (response.failure === "DNS" || response.failure === "Connect") return "retry"
     if (response.failure === "AddressRejected") return "failed"
 
     return "unknown"

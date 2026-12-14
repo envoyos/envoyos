@@ -35,7 +35,7 @@ A successful response returns `{"accepted":true}`. When retrying, sign the same 
 
 Only events marked for webhooks in the event catalogue qualify. Outgoing JSON contains the event name in `type` and the event ID, app, version, resource, resource ID, revision and occurrence time in `data`. Verify the signature over the original bytes. Deduplicate by `webhook-id` before changing state. Return a 2xx response within eight seconds with at most 16 KiB. The `webhook-key-version` header helps select a key and is outside the signed message.
 
-Use `GET /system/webhooks/:id/deliveries` for the latest 100 receipts, deliveries and attempts each. DNS errors, 429 and 5xx responses trigger backoff with jitter and respect valid Retry-After values. Five retryable failures stop automatic delivery. Timeouts, expired send leases and oversized responses can leave the outcome unknown.
+Use `GET /system/webhooks/:id/deliveries` for the latest 100 receipts, deliveries and attempts each. DNS errors, refused connections, failed TLS handshakes, 429 and 5xx responses trigger backoff with jitter and respect valid Retry-After values. Five retryable failures stop automatic delivery. Timeouts, expired send leases and oversized responses can leave the outcome unknown.
 
 Send an `action` to `POST /system/webhooks/deliveries/:id/replay` using the delivery UUID.
 

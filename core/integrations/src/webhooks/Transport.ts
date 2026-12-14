@@ -64,14 +64,15 @@ export interface Dispatch {
 }
 
 /**
- * Transport errors after bytes may have left the server require reconciliation.
+ * Transport errors after bytes may have left the server require reconciliation. `Connect` means the TLS
+ * session never opened, so the receiver cannot have seen the request.
  *
  * @stability unstable
  * @category models
  * @since 0.0.1
  */
 export type Response = { status: number; retryAfter: string | undefined } | {
-  failure: "AddressRejected" | "DNS" | "Uncertain" | "ResponseTooLarge"
+  failure: "AddressRejected" | "DNS" | "Connect" | "Uncertain" | "ResponseTooLarge"
 }
 
 const resolve = Effect.fnUntraced(function*(host: string) {
@@ -97,6 +98,9 @@ export const send = Effect.fn("Webhooks.send")(function*({ url, body, headers }:
   if (!addresses.length) return { failure: "DNS" } as const
 
   if (addresses.some((address) => reserved.check(address))) return { failure: "AddressRejected" } as const
+
+  // Request bytes stay in the TLS buffer until the handshake completes.
+  let connected = false
 
   return yield* Effect.callback<Response>((resume, signal) => {
     const outgoing = request({
@@ -126,11 +130,19 @@ export const send = Effect.fn("Webhooks.send")(function*({ url, body, headers }:
       )
     })
 
-    outgoing.on("error", () => resume(Effect.succeed({ failure: "Uncertain" })))
+    outgoing.on("socket", (socket) => {
+      socket.once("secureConnect", () => {
+        connected = true
+      })
+    })
+    outgoing.on("error", () => resume(Effect.succeed({ failure: connected ? "Uncertain" : "Connect" })))
     outgoing.end(body)
 
     return Effect.sync(() => {
       outgoing.destroy()
     })
-  }).pipe(Effect.timeout("8 seconds"), Effect.orElseSucceed(() => ({ failure: "Uncertain" } as const)))
+  }).pipe(
+    Effect.timeout("8 seconds"),
+    Effect.orElseSucceed(() => ({ failure: connected ? "Uncertain" : "Connect" } as const))
+  )
 })

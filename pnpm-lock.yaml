@@ -810,9 +810,6 @@ importers:
       '@aws-sdk/client-kms':
         specifier: 3.1189.0
         version: 3.1189.0
-      '@effect/sql-pg':
-        specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)
       '@envoyos/crypto':
         specifier: workspace:*
         version: link:../crypto
@@ -929,6 +926,9 @@ importers:
       '@envoyos/identity':
         specifier: workspace:*
         version: link:../identity
+      '@envoyos/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol

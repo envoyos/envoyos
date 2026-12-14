@@ -13,7 +13,13 @@ import { runtime } from "../lib/atomRegistry.ts"
  */
 export const Route = createFileRoute("/")({ component: HomeRoute })
 
-const scenarios = { home: "Workspace", launcher: "Launcher" }
+const scenarios = {
+  home: "Workspace",
+  launcher: "Launcher",
+  empty: "No installed apps",
+  offline: "Offline",
+  loading: "Loading"
+}
 function HomeRoute() {
   const scenario = previewState("home", scenarios)
 

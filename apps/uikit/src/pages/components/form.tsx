@@ -13,7 +13,7 @@ import {
   type FormValues
 } from "@envoyos/ui/form"
 import { Input } from "@envoyos/ui/input"
-import { NativeSelect, NativeSelectOption } from "@envoyos/ui/native-select"
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
 import { Textarea } from "@envoyos/ui/textarea"
 import { toast } from "@envoyos/ui/toast"
 
@@ -103,11 +103,13 @@ function ProjectFields() {
       </FormField>
       <FormField name="plan">
         <FieldLabel>Plan</FieldLabel>
-        <NativeSelect name="plan" defaultValue="">
-          <NativeSelectOption value="">Choose a plan</NativeSelectOption>
-          <NativeSelectOption value="free">Free</NativeSelectOption>
-          <NativeSelectOption value="team">Team, $12 per seat</NativeSelectOption>
-        </NativeSelect>
+        <Select name="plan">
+          <SelectTrigger aria-label="Plan" placeholder="Choose a plan" className="w-full" />
+          <SelectContent>
+            <SelectItem value="free" label="Free">Free</SelectItem>
+            <SelectItem value="team" label="Team, $12 per seat">Team, $12 per seat</SelectItem>
+          </SelectContent>
+        </Select>
         <FormFieldError />
       </FormField>
       <FormField name="description">

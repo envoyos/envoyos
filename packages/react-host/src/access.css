@@ -15,7 +15,7 @@
       @apply flex items-center justify-between [padding:1.25rem_clamp(1rem,_3vw,_3rem)];
     }
     & > header > span {
-      @apply flex gap-1.5 items-center text-[1rem] font-[620] tracking-[-0.035em];
+      @apply flex min-w-0 flex-1 gap-1.5 items-center text-[1rem] font-[620] tracking-[-0.035em];
     }
   }
 
@@ -181,7 +181,7 @@
       @apply flex gap-3 items-center flex-wrap;
     }
     & #name {
-      @apply text-[1rem] font-[530] tracking-[-0.02em] text-left;
+      @apply min-w-0 flex-1 wrap-anywhere text-[1rem] font-[530] tracking-[-0.02em] text-left;
     }
     & #save {
       @apply gap-2 ml-auto text-[0.8125rem] bg-bg-3 py-2 px-3 rounded-[0.5rem];
@@ -196,7 +196,8 @@
       @apply text-center mt-5;
     }
     & #controls li {
-      @apply p-3.5 border-b border-hairline wrap-anywhere;
+      @apply min-w-0 p-3.5 border-b border-hairline wrap-anywhere;
+      & a { @apply max-w-full; }
     }
     & #source {
       @apply h-auto py-7 px-4 cursor-pointer border border-dashed border-border-strong bg-bg-2 text-[0.8125rem];

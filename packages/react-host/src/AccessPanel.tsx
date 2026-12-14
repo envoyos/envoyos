@@ -30,7 +30,7 @@ export function AccessPanel(
       <header>
         <span>
           <IdentityMark app={app} size={24} />
-          {identity?.name ?? "workspace"}
+          <span className="truncate">{identity?.name ?? "Workspace"}</span>
         </span>
         <ThemeSwitch className="w-28" />
       </header>

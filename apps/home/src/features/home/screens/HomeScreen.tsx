@@ -68,7 +68,8 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     installation?.defaultApp ?? "console"
   )
 
-  const dashboard = useAtomValue(preview ? example : homeAtom)
+  const query = scenario ? example(scenario) : homeAtom
+  const dashboard = useAtomValue(query)
   const identities = new Map(dashboard._tag === "Success" ? dashboard.value.apps.map((app) => [app.id, app]) : [])
   const products = new Map(
     Object.values(installation?.apps ?? {}).map(({ id, name, origin }) => [id, { id, name, origin }])
@@ -99,7 +100,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
       href: (local ? "/auth" : hosts.account) + suffix
     }
   ]
-  const useAppMark = (id: string) => installation?.apps[id]?.icon || installation?.apps[id]?.logo
+  const customMark = (id: string) => installation?.apps[id]?.icon || installation?.apps[id]?.logo
   const resources = [
     ...developer ?
       [
@@ -124,13 +125,13 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
       </header>
       <section className="mt-[8vh]">
         <div className="mb-7 flex items-end justify-between gap-2">
-          <div className="text-fg-muted">
+          <div className="min-w-0 wrap-anywhere text-fg-muted">
             <Today />
             <h1 className="mt-1 text-3xl font-[560] tracking-tight text-ink">{home?.title ?? home?.name ?? "Home"}</h1>
             {home?.description && <p className="mt-2 max-w-prose text-sm">{home.description}</p>}
           </div>
           <button
-            className="flex h-8 items-center gap-2 rounded-md border border-hairline bg-panel px-2.5 text-fg-muted hover:bg-hover"
+            className="flex h-8 shrink-0 items-center gap-2 rounded-md border border-hairline bg-panel px-2.5 text-fg-muted hover:bg-hover"
             aria-label="Open app search"
             aria-haspopup="dialog"
             onClick={() => setOpen(true)}
@@ -149,7 +150,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
                 className="flex items-center rounded-lg border border-hairline bg-linear-to-br from-panel to-bg pr-3 hover:border-icon-muted"
               >
                 <a className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-4 font-medium sm:py-6" href={href}>
-                  {Icon && !useAppMark(id) ? <Icon size={18} /> : <AppMark app={id} />}
+                  {Icon && !customMark(id) ? <Icon size={18} /> : <AppMark app={id} />}
                   <span className="truncate">{name}</span>
                 </a>
                 <button
@@ -165,6 +166,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
           </nav>
           <Suspense fallback={<p role="status" className="mt-8 text-fg-muted">Loading activity…</p>}>
             <Personal
+              query={query}
               preview={preview}
               consoleUrl={consoleUrl}
               open={open}
@@ -174,7 +176,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
                   name,
                   href,
                   icon,
-                  app: icon && !useAppMark(id) ? undefined : id
+                  app: icon && !customMark(id) ? undefined : id
                 })),
                 ...resources
               ]}

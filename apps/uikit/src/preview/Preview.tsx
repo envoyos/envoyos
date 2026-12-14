@@ -10,13 +10,15 @@ import { HapticsProvider } from "@envoyos/ui/haptics"
 import { Popover, PopoverContent, PopoverTrigger } from "@envoyos/ui/popover"
 import { ThemeSwitch } from "@envoyos/ui/theme"
 import { Toaster } from "@envoyos/ui/toast"
+import { useRouterState } from "@tanstack/react-router"
 import { MotionConfig } from "motion/react"
 import { useState } from "react"
 
 import type { DocPage } from "../registry.ts"
 
 export default function Preview({ page }: { page: DocPage }) {
-  const initial = new URLSearchParams(location.search).get("preview")
+  const route = useRouterState({ select: (state) => state.location })
+  const initial = new URLSearchParams(route.searchStr).get("preview")
   const [card, setCard] = useState(initial === "card" || initial === "nested")
   const [dialog, setDialog] = useState(initial === "dialog" || initial === "nested")
   const [popup, setPopup] = useState(initial === "popover")
@@ -45,14 +47,14 @@ export default function Preview({ page }: { page: DocPage }) {
               </Dialog>
               <Popover open={popup} onOpenChange={setPopup}>
                 <PopoverTrigger>Popover</PopoverTrigger>
-                <PopoverContent aria-label={page.meta.title} className="w-[560px]">
+                <PopoverContent aria-label={page.meta.title} className="w-[min(560px,calc(100vw-2rem))]">
                   {popup && content}
                 </PopoverContent>
               </Popover>
             </div>
             <ThemeSwitch className="w-28" />
             <a
-              href={location.pathname}
+              href={import.meta.env.MODE === "artifact" ? "#" + route.pathname : route.pathname}
               className="rounded-md px-3 py-1.5 text-sm text-fg-muted hover:bg-hover focus-ring"
             >
               Exit

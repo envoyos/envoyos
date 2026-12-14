@@ -10,12 +10,11 @@ import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { StarIcon } from "@envoyos/ui/icons"
 import { type ComponentProps, useEffect, useRef } from "react"
 
-import { homeAtom } from "../../../atoms/home.ts"
-
-import { example } from "../../../preview/home.ts"
+import type { homeAtom } from "../../../atoms/home.ts"
 
 interface Props {
   readonly preview: boolean
+  readonly query: typeof homeAtom
   readonly consoleUrl: string
   readonly entries: ComponentProps<typeof Launcher>["entries"]
   readonly open: boolean
@@ -28,14 +27,13 @@ interface Props {
  * @category components
  * @since 0.0.1
  */
-export default function Activity({ preview, consoleUrl, entries, open, close }: Props) {
+export default function Activity({ query, preview, consoleUrl, entries, open, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const prefix = preview ? "home.demo.v1." : "home.v1."
   const [hidden, setHidden] = usePreference(prefix + "hidden", "", "list")
   const [order, setOrder] = usePreference(prefix + "order", "", "list")
   const [density, setDensity] = usePreference(prefix + "density", "comfortable")
   const [pin, setPin] = usePreference(prefix + "pin", "")
-  const query = preview ? example : homeAtom
   const result = useAtomValue(query)
   const refresh = useAtomRefresh(query)
 
@@ -107,14 +105,19 @@ export default function Activity({ preview, consoleUrl, entries, open, close }: 
         <p role="status" className="mt-8 text-fg-muted">Loading activity…</p> :
         result._tag === "Failure" ?
         (
-          <div className="mt-8 flex gap-4 text-fg-muted">
-            <a
-              className="text-fg hover:underline"
-              href={origins("home").api + "/system/login?destination=home"}
+          <div className="mt-8 flex flex-wrap items-center gap-3 rounded-lg border border-hairline p-4 text-fg-muted">
+            <p role="status" className="mr-auto">Activity is unavailable.</p>
+            {!preview && (
+              <a className="text-fg hover:underline" href={origins("home").api + "/system/login?destination=home"}>
+                Sign in to view activity
+              </a>
+            )}
+            <button
+              className="rounded-md bg-field px-3 py-1.5 text-fg hover:bg-hover"
+              onClick={() => preview ? location.assign("?preview=home") : refresh()}
             >
-              Sign in to view activity
-            </a>
-            <button onClick={refresh}>Retry</button>
+              Retry
+            </button>
           </div>
         ) :
         (
@@ -191,7 +194,11 @@ export default function Activity({ preview, consoleUrl, entries, open, close }: 
                 {items.length === 0 ?
                   (
                     <p className="py-2 text-fg-muted">
-                      {page === "approvals" ? "Nothing awaiting approval" : "No " + name.toLowerCase()}
+                      {page === "applications"
+                        ? <a className="hover:underline" href={href}>No apps installed. Open Applications in Console</a>
+                        : page === "approvals"
+                        ? "Nothing awaiting approval"
+                        : "No " + name.toLowerCase()}
                     </p>
                   ) :
                   items.slice(0, 4).map((item) => (

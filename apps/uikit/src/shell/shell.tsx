@@ -1,5 +1,5 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router"
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, useEffect } from "react"
 
 import { HapticsProvider } from "@envoyos/ui/haptics"
 import { ArrowUpRightIcon, ChevronRight, MenuIcon } from "@envoyos/ui/icons"
@@ -17,6 +17,10 @@ export function Shell() {
   const [, section, slug] = location.pathname.split("/")
   const page = findPage(section ?? "", slug ?? "")
   const preview = new URLSearchParams(location.searchStr).get("preview")
+
+  useEffect(() => {
+    document.title = page?.meta.title ?? "UI kit"
+  }, [page])
 
   if (preview !== null && page) {
     return (
@@ -50,7 +54,9 @@ export function Shell() {
               {page && (
                 <a
                   className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-sm px-2 py-1 text-xs text-fg-muted hover:bg-hover focus-ring"
-                  href={location.pathname + "?preview"}
+                  href={import.meta.env.MODE === "artifact"
+                    ? "#" + location.pathname + "?preview"
+                    : location.pathname + "?preview"}
                 >
                   Preview <ArrowUpRightIcon size={14} />
                 </a>

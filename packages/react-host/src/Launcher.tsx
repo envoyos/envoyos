@@ -79,8 +79,8 @@ export function Launcher(
               href={entry.href}
             >
               {entry.app ? <AppMark app={entry.app} /> : Icon && <Icon size={17} className="text-fg-muted" />}
-              {entry.name}
-              <ArrowUpRight size={15} className="ml-auto text-fg-subtle" />
+              <span className="truncate">{entry.name}</span>
+              <ArrowUpRight size={15} className="ml-auto shrink-0 text-fg-subtle" />
             </a>
           )
         })}

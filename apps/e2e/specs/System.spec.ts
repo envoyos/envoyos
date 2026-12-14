@@ -20,6 +20,7 @@ test("launcher supports keyboard navigation and app filtering", async ({ page })
 
 test("catalog keeps the selected theme across deep links and reloads", async ({ page }) => {
   await page.goto(kit + "/components/button")
+  await expect(page).toHaveTitle("Button")
   await page.getByLabel("Dark", { exact: true }).click()
   await page.reload()
 
@@ -89,6 +90,11 @@ test("screen previews are linkable and cannot submit live operations", async ({ 
   const auth = origins.api.replace("api.", "")
   const share = origins.api.replace("api.", "share.")
 
+  await page.goto(home + "/?preview=empty")
+  await expect(page.getByRole("link", { name: /No apps installed/ })).toBeVisible()
+  await page.goto(home + "/?preview=offline")
+  await page.getByRole("button", { name: "Retry" }).click()
+  await expect(page.getByRole("region", { name: "Activity" })).toBeVisible()
   await page.goto(auth + "/auth?preview")
   await expect(page.getByText("Manage owner access")).toBeHidden()
   const track = page.getByRole("radiogroup", { name: "Theme" })

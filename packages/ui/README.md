@@ -34,3 +34,11 @@ Call `initializeTheme()` from `@envoyos/ui/theme` before mounting React. Render 
 Use the subpaths in the package export map. The browser bundle resolves provider artwork from the SVGs included with the kit. Pass application labels, links and authorization decisions from your own host.
 
 In the platform repository, run `pnpm preview:uikit` for interactive examples or `pnpm test:browser UiKit.spec.ts` for Chromium regression checks. Run `pnpm --filter @envoyos/ui build` to regenerate declarations, JavaScript and assets.
+
+## Interaction rules
+
+- Use a named button for an action and a link for navigation. Keep row actions separate from the record link. Test keyboard shortcuts with two tables mounted.
+- Align labels and inputs to the left. Use Select for short sets and Combobox for searchable choices. Show units beside numeric fields. Convert display amounts to storage units once at the request boundary.
+- Keep input intact after a failed write. On acknowledgement refresh dependent queries, close the editor and restore focus. Keep one-time secrets open until the recipient has copied them.
+- Show progress during transfers. Offer pause or cancellation only while the operation can still stop. Announce success after verification.
+- Use the [catalog](../../apps/uikit/README.md) to check each control on a page, in a dialog and in a popover. Check the built package with `pnpm test:consumer`.

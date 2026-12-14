@@ -1,6 +1,6 @@
 # Publish EnvoyOS
 
-A changeset records release intent. A version PR updates the six fixed packages, lockfile, changelogs and `release.json`. Merging that PR to main starts [Release](../../.github/workflows/release.yml). Protect the release environment before merging.
+A changeset records release intent. A version PR updates every workspace manifest, the lockfile, changelogs and `release.json` together. Only SDK, Runtime, Testing, React and UI publish to npm. Merging that PR to main starts [Release](../../.github/workflows/release.yml). Protect the release environment before merging.
 
 ## One-time setup
 

@@ -1,16 +1,7 @@
 {
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [
-    [
-      "@envoyos/sdk",
-      "@envoyos/runtime",
-      "@envoyos/testing",
-      "@envoyos/react",
-      "@envoyos/ui",
-      "@envoyos/cli"
-    ]
-  ],
+  "fixed": [["@envoyos/*"]],
   "linked": [],
   "access": "public",
   "baseBranch": "main",

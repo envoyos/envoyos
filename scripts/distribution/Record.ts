@@ -5,7 +5,9 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Effect, FileSystem, Schema } from "effect"
-import { argv } from "node:process"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { relative } from "node:path"
+import { argv, cwd } from "node:process"
 
 import { Version } from "./Manifest.ts"
 
@@ -31,26 +33,34 @@ Effect.gen(function*() {
     if (duplicate) return yield* Effect.fail("Rename changeset already in prerelease history: " + duplicate)
   }
 
-  const names = ["cli", "sdk", "runtime", "testing", "react", "ui"]
-  const config = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Struct({
-    fixed: Schema.Array(Schema.Array(Schema.String))
+  yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Struct({
+    fixed: Schema.Tuple([Schema.Tuple([Schema.Literal("@envoyos/*")])])
   })))(yield* fs.readFileString(".changeset/config.json"))
-  const [group] = config.fixed
-  if (
-    config.fixed.length !== 1 || group.length !== names.length ||
-    names.some((name) => !group.includes("@envoyos/" + name))
-  ) {
-    return yield* Effect.fail("Unexpected fixed release group")
+
+  // Changesets excludes the workspace root from its fixed group.
+  if (write) {
+    const root = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))(
+      yield* fs.readFileString("package.json")
+    )
+    yield* fs.writeFileString("package.json", JSON.stringify({ ...root, version }, null, 2) + "\n")
   }
 
-  for (const name of names) {
-    const path = name === "cli" ? "apps/cli" : "packages/" + name
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const listing = yield* spawner.string(ChildProcess.make("pnpm", ["-r", "list", "--parseable", "--depth", "-1"]))
+  const paths = listing.trim().split(/\r?\n/).map((dir) => relative(cwd(), dir) || ".").sort()
+  const publicPaths = new Set(["packages/sdk", "packages/runtime", "packages/testing", "packages/react", "packages/ui"])
+  for (const path of paths) {
     const pkg = yield* manifest(path)
-    if (pkg.name !== "@envoyos/" + name || pkg.version !== version || pkg.private !== (name === "cli")) {
+    const publish = publicPaths.delete(path)
+    if (
+      !pkg.name.startsWith("@envoyos/") || pkg.version !== version || pkg.private === publish ||
+      (publish && pkg.name !== path.replace("packages/", "@envoyos/")) ||
+      (path === "apps/cli" && pkg.name !== "@envoyos/cli")
+    ) {
       return yield* Effect.fail("Unexpected release package, version or visibility in " + path)
     }
 
-    if (!released) continue
+    if (!released || path === ".") continue
     const changelog = yield* fs.readFileString(path + "/CHANGELOG.md")
     const [heading, body] = changelog.split(/^## /m)[1]?.split(/\n([\s\S]*)/) ?? []
     if (heading !== version) return yield* Effect.fail("Missing current changelog in " + path)
@@ -63,6 +73,8 @@ Effect.gen(function*() {
       notes.add(entry.trimEnd())
     }
   }
+
+  if (publicPaths.size) return yield* Effect.fail("Missing public packages: " + [...publicPaths].join(", "))
 
   const source =
     "/**\n * Platform release generated from the CLI package.\n * @stability unstable\n * @category constants\n * @since 0.0.1\n */\nexport const platformVersion = \"" +

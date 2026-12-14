@@ -12,8 +12,8 @@ printf "packages:\n  - apps/*\n  - packages/*\n" >pnpm-workspace.yaml
 git init -q -b main
 git config user.name 'Release test'
 git config user.email 'release@example.invalid'
-printf '%s\n' '{"name":"fixture","private":true,"workspaces":["apps/*","packages/*"]}' >package.json
-for path in apps/cli packages/sdk packages/runtime packages/testing packages/ui packages/react; do
+printf '%s\n' '{"name":"@envoyos/workspace","version":"0.0.1","private":true,"workspaces":["apps/*","packages/*"]}' >package.json
+for path in apps/cli packages/sdk packages/runtime packages/testing packages/ui packages/react packages/protocol; do
   mkdir -p "$path"
   jq '{name,private,version:"0.0.1",dependencies:(.dependencies // {} | with_entries(select(.key == "@envoyos/sdk")))}' \
     "$root/$path/package.json" > "$path/package.json"
@@ -37,6 +37,9 @@ advance() {
   "$changeset" version
   node "$record" --write
   node "$record"
+  for file in package.json apps/*/package.json packages/*/package.json; do
+    jq -e --arg v "$expected" '.version == $v' "$file" >/dev/null
+  done
   jq -e --arg v "$expected" '.version == $v and (.notes | contains("Updated dependencies") | not)' release.json >/dev/null
   git add .
   git commit -qm "$expected"
@@ -50,7 +53,7 @@ cp .changeset/pre/release-0.1.0-beta.0.md .changeset/
 if node "$record" >error.log 2>&1; then exit 1; fi
 grep -q 'already in prerelease history' error.log
 rm .changeset/release-0.1.0-beta.0.md
-advance 0.1.0-beta.1 ui
+advance 0.1.0-beta.1 protocol
 advance 0.1.0-beta.2 cli
 "$changeset" pre exit
 "$changeset" pre enter rc

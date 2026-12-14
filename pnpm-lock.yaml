@@ -466,6 +466,9 @@ importers:
       '@envoyos/recovery':
         specifier: workspace:*
         version: link:../../core/recovery
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@envoyos/search':
         specifier: workspace:*
         version: link:../../core/search
@@ -946,6 +949,9 @@ importers:
       '@envoyos/ai':
         specifier: workspace:*
         version: link:../ai
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../applications
       '@envoyos/crypto':
         specifier: workspace:*
         version: link:../crypto

@@ -26,8 +26,9 @@ case "${1:-}" in
     target=$(printf '%s\n' "$staged" | jq -er .targetTime)
     trap 'writer abandon "$id" >&2' EXIT
     fence=$(postgres checkpoint "$target")
-    writer finish "$id" "$fence"
+    # A signed publication may outlive an interrupted database commit. Keep the point resumable.
     trap - EXIT
+    writer finish "$id" "$fence"
     ;;
   observe)
     status=$(postgres status)

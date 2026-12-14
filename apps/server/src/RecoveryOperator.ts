@@ -91,6 +91,13 @@ const backup = Command.make("backup").pipe(Command.withSubcommands([
   Command.make("create", {}, () => host("create", [])),
   Command.make("stage", {}, () => offline(Backup.stage().pipe(Effect.provide(StorageProvider.layer)))),
   Command.make("abandon", { id }, ({ id }) => offline(Backup.abandon(id))),
+  Command.make("resume", { id }, ({ id }) =>
+    offline(
+      Repository.read(id).pipe(
+        Effect.flatMap((point) => Backup.finish(id, point.database)),
+        Effect.provide(StorageProvider.layer)
+      )
+    )),
   Command.make("finish", {
     id,
     fence: Argument.String("fence").pipe(Argument.withSchema(Schema.fromJsonString(database)))

@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { operations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { pins } from "@envoyos/storage/maintenance/Schema"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
@@ -133,6 +134,10 @@ export const checkpoint = Effect.fnUntraced(
       yield* tx.insert(pins).values({ id, expiresAt: sql`${now} + 43200000` })
 
       const exported = yield* exportRecords(tx)
+      // A staged deployment may already have applied SQL for a different release.
+      yield* tx.execute(sql`lock table ${operations} in share mode`)
+      const [pending] = yield* tx.select({ operation: operations.operation }).from(operations).limit(1)
+      if (pending) return yield* new InventoryError({ reason: "Conflict", ids: [] })
       const [point] = yield* tx.select({
         targetTime: sql<string>`to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
         lsn: sql<string>`pg_current_wal_insert_lsn()::text`

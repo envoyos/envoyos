@@ -71,4 +71,7 @@ cluster exec -T -u postgres postgres psql -XwqAt -v ON_ERROR_STOP=1 -d workspace
   -c "select phase from recovery.isolation where id='installation'" | grep -qx restored
 cluster exec -T -u postgres postgres psql -XwqAt -v ON_ERROR_STOP=1 -d engine \
   -c 'select 1' | grep -qx 1
+if [ -n "${RECOVERY_APPLICATION:-}" ]; then
+  "${ENVOYOS_CLI:-envoyos}" app recover "$RECOVERY_APPLICATION" --source "$(cluster ps -q postgres)" >&2
+fi
 healthy=true

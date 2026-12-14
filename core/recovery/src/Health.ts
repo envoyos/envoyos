@@ -124,7 +124,12 @@ export const summary = Effect.gen(function*() {
   const age = (ms?: number | null) => ms == null ? -1 : Math.max(0, (now - ms) / 1000)
 
   return {
+    backup_target_ms: point?.target ?? -1,
     backup_age_seconds: age(point?.target),
+    backup_verified_age_seconds: age(point?.verified),
+    backup_drill_latest_point: Number(!!point && drill?.point === point.id),
+    backup_drill_passed: drill ? Number(drill.healthy) : -1,
+    backup_archive_observed_seconds: age(wal?.at),
     backup_objects: point?.count ?? -1,
     backup_bytes: point?.bytes ?? -1,
     backup_archive_age_seconds: age(wal?.archived),

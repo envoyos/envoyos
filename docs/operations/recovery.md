@@ -121,3 +121,20 @@ recovery_compose run --rm --no-deps -T operator recovery release "$POINT" --ackn
 ```
 
 7. After confirming the released point, remove the persistent replay boundary with `recovery_compose exec -u postgres postgres psql -d workspace -c 'ALTER DATABASE workspace RESET workspace.restored_from'`. Stop the inspection cluster. Keep its recovered volume. Never attach it to two running clusters. Mount it as the EnvoyOS PostgreSQL volume of a new private project. Restore credentials, a new cache, the recovery storage locations and the verified release. Remove the inspection-only PostgreSQL settings. Initialize a separate archive prefix and start a new full backup. Verify normal startup, owner sign-in, file hashes and one reviewed workflow before reconnecting DNS, proxies, tunnels and trusted machines. Keep the previous recovery chain until the new backup has passed a restore.
+
+## Recover one application
+
+Use a fresh isolated restore for this drill. The original host can stay offline.
+A cold host snapshot covers PostgreSQL only. For files, use the joint checkpoint with its independent object copies, encrypted kit and application release locks. Finish or abort any pending app deployments before taking the checkpoint.
+
+Set `RECOVERY_APPLICATION=journal` when running the rehearsal to include extraction before cleanup. Set `ENVOYOS_CLI` if the executable is outside your path. For a manual check, run this after `recovery prepare` and before enrollment.
+
+```sh
+envoyos app recover journal --source "$(recovery_compose ps -q postgres)"
+```
+
+Preparation checks the archived release digests, restores file bytes and revokes app credentials. Extraction requires a network-disabled PostgreSQL container or a private internal bridge with no other clients. It copies the application's public schema into a fresh database under the migration role. It compares row hashes as the runtime user and checks that the installation registry and file counts remain unchanged. Save the JSON report with the drill evidence. The copy stays closed to connections. This command never switches the live database.
+
+After a full restore, review the publisher, release and grants before redeploying each quarantined app with fresh credentials. Keep external apps and outbound workers stopped until review is complete.
+
+If a checkpoint remains pending after its signed manifest was published, run `backup resume "$POINT"` in the backup operator. It validates the stored signature, original checkpoint and database fence. If publication never completed, take a new checkpoint.

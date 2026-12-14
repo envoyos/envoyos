@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { installations, operations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { suspendAccess } from "@envoyos/identity/access/index"
@@ -29,6 +30,15 @@ import { Effect } from "effect"
  */
 export const revokeRestoredAccess = Effect.fnUntraced(function*(call: Call) {
   const { tx, now } = call
+
+  // Restored service credentials and staged enrollment tokens could have been revoked after this point.
+  yield* tx.delete(operations)
+  yield* tx.update(installations).set({
+    credential: null,
+    healthy: false,
+    status: "failed",
+    revision: sql`${installations.revision} + 1`
+  }).where(inArray(installations.status, ["provisioning", "active", "disabled"]))
 
   yield* tx.delete(flows)
   yield* tx.delete(families)

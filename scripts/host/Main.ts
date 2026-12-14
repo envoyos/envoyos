@@ -8,6 +8,7 @@ import { Argument, Command, Flag } from "effect/cli"
 
 import { deployApplication, manageApplication, reconcile } from "./AppLifecycle.ts"
 import { operatorHost } from "./AppOperator.ts"
+import { recoverApplication } from "./AppRecovery.ts"
 import { authorCommands } from "./AppRelease.ts"
 import { example } from "./Configuration.ts"
 import { init } from "./Init.ts"
@@ -159,6 +160,16 @@ const deployApp = (action: "install" | "update") =>
 /** @internal */
 export const applicationCommands = [
   ...authorCommands,
+  Command.make(
+    "recover",
+    {
+      slug: Argument.String("slug"),
+      source: Flag.String("source"),
+      core: Flag.String("core").pipe(Flag.withDefault("workspace"))
+    },
+    (input) =>
+      exclusive(recoverApplication(input).pipe(Effect.flatMap((result) => Console.log(JSON.stringify(result)))))
+  ).pipe(Command.withDescription("Extract and verify one application on an isolated restored PostgreSQL container")),
   deployApp("install"),
   deployApp("update"),
   ...(["disable", "enable", "remove", "doctor", "purge", "lock"] as const).map((action) =>

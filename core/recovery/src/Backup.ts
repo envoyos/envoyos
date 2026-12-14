@@ -8,6 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import { and, eq, sql } from "drizzle-orm"
 import { Clock, Config, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
+import { isDeepStrictEqual } from "node:util"
 
 import * as Bundle from "./archive/Bundle.ts"
 import * as Repository from "./archive/Repository.ts"
@@ -103,24 +104,31 @@ export const finish = Effect.fn("Recovery.finish")(function*(id: string, evidenc
 
   if (point.id !== id || point.migration !== (yield* migration)) return yield* new RecoveryError({ reason: "Conflict" })
 
-  const signed = yield* Repository.seal(point)
-
   return yield* db.transaction(Effect.fnUntraced(function*(tx) {
-    const rows = yield* tx.update(points).set({
+    const [row] = yield* tx.select().from(points).where(eq(points.id, id)).for("update")
+    if (!row || row.state === "Unusable" || row.started !== input.started) {
+      return yield* new RecoveryError({ reason: "Conflict" })
+    }
+
+    // Publication survives a database rollback. Adopt only the authenticated original, including its timestamp.
+    if (row.state === "Pending" && !(yield* Repository.list).includes(id)) {
+      yield* Repository.publish(id, "json", yield* Repository.seal(point))
+    }
+    const published = yield* Repository.read(id)
+    if (!isDeepStrictEqual(published, { ...point, verified: published.verified })) {
+      return yield* new RecoveryError({ reason: "Conflict" })
+    }
+
+    yield* tx.update(points).set({
       state: "Verified",
       target: Date.parse(evidence.targetTime),
-      verified: at,
+      verified: published.verified,
       backup: evidence.backupId,
       count: point.objects.count,
       bytes: point.objects.bytes,
       digest: point.objects.digest
-    }).where(pending(id)).returning({ id: points.id })
+    }).where(pending(id))
 
-    if (!rows.length) return yield* new RecoveryError({ reason: "Conflict" })
-
-    yield* Repository.publish(id, "json", signed)
-    yield* Repository.read(id)
-
-    return point
+    return published
   }))
 })

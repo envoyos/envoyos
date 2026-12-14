@@ -12,6 +12,7 @@ import { isDeepStrictEqual } from "node:util"
 import { decrypt, encrypt } from "../archive/Encryption.ts"
 import { checksum } from "../archive/Repository.ts"
 import { catalogue, checkpoint, digest, inventory, InventoryError } from "./Checkpoint.ts"
+import { exportRecords } from "./Exports.ts"
 import { describeProducts, listProducts } from "./Products.ts"
 import { transfer } from "./Transfer.ts"
 
@@ -113,9 +114,14 @@ export const verify = Effect.fn("Recovery.verify")(function*(id: string) {
 export const restore = Effect.fn("Recovery.restore")(function*(id: string) {
   const db = yield* Database
   const snapshot = yield* load(id)
-  const files = yield* db.transaction(catalogue)
+  const { files, applications } = yield* db.transaction((tx) => Effect.gen(function*() {
+    const files = yield* catalogue(tx)
+    return { files, applications: (yield* exportRecords(tx)).applications }
+  }))
 
-  if (!isDeepStrictEqual(snapshot.files, files)) return yield* new InventoryError({ reason: "Mismatch", ids: [] })
+  if (!isDeepStrictEqual(snapshot.files, files) || !isDeepStrictEqual(snapshot.records.applications, applications)) {
+    return yield* new InventoryError({ reason: "Mismatch", ids: [] })
+  }
 
   yield* transfer(snapshot, archive, "verify")
 

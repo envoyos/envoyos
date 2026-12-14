@@ -2,21 +2,97 @@ import { NodeHttpClient, NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { preferences } from "@envoyos/notifications/Schema"
+import * as Repository from "@envoyos/recovery/archive/Repository"
+import { finish, migration } from "@envoyos/recovery/Backup"
+import { observe, summary } from "@envoyos/recovery/Health"
 import { checkpoint, inventory } from "@envoyos/recovery/objects/Checkpoint"
 import { describeProducts, listProducts } from "@envoyos/recovery/objects/Products"
 import { transfer } from "@envoyos/recovery/objects/Transfer"
+import { points } from "@envoyos/recovery/Schema"
 import type { Access } from "@envoyos/storage/Contract"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
 import { mutate } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { complete, sign, start } from "@envoyos/storage/uploads/Uploads"
+import { eq, sql } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect"
 import { HttpBody, HttpClient } from "effect/http"
-import { createHash, randomUUID } from "node:crypto"
+import { createHash, generateKeyPairSync, randomUUID } from "node:crypto"
 
 import { Postgres } from "../setup/Postgres.ts"
 
 layer(Postgres.storage, { timeout: "90 seconds" })("Recovery inventories", (it) => {
+  it.effect("adopts the original signed point after PostgreSQL rolls back publication", () =>
+    Effect.gen(function*() {
+      const { backup, runtime } = yield* Postgres
+      const fs = yield* FileSystem.FileSystem
+      const root = yield* fs.makeTempDirectoryScoped()
+      const { privateKey, publicKey } = generateKeyPairSync("ed25519")
+      yield* fs.writeFileString(root + "/sign", privateKey.export({ type: "pkcs8", format: "pem" }).toString())
+      yield* fs.writeFileString(root + "/verify", publicKey.export({ type: "spki", format: "pem" }).toString())
+      const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+        RECOVERY_REPOSITORY: root,
+        RECOVERY_SIGNING_FILE: root + "/sign",
+        RECOVERY_PUBLIC_FILE: root + "/verify"
+      }))
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const id = randomUUID()
+        const started = yield* Clock.currentTimeMillis
+        const targetTime = "2026-01-01T00:00:00.000000Z"
+        const evidence = {
+          targetTime,
+          backupId: "20260101-000000F",
+          timeline: 1,
+          lsn: "0/2",
+          wal: "000000010000000000000001"
+        }
+        const input = {
+          id,
+          started,
+          environment: "test",
+          revision: "test",
+          image: "test@sha256:" + "0".repeat(64),
+          keyId: "test",
+          migration: yield* migration,
+          bundle: "1".repeat(64),
+          objects: { targetTime, lsn: "0/1", digest: "2".repeat(64), count: 1, bytes: 123 }
+        }
+        yield* db.insert(points).values({ id, started, state: "Pending" })
+        yield* Repository.publish(id, "pending", yield* Repository.seal(input))
+        yield* db.execute(sql`CREATE FUNCTION recovery.abort_publication() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN RAISE EXCEPTION 'Interrupted commit'; END $$`)
+        yield* db.execute(sql`CREATE CONSTRAINT TRIGGER interrupted AFTER UPDATE ON recovery.points
+          DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION recovery.abort_publication()`)
+        assert.isTrue(yield* Effect.isFailure(finish(id, evidence)))
+        yield* db.execute(sql`DROP TRIGGER interrupted ON recovery.points`)
+        yield* db.execute(sql`DROP FUNCTION recovery.abort_publication()`)
+        assert.strictEqual((yield* db.select().from(points).where(eq(points.id, id)))[0].state, "Pending")
+        const published = yield* Repository.read(id)
+        assert.isTrue(yield* Effect.isFailure(finish(id, { ...evidence, lsn: "0/3" })))
+        yield* fs.remove(root + "/sign")
+        assert.deepStrictEqual(yield* finish(id, evidence), published)
+        assert.deepStrictEqual(yield* finish(id, evidence), published)
+        assert.strictEqual((yield* db.select().from(points).where(eq(points.id, id)))[0].state, "Verified")
+        yield* observe({
+          kind: "drill",
+          point: id,
+          healthy: true,
+          at: started,
+          duration: 1500,
+          databaseLoss: 1200,
+          objectLoss: 1200
+        })
+        const report = yield* summary
+        assert.strictEqual(report.backup_target_ms, Date.parse(targetTime))
+        assert.strictEqual(report.backup_drill_latest_point, 1)
+        assert.strictEqual(report.backup_drill_healthy, 1)
+        assert.strictEqual(report.backup_drill_duration_ms, 1500)
+        yield* fs.writeFileString(root + "/" + id + ".json", "{}")
+        assert.isTrue(yield* Effect.isFailure(finish(id, evidence)))
+      }).pipe(Effect.provide(Layer.fresh(backup)), Effect.provide([settings, runtime]))
+    }).pipe(Effect.provide(NodeServices.layer)))
+
   it.effect(
     "protects bytes through deletion and resumes a verified multipart copy after interruption",
     () =>

@@ -10,6 +10,9 @@
   ],
   "references": [
     {
+      "path": "../../core/applications"
+    },
+    {
       "path": "../../core/database"
     },
     {

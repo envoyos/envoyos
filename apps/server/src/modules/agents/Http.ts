@@ -33,7 +33,7 @@ const failure = (error: unknown) => {
       case "Conflict":
         return respond(409, "Conflict")
       case "Denied":
-        return respond(401, "Unauthorized")
+        return respond(403, "Forbidden")
     }
   }
 

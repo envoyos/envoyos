@@ -9,9 +9,9 @@ import { activity, client, registration, session } from "@envoyos/protocol/Mcp"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
-import { uuid, workflowErrors } from "./Contract.ts"
+import { limited, reauthorize, uuid, workflowErrors } from "./Contract.ts"
 
-const error = workflowErrors
+const error = [...workflowErrors, limited, reauthorize]
 
 const params = { id: uuid }
 

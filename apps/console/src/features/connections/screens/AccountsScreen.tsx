@@ -1,9 +1,12 @@
+import { useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
+
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
 import { AccountDialog } from "../components/AccountDialog.tsx"
 import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
+import { googleResult } from "../model/googleResult.ts"
 
 function health(row: Entry) {
   if (row.state === "disconnected") return "Disconnected"
@@ -14,7 +17,9 @@ function health(row: Entry) {
 
 /** @stability unstable */
 export function AccountsScreen() {
-  const { rows } = useScreen()
+  const { rows, href } = useScreen()
+  const code = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("google") })
+  const google = googleResult(code)
   const [selection, select] = useState<string>()
   const groups = new Map<string, Array<Entry>>()
   for (const row of rows) {
@@ -27,9 +32,19 @@ export function AccountsScreen() {
   return (
     <ResourceList
       header={
-        <ConnectionHeader title="Connected accounts" label="Connect account">
-          {(close) => <AccountDialog close={close} />}
-        </ConnectionHeader>
+        <>
+          <ConnectionHeader title="Connected accounts" label="Connect account">
+            {(close) => <AccountDialog close={close} />}
+          </ConnectionHeader>
+          {google && (
+            <p
+              role={google.failed ? "alert" : "status"}
+              className={"px-5 py-2 text-xs " + (google.failed ? "text-danger" : "text-fg-muted")}
+            >
+              {google.message} <a className="underline" href={href("accounts")}>Dismiss</a>
+            </p>
+          )}
+        </>
       }
       rows={active ? groups.get(active) ?? rows : rows}
     >

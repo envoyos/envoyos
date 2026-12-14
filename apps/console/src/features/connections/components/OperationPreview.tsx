@@ -9,6 +9,7 @@ import { Option, Schema } from "effect"
 import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { accessFailure } from "../../../lib/accessFailure.ts"
 import type { Entry } from "../../../lib/records.ts"
 import { Choice } from "./Choice.tsx"
 
@@ -99,7 +100,9 @@ export function OperationPreview({ binding }: { binding: Entry }) {
           </div>
         )}
         {started && result._tag === "Failure" && (
-          <p role="alert" className="text-danger">Request rejected. Check access, destination and required fields.</p>
+          <p role="alert" className="text-danger">
+            {accessFailure(result) ?? "Request rejected. Check access, destination and required fields."}
+          </p>
         )}
       </div>
     </details>

@@ -25,13 +25,31 @@ export const uuid = Schema.String.check(Schema.isUUID())
 export const invalid = Schema.TaggedStruct("Invalid", {}).annotate({ httpApiStatus: 400 })
 
 /**
- * Missing or insufficient authority, reported as HTTP 401.
+ * A missing, expired or revoked session, reported as HTTP 401. Browser clients sign out on this response.
  *
  * @stability unstable
  * @category errors
  * @since 0.0.1
  */
 export const unauthorized = Schema.TaggedStruct("Unauthorized", {}).annotate({ httpApiStatus: 401 })
+
+/**
+ * A valid session that a policy, grant or kill switch refuses, reported as HTTP 403. The session stays signed in.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export const forbidden = Schema.TaggedStruct("Forbidden", {}).annotate({ httpApiStatus: 403 })
+
+/**
+ * A connected account that the owner must reconnect, reported as HTTP 403. The session stays signed in.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export const reauthorize = Schema.TaggedStruct("Reauthorize", {}).annotate({ httpApiStatus: 403 })
 
 /**
  * An incompatible revision or replay, reported as HTTP 409.
@@ -81,6 +99,7 @@ export const unavailable = Schema.TaggedStruct("Unavailable", {}).annotate({ htt
 export const workflowErrors = [
   invalid,
   unauthorized,
+  forbidden,
   Schema.TaggedStruct("Missing", {}).annotate({ httpApiStatus: 404 }),
   conflict,
   unavailable

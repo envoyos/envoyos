@@ -5,16 +5,15 @@
  * @since 0.0.1
  */
 import { forApplication, integrations } from "@envoyos/api/Integrations"
-import { denied, Unauthorized } from "@envoyos/identity/Contract"
+import { denied } from "@envoyos/identity/Contract"
 import { appCookie } from "@envoyos/identity/Sessions"
-import { IntegrationError, type Principal, reject } from "@envoyos/integrations/Authority"
+import { type Principal, reject } from "@envoyos/integrations/Authority"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
 import * as Health from "@envoyos/integrations/Health"
 import * as OAuth from "@envoyos/integrations/providers/google/OAuth"
-import { ProviderError } from "@envoyos/integrations/providers/Operations"
 import { review } from "@envoyos/integrations/Review"
 import * as Sync from "@envoyos/integrations/Sync"
 import { Effect } from "effect"
@@ -24,51 +23,29 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { session } from "../identity/BrowserSession.ts"
 import { availableApps } from "./Installed.ts"
+import { failure, type GoogleOutcome, googleOutcome } from "./Outcomes.ts"
 
-const failure = (error: unknown) => {
-  const respond = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
+const principal = (apps: ReadonlyArray<string>, app: string) =>
+  session(apps, app, (call) => Effect.gen(function*() {
+    if (call.actor?.kind !== "owner") return yield* denied
 
-  if (error instanceof Unauthorized) return respond(401, "Unauthorized")
-
-  if (error instanceof IntegrationError || error instanceof ProviderError) {
-    switch (error.reason) {
-      case "Limited":
-        return respond(429, "Limited")
-      case "Invalid":
-        return respond(400, "Invalid")
-      case "Missing":
-        return respond(404, "Missing")
-      case "Conflict":
-      case "IdentityChanged":
-        return respond(409, "Conflict")
-      case "Denied":
-      case "Unauthorized":
-      case "Reauthorize":
-      case "UnsupportedScope":
-        return respond(401, "Unauthorized")
+    return {
+      owner: call.actor.id,
+      fresh: call.actor.fresh,
+      apps: app === "system" ? yield* availableApps(call, apps) : [app],
+      trace: call.traceId
     }
-  }
-
-  return respond(503, "Unavailable")
-}
+  }))
 
 const authorize =
   (apps: ReadonlyArray<string>, app: string) => <A, E, R>(work: (principal: Principal) => Effect.Effect<A, E, R>) =>
-    session(apps, app, (call) => Effect.gen(function*() {
-      if (call.actor?.kind !== "owner") return yield* denied
-
-      return {
-        owner: call.actor.id,
-        fresh: call.actor.fresh,
-        apps: app === "system" ? yield* availableApps(call, apps) : [app],
-        trace: call.traceId
-      }
-    })).pipe(Effect.flatMap(work), Effect.catch(failure))
+    principal(apps, app).pipe(Effect.flatMap(work), Effect.catch(failure))
 
 const first = <A>(rows: ReadonlyArray<A>) => rows.length ? Effect.succeed(rows[0]) : Effect.fail(reject("Missing"))
 
 /**
- * OAuth always returns to the fixed API host. The cookie never leaves the server.
+ * OAuth always returns to the fixed API host. The cookie never leaves the server. The callback then sends the browser
+ * to the Console accounts page with a fixed `google` result code instead of a JSON error.
  *
  * @stability unstable
  * @category operations
@@ -78,6 +55,7 @@ export const integrationRoutes = (config: ServerConfig) => {
   const apps = config.apps.map((app) => app.id)
   const owner = authorize(apps, "system")
   const callback = "https://api." + config.domain + config.suffix + "/integrations/google/callback"
+  const accounts = config.branding.origins.console + "/accounts?google="
 
   const layer = HttpApiBuilder.group(
     HttpApi.make("workspace").add(integrations),
@@ -97,19 +75,27 @@ export const integrationRoutes = (config: ServerConfig) => {
 
         return yield* OAuth.start(actor, request.cookies[appCookie("system")], callback, payload)
       })),
-      callback: ({ query }) => owner((actor) => Effect.gen(function*() {
+      callback: Effect.fnUntraced(function*({ query }) {
         const request = yield* HttpServerRequest.HttpServerRequest
 
-        yield* Connections.connectGoogle(
-          actor,
-          request.cookies[appCookie("system")],
-          callback,
-          query.state,
-          query.error ? undefined : query.code
+        const outcome = yield* principal(apps, "system").pipe(
+          Effect.flatMap((actor) =>
+            Connections.connectGoogle(
+              actor,
+              request.cookies[appCookie("system")],
+              callback,
+              query.state,
+              query.error ? undefined : query.code
+            )
+          ),
+          Effect.as<GoogleOutcome>("connected"),
+          Effect.catch((error) => Effect.succeed(googleOutcome(error, query.error !== undefined)))
         )
 
-        return HttpServerResponse.redirect("/docs")
-      })),
+        return HttpServerResponse.redirect(accounts + outcome).pipe(
+          HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
+        )
+      }),
       workspace: () => owner(Connections.workspace),
       token: ({ payload }) => owner((actor) => Connections.connectToken(actor, payload)),
       posthog: ({ payload }) => owner((actor) => Connections.connectToken(actor, payload)),
@@ -155,7 +141,7 @@ export const applicationIntegrations = (apps: ReadonlyArray<string>, app: string
     const rows = yield* Bindings.list(principal, app)
     const selected = rows.find((row) => row.id === binding)
 
-    if (!selected) return yield* denied
+    if (!selected) return yield* reject("Missing")
 
     return new Set(selected.operations)
   })

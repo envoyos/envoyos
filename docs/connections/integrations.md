@@ -45,8 +45,10 @@ These controls apply to requests through EnvoyOS. Restrict network egress at the
 
 ### Provider setup
 
-- [Google and PostHog](providers.md). Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the exact API URL ending in `/integrations/google/callback`. POST `label` and `operations` to `/system/connections/google` and navigate to the returned URL in the same browser. The callback expires in five minutes. For PostHog, POST `label`, `key` and `origin` to `/system/connections/posthog`. Set `POSTHOG_ORIGINS` only for additional trusted HTTPS origins, separated by commas.
+- [Google and PostHog](providers.md). Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register the exact API URL ending in `/integrations/google/callback`. POST `label` and `operations` to `/system/connections/google` and navigate to the returned URL in the same browser. The callback expires in five minutes. It always returns to Console at `/accounts?google=<result>`, where the result is `connected`, `cancelled`, `signin`, `expired`, `incomplete`, `mismatch` or `failed`. Provider error text never reaches the browser. For PostHog, POST `label`, `key` and `origin` to `/system/connections/posthog`. Set `POSTHOG_ORIGINS` only for additional trusted HTTPS origins, separated by commas.
 - [GitHub, Cloudflare and Vercel](developer-providers.md) and [Resend and Anthropic](communication-providers.md). POST `provider`, `label` and `key` to `/system/connections/token`. The server chooses the provider host. Use dedicated, restricted tokens where supported.
+
+Owner and app integration routes return HTTP 401 `Unauthorized` only for a missing, expired or revoked session. Console signs out on that response. A grant, policy or kill switch refusal returns HTTP 403 `Forbidden`. A connection that lost consent or scopes returns HTTP 403 `Reauthorize`. Neither ends the session. Reconnect the account and retry.
 
 Use `reconnect` with the connection ID for the same remote identity. Reconnection invalidates prior bindings. A different identity needs a separate connection. Ordinary Google token refresh preserves bindings. Check health with `POST /system/connections/:id/test`. Disconnect at `POST /system/connections/:id/disconnect`. Local access stops first. Check the remote revocation status and revoke API keys at their issuer.
 

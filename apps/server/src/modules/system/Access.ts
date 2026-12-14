@@ -14,7 +14,8 @@ import { HttpServerResponse } from "effect/http"
 import { session } from "../identity/BrowserSession.ts"
 
 /**
- * Maps event, job and schedule failures to safe HTTP responses.
+ * Maps event, job and schedule failures to safe HTTP responses. Only an invalid session returns 401. A policy refusal
+ * returns 403 so browser clients keep the session.
  *
  * @stability unstable
  * @category operations
@@ -24,7 +25,7 @@ export const failure = (error: unknown) => {
   const reject = (status: number, _tag: string) => Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag }, { status }))
   if (error instanceof Unauthorized) return reject(401, "Unauthorized")
   if (error instanceof EventError || error instanceof JobError || error instanceof ScheduleError) {
-    if (error.reason === "Denied") return reject(401, "Unauthorized")
+    if (error.reason === "Denied") return reject(403, "Forbidden")
     if (error.reason === "Missing") return reject(404, "Missing")
     if (error.reason === "Invalid") return reject(400, "Invalid")
     if (error.reason !== "Busy") return reject(409, "Conflict")

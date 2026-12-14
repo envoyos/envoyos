@@ -10,9 +10,10 @@ import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
 import { useForm } from "@tanstack/react-form"
-import { Cause, Option, Predicate, Schema } from "effect"
+import { Schema } from "effect"
 import { useEffect, useState } from "react"
 
+import { accessFailure, failureTag } from "../lib/accessFailure.ts"
 import { type Change, labels } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
 import { title } from "../lib/records.ts"
@@ -81,8 +82,7 @@ export function Confirm(
     complete(result.value)
   }, [started, result, complete, review])
 
-  const error = result._tag === "Failure" ? Option.getOrUndefined(Cause.findErrorOption(result.cause)) : null
-  const reason = Predicate.isObject(error) ? error._tag : null
+  const reason = failureTag(result)
   return (
     <Dialog
       open
@@ -158,7 +158,7 @@ export function Confirm(
                 ? "This record changed. Refresh before trying again."
                 : reason === "Unauthorized"
                 ? "Sign in again to confirm access."
-                : "Couldn’t complete this action. Check the current state before retrying."}
+                : accessFailure(result) ?? "Couldn’t complete this action. Check the current state before retrying."}
             </p>
           )}
           <footer>

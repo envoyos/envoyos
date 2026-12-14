@@ -5,8 +5,8 @@
  * @since 0.0.1
  */
 import { mcp } from "@envoyos/api/Mcp"
-import { denied, Unauthorized } from "@envoyos/identity/Contract"
-import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
+import { denied } from "@envoyos/identity/Contract"
+import { type Principal, reject } from "@envoyos/integrations/Authority"
 import * as Clients from "@envoyos/mcp/Clients"
 import { catalogue } from "@envoyos/mcp/Installed"
 import { server } from "@envoyos/mcp/Server"
@@ -16,7 +16,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { session } from "../identity/BrowserSession.ts"
 import { availableApps } from "../integrations/Installed.ts"
-import { failure } from "../system/Access.ts"
+import { failure } from "../integrations/Outcomes.ts"
 
 const audience = (config: ServerConfig) => "https://mcp." + config.domain + config.suffix + "/mcp"
 
@@ -50,10 +50,7 @@ export const mcpRoutes = (config: ServerConfig) => {
       const active = yield* availableApps(call, apps)
       const tools = yield* catalogue(call.tx)
       return { owner: call.actor.id, fresh: call.actor.fresh, trace: call.traceId, apps: active, tools }
-    })).pipe(
-      Effect.flatMap(work),
-      Effect.catch((error) => failure(error instanceof IntegrationError ? new Unauthorized() : error))
-    )
+    })).pipe(Effect.flatMap(work), Effect.catch(failure))
 
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(mcp), "mcp", (handlers) => handlers.handleAll({
     catalogue: () =>
@@ -66,7 +63,7 @@ export const mcpRoutes = (config: ServerConfig) => {
     issue: ({ payload }) =>
       owner((actor) => Effect.gen(function*() {
         const scopes = yield* Effect.forEach(payload.scopes, (scope) => Effect.gen(function*() {
-          if (scope.revision !== undefined) return yield* denied
+          if (scope.revision !== undefined) return yield* reject("Invalid")
           const available = actor.tools.filter((t) => t.app === scope.app)
           if (!available.length || !scope.native) return scope
           if (
@@ -74,7 +71,7 @@ export const mcpRoutes = (config: ServerConfig) => {
             scope.tools.some((name) =>
               !available.some((t) => t.name === name && (t.access === "read" || scope.native === "write"))
             )
-          ) return yield* denied
+          ) return yield* reject("Invalid")
           return { ...scope, revision: available[0].revision }
         }))
         return yield* Clients.issue(actor, audience(config), { ...payload, scopes }, actor.tools.map((t) => t.app))

@@ -10,7 +10,7 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { blocked } from "@envoyos/database/Capabilities"
 import { Database } from "@envoyos/database/Database"
 import { audit, denied } from "@envoyos/identity/Contract"
-import { context, fresh, type Principal } from "@envoyos/integrations/Authority"
+import { context, fresh, type Principal, reject } from "@envoyos/integrations/Authority"
 import { resolve } from "@envoyos/integrations/Bindings"
 import type { registration } from "@envoyos/protocol/Mcp"
 import { and, desc, eq } from "drizzle-orm"
@@ -52,31 +52,31 @@ export const issue = Effect.fn("Mcp.issue")(
     const { grants, lifetime, ...details } = input
     const unique = new Set(grants.map((item) => item.binding + "." + item.operation))
 
-    if (unique.size !== grants.length) return yield* denied
+    if (unique.size !== grants.length) return yield* reject("Invalid")
     const selected = new Set(input.scopes.map((scope) => scope.app))
 
     if (!selected.size || selected.size !== input.scopes.length || grants.some((g) => !selected.has(g.app))) {
-      return yield* denied
+      return yield* reject("Invalid")
     }
 
     for (const scope of input.scopes) {
-      if (!principal.apps.includes(scope.app)) return yield* denied
+      if (!principal.apps.includes(scope.app)) return yield* reject("Denied")
       if (
         scope.native
           ? !nativeApps.includes(scope.app)
           : !grants.some((g) => g.app === scope.app) || scope.tools !== undefined
-      ) return yield* denied
+      ) return yield* reject("Invalid")
     }
 
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const call = yield* context(tx, principal)
 
-      if (yield* blocked(tx, "mcp", [...selected])) return yield* denied
+      if (yield* blocked(tx, "mcp", [...selected])) return yield* reject("Denied")
 
       for (const grant of grants) {
         const { binding } = yield* resolve(tx, principal, grant.app, grant.binding, grant.revision, grant.operation)
 
-        if (binding.target !== grant.target) return yield* denied
+        if (binding.target !== grant.target) return yield* reject("Conflict")
       }
 
       const [row] = yield* tx.insert(Tables.clients).values({
@@ -119,7 +119,7 @@ export const revoke = Effect.fn("Mcp.revoke")(function*(principal: Principal, id
       .where(and(eq(clients.owner, principal.owner), kind === "client" ? eq(clients.id, id) : eq(sessions.id, id)))
       .limit(1)
 
-    if (!client) return yield* denied
+    if (!client) return yield* reject("Missing")
 
     if (kind === "client") {
       yield* tx.update(clients).set({ revoked: true }).where(eq(clients.id, id))

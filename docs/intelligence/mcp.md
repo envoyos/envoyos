@@ -60,6 +60,10 @@ hour or when the token expires, whichever comes first. Reinitialize on HTTP 404.
 use `POST /system/mcp/clients/:id/revoke`. HTTP 401 means the token failed validation. On HTTP 429, respect
 `Retry-After`. Each client can make 60 requests per minute.
 
+The owner routes under `/system/mcp` keep the Console session on business failures. They return HTTP 400 for an
+invalid scope or tool list, 403 `Forbidden` when app access or a kill switch blocks the grant, 404 for an unknown
+client or session, and 409 when a binding target changed. Only an invalid owner session returns HTTP 401.
+
 ## Expose an installed tool
 
 Declare a job with object input and output schemas and the `mcp.tools` capability. Add a tool with its local name, job, description and `read` or `write` risk to the manifest. Enable `jobs.run`, `mcp.tools` and the job's other grants. Start the [application worker](../execution/workers.md#run-an-installed-application-worker).

@@ -24,6 +24,7 @@ import { useState } from "react"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { accessFailure } from "../../../lib/accessFailure.ts"
 import type { Entry } from "../../../lib/records.ts"
 import { Choice } from "./Choice.tsx"
 
@@ -163,7 +164,7 @@ export function AccountDialog({ current, close }: { current?: Entry; close: () =
             {error && <p role="alert" className="text-danger">{error}</p>}
             {result._tag === "Failure" && (
               <p role="alert" className="text-danger">
-                Could not connect. Check account access and your owner session.
+                {accessFailure(result) ?? "Could not connect. Check account access and your owner session."}
               </p>
             )}
           </DialogBody>

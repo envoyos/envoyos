@@ -8,7 +8,7 @@ import * as Integrations from "@envoyos/protocol/Integrations"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { limited, uuid, workflowErrors } from "./Contract.ts"
+import { limited, reauthorize, uuid, workflowErrors } from "./Contract.ts"
 
 const nullable = Schema.NullOr(Schema.String)
 
@@ -20,7 +20,7 @@ const params = { id: uuid }
 
 const query = { q: Schema.optionalKey(Schema.String) }
 
-const error = [...workflowErrors, limited]
+const error = [...workflowErrors, limited, reauthorize]
 
 const revision = Schema.Int.check(Schema.isGreaterThan(0))
 

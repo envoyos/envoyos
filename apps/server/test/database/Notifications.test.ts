@@ -3,6 +3,8 @@ import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
+import { publish } from "@envoyos/events/Outbox"
+import { outbox } from "@envoyos/events/Schema"
 import { invitationAccess, invitationValid } from "@envoyos/identity/access/Invitations"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import * as Channels from "@envoyos/notifications/Channels"
@@ -358,6 +360,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         yield* route({ ...message, text: "", token: button(telegram[2]), raw: { update_id: 9 } }),
         "queued"
       )
+      assert.isTrue(yield* Effect.isFailure(notify(account, tasks, "review", { ...alert, platform: true })))
+
+      const revoked = yield* notify(account, tasks, "review", { ...alert, dedupe: "revoked" })
+      yield* db.update(installations).set({ grants: ["jobs.run"] }).where(eq(installations.id, tasks.id))
+
+      yield* db.transaction((tx) => Effect.gen(function*() {
+        const id = yield* publish(tx, { app: tasks.id, name: "workflow.approval.requested", id: randomUUID() })
+        const [event] = yield* tx.select().from(outbox).where(eq(outbox.id, id))
+        yield* Inbox.enqueue(tx, event)
+      }))
+      yield* tick
+      yield* tick
+
+      const [approval] = yield* Inbox.list(account, { app: tasks.id, category: "approval" })
+      assert.strictEqual((yield* Inbox.inspect(account, revoked.id)).history[0].state, "muted")
+      assert.strictEqual((yield* Inbox.inspect(account, approval.id)).history[0].attempts, 1)
+
       yield* Pairing.unlink(account)
       assert.strictEqual(yield* route({ ...message, token: button(telegram[1]), raw: { update_id: 7 } }), "unlinked")
       const jobs = yield* db.select({ app: runs.app, input: runs.input }).from(runs).where(eq(runs.principal, account))

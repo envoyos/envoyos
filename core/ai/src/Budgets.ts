@@ -248,6 +248,7 @@ export const check = Effect.fnUntraced(function*(tx: Transaction, attempt: typeo
 
       alerts.push({
         app: config.app ?? "system",
+        platform: true,
         category: "budget",
         dedupe: "budget:" + id + ":" + usage.start + (constraint ? ":exceeded" : ""),
         urgency: "high",

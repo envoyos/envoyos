@@ -46,7 +46,8 @@ const claim = Effect.fnUntraced(function*(id: string) {
     for (const { delivery, source } of candidates) {
       const rule = yield* resolve(tx, channel.owner, source.content)
       const { content } = source
-      const installed = Schema.is(Schema.String.check(Schema.isUUID()))(content.app)
+      // Only the host can mark an alert as platform-issued. The app ID still selects owner preferences.
+      const installed = !content.platform && Schema.is(Schema.String.check(Schema.isUUID()))(content.app)
       const [app] = installed
         ? yield* tx.select().from(installations).where(eq(installations.id, content.app)).for("share")
         : []

@@ -77,7 +77,9 @@ Save a complete rule with `POST /system/notifications/preferences`. Read overrid
 
 Times use local minutes after midnight. This rule batches messages on Mondays at 09:00 and keeps 23:00 to 08:00 quiet. Sunday is zero. Omit weekday for daily delivery or omit digest for individual alerts. Urgent bypass applies only to urgent items on enabled channels.
 
-The dispatcher checks preferences again at delivery. A 429 retries after a minute for up to three total attempts. Timeouts, 5xx responses and interrupted sends leave an unknown result to avoid duplicate sends. Acceptance records provider acknowledgement only.
+The dispatcher checks preferences again at delivery. Workflow failures, integration failures, approvals and budget alerts follow the owner's routing rules for the affected app. EnvoyOS sends these alerts even when the app lacks `notifications.send`. The dispatcher checks that grant and the declared category again for app messages.
+
+A 429 retries after a minute for up to three total attempts. Timeouts, 5xx responses and interrupted sends leave an unknown result to avoid duplicate sends. Acceptance records provider acknowledgement only.
 
 ## Email invitations
 

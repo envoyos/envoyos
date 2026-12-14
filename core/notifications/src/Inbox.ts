@@ -126,6 +126,7 @@ export const enqueue = Effect.fn("Notifications.enqueue")(function*(tx: Transact
   yield* send(tx, owner.id, {
     ...alert,
     app: event.app,
+    platform: true,
     urgency: "high",
     dedupe: event.id,
     resource: { type, id: event.resourceId }

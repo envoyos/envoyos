@@ -22,6 +22,7 @@ const minute = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1439 }))
  */
 export const notification = Schema.Struct({
   app: key,
+  platform: Schema.optionalKey(Schema.Literal(true)),
   category: key,
   urgency: Schema.Literals(["normal", "high", "urgent"]),
   title: text(160),

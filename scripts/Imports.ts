@@ -11,9 +11,9 @@ import { posix } from "node:path"
 import { parseSync } from "oxc-parser"
 
 const browser =
-  /^(fixtures\/apps|apps\/(home|console|uikit|share)|packages\/(client|ui|react|protocol|api|sdk)|modules\/[^/]+\/(web|ui|extension|uikit))\//
+  /^(fixtures\/apps|apps\/(home|console|uikit|share)|packages\/(?!runtime\/)[^/]+|modules\/[^/]+\/(web|ui|extension|uikit))\//
 const server =
-  /^(core\/|apps\/(server|worker)\/|scripts\/|modules\/[^/]+\/server\/|@envoyos\/(core|crypto|runtime|database|storage|sharing|identity|server|worker|workflows|events|ai|agents|mcp|recovery|telemetry|notifications|integrations|cache|search|settings|[^/]+-server)(\/|$)|@effect\/(platform-node|sql-pg))/
+  /^(core\/|apps\/(cli|server|worker)\/|packages\/runtime\/|scripts\/|modules\/[^/]+\/server\/|@envoyos\/|@effect\/(platform-node|sql-pg))/
 
 function checkBoundary(file: string, target: string) {
   if (file.startsWith("core/") && /^(apps|modules|fixtures\/apps)\//.test(target)) {
@@ -30,7 +30,7 @@ function checkBoundary(file: string, target: string) {
   const nodeTool = /\/(?:test\/(?:fixtures|unit)\/|vite\.config\.ts$)/.test(file)
   if (
     browser.test(file) &&
-    (target.startsWith("packages/runtime/") || server.test(target) || (!nodeTool && isBuiltin(target)))
+    (server.test(target) || (!nodeTool && isBuiltin(target)))
   ) {
     return "browser code cannot import server code"
   }

@@ -13,36 +13,56 @@ version=0.1.0-beta.0
 echo beta > artifacts/channel
 echo "{\"version\":\"$version\"}" >release.json
 cp release.json apps/cli/package.json
-mkdir package
+mkdir package .changeset
+cp "$root/.changeset/config.json" .changeset/
+echo '{"name":"fixture","private":true}' >package.json
+printf 'packages:\n  - packages/*\n' >pnpm-workspace.yaml
 for id in sdk runtime testing react ui; do
   jq --arg v "$version" '.version=$v' "$root/packages/$id/package.json" >package/package.json
+  mkdir -p "packages/$id"
+  cp package/package.json "packages/$id/"
   tar -czf "artifacts/envoyos-$id-$version.tgz" package
 done
+export CALLS="$work/calls"
+cat >pnpm <<'PNPM'
+#!/usr/bin/env bash
+set -eu
+if [[ $1 == --version || $1 == -v ]]; then echo 12.29.0; exit; fi
+[[ $1 == publish && -f $2 && $2 == *.tgz ]] || exit 99
+echo "$@" >>"$CALLS"
+if [[ $2 == *"${fail:-never}"* ]]; then exit 17; fi
+PNPM
 cat >npm <<'NPM'
 #!/usr/bin/env bash
 set -eu
-echo "$@" >>calls
-if [[ $1 == publish && $2 == *"${fail:-never}"* ]]; then exit 17; fi
+[[ $1 == dist-tag ]] || exit 99
+echo "$@" >>"$CALLS"
 NPM
 printf '%s\n' '#!/bin/sh' 'exit 99' >curl
-chmod +x curl npm
+chmod +x curl npm pnpm
 publisher="$root/scripts/distribution/Npm.sh"
+publish() {
+  "$root/node_modules/.bin/changeset" publish --from-pack-dir artifacts --no-git-tag
+}
 bash "$publisher" prepare
-bash "$publisher" publish
-test "$(grep -c '^publish .* --provenance --tag beta$' calls)" = 5
+bash "$publisher" plan
+publish
+test "$(grep -c '^publish .* --access public --tag beta ' calls)" = 5
 : >calls
-if fail=runtime bash "$publisher" publish; then exit 1; fi
-test "$(wc -l <calls)" -eq 2
+if fail=sdk publish; then exit 1; fi
+test "$(wc -l <calls)" -eq 1
 : >calls
 sdk=$(awk 'NR==1 {print $1}' artifacts/npm-integrity.txt)
-NPM_ACCEPTED="$sdk" bash "$publisher" publish
-test "$(grep -c '^publish .* --provenance --tag beta$' calls)" = 4
+NPM_ACCEPTED="$sdk" bash "$publisher" plan
+publish
+test "$(grep -c '^publish .* --access public --tag beta ' calls)" = 4
 grep -q "^dist-tag add @envoyos/sdk@$version beta " calls
+if grep -q '^publish .*envoyos-sdk-' calls; then exit 1; fi
 : >calls
-if NPM_ACCEPTED="$sdk sha512-$(openssl rand -base64 64 | tr -d '\n')" bash "$publisher" publish; then exit 1; fi
+if NPM_ACCEPTED="$sdk sha512-$(openssl rand -base64 64 | tr -d '\n')" bash "$publisher" plan; then exit 1; fi
 test ! -s calls
 printf x >>artifacts/npm-integrity.txt
-if bash "$publisher" publish; then exit 1; fi
+if bash "$publisher" plan; then exit 1; fi
 test ! -s calls
 
 # Exercise both bootstrap paths under the system Bash, including macOS Bash 3.2.

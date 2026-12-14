@@ -175,10 +175,20 @@ jobs:
           node --conditions=workspace-source scripts/distribution/Publish.ts
           node --conditions=workspace-source scripts/distribution/Artifacts.ts
       - uses: ./.github/actions/npm
-      - name: Publish verified packages directly to the release channel
+        if: inputs.npm_accepted != ''
+      - name: Prepare the Changesets plan from verified archives
         env:
           NPM_ACCEPTED: ${{ inputs.npm_accepted }}
-        run: bash scripts/distribution/Npm.sh publish
+        run: bash scripts/distribution/Npm.sh plan
+      - name: Publish verified packages with Changesets
+        uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          script: pnpm exec changeset publish --from-pack-dir ${{ env.RELEASE_DIR }} --no-git-tag
+          create-github-releases: false
+          push-git-tags: false
+        env:
+          NPM_CONFIG_PROVENANCE: "true"
+          PNPM_CONFIG_PROVENANCE: "true"
       - name: Publish the reviewed commit and update the channel
         if: ${{ !inputs.dry_run }}
         env:

@@ -62,7 +62,7 @@ When ready, set the Actions repository variable `RELEASE_ENABLED` to `true` and 
 4. For a rehearsal, dispatch `gh workflow run release.yml --repo envoyos/envoyos --ref main -f dry_run=true` with a generated release record and public key on main. This builds all four binaries and tests the installer with a disposable key. A live run continues automatically after checks pass.
 5. Use `sh scripts/test/ReleaseTrain.sh` for a local fixture run. It needs Git, jq, npm and the pinned workspace tools. It never publishes. Run `bash scripts/test/Npm.sh` for simulated registry failures. Run `pnpm test:consumer --output research/scratchpad/packages` to build and install the real tarballs in Docker.
 
-CI tests the five archives against three starter applications, signs their integrity list and publishes with provenance directly under `beta`, `rc` or `latest`. It relies on npm’s publish response. Registry reads never gate the images, GitHub release or signed channel feed. If a later package fails, earlier packages may already have their channel tag.
+CI tests the five archives against three starter applications and signs their integrity list. The Changesets publish action runs `changeset publish --from-pack-dir` on those same archives with provenance under `beta`, `rc` or `latest`. It relies on npm’s publish response. Registry reads never gate the images, GitHub release or signed channel feed. If a later package fails, earlier packages may already have their channel tag.
 
 After npm serves the packages, run the read-only [Release smoke](../../.github/workflows/release-smoke.yml) workflow on main. It checks the signed digests, downloaded archives and provenance for an exact version. It can be run again independently.
 
@@ -70,7 +70,7 @@ After npm serves the packages, run the read-only [Release smoke](../../.github/w
 gh workflow run release-smoke.yml --repo envoyos/envoyos --ref main -f version=0.1.0-beta.0
 ```
 
-If npm accepted part of a release before GitHub created the tag, dispatch Release on main with `dry_run=false`. In `npm_accepted`, paste only the space-separated `sha512-…` values from the failed job’s successful `Accepted` lines. CI requires identical archives and sets their channel tags instead of republishing them. Leave this field empty for normal releases. If only promotion failed, rerun that job on the original run.
+If npm accepted part of a release before GitHub created the tag, dispatch Release on main with `dry_run=false`. In `npm_accepted`, paste only the space-separated `sha512-…` values from `npm-integrity.txt` for packages listed as successfully published by Changesets. CI requires identical archives and sets their channel tags instead of republishing them. Leave this field empty for normal releases. If only promotion failed, rerun that job on the original run.
 
 Each release includes Linux and macOS binaries for AMD64 and ARM64, a signed checksum list, an installer, a Homebrew formula, deployment files, a channel manifest, the public key and a changelog. Only stable updates GitHub Latest and the tap. The separate `channels` prerelease must allow asset replacement. Hosts fetch the selected `beta.json`, `rc.json` or `stable.json` there.
 

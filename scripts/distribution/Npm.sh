@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Publish tested archives directly. Registry propagation is checked separately by Release smoke.
+# Bind the Changesets artifact plan to the tested archives and the signed SHA-512 list.
 set -euo pipefail
-mode=${1:?Expected prepare or publish}
+mode=${1:?Expected prepare or plan}
 dir=${RELEASE_DIR:?}
 version=$(jq -er .version release.json)
 channel=$(cat "$dir/channel")
@@ -14,7 +14,7 @@ esac
 [[ "$version" == "$(jq -er .version apps/cli/package.json)" ]]
 case "$mode" in
   prepare) ;;
-  publish)
+  plan)
     [[ "$GITHUB_REPOSITORY" == envoyos/envoyos && "$GITHUB_REF" == refs/heads/main && "$GITHUB_ACTIONS" == true ]]
     [[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:?Missing GitHub OIDC permission}" ]]
     ;;
@@ -49,12 +49,20 @@ for hash in ${accepted[@]+"${accepted[@]}"}; do
   }
 done
 
+# Artifact mode takes the tag from the plan and skips registry discovery.
+: >"$work/releases"
 for id in "${ids[@]}"; do
   archive="envoyos-$id-$version.tgz"
   if grep -Fq "  $archive" "$work/accepted"; then
     npm dist-tag add "@envoyos/$id@$version" "$tag" --registry="$registry"
-  else
-    npm publish "$dir/$archive" --registry="$registry" --access public --ignore-scripts --provenance --tag "$tag"
+    continue
   fi
-  awk -v file="$archive" '$2==file {print "Accepted " file ": " $1}' "$work/npm-integrity.txt"
+  digest=$(openssl dgst -sha256 -binary "$dir/$archive" | openssl base64 -A)
+  jq -nc --arg name "@envoyos/$id" --arg version "$version" --arg tag "$tag" \
+    --arg path "$archive" --arg integrity "sha256-$digest" \
+    '{kind:"publish", name:$name, version:$version, access:"public", tag:$tag,
+      tarball:{path:$path, integrity:$integrity}}' >>"$work/releases"
 done
+# Keep the SDK ahead of its dependents. Empty groups are omitted on recovery.
+jq -s '{version:1, plan:group_by(.name != "@envoyos/sdk")}' "$work/releases" >"$dir/publish-plan.json"
+cat "$dir/npm-integrity.txt"

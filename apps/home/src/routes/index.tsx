@@ -16,6 +16,7 @@ export const Route = createFileRoute("/")({ component: HomeRoute })
 const scenarios = {
   home: "Workspace",
   launcher: "Launcher",
+  activity: "Activity",
   empty: "No installed apps",
   offline: "Offline",
   loading: "Loading"

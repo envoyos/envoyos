@@ -10,7 +10,7 @@ Collections open in Table unless you saved a different layout. In Display option
 
 For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.
 
-Home reads a personal summary from `/system/home`. Use Customize to reorder or hide sections. Signed-in preferences follow the owner account. Returning to Home refreshes the summary.
+Open Activity in the Home dock for the personal summary from `/system/home`. Use Customize to reorder or hide sections. Signed-in layout choices follow the owner account. Wallpaper and icon images stay in the browser. Returning to Home refreshes the summary.
 
 Serve the Console build only on the private operator host. The development edge config does not provision production DNS or private access.
 

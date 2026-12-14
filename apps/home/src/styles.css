@@ -1,4 +1,6 @@
 @import "@envoyos/ui/system.css";
 @import "@envoyos/react-host/access.css";
+@import "./features/home/windows.css";
+@import "./features/home/desktop.css";
 
 @source "./";

@@ -5,7 +5,8 @@ import * as Executions from "@envoyos/integrations/Executions"
 import * as OAuth from "@envoyos/integrations/providers/google/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import * as Sync from "@envoyos/integrations/Sync"
-import { Effect, Redacted } from "effect"
+import { Deferred, Effect, Fiber, Redacted } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
@@ -231,9 +232,32 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
 
         yield* TestClock.adjust("61 seconds")
 
+        const sent = yield* Deferred.make<(response: Response) => void>()
+        const delayedFetch: typeof fetch = () =>
+          new Promise<Response>((resolve) => {
+            Deferred.doneUnsafe(sent, Effect.succeed(resolve))
+          })
+        const delayed = yield* Effect.forkChild(
+          report(first).pipe(Effect.provideService(FetchHttpClient.Fetch, delayedFetch))
+        )
+
+        const reply = yield* Deferred.await(sent)
+
         assert.strictEqual((yield* report(second)).receipt.reason, "Unauthorized")
         assert.include(yield* Effect.flip(report(first)), { reason: "Denied" })
         assert.deepStrictEqual(reports, ["11", "22", "11", "22"])
+
+        const replacement = yield* Connections.connectToken(owner, {
+          origin,
+          label: "Metrics",
+          key: Redacted.make(key),
+          reconnect: account.id
+        })
+
+        reply(new Response(null, { status: 401 }))
+
+        assert.strictEqual((yield* Fiber.join(delayed)).receipt.reason, "Unauthorized")
+        assert.deepStrictEqual((yield* Connections.list(owner.owner, account.id))[0], replacement)
       }).pipe(Effect.provide([services, runtime]))
     }))
 })

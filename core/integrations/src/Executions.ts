@@ -92,7 +92,9 @@ const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, r
     const [previous] = yield* tx.select().from(executions).where(actions(owner, app, key)).for("update")
 
     if (previous && previous.digest !== hash) return yield* reject("Conflict")
-    if (previous && previous.state !== "approved") return { row: previous, start: false }
+    if (previous && previous.state !== "approved") {
+      return { row: previous, start: false, connectionRevision: account.revision }
+    }
 
     const pending = !previous && operation.risk !== "read"
 
@@ -129,43 +131,48 @@ const reserve = Effect.fnUntraced(function*(principal: Principal, app: string, r
       yield* publish(tx, { name: "integration.approval", app, id: row.id, trace: principal.trace })
     }
 
-    return { row, start: !pending }
+    return { row, start: !pending, connectionRevision: account.revision }
   }))
 })
 
-const send = Effect.fnUntraced(function*(principal: Principal, row: Receipt, request: Invocation) {
-  const db = yield* Database
-  const access = yield* credential(principal, row.connection)
-  const { operation, account } = yield* db.transaction((tx) =>
-    resolve(tx, principal, row.app, row.binding, row.revision, row.operation)
-  )
+const send = Effect.fnUntraced(
+  function*(principal: Principal, row: Receipt, request: Invocation, connectionRevision: number) {
+    const db = yield* Database
+    const access = yield* credential(principal, row.connection, connectionRevision)
+    const { operation, account } = yield* db.transaction((tx) =>
+      resolve(tx, principal, row.app, row.binding, row.revision, row.operation)
+    )
 
-  if (account.id !== access.account.id || account.revision !== access.account.revision) return yield* reject("Conflict")
+    if (account.id !== access.account.id || account.revision !== access.account.revision) {
+      return yield* reject("Conflict")
+    }
 
-  yield* Metric.update(Metric.counter("platform_integrations_requests"), 1)
+    yield* Metric.update(Metric.counter("platform_integrations_requests"), 1)
 
-  if (operation.provider === "workspace") {
-    const local = yield* LocalTools
-    const input = yield* validate(operation, request.input)
+    if (operation.provider === "workspace") {
+      const local = yield* LocalTools
+      const input = yield* validate(operation, request.input)
 
-    if (row.target !== "self" || request.cursor) return yield* reject("Invalid")
+      if (row.target !== "self" || request.cursor) return yield* reject("Invalid")
 
-    const data = yield* local({ actor: principal, app: row.app, id: row.id, operation: operation.name, input })
+      const data = yield* local({ actor: principal, app: row.app, id: row.id, operation: operation.name, input })
 
-    return { data, next: null }
+      return { data, next: null }
+    }
+
+    return yield* execute(operation, {
+      token: access.token,
+      origin: access.origin,
+      target: row.target,
+      input: request.input,
+      cursor: request.cursor ?? null
+    })
   }
-
-  return yield* execute(operation, {
-    token: access.token,
-    origin: access.origin,
-    target: row.target,
-    input: request.input,
-    cursor: request.cursor ?? null
-  })
-})
+)
 
 /**
  * Resubmitting the same key returns its receipt. Only an approved pending request can resume.
+ * A late result updates the receipt but cannot change a replacement connection's health.
  *
  * @stability unstable
  * @category operations
@@ -178,11 +185,11 @@ export const invoke = Effect.fn("Integrations.invoke")(
     request: Invocation,
     source: "app" | "sync" | "owner" | "agent" | "mcp" = "app"
   ) {
-    const { row, start } = yield* reserve(principal, app, request, source)
+    const { row, start, connectionRevision } = yield* reserve(principal, app, request, source)
 
     if (!start) return { receipt: row, data: null, next: null }
 
-    const result = yield* Effect.result(send(principal, row, request))
+    const result = yield* Effect.result(send(principal, row, request, connectionRevision))
     const db = yield* Database
     const now = yield* Clock.currentTimeMillis
     const error = result._tag === "Failure" ? result.failure : null
@@ -215,7 +222,7 @@ export const invoke = Effect.fn("Integrations.invoke")(
         : 0
       const revoked = reason === "Unauthorized" || reason === "Reauthorize"
 
-      if (account.state === "active") {
+      if (account.state === "active" && account.revision === connectionRevision) {
         yield* tx.update(connections).set({
           lastUsed: now,
           failures: count,

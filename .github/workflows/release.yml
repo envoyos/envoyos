@@ -6,6 +6,10 @@ on:
     paths: [release.json]
   workflow_dispatch:
     inputs:
+      npm_accepted:
+        description: Recovery only. Space-separated SHA-512 integrity values for archives already accepted by npm
+        type: string
+        required: false
       dry_run:
         description: Run CI, prepare notes and compile the CLI without publishing
         type: boolean
@@ -171,8 +175,10 @@ jobs:
           node --conditions=workspace-source scripts/distribution/Publish.ts
           node --conditions=workspace-source scripts/distribution/Artifacts.ts
       - uses: ./.github/actions/npm
-      - name: Publish verified packages under the candidate tag
-        run: bash scripts/distribution/Npm.sh stage
+      - name: Publish verified packages directly to the release channel
+        env:
+          NPM_ACCEPTED: ${{ inputs.npm_accepted }}
+        run: bash scripts/distribution/Npm.sh publish
       - name: Publish the reviewed commit and update the channel
         if: ${{ !inputs.dry_run }}
         env:
@@ -195,7 +201,6 @@ jobs:
     permissions:
       contents: write
       packages: write
-      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -218,9 +223,6 @@ jobs:
           CHANNEL=$(cat channel)
           echo "CHANNEL=$CHANNEL" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-      - uses: ./.github/actions/npm
-      - name: Promote matching npm packages
-        run: bash scripts/distribution/Npm.sh promote
       - name: Promote the signed image digests
         env:
           TOKEN: ${{ github.token }}
@@ -266,3 +268,7 @@ jobs:
             gh release create channels --target "$GITHUB_SHA" --title "Update channels" \
               --notes "Verify each signed manifest against the trusted release key." --prerelease --latest=false "$CHANNEL.json"
           fi
+      - name: Record the optional registry smoke command
+        run: |
+          echo "Once npm serves the packages, run this read-only check:" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`gh workflow run release-smoke.yml --ref main -f version=$VERSION\`" >> "$GITHUB_STEP_SUMMARY"

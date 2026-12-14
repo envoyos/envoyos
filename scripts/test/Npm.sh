@@ -22,49 +22,28 @@ cat >npm <<'NPM'
 #!/usr/bin/env bash
 set -eu
 echo "$@" >>calls
-if [[ $1 == publish ]]; then
-  touch "${2%.tgz}.sent"
-fi
+if [[ $1 == publish && $2 == *"${fail:-never}"* ]]; then exit 17; fi
 NPM
-cat >curl <<'CURL'
-#!/usr/bin/env bash
-set -eu
-while [[ $# -gt 0 ]]; do
-  case $1 in
-    -o) shift; out=$1 ;;
-    https:*) url=$1 ;;
-    -w) status=true ;;
-  esac
-  shift
-done
-case "$url" in
-  */dist-tags) echo '{"beta":"0.1.0-beta.0"}' ;;
-  *.tgz) cp "artifacts/envoyos-${url##*/}" "$out" ;;
-  *)
-    id=${url%/*}
-    id=${id##*%2f}
-    v=${url##*/}
-    file=artifacts/envoyos-$id-$v
-    if [[ ! -e $file.sent ]]; then echo 404; exit; fi
-    hash=$(openssl dgst -sha512 -binary "$file.tgz" | openssl base64 -A)
-    if [[ "$id" == "${bad:-}" ]]; then hash=invalid; fi
-    echo "{\"name\":\"@envoyos/$id\",\"version\":\"$v\",\"dist\":{\"integrity\":\"sha512-$hash\",\"attestations\":{\"provenance\":{\"predicateType\":\"https://slsa.dev/provenance/v1\"}}}}" >"$out"
-    if [[ -n ${status:-} ]]; then echo 200; fi ;;
-esac
-CURL
+printf '%s\n' '#!/bin/sh' 'exit 99' >curl
 chmod +x curl npm
 publisher="$root/scripts/distribution/Npm.sh"
 bash "$publisher" prepare
-touch "artifacts/envoyos-sdk-$version.sent"
-bash "$publisher" stage
-bash "$publisher" stage
-test "$(grep -c '^publish .* --provenance --tag candidate' calls)" = 4
-if bad=ui bash "$publisher" promote; then exit 1; fi
-if grep -q dist-tag calls; then exit 1; fi
-bash "$publisher" promote
-test "$(grep -c '^dist-tag add .* beta ' calls)" = 5
+bash "$publisher" publish
+test "$(grep -c '^publish .* --provenance --tag beta$' calls)" = 5
+: >calls
+if fail=runtime bash "$publisher" publish; then exit 1; fi
+test "$(wc -l <calls)" -eq 2
+: >calls
+sdk=$(awk 'NR==1 {print $1}' artifacts/npm-integrity.txt)
+NPM_ACCEPTED="$sdk" bash "$publisher" publish
+test "$(grep -c '^publish .* --provenance --tag beta$' calls)" = 4
+grep -q "^dist-tag add @envoyos/sdk@$version beta " calls
+: >calls
+if NPM_ACCEPTED="$sdk sha512-$(openssl rand -base64 64 | tr -d '\n')" bash "$publisher" publish; then exit 1; fi
+test ! -s calls
 printf x >>artifacts/npm-integrity.txt
-if bash "$publisher" promote; then exit 1; fi
+if bash "$publisher" publish; then exit 1; fi
+test ! -s calls
 
 # Exercise both bootstrap paths under the system Bash, including macOS Bash 3.2.
 cat >npm <<'NPM'

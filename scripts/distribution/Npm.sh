@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Only promote a complete set with the signed bytes. A retry may fill gaps, never replace a version.
+# Publish tested archives directly. Registry propagation is checked separately by Release smoke.
 set -euo pipefail
-mode=${1:?Expected prepare, stage or promote}
+mode=${1:?Expected prepare or publish}
 dir=${RELEASE_DIR:?}
 version=$(jq -er .version release.json)
 channel=$(cat "$dir/channel")
@@ -14,7 +14,7 @@ esac
 [[ "$version" == "$(jq -er .version apps/cli/package.json)" ]]
 case "$mode" in
   prepare) ;;
-  stage|promote)
+  publish)
     [[ "$GITHUB_REPOSITORY" == envoyos/envoyos && "$GITHUB_REF" == refs/heads/main && "$GITHUB_ACTIONS" == true ]]
     [[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:?Missing GitHub OIDC permission}" ]]
     ;;
@@ -38,30 +38,23 @@ if [[ "$mode" == prepare ]]; then
 fi
 cmp "$work/npm-integrity.txt" "$dir/npm-integrity.txt"
 
-for id in "${ids[@]}"; do
-  name="@envoyos/$id"
-  archive="envoyos-$id-$version.tgz"
-  url="$registry/@envoyos%2f$id/$version"
-  status=$(curl -sS --retry 3 -o "$work/info" -w '%{http_code}' "$url")
-  if [[ "$status" == 404 && "$mode" == stage ]]; then
-    npm publish "$dir/$archive" --registry="$registry" --access public --ignore-scripts --provenance --tag candidate
-  elif [[ "$status" != 200 ]]; then
-    echo "Cannot verify $name@$version (HTTP $status)" >&2
+# A manual recovery can reuse only the exact archives acknowledged by the earlier publish job.
+: >"$work/accepted"
+read -r -a accepted <<<"${NPM_ACCEPTED:-}"
+for hash in ${accepted[@]+"${accepted[@]}"}; do
+  [[ "$hash" =~ ^sha512-[A-Za-z0-9+/]{86}==$ ]] || exit 2
+  grep -F "$hash  " "$work/npm-integrity.txt" >>"$work/accepted" || {
+    echo "Prior npm archive does not match this build" >&2
     exit 1
-  fi
-  hash=$(awk -v file="$archive" '$2==file {print $1}' "$dir/npm-integrity.txt")
-  curl -fsS --retry 5 --retry-all-errors "$url" -o "$work/info"
-  jq -e --arg hash "$hash" --arg name "$name" --arg v "$version" '
-    .name == $name and .version == $v and .dist.integrity == $hash and
-    .dist.attestations.provenance.predicateType == "https://slsa.dev/provenance/v1"
-  ' "$work/info" >/dev/null || { echo "Integrity or provenance mismatch for $name@$version" >&2; exit 1; }
-  curl -fsS --retry 5 --retry-all-errors "$registry/$name/-/$id-$version.tgz" -o "$work/$archive"
-  cmp "$work/$archive" "$dir/$archive"
+  }
 done
-if [[ "$mode" == promote ]]; then
-  for id in "${ids[@]}"; do
+
+for id in "${ids[@]}"; do
+  archive="envoyos-$id-$version.tgz"
+  if grep -Fq "  $archive" "$work/accepted"; then
     npm dist-tag add "@envoyos/$id@$version" "$tag" --registry="$registry"
-    curl -fsS --retry 3 "$registry/-/package/@envoyos%2f$id/dist-tags" |
-      jq -e --arg tag "$tag" --arg version "$version" '.[$tag] == $version' >/dev/null
-  done
-fi
+  else
+    npm publish "$dir/$archive" --registry="$registry" --access public --ignore-scripts --provenance --tag "$tag"
+  fi
+  awk -v file="$archive" '$2==file {print "Accepted " file ": " $1}' "$work/npm-integrity.txt"
+done

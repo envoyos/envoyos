@@ -146,13 +146,14 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
     assert.deepStrictEqual(parents, [traceId, traceId])
   }).pipe(Effect.provide(FetchHttpClient.layer)))
 
-it.effect("fails a defective run and keeps a lease through a missed renewal", () =>
+it.effect("isolates handler denials and defects while bounding renewal retries by the lease", () =>
   Effect.gen(function*() {
     const id = randomUUID()
     const installation = randomUUID()
     const credential = randomUUID()
     const renewed = yield* Deferred.make<void>()
     const operations: Array<string> = []
+    const failures: Array<typeof Command.Type["operation"]> = []
     let generation = 0
     let renewals = 0
     const job = make({
@@ -173,7 +174,7 @@ it.effect("fails a defective run and keeps a lease through a missed renewal", ()
           operations.push(operation._tag)
 
           if (operation._tag === "Claim") {
-            if (generation === 3) return HttpServerResponse.empty({ status: 403 })
+            if (generation === 4) return HttpServerResponse.empty({ status: 403 })
 
             return HttpServerResponse.jsonUnsafe({
               id,
@@ -193,8 +194,9 @@ it.effect("fails a defective run and keeps a lease through a missed renewal", ()
             yield* Deferred.succeed(renewed, undefined)
             return HttpServerResponse.jsonUnsafe(true)
           }
+          if (operation._tag === "Service") return HttpServerResponse.empty({ status: 403 })
           if (operation._tag === "Fail") {
-            assert.deepStrictEqual(operation, { _tag: "Fail", id, generation: 1, retry: true })
+            failures.push(operation)
             return HttpServerResponse.jsonUnsafe(true)
           }
 
@@ -215,12 +217,13 @@ it.effect("fails a defective run and keeps a lease through a missed renewal", ()
       jobs: [job],
       capabilities: { required: ["jobs.run"], optional: [] }
     }, {
-      [job.name]: (assignment) =>
-        assignment.generation === 1
-          ? Effect.die("handler defect")
-          : assignment.generation === 3 ?
-          Effect.sleep("50 seconds").pipe(Effect.as("stale"))
-          : Deferred.await(renewed).pipe(Effect.as(assignment.input))
+      [job.name]: (assignment) => {
+        if (assignment.generation === 1) return Effect.die("handler defect")
+        if (assignment.generation === 2) return Deferred.await(renewed).pipe(Effect.as(assignment.input))
+        if (assignment.generation === 3) return Effect.sleep("50 seconds").pipe(Effect.as("stale"))
+
+        return service(assignment, "notifications.send", "summary.ready", {})
+      }
     }, 1).pipe(
       Effect.provideService(FetchHttpClient.Fetch, (url, init) => handler(new Request(url, init))),
       Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
@@ -239,6 +242,10 @@ it.effect("fails a defective run and keeps a lease through a missed renewal", ()
     }
 
     assert.deepStrictEqual(yield* Fiber.join(worker), new WorkerError({ reason: "Denied" }))
+    assert.deepStrictEqual(failures, [
+      { _tag: "Fail", id, generation: 1, retry: true },
+      { _tag: "Fail", id, generation: 4, retry: false }
+    ])
     assert.deepStrictEqual(operations, [
       "Claim",
       "Fail",
@@ -250,6 +257,9 @@ it.effect("fails a defective run and keeps a lease through a missed renewal", ()
       "Renew",
       "Renew",
       "Renew",
+      "Claim",
+      "Service",
+      "Fail",
       "Claim"
     ])
   }).pipe(Effect.provide(FetchHttpClient.layer)))

@@ -5,8 +5,9 @@
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
+import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Assignment, Command, leaseMs } from "@envoyos/sdk/Jobs"
-import { Clock, Config, Context, Effect, Exit, Option, Redacted, Schema, Stream, Tracer } from "effect"
+import { Cause, Clock, Config, Context, Effect, Exit, Option, Redacted, Schema, Stream, Tracer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { randomUUID } from "node:crypto"
 
@@ -58,7 +59,7 @@ export const service = Effect.fn("Worker.service")(
 )
 
 /**
- * Return a JSON result for a signed job name. Errors and defects trigger a bounded retry.
+ * Return a JSON result for a signed job name. Access denials end the run. Other failures allow bounded retries.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -223,7 +224,11 @@ export const run = Effect.fn("Worker.run")(function*<R>(
 
     const result = yield* Effect.raceFirst(perform, renew)
     if (Exit.isFailure(result)) {
-      yield* send({ _tag: "Fail", id, generation, retry: true })
+      const error = Option.getOrUndefined(Cause.findErrorOption(result.cause))
+      const denied = error instanceof AccessDenied ||
+        (error instanceof WorkerError || error instanceof ServiceError) && error.reason === "Denied"
+
+      yield* send({ _tag: "Fail", id, generation, retry: !denied })
       return
     }
 

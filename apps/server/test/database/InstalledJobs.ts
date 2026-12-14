@@ -2,9 +2,11 @@ import { assert } from "@effect/vitest"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { clients } from "@envoyos/mcp/Schema"
 import { type Command, make } from "@envoyos/sdk/Jobs"
+import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { cancel, inspect, submit } from "@envoyos/workflows/Installed"
 import { exchange, recoverInstalled } from "@envoyos/workflows/Leases"
@@ -13,11 +15,13 @@ import { change as revise, create, history, list, tick, trigger } from "@envoyos
 import { schedules } from "@envoyos/workflows/scheduling/Schema"
 import { change } from "@envoyos/workflows/WorkerPolicies"
 import { eq } from "drizzle-orm"
-import { Clock, Deferred, Effect, Fiber, Schema } from "effect"
+import { Clock, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
+import { HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
+import { workerRoutes } from "../../src/modules/workflows/Installed.ts"
 
 export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   const db = yield* Database
@@ -118,6 +122,33 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   }
   assert.strictEqual(yield* poll(service), true)
   yield* Effect.flip(poll({ ...service, capability: "events.publish" }))
+
+  const routes = workerRoutes({ domain: "example.org", suffix: "" }).pipe(
+    Layer.provideMerge(Credentials.optionalLayer.pipe(Layer.provide(FileSystem.layerNoop({}))))
+  )
+  const api = HttpRouter.toWebHandler(routes, { disableLogger: true })
+  yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))
+
+  const context = yield* Effect.context<Database | StorageProvider>()
+  const post = (operation: typeof Command.Type["operation"]) =>
+    Effect.promise(() =>
+      api.handler(
+        new Request("https://api.example.org/installed/worker", {
+          method: "POST",
+          headers: { host: "api.example.org", authorization: "Bearer " + token, "content-type": "application/json" },
+          body: JSON.stringify({ installation: app, worker, release: "1.0.0", application: "notes", operation })
+        }),
+        context
+      )
+    )
+
+  const alert = { category: service.resource, title: "Summary", summary: "Ready", urgency: "normal", dedupe: "summary" }
+
+  assert.strictEqual((yield* post(service)).status, 403)
+  assert.strictEqual((yield* post({ ...service, payload: alert })).status, 403)
+  assert.strictEqual((yield* post({ ...service, generation: 2 })).status, 409)
+  assert.strictEqual((yield* post({ _tag: "Renew", id: row.id, generation: 1 })).status, 200)
+
   yield* TestClock.adjust("46 seconds")
   yield* Effect.flip(poll(service))
   yield* recoverInstalled()

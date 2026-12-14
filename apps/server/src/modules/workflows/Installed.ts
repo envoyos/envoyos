@@ -8,10 +8,11 @@ import { Database } from "@envoyos/database/Database"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
+import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Command } from "@envoyos/sdk/Jobs"
 import { readPhoto } from "@envoyos/telegram/Photo"
 import { TelegramProof } from "@envoyos/workflows/Installed"
-import { JobError } from "@envoyos/workflows/Jobs"
+import { denied as jobDenied, JobError } from "@envoyos/workflows/Jobs"
 import { exchange } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
@@ -121,7 +122,17 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">) =>
             op.payload,
             tx
           )
-        }))
+        })).pipe(
+          // A rejected service payload does not invalidate the lease.
+          Effect.catchIf(
+            (error) =>
+              command.operation._tag === "Service" && (
+                Schema.isSchemaError(error) ||
+                error instanceof ServiceError && ["Denied", "Invalid", "Conflict"].includes(error.reason)
+              ),
+            () => jobDenied
+          )
+        )
 
         if (Effect.isEffect(result)) return yield* result
         if (result !== null) return HttpServerResponse.jsonUnsafe(result, { headers })

@@ -50,7 +50,7 @@ Keep the same key ring when changing sources. Verify that an existing [connected
 - Typesense needs string fields `scope`, `title`, `body`, `record` and `digest`, plus an `int64` field named `revision`.
 - Give the Meilisearch key permission to read tasks.
 
-The scheduler publishes up to 50 changes every two seconds and retries failed batches. When an app loses its search grants, the scheduler replaces its delivered documents with empty deletion markers. Purging the installation before that delivery leaves the old copies in the external index until you recreate it. After recreating the index, run `pnpm run search sync` with operator credentials. PostgreSQL and current permissions still validate results. See [index maintenance](workspace.md#build-and-inspect-the-index).
+The scheduler publishes up to 50 changes every two seconds and retries failed batches. When an app loses its search grants, the scheduler replaces its delivered documents with empty deletion markers. Purge waits for the configured external index to acknowledge these deletions. If the CLI reports pending deletions, check index availability and retry. After recreating the index, run `pnpm run search sync` with operator credentials. PostgreSQL and current permissions still validate results. See [index maintenance](workspace.md#build-and-inspect-the-index).
 
 ## Files, backups and telemetry
 

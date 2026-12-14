@@ -144,7 +144,12 @@ const propose = Effect.fn("Deployment.plan")(
 )
 
 /** @internal */
-export const execute = Effect.fn("Deployment.execute")(function*(call: Call, domain: string, body: unknown) {
+export const execute = Effect.fn("Deployment.execute")(function*<E>(
+  call: Call,
+  domain: string,
+  body: unknown,
+  pendingRemoval: (tx: Call["tx"], app: string) => Effect.Effect<boolean, E>
+) {
   if (call.origin !== "local" || call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
   const input = yield* Schema.decodeUnknownEffect(command)(body, { onExcessProperty: "error" }).pipe(
     Effect.catch(() => denied)
@@ -164,7 +169,10 @@ export const execute = Effect.fn("Deployment.execute")(function*(call: Call, dom
       const [pending] = yield* call.tx.select({ id: operations.operation }).from(operations).where(
         eq(operations.installation, row.id)
       )
-      if (!("healthy" in input)) return { ...describe(row), pending: !!pending }
+      if (!("healthy" in input)) {
+        const cleanupPending = row.status === "removed" && (yield* pendingRemoval(call.tx, row.id))
+        return { ...describe(row), pending: !!pending, cleanupPending }
+      }
       if (pending || (row.status !== "active" && row.status !== "disabled")) return yield* new Conflict()
       if (row.healthy === input.healthy) return describe(row)
       const [next] = yield* call.tx.update(installations).set({ healthy: input.healthy })
@@ -181,6 +189,8 @@ export const execute = Effect.fn("Deployment.execute")(function*(call: Call, dom
     }
     if (input.action === "purge") {
       if (row.status !== "removed" || input.revision !== row.revision) return yield* new Conflict()
+      // The delete trigger removes delivery evidence as well as the local documents.
+      if (yield* pendingRemoval(call.tx, row.id)) return yield* new Conflict()
       yield* record(call, row, "purge", row.revision)
       yield* call.tx.delete(installations).where(eq(installations.id, row.id))
       return describe(row)

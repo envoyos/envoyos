@@ -37,6 +37,7 @@ import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import * as AI from "@envoyos/protocol/AI"
 import { platformVersion } from "@envoyos/protocol/Version"
+import { pendingRemoval } from "@envoyos/search/External"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { JobError, jobs } from "@envoyos/workflows/Jobs"
 import * as Machines from "@envoyos/workflows/Machines"
@@ -356,7 +357,7 @@ Command.make("operator").pipe(
         Effect.mapError(() => "Invalid application request")
       )
       const config = yield* serverConfig
-      yield* withCall((call) => deployApplication(call, config.domain + config.suffix, request))
+      yield* withCall((call) => deployApplication(call, config.domain + config.suffix, request, pendingRemoval))
     })),
     ...telemetryCommands(asOwner),
     processing(withPrincipal),

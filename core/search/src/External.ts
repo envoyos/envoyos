@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Database } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
 import { and, eq, isNull, or, sql } from "drizzle-orm"
 import { Config, Effect, Redacted, Schema } from "effect"
@@ -102,6 +102,17 @@ const undelivered = (target: string) =>
     and(isNull(documents.localPath), sql`${documents.deliveredTo} is distinct from ${target}`),
     and(eq(documents.localPath, "withdrawn"), sql`${documents.deliveredTo} is distinct from ${withdrawnTarget(target)}`)
   )
+
+/** @internal */
+export const pendingRemoval = Effect.fnUntraced(function*(tx: Transaction, app: string) {
+  const backend = yield* settings
+  if (!backend) return false
+
+  const [pending] = yield* tx.select({ id: documents.id }).from(documents)
+    .where(and(eq(documents.app, app), undelivered(digest([backend.url])))).limit(1)
+
+  return !!pending
+})
 
 const task = Schema.Struct({ taskUid: Schema.Int })
 const progress = Schema.Struct({ status: Schema.String })

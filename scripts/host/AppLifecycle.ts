@@ -28,6 +28,7 @@ const summary = Schema.Struct({
   status: Schema.String,
   healthy: Schema.Boolean,
   pending: Schema.optionalKey(Schema.Boolean),
+  cleanupPending: Schema.optionalKey(Schema.Boolean),
   digest: fingerprint,
   revision: Schema.Int,
   version: Schema.String,
@@ -304,6 +305,9 @@ export const manageApplication = Effect.fn("Applications.manage")(
         return yield* Effect.fail(
           "Remove the installation first and pass --confirm <installation UUID> from its operator directory."
         )
+      }
+      if (row.cleanupPending) {
+        return yield* Effect.fail("Search deletions are still pending. Check the external index and retry purge.")
       }
       if (yield* fs.exists(path + "/postgres")) {
         if (current) yield* runCompose(current.dir, id, "down")

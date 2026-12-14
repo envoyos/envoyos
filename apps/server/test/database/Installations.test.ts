@@ -104,7 +104,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
         const transaction = <A, E>(work: (call: Call) => Effect.Effect<A, E>) =>
           db.transaction((tx) => work({ actor, tx, now: 1234, apps: [], traceId: randomUUID(), origin: "local" }))
-        const run = (body: unknown) => transaction((call) => execute(call, "os.localhost", body))
+        let cleanupPending = false
+        const run = (body: unknown) =>
+          transaction((call) => execute(call, "os.localhost", body, () => Effect.succeed(cleanupPending)))
         const install = Effect.fnUntraced(function*(release: ReturnType<ReturnType<typeof publisher>>) {
           const plan = yield* run({ action: "plan", ...release }).pipe(Effect.flatMap(approval))
           const apply = { ...release, ...plan, action: "apply", credential: randomUUID() }
@@ -223,6 +225,10 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
 
         yield* run({ action: "disable", slug: "journal", revision: 4 })
         yield* run({ action: "remove", slug: "journal", revision: 5 })
+        cleanupPending = true
+        assert.containsSubset(yield* run({ action: "doctor", slug: "journal" }), { cleanupPending: true })
+        yield* Effect.flip(run({ action: "purge", slug: "journal", revision: 6 }))
+        cleanupPending = false
         yield* run({ action: "purge", slug: "journal", revision: 6 })
         yield* Effect.flip(run(first.apply))
         assert.notStrictEqual((yield* install(release)).id, first.id)

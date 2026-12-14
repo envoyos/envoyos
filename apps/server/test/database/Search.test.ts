@@ -3,7 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
 import { search, upsert } from "@envoyos/search/Documents"
-import { externalStatus, pendingBatch } from "@envoyos/search/External"
+import { externalStatus, pendingBatch, pendingRemoval } from "@envoyos/search/External"
 import type { Provider, RecordInput, Viewer } from "@envoyos/search/Providers"
 import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
 import { sql } from "drizzle-orm"
@@ -170,13 +170,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
           values (${app}, 'note', 'n1', 'owner', 1, 'Secret title', 'Secret body', 'x', false, 1)`
         )
         yield* deliver
+        const pending = db.transaction((tx) => pendingRemoval(tx, app)).pipe(Effect.provide(settings))
         const delivered = batches.flat().find((item) => item.title === "Secret title")
         assert.isDefined(delivered)
 
         yield* db.execute(sql`update core.installations set grants = '[]', revision = 2 where id = ${app}`)
+        assert.isTrue(yield* pending)
         assert.strictEqual(yield* externalStatus.pipe(Effect.provide(settings)), "1 changes pending")
         batches.length = 0
         yield* deliver
+        assert.isFalse(yield* pending)
         const replaced = batches.flat().find((item) => item.id === delivered!.id)
         assert.deepInclude(replaced, { scope: "deleted", title: "", body: "" })
 

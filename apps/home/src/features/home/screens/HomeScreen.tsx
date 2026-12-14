@@ -10,7 +10,8 @@ import { useAtomValue } from "@envoyos/react/Runtime"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { type CSSProperties, useEffect, useState } from "react"
 
-import { Switch, ThemeSwitch } from "../components/Controls.tsx"
+import { Button, Switch } from "@envoyos/glass-ui"
+import { ThemeSwitch } from "../components/Controls.tsx"
 import { Wallpaper } from "../components/Wallpaper.tsx"
 import { useWorkspace, Workspace } from "../components/Workspace.tsx"
 
@@ -223,7 +224,8 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
                         <span className="truncate font-semibold">{brand}</span>
                       </div>
                       {(["Appearance", "Applications", "Calendar", "Activity"] as const).map((name) => (
-                        <button
+                        <Button
+                          variant={name === "Appearance" ? "prominent" : "clear"}
                           key={name}
                           aria-current={name === "Appearance" ? "page" : undefined}
                           onClick={() => show(name)}
@@ -240,7 +242,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
                               )}
                           </span>
                           {name}
-                        </button>
+                        </Button>
                       ))}
                       <div className="mb-1 mt-4 px-2 text-xs font-semibold text-fg-muted">Shortcuts</div>
                       {shortcuts.map((app) => (
@@ -253,7 +255,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
                       ))}
                     </nav>
                     <div className="mb-5 flex items-center justify-between font-medium">
-                      Theme<ThemeSwitch className="w-28" />
+                      Theme<ThemeSwitch />
                     </div>
                     {settings}
                     <label className="flex min-h-9 items-center justify-between">
@@ -263,9 +265,9 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
                         onCheckedChange={(value) => setLaunch(value ? "window" : "tab")}
                       />
                     </label>
-                    <button className="glass-action mt-3 px-3" onClick={() => show("Applications")}>
+                    <Button className="mt-3" onClick={() => show("Applications")}>
                       Customize individual icons…
-                    </button>
+                    </Button>
                   </>
                 )}
                 {visible === "Resources" &&
@@ -295,27 +297,28 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
                     <h3 className="mt-6 mb-2 font-medium">Customize app</h3>
                     <div className="flex flex-wrap gap-1">
                       {shortcuts.map(({ id, name }) => (
-                        <button
+                        <Button
                           key={id}
-                          className="max-w-full truncate rounded-lg bg-field px-3 py-1.5 aria-pressed:bg-accent-solid aria-pressed:text-white"
+                          size="small"
+                          variant={id === current?.id ? "prominent" : "glass"}
                           aria-pressed={id === current?.id}
                           onClick={() => select(id)}
                         >
                           {name}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                     {current && (
                       <div className="mt-4 flex flex-wrap items-center gap-3">
-                        <button
+                        <Button
                           aria-label={"Pin " + current.name}
                           aria-pressed={current.id === favorite}
-                          className="flex items-center gap-2 rounded-lg border border-hairline px-3 py-1.5 text-xs"
+                          size="small"
                           onClick={() => setFavorite(current.id === favorite ? "" : current.id)}
                         >
                           <span aria-hidden>{current.id === favorite ? "★" : "☆"}</span>
                           {current.id === favorite ? "Unpin" : "Pin first"}
-                        </button>
+                        </Button>
                         <IconPicker
                           key={current.id}
                           id={current.id}

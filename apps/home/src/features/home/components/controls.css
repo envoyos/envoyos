@@ -1,191 +1,19 @@
-.glass-options,
-.glass-switch,
-.glass-range {
-  --control-well: color-mix(in srgb, currentColor 11%, transparent);
-}
-.glass-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 3px;
-  color: var(--color-fg);
-}
-.glass-options > :is(label, button),
-.glass-action {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  cursor: pointer;
-  min-height: 26px;
-  border-radius: 100px;
-}
-.glass-action {
-  color: var(--color-fg);
-  background: color-mix(in srgb, var(--color-popover) 64%, transparent);
-  box-shadow:
-    inset 0 0 0 0.5px #fff4,
-    0 0.5px 2px #0002;
-  padding: 4px 11px;
-  font-size: 12px;
-  font-weight: 500;
-}
-.glass-action:hover,
-.glass-options > :is(label, button):hover {
-  background: color-mix(in srgb, var(--color-popover) 82%, transparent);
-}
-.glass-options > :is(label:has(:checked), button[aria-pressed="true"]) {
-  background: light-dark(white, #646469);
-  box-shadow:
-    inset 0 0 0 0.5px #fff4,
-    0 1px 3px #0002;
-}
-.glass-options > label:has(:focus-visible) {
-  outline: 2px solid var(--color-accent-solid);
-}
-.glass-options > :is(label, button):active,
-.glass-action:active {
-  filter: brightness(0.87);
-}
-.glass-switch {
-  appearance: none;
-  cursor: pointer;
-  width: 36px;
-  height: 21px;
-  border-radius: 99px;
-  padding: 2px;
-  background: color-mix(in srgb, currentColor 22%, transparent);
-  box-shadow: inset 0 0.5px 1px #0002;
-  flex: none;
-}
-.glass-switch:checked {
-  background: var(--color-accent-solid);
-}
-.glass-switch::before {
-  content: "";
-  display: block;
-  width: 20px;
-  height: 17px;
-  border-radius: inherit;
-  background: linear-gradient(white, #f6f6f7);
-  box-shadow:
-    0 0.5px 1px #0002,
-    0 2px 5px #0002;
-}
-.glass-switch:checked::before {
-  translate: 12px 0;
-}
-.glass-switch:active::before {
-  scale: 1.12 1.15;
-}
-.glass-range {
-  appearance: none;
-  width: 100%;
-  min-width: 0;
-  height: 26px;
-  border-radius: 8px;
-  cursor: pointer;
-  background:
-    linear-gradient(var(--color-accent-solid) 0 100%) left center no-repeat,
-    linear-gradient(var(--control-well) 0 100%) left center no-repeat;
-}
-.glass-range::-webkit-slider-thumb {
-  appearance: none;
-  background: white;
-  width: 24px;
-  height: 16px;
-  border-radius: 12px;
-  box-shadow:
-    0 0 1px #0004,
-    0 1px 5px #0003;
-}
-.glass-range::-moz-range-thumb {
-  background: white;
-  width: 24px;
-  height: 16px;
-  border: 0;
-  border-radius: 12px;
-  box-shadow:
-    0 0 1px #0004,
-    0 1px 5px #0003;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .glass-switch {
-    transition: background-color 0.17s;
-  }
-  .glass-switch::before {
-    transition:
-      translate 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15),
-      scale 0.14s;
-  }
-  .spotlight[open] {
-    animation: spotlight-open 0.18s cubic-bezier(0.18, 0.85, 0.33, 1.04);
-  }
-}
-@keyframes spotlight-open {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
-}
-@media (forced-colors: active) {
-  .glass-switch,
-  .glass-range {
-    appearance: auto;
-  }
-  .glass-switch::before {
-    display: none;
-  }
-  .glass-options > :is(label:has(:checked), button[aria-pressed="true"]) {
-    outline: 2px solid Highlight;
-  }
-}
-.spotlight {
-  width: min(660px, calc(100vw - 28px));
-  margin: clamp(16px, 19dvh, 180px) auto auto;
-  color: var(--color-fg);
-  border-radius: 27px;
-  background: transparent;
-  overflow: visible;
-}
-.spotlight::backdrop {
-  background: transparent;
-}
-.spotlight input {
-  font-size: clamp(19px, 3vw, 24px);
-  letter-spacing: -0.02em;
-}
-.spotlight input::placeholder {
-  color: var(--color-fg-muted);
-}
-.spotlight a:is(:hover, :focus-visible) {
-  background: var(--color-accent-solid);
-  color: white;
-  outline: none;
-}
-.spotlight a:is(:hover, :focus-visible) > svg {
-  opacity: 1;
-}
-.spotlight[data-grid="true"] > div:first-child {
-  width: min(100%, 455px);
-  margin-inline: auto;
-  border-radius: 40px !important;
-}
-.spotlight[data-grid="true"] .spot-results {
+.spot-results[data-grid="true"] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 6px;
-  padding: 16px;
+  padding: 8px 0;
 }
-.spotlight[data-grid="true"] .spot-results a {
+.spot-results[data-grid="true"] a {
   flex-direction: column;
   min-width: 0;
   gap: 7px;
-  font-size: 12px;
   padding: 10px 2px;
 }
-.spotlight[data-grid="true"] .spot-results a > span:first-child {
+.spot-results[data-grid="true"] a > span:first-child {
   width: 52px;
   height: 52px;
 }
-.spotlight[data-grid="true"] .spot-results a > span:last-child {
+.spot-results[data-grid="true"] a > span:last-child {
   max-width: 100%;
 }

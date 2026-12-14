@@ -8,7 +8,7 @@ The six libraries are private during development. From the platform checkout, ru
 
 For an interactive trial, run `bash scripts/test/Consumer.sh --registry` after the build. Leave it open. In a second terminal outside the workspace, use the printed Node command in place of `envoyos` below. After generation, put the printed registry line in the project’s local `.npmrc` before installing. Remove that line when the registry stops.
 
-[Glass UI](../../packages/glass-ui/README.md) is optional. In a React starter with the test registry configured, run `pnpm add --save-exact @envoyos/glass-ui` and import `Glass` from `@envoyos/glass-ui`. The consumer check installs it in Journal and checks its types, React peer and browser bundle.
+[Glass UI](../../packages/glass-ui/README.md) is optional. In a React starter with the test registry configured, run `pnpm add --save-exact @envoyos/glass-ui` and import `GlassPane` from `@envoyos/glass-ui`. The consumer check installs it in Journal and checks its types, React peer and browser bundle.
 
 ## Create a project
 

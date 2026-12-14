@@ -1,3 +1,31 @@
+.desk-bar {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: var(--bar);
+  padding-inline: 12px;
+  user-select: none;
+}
+.desk-bar time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 680px) {
+  .desk-bar .desk-extra,
+  .desk-bar time span {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .desk-bar {
+    padding-inline: 4px;
+  }
+  .desk-bar [aria-label="Appearance"] {
+    display: none;
+  }
+}
 .desk-stage {
   position: absolute;
   inset: calc(var(--bar) + 6px) 6px calc(var(--icon) * 1.57 + var(--gap) + 8px);
@@ -8,29 +36,25 @@
 .desk-stage[hidden] {
   display: none;
 }
-.desk-frame {
-  --window-tint: light-dark(#f8f8fbe0, #242427da);
-  isolation: isolate;
+.desk-stage > .desk-frame {
   width: min(535px, 100%);
   position: absolute;
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   pointer-events: auto;
-  border-radius: 18px;
-  outline: none !important;
-  box-shadow:
-    0 16px 50px #0004,
-    0 0 0 1px #0003;
+  outline: none;
+}
+.desk-frame > .glass-pane__content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
 }
 .desk-frame[aria-label="Activity"] {
   width: min(650px, 100%);
-}
-.desk-frame[data-active="false"] {
-  box-shadow:
-    0 6px 24px #0003,
-    0 0 0 1px #0002;
 }
 .desk-frame[data-layout]:not([data-layout="normal"]) {
   height: 100%;
@@ -48,7 +72,7 @@
 }
 .desk-title {
   position: relative;
-  height: 46px;
+  height: 56px;
   flex: none;
   display: grid;
   place-items: center;
@@ -57,119 +81,48 @@
   touch-action: none;
   font-size: 13px;
 }
-.traffic {
-  position: absolute;
-  left: 11px;
-  display: flex;
-  z-index: 2;
-}
-.traffic > button {
-  padding: 4px;
-}
-.traffic span {
-  display: block;
-  border-radius: 100%;
-  width: 12px;
-  height: 12px;
-  background: #ff5e57;
-  box-shadow: inset 0 0 0 0.6px #0002;
-  color: transparent;
-  font: 600 11px/12px sans-serif;
-}
-.traffic button:nth-child(2) span {
-  background: #ffbd2e;
-}
-.traffic button:nth-child(3) span {
-  background: #28c840;
-}
-.desk-frame[data-active="false"] .traffic:not(:hover) span {
-  background: #9997;
-}
-.traffic:hover span,
-.traffic button:focus-visible span {
-  color: #0009;
-}
-.tile-picker {
-  top: 100%;
-  width: 144px;
-  left: 0;
-  padding: 5px;
-  box-shadow: 0 9px 30px #0003;
-}
-.tile-picker button {
-  display: block;
-  width: 100%;
-  padding: 5px 10px;
-  border-radius: 9px;
-  text-align: left;
-  font-weight: 450;
-}
-.tile-picker button:hover {
-  background: #0679ed;
-  color: white;
-}
 @media (max-width: 839px) {
-  .tile-picker button:nth-child(-n + 2) {
+  .glass-ui-menu .desk-tile {
     display: none;
+  }
+}
+@media (max-width: 350px) {
+  .desk-title {
+    justify-items: start;
+    padding-left: 120px;
   }
 }
 .desk-sidebar {
   display: none;
 }
 @media (min-width: 850px) {
-  .desk-frame[aria-label="Appearance"][data-layout="normal"],
-  .desk-frame[aria-label="Appearance"][data-layout="fill"] {
-    --side: 184px;
-    --window-tint: light-dark(#f3f3f58c, #1c1c20a6);
-    padding-left: var(--side);
-  }
   .desk-frame[aria-label="Appearance"][data-layout="normal"] {
     width: min(718px, 100%);
   }
-  .desk-frame:has(.desk-sidebar) .traffic {
-    left: calc(12px - var(--side, 0px));
-  }
-  .desk-frame:has(.desk-sidebar) .desk-title {
-    justify-items: start;
-    padding-left: 20px;
-    font-size: 15px;
-  }
-  .desk-frame:has(.desk-sidebar):is([data-layout="right"], [data-layout="left"])
-    .desk-title {
-    justify-items: center;
-  }
-  .desk-frame:has(.desk-sidebar) :is(.desk-title, .desk-content) {
-    background: light-dark(#f7f7f9e6, #252527d9);
-  }
-  .desk-frame:has(.desk-sidebar) .desk-title {
-    z-index: 1;
+  .desk-frame:is([data-layout="normal"], [data-layout="fill"]):has(
+      .desk-sidebar
+    )
+    .desk-content {
+    margin-left: 184px;
   }
   .desk-frame:is([data-layout="normal"], [data-layout="fill"]) .desk-sidebar {
     position: absolute;
-    display: block;
+    display: grid;
+    align-content: start;
+    gap: 6px;
     left: 0;
-    top: 44px;
+    top: 56px;
     bottom: 0;
-    width: var(--side);
+    width: 184px;
     padding: 6px 10px;
     overflow: auto;
   }
-  .desk-sidebar :is(button, a) {
+  .desk-sidebar a {
     display: flex;
     align-items: center;
+    min-width: 0;
     gap: 8px;
-    padding: 5px 8px;
-    border-radius: 9px;
-    width: 100%;
-    cursor: default;
-    font-size: 13px;
-  }
-  .desk-sidebar :is(button, a):hover {
-    background: var(--color-hover);
-  }
-  .desk-sidebar [aria-current="page"] {
-    background: var(--color-accent-solid);
-    color: white;
+    padding: 5px 12px;
   }
   .desk-sidebar .calendar-icon {
     font-size: 20px;

@@ -1,9 +1,11 @@
-import { Glass } from "@envoyos/glass-ui"
+import { Button, GlassPane, Menu } from "@envoyos/glass-ui"
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
+
 import type { Panel } from "./DesktopMenu.tsx"
 import { useWindows } from "./Workspace.tsx"
 
 type Layout = "normal" | "fill" | "left" | "right"
+
 const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 function dockTransform(node: HTMLElement, title: string) {
@@ -27,19 +29,14 @@ export function DesktopWindow(
   const asleep = hidden.includes(title)
   const active = front === title
   const large = layout !== "normal"
-  const [tiling, setTiling] = useState(false)
-  const timer = useRef<number | undefined>(undefined)
-  function cancelMenu() {
-    clearTimeout(timer.current)
-    setTiling(false)
-  }
+
   function arrange(next: Layout) {
     frame.current?.focus({ preventScroll: true })
-    cancelMenu()
     if (next === layout) return
     before.current = frame.current?.getBoundingClientRect() ?? null
     setLayout(next)
   }
+
   function finish(hide: boolean) {
     const node = frame.current
     const done = () => {
@@ -65,6 +62,7 @@ export function DesktopWindow(
       { opacity: 1, transform: "none" }
     ], { duration: restore ? 265 : 155, easing: "cubic-bezier(.16,.78,.28,1)" })
   }, [asleep, title])
+
   useLayoutEffect(() => {
     const node = frame.current
     if (!before.current || !node) return
@@ -82,25 +80,24 @@ export function DesktopWindow(
       { transform: "none" }
     ], { duration: 265, easing: "cubic-bezier(.22,.76,.25,1)" })
   }, [layout])
+
   useLayoutEffect(() => {
-    if (!active) {
-      cancelMenu()
-      return
-    }
+    if (!active) return
+
     const node = frame.current
     if (!node?.contains(document.activeElement)) node?.focus({ preventScroll: true })
-    return () => {
-      clearTimeout(timer.current)
-    }
   }, [active])
+
   useEffect(() => {
     const reset = () => move({ x: 0, y: 0 })
     window.addEventListener("resize", reset)
     return () => window.removeEventListener("resize", reset)
   }, [])
+
   return (
     <div className="desk-stage" hidden={asleep} style={{ zIndex: order.indexOf(title) + 1 }}>
-      <div
+      <GlassPane
+        radius={26}
         role="dialog"
         aria-label={title}
         ref={frame}
@@ -114,23 +111,8 @@ export function DesktopWindow(
         onFocusCapture={() => {
           if (!active) show(title)
         }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && tiling) {
-            event.preventDefault()
-            cancelMenu()
-          }
-        }}
         style={large ? undefined : { translate: position.x + "px " + position.y + "px" }}
       >
-        <Glass
-          aria-hidden
-          style={{ position: "absolute", inset: 0, zIndex: -1 }}
-          tint="var(--window-tint)"
-          fallback="var(--color-popover)"
-          blur={26}
-          radius={18}
-          bevel={6}
-        />
         <header
           className="desk-title"
           onPointerDown={(event) => {
@@ -154,52 +136,38 @@ export function DesktopWindow(
             if (event.target === event.currentTarget) arrange(large ? "normal" : "fill")
           }}
         >
-          <div className="traffic" onPointerLeave={cancelMenu}>
-            <button aria-label="Close window" onClick={() => finish(false)}>
-              <span>×</span>
-            </button>
-            <button aria-label="Minimize window" onClick={() => finish(true)}>
-              <span>−</span>
-            </button>
-            <button
+          <div className="absolute left-3 flex items-center gap-1">
+            <Button icon size="small" aria-label="Close window" title="Close" onClick={() => finish(false)}>×</Button>
+            <Button icon size="small" aria-label="Minimize window" title="Minimize" onClick={() => finish(true)}>
+              −
+            </Button>
+            <Button
+              icon
+              size="small"
               aria-label={large ? "Restore size" : "Zoom window"}
-              aria-expanded={tiling}
-              onPointerEnter={(e) => {
-                if (e.pointerType === "mouse") timer.current = window.setTimeout(() => setTiling(true), 460)
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowDown") setTiling(true)
-              }}
+              title={large ? "Restore size" : "Zoom"}
               onClick={() => arrange(large ? "normal" : "fill")}
             >
-              <span>⤢</span>
-            </button>
-            {tiling && active && (
-              <Glass
-                className="tile-picker"
-                style={{ position: "absolute" }}
-                tint="var(--menu-tint)"
-                radius={14}
-                fallback="var(--color-popover)"
-              >
-                {(["left", "right", "fill", "normal"] as const).map((side) => (
-                  <button key={side} onClick={() => arrange(side)}>
-                    {side === "normal"
-                      ? "Restore"
-                      : side === "fill"
-                      ? "Fill"
-                      : side === "left"
-                      ? "Tile left"
-                      : "Tile right"}
-                  </button>
-                ))}
-              </Glass>
-            )}
+              ⤢
+            </Button>
           </div>
           {title}
+          <div className="absolute right-3">
+            <Menu.Root>
+              <Menu.Trigger icon size="small" aria-label="Window layout" title="Window layout">•••</Menu.Trigger>
+              <Menu.Popup side="bottom" align="end" sideOffset={8}>
+                <Menu.Item className="desk-tile" onClick={() => arrange("left")}>Tile left</Menu.Item>
+                <Menu.Item className="desk-tile" onClick={() => arrange("right")}>Tile right</Menu.Item>
+                <Menu.Item onClick={() => arrange("fill")}>Fill</Menu.Item>
+                <Menu.Item onClick={() => arrange("normal")}>Restore</Menu.Item>
+              </Menu.Popup>
+            </Menu.Root>
+          </div>
         </header>
-        <div className="desk-content min-h-0 flex-1 overflow-auto overscroll-contain px-5 pb-5 pt-2">{children}</div>
-      </div>
+        <div className="desk-content min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-5 pt-2">
+          {children}
+        </div>
+      </GlassPane>
     </div>
   )
 }

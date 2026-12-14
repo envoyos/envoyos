@@ -1,5 +1,4 @@
-The optics code adapts LiquiKit's lens profile, refraction and lighting for
-stationary panes. Source: https://github.com/aggarwal-h/liquikit
+LiquiKit registry components and styles from https://liquikit.dev/r/registry.json
 
 MIT License
 

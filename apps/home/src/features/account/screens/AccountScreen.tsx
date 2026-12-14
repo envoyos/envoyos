@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Glass } from "@envoyos/glass-ui"
+import { Avatar, Button, Field, GlassPane, Input } from "@envoyos/glass-ui"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { installation } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
@@ -34,7 +34,9 @@ function MoreOptions() {
   const [options, setOptions] = useState(false)
 
   return (
-    <button
+    <Button
+      size="small"
+      variant="clear"
       type="button"
       className="access-options"
       aria-controls="setup-options passkeys-options pairing-options"
@@ -42,7 +44,7 @@ function MoreOptions() {
       onClick={() => setOptions(!options)}
     >
       {options ? "Hide options" : "More options"}
-    </button>
+    </Button>
   )
 }
 
@@ -68,49 +70,52 @@ export function AccountScreen({ preview = false }: { preview?: boolean }) {
         <ThemeSwitch className="w-28" />
       </header>
       <LockClock />
-      <div className="lock-content">
-        <Glass
-          aria-hidden="true"
-          className="lock-sheet"
-          radius={28}
-          bevel={10}
-          blur={28}
-          tint="var(--sheet-tint)"
-          fallback="var(--color-popover)"
-        />
+      <GlassPane radius={30} className="lock-content">
         <section id="invitation-proof" hidden>
           <AccountSymbol name="mail" />
           <h1>Verify invitation</h1>
-          <button type="button" id="send-proof">Email me a code</button>
-          <label>
-            Eight-digit code
-            <input id="proof" autoComplete="one-time-code" inputMode="numeric" maxLength={8} />
-          </label>
-          <button type="button" id="check-proof">Verify code</button>
+          <Button block type="button" id="send-proof">Email me a code</Button>
+          <Field.Root className="text-left">
+            <Field.Label>Eight-digit code</Field.Label>
+            <Input
+              className="w-full"
+              id="proof"
+              name="proof"
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              maxLength={8}
+            />
+          </Field.Root>
+          <Button block type="button" variant="prominent" id="check-proof">Verify code</Button>
         </section>
         <section id="review" hidden>
           <AccountSymbol name="alert" />
           <h1>Revoke access?</h1>
           <p id="target"></p>
-          <button type="button" id="revoke" data-destructive>Revoke access</button>
+          <Button block type="button" id="revoke" variant="prominent" tint="var(--glass-ui-danger)">
+            Revoke access
+          </Button>
         </section>
         <div id="passkeys">
           <div id="welcome">
-            <div className="lock-avatar" aria-hidden="true">
-              {avatar ? <img alt="" src={avatar} /> : (
-                <svg viewBox="0 0 64 64" fill="currentColor">
+            <Avatar
+              className="lock-avatar"
+              src={avatar ?? ""}
+              size={76}
+              fallback={
+                <svg aria-hidden="true" width="56" height="56" viewBox="0 0 64 64" fill="currentColor">
                   <circle cx="32" cy="23" r="11" />
                   <path d="M9 59c0-13 10-20 23-20s23 7 23 20v5H9Z" />
                 </svg>
-              )}
-            </div>
+              }
+            />
             <h1>{brand?.title ?? workspace ?? "Welcome"}</h1>
             {brand?.description && <p>{brand.description}</p>}
-            <Glass className="unlock-control" tint="rgba(255,255,255,.19)" radius={22} bevel={7}>
-              <button type="button" id="login" data-mode="login">
-                <AccountSymbol name="fingerprint" />Sign in with passkey
-              </button>
-            </Glass>
+
+            <Button block type="button" variant="prominent" id="login" data-mode="login">
+              <AccountSymbol name="fingerprint" />Sign in with passkey
+            </Button>
+
             <MoreOptions />
           </div>
           <div id="account" hidden>
@@ -119,38 +124,54 @@ export function AccountScreen({ preview = false }: { preview?: boolean }) {
           </div>
           <details name="access" id="setup-options">
             <summary>
-              <AccountSymbol name="key" size={17} />
-              <span>
-                Set up or recover access<small>Invitations, enrollment and recovery</small>
-              </span>
-              <AccountSymbol name="right" size={15} />
+              <GlassPane className="w-full" radius={16}>
+                <span className="access-row">
+                  <AccountSymbol name="key" size={17} />
+                  <span>
+                    Set up or recover access<small>Invitations, enrollment and recovery</small>
+                  </span>
+                  <AccountSymbol name="right" size={15} />
+                </span>
+              </GlassPane>
             </summary>
-            <label>
-              Enrollment secret, invitation or recovery code
-              <input id="secret" type="password" autoComplete="off" maxLength={512} spellCheck={false} />
-            </label>
+            <Field.Root className="text-left">
+              <Field.Label>Enrollment secret, invitation or recovery code</Field.Label>
+              <Input
+                className="w-full"
+                id="secret"
+                name="secret"
+                type="password"
+                autoComplete="off"
+                maxLength={512}
+                spellCheck={false}
+              />
+            </Field.Root>
             <OwnerProfile />
-            <button type="button" data-mode="guest">
+            <Button block type="button" data-mode="guest">
               <AccountSymbol name="mail" />Accept invitation
-            </button>
-            <button type="button" data-quiet id="claim">Use an existing guest account</button>
-            <button type="button" data-mode="recover">
+            </Button>
+            <Button block type="button" variant="clear" id="claim">Use an existing guest account</Button>
+            <Button block type="button" data-mode="recover">
               <AccountSymbol name="key" />Recover account
-            </button>
+            </Button>
           </details>
           <details name="access" id="passkeys-options">
             <summary>
-              <AccountSymbol name="shield" size={17} />
-              <span>
-                Manage owner access<small>Passkeys and recovery codes</small>
-              </span>
-              <AccountSymbol name="right" size={15} />
+              <GlassPane className="w-full" radius={16}>
+                <span className="access-row">
+                  <AccountSymbol name="shield" size={17} />
+                  <span>
+                    Manage owner access<small>Passkeys and recovery codes</small>
+                  </span>
+                  <AccountSymbol name="right" size={15} />
+                </span>
+              </GlassPane>
             </summary>
-            <button type="button" data-quiet data-mode="login">
+            <Button block type="button" variant="clear" data-mode="login">
               <AccountSymbol name="fingerprint" />Verify with passkey
-            </button>
-            <button type="button" data-mode="add">Add passkey</button>
-            <button type="button" data-mode="codes">Replace recovery codes</button>
+            </Button>
+            <Button block type="button" data-mode="add">Add passkey</Button>
+            <Button block type="button" data-mode="codes">Replace recovery codes</Button>
           </details>
         </div>
         <section id="backup" hidden>
@@ -158,30 +179,40 @@ export function AccountScreen({ preview = false }: { preview?: boolean }) {
           <h1>Save your recovery codes</h1>
           <p>Store them offline. These appear once. Using one invalidates all remaining codes.</p>
           <pre id="codes"></pre>
-          <button type="button" data-prominent id="continue">Continue</button>
+          <Button block type="button" variant="prominent" id="continue">Continue</Button>
         </section>
         <details name="access" id="pairing-options">
           <summary>
-            <AccountSymbol name="laptop" size={17} />
-            <span>
-              Pair a device<small>Connect a new device with a code</small>
-            </span>
-            <AccountSymbol name="right" size={15} />
+            <GlassPane className="w-full" radius={16}>
+              <span className="access-row">
+                <AccountSymbol name="laptop" size={17} />
+                <span>
+                  Pair a device<small>Connect a new device with a code</small>
+                </span>
+                <AccountSymbol name="right" size={15} />
+              </span>
+            </GlassPane>
           </summary>
-          <label>
-            Pairing code
-            <input id="pairing" autoComplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" />
-          </label>
-          <button type="button" id="inspect">Review request</button>
+          <Field.Root className="text-left">
+            <Field.Label>Pairing code</Field.Label>
+            <Input
+              className="w-full"
+              id="pairing"
+              name="pairing"
+              autoComplete="off"
+              placeholder="XXXX-XXXX-XXXX-XXXX"
+            />
+          </Field.Root>
+          <Button block type="button" id="inspect">Review request</Button>
           <dl id="request"></dl>
-          <button type="button" data-prominent id="approve" hidden>Approve device</button>
-          <button type="button" id="cancel-review" data-quiet>Cancel</button>
+          <Button block type="button" variant="prominent" id="approve" hidden>Approve device</Button>
+          <Button block type="button" id="cancel-review" variant="clear">Cancel</Button>
         </details>
-        <button type="button" data-quiet id="logout">
+        <Button block type="button" variant="clear" id="logout">
           Sign out
-        </button>
+        </Button>
         <p id="status" role="status"></p>
-      </div>
+      </GlassPane>
       <footer>
         {installation?.support && <a href={installation.support} rel="noreferrer">Support</a>}
         {installation?.contact && <a href={"mailto:" + installation.contact}>Contact</a>}

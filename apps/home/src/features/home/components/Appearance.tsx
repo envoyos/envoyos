@@ -3,12 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Glass } from "@envoyos/glass-ui"
+import { Button, SegmentedControl, Slider, Switch } from "@envoyos/glass-ui"
 import { Effect } from "effect"
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { prepareImage, readAppearance, readIcon, saveAppearance, wallpapers } from "../model/appearance.ts"
-import { Switch } from "./Controls.tsx"
 
 export { readIcon }
 
@@ -18,28 +17,33 @@ function PhotoPicker({ target, label, apply, disabled }: {
   apply: (file: File) => void
   disabled: boolean
 }) {
+  const picker = useRef<HTMLInputElement>(null)
+
   return (
-    <label className="glass-action relative flex items-center gap-1.5 focus-within:ring-2 focus-within:ring-accent-solid">
-      <svg
-        aria-hidden="true"
-        width="14"
-        height="14"
-        viewBox="0 0 18 18"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      >
-        <rect x="1.25" y="2.75" width="15.5" height="12.5" rx="3" />
-        <circle cx="6" cy="7" r="1.2" />
-        <path d="m2 13 4-3 3 2 4-5 3.5 4" />
-      </svg>
-      {disabled ? "Preparing…" : label}
+    <>
+      <Button size="small" disabled={disabled} onClick={() => picker.current?.click()}>
+        <svg
+          aria-hidden="true"
+          width="14"
+          height="14"
+          viewBox="0 0 18 18"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        >
+          <rect x="1.25" y="2.75" width="15.5" height="12.5" rx="3" />
+          <circle cx="6" cy="7" r="1.2" />
+          <path d="m2 13 4-3 3 2 4-5 3.5 4" />
+        </svg>
+        {disabled ? "Preparing…" : label}
+      </Button>
       <input
+        ref={picker}
+        hidden
         type="file"
         aria-label={target === "icon" ? "Choose app icon" : "Choose wallpaper photo"}
         accept="image/jpeg,image/png,image/webp"
         disabled={disabled}
-        className="absolute inset-0 m-0! size-full cursor-pointer opacity-0"
         onChange={(event) => {
           const file = event.currentTarget.files?.[0]
           event.currentTarget.value = ""
@@ -47,7 +51,7 @@ function PhotoPicker({ target, label, apply, disabled }: {
           if (file) apply(file)
         }}
       />
-    </label>
+    </>
   )
 }
 
@@ -100,14 +104,15 @@ export function IconPicker({ id, preview, onChange }: {
     <div className="flex flex-wrap items-center gap-2">
       <PhotoPicker target="icon" label={custom ? "Change icon" : "Choose icon"} apply={choose} disabled={busy} />
       {custom && (
-        <button
+        <Button
           type="button"
-          className="rounded-md px-2 py-1.5 text-xs text-fg-muted hover:bg-hover hover:text-fg"
+          size="small"
+          variant="clear"
           disabled={busy}
           onClick={() => apply("")}
         >
           Remove icon
-        </button>
+        </Button>
       )}
       {error && <p role="alert" className="w-full text-xs text-danger">{error}</p>}
       {blocked && <p role="status" className="w-full text-xs text-fg-muted">Couldn’t save the icon to this browser.</p>}
@@ -148,45 +153,25 @@ export function useAppearance(preview: boolean) {
             disabled={busy}
           />
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2">
           {Object.entries(wallpapers).map(([name, url]) => (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={url === wallpaper}
-              disabled={busy}
-              className="group grid min-w-0 gap-1.5 rounded-xl text-xs text-fg-muted hover:text-fg aria-pressed:text-fg"
-              onClick={() => {
-                setError("")
-                change("wallpaper", url)
-              }}
-            >
-              <span className="relative aspect-[1.6] w-full min-w-0 overflow-hidden rounded-xl shadow-sm group-aria-pressed:ring-2 group-aria-pressed:ring-accent-solid group-aria-pressed:ring-offset-2 group-aria-pressed:ring-offset-popover">
-                <img
-                  alt=""
-                  src={url}
-                  className="size-full object-cover motion-safe:transition-transform motion-safe:group-hover:scale-105"
-                />
-                {url === wallpaper && (
-                  <span className="absolute right-1.5 bottom-1.5 grid size-5 place-items-center rounded-full bg-accent-solid text-white shadow-sm">
-                    <svg
-                      aria-hidden="true"
-                      width="13"
-                      height="13"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="m3 8 3 3 7-7" />
-                    </svg>
-                  </span>
-                )}
-              </span>
-              {name}
-            </button>
+            <label key={name} className="grid min-w-0 cursor-pointer gap-2">
+              <img alt="" src={url} className="aspect-[1.6] w-full rounded-xl object-cover" />
+              <Button
+                size="small"
+                block
+                aria-label={name}
+                aria-pressed={url === wallpaper}
+                variant={url === wallpaper ? "prominent" : "glass"}
+                disabled={busy}
+                onClick={() => {
+                  setError("")
+                  change("wallpaper", url)
+                }}
+              >
+                {name}
+              </Button>
+            </label>
           ))}
         </div>
         {uploaded && (
@@ -196,47 +181,25 @@ export function useAppearance(preview: boolean) {
       </section>
       <section aria-label="App icons" className="grid gap-2.5">
         <h3 className="font-semibold">App icons</h3>
-        <Glass
-          className="glass-options"
-          radius={19}
-          bevel={5}
-          tint="var(--control-well)"
-          fallback="var(--color-popover)"
-        >
-          {([
-            ["color", "Color", "bg-linear-to-br from-cyan-300 via-blue-500 to-indigo-600"],
-            ["light", "Light", "bg-linear-to-br from-white to-zinc-200"],
-            ["dark", "Dark", "bg-linear-to-br from-zinc-600 to-zinc-950"]
-          ] as const).map(([id, label, tint]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={style === id}
-              className="gap-1.5 py-1 text-xs font-medium"
-              onClick={() => change("style", id)}
-            >
-              <span className={"size-4 rounded-[5px] shadow-sm ring-1 ring-black/10 " + tint} />
-              {label}
-            </button>
-          ))}
-        </Glass>
+        <SegmentedControl
+          aria-label="App icons"
+          options={[
+            { value: "color", label: "Color" },
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" }
+          ]}
+          value={style}
+          onValueChange={(next) => {
+            if (next === "color" || next === "light" || next === "dark") change("style", next)
+          }}
+        />
       </section>
       <section aria-label="Dock" className="grid gap-1.5">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">Dock size</h3>
           <span className="text-xs text-fg-muted tabular-nums">{size} px</span>
         </div>
-        <input
-          type="range"
-          aria-label="Dock size"
-          aria-valuetext={size + " pixels"}
-          className="glass-range"
-          value={size}
-          min={44}
-          max={72}
-          style={{ backgroundSize: ((size - 44) / 28 * 100) + "% 5px, 100% 5px" }}
-          onChange={(event) => change("size", event.currentTarget.valueAsNumber)}
-        />
+        <Slider aria-label="Dock size" value={size} min={44} max={72} onValueChange={(next) => change("size", next)} />
         <label className="flex min-h-9 items-center justify-between gap-2">
           Magnification
           <Switch aria-label="Magnification" checked={magnify} onCheckedChange={(next) => change("magnify", next)} />

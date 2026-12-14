@@ -3,13 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Glass } from "@envoyos/glass-ui"
+import { Button, Popover, Switch } from "@envoyos/glass-ui"
 import { origins } from "@envoyos/react/Branding"
 import { usePreference } from "@envoyos/react/Preferences"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 
 import type { homeAtom } from "../../../atoms/home.ts"
-import { Switch } from "./Controls.tsx"
 import { DesktopWindow } from "./DesktopWindow.tsx"
 import { type Entry, Spotlight } from "./Spotlight.tsx"
 
@@ -115,87 +114,83 @@ export default function Activity(
                     Sign in to view activity
                   </a>
                 )}
-                <button
-                  className="glass-action"
-                  onClick={() => preview ? location.assign("?preview=activity") : refresh()}
-                >
+                <Button size="small" onClick={() => preview ? location.assign("?preview=activity") : refresh()}>
                   Retry
-                </button>
+                </Button>
               </div>
             ) :
             (
               <section aria-label="Activity">
-                <div className="relative text-xs text-fg-muted">
-                  <button
-                    onClick={refresh}
-                    disabled={result.waiting}
-                    className="glass-action absolute top-0 left-0 disabled:opacity-50"
-                  >
+                <div className="flex justify-between gap-2">
+                  <Button size="small" onClick={refresh} disabled={result.waiting}>
                     Refresh
-                  </button>
-                  <details>
-                    <summary className="glass-action ml-auto w-fit">Customize</summary>
-                    <Glass
-                      radius={15}
-                      blur={12}
-                      bevel={5}
-                      tint="color-mix(in srgb, var(--color-popover) 55%, transparent)"
-                      fallback="var(--color-popover)"
-                      className="mt-3 px-3 py-2.5 text-fg"
-                    >
-                      {links.map(({ page, name }, index) => (
-                        <div key={page} className="flex h-8 items-center gap-2">
-                          <label className="flex flex-1 items-center gap-2">
+                  </Button>
+                  <Popover.Root>
+                    <Popover.Trigger size="small">Customize</Popover.Trigger>
+                    <Popover.Popup align="end" aria-label="Customize activity">
+                      <div className="grid max-h-[55dvh] w-full gap-2 overflow-auto text-sm">
+                        {links.map(({ page, name }, index) => (
+                          <div key={page} className="flex h-8 items-center gap-2">
+                            <label className="flex flex-1 items-center gap-2">
+                              <Switch
+                                aria-label={name}
+                                checked={!hidden.split(",").includes(page)}
+                                onCheckedChange={(enabled) =>
+                                  setHidden(
+                                    [
+                                      ...hidden.split(",").filter((id) => id && id !== page),
+                                      ...enabled ? [] : [page]
+                                    ].join(",")
+                                  )}
+                              />
+                              {name}
+                            </label>
+                            <Button
+                              size="small"
+                              variant="clear"
+                              icon
+                              disabled={index === 0}
+                              aria-label={"Move " + name + " up"}
+                              onClick={() => move(index, -1)}
+                            >
+                              ↑
+                            </Button>
+                            <Button
+                              size="small"
+                              variant="clear"
+                              icon
+                              disabled={index === links.length - 1}
+                              aria-label={"Move " + name + " down"}
+                              onClick={() => move(index, 1)}
+                            >
+                              ↓
+                            </Button>
+                          </div>
+                        ))}
+                        <div className="mt-2 flex justify-between border-t border-hairline pt-3">
+                          <label className="flex items-center gap-2">
                             <Switch
-                              checked={!hidden.split(",").includes(page)}
-                              onCheckedChange={(enabled) =>
-                                setHidden(
-                                  [
-                                    ...hidden.split(",").filter((id) => id && id !== page),
-                                    ...enabled ? [] : [page]
-                                  ].join(",")
-                                )}
+                              aria-label="Compact"
+                              checked={density === "compact"}
+                              onCheckedChange={(enabled) => setDensity(enabled ? "compact" : "comfortable")}
                             />
-                            {name}
+                            Compact
                           </label>
-                          <button
-                            className="size-6 rounded hover:bg-hover disabled:opacity-30"
-                            disabled={index === 0}
-                            aria-label={"Move " + name + " up"}
-                            onClick={() => move(index, -1)}
+                          <Button
+                            size="small"
+                            onClick={() => {
+                              setOrder("")
+                              setHidden("")
+                              setDensity("comfortable")
+                              setPin("")
+                            }}
                           >
-                            ↑
-                          </button>
-                          <button
-                            className="size-6 rounded hover:bg-hover disabled:opacity-30"
-                            disabled={index === links.length - 1}
-                            aria-label={"Move " + name + " down"}
-                            onClick={() => move(index, 1)}
-                          >
-                            ↓
-                          </button>
+                            Reset
+                          </Button>
                         </div>
-                      ))}
-                      <div className="mt-2 flex justify-between border-t border-hairline pt-3">
-                        <label className="flex items-center gap-2">
-                          <Switch
-                            checked={density === "compact"}
-                            onCheckedChange={(enabled) => setDensity(enabled ? "compact" : "comfortable")}
-                          />Compact
-                        </label>
-                        <button
-                          onClick={() => {
-                            setOrder("")
-                            setHidden("")
-                            setDensity("comfortable")
-                            setPin("")
-                          }}
-                        >
-                          Reset
-                        </button>
                       </div>
-                    </Glass>
-                  </details>
+                    </Popover.Popup>
+                  </Popover.Root>
                 </div>
                 {links.filter((link) => !hidden.split(",").includes(link.page)).map(({ page, name, items, href }) => (
                   <section key={page} className="mt-5">
@@ -226,8 +221,10 @@ export default function Activity(
                             <span className="truncate">{item.title}</span>
                             <span className="truncate text-xs text-fg-muted">{item.status}</span>
                           </a>
-                          <button
-                            className="grid size-7 place-items-center rounded-lg text-fg-muted hover:bg-hover aria-pressed:text-accent"
+                          <Button
+                            size="small"
+                            variant="clear"
+                            icon
                             aria-label={"Pin " + item.title}
                             aria-pressed={item.href === pin}
                             onClick={() => setPin(item.href === pin ? "" : item.href)}
@@ -244,7 +241,7 @@ export default function Activity(
                             >
                               <path d="m10 1.7 2.6 5.4 6 .9-4.3 4.3 1 6L10 15.4l-5.3 2.9 1-6L1.4 8l6-.9Z" />
                             </svg>
-                          </button>
+                          </Button>
                         </div>
                       ))}
                   </section>

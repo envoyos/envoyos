@@ -57,7 +57,7 @@ function bindExample(root: HTMLElement, state: string) {
   const status = root.querySelector<HTMLElement>("[role=\"status\"]")!
 
   for (const field of root.querySelectorAll<HTMLInputElement>("input:not([type=radio])")) {
-    if (field.type !== "file" && field.id !== "owner-name") field.readOnly = true
+    if (field.type !== "file" && field.name !== "owner-name") field.readOnly = true
   }
 
   if (state === "setup" || state === "passkeys" || state === "pairing") {

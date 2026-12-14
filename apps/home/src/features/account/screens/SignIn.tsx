@@ -1,4 +1,4 @@
-import { Glass } from "@envoyos/glass-ui"
+import { Button } from "@envoyos/glass-ui"
 import { installation } from "@envoyos/react/Branding"
 import { useLayoutEffect, useRef } from "react"
 
@@ -69,11 +69,7 @@ export function SignIn() {
     return (
       <main className="lock-screen justify-center">
         <Wallpaper source={readAppearance(true).appearance.wallpaper} className="lock-wall" />
-        <Glass radius={22} bevel={7} tint="rgba(20,24,36,.44)">
-          <a className="block rounded-full px-5 py-3 text-sm font-medium hover:bg-white/15" href="?preview">
-            Preview Account
-          </a>
-        </Glass>
+        <Button type="button" onClick={() => location.assign("?preview")}>Preview Account</Button>
       </main>
     )
   }

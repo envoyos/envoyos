@@ -5,10 +5,10 @@ import { createRequire } from "node:module"
 import { build } from "vite"
 
 const types = [
-  "import { Glass } from \"@envoyos/glass-ui\"",
-  "const surface: import(\"react\").ElementType = Glass"
+  "import { GlassPane } from \"@envoyos/glass-ui\"",
+  "const surface: import(\"react\").ElementType = GlassPane"
 ]
-const browser = ["export { Glass } from \"@envoyos/glass-ui\""]
+const browser = ["export { GlassPane } from \"@envoyos/glass-ui\""]
 const local = createRequire(import.meta.url)
 for (const id of readFileSync("../libraries.txt", "utf8").trim().split("\n")) {
   const manifest = JSON.parse(readFileSync("../" + id + ".json", "utf8"))

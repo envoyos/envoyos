@@ -1,23 +1,19 @@
 # Glass UI
 
-Use `Glass` for a translucent React surface over a picture or app content. The package has one peer dependency, React 19.3.1 or later in the 19 series. It needs no theme provider, animation library or stylesheet.
+This package re-exports unmodified [LiquiKit registry](https://liquikit.dev/r/registry.json) components for React 19 browser apps. Use a bundler that loads CSS imports, such as Vite.
 
 ```tsx
-import { Glass } from "@envoyos/glass-ui"
+import { Button, GlassPane, GlassThemeProvider } from "@envoyos/glass-ui"
 
-export function Toolbar() {
+export function Example() {
   return (
-    <Glass radius={24} blur={12} tint="rgba(15, 26, 42, 0.4)" style={{ color: "white", padding: 16 }}>
-      <nav aria-label="Library">
-        <a href="/books">Books</a>
-      </nav>
-    </Glass>
+    <GlassThemeProvider theme="dark">
+      <GlassPane radius={24}>
+        <Button variant="prominent" onClick={() => history.back()}>Go back</Button>
+      </GlassPane>
+    </GlassThemeProvider>
   )
 }
 ```
 
-The wrapper accepts div props. Put semantic controls inside it. Set `radius`, `bevel` and `blur` in pixels. Use `bevel={0}` for plain frosted glass. Set `fallback` to a readable solid color for reduced transparency and browsers without backdrop blur. Browsers without SVG backdrop filters use blur and edge lighting.
-
-Use a few stable surfaces. The component computes optical maps when the pane changes size. Moving a pane with transforms reuses those maps. Allow data images in the host image policy for the optical textures.
-
-The pane profile and light transport are adapted from [LiquiKit](https://liquikit.dev/r/glass.json). The MIT notice ships in `NOTICE`.
+The [entry point](src/index.ts) lists the installed components. To update them, download each matching item from `https://liquikit.dev/r/<name>.json` and follow its `registryDependencies`. Save each file's content under `src/registry` using the path after `liquikit/` in its target. Keep the source and styles intact. Check the dependencies and [MIT notice](NOTICE), then run `pnpm test:consumer` from the workspace root.

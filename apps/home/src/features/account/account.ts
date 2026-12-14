@@ -18,11 +18,12 @@ export function bindAccount(root: HTMLElement) {
     control.addEventListener("click", action, { signal: events.signal })
   }
 
-  const field = root.querySelector<HTMLInputElement>("#secret")!
+  // Base UI registers field IDs after mount. Names are available during layout.
+  const field = root.querySelector<HTMLInputElement>("input[name=secret]")!
   const status = root.querySelector<HTMLElement>("#status")!
   const codes = root.querySelector<HTMLElement>("#codes")!
   const backup = root.querySelector<HTMLElement>("#backup")!
-  const pairing = root.querySelector<HTMLInputElement>("#pairing")!
+  const pairing = root.querySelector<HTMLInputElement>("input[name=pairing]")!
   const details = root.querySelector<HTMLElement>("#request")!
   const approve = root.querySelector<HTMLButtonElement>("#approve")!
   const buttons = root.querySelectorAll("button")
@@ -177,7 +178,7 @@ export function bindAccount(root: HTMLElement) {
     history.replaceState(history.state, "", location.pathname + location.search)
 
     const challengeForm = root.querySelector<HTMLElement>("#invitation-proof")!
-    const proof = root.querySelector<HTMLInputElement>("#proof")!
+    const proof = root.querySelector<HTMLInputElement>("input[name=proof]")!
     challengeForm.hidden = false
 
     click(root.querySelector<HTMLButtonElement>("#send-proof")!, () =>

@@ -1,11 +1,11 @@
 .desktop {
   --gap: max(5px, env(safe-area-inset-bottom));
-  --icon: min(var(--dock-size), (100vw - 54px) / var(--slots) / 1.3);
-  --bar: max(27px, env(safe-area-inset-top));
+  --icon: min(var(--dock-size), (100vw - 62px) / var(--slots) / 1.3);
+  --bar: max(68px, env(safe-area-inset-top));
   position: relative;
   isolation: isolate;
   height: 100dvh;
-  overflow: hidden;
+  overflow: clip;
   color: white;
   background: #173249;
   font:
@@ -31,80 +31,6 @@
   object-position: center top;
   z-index: -2;
 }
-.desk-bar,
-.desk-bar button {
-  display: flex;
-  align-items: center;
-}
-.desk-bar {
-  height: var(--bar);
-  padding: 0 12px;
-  position: relative;
-  z-index: 6;
-  font-weight: 500;
-  background: transparent;
-
-  text-shadow: 0 1px 4px #0006;
-  user-select: none;
-}
-.desk-bar button {
-  padding: 0 12px;
-  height: var(--bar);
-  border-radius: 6px;
-  gap: 9px;
-  color: inherit;
-}
-.desk-bar time {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.desk-bar button:hover,
-.desk-menu:has(:popover-open) > button {
-  background: #fff3;
-}
-.desk-menu:first-child > button {
-  font-weight: 700;
-}
-.desk-dropdown {
-  color: var(--color-fg);
-  background: transparent;
-  overflow: visible;
-  box-shadow: 0 10px 35px #0003;
-  text-shadow: none;
-  position: fixed;
-  inset: calc(var(--bar) + 2px) auto auto 0;
-  margin: 0;
-  border-radius: 13px;
-  padding: 0;
-  width: 236px;
-}
-.desk-dropdown button {
-  height: 25px;
-  width: 100%;
-  justify-content: space-between;
-}
-.desk-dropdown button:hover {
-  background: #087eff;
-  color: white;
-}
-.desktop:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(
-    #120c244d,
-    #2a15220d 25%,
-    transparent 48%,
-    #070e1b22
-  );
-}
-.desk-frame {
-  color: var(--color-fg);
-  box-shadow:
-    0 24px 70px #0004,
-    0 0 0 1px #1112;
-}
 .desk-surface {
   position: absolute;
   inset: var(--bar) 0 calc(var(--icon) + 44px);
@@ -113,15 +39,6 @@
   justify-content: space-between;
   padding: 14px;
   user-select: none;
-}
-.month-tile header button {
-  padding: 6px 10px;
-  border-radius: 9px;
-  background: var(--color-field);
-  margin-left: 3px;
-}
-.month-tile header button:hover {
-  background: var(--color-hover);
 }
 .month-grid {
   display: grid;
@@ -151,29 +68,6 @@
   background: #f3413f;
   color: white;
 }
-@media (max-width: 800px) {
-  .desktop {
-    --bar: 44px;
-  }
-  .desk-bar {
-    padding: 0 6px;
-    font-size: 13px;
-  }
-  .desk-bar button {
-    padding: 0 8px;
-    gap: 7px;
-  }
-  .desk-menu:not(:first-child) {
-    display: none;
-  }
-  .desk-bar time span {
-    display: none;
-  }
-}
-:root {
-  --menu-tint: light-dark(#f7f7fbc7, #242427cc);
-  --widget: light-dark(#f6f6f9af, #17171aa8);
-}
 .desk-widgets {
   display: flex;
   gap: 12px;
@@ -183,13 +77,12 @@
 .desk-widget {
   width: 156px;
   height: 156px;
-  color: var(--color-fg);
-  box-shadow: 0 5px 18px #0001;
+
 }
 .desk-widget button {
   display: block;
   width: 100%;
-  height: 100%;
+  height: 156px;
   padding: 14px;
   text-align: left;
 }
@@ -258,7 +151,7 @@
 }
 .desk-shortcuts a span:last-child {
   max-width: 92px;
-  overflow: hidden;
+  overflow: clip;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-shadow:
@@ -290,10 +183,5 @@
 @media (max-height: 550px) {
   .desk-shortcuts {
     display: none;
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .desk-bar {
-    background: #172634;
   }
 }

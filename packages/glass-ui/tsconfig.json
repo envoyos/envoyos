@@ -12,6 +12,9 @@
     ],
     "skipLibCheck": true,
     "declarationMap": false,
-    "sourceMap": false
+    "sourceMap": false,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "exactOptionalPropertyTypes": false
   }
 }

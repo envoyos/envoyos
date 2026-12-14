@@ -1,43 +1,22 @@
 @reference "tailwindcss";
 
 .lock-screen {
-  @apply relative isolate flex min-h-dvh flex-col items-center px-3 text-center text-[13px] text-white;
+  @apply relative isolate flex min-h-dvh flex-col items-center px-3 text-center text-sm text-white;
   padding-block: max(12px, env(safe-area-inset-top))
     max(12px, env(safe-area-inset-bottom));
   background: #1c2436;
-  --sheet-tint: color-mix(in srgb, var(--color-popover) 81%, transparent);
-  --well: color-mix(in srgb, currentColor 9%, transparent);
-  --line: color-mix(in srgb, currentColor 15%, transparent);
-  & .lock-wall,
-  &::before {
-    @apply fixed inset-0 -z-10 size-full object-cover object-top;
-  }
+
   & .lock-wall {
-    z-index: -2;
-  }
-  &::before {
-    content: "";
-    background: linear-gradient(
-      #14132440,
-      #10101d0f 38%,
-      #0b112369 70%,
-      #080e1e91
-    );
+    @apply fixed inset-0 -z-10 size-full object-cover object-top;
   }
   & > header,
   & footer {
-    @apply flex w-full items-center gap-4 px-2 text-[13px] font-medium;
-    text-shadow: 0 1px 5px #0008;
+    @apply flex w-full items-center gap-4 px-2 font-medium;
   }
   & > header {
     @apply justify-between;
     & > span {
       @apply truncate;
-    }
-    & .glass-options {
-      @apply shrink-0;
-      color: var(--color-fg);
-      text-shadow: none;
     }
   }
   & footer {
@@ -46,33 +25,29 @@
       @apply underline;
     }
   }
+  & .lock-clock,
+  & > header > span,
+  & footer {
+    text-shadow: 0 1px 6px #0007;
+  }
   & .lock-clock {
     @apply grid font-semibold;
     margin-top: clamp(0px, 1dvh, 26px);
     font-size: clamp(17px, 1.6vw, 25px);
     letter-spacing: -0.025em;
-    filter: drop-shadow(0 2px 12px #11162c40);
     & strong {
       @apply leading-none;
       font-weight: 590;
       font-size: clamp(44px, min(24dvh - 90px, 24vw), 160px);
       letter-spacing: -0.065em;
       padding-inline-end: 0.06em;
-      background: linear-gradient(#fff, #fffaf1ba);
-      background-clip: text;
-      color: transparent;
-      -webkit-text-stroke: 1px #fff6;
     }
   }
   & .lock-content {
-    @apply relative isolate w-full min-w-0 max-w-[388px];
-    margin-block: auto clamp(36px, 8dvh, 96px);
-    padding-top: 24px;
-    text-shadow: 0 1px 6px #0006;
+    @apply w-full min-w-0 max-w-[338px];
+    margin-block: auto clamp(24px, 7dvh, 96px);
+    padding: clamp(16px, 5vw, 24px);
     overflow-wrap: anywhere;
-  }
-  & .lock-sheet {
-    display: none;
   }
   &:has(
     details[open],
@@ -80,28 +55,15 @@
     section:not([hidden]),
     .access-options[aria-expanded="true"]
   ) {
-    & .lock-clock {
-      display: none;
+    & .lock-clock,
+    & .lock-avatar {
+      @apply hidden;
     }
     & .lock-content {
-      margin-block: auto;
-      padding: clamp(16px, 5vw, 24px);
-      color: var(--color-fg);
-      text-shadow: none;
-    }
-    & .lock-sheet {
-      @apply absolute! inset-0 -z-10 block;
+      @apply my-auto max-w-[400px];
     }
     & :is(footer, header) {
       padding-block: 8px;
-    }
-    & #welcome {
-      & .lock-avatar {
-        @apply hidden;
-      }
-      & #login {
-        background: var(--well);
-      }
     }
   }
   & [hidden],
@@ -119,146 +81,47 @@
     :is(#passkeys, #pairing-options, #logout),
   &:has(#review:not([hidden]))
     :is(details, #account, #logout, .access-options, #welcome h1, #welcome p),
-  & #pairing-options:has(#request:not(:empty)) :is(label, #inspect) {
+  & #pairing-options:has(#request:not(:empty)) :is(.glass-ui-field, #inspect) {
     display: none !important;
   }
-
   & :is(section, #welcome, #account) {
     @apply grid min-w-0 gap-3;
   }
   & #welcome {
-    @apply justify-items-center gap-2;
+    @apply justify-items-center;
   }
   & #account {
-    @apply mb-4 gap-1;
-  }
-  & :is(h1, p) {
-    @apply text-balance;
+    @apply gap-1;
   }
   & h1 {
-    @apply text-xl leading-tight font-semibold tracking-tight;
-  }
-  & p,
-  & small {
-    opacity: 0.8;
+    @apply text-xl leading-tight font-semibold tracking-tight text-balance;
   }
   & section > svg {
     @apply mx-auto size-9;
   }
-  & .lock-avatar {
-    @apply mb-1 grid size-[76px] place-items-center overflow-hidden rounded-full;
-    background: linear-gradient(155deg, #c0dcfa, #6295de 60%, #4470c9);
-    box-shadow:
-      0 3px 12px #0002,
-      inset 0 0 0 1px #fff5;
-    & img {
-      @apply size-full object-cover;
-    }
-    & svg {
-      @apply size-[92%] self-end;
-    }
-  }
-  & .unlock-control {
-    @apply mt-2;
-  }
-  & :is(button, summary) {
-    @apply flex min-h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-full font-medium;
-    transition:
-      background-color 0.14s ease,
-      transform 0.14s ease;
-    background: var(--well);
-    &:hover {
-      background: var(--line);
-    }
-    &:active {
-      transform: scale(0.98);
-    }
-    &:disabled {
-      @apply cursor-wait opacity-60;
-    }
-  }
-  & [data-prominent],
-  & [data-destructive] {
-    @apply text-white;
-    background: #096cd8;
-    &:hover {
-      background: #005bbf;
-    }
-  }
-  & [data-destructive] {
-    background: #ce2c28;
-    &:hover {
-      background: #bc1f1a;
-    }
-  }
-  & #login {
-    @apply min-h-10 px-5 text-sm;
-  }
-  & :is(.access-options, [data-quiet]) {
-    background: transparent;
-  }
-  & .access-options {
-    @apply min-h-8 w-auto px-3;
-    &::after {
-      content: "";
-      @apply size-1.5 -translate-y-px rotate-45 border-r border-b;
-    }
-    &[aria-expanded="true"]::after {
-      @apply translate-y-px rotate-[225deg];
-    }
-  }
-  & :is(button, a, summary, input):focus-visible {
-    outline: 3px solid #4faaff;
-    outline-offset: 2px;
-  }
   & summary {
-    @apply min-h-14 list-none justify-start gap-3 rounded-xl bg-transparent px-2.5 text-left;
+    @apply cursor-pointer list-none;
     &::-webkit-details-marker {
       display: none;
     }
-    & small {
-      @apply mt-0.5 block text-xs font-normal;
-    }
-    & svg {
-      @apply shrink-0;
-    }
-    & svg:last-child {
-      @apply ml-auto;
-    }
   }
-  & details[open] {
-    & summary {
-      @apply mb-3;
-    }
-    & summary svg:last-child {
-      @apply rotate-90;
-    }
-    & > :not(summary) {
-      @apply mt-2.5;
-    }
-  }
-  & .lock-content label {
-    @apply block text-left font-medium;
+  & .access-row {
+    @apply flex items-center gap-3 p-3 text-left font-medium;
     & span {
-      @apply float-right font-normal opacity-70;
+      @apply flex-1;
     }
-    &:has(input[type="file"]) {
-      @apply grid;
-      background: var(--well);
+    & small {
+      @apply block text-xs font-normal opacity-75;
     }
   }
-  & input:not([type="file"], [type="radio"]) {
-    @apply mt-1.5 h-9 w-full rounded-xl px-3 font-normal;
-    background: var(--well);
-    box-shadow: inset 0 0 0 1px var(--line);
+  & details[open] .access-row > svg:last-child {
+    @apply rotate-90;
   }
-  & :is(#proof, #pairing) {
-    @apply font-mono tracking-wider;
-  }
-  & #request:not(:empty),
-  & pre {
-    @apply rounded-xl p-3;
-    background: var(--well);
+  & #review:not([hidden]) + #passkeys,
+  & details:not([open]),
+  & details[open] > :not(summary),
+  & :is(#status, #logout) {
+    @apply mt-3;
   }
   & #request:not(:empty) {
     @apply grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-left;
@@ -272,54 +135,9 @@
   & pre {
     @apply leading-6 whitespace-pre-wrap select-all;
   }
-  & :is(#status, #logout) {
-    @apply mt-3;
-  }
-  & #status {
-    @apply font-medium opacity-100;
-  }
-  & fieldset {
-    border-color: var(--line);
-  }
-  & fieldset button:not([data-prominent]) {
-    @apply min-h-6 w-auto bg-transparent text-inherit hover:underline;
-  }
-  @media (max-width: 640px) {
-    & .lock-clock {
-      margin-top: 0;
-      & strong {
-        font-size: clamp(42px, 23dvh - 94px, 24vw);
-      }
-    }
-  }
-  @media (max-height: 480px) {
+  @media (max-height: 590px) {
     & .lock-clock {
       display: none;
     }
-  }
-  @media (pointer: coarse) {
-    & button {
-      min-height: 44px;
-    }
-    & input {
-      font-size: 16px;
-    }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    & .lock-content {
-      animation: unlock 0.28s cubic-bezier(0.2, 0.72, 0.32, 1);
-    }
-  }
-  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-    & .lock-clock strong {
-      color: inherit;
-      background: none;
-    }
-  }
-}
-@keyframes unlock {
-  from {
-    opacity: 0;
-    transform: translateY(5px) scale(0.985);
   }
 }

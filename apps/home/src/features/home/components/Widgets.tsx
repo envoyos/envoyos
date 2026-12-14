@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Glass } from "@envoyos/glass-ui"
+import { Button, GlassPane } from "@envoyos/glass-ui"
 import { installation } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
 import { useState } from "react"
@@ -21,14 +21,7 @@ export function DesktopWidgets({ show, counts }: { show: (name: Panel) => void; 
   const first = new Date(year, month - 1, 1).getDay()
   return (
     <div className="desk-widgets">
-      <Glass
-        className="desk-widget"
-        radius={24}
-        tint="var(--widget)"
-        blur={24}
-        bevel={7}
-        fallback="var(--color-popover)"
-      >
+      <GlassPane className="desk-widget" radius={24}>
         <button aria-label="Open month" onClick={() => show("Calendar")}>
           <strong>{now.toLocaleDateString(locale, { ...zone, month: "long" })}</strong>
           <span className="widget-month">
@@ -46,16 +39,9 @@ export function DesktopWidgets({ show, counts }: { show: (name: Panel) => void; 
             ))}
           </span>
         </button>
-      </Glass>
+      </GlassPane>
       {counts && (
-        <Glass
-          className="desk-widget"
-          radius={24}
-          tint="var(--widget)"
-          blur={24}
-          bevel={7}
-          fallback="var(--color-popover)"
-        >
+        <GlassPane className="desk-widget" radius={24}>
           <button aria-label="Open activity summary" onClick={() => show("Activity")}>
             <strong>Activity</strong>
             {["Unread", "Approvals", "Runs"].map((title, i) => (
@@ -66,7 +52,7 @@ export function DesktopWidgets({ show, counts }: { show: (name: Panel) => void; 
               </span>
             ))}
           </button>
-        </Glass>
+        </GlassPane>
       )}
     </div>
   )
@@ -83,11 +69,11 @@ export function Calendar() {
 
   return (
     <section className="month-tile" aria-label={label}>
-      <header className="flex items-center">
+      <header className="flex flex-wrap items-center gap-1">
         <h2 aria-live="polite" className="mr-auto text-lg font-semibold">{label}</h2>
-        <button aria-label="Previous month" onClick={() => setOffset(offset - 1)}>‹</button>
-        <button onClick={() => setOffset(0)}>Today</button>
-        <button aria-label="Next month" onClick={() => setOffset(offset + 1)}>›</button>
+        <Button size="small" aria-label="Previous month" onClick={() => setOffset(offset - 1)}>‹</Button>
+        <Button size="small" onClick={() => setOffset(0)}>Today</Button>
+        <Button size="small" aria-label="Next month" onClick={() => setOffset(offset + 1)}>›</Button>
       </header>
       <div className="month-grid">
         {Array.from({ length: 7 }, (_, i) => <strong key={i}>{weekday.format(new Date(2024, 0, 7 + i))}</strong>)}

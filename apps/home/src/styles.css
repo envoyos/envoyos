@@ -54,21 +54,4 @@ a {
   .night-wall {
     transition: opacity 0.5s 0.16s;
   }
-  .desk-frame,
-  .desk-widget,
-  .desk-frame [aria-hidden="true"],
-  .desk-widget [aria-hidden="true"] {
-    transition:
-      background-color 0.28s,
-      color 0.28s;
-  }
-  .spotlight[open] {
-    animation: spotlight-in 0.138s cubic-bezier(0.18, 0.84, 0.3, 1);
-  }
-  @keyframes spotlight-in {
-    from {
-      opacity: 0;
-      transform: translateY(5px) scale(0.95);
-    }
-  }
 }

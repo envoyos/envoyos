@@ -1,62 +1,30 @@
 /**
- * Desktop appearance controls. The native inputs retain keyboard and label behavior.
+ * Choose a theme for Home and the account screens.
  * @stability unstable
  * @since 0.0.1
  */
-import { Glass } from "@envoyos/glass-ui"
-import { useId } from "react"
+import { SegmentedControl } from "@envoyos/glass-ui"
 
 import { useTheme } from "../../../lib/theme.ts"
 
 /** @internal */
-export function Switch(
-  { checked, onCheckedChange, "aria-label": label }: {
-    checked: boolean
-    onCheckedChange: (next: boolean) => void
-    "aria-label"?: string
-  }
-) {
-  return (
-    <input
-      role="switch"
-      type="checkbox"
-      className="glass-switch"
-      aria-label={label}
-      checked={checked}
-      onChange={(event) => onCheckedChange(event.currentTarget.checked)}
-    />
-  )
-}
-
-/** @internal */
 export function ThemeSwitch({ className }: { className?: string }) {
   const { preference, setPreference } = useTheme()
-  const group = useId()
 
   return (
-    <Glass
-      role="radiogroup"
+    <SegmentedControl
       aria-label="Theme"
-      radius={16}
-      bevel={4}
-      tint="var(--control-well)"
-      fallback="var(--color-popover)"
-      className={"glass-options " + (className ?? "")}
-    >
-      {(["light", "dark", "system"] as const).map((theme) => {
-        const name = theme[0].toUpperCase() + theme.slice(1)
-
-        return (
-          <label key={theme} title={name}>
-            <input
-              type="radio"
-              name={group}
-              value={theme}
-              aria-label={name}
-              checked={preference === theme}
-              onChange={() => setPreference(theme)}
-              className="sr-only"
-            />
+      className={className ? "min-w-max " + className : "min-w-max"}
+      height={32}
+      value={preference}
+      onValueChange={(theme) => {
+        if (theme === "light" || theme === "dark" || theme === "system") setPreference(theme)
+      }}
+      options={["light", "dark", "system"].map((theme) => ({
+        value: theme,
+        label: (
+          <>
+            <span className="sr-only">{theme[0].toUpperCase() + theme.slice(1)}</span>
             <svg
               aria-hidden="true"
               width="16"
@@ -84,9 +52,9 @@ export function ThemeSwitch({ className }: { className?: string }) {
                   </>
                 )}
             </svg>
-          </label>
+          </>
         )
-      })}
-    </Glass>
+      }))}
+    />
   )
 }

@@ -12,8 +12,8 @@ test("launcher supports keyboard navigation and app filtering", async ({ page })
   await page.keyboard.press("ArrowDown")
   await expect(page.getByRole("dialog").getByRole("link", { name: "UI kit" })).toBeFocused()
   await page.keyboard.press("ArrowUp")
-  await expect(page.getByRole("textbox")).toBeFocused()
-  await page.getByRole("textbox").fill("kit")
+  await expect(page.getByRole("searchbox")).toBeFocused()
+  await page.getByRole("searchbox").fill("kit")
   await page.getByRole("dialog").getByRole("link", { name: "UI kit" }).click()
   await expect(page).toHaveURL(kit + "/")
 })
@@ -30,7 +30,9 @@ test("Home restores desktop choices and opens apps from the dock", async ({ page
   await expect(calendar.locator("[aria-current=\"date\"]")).toBeVisible()
   await appearance.click()
   await expect(calendar).toBeVisible()
-  await page.getByRole("dialog", { name: "Appearance" }).getByTitle("Dark", { exact: true }).click()
+  await page.getByRole("dialog", { name: "Appearance" }).getByRole("radiogroup", { name: "Theme" }).getByRole("radio", {
+    name: "Dark"
+  }).click()
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark")
   await dock.getByRole("button", { name: "Calendar" }).click()
   await calendar.getByRole("button", { name: "Close window" }).click()
@@ -131,7 +133,17 @@ test("screen previews are linkable and cannot submit live operations", async ({ 
   await page.goto(auth + "/auth?preview")
   await expect(page.getByText("Manage owner access")).toBeHidden()
   const track = page.getByRole("radiogroup", { name: "Theme" })
-  expect(await track.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  // LiquiKit paints its lens outside the track. Only the hit targets must fit.
+  await expect(track.getByRole("radio")).toHaveCount(3)
+  expect(
+    await track.evaluate((element) => {
+      const bounds = element.getBoundingClientRect()
+      return Array.from(element.querySelectorAll("[role=radio]")).every((item) => {
+        const rect = item.getBoundingClientRect()
+        return rect.width > 0 && rect.left >= bounds.left && rect.right <= bounds.right
+      })
+    })
+  ).toBe(true)
   await page.getByRole("button", { name: "Sign in with passkey" }).click()
   await expect(page.getByRole("status")).toHaveText("Signed in.")
 

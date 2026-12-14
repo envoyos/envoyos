@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Avatar, Button, Field, Fieldset, Input } from "@envoyos/glass-ui"
 import { Effect } from "effect"
 import { useRef, useState } from "react"
 
@@ -58,15 +59,16 @@ export function OwnerProfile() {
   }
 
   return (
-    <fieldset className="grid gap-3 rounded-2xl border border-white/20 p-3">
-      <legend className="px-1 font-medium">Owner setup</legend>
-      <div className="flex items-center gap-3">
-        <label
-          className="relative grid size-12 place-items-center shrink-0 cursor-pointer overflow-hidden rounded-full bg-white/15 focus-within:ring-2 hover:bg-white/25"
-          title="Choose a public photo"
-        >
-          <canvas ref={canvas} width={256} height={256} hidden={!photo} className="size-full" />
-          {!photo && <AccountSymbol name="camera" size={20} />}
+    <Fieldset.Root className="text-left">
+      <Fieldset.Legend>Owner setup</Fieldset.Legend>
+      <div className="flex items-end gap-3">
+        <canvas ref={canvas} width={256} height={256} hidden />
+        <label className="relative flex shrink-0 rounded-full focus-within:ring-2" title="Choose a public photo">
+          <Avatar
+            src={photo ? "data:image/jpeg;base64," + photo : ""}
+            fallback={<AccountSymbol name="camera" size={20} />}
+            size={44}
+          />
           <input
             type="file"
             aria-label="Choose owner photo"
@@ -80,30 +82,38 @@ export function OwnerProfile() {
             }}
           />
         </label>
-        <label className="min-w-0 flex-1">
-          Display name <span>Optional</span>
-          <input id="owner-name" placeholder="Your name" autoComplete="off" maxLength={64} />
-        </label>
+        <Field.Root className="min-w-0 flex-1">
+          <Field.Label>Display name</Field.Label>
+          <Input
+            className="w-full"
+            id="owner-name"
+            name="owner-name"
+            placeholder="Your name"
+            autoComplete="off"
+            maxLength={64}
+          />
+        </Field.Root>
       </div>
       <input type="hidden" id="owner-photo" value={photo} disabled={busy} />
       {photo && (
-        <button
+        <Button
           type="button"
-          className="justify-self-start text-xs text-white/80 hover:text-white"
+          size="small"
+          variant="clear"
           onClick={() => setPhoto("")}
         >
           Remove photo
-        </button>
+        </Button>
       )}
-      {feedback && <p role="alert" className="text-xs text-red-100">{feedback}</p>}
-      <p className="text-xs text-pretty!">
+      {feedback && <p role="alert" className="text-xs font-semibold">{feedback}</p>}
+      <p className="text-xs text-pretty">
         {busy
           ? "Preparing photo…"
           : "Your name and photo are optional. Both appear publicly on Home, Console and link previews."}
       </p>
-      <button type="button" data-prominent data-mode="bootstrap">
+      <Button type="button" block variant="prominent" data-mode="bootstrap">
         Enroll owner
-      </button>
-    </fieldset>
+      </Button>
+    </Fieldset.Root>
   )
 }

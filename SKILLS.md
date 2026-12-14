@@ -51,7 +51,7 @@ Use an approved commit. Record its SHA, image digests, enabled apps, volumes and
 
 ## Configure services
 
-For the portable installer, use one value per key across `.env` and `env/infrastructure.env`. Keep the generated audit salt. Adapt this example to approved choices.
+For the portable installer, use one value per key across `.env` and `env/infrastructure.env`. Preserve the generated credentials and vault key ring. Adapt this example to approved choices.
 
 ```dotenv
 OS_NAME="My workspace"
@@ -71,6 +71,12 @@ Use `config example --app home` or substitute `auth`, `console` or `share` to li
 2. Have the owner run `envoyos bootstrap` privately, or `node apps/server/dist/Bootstrap.js` inside the manual server container. The owner enters the secret under **More options → Set up or recover access**, chooses an optional public name and image, then selects **Enroll owner**. Have them store recovery codes offline and add a second passkey.
 3. Test a fresh sign-in, Console, enabled apps and a denied request without a session. Verify disabled hosts stay unavailable. Exercise a sample share and revoke it. Check branding, selected providers and persistence across an approved restart.
 4. Verify an isolated restore of the database and files. Report any untested provider or recovery step. Leave the owner a secret-free record of URLs, versions, health results, backup location, restore evidence and routine commands.
+
+## Add an independent app
+
+Start with [the installation review](docs/operations/applications.md#review-and-install). Ask the owner to verify the publisher fingerprint through a second channel. Record the image digest, database owner, approved hostname, mandatory capabilities and optional grants. Keep the installation credential in the app server. A manual deployment needs its own database backup and migration step.
+
+After activation, open Home and launch the app. Check its health, try a write and verify it survives restart. Use Console to review access and confirm that a disallowed operation fails. Keep AI, external accounts and messaging optional. Never treat a green health probe as proof that those services work.
 
 ## Update an installation
 

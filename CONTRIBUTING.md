@@ -8,6 +8,12 @@ Use the Node version in [.node-version](.node-version) and the pnpm version in [
 
 Use the [preview commands](README.md#preview-the-apps) for UI work. Follow [local development](docs/development/README.md) for the Docker stack. Keep credentials, personal data and generated builds out of Git.
 
+## Review a browser change
+
+Open the affected page directly, reload it and return through browser history. Check both themes at 360, 768 and 1440 pixels. Repeat with reduced motion and 200% zoom. Use Tab, arrows, Enter and Escape without a pointer. Check the focused control after dismissal and how long names wrap. Try an empty result, an unavailable service and a failed save. Follow the [UI interaction rules](packages/ui/README.md#interaction-rules).
+
+Use synthetic records in screenshots. For a change to sign-in, sharing or persistence, repeat the flow against [local HTTPS](docs/development/README.md). Preview fixtures cannot verify authorization or storage.
+
 ## Make the change
 
 - Keep application features in their app or product. Put shared service behavior in `core/` and browser-safe contracts in `packages/`. Follow the [app guide](docs/development/applications.md) for a new module.

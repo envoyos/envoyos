@@ -2,7 +2,13 @@
 
 Run a private workspace on your own domain. Home lists the apps you enable. Sign in with a passkey at `/auth`, manage access and services in Console, and send private links through Share.
 
-The base installation includes Home, Auth, Console and Share. Products have independent release cycles. Only enable applications included in your build.
+Home serves sign-in at `/auth`. Console and Share run on separate hosts. Start with these three sites and add independent applications when you need them. Each application has its own image, origin, database and permissions.
+
+## Try it before installing
+
+1. [Open the previews](#preview-the-apps) to explore the launcher, owner enrollment and a sample share. Preview changes stay local.
+2. [Start a disposable workspace](docs/development/README.md) to try passkeys, storage and recovery over local HTTPS. In Console, open **Overview → Setup checklist** to check providers and backups.
+3. [Build Journal](docs/development/standalone.md) to try the application SDK. You can run the editor locally before granting it access to an installation.
 
 ## Install
 

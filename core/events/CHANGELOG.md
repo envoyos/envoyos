@@ -1,5 +1,12 @@
 # @envoyos/events
 
+## 0.1.0-beta.1
+
+### Patch Changes
+
+- @envoyos/database@0.1.0-beta.1
+  - @envoyos/protocol@0.1.0-beta.1
+
 ## 0.1.0-beta.0
 
 ### Patch Changes

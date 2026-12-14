@@ -1,5 +1,14 @@
 # @envoyos/cli
 
+## 0.1.0-beta.1
+
+### Patch Changes
+
+- @envoyos/worker@0.1.0-beta.1
+  - @envoyos/protocol@0.1.0-beta.1
+  - @envoyos/sdk@0.1.0-beta.1
+  - @envoyos/scripts@0.1.0-beta.1
+
 ## 0.1.0-beta.0
 
 ### Minor Changes

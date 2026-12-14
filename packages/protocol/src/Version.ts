@@ -4,4 +4,4 @@
  * @category constants
  * @since 0.0.1
  */
-export const platformVersion = "0.1.0-beta.0"
+export const platformVersion = "0.1.0-beta.1"

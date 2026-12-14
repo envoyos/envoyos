@@ -1,5 +1,12 @@
 # @envoyos/runtime
 
+## 0.1.0-beta.1
+
+### Patch Changes
+
+- 740ab28: Allow sign-in through the reserved home subdomain when the installation uses a separate landing page.
+- @envoyos/sdk@0.1.0-beta.1
+
 ## 0.1.0-beta.0
 
 ### Minor Changes

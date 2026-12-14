@@ -1,6 +1,6 @@
 {
   "name": "@envoyos/ui",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "private": false,
   "description": "React controls, charts, icons and Tailwind themes for EnvoyOS applications.",
   "homepage": "https://github.com/envoyos/envoyos/tree/main/packages/ui#readme",

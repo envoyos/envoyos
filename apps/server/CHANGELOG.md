@@ -1,5 +1,33 @@
 # @envoyos/server
 
+## 0.1.0-beta.1
+
+### Patch Changes
+
+- @envoyos/agents@0.1.0-beta.1
+  - @envoyos/ai@0.1.0-beta.1
+  - @envoyos/applications@0.1.0-beta.1
+  - @envoyos/cache@0.1.0-beta.1
+  - @envoyos/crypto@0.1.0-beta.1
+  - @envoyos/database@0.1.0-beta.1
+  - @envoyos/events@0.1.0-beta.1
+  - @envoyos/identity@0.1.0-beta.1
+  - @envoyos/integrations@0.1.0-beta.1
+  - @envoyos/limits@0.1.0-beta.1
+  - @envoyos/mcp@0.1.0-beta.1
+  - @envoyos/notifications@0.1.0-beta.1
+  - @envoyos/recovery@0.1.0-beta.1
+  - @envoyos/search@0.1.0-beta.1
+  - @envoyos/settings@0.1.0-beta.1
+  - @envoyos/sharing@0.1.0-beta.1
+  - @envoyos/storage@0.1.0-beta.1
+  - @envoyos/telegram@0.1.0-beta.1
+  - @envoyos/telemetry@0.1.0-beta.1
+  - @envoyos/workflows@0.1.0-beta.1
+  - @envoyos/api@0.1.0-beta.1
+  - @envoyos/protocol@0.1.0-beta.1
+  - @envoyos/sdk@0.1.0-beta.1
+
 ## 0.1.0-beta.0
 
 ### Patch Changes

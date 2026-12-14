@@ -1,5 +1,12 @@
 # @envoyos/api
 
+## 0.1.0-beta.1
+
+### Patch Changes
+
+- @envoyos/protocol@0.1.0-beta.1
+  - @envoyos/sdk@0.1.0-beta.1
+
 ## 0.1.0-beta.0
 
 ### Patch Changes

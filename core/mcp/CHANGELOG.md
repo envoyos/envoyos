@@ -1,5 +1,18 @@
 # @envoyos/mcp
 
+## 0.1.0-beta.1
+
+### Patch Changes
+
+- @envoyos/agents@0.1.0-beta.1
+  - @envoyos/applications@0.1.0-beta.1
+  - @envoyos/crypto@0.1.0-beta.1
+  - @envoyos/database@0.1.0-beta.1
+  - @envoyos/identity@0.1.0-beta.1
+  - @envoyos/integrations@0.1.0-beta.1
+  - @envoyos/workflows@0.1.0-beta.1
+  - @envoyos/protocol@0.1.0-beta.1
+
 ## 0.1.0-beta.0
 
 ### Patch Changes

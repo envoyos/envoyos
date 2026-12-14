@@ -1,5 +1,15 @@
 # @envoyos/home
 
+## 0.1.0-beta.1
+
+### Patch Changes
+
+- @envoyos/client@0.1.0-beta.1
+  - @envoyos/protocol@0.1.0-beta.1
+  - @envoyos/react@0.1.0-beta.1
+  - @envoyos/react-host@0.1.0-beta.1
+  - @envoyos/ui@0.1.0-beta.1
+
 ## 0.1.0-beta.0
 
 ### Patch Changes

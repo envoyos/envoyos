@@ -6,6 +6,7 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
+import { type Polling, repeatPoll } from "@envoyos/database/Polling"
 import { attemptSpan } from "@envoyos/database/TraceContext"
 import { deployment, type Principal } from "@envoyos/integrations/Authority"
 import { and, eq, isNotNull } from "drizzle-orm"
@@ -150,6 +151,8 @@ export const tick = Effect.fn("Agents.tick")(function*(apps: ReadonlyArray<strin
     concurrency: batchSize,
     discard: true
   })
+
+  return rows.length > 0
 })
 
 /**
@@ -162,14 +165,17 @@ export const tick = Effect.fn("Agents.tick")(function*(apps: ReadonlyArray<strin
 export const agents = (
   role: "all" | "scheduler" | "worker",
   apps: ReadonlyArray<string>,
-  { schedulerPollMs, agentDispatchBatchSize } = { schedulerPollMs: 1000, agentDispatchBatchSize: 4 }
+  { schedulerPollMs, agentDispatchBatchSize } = { schedulerPollMs: 1000, agentDispatchBatchSize: 4 },
+  polling?: Polling
 ) => {
   const scheduler = Singleton.make(
     "workspace.agents",
-    tick(apps, true, agentDispatchBatchSize).pipe(
-      Effect.catchCause(() => Effect.logError("Agent scheduler pass failed")),
-      Effect.andThen(Effect.sleep(schedulerPollMs)),
-      Effect.forever
+    repeatPoll(
+      tick(apps, true, agentDispatchBatchSize).pipe(
+        Effect.catchCause(() => Effect.logError("Agent scheduler pass failed"))
+      ),
+      schedulerPollMs,
+      polling
     ),
     { shardGroup: "scheduler" }
   )

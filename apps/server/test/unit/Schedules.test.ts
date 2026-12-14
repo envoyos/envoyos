@@ -1,8 +1,9 @@
 import { assert, it } from "@effect/vitest"
+import { repeatPoll } from "@envoyos/database/Polling"
 import { searchBatchSize } from "@envoyos/search/External"
 import { enginePoolConfig } from "@envoyos/workflows/engine/Cluster"
 import { due, preview, type Rule } from "@envoyos/workflows/scheduling/Recurrence"
-import { Clock, ConfigProvider, Duration, Effect } from "effect"
+import { Clock, ConfigProvider, Duration, Effect, Queue } from "effect"
 import { TestClock } from "effect/testing"
 
 import { executionSettings } from "../../src/config/ExecutionSettings.ts"
@@ -27,6 +28,7 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
     assert.strictEqual(Duration.toMillis(pool.idleTimeout), 60000)
 
     for (const invalid of [
+      { IDLE_POLL_MAX_MS: "0" },
       { SCHEDULER_POLL_MS: "0" },
       { WORKER_POLL_MS: "5001" },
       { DELIVERY_POLL_MS: "1000.5" },
@@ -73,4 +75,27 @@ it.effect("bounds catch-up without shifting the interval or repeating a delayed 
 
     const delayed = { rule: { kind: "once", at: 5000 }, misfire: "catch_up_once", catchUpLimit: 1 } as const
     assert.deepStrictEqual(yield* due(delayed, 5000, 8000), { times: [5000], nextAt: null })
+  }))
+
+it.effect("backs off empty passes, wakes on new work and returns to normal pacing", () =>
+  Effect.gen(function*() {
+    const wake = yield* Queue.dropping<void>(1)
+    const passes: Array<number> = []
+
+    yield* TestClock.setTime(0)
+    yield* repeatPoll(
+      Effect.gen(function*() {
+        passes.push(yield* Clock.currentTimeMillis)
+        return passes.length === 5
+      }),
+      100,
+      { maximum: 250, wake }
+    ).pipe(Effect.forkScoped)
+
+    yield* TestClock.adjust(600)
+    assert.deepStrictEqual(passes, [0, 100, 300, 550])
+
+    yield* Queue.offer(wake, undefined)
+    yield* TestClock.adjust(100)
+    assert.deepStrictEqual(passes, [0, 100, 300, 550, 600, 700])
   }))

@@ -290,4 +290,6 @@ export const tick = Effect.fn("Sync.tick")(function*(apps: ReadonlyArray<string>
       due: now + Math.max(60000, row.interval)
     }).where(and(eq(syncs.id, row.id), eq(syncs.generation, row.generation)))
   })), { concurrency, discard: true })
+
+  return jobs.length > 0
 })

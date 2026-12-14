@@ -103,6 +103,10 @@ export const tick = Effect.fnUntraced(function*(config: ServerConfig) {
   yield* recoverInstalled()
   yield* recover(apps)
   yield* sweep()
-  yield* schedules(submitScheduled, apps).pipe(Effect.catch(() => Effect.logError("Schedule submission failed")))
-  yield* deliver(apps)
+  const scheduled = yield* schedules(submitScheduled, apps).pipe(
+    Effect.catch(() => Effect.logError("Schedule submission failed"))
+  )
+  const dispatched = yield* deliver(apps)
+
+  return scheduled !== false || dispatched
 })

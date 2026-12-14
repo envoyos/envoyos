@@ -11,6 +11,10 @@ Set these variables on the server and restart the affected processes. The schedu
 | `DELIVERY_POLL_MS`    |         2000 |    250–60000 | Integration sync, webhooks, notifications and external search indexing       |
 | `MAINTENANCE_POLL_MS` |        60000 | 10000–300000 | Expired attempts, agent memory cleanup, stale integrations and health checks |
 
+Empty workflow, agent, automation, event, webhook, notification and sync polls double their wait up to `IDLE_POLL_MAX_MS` (default 5000, range 500–60000). The wait never drops below the configured base interval unless a notification arrives. Work resets the delay. Longer waits can delay scheduled work, retries and recovery from missed notifications.
+
+By default, each scheduler with a pool larger than one reserves one PostgreSQL session for LISTEN. Inserts wake the relevant idle queue after commit. Set `SCHEDULER_NOTIFICATIONS=false` for transaction pooling. Timed polls continue with or without a listener.
+
 Scheduler loops wait after each pass. Shorter waits increase database traffic. Each integration account keeps its 15-minute health check interval. Polling changes leave leases and retry rules in place.
 
 ## Throughput
@@ -36,3 +40,7 @@ Budget for both the [application pool](../platform/database.md#server-settings) 
 | `ENGINE_IDLE_TIMEOUT`    | 60 seconds | Idle connection lifetime        |
 
 Use Effect durations such as `250 millis` or `5 seconds` for both timeouts. Each must resolve to a whole number of milliseconds between 1 and 2147483647.
+
+## Measure idle CPU
+
+Let the server finish startup and close active Console tabs. Run `bash scripts/dev/IdleCpu.sh SERVER_CONTAINER 60` on a Docker host with cgroup v2. Keep the workload, role, health check interval and CPU allocation the same between samples. The average includes container probes and excludes PostgreSQL and other containers. The percentage uses all CPUs visible to the Docker daemon.

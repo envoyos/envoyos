@@ -137,6 +137,12 @@ const domains = new Set([
 ])
 
 const background = new Set([
+  "Automations.tick",
+  "Schedules.tick",
+  "Workers.recover",
+  "Workflows.tick",
+  "Telemetry.pool",
+  "Notifications.poll",
   "Events.dispatch",
   "Events.reserve",
   "Agents.tick",
@@ -144,7 +150,7 @@ const background = new Set([
   "Integrations.health",
   "Integrations.recover",
   "Notifications.tick",
-  "Webhooks.deliver",
+  "Webhooks.poll",
   "Memory.expire",
   "Events.observeApplications",
   "Telemetry.collect"

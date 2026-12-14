@@ -35,7 +35,7 @@ const claim = Effect.fnUntraced(function*(now: number) {
         )
       )
       .orderBy(asc(executions.due), asc(executions.id)).limit(1).for("update", { of: executions, skipLocked: true })
-    if (!item) return
+    if (!item) return null
     const { run, rule } = item
     const generation = run.generation + 1
     const stop = (state: string) =>
@@ -88,7 +88,7 @@ const claim = Effect.fnUntraced(function*(now: number) {
   }))
 })
 
-type Claim = Exclude<Effect.Success<ReturnType<typeof claim>>, void>
+type Claim = Exclude<Effect.Success<ReturnType<typeof claim>>, void | null>
 
 const advance = Effect.fnUntraced(function*(item: Claim) {
   const { rule, run, event, generation } = item
@@ -257,9 +257,17 @@ const advance = Effect.fnUntraced(function*(item: Claim) {
 export const tick = Effect.gen(function*() {
   const now = yield* Clock.currentTimeMillis
   const db = yield* Database
-  const items = yield* Effect.forEach([0, 1, 2, 3], () => claim(now))
+  const items = []
+  let claimed = false
+
+  for (let index = 0; index < 4; index++) {
+    const item = yield* claim(now)
+    if (item === null) break
+    claimed = true
+    if (item) items.push(item)
+  }
+
   yield* Effect.forEach(items, (item) => {
-    if (!item) return Effect.void
     const { event, run, generation } = item
 
     return advance(item).pipe(
@@ -279,4 +287,6 @@ export const tick = Effect.gen(function*() {
       })
     )
   }, { concurrency: 4, discard: true })
+
+  return claimed
 })

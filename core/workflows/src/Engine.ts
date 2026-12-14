@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import type { Database } from "@envoyos/database/Database"
+import { type Polling, repeatPoll } from "@envoyos/database/Polling"
 import { Effect, Layer, Schema } from "effect"
 import { Singleton } from "effect/cluster"
 import { Workflow, type WorkflowEngine } from "effect/workflow"
@@ -39,14 +40,16 @@ export interface Operations {
   readonly execute: (run: string, generation: number, runner: string) => Effect.Effect<unknown, unknown, Database>
 }
 
-const scheduler = (tick: Operations["tick"], interval: number) =>
+const scheduler = (tick: Operations["tick"], interval: number, polling?: Polling) =>
   Singleton.make(
     "workspace.scheduler",
-    tick.pipe(
-      Effect.withSpan("Workflows.tick"),
-      Effect.catchCause(() => Effect.logError("Scheduler pass failed. Retrying on the next pass.")),
-      Effect.andThen(Effect.sleep(interval)),
-      Effect.forever
+    repeatPoll(
+      tick.pipe(
+        Effect.withSpan("Workflows.tick"),
+        Effect.catchCause(() => Effect.logError("Scheduler pass failed. Retrying on the next pass."))
+      ),
+      interval,
+      polling
     ),
     { shardGroup: "scheduler" }
   )
@@ -76,7 +79,8 @@ export const engine = <E = never, R = never>(
   role: "scheduler" | "worker" | "all",
   operations: Operations,
   extensions: Layer.Layer<never, E, R> = Layer.empty,
-  { schedulerPollMs, workerPollMs } = { schedulerPollMs: 1000, workerPollMs: 1000 }
+  { schedulerPollMs, workerPollMs } = { schedulerPollMs: 1000, workerPollMs: 1000 },
+  polling?: Polling
 ) =>
   Layer.unwrap(Effect.gen(function*() {
     const address = yield* runnerAddress
@@ -85,7 +89,7 @@ export const engine = <E = never, R = never>(
 
     return Layer.mergeAll(
       extensions,
-      role === "worker" ? Layer.empty : scheduler(operations.tick, schedulerPollMs),
+      role === "worker" ? Layer.empty : scheduler(operations.tick, schedulerPollMs, polling),
       role === "scheduler" ? Layer.empty : worker(operations.execute, runner)
     ).pipe(
       Layer.provideMerge(cluster(address, groups, workerPollMs)),

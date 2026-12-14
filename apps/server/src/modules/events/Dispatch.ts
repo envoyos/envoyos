@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { type Polling, repeatPoll } from "@envoyos/database/Polling"
 import { type Consumer, dispatch, record } from "@envoyos/events/Dispatch"
 import * as Outgoing from "@envoyos/integrations/webhooks/Outgoing"
 import * as Inbox from "@envoyos/notifications/Inbox"
@@ -68,11 +69,13 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
  * @category operations
  * @since 0.0.1
  */
-export const pump = (apps: ReadonlyArray<string>, live: Pick<LiveUpdates["Service"], "publish">) => {
+export const pump = (apps: ReadonlyArray<string>, live: Pick<LiveUpdates["Service"], "publish">, polling?: Polling) => {
   const registered = consumers(apps, live)
-  return dispatch(registered).pipe(
-    Effect.catchCause((cause) => reportCause(cause).pipe(Effect.andThen(Effect.logError("Event dispatch failed")))),
-    Effect.andThen(Effect.sleep("500 millis")),
-    Effect.forever
+  return repeatPoll(
+    dispatch(registered).pipe(
+      Effect.catchCause((cause) => reportCause(cause).pipe(Effect.andThen(Effect.logError("Event dispatch failed"))))
+    ),
+    500,
+    polling
   )
 }

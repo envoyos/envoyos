@@ -207,7 +207,9 @@ export const dispatch = Effect.fn("Events.dispatch")(function*(consumers: Readon
     Metric.gauge("platform_events_oldest_ms"),
     summary.oldest ? Math.max(0, now - summary.oldest) : 0
   )
-  yield* Effect.forEach(consumers, ([id, consume]) => Effect.gen(function*() {
+  if (summary.total === 0) return false
+
+  const counts = yield* Effect.forEach(consumers, ([id, consume]) => Effect.gen(function*() {
     const claims = yield* reserve(id)
     yield* Effect.forEach(claims, (claim) =>
       Effect.gen(function*() {
@@ -227,5 +229,8 @@ export const dispatch = Effect.fn("Events.dispatch")(function*(consumers: Readon
       concurrency: Math.min(64, Math.max(1, claims.length)),
       discard: true
     })
-  }), { concurrency: 3, discard: true })
+    return claims.length
+  }), { concurrency: 3 })
+
+  return counts.some((count) => count > 0)
 })

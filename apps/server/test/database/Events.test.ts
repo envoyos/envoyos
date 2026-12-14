@@ -1,3 +1,4 @@
+import { PgClient } from "@effect/sql-pg/PgClient"
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
 import { observeApplications } from "@envoyos/events/Applications"
@@ -11,7 +12,7 @@ import { documents } from "@envoyos/search/Schema"
 import { submit } from "@envoyos/workflows/Runs"
 import { reports } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Effect } from "effect"
+import { Effect, Queue } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
@@ -40,6 +41,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         })
         const values = { run: run.id, resource, published: 1 }
         const name = "workflow.report.published"
+        const hints = yield* (yield* PgClient).listen("envoyos_work")
         const failure = yield* db.transaction((tx) => Effect.gen(function*() {
           yield* tx.insert(reports).values(values)
           assert.lengthOf(yield* tx.select().from(outbox).where(eq(outbox.name, name)), 1)
@@ -48,7 +50,9 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         assert.strictEqual(failure, "abort")
         assert.isEmpty(yield* list({ name }))
         assert.isEmpty(yield* db.select().from(reports))
+        assert.strictEqual(yield* Queue.size(hints), 0)
         yield* db.insert(reports).values(values)
+        assert.strictEqual((yield* Queue.take(hints)).payload, "events")
         const [fact] = yield* list({ name })
         assert.lengthOf(yield* deliveryHistory(fact.id), 2)
         const claims = (yield* Effect.all([reserve("search"), reserve("search")], { concurrency: 2 })).flat()
@@ -72,7 +76,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
         yield* dispatch(registered)
         const [document] = yield* db.select().from(documents).where(eq(documents.id, run.id))
         assert.isTrue(document.deleted)
-      }).pipe(Effect.provide(runtime))
+      }).pipe(Effect.scoped, Effect.provide(runtime))
     }))
 
   it.effect("isolates failed deliveries, audits only the repair and keeps uncertain writes out of automatic replay", () =>

@@ -299,6 +299,8 @@ export const dispatch = Effect.fn("Notifications.tick")(function*(concurrency: n
     sendBatch(id).pipe(
       Effect.catch(() => Effect.logWarning("Notification channel unavailable"))
     ), { concurrency, discard: true })
+
+  return destinations.length > 0
 })
 
 /** @internal */

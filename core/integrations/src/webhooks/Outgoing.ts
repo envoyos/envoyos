@@ -220,6 +220,8 @@ export const deliver = Effect.fn("Webhooks.deliver")(
 
       yield* complete(job, result)
     }), { concurrency, discard: true })
+
+    return batch.length > 0
   }
 )
 

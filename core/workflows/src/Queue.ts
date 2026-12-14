@@ -86,6 +86,8 @@ export const deliver = Effect.fn("Queue.deliver")(function*(apps: ReadonlyArray<
       and(eq(runs.id, row.id), eq(runs.generation, row.generation), isNull(runs.dispatched))
     )
   }), { concurrency: 4, discard: true })
+
+  return batch.length > 0
 })
 
 /**

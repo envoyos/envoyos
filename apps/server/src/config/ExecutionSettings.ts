@@ -11,6 +11,8 @@ const bounded = (name: string, minimum: number, maximum: number, fallback: numbe
 
 /** @internal */
 export const executionSettings = Config.all({
+  idlePollMaxMs: bounded("IDLE_POLL_MAX_MS", 500, 60000, 5000),
+  schedulerNotifications: Config.Boolean("SCHEDULER_NOTIFICATIONS").pipe(Config.withDefault(true)),
   schedulerPollMs: bounded("SCHEDULER_POLL_MS", 250, 10000, 1000),
   workerPollMs: bounded("WORKER_POLL_MS", 100, 5000, 1000),
   deliveryPollMs: bounded("DELIVERY_POLL_MS", 250, 60000, 2000),

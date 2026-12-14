@@ -5,8 +5,8 @@
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
-import { Assignment, Command } from "@envoyos/sdk/Jobs"
-import { Clock, Config, Context, Effect, Option, Redacted, Result, Schema, Stream, Tracer } from "effect"
+import { Assignment, Command, leaseMs } from "@envoyos/sdk/Jobs"
+import { Clock, Config, Context, Effect, Exit, Option, Redacted, Schema, Stream, Tracer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { randomUUID } from "node:crypto"
 
@@ -58,7 +58,7 @@ export const service = Effect.fn("Worker.service")(
 )
 
 /**
- * Return a JSON result for a signed job name. Errors trigger a bounded retry.
+ * Return a JSON result for a signed job name. Errors and defects trigger a bounded retry.
  * @stability unstable
  * @category models
  * @since 0.0.1
@@ -133,6 +133,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
   )
 
   const step = Effect.gen(function*() {
+    let confirmedAt = yield* Clock.currentTimeMillis
     const reply = yield* send({ _tag: "Claim" })
     if (reply === null) return
 
@@ -145,10 +146,24 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     const remaining = deadline - (yield* Clock.currentTimeMillis)
     if (remaining <= 0) return
 
-    const renew = Effect.sleep("12 seconds").pipe(
-      Effect.andThen(send({ _tag: "Renew", id, generation })),
-      Effect.forever
-    )
+    // Count network time against the lease. Only an acknowledged renewal extends it.
+    const renew = Effect.gen(function*() {
+      const left = confirmedAt + leaseMs - (yield* Clock.currentTimeMillis)
+      if (left <= 0) return yield* new WorkerError({ reason: "LeaseLost" })
+      yield* Effect.gen(function*() {
+        yield* Effect.sleep("12 seconds")
+        const sent = yield* Clock.currentTimeMillis
+        yield* send({ _tag: "Renew", id, generation })
+        confirmedAt = sent
+      }).pipe(
+        Effect.catchIf(
+          (error) => error.reason === "Unavailable",
+          () => Effect.logWarning("Worker lease renewal unavailable")
+        ),
+        Effect.timeout(left),
+        Effect.catchTag("TimeoutError", () => Effect.fail(new WorkerError({ reason: "LeaseLost" })))
+      )
+    }).pipe(Effect.forever)
     const unavailable = (error: WorkerError) =>
       error.reason === "Denied" || error.reason === "LeaseLost" ? new AccessDenied() : new IssuerUnavailable()
 
@@ -190,7 +205,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
       }))
     })
 
-    const perform = handlers[job](assignment).pipe(
+    const perform = Effect.suspend(() => handlers[job](assignment)).pipe(
       Effect.provideService(InstalledSession, session),
       Effect.provideService(transport, send),
       Effect.withSpan("Worker." + job, {
@@ -202,16 +217,17 @@ export const run = Effect.fn("Worker.run")(function*<R>(
           { root: true })
       }),
       Effect.timeout(remaining),
-      Effect.result
+      // A defect in one handler fails that run instead of stopping every worker slot.
+      Effect.exit
     )
 
     const result = yield* Effect.raceFirst(perform, renew)
-    if (Result.isFailure(result)) {
+    if (Exit.isFailure(result)) {
       yield* send({ _tag: "Fail", id, generation, retry: true })
       return
     }
 
-    yield* send({ _tag: "Complete", id, generation, output: result.success })
+    yield* send({ _tag: "Complete", id, generation, output: result.value })
   }).pipe(
     Effect.catch((error) => {
       if (error instanceof WorkerError && error.reason === "LeaseLost") return Effect.void

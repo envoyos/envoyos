@@ -98,6 +98,15 @@ export const Submission = Schema.Struct({
   input: Schema.Json
 })
 
+/**
+ * Maximum time between successful lease renewals in milliseconds.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.1
+ */
+export const leaseMs = 45_000
+
 const id = Schema.String.check(Schema.isUUID())
 
 /**

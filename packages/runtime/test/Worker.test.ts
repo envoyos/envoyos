@@ -6,7 +6,7 @@ import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
 import { InstalledSession } from "../src/Installed.ts"
-import { run, service } from "../src/Worker.ts"
+import { run, service, WorkerError } from "../src/Worker.ts"
 
 it.effect("interrupts a lost lease and continues its trace on a new generation", () =>
   Effect.gen(function*() {
@@ -144,4 +144,112 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
       "Claim"
     ])
     assert.deepStrictEqual(parents, [traceId, traceId])
+  }).pipe(Effect.provide(FetchHttpClient.layer)))
+
+it.effect("fails a defective run and keeps a lease through a missed renewal", () =>
+  Effect.gen(function*() {
+    const id = randomUUID()
+    const installation = randomUUID()
+    const credential = randomUUID()
+    const renewed = yield* Deferred.make<void>()
+    const operations: Array<string> = []
+    let generation = 0
+    let renewals = 0
+    const job = make({
+      name: "document.create",
+      version: 1,
+      timeout: 60000,
+      attempts: 2,
+      concurrency: 1,
+      input: Schema.String,
+      output: Schema.String
+    })
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      HttpRouter.add(
+        "POST",
+        "/installed/worker",
+        Effect.gen(function*() {
+          const { operation } = yield* HttpServerRequest.schemaBodyJson(Command)
+          operations.push(operation._tag)
+
+          if (operation._tag === "Claim") {
+            if (generation === 3) return HttpServerResponse.empty({ status: 403 })
+
+            return HttpServerResponse.jsonUnsafe({
+              id,
+              owner: randomUUID(),
+              traceId: null,
+              parentSpanId: null,
+              job: job.name,
+              version: 1,
+              generation: ++generation,
+              input: "Notes",
+              deadline: 600000
+            })
+          }
+          if (operation._tag === "Renew") {
+            if (++renewals !== 2) return HttpServerResponse.empty({ status: 503 })
+
+            yield* Deferred.succeed(renewed, undefined)
+            return HttpServerResponse.jsonUnsafe(true)
+          }
+          if (operation._tag === "Fail") {
+            assert.deepStrictEqual(operation, { _tag: "Fail", id, generation: 1, retry: true })
+            return HttpServerResponse.jsonUnsafe(true)
+          }
+
+          assert.deepStrictEqual(operation, { _tag: "Complete", id, generation: 2, output: "Notes" })
+          return HttpServerResponse.jsonUnsafe(true)
+        }).pipe(Effect.orDie)
+      ),
+      { disableLogger: true }
+    )
+    yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
+    const worker = yield* run({
+      id: "notes",
+      version: "1.0.0",
+      format: 1,
+      name: "Notes",
+      description: "Test",
+      jobs: [job],
+      capabilities: { required: ["jobs.run"], optional: [] }
+    }, {
+      [job.name]: (assignment) =>
+        assignment.generation === 1
+          ? Effect.die("handler defect")
+          : assignment.generation === 3 ?
+          Effect.sleep("50 seconds").pipe(Effect.as("stale"))
+          : Deferred.await(renewed).pipe(Effect.as(assignment.input))
+    }, 1).pipe(
+      Effect.provideService(FetchHttpClient.Fetch, (url, init) => handler(new Request(url, init))),
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ENVOYOS_INSTALLATION: installation,
+        ENVOYOS_CREDENTIAL: credential,
+        ENVOYOS_ISSUER: "https://api.example.org"
+      }))),
+      Effect.flip,
+      Effect.forkChild
+    )
+
+    // Each renewal sleep starts only after the previous HTTP round trip, so advance time in small steps.
+    while (worker.pollUnsafe() === undefined) {
+      yield* TestClock.adjust("1 second")
+      yield* TestClock.withLive(Effect.sleep("1 millis"))
+    }
+
+    assert.deepStrictEqual(yield* Fiber.join(worker), new WorkerError({ reason: "Denied" }))
+    assert.deepStrictEqual(operations, [
+      "Claim",
+      "Fail",
+      "Claim",
+      "Renew",
+      "Renew",
+      "Complete",
+      "Claim",
+      "Renew",
+      "Renew",
+      "Renew",
+      "Claim"
+    ])
   }).pipe(Effect.provide(FetchHttpClient.layer)))

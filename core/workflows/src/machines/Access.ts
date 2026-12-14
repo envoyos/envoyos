@@ -8,20 +8,14 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { devices } from "@envoyos/identity/access/Schema"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
+import { leaseMs } from "@envoyos/sdk/Jobs"
 import { and, desc, eq, gt } from "drizzle-orm"
 import { Effect } from "effect"
 
 import { attempts, runs } from "../Schema.ts"
 import { machines } from "./Schema.ts"
 
-/**
- * Maximum time between successful lease renewals in milliseconds.
- *
- * @stability unstable
- * @category constants
- * @since 0.0.1
- */
-export const leaseMs = 45_000
+export { leaseMs }
 
 const current = Effect.fnUntraced(function*(call: Call, id: string) {
   if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied

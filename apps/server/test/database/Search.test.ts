@@ -1,10 +1,15 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { ReadCache } from "@envoyos/cache/ReadCache"
+import { Database } from "@envoyos/database/Database"
 import { search, upsert } from "@envoyos/search/Documents"
+import { externalStatus, pendingBatch } from "@envoyos/search/External"
 import type { Provider, RecordInput, Viewer } from "@envoyos/search/Providers"
 import { activate, diagnostics, rebuild } from "@envoyos/search/Rebuild"
+import { sql } from "drizzle-orm"
 import { ConfigProvider, Effect, Layer } from "effect"
+import { randomUUID } from "node:crypto"
+import { createServer } from "node:http"
 
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -25,6 +30,44 @@ const file = (id: string, title: string, owner = "owner"): RecordInput => ({
   title,
   revision: 1,
   text: title + " record"
+})
+
+type Delivered = { id: string; scope: string; title: string; body: string }
+
+// Accepts Meilisearch document batches and reports every task as finished.
+const meilisearch = Effect.gen(function*() {
+  const batches: Array<Array<Delivered>> = []
+  const server = createServer((request, response) => {
+    const parts: Array<Buffer> = []
+
+    request.on("data", (part: Buffer) => parts.push(part))
+    request.on("end", () => {
+      if (request.method === "POST") batches.push(JSON.parse(Buffer.concat(parts).toString()))
+
+      response.writeHead(200, { "content-type": "application/json" })
+      response.end(JSON.stringify(request.method === "POST" ? { taskUid: batches.length } : { status: "succeeded" }))
+    })
+  })
+
+  yield* Effect.acquireRelease(
+    Effect.callback<void>((resume) => {
+      server.listen(0, "127.0.0.1", () => resume(Effect.void))
+    }),
+    () => Effect.sync(() => {
+      server.closeAllConnections()
+      server.close()
+    })
+  )
+
+  const address = server.address()
+  const port = typeof address === "object" && address ? address.port : 0
+  const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({
+    SEARCH_PROVIDER: "meilisearch",
+    SEARCH_URL: "http://127.0.0.1:" + port,
+    SEARCH_KEY: "test",
+    SEARCH_INDEX: "documents"
+  }))
+  return { batches, settings }
 })
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
@@ -103,4 +146,44 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Search", (it) => {
       assert.isFalse(yield* upsert(alpha, { ...removed, revision: 3 }))
     }).pipe(Effect.provide([runtime, local]))
   }))
+
+  it.effect("replaces an externally delivered document when its app loses search grants", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { batches, settings } = yield* meilisearch
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const app = randomUUID()
+        const deliver = pendingBatch.pipe(
+          Effect.flatMap((batch) => batch ?? Effect.die("Expected a configured search provider")),
+          Effect.repeat({ until: (result) => result?.submitted === 0 }),
+          Effect.provide(settings)
+        )
+
+        yield* db.execute(
+          sql`insert into core.installations (id, slug, origin, publisher, digest, release, revision, status, grants)
+          values (${app}, 'withdrawn', 'https://withdrawn.example', 'test', 'digest',
+            '{"manifest":{"resources":[]}}', 1, 'active', '["search.index","search.content"]')`
+        )
+        yield* db.execute(
+          sql`insert into search.documents (app, kind, id, owner, revision, title, body, digest, deleted, indexed_at)
+          values (${app}, 'note', 'n1', 'owner', 1, 'Secret title', 'Secret body', 'x', false, 1)`
+        )
+        yield* deliver
+        const delivered = batches.flat().find((item) => item.title === "Secret title")
+        assert.isDefined(delivered)
+
+        yield* db.execute(sql`update core.installations set grants = '[]', revision = 2 where id = ${app}`)
+        assert.strictEqual(yield* externalStatus.pipe(Effect.provide(settings)), "1 changes pending")
+        batches.length = 0
+        yield* deliver
+        const replaced = batches.flat().find((item) => item.id === delivered!.id)
+        assert.deepInclude(replaced, { scope: "deleted", title: "", body: "" })
+
+        batches.length = 0
+        yield* deliver
+        assert.isUndefined(batches.flat().find((item) => item.id === delivered!.id))
+        assert.strictEqual(yield* externalStatus.pipe(Effect.provide(settings)), "0 changes pending")
+      }).pipe(Effect.provide(runtime))
+    }))
 })

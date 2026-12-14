@@ -6,7 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { blockedCapabilities } from "@envoyos/database/schema/Workloads"
-import { and, eq, or, sql } from "drizzle-orm"
+import { and, eq, isNull, or, sql } from "drizzle-orm"
 import { Config, Effect, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 
@@ -93,6 +93,16 @@ export const searchBatchSize = Config.schema(
   "SEARCH_BATCH_SIZE"
 ).pipe(Config.withDefault(50))
 
+// Withdrawal blanks a row and marks it deleted but keeps its earlier delivery marker. A separate marker
+// records that the external copy was replaced by a deletion.
+const withdrawnTarget = (target: string) => digest([target, "withdrawn"])
+
+const undelivered = (target: string) =>
+  or(
+    and(isNull(documents.localPath), sql`${documents.deliveredTo} is distinct from ${target}`),
+    and(eq(documents.localPath, "withdrawn"), sql`${documents.deliveredTo} is distinct from ${withdrawnTarget(target)}`)
+  )
+
 const task = Schema.Struct({ taskUid: Schema.Int })
 const progress = Schema.Struct({ status: Schema.String })
 
@@ -122,11 +132,10 @@ const deliver = Effect.fnUntraced(function*(replay: boolean, batchSize: number) 
           digest: documents.digest,
           deleted: documents.deleted,
           hidden,
+          localPath: documents.localPath,
           title: documents.title,
           body: documents.body
-        }).from(documents).where(
-          sql`${documents.localPath} is null and ${documents.deliveredTo} is distinct from ${target}`
-        ).orderBy(
+        }).from(documents).where(undelivered(target)).orderBy(
           documents.indexedAt,
           documents.app,
           documents.kind,
@@ -165,13 +174,18 @@ const deliver = Effect.fnUntraced(function*(replay: boolean, batchSize: number) 
           const ok = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ success: Schema.Literal(true) })))
           if (lines.length !== rows.length || !lines.every((line) => ok(line)._tag === "Some")) return yield* failure()
         }
-        yield* tx.update(documents).set({ deliveredTo: target }).where(or(...rows.map((row) =>
+        yield* tx.update(documents).set({
+          deliveredTo: sql`case when ${documents.localPath} = 'withdrawn' then ${
+            withdrawnTarget(target)
+          } else ${target} end`
+        }).where(or(...rows.map((row) =>
           and(
             eq(documents.app, row.app),
             eq(documents.kind, row.kind),
             eq(documents.id, row.id),
             eq(documents.revision, row.revision),
             eq(documents.deleted, row.deleted),
+            row.localPath === "withdrawn" ? eq(documents.localPath, "withdrawn") : isNull(documents.localPath),
             eq(hidden, row.hidden)
           )
         )))
@@ -205,9 +219,7 @@ export const externalStatus = Effect.gen(function*() {
   const backend = yield* settings
   const db = yield* Database
   const [{ total }] = yield* db.select({ total: sql<number>`count(*)::int` }).from(documents).where(
-    backend
-      ? sql`${documents.localPath} is null and ${documents.deliveredTo} is distinct from ${digest([backend.url])}`
-      : eq(documents.deleted, false)
+    backend ? undelivered(digest([backend.url])) : eq(documents.deleted, false)
   )
   if (!backend) return total + " indexed documents"
   const { meili, url, execute } = backend

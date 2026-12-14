@@ -6,6 +6,7 @@
  */
 import { byteCount, epochMillis } from "@envoyos/database/Columns"
 import { core } from "@envoyos/database/schema/Core"
+import type { ShareAction, ShareAudience, ShareResource } from "@envoyos/protocol/Sharing"
 import { boolean, index, integer, text, uuid } from "drizzle-orm/pg-core"
 
 /**
@@ -19,14 +20,14 @@ export const shares = core.table("shares", {
   id: uuid().primaryKey(),
   app: text().notNull(),
   indexPublic: boolean("index_public").default(false).notNull(),
-  resourceType: text("resource_type", { enum: ["text", "file", "collection", "drop"] }).default("text").notNull(),
+  resourceType: text("resource_type").$type<typeof ShareResource.Type>().default("text").notNull(),
   maxBytes: byteCount("max_bytes").default(1073741824).notNull(),
   maxFiles: integer("max_files").default(10).notNull(),
   resourceId: uuid("resource_id").notNull(),
   version: text().notNull(),
-  audience: text({ enum: ["guest", "link", "public"] }).notNull(),
+  audience: text().$type<typeof ShareAudience.Type>().notNull(),
   guestId: text("guest_id"),
-  actions: text({ enum: ["preview", "download", "upload"] }).array().notNull(),
+  actions: text().$type<typeof ShareAction.Type>().array().notNull(),
   tokenDigest: text("token_digest"),
   passwordHash: text("password_hash"),
   failures: integer().default(0).notNull(),

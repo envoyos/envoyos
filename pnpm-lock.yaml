@@ -493,6 +493,9 @@ importers:
       '@envoyos/client':
         specifier: workspace:*
         version: link:../../packages/client
+      '@envoyos/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       '@envoyos/ui':
         specifier: workspace:*
         version: link:../../packages/ui

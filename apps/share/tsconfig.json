@@ -21,6 +21,9 @@
     },
     {
       "path": "../../packages/client"
+    },
+    {
+      "path": "../../packages/protocol"
     }
   ]
 }

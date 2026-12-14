@@ -13,6 +13,10 @@ STUDIO_NAME=Social
 
 Use `studio` in authorization rules and persisted references. Read the configured display name for navigation. Set `OS_APPS=` explicitly for a core-only installation.
 
+## Sharing
+
+[Sharing.ts](src/Sharing.ts) defines the owner options, permitted actions, viewer session and public file fields. The Share frontend decodes the same grant that the server returns. The server checks resource access on every use.
+
 ## Where to make changes
 
 These schemas describe the values that apps exchange with the platform. [Application.ts](src/Application.ts) reads the [product registry](src/products.json). Use the [application generator](../../docs/development/applications.md) to add a product.

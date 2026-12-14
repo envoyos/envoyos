@@ -8,7 +8,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { guestActive } from "@envoyos/identity/access/index"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
-import { ShareOptions } from "@envoyos/protocol/Sharing"
+import { ShareAction, SharedFile, type ShareGrant, ShareOptions } from "@envoyos/protocol/Sharing"
 import { and, eq, gt, isNull, lte } from "drizzle-orm"
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core"
 import * as Effect from "effect/Effect"
@@ -17,20 +17,16 @@ import { argon2, randomUUID, timingSafeEqual } from "node:crypto"
 
 import { shares, shareSessions, shareUploads } from "./Schema.ts"
 
-const id = Schema.String.check(Schema.isUUID())
-const decodeFile = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.Struct({ id, name: Schema.String, bytes: Schema.Int, mediaType: Schema.String }))
-)
-const action = Schema.Literals(["preview", "download", "upload"])
-const passphrase = Schema.optional(Schema.String.check(Schema.isBetweenLength(8, 256)))
+const id = ShareOptions.fields.resourceId
+const decodeFile = Schema.decodeUnknownEffect(Schema.fromJsonString(SharedFile))
 const revokeInput = Schema.Struct({ id })
 const redeemInput = Schema.Struct({
   fragment: Schema.String.check(Schema.isBetweenLength(36, 180)),
-  passphrase
+  passphrase: ShareOptions.fields.passphrase
 })
 const accessInput = Schema.Struct({
   session: Schema.String.check(Schema.isBetweenLength(32, 128)),
-  action,
+  action: ShareAction,
   content: Schema.optional(Schema.String.check(Schema.isBetweenLength(1, 4096)))
 })
 
@@ -38,7 +34,7 @@ type Share = typeof shares.$inferSelect
 type Resolve = (
   app: string,
   resourceId: string,
-  actions: ReadonlyArray<typeof action.Type>,
+  actions: ReadonlyArray<typeof ShareAction.Type>,
   resourceType: Share["resourceType"]
 ) => Effect.Effect<string | undefined, EffectDrizzleQueryError>
 
@@ -82,9 +78,9 @@ const create = Effect.fnUntraced(function*(call: Call, input: unknown, resolve: 
     app,
     resourceId,
     resourceType,
-    indexPublic: input.indexPublic ?? false,
-    maxBytes: input.maxBytes ?? 1073741824,
-    maxFiles: input.maxFiles ?? 10,
+    indexPublic: input.indexPublic,
+    maxBytes: input.maxBytes,
+    maxFiles: input.maxFiles,
     audience,
     actions: [...actions],
     expiresAt,
@@ -186,7 +182,7 @@ const redeem = Effect.fn("Sharing.redeem")(function*(call: Call, input: unknown,
       : row.resourceType === "collection"
       ? { collectionId: row.resourceId }
       : {})
-  }
+  } satisfies typeof ShareGrant.Type
 })
 
 /**

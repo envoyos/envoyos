@@ -6,6 +6,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { ShareGrant } from "@envoyos/protocol/Sharing"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -22,19 +23,7 @@ mount()
 const fragment = location.hash.slice(1)
 history.replaceState(null, "", "/")
 
-const granted = Schema.decodeUnknownEffect(Schema.Struct({
-  session: Schema.String,
-  file: Schema.optional(Schema.Struct({
-    id: Schema.String,
-    name: Schema.String,
-    mediaType: Schema.String,
-    bytes: Schema.Number
-  })),
-  drop: Schema.optional(Schema.Boolean),
-  collectionId: Schema.optional(Schema.String),
-  dropId: Schema.optional(Schema.String),
-  actions: Schema.Array(Schema.Literals(["preview", "download", "upload"]))
-}))
+const granted = Schema.decodeUnknownEffect(ShareGrant)
 const opened = Schema.decodeUnknownEffect(Schema.Struct({ content: Schema.String }))
 const uploaded = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))
 

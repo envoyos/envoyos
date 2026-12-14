@@ -52,3 +52,14 @@ it.effect("admits a payload at the byte limit and rejects the next byte", () => 
   assert.strictEqual((yield* post(limit)).status, 200)
   assert.strictEqual((yield* post(limit + " ")).status, 413)
 }))
+
+it.effect("enforces the configured read budget without consuming write capacity", () => Effect.gen(function*() {
+  const client = yield* http("", undefined, "all", { RATE_LIMIT_READ_RPM: "1" })
+  const headers = { host: api, origin }
+  assert.strictEqual((yield* client.get("/alpha/example", { headers })).status, 200)
+  const excess = yield* client.get("/alpha/example", { headers })
+  assert.strictEqual(excess.status, 429)
+  assert.isAbove(Number(excess.headers["retry-after"]), 0)
+  const body = HttpBody.text(JSON.stringify({ message: "ok" }), "application/json")
+  assert.strictEqual((yield* client.post("/alpha/example", { headers, body })).status, 200)
+}))

@@ -6,11 +6,11 @@
  */
 import { cacheConfig, connect } from "@envoyos/cache/Valkey"
 import { capacity } from "@envoyos/limits/Policy"
-import { Config, Effect } from "effect"
+import { Config, Effect, Schema } from "effect"
 
 import { charge } from "./Sensitive.ts"
 
-const limits = { worker: 1200, security: 30, read: 600, write: 120, docs: 60 }
+const defaults = { worker: 1200, security: 30, read: 600, write: 120, docs: 60 }
 function bucket(method: string, path: string) {
   return path.startsWith("/worker/") ? "worker" : method === "POST" &&
       ["/identity/begin", "/identity/finish", "/identity/inspect", "/identity/approve"].includes(path)
@@ -29,7 +29,7 @@ function bucket(method: string, path: string) {
  * @category operations
  * @since 0.0.1
  */
-export function admission() {
+export function admission(limits = defaults) {
   let counts = { worker: 0, security: 0, read: 0, write: 0, docs: 0 }
   let reset = 0
 
@@ -66,8 +66,15 @@ export const admissionLayer = Effect.gen(function*() {
   )
   const remote = mode === "valkey" ? yield* connect : undefined
   const { environment } = yield* cacheConfig
-  const local = admission()
-  const demo = admission()
+  const limits = { ...defaults }
+  for (const key of Object.keys(defaults) as Array<keyof typeof defaults>) {
+    limits[key] = yield* Config.schema(
+      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000000 })),
+      "RATE_LIMIT_" + key.toUpperCase() + "_RPM"
+    ).pipe(Config.withDefault(defaults[key]))
+  }
+  const local = admission(limits)
+  const demo = admission(limits)
   return Effect.fnUntraced(function*(method: string, path: string, now: number, fixture = false) {
     if (mode === "memory") return (fixture ? demo : local)(method, path, now)
     const name = bucket(method, path)

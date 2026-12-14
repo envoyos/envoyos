@@ -6,8 +6,9 @@
  */
 import { fixtureApplications } from "@envoyos/protocol/Application"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
+import { httpLog } from "@envoyos/telemetry/LogPolicy"
 import { observeHttp } from "@envoyos/telemetry/Telemetry"
-import { Cause, Clock, Effect, Option, Semaphore } from "effect"
+import { Cause, Clock, Config, Effect, Option, Schema, Semaphore } from "effect"
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 
@@ -29,7 +30,12 @@ export const ingress = (config: ServerConfig) =>
     Effect.gen(function*() {
       const allowed = origins(config)
       const home = new URL(config.branding.origins.home).host
-      const permits = yield* Semaphore.make(64)
+      const summary = yield* httpLog
+      const concurrency = yield* Config.schema(
+        Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4096 })),
+        "HTTP_MAX_CONCURRENCY"
+      ).pipe(Config.withDefault(64))
+      const permits = yield* Semaphore.make(concurrency)
       const admit = yield* admissionLayer
       // Local demo traffic has its own budget so it cannot exhaust the owner’s write quota.
       const demos = config.fixtures && config.domain.endsWith(".localhost")
@@ -154,7 +160,7 @@ export const ingress = (config: ServerConfig) =>
           yield* Effect.annotateCurrentSpan({ method, operation, status: response.status })
           yield* observeHttp(app, operation, response.status, durationMs)
 
-          yield* Effect.logInfo("http").pipe(
+          yield* summary(response.status, durationMs).pipe(
             Effect.annotateLogs({ app, requestId, traceId, method, operation, status: response.status, durationMs })
           )
 

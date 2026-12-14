@@ -152,6 +152,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         assert.strictEqual(local.scope, "process")
         assert.strictEqual(local.values["alpha.errors"], 2)
 
+        const filtered = yield* read(apps, "applications").pipe(Effect.provide(ConfigProvider.layer(
+          ConfigProvider.fromUnknown({
+            TELEMETRY_PROVIDER: "axiom",
+            AXIOM_READ_TOKEN: randomUUID(),
+            TELEMETRY_LOG_LEVEL: "WARN"
+          })
+        )))
+        assert.strictEqual(filtered.scope, "process")
+        assert.strictEqual(filtered.values["alpha.errors"], 2)
+
         const failed = yield* read(apps, "applications").pipe(Effect.provide(ConfigProvider.layer(
           ConfigProvider.fromUnknown({ TELEMETRY_PROVIDER: "grafana", PROMETHEUS_URL: "invalid" })
         )))

@@ -4,13 +4,15 @@ Start with local counters. To retain searchable logs and traces, configure Axiom
 
 The server continues to handle requests if the exporter fails. Check sample age and dropped observations before concluding that a quiet dashboard means no traffic. For an active alert, [open the incident guide](incidents/README.md).
 
+See [request settings](request-settings.md) for log thresholds, HTTP summary policy, limits and export intervals.
+
 ## Choose an export destination
 
 Set `TELEMETRY_PROVIDER` on the server. Choose one of these values.
 
-- `local` keeps the latest 2,048 sanitized log entries and 2,048 sampled spans in memory per process. Restarts clear them. Counters and latency cover the process lifetime. This mode ignores remote endpoints and tokens.
+- `local` by default keeps the latest 2,048 sanitized log entries and 2,048 sampled spans in memory per process. Restarts clear them. Counters and latency cover the process lifetime. This mode ignores remote endpoints and tokens.
 - `grafana` reads `PROMETHEUS_URL`, `LOKI_URL` and `TEMPO_URL` from the private network.
-- `axiom` reads logs, traces and request summaries with `AXIOM_READ_TOKEN`. Give it read access to the logs and traces datasets only. The overview, application and authentication summaries aggregate HTTP logs over the selected window. Other instruments use process counters. Without a read token, the server can export to Axiom and show process counters. Hosted log and trace queries require the token.
+- `axiom` reads logs, traces and request summaries with `AXIOM_READ_TOKEN`. Give it read access to the logs and traces datasets only. With complete HTTP log export, overview, application and authentication summaries aggregate HTTP logs over the selected window. With server-side filtering they use process counters. Other instruments use process counters. Without a read token, the server can export to Axiom and show process counters. Hosted log and trace queries require the token.
 
 Installation panels still read the database. Console shows the source and freshness of each result. Telemetry defaults to `local`.
 

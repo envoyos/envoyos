@@ -5,11 +5,12 @@
  * @since 0.0.1
  */
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Config, Effect, Layer, Logger, Metric, References, Schema, Tracer } from "effect"
+import { Config, Console, Effect, Layer, Logger, Metric, References, Schema, Tracer } from "effect"
 import { FetchHttpClient } from "effect/http"
 
 import { attributes, failureCode, fields } from "./Attributes.ts"
 import { delivery } from "./export/Delivery.ts"
+import { logPolicy } from "./LogPolicy.ts"
 import { createHistory, LocalHistory } from "./operations/Local.ts"
 import { provider } from "./Provider.ts"
 import { waterfall } from "./tracing/Waterfall.ts"
@@ -87,7 +88,12 @@ export const telemetry = (config: { revision: string; role: string }) =>
     const mode = yield* provider
     const collector = Config.schema(enabledUrl, "TELEMETRY_ENDPOINT")
     const endpoint = mode === "local" ? "" : yield* collector
-    const history = createHistory()
+    const levels = yield* logPolicy
+    const capacity = yield* Config.schema(
+      Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 50000 })),
+      "TELEMETRY_HISTORY_SIZE"
+    ).pipe(Config.withDefault(2048))
+    const history = createHistory(capacity)
     const sample = yield* Config.schema(
       Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
       "TRACE_SAMPLE"
@@ -127,7 +133,9 @@ export const telemetry = (config: { revision: string; role: string }) =>
       }
     })
 
-    const logger = Logger.make<unknown, string>(({ message, fiber, logLevel, date, cause }) => {
+    const logger = Logger.make<unknown, void>(({ message, fiber, logLevel, date, cause }) => {
+      const priority = severity[logLevel]
+      if (priority < levels.stdout && priority < levels.output) return
       const first = Array.isArray(message) ? message[0] : message
       const text = typeof first === "string" && messages.has(first) ? first : "runtime"
       const metadata = fields(Object.entries(fiber.getRef(References.CurrentLogAnnotations)))
@@ -151,6 +159,8 @@ export const telemetry = (config: { revision: string; role: string }) =>
         spanId
       }
 
+      if (priority >= levels.stdout) fiber.getRef(Console.Console).log(JSON.stringify(entry))
+      if (priority < levels.output) return
       if (!endpoint) {
         history.log({
           ...metadata,
@@ -159,20 +169,18 @@ export const telemetry = (config: { revision: string; role: string }) =>
           outcome: logLevel,
           trace: traceId,
           span: spanId
-        }, severity[logLevel])
+        }, priority)
       }
       destination?.log({
         timeUnixNano: String(BigInt(date.getTime()) * BigInt(1000000)),
         severityText: logLevel,
-        severityNumber: severity[logLevel],
+        severityNumber: priority,
         body: { stringValue: text },
         attributes: attributes(metadata),
         traceId,
         spanId
       })
-
-      return JSON.stringify(entry)
-    }).pipe(Logger.withConsoleLog)
+    })
 
     const signals = Layer.merge(Layer.succeed(Tracer.Tracer, tracer), Logger.layer([logger]))
 

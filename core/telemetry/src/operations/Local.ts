@@ -10,14 +10,14 @@ import { record, type Selection } from "./Records.ts"
 
 type Row = ReturnType<typeof record>
 
-const history = <A>() => {
+const history = <A>(capacity: number) => {
   const entries: Array<A> = []
   let next = 0
 
   return {
     add(value: A) {
       entries[next] = value
-      next = (next + 1) % 2048
+      next = (next + 1) % capacity
     },
     rows: () => entries.slice(next).concat(entries.slice(0, next))
   }
@@ -30,10 +30,10 @@ const history = <A>() => {
  * @category constructors
  * @since 0.0.1
  */
-export const createHistory = () => {
-  const reports = history<Row>()
-  const logs = history<{ row: Row; severity: number }>()
-  const spans = history<{ row: Row; failed: boolean }>()
+export const createHistory = (capacity = 2048) => {
+  const reports = history<Row>(capacity)
+  const logs = history<{ row: Row; severity: number }>(capacity)
+  const spans = history<{ row: Row; failed: boolean }>(capacity)
 
   return {
     fault(entry: Record<string, unknown>) {

@@ -1,0 +1,52 @@
+# Request and telemetry settings
+
+Set these variables on the server process and restart it. For portable installations put them in `env/infrastructure.env` and apply the host configuration. Keep API replicas consistent. These settings are for the next release after 0.1.0-beta.1.
+
+## Choose what to log
+
+Production (`ENVIRONMENT=production`) records slow and failed HTTP requests by default. Other environments log all admitted requests. Health probes skip request summaries. A low-volume production example follows.
+
+```dotenv
+LOG_LEVEL=INFO
+TELEMETRY_LOG_LEVEL=WARN
+HTTP_LOG_MODE=slow-or-failed
+HTTP_SLOW_MS=1000
+TRACE_SAMPLE=1
+```
+
+- `LOG_LEVEL` controls stdout. `TELEMETRY_LOG_LEVEL` controls local diagnostic history or remote log export and defaults to the stdout threshold. Both accept INFO, WARN, ERROR, FATAL or OFF. The default stdout level is INFO.
+- `HTTP_LOG_MODE` accepts all, slow-or-failed, failures or off. A 5xx summary is Error. A 4xx summary or slow success is Warn. Other successes are Info. The failures mode ignores slow successes. The off mode skips summaries. Exception reporting and separate operational logs still follow their own policies.
+- `HTTP_SLOW_MS` accepts 1–600000 milliseconds. The default is 1000. Sampling traces with `TRACE_SAMPLE` (0–1, default 1) does not sample the request counters or log entries. The default slow database query threshold is `SLOW_QUERY_MS=100`.
+
+For full Axiom windowed request totals use `HTTP_LOG_MODE=all` and `TELEMETRY_LOG_LEVEL=INFO` and preserve Info in the collector. With server filtering the Console uses process lifetime counters for those totals. The server cannot detect downstream filters. Always check the displayed scope. The collector may discard records after they leave the process.
+
+## Bound work and memory
+
+| Setting                 | Default | Accepted range                                                                |
+| ----------------------- | ------: | ----------------------------------------------------------------------------- |
+| TELEMETRY_HISTORY_SIZE  |    2048 | 100–50000 entries per local history                                           |
+| TELEMETRY_BATCH_SIZE    |     512 | 1–4096 buffered logs or spans per signal                                      |
+| TELEMETRY_FLUSH_MS      |    1000 | 100–60000                                                                     |
+| TELEMETRY_METRICS_MS    |   15000 | 1000–600000                                                                   |
+| HTTP_MAX_CONCURRENCY    |      64 | 1–4096 concurrent requests per API process                                    |
+| HTTP_REQUEST_TIMEOUT_MS |   15000 | 100–600000 for receiving a request                                            |
+| HTTP_HEADERS_TIMEOUT_MS |   10000 | 100 through the request timeout. The default is capped at the request timeout |
+| HTTP_IDLE_TIMEOUT_MS    |   30000 | 100–600000 for idle sockets                                                   |
+| HTTP_DRAIN_TIMEOUT_MS   |    5000 | 100–600000 for graceful shutdown                                              |
+| HTTP_READY_TIMEOUT_MS   |    1000 | 100–600000 for the database probe                                             |
+
+Remote exporter settings apply only when exporting. Larger batches use more memory. A full queue drops observations. Longer metric intervals can make dashboards stale. Keep the drain timeout below the container shutdown grace period and the probe timeout below the health check timeout.
+
+## Set per-minute budgets
+
+Use `RATE_LIMIT_PROVIDER=memory`, `postgres` or `valkey`. Each budget accepts 1–1000000 requests per minute. Memory counters are per process. Shared counters coordinate replicas.
+
+```dotenv
+RATE_LIMIT_READ_RPM=600
+RATE_LIMIT_WRITE_RPM=120
+RATE_LIMIT_WORKER_RPM=1200
+RATE_LIMIT_DOCS_RPM=60
+RATE_LIMIT_SECURITY_RPM=30
+```
+
+The security bucket covers sign-in begin, finish, inspection and approval. Independent durable limits still apply to sensitive commands. A rejected budget returns HTTP 429 with Retry-After. A saturated concurrency limit returns HTTP 503.

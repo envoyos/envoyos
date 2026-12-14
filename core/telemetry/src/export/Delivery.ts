@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Clock, Effect, Metric, Schema } from "effect"
+import { Clock, Config, Effect, Metric, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { attributes } from "../Attributes.ts"
@@ -28,6 +28,18 @@ const scope = { name: "@envoyos/telemetry", version: platformVersion }
  * @since 0.0.1
  */
 export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFields: Record<string, string>) {
+  const batchSize = yield* Config.schema(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4096 })),
+    "TELEMETRY_BATCH_SIZE"
+  ).pipe(Config.withDefault(512))
+  const flushMs = yield* Config.schema(
+    Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 60000 })),
+    "TELEMETRY_FLUSH_MS"
+  ).pipe(Config.withDefault(1000))
+  const metricsMs = yield* Config.schema(
+    Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 600000 })),
+    "TELEMETRY_METRICS_MS"
+  ).pipe(Config.withDefault(15000))
   const resource = { attributes: attributes(resourceFields) }
   const started = String(yield* Clock.currentTimeNanos)
   const context = yield* Effect.context<never>()
@@ -78,14 +90,14 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
       signal
     })
     const offer = (item: object) => {
-      if (items.length >= 512) drops.updateUnsafe(1, context)
+      if (items.length >= batchSize) drops.updateUnsafe(1, context)
       else items.push(item)
     }
 
     const flush = Effect.suspend(() => {
       if (!items.length) return Effect.void
 
-      const batch = items.splice(0, 512)
+      const batch = items.splice(0, batchSize)
       const body = signal === "logs"
         ? { resourceLogs: [{ resource, scopeLogs: [{ scope, logRecords: batch }] }] }
         : { resourceSpans: [{ resource, scopeSpans: [{ scope, spans: batch }] }] }
@@ -117,7 +129,7 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
 
   yield* Effect.addFinalizer(() => flush.pipe(Effect.interruptible, Effect.timeoutOption("2500 millis"), Effect.asVoid))
 
-  for (const [work, delay] of [[logs.flush, 1000], [spans.flush, 1000], [metrics, 15000]] as const) {
+  for (const [work, delay] of [[logs.flush, flushMs], [spans.flush, flushMs], [metrics, metricsMs]] as const) {
     yield* Effect.forkScoped(Effect.sleep(delay).pipe(Effect.andThen(Effect.uninterruptible(work)), Effect.forever))
   }
 

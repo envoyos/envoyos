@@ -8,7 +8,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database } from "@envoyos/database/Database"
 import { idempotency } from "@envoyos/database/schema/Idempotency"
-import { Effect, Layer, Ref } from "effect"
+import { Config, Effect, Layer, Ref, Schema } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
@@ -60,12 +60,21 @@ export const platform = <E = never, R = never>(config: ServerConfig, product: La
   Layer.unwrap(Effect.gen(function*() {
     const db = yield* Database
     const ready = yield* Ref.make(false)
+    const timeout = Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 600000 }))
+    const requestTimeout = yield* Config.schema(timeout, "HTTP_REQUEST_TIMEOUT_MS").pipe(Config.withDefault(15000))
+    const headersTimeout = yield* Config.schema(
+      Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: requestTimeout })),
+      "HTTP_HEADERS_TIMEOUT_MS"
+    ).pipe(Config.withDefault(Math.min(10000, requestTimeout)))
+    const idle = yield* Config.schema(timeout, "HTTP_IDLE_TIMEOUT_MS").pipe(Config.withDefault(30000))
+    const drain = yield* Config.schema(timeout, "HTTP_DRAIN_TIMEOUT_MS").pipe(Config.withDefault(5000))
+    const probe = yield* Config.schema(timeout, "HTTP_READY_TIMEOUT_MS").pipe(Config.withDefault(1000))
 
     const readiness = Effect.gen(function*() {
       if (!(yield* Ref.get(ready))) return false
 
       return yield* db.select({ id: idempotency.resultId }).from(idempotency).limit(0).pipe(
-        Effect.timeout("1 second"),
+        Effect.timeout(probe),
         Effect.isSuccess
       )
     })
@@ -76,10 +85,10 @@ export const platform = <E = never, R = never>(config: ServerConfig, product: La
     }).pipe(
       Layer.provide([Items.layer, applicationStorage, ReadCache.layer]),
       Layer.provide(NodeHttpServer.layer(() => {
-        const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 })
-        server.setTimeout(30000)
+        const server = createServer({ requestTimeout, headersTimeout })
+        server.setTimeout(idle)
         return server
-      }, { port: config.port, host: config.bind, gracefulShutdownTimeout: "5 seconds" })),
+      }, { port: config.port, host: config.bind, gracefulShutdownTimeout: drain })),
       Layer.tap(() => Effect.gen(function*() {
         yield* Effect.addFinalizer(() =>
           Ref.set(ready, false).pipe(

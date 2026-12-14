@@ -19,10 +19,10 @@ export const http = Effect.fnUntraced(
     disabled = "",
     items: Items["Service"] = { create: () => Effect.die("Unexpected database write") },
     role: "all" | "recovery" = "all",
-    hosts: { OS_HOME_SUBDOMAIN?: string; HTTPS_PORT?: string } = {}
+    settings: { OS_HOME_SUBDOMAIN?: string; HTTPS_PORT?: string; RATE_LIMIT_READ_RPM?: string } = {}
   ) {
     const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({
-      ...hosts,
+      ...settings,
       DOMAIN: domain,
       ROLE: role,
       FIXTURES: "true",

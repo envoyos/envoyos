@@ -1,6 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { attemptSpan, submissionTrace } from "@envoyos/database/TraceContext"
+import { httpLog } from "@envoyos/telemetry/LogPolicy"
 import { requests } from "@envoyos/telemetry/operations/Axiom"
 import { read } from "@envoyos/telemetry/operations/Diagnostics"
 import { snapshot } from "@envoyos/telemetry/operations/Process"
@@ -277,6 +278,34 @@ it.effect("serves correlated local logs and traces even with stale remote settin
           TELEMETRY_PROVIDER: "local",
           TELEMETRY_ENDPOINT: "invalid",
           AXIOM_READ_TOKEN: randomUUID()
+        })))
+      )
+    )
+  ))
+
+it.effect("keeps production failures and slow requests without logging ordinary traffic", () =>
+  Effect.gen(function*() {
+    const summary = yield* httpLog
+    yield* summary(200, 199)
+    yield* summary(200, 200)
+    yield* summary(404, 1)
+    yield* summary(503, 1)
+    yield* Effect.logInfo("ready")
+    const logs = yield* read({ kind: "logs" })
+    assert.deepStrictEqual(logs.rows.map((row) => row.outcome), ["Error", "Warn", "Warn"])
+    const disabled = yield* httpLog.pipe(
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ HTTP_LOG_MODE: "off" })))
+    )
+    yield* disabled(500, 200)
+    assert.lengthOf((yield* read({ kind: "logs" })).rows, 3)
+  }).pipe(
+    Effect.provide(
+      telemetry({ revision: "test", role: "server" }).pipe(
+        Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown({
+          ENVIRONMENT: "production",
+          HTTP_SLOW_MS: "200",
+          LOG_LEVEL: "OFF",
+          TELEMETRY_LOG_LEVEL: "WARN"
         })))
       )
     )

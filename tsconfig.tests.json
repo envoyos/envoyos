@@ -99,6 +99,7 @@
     "*.config.ts",
     "scripts/test/**/*.ts",
     "apps/*/test/**/*.ts",
+    "core/*/test/**/*.ts",
     "packages/*/test/**/*.ts"
   ],
   "compilerOptions": {

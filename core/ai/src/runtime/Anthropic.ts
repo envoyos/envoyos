@@ -10,13 +10,12 @@ import type { Credentials } from "@envoyos/identity/Credentials"
 import { Effect, Exit, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 
-import { finish } from "../budgets/Ledger.ts"
-import { authorize, type Binding, unavailable } from "./Authorization.ts"
+import { authorize, type Binding } from "./Authorization.ts"
 
 type Payload = Parameters<AnthropicClient.Service["createMessageStream"]>[0]["payload"]
 
 const prepare = Effect.fnUntraced(function*(binding: Binding, payload: Payload, streaming: boolean) {
-  const { apiKey, profile, row } = yield* authorize(binding, streaming, {
+  const { apiKey, settle } = yield* authorize(binding, streaming, {
     provider: "anthropic",
     model: payload.model,
     messages: payload.messages,
@@ -25,7 +24,7 @@ const prepare = Effect.fnUntraced(function*(binding: Binding, payload: Payload, 
     structured: !!payload.output_config?.format
   })
   const client = yield* AnthropicClient.make({ apiKey })
-  return { client, profile, row }
+  return { client, settle }
 })
 
 type Usage = {
@@ -62,20 +61,20 @@ export const meteredClient = Effect.fnUntraced(function*(binding: Binding) {
     ...base,
     createMessage: (options) =>
       Effect.uninterruptibleMask((restore) => Effect.gen(function*() {
-        const { row, profile, client } = yield* prepare(binding, options.payload, false)
+        const { client, settle } = yield* prepare(binding, options.payload, false)
         const result = yield* Effect.exit(restore(client.createMessage(options)))
         const usage = Exit.isSuccess(result) ? counts(result.value[0].usage) : undefined
 
-        yield* finish(row.id, profile, null, usage, usage ? undefined : "Unknown").pipe(Effect.mapError(unavailable))
+        yield* settle(usage)
         return yield* result
       })).pipe(Effect.provide(context)),
     createMessageStream: (options) =>
       Effect.uninterruptibleMask((restore) => Effect.gen(function*() {
-        const { row, profile, client } = yield* prepare(binding, options.payload, true)
+        const { client, settle } = yield* prepare(binding, options.payload, true)
         const result = yield* Effect.exit(restore(client.createMessageStream(options)))
 
         if (Exit.isFailure(result)) {
-          yield* finish(row.id, profile, null, undefined, "Unknown").pipe(Effect.mapError(unavailable))
+          yield* settle(undefined)
           return yield* result
         }
 
@@ -90,9 +89,7 @@ export const meteredClient = Effect.fnUntraced(function*(binding: Binding) {
             if (event.type === "message_stop") complete = true
           })),
           Stream.ensuring(
-            Effect.suspend(() =>
-              finish(row.id, profile, null, complete ? counts(usage) : undefined, complete ? undefined : "Interrupted")
-            ).pipe(Effect.provide(context), Effect.orDie)
+            Effect.suspend(() => settle(complete ? counts(usage) : undefined, "Interrupted")).pipe(Effect.orDie)
           )
         )
 

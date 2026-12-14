@@ -9,7 +9,6 @@ import type { Credentials } from "@envoyos/identity/Credentials"
 import { Effect, Exit, Schema, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 
-import { finish } from "../budgets/Ledger.ts"
 import { endpoint } from "../providers/google/Endpoint.ts"
 import { authorize, type Binding, unavailable } from "./Authorization.ts"
 import { counts } from "./Usage.ts"
@@ -39,7 +38,7 @@ export const geminiClient = Effect.fnUntraced(function*(binding: Binding) {
   const prepare = Effect.fnUntraced(
     function*(payload: Parameters<OpenAiClient.Service["createResponseStream"]>[0], streaming: boolean) {
       if (!Schema.is(request)(payload)) return yield* Effect.fail(unavailable(undefined))
-      const { apiKey, row, profile } = yield* authorize(binding, streaming, {
+      const { apiKey, settle } = yield* authorize(binding, streaming, {
         provider: "google",
         model: payload.model,
         messages: payload.messages,
@@ -48,17 +47,8 @@ export const geminiClient = Effect.fnUntraced(function*(binding: Binding) {
         structured: payload.response_format?.type === "json_schema"
       })
       const client = yield* OpenAiClient.make({ apiKey, apiUrl })
-      return {
-        client,
-        settle: (usage: Usage | undefined | null) =>
-          finish(
-            row.id,
-            profile,
-            null,
-            usage ? counts(usage) : undefined,
-            usage ? undefined : "Unknown"
-          ).pipe(Effect.provide(context), Effect.mapError(unavailable))
-      }
+
+      return { client, settle }
     }
   )
 
@@ -69,7 +59,8 @@ export const geminiClient = Effect.fnUntraced(function*(binding: Binding) {
         const { client, settle } = yield* prepare(options, false)
         const result = yield* Effect.exit(restore(client.createResponse(options)))
 
-        yield* settle(Exit.isSuccess(result) ? result.value[0].usage : undefined)
+        const usage = Exit.isSuccess(result) ? result.value[0].usage : undefined
+        yield* settle(usage ? counts(usage) : undefined)
         return yield* result
       })).pipe(Effect.provide(context)),
     createResponseStream: (options) =>
@@ -88,7 +79,7 @@ export const geminiClient = Effect.fnUntraced(function*(binding: Binding) {
           Stream.tap((event) => Effect.sync(() => {
             if (typeof event !== "string" && "usage" in event && event.usage) usage = event.usage
           })),
-          Stream.ensuring(Effect.suspend(() => settle(usage)).pipe(Effect.orDie))
+          Stream.ensuring(Effect.suspend(() => settle(usage ? counts(usage) : undefined)).pipe(Effect.orDie))
         )
 
         return [response, stream] as [typeof response, typeof stream]

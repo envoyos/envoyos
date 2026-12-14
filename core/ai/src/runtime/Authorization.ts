@@ -4,11 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Database } from "@envoyos/database/Database"
 import type { Principal } from "@envoyos/integrations/Authority"
 import { Effect, Predicate } from "effect"
 import { AiError } from "effect/ai"
 
-import { reserve } from "../budgets/Ledger.ts"
+import { finish, reserve } from "../budgets/Ledger.ts"
+import type { Counts } from "../budgets/Price.ts"
 import { AIError, reject } from "../Errors.ts"
 import { access, type Profile, resolve } from "../Models.ts"
 
@@ -84,6 +86,16 @@ export const authorize = Effect.fnUntraced(function*(
   ) return yield* reject("Denied")
   const apiKey = yield* access(principal, profile)
   if (!apiKey) return yield* reject("Denied")
+
+  const db = yield* Database
   const row = yield* reserve(principal, app, input, profile, 0, {})
-  return { apiKey, profile, row }
+
+  // Stream finalizers run after dispatch. Bind them to this reservation and its original profile.
+  const settle = (usage: Counts | undefined, missing: "Unknown" | "Interrupted" = "Unknown") =>
+    finish(row.id, profile, null, usage, usage ? undefined : missing).pipe(
+      Effect.provideService(Database, db),
+      Effect.mapError(unavailable)
+    )
+
+  return { apiKey, settle }
 }, Effect.mapError(unavailable))

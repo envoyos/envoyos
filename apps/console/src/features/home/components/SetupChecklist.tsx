@@ -9,6 +9,7 @@ import { useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
+import { backupReports } from "../../data/model/backupReports.ts"
 import { providerNeedsAttention } from "../../settings/model/providerStatus.ts"
 
 function Checks({ installed, ready }: { installed: number; ready: number }) {
@@ -24,6 +25,8 @@ function Checks({ installed, ready }: { installed: number; ready: number }) {
   const archive = recovery.get("backup_archive_healthy") === 1
   const restored = recovery.get("backup_drill_healthy") === 1
   const verified = Number(recovery.get("backup_age_seconds")) >= 0
+  const external = backups._tag === "Success" ? backupReports(backups.value) : []
+  const pending = external.find((report) => report.checks.some((check) => !check.passed))
   const checks = [
     {
       title: "Check infrastructure",
@@ -40,9 +43,13 @@ function Checks({ installed, ready }: { installed: number; ready: number }) {
       title: "Verify recovery",
       page: "backups",
       pending: backups._tag === "Initial",
-      ready: verified && archive && restored,
+      ready: external.length ? !pending : verified && archive && restored,
       detail: backups._tag !== "Success" ?
         "Recovery checks unavailable"
+        : pending ?
+        pending.name + " · check database recovery"
+        : external.length ?
+        "Database backups and restores passed"
         : !verified ?
         "Create a verified checkpoint"
         : !archive ?

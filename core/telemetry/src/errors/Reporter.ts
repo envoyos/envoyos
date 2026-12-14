@@ -25,14 +25,17 @@ import type { Fault } from "./Envelope.ts"
 import { resolveFrame, serverFrame } from "./Location.ts"
 import { transport } from "./Transport.ts"
 
-const record = (status: "reported" | "rejected" | "dropped" | "unmapped") =>
+const record = (status: "reported" | "rejected" | "dropped" | "unmapped", count = 1) =>
   Metric.update(
     Metric.withAttributes(Metric.counter("platform_error_reports_total", { incremental: true }), { status }),
-    1
+    count
   )
 
 const make = Effect.fnUntraced(function*(revision: string) {
   const deliver = yield* transport(revision)
+
+  // Only a running reporter can distinguish zero reports from missing coverage.
+  yield* record("reported", 0)
 
   const maps = yield* Config.String("ERROR_MAPS").pipe(Config.withDefault("dist/telemetry-maps"))
   const queue = yield* Queue.dropping<{ fault: Fault; now: number }, Cause.Done>(32)

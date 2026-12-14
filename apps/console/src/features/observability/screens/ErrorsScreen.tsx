@@ -1,4 +1,5 @@
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { measurementName, measurementScope } from "../../../lib/measurements.ts"
 import { display, keyOf, title } from "../../../lib/records.ts"
 import { MetricGrid } from "../components/MetricPlot.tsx"
 import { SignalRows } from "../components/SignalRows.tsx"
@@ -22,12 +23,15 @@ export function ErrorsScreen() {
         <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,185px),1fr))]">
           {summaries.map((row) => (
             <article key={keyOf(row)} className="rounded-lg border border-hairline bg-panel/60 p-4">
-              <h2 className="text-xs text-fg-muted">{title(row).replaceAll("_", " ")}</h2>
+              <h2 className="text-xs text-fg-muted">{measurementName(title(row))}</h2>
               <p className="mt-2 text-xl font-medium tabular-nums">
                 {row.freshness === "unavailable"
                   ? "Unavailable"
                   : display(String(row.name), row.value ?? row.count ?? row.values)}
               </p>
+              {row.freshness === "current" && (
+                <small className="text-fg-muted">{measurementScope(row, view.since)}</small>
+              )}
               {row.freshness === "stale" && <small className="text-warning">Stale sample</small>}
               {typeof row.trace === "string" && (
                 <a className="inline-block mt-2 text-xs hover:underline" href={href("traces", row.trace)}>

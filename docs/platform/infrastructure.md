@@ -12,16 +12,16 @@ Check **Settings > Infrastructure** in Console. **Connected** means a read check
 
 ## Email and SMS
 
-Set `EMAIL_FROM` to a verified sender for every email provider. Use [notification settings](../execution/notifications.md#pair-destinations) to verify the recipient.
+Leave email settings empty to disable delivery, or set `EMAIL_PROVIDER=off` to disable it while retaining credentials. Without an explicit provider, setting `EMAIL_FROM` or `RESEND_API_KEY` selects Resend. Set `EMAIL_FROM` to a verified sender for every enabled email provider. Use [notification settings](../execution/notifications.md#pair-destinations) to verify the recipient.
 
-| Setting                           | Required credentials                                                  |
-| --------------------------------- | --------------------------------------------------------------------- |
-| `EMAIL_PROVIDER=resend` (default) | `RESEND_API_KEY`                                                      |
-| `EMAIL_PROVIDER=postmark`         | `POSTMARK_TOKEN`                                                      |
-| `EMAIL_PROVIDER=smtp`             | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`                             |
-| `EMAIL_PROVIDER=ses`              | `SES_REGION`, `SMTP_USER`, `SMTP_PASSWORD` using SES SMTP credentials |
-| `SMS_PROVIDER=twilio`             | `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM`                           |
-| `SMS_PROVIDER=sns`                | `SNS_REGION` and AWS credentials                                      |
+| Setting                   | Required credentials                                                  |
+| ------------------------- | --------------------------------------------------------------------- |
+| `EMAIL_PROVIDER=resend`   | `RESEND_API_KEY`                                                      |
+| `EMAIL_PROVIDER=postmark` | `POSTMARK_TOKEN`                                                      |
+| `EMAIL_PROVIDER=smtp`     | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`                             |
+| `EMAIL_PROVIDER=ses`      | `SES_REGION`, `SMTP_USER`, `SMTP_PASSWORD` using SES SMTP credentials |
+| `SMS_PROVIDER=twilio`     | `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM`                           |
+| `SMS_PROVIDER=sns`        | `SNS_REGION` and AWS credentials                                      |
 
 Both SMTP transports require TLS. `SMTP_PORT` defaults to 587. Use international phone numbers beginning with `+`.
 

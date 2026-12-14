@@ -7,6 +7,7 @@
 import type * as Telemetry from "@envoyos/protocol/Telemetry"
 import { Effect, Metric } from "effect"
 import { performance } from "node:perf_hooks"
+import { cpuUsage, memoryUsage, uptime } from "node:process"
 
 /**
  * Read only instruments maintained by this server. Counters cover the current process lifetime.
@@ -16,8 +17,24 @@ import { performance } from "node:perf_hooks"
  * @since 0.0.1
  */
 export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.panel.Type, apps: ReadonlyArray<string>) {
+  const from = Math.floor(performance.timeOrigin)
+
+  if (panel === "infrastructure") {
+    const memory = memoryUsage()
+    const cpu = cpuUsage()
+    const values: Record<string, number> = {
+      resident_memory_bytes: memory.rss,
+      heap_used_bytes: memory.heapUsed,
+      cpu_seconds: (cpu.user + cpu.system) / 1_000_000
+    }
+
+    return { values, from }
+  }
+
   const rows = yield* Metric.snapshot
-  const values: Record<string, number> = {}
+  const values: Record<string, number> = panel === "health"
+    ? { requests: 0, server_errors: 0, uptime_seconds: Math.floor(uptime()) }
+    : {}
   const latency = new Map<number, number>()
   let samples = 0
 
@@ -67,7 +84,10 @@ export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.pane
         add(app + ".errors", failed ? count : 0)
       }
 
-      if (panel === "overview" || panel === "authentication" && String(labels.operation).startsWith("/identity/")) {
+      if (
+        panel === "health" || panel === "overview" ||
+        panel === "authentication" && String(labels.operation).startsWith("/identity/")
+      ) {
         add("requests", count)
         add("server_errors", failed ? count : 0)
       }
@@ -115,5 +135,5 @@ export const snapshot = Effect.fnUntraced(function*(panel: typeof Telemetry.pane
 
   if (panel === "cache" && values.requests > 0) values.hit_percent = 100 * values.hits / values.requests
 
-  return { values, from: Math.floor(performance.timeOrigin) }
+  return { values, from }
 })

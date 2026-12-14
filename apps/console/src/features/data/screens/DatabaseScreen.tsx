@@ -27,6 +27,9 @@ export function DatabaseScreen() {
     ].includes(String(row.name))
   ).map((row) => ({
     ...row,
+    exactValue: row.name === "database_size_bytes" && typeof row.value === "number"
+      ? row.value.toLocaleString() + " bytes"
+      : undefined,
     name: labels[String(row.name)] ?? row.name,
     value: row.name === "database_size_bytes" && typeof row.value === "number" ? bytes(row.value) : row.value
   }))

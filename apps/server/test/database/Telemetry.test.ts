@@ -1,13 +1,15 @@
+import { NodeServices } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import * as Budgets from "@envoyos/ai/Budgets"
 import { requests } from "@envoyos/ai/Schema"
 import { Database } from "@envoyos/database/Database"
 import { dispatch } from "@envoyos/events/Dispatch"
 import { publish } from "@envoyos/events/Outbox"
+import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
 import * as Registry from "@envoyos/telemetry/incidents/Registry"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
 import { read } from "@envoyos/telemetry/operations/Summaries"
-import { ConfigProvider, Effect, Metric } from "effect"
+import { ConfigProvider, Effect, Layer, Metric } from "effect"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
@@ -117,6 +119,45 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Operator telemetry", (it) => {
         assert.strictEqual(panel.values.ai_budget_percent, 40)
         assert.strictEqual(panel.values.ai_reserved_microdollars, 90)
       }).pipe(Effect.provide([runtime, ConfigProvider.layer(ConfigProvider.fromUnknown({}))]))
+    }))
+
+  it.effect("separates lifetime readings from missing or unreachable error collectors", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const settings = ConfigProvider.layer(ConfigProvider.fromUnknown({ TELEMETRY_PROVIDER: "axiom" }))
+
+      yield* Effect.gen(function*() {
+        const health = yield* read(apps, "health")
+        const resources = yield* read(apps, "infrastructure")
+
+        assert.strictEqual(health.scope, "process")
+        assert.isAtLeast(health.values.uptime_seconds, 0)
+        assert.isAbove(resources.values.resident_memory_bytes, 0)
+        assert.strictEqual((yield* read(apps, "errors")).freshness, "unavailable")
+
+        const empty = yield* read(apps, "errors").pipe(
+          Effect.provide(ErrorReporter.layer("test").pipe(Layer.provide(NodeServices.layer)))
+        )
+
+        assert.strictEqual(empty.freshness, "current")
+        assert.strictEqual(empty.values.reported, 0)
+
+        yield* Metric.update(
+          Metric.withAttributes(
+            Metric.counter("platform_error_reports_total", { incremental: true }),
+            { status: "reported" }
+          ),
+          2
+        )
+        assert.strictEqual((yield* read(apps, "errors")).values.reported, 2)
+
+        const failed = yield* read(apps, "errors").pipe(Effect.provide(ConfigProvider.layer(
+          ConfigProvider.fromUnknown({ TELEMETRY_PROVIDER: "grafana", PROMETHEUS_URL: "invalid" })
+        )))
+
+        assert.strictEqual(failed.freshness, "unavailable")
+        assert.isEmpty(failed.values)
+      }).pipe(Effect.provide([runtime, settings]))
     }))
 
   it.effect("isolates missing sources and follows a delayed consumer through recovery", () =>

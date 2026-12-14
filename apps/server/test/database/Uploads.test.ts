@@ -58,24 +58,37 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
     Effect.gen(function*() {
       const { runtime, connection } = yield* Postgres
       const marker = randomUUID()
-      const rows = yield* infrastructure.pipe(
-        Effect.provide([
-          runtime,
-          NodeServices.layer,
-          ConfigProvider.layer(
-            ConfigProvider.fromUnknown({
-              ...connection,
-              EMAIL_PROVIDER: "postmark",
-              EMAIL_FROM: marker,
-              SMS_PROVIDER: marker
-            })
-          )
-        ])
-      )
+      const inspect = (settings: Record<string, string>) =>
+        infrastructure.pipe(
+          Effect.provide([
+            runtime,
+            NodeServices.layer,
+            ConfigProvider.layer(ConfigProvider.fromUnknown({ ...connection, ...settings }))
+          ])
+        )
+
+      const rows = yield* inspect({ EMAIL_PROVIDER: "postmark", EMAIL_FROM: marker, SMS_PROVIDER: marker })
+
       assert.strictEqual(rows.find((row) => row.name === "Object storage")?.status, "Connected")
       assert.strictEqual(rows.find((row) => row.name === "Email")?.detail, "Missing POSTMARK_TOKEN")
       assert.strictEqual(rows.find((row) => row.name === "SMS")?.status, "Invalid")
       assert.notInclude(JSON.stringify(rows), marker)
+      assert.strictEqual(rows.find((row) => row.name === "Backups")?.status, "Off")
+      const enabled = yield* inspect({ BACKUP_ENABLED: "true" })
+      assert.strictEqual(enabled.find((row) => row.name === "Backups")?.status, "Incomplete")
+
+      for (
+        const [settings, expected] of [
+          [{}, "Off"],
+          [{ EMAIL_PROVIDER: "off", RESEND_API_KEY: marker }, "Off"],
+          [{ EMAIL_FROM: marker }, "Incomplete"],
+          [{ EMAIL_FROM: marker, RESEND_API_KEY: marker }, "Configured"]
+        ] as const
+      ) {
+        const services = yield* inspect(settings)
+
+        assert.strictEqual(services.find((row) => row.name === "Email")?.status, expected)
+      }
     }))
   it.effect("binds every storage capability to a method, key and length", () => providerContract)
 

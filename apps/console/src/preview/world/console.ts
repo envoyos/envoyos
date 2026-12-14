@@ -43,7 +43,7 @@ export function createWorld(scenario: string) {
   const panels = [
     ["health", "API latency", "P95 (ms)", 84],
     ["infrastructure", "Memory", "Used (GB)", 3.7],
-    ["database", "PostgreSQL", "Connections", 8],
+    ["database", "PostgreSQL", "database_size_bytes", 13228575],
     ["workflows", "Queue", "Waiting", 1],
     ["storage", "Storage", "Stored (GB)", 12.4],
     ["errors", "Errors", "Requests", 3]
@@ -61,7 +61,7 @@ export function createWorld(scenario: string) {
       const scale = 1 + Math.sin(n * (i + 1) * 0.5) * 0.2 + Math.sin(n * 2.3) * 0.12
       return id === "workflows" ? 1 + n % 4 : Number((value * scale).toFixed(id === "infrastructure" ? 1 : 0))
     }),
-    values: { [unit]: value }
+    values: { [unit]: value, ...(id === "database" ? { database_connections: 8, database_connection_limit: 100 } : {}) }
   }))
   const fixtures: Record<Page, Array<Entry>> = {
     automations: [automationWorld(now)],
@@ -127,7 +127,7 @@ export function createWorld(scenario: string) {
       { name: "Active connections", value: 8 },
       { name: "Waiting locks", value: 0 },
       { name: "Pool limit", value: 20 },
-      { name: "Database size", value: "1.8 GB" },
+      { name: "database_size_bytes", value: 13228575 },
       { name: "database_migrations_applied", value: 3 },
       { name: "database_runtime_owned_tables", value: 0 }
     ],

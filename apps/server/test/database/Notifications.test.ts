@@ -59,6 +59,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       deliver({ kind: "sms", phone: "+15555550102" }, { text: "notice" }, "2")
     ]).pipe(Effect.provideService(FetchHttpClient.Fetch, forward), Effect.provide(ConfigProvider.layer(provider)))
     assert.deepStrictEqual(sent.map((s) => s.outcome), ["accepted", "accepted"])
+    const disabled = yield* deliver({ kind: "email", address: "guest@example.com" }, { text: "notice" }, "3").pipe(
+      Effect.provideService(FetchHttpClient.Fetch, forward),
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        EMAIL_PROVIDER: "off",
+        EMAIL_FROM: "owner@example.com",
+        RESEND_API_KEY: token
+      })))
+    )
+    assert.strictEqual(disabled.outcome, "failed")
+    assert.lengthOf(mail, 1)
     assert.include(mail[0], "\"To\":\"guest@example.com\"")
     assert.strictEqual(new URLSearchParams(calls[0]).get("To"), "+15555550102")
   }))

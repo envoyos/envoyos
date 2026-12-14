@@ -28,9 +28,11 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
 
   switch (target.kind) {
     case "email": {
-      const provider = yield* Config.Literals(["resend", "postmark", "smtp", "ses"], "EMAIL_PROVIDER").pipe(
+      const provider = yield* Config.Literals(["off", "resend", "postmark", "smtp", "ses"], "EMAIL_PROVIDER").pipe(
         Config.withDefault("resend")
       )
+      if (provider === "off") return undefined
+
       const from = yield* Config.NonEmptyString("EMAIL_FROM")
 
       if (provider === "smtp" || provider === "ses") {
@@ -125,7 +127,9 @@ export const deliver = Effect.fn("Notifications.deliver")(
   function*(target: typeof destination.Type, message: Message, key: string) {
     const request = yield* prepare(target, message, key).pipe(Effect.option)
 
-    if (request._tag === "None") return { outcome: "failed", status: null } satisfies Result
+    if (request._tag === "None" || request.value === undefined) {
+      return { outcome: "failed", status: null } satisfies Result
+    }
 
     if (Effect.isEffect(request.value)) {
       const sent = yield* request.value.pipe(Effect.timeout("10 seconds"), Effect.isSuccess)

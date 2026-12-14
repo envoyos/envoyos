@@ -6,6 +6,7 @@
  */
 import { recovery } from "@envoyos/api/Recovery"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
+import { externalReports } from "@envoyos/recovery/External"
 import * as Health from "@envoyos/recovery/Health"
 import { RecoveryError } from "@envoyos/recovery/RecoveryPoint"
 import { Effect } from "effect"
@@ -42,7 +43,10 @@ export const recoveryRoutes = (apps: ReadonlyArray<string>) => {
     "recovery",
     (handlers) =>
       handlers.handleAll({
-        status: () => owner(Health.summary),
+        status: () => owner(Effect.gen(function*() {
+          const health = yield* Health.summary
+          return { ...health, ...yield* externalReports }
+        })),
         points: () => owner(Health.list),
         point: ({ params }) => owner(Health.inspect(params.id))
       })

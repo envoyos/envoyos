@@ -67,7 +67,12 @@ const queryFor = (panel: Panel, period: typeof Telemetry.window.Type) => {
     case "cache":
       return { hit_percent: "avg(platform_cache_hit_percent)", requests: counts("platform_cache_requests_total") }
     case "errors":
-      return { reports: counts("platform_error_reports_total") }
+      return {
+        reported: counts("platform_error_reports_total{status=\"reported\"}"),
+        rejected: counts("platform_error_reports_total{status=\"rejected\"}"),
+        dropped: counts("platform_error_reports_total{status=\"dropped\"}"),
+        unmapped: counts("platform_error_reports_total{status=\"unmapped\"}")
+      }
     case "authentication":
       return { requests: counts("platform_http_requests_total{operation=~\"/identity/.*\"}") }
     case "browser":

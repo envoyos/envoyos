@@ -4,6 +4,22 @@ For a live outage, start at [Restore for real](#restore-for-real). Keep the data
 
 A signed joint checkpoint ties a PostgreSQL restore time to a verified encrypted file inventory and configuration bundle. It records the timeline, archived segment, LSN, image digest, migration, revision and key identifier. A later database backup can reference files missing from the archive.
 
+## Report external PostgreSQL backups
+
+If a separate job protects the database, set `BACKUP_REPORTS=core,tide` on the API. List only the repositories you run. Each name starts with a lowercase letter and accepts lowercase letters, digits and hyphens up to 32 characters. Mount each report directory read-only at `/run/backup-reports/<name>`. Override the parent directory with `BACKUP_REPORT_DIR`. Leave `BACKUP_REPORTS` unset to use the built-in checkpoint view alone.
+
+Have a trusted job atomically replace three files in each directory. Keep each file under 1 KiB and readable by the API user. Use this JSON shape with Unix milliseconds, a boolean result and the full lowercase SHA-256 snapshot ID.
+
+```json
+{ "at": 1797265551000, "ok": true, "snapshot": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }
+```
+
+- Write `snapshot.json` after the remote upload. A failed attempt can report an empty snapshot ID.
+- Write `check.json` after the repository check. A check for a different snapshot is stale. Both snapshot and check expire after 26 hours.
+- Write `restore.json` after restoring onto an isolated host, verifying the files, starting PostgreSQL and querying the expected databases. Transfer the result through an operator-controlled channel. It expires after eight days. Console labels a drill for an earlier snapshot.
+
+Report failures too. Console shows missing, failed and stale observations separately. The API reads operator attestations and exposes only timestamps, verdicts and whether the drill matches the current snapshot. It has no report upload endpoint. Never mount database files, archive credentials or backup keys with the reports. A successful database drill leaves object recovery untested.
+
 ## Prepare off-site recovery
 
 1. Follow [PostgreSQL protection](postgres-backup.md) for pgBackRest and the separate archive reader, writer and retention policies. Protect both EnvoyOS databases as one physical cluster. Do not attach another application's PostgreSQL volume.

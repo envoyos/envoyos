@@ -36,6 +36,8 @@ Run `pnpm dev --telemetry` or `pnpm dev --full` with Valkey. Sign in to [Grafana
 
 For production Compose, append `-f infrastructure/telemetry/stack.yaml`. Set independent random values for `GRAFANA_PASSWORD` and `ALERT_TOKEN`. Restrict access to Compose settings and container inspection. Keep Grafana on loopback. Connect through a private tunnel, for example `ssh -N -L 33000:127.0.0.1:33000 owner@host`. Publish no collector, Prometheus, Loki or Tempo ports.
 
+On Overview, “Since API startup” covers the current server process and resets on restart. API memory is a current reading. CPU time is cumulative across cores. Installation cards use live database readings. The Errors card counts accepted reports and lists delivery problems separately. Zero means the reporter is active and has accepted no reports. Missing measurements stay unavailable. Sparklines track the main reading while the page is open and appear after two samples.
+
 Open the platform overview. Select an app and time range, compare revisions and check the integration and workflow dashboards. In Explore, select Loki and query `{service_name="workspace-server"}`. Open a trace from the log's trace ID. Tempo can link back to the matching logs. Check [error reporting](errors.md) separately for defects.
 
 Loki and Tempo retain seven days on local volumes. Prometheus keeps fourteen days with a 2 GB block limit. This limit excludes active writes. Time retention alone cannot enforce a disk ceiling. Measure each volume before and after a normal day. Reserve headroom for PostgreSQL, backups, compaction and the next image. Use a dedicated filesystem with quotas when capacity is tight. Preserve the volumes when replacing containers.

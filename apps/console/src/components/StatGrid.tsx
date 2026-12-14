@@ -25,6 +25,9 @@ export function StatGrid({ items: readings }: { items?: ReturnType<typeof useScr
             <dd className="mt-2 wrap-anywhere text-xl tracking-tight font-medium tabular-nums">
               {row.freshness === "unavailable" ? "—" : display(String(row.name), value)}
             </dd>
+            {row.freshness !== "unavailable" && typeof row.exactValue === "string" && (
+              <dd className="mt-1 text-xs text-fg-muted tabular-nums">{row.exactValue}</dd>
+            )}
           </div>
         )
       })}

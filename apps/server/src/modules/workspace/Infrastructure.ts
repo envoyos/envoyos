@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { connect } from "@envoyos/cache/Valkey"
+import { externalReports } from "@envoyos/recovery/External"
 import { summary } from "@envoyos/recovery/Health"
 import { externalStatus } from "@envoyos/search/External"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -20,13 +21,14 @@ const options = [
   }],
   ["Object storage", "STORAGE", { local: ["S3_SECRET"], file: ["STORAGE_FILE"], r2: [], s3: [], minio: [] }],
   ["Email", "EMAIL", {
+    off: [],
     resend: ["EMAIL_FROM", "RESEND_API_KEY"],
     postmark: ["EMAIL_FROM", "POSTMARK_TOKEN"],
     ses: ["EMAIL_FROM", "SES_REGION", "SMTP_USER", "SMTP_PASSWORD"],
     smtp: ["EMAIL_FROM", "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"]
   }],
   ["Cache", "CACHE", { memory: [], redis, valkey: redis }],
-  ["Backups", "BACKUP", { off: [], isolated: [] }],
+  ["Backups", "BACKUP", { off: [], isolated: [], external: [] }],
   ["Embeddings", "EMBEDDINGS", { gateway: [], ollama: [], fixtures: ["AI_FIXTURE_ORIGIN"] }],
   ["Search", "SEARCH", {
     postgres: [],
@@ -75,21 +77,41 @@ const ping = Effect.scoped(Effect.flatMap(connect, (client) => client.send("PING
 export const infrastructure = Effect.gen(function*() {
   const cache = yield* Config.String("CACHE_PROVIDER").pipe(Config.withDefault("memory"))
   const mounted = yield* configured("STORAGE_FILE")
+  const email = (yield* configured("EMAIL_FROM")) || (yield* configured("RESEND_API_KEY"))
+  const reports = yield* configured("BACKUP_REPORTS")
   const backup = yield* Config.Boolean("BACKUP_ENABLED").pipe(Config.withDefault(false))
   return yield* Effect.forEach(options, ([name, key, providers]) => Effect.gen(function*() {
     const fallback = key === "REALTIME" && cache !== "memory"
       ? "valkey"
       : key === "STORAGE" && mounted
       ? "file"
+      : key === "EMAIL" && email
+      ? "resend"
       : Object.keys(providers)[0]
     const provider = key === "BACKUP"
-      ? (backup ? "isolated" : "off")
+      ? (reports ? "external" : backup ? "isolated" : "off")
       : yield* Config.String(key + "_PROVIDER").pipe(Config.withDefault(fallback))
     if (!Object.hasOwn(providers, provider)) {
       return { name, provider: "Unknown", status: "Invalid", detail: "Check " + key + "_PROVIDER" }
     }
     const row = { name, provider }
     if (provider === "off") return { ...row, status: "Off", detail: "Not enabled" }
+    if (key === "BACKUP" && provider === "external") {
+      const receipts = yield* externalReports
+      const checks = Object.entries(receipts).filter(([key]) => key.endsWith("_status"))
+      const errors = checks.filter(([, status]) => status !== 1)
+      return errors.length || !checks.length
+        ? { ...row, status: "Incomplete", detail: "Inspect snapshot, repository and restore evidence in Backups" }
+        : { ...row, status: "Reported", detail: "External database checks passed" }
+    }
+    if (key === "BACKUP") {
+      const health = yield* summary.pipe(Effect.timeout("4 seconds"), Effect.result)
+      if (health._tag === "Failure") return { ...row, status: "Unavailable", detail: "Read check failed" }
+      const age = health.success.backup_age_seconds
+      return age < 0
+        ? { ...row, status: "Incomplete", detail: "No verified backup" }
+        : { ...row, status: "Reported", detail: Math.floor(age / 3600) + "h since last verified backup" }
+    }
     const requirements: ReadonlyArray<string> = Reflect.get(providers, provider)
     const missing = yield* Effect.filter(
       requirements,
@@ -108,12 +130,6 @@ export const infrastructure = Effect.gen(function*() {
         })
         return "Logs and traces readable"
       }
-      if (key === "BACKUP") {
-        const health = yield* summary
-        return health.backup_age_seconds < 0
-          ? "No backup reported"
-          : Math.floor(health.backup_age_seconds / 3600) + "h since last backup"
-      }
       if (key === "SEARCH") return yield* externalStatus
       if (provider === "valkey" || provider === "redis") {
         yield* ping
@@ -123,6 +139,6 @@ export const infrastructure = Effect.gen(function*() {
     const outcome = yield* check.pipe(Effect.timeout("4 seconds"), Effect.result)
     if (outcome._tag === "Failure") return { ...row, status: "Unavailable", detail: "Read check failed" }
     if (!outcome.success) return { ...row, status: "Configured", detail: "Configuration only" }
-    return { ...row, status: key === "BACKUP" ? "Reported" : "Connected", detail: outcome.success }
+    return { ...row, status: "Connected", detail: outcome.success }
   }), { concurrency: 4 })
 })

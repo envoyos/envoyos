@@ -12,6 +12,8 @@ Restrict the project to operators. Configure a 30-day retention period at the de
 
 Each event includes a built-in error category, release, app, environment, platform, a trace reference when available and at most one source location. Reports exclude exception messages, request data, URLs and nested error causes. Only unhandled defects at instrumented boundaries generate server issues. Permission denials and cancelled requests do not.
 
+Internal reporting writes to local telemetry history. When a remote collector replaces local history, internal reports count as rejected. Choose a separate error destination to retain them.
+
 ## Publish private browser maps
 
 Build both fixture apps with the same revision used by the server. Choose a private mounted directory outside any public web root. Run these commands as the account that owns the maps.

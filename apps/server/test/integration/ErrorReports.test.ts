@@ -1,6 +1,8 @@
 import { NodeHttpServer, NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { ErrorReporter, reportCause } from "@envoyos/telemetry/errors/Reporter"
+import { transport } from "@envoyos/telemetry/errors/Transport"
+import { createHistory, LocalHistory } from "@envoyos/telemetry/operations/Local"
 import { Cause, ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -126,6 +128,16 @@ it.effect("sends only sanitized fault fields to the Axiom error dataset and hono
             AXIOM_ERROR_TOKEN: marker
           })))
         )
+
+      const internal = transport("release").pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ERROR_PROVIDER: "internal" })))
+      )
+      const fault = { app: "alpha", platform: "server", type: "TypeError" } as const
+      const missing = yield* internal
+      const local = yield* internal.pipe(Effect.provideService(LocalHistory, createHistory()))
+
+      assert.isFalse(yield* missing(fault, 0))
+      assert.isTrue(yield* local(fault, 0))
 
       yield* report("internal")
       assert.isEmpty(events)

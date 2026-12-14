@@ -30,16 +30,16 @@ export const transport = Effect.fnUntraced(function*(revision: string) {
     const history = yield* Effect.serviceOption(LocalHistory)
 
     return (fault: Fault, now: number) => Effect.sync(() => {
-      if (Option.isSome(history)) {
-        history.value.log({
-          at: now,
-          app: fault.app,
-          operation: fault.platform + "." + fault.type,
-          outcome: "Error",
-          trace: fault.trace?.traceId,
-          span: fault.trace?.spanId
-        }, 17)
-      }
+      if (Option.isNone(history)) return false
+
+      history.value.log({
+        at: now,
+        app: fault.app,
+        operation: fault.platform + "." + fault.type,
+        outcome: "Error",
+        trace: fault.trace?.traceId,
+        span: fault.trace?.spanId
+      }, 17)
 
       return true
     })

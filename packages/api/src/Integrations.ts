@@ -8,91 +8,87 @@ import * as Integrations from "@envoyos/protocol/Integrations"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { uuid, workflowErrors } from "./Contract.ts"
+import { limited, uuid, workflowErrors } from "./Contract.ts"
 
-const text = Schema.String
+const nullable = Schema.NullOr(Schema.String)
 
-const integer = Schema.Int
+const timestamp = Schema.NullOr(Schema.Int)
 
-const nullable = Schema.NullOr(text)
-
-const timestamp = Schema.NullOr(integer)
-
-const names = Schema.Array(text)
+const names = Schema.Array(Schema.String)
 
 const params = { id: uuid }
 
-const query = { q: Schema.optionalKey(text) }
+const query = { q: Schema.optionalKey(Schema.String) }
 
-const error = [...workflowErrors, Schema.TaggedStruct("Limited", {}).annotate({ httpApiStatus: 429 })]
+const error = [...workflowErrors, limited]
 
 const revision = Schema.Int.check(Schema.isGreaterThan(0))
 
 const connection = Schema.Struct({
   id: uuid,
-  provider: text,
-  subject: text,
-  origin: text,
-  label: text,
-  description: text,
+  provider: Schema.String,
+  subject: Schema.String,
+  origin: Schema.String,
+  label: Schema.String,
+  description: Schema.String,
   revision,
   scopes: names,
-  state: text,
-  health: text,
+  state: Schema.String,
+  health: Schema.String,
   expires: timestamp,
   checked: timestamp,
   lastUsed: timestamp,
   revocation: nullable,
-  failures: integer,
+  failures: Schema.Int,
   cooldown: timestamp
 })
 
 const binding = {
   id: uuid,
-  app: text,
-  slot: text,
+  app: Schema.String,
+  slot: Schema.String,
   environment: Integrations.environment,
   connection: uuid,
-  connectionRevision: integer,
-  kind: text,
-  target: text,
+  connectionRevision: Schema.Int,
+  kind: Schema.String,
+  target: Schema.String,
   revision,
   active: Schema.Boolean
 }
 
-const slots = Schema.Array(Schema.Struct({ ...binding, provider: text, operations: names }))
+const slots = Schema.Array(Schema.Struct({ ...binding, provider: Schema.String, operations: names }))
 
 const changed = Schema.Struct(binding)
 
 const catalogue = Schema.Array(Schema.Struct({
-  name: text,
-  description: text,
-  provider: text,
-  target: text,
-  risk: text,
+  name: Schema.String,
+  description: Schema.String,
+  provider: Schema.String,
+  target: Schema.String,
+  risk: Schema.String,
   scopes: names,
   paged: Schema.Boolean,
   approval: Schema.Boolean
 }))
 
-const description = Schema.Struct({ name: text, input: Schema.JsonObject, output: Schema.JsonObject })
+const description = Schema.Struct({ name: Schema.String, input: Schema.JsonObject, output: Schema.JsonObject })
 
 const receipt = Schema.Struct({
   id: uuid,
-  app: text,
+  app: Schema.String,
   binding: uuid,
   connection: uuid,
   revision,
-  operation: text,
-  target: text,
-  source: text,
-  state: text,
-  digest: text,
+  operation: Schema.String,
+  target: Schema.String,
+  source: Schema.String,
+  state: Schema.String,
+  digest: Schema.String,
   reason: nullable,
-  started: integer,
-  updated: integer,
-  trace: text,
-  attempts: integer,
+  started: Schema.Int,
+  updated: Schema.Int,
+  trace: Schema.String,
+  attempts: Schema.Int,
   approvedBy: Schema.NullOr(uuid)
 })
 
@@ -102,12 +98,12 @@ const sync = Schema.Struct({
   id: uuid,
   binding: uuid,
   revision,
-  operation: text,
-  interval: integer,
-  due: integer,
-  generation: integer,
-  pages: integer,
-  state: text,
+  operation: Schema.String,
+  interval: Schema.Int,
+  due: Schema.Int,
+  generation: Schema.Int,
+  pages: Schema.Int,
+  state: Schema.String,
   lastSuccess: timestamp,
   reason: nullable
 })
@@ -122,17 +118,17 @@ const sync = Schema.Struct({
 export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.get("providers", "/system/integrations/providers", {
     error,
-    success: Schema.Array(Schema.Struct({ id: text, authentication: text, targets: names }))
+    success: Schema.Array(Schema.Struct({ id: Schema.String, authentication: Schema.String, targets: names }))
   }),
   HttpApiEndpoint.get("operations", "/system/integrations/operations", { error, query, success: catalogue }),
   HttpApiEndpoint.get("describe", "/system/integrations/operations/:name", {
     error,
-    params: { name: text },
+    params: { name: Schema.String },
     success: description
   }),
   HttpApiEndpoint.post("testOperation", "/system/integrations/:app/execute", {
     error,
-    params: { app: text },
+    params: { app: Schema.String },
     payload: Integrations.invocation,
     success: result
   })
@@ -145,11 +141,11 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("google", "/system/connections/google", {
     error,
     payload: Integrations.authorize,
-    success: Schema.Struct({ url: text })
+    success: Schema.Struct({ url: Schema.String })
   }),
   HttpApiEndpoint.get("callback", "/integrations/google/callback", {
     error,
-    query: { state: text, code: Schema.optionalKey(text), error: Schema.optionalKey(text) },
+    query: { state: Schema.String, code: Schema.optionalKey(Schema.String), error: Schema.optionalKey(Schema.String) },
     success: Schema.Void
   }),
   HttpApiEndpoint.post("workspace", "/system/connections/workspace", { error, success: connection }),
@@ -172,15 +168,15 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.post("test", "/system/connections/:id/test", {
     error,
     params,
-    success: Schema.Struct({ id: uuid, health: text, checked: integer })
+    success: Schema.Struct({ id: uuid, health: Schema.String, checked: Schema.Int })
   }),
   HttpApiEndpoint.post("disconnect", "/system/connections/:id/disconnect", { error, params, success: connection }),
   HttpApiEndpoint.post("targets", "/system/connections/:id/targets", {
     error,
     params,
-    payload: Schema.Struct({ kind: text, cursor: Schema.optionalKey(text) }),
+    payload: Schema.Struct({ kind: Schema.String, cursor: Schema.optionalKey(Schema.String) }),
     success: Schema.Struct({
-      targets: Schema.Array(Schema.Struct({ kind: text, id: text, label: text })),
+      targets: Schema.Array(Schema.Struct({ kind: Schema.String, id: Schema.String, label: Schema.String })),
       next: nullable
     })
   }),
@@ -208,7 +204,7 @@ export const integrations = HttpApiGroup.make("integrations").add(
   HttpApiEndpoint.get("syncs", "/system/syncs", { error, success: Schema.Array(sync) }),
   HttpApiEndpoint.post("schedule", "/system/syncs/:app", {
     error,
-    params: { app: text },
+    params: { app: Schema.String },
     payload: Integrations.schedule,
     success: sync
   }),
@@ -233,7 +229,7 @@ export const forApplication = (id: string) =>
     HttpApiEndpoint.get("operations", "/integrations/:id/operations", { error, query, params, success: catalogue }),
     HttpApiEndpoint.get("describe", "/integrations/:id/operations/:name", {
       error,
-      params: { id: uuid, name: text },
+      params: { id: uuid, name: Schema.String },
       success: description
     }),
     HttpApiEndpoint.post("execute", "/integrations/execute", {

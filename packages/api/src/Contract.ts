@@ -43,6 +43,15 @@ export const unauthorized = Schema.TaggedStruct("Unauthorized", {}).annotate({ h
 export const conflict = Schema.TaggedStruct("Conflict", {}).annotate({ httpApiStatus: 409 })
 
 /**
+ * A caller has exceeded a service limit, reported as HTTP 429.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export const limited = Schema.TaggedStruct("Limited", {}).annotate({ httpApiStatus: 429 })
+
+/**
  * A temporary service failure, reported as HTTP 503.
  *
  * @stability unstable

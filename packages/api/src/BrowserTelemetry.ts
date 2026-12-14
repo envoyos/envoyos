@@ -8,7 +8,7 @@ import { batch } from "@envoyos/protocol/BrowserTelemetry"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
-import { unauthorized, unavailable } from "./Contract.ts"
+import { conflict, limited, unauthorized, unavailable } from "./Contract.ts"
 
 /**
  * Browser observations use the same session and CSRF proof as other app writes.
@@ -24,7 +24,7 @@ export const browserGroup = <const Name extends string>(name: Name) =>
     error: [
       unauthorized,
       unavailable,
-      Schema.TaggedStruct("Limited", {}).annotate({ httpApiStatus: 429 }),
-      Schema.TaggedStruct("Conflict", {}).annotate({ httpApiStatus: 409 })
+      limited,
+      conflict
     ]
   }))

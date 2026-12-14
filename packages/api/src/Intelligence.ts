@@ -11,11 +11,11 @@ import * as Library from "@envoyos/protocol/Library"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
 
-import { uuid, workflowErrors } from "./Contract.ts"
+import { limited, uuid, workflowErrors } from "./Contract.ts"
 
 const error = [
   ...workflowErrors,
-  Schema.TaggedStruct("Limited", {}).annotate({ httpApiStatus: 429 }),
+  limited,
   Schema.TaggedStruct("Budget", {}).annotate({ httpApiStatus: 402 })
 ]
 

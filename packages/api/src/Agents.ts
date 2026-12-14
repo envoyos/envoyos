@@ -8,9 +8,9 @@ import * as Agents from "@envoyos/protocol/Agents"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
-import { uuid, workflowErrors } from "./Contract.ts"
+import { limited, uuid, workflowErrors } from "./Contract.ts"
 
-const error = [...workflowErrors, Schema.TaggedStruct("Limited", {}).annotate({ httpApiStatus: 429 })]
+const error = [...workflowErrors, limited]
 
 const params = { id: uuid }
 

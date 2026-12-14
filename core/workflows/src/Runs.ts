@@ -12,6 +12,7 @@ import { and, asc, count, desc, eq, notInArray, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { authorize, bindingRevision, guestGrant } from "./Authority.ts"
+import { initialStatus } from "./DispatchPolicy.ts"
 import { conflict, definition, denied, invalid, JobError, validate } from "./Jobs.ts"
 import { attempts as attemptRows, history, runs } from "./Schema.ts"
 import { locked, terminal, transition } from "./Transitions.ts"
@@ -85,7 +86,7 @@ const accept = Effect.fnUntraced(function*(tx: Transaction, request: Submission,
     priority,
     version: item.version,
     parent: parent ?? null,
-    status: job === "image.checksum" ? "waiting_capacity" : "queued",
+    status: initialStatus(job),
     created: now,
     updated: now,
     due: now,

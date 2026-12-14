@@ -9,6 +9,15 @@ import { desc, sql } from "drizzle-orm"
 import { runs } from "./Schema.ts"
 
 /**
+ * Route new and restored checksum runs to paired machines. Only paired workers claim runs waiting for capacity.
+ *
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const initialStatus = (job: string) => job === "image.checksum" ? "waiting_capacity" : "queued"
+
+/**
  * Concurrent attempts one app can occupy in each execution pool.
  *
  * @stability unstable

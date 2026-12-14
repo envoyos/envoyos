@@ -15,6 +15,7 @@ import { deliveries as webhooks } from "@envoyos/integrations/webhooks/Schema"
 import { deliveries as notifications } from "@envoyos/notifications/Schema"
 import { recoveryHold } from "@envoyos/workflows/Approvals"
 import { authorize } from "@envoyos/workflows/Authority"
+import { initialStatus } from "@envoyos/workflows/DispatchPolicy"
 import { history, runs } from "@envoyos/workflows/Schema"
 import { locked, transition } from "@envoyos/workflows/Transitions"
 import { and, eq, isNull, sql } from "drizzle-orm"
@@ -209,7 +210,13 @@ export const reconcile = Effect.fn("Recovery.reconcile")(
         detail,
         outcome === "accepted"
           ? { status: "completed", progress: 100, failure: null, output: { confirmed: true } }
-          : { status: "queued", due: call.now, dispatched: null, failure: null, generation: run.generation + 1 }
+          : {
+            status: initialStatus(run.job),
+            due: call.now,
+            dispatched: null,
+            failure: null,
+            generation: run.generation + 1
+          }
       )
 
       yield* audit(call, "recovery." + outcome, runId)

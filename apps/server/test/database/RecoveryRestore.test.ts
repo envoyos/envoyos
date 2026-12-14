@@ -1,5 +1,5 @@
 import { assert, layer } from "@effect/vitest"
-import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
@@ -14,6 +14,7 @@ import { inspect, quarantine, reconcile, reviewConnection } from "@envoyos/recov
 import { isolation } from "@envoyos/recovery/Schema"
 import { shares } from "@envoyos/sharing/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
+import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import { signal } from "@envoyos/workflows/Approvals"
 import { begin, finish } from "@envoyos/workflows/Attempts"
 import { reserve } from "@envoyos/workflows/Queue"
@@ -100,6 +101,33 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Restored installation", (it) =
 
         const uncertain = yield* command()
         const absent = yield* command()
+        const objectId = randomUUID()
+        const image = {
+          id: objectId,
+          owner: account,
+          app: "alpha",
+          bytes: 5,
+          sha256: sha256Hex("image"),
+          createdAt: now
+        }
+
+        yield* db.insert(blobs).values({ ...image, location: "primary", key: objectId })
+        yield* db.insert(objects).values({
+          ...image,
+          name: "image.png",
+          mediaType: "image/png",
+          rootId: objectId,
+          version: 1,
+          blobId: objectId
+        })
+
+        const checksum = yield* submit({
+          app: "alpha",
+          owner: account,
+          job: "image.checksum",
+          key: randomUUID(),
+          input: { objectId }
+        })
 
         yield* db.insert(deliveries).values({
           endpoint: webhook.id,
@@ -156,12 +184,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Restored installation", (it) =
 
         yield* admit(true)
         assert.isTrue(yield* Effect.isFailure(admit(false)))
-        assert.isTrue(yield* Effect.isFailure(release(result.point, 3)))
+        assert.isTrue(yield* Effect.isFailure(release(result.point, 4)))
 
         const report = yield* inspect()
 
         assert.strictEqual(report.counts.accounts, 2)
-        assert.strictEqual(report.counts.workflows, 3)
+        assert.strictEqual(report.counts.workflows, 4)
         assert.strictEqual(report.counts.webhooks, 1)
         assert.notInclude(JSON.stringify(report), provider.key)
 
@@ -185,10 +213,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Restored installation", (it) =
 
         yield* finish(sent.id, sent.generation, { kind: "uncertain" }, apps)
         yield* reconcile(absent.id, absent.key, "absent", randomUUID())
+        yield* reconcile(checksum.id, checksum.key, "absent", randomUUID())
         yield* send
 
         assert.deepStrictEqual(received, [sent.key])
         assert.deepStrictEqual((yield* reserve(apps)).map((row) => row.id), [absent.id])
+        assert.strictEqual((yield* get(checksum.id)).status, "waiting_capacity")
         assert.strictEqual((yield* get(sent.id)).status, "completed")
         assert.strictEqual((yield* get(uncertain.id)).status, "reconciling")
       }).pipe(Effect.provide([backup, provider.services]))

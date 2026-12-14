@@ -28,6 +28,8 @@ For each workflow, compare the run ID and stored submission key with independent
 | Provider confirms no action occurred | `absent`      | Rechecks authority and queues a fresh generation when eligible |
 | Missing, ambiguous or conflicting    | Leave on hold | Ordinary signals and automatic retries cannot release the run  |
 
+After an `absent` decision, an eligible `image.checksum` run returns to `waiting_capacity`. Pair and authorize a worker before the original deadline to resume it.
+
 A timeout alone cannot establish absence. Expired or unauthorized work and partially approved report publication stay held. Repeating a decision with identical evidence returns the saved result while the run remains at that decision. Resolve known outcomes before release. Confirm the remaining held count if you need to promote with unresolved work. Offline review closes at release. Those workflows stay inert.
 
 ## Restore external delivery

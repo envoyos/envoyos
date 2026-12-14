@@ -297,6 +297,10 @@ test("Console preview retries a failed run locally and keeps the mobile inspecto
   await expect(page.locator("main tbody tr")).toHaveCount(1)
   await page.locator("main tbody tr [data-record]").first().click()
   const properties = page.getByLabel("Properties", { exact: true })
+  await expect(properties.getByRole("link", { name: "View logs" })).toHaveAttribute(
+    "href",
+    /\/logs\?.*trace=dc41d3b842e26f7f36bb4c63a5770d16/
+  )
   await properties.getByRole("button", { name: "Retry run" }).click()
   await page.getByRole("dialog").getByRole("button", { name: "Retry run" }).click()
   await expect(properties).toContainText(/completed/i)
@@ -312,6 +316,11 @@ test("Console preview retries a failed run locally and keeps the mobile inspecto
 test("run cards let you copy an ID and follow a trace independently", async ({ page }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto(origins.api.replace("api.", "console.") + "/runs?preview")
+  const rail = page.getByRole("navigation", { name: "Console", exact: true })
+  const section = rail.getByRole("button", { name: "Execution", exact: true })
+  await expect(rail.getByRole("link", { name: "Runs", exact: true })).toHaveAttribute("aria-current", "page")
+  await section.click()
+  await expect(section).toHaveAttribute("aria-expanded", "false")
   await page.getByRole("button", { name: "Display options" }).click()
   const layouts = page.getByRole("group", { name: "Layout" })
   await expect(layouts.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "true")

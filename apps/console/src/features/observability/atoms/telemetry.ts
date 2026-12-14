@@ -12,6 +12,7 @@ import { sampleAtom } from "../../../atoms/samples.ts"
 
 import { type Projection, rows } from "../../../atoms/context.ts"
 import type { Entry, View } from "../../../lib/records.ts"
+import { logRows } from "../model/logRows.ts"
 import { metricCharts } from "../model/metrics.ts"
 
 type TraceMode = Exclude<View["mode"], "slow,failures">
@@ -61,14 +62,15 @@ const tracesProjection: Projection = Effect.fnUntraced(function*({ since, id, pa
   const seen = new Set<string>()
   const items = responses.flatMap(({ rows, source }) => rows.map((item) => ({ ...item, source })))
   if (responses.length > 1) items.sort((a, b) => b.at - a.at)
+  if (page === "logs") return logRows(items)
   return items.filter(({ trace }) => {
-    if (detail || page === "logs" || !trace || responses.length === 1) return true
+    if (detail || !trace || responses.length === 1) return true
     if (seen.has(trace)) return false
     seen.add(trace)
     return true
   }).map((item, index) => ({
     ...item,
-    id: page === "logs" ? [item.at, item.span ?? "log", index].join("-") : item.span ?? item.trace ?? String(index)
+    id: item.span ?? item.trace ?? String(index)
   }))
 })
 

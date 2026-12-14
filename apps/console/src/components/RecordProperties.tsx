@@ -33,7 +33,7 @@ export function RecordProperties(
     !(view.page === "machines" && ["machineIcon", "advertised", "capacity", "online", "heartbeat"].includes(key))
   )
   if (trace && !row.trace) properties.push(["trace", trace])
-  if (view.page === "runs" && row.logs == null) properties.push(["logs", "View logs"])
+  if (trace && view.page === "runs" && row.logs == null) properties.push(["logs", "View logs"])
   if (!properties.length) return null
   return (
     <section className="@container my-5">
@@ -70,7 +70,9 @@ export function RecordProperties(
                   (
                     <a
                       className="focus-ring inline-flex max-w-full items-center gap-1.5 rounded-sm font-medium hover:text-accent"
-                      href={href(destination[0], kind === "logs" ? "" : id)}
+                      href={kind === "logs"
+                        ? href("logs") + "&trace=" + encodeURIComponent(trace)
+                        : href(destination[0], id)}
                     >
                       {kind === "app" ? <AppLabel app={id} /> : <span>{id}</span>}
                     </a>

@@ -56,6 +56,9 @@ export function Navigation(
   const dismiss = useRef<HTMLButtonElement>(null)
   const [customizing, setCustomizing] = useState(false)
   const pinned = favorites.includes(page)
+  const [dismissed, setDismissed] = useState<Page>()
+
+  useEffect(() => setDismissed(undefined), [page])
 
   useEffect(() => {
     rail.current?.querySelectorAll("a[aria-current]").forEach((el) => el.scrollIntoView({ block: "nearest" }))
@@ -77,15 +80,21 @@ export function Navigation(
 
   function section(name: string, entries: typeof pages) {
     if (!entries.length) return null
-    const shown = expanded.includes(name)
     const current = entries.some(([key]) => key === page)
+    const saved = expanded.includes(name)
+    const shown = saved || (current && dismissed !== page)
+
+    function toggleSection() {
+      if (current) setDismissed(shown ? page : undefined)
+      if (saved || !shown) toggle(name)
+    }
     return (
       <section key={name}>
         <h2>
           <button
             type="button"
             aria-expanded={shown}
-            onClick={() => toggle(name)}
+            onClick={toggleSection}
             data-current={current && !shown}
             className="group flex h-7 w-full items-center gap-1 rounded-md px-2 text-xs font-medium text-fg-muted hover:bg-hover hover:text-ink data-[current=true]:text-ink max-md:h-10"
           >

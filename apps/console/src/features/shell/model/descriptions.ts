@@ -74,7 +74,7 @@ export const descriptions = {
     "Review monitoring alerts and inspect the conditions that need attention across your applications and services.",
   guests: "Manage guest invitations and review the access available to people who have been invited to your workspace.",
   shares: "Review shared items, check link expiry and manage access to resources shared outside your workspace.",
-  sessions: "Inspect active sign-ins, check session expiry and revoke access from browsers you no longer use.",
+  sessions: "Review browser sessions and check when each sign-in expires.",
   devices:
     "Review paired devices and manage the connections that allow extensions and clients to access your applications.",
   credentials:

@@ -122,6 +122,7 @@ import { SqlClient } from "effect/sql"
 import { randomUUID } from "node:crypto"
 
 import { Api, type Entry, EntryMissing } from "../shared/Api.ts"
+import { assist } from "./Assistant.ts"
 import { backup, transfer } from "./Archive.ts"
 import { download, links, share, unshare, upload } from "./Attachments.ts"
 import { entries, flush, identity, push, unavailable, write } from "./Journal.ts"
@@ -143,6 +144,7 @@ const group = HttpApiBuilder.group(
     })
 
     return api.handleAll({
+      assist: ({payload})=>assist(payload),
       list: () => entries.pipe(Effect.tap(() => flush), Effect.mapError(unavailable)),
       create: ({ payload }) =>
         Effect.gen(function*() {
@@ -204,6 +206,14 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { application } from "../app.ts"
 
+export const AssistantInput = Schema.Struct({
+  key:Schema.String.check(Schema.isUUID()),
+  id:Schema.NullOr(Schema.String.check(Schema.isUUID())),
+  content:Schema.String.check(Schema.isMaxLength(100000)),
+  action:Schema.Literals(["summarization","rewriting","classification","embeddings","issues"]),
+  privacy:Schema.Literals(["private","confidential"])
+})
+
 export const Draft = Schema.Struct({
   title: Schema.String.check(Schema.isPattern(/\\S/), Schema.isMaxLength(200)),
   content: Schema.String.check(Schema.isMaxLength(100_000))
@@ -238,6 +248,9 @@ const errors = [
 
 export const Api = HttpApi.make(application.id).add(
   HttpApiGroup.make("entries").add(
+    HttpApiEndpoint.post("assist","/assist",{payload:AssistantInput,success:Schema.Union([
+      Schema.Struct({text:Schema.String}),Schema.Struct({failure:Schema.String})
+    ])}),
     HttpApiEndpoint.get("list", "/entries", { success: Schema.Array(Entry), error: unavailable }),
     HttpApiEndpoint.post("create", "/entries", { payload: Draft, success: Entry, error: errors }),
     HttpApiEndpoint.put("update", "/entries/:id", { params, payload: Draft, success: Entry, error: errors }),

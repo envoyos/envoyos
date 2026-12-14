@@ -56,3 +56,9 @@ Edit the same entry on two devices while one is offline. Reconnect, compare both
 5. Restart twice and run `pnpm check`, `envoyos app build` and `envoyos app release --dry-run`. The last command verifies artifacts locally. It never uploads them.
 
 Use [workspace modules](applications.md) only for trusted code that runs inside the platform.
+
+## Enable Journal writing tools
+
+Journal can save entries without a model or a connected account. For an installed Journal, grant `intelligence.use` in Console, then assign profiles to its roles under Model access. Use a local profile for related entries. Journal compares the draft with up to five recent entries. Summaries, tags and rewrites default to private processing. Approval for an external request applies to one draft submission.
+
+To list GitHub issues, grant `connections.list` and `connections.execute`. Bind the `journal` slot to a GitHub account and repository with `github.issues.list`. That operation sends no draft text to GitHub.

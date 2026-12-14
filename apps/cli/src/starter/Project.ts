@@ -6,6 +6,7 @@
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Application } from "@envoyos/sdk/Application"
 
+import { assistantFiles, assistantWeb } from "./Assistant.ts"
 import { development, developmentFiles } from "./Development.ts"
 import { documentFiles } from "./Documents.ts"
 import { serverFiles } from "./Server.ts"
@@ -24,9 +25,18 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
     version: "0.0.1",
     surfaces: browser ? ["api", "web"] as const : ["api"] as const,
     resources: [{ name: "entry", label: "Entry" }],
+    intelligence: [
+      { role: "summarization", title: "Summarize drafts", modes: ["text"], streaming: false, tools: false },
+      { role: "classification", title: "Suggest tags", modes: ["structured"], streaming: false, tools: false },
+      { role: "rewriting", title: "Rewrite drafts", modes: ["text"], streaming: false, tools: false },
+      { role: "embeddings", title: "Related entries", modes: ["embedding"], streaming: false, tools: false }
+    ] as const,
     capabilities: {
       required: ["entries.read", "entries.write"],
       optional: [
+        "intelligence.use",
+        "connections.list",
+        "connections.execute",
         "search.index",
         "search.content",
         "search.semantic",
@@ -87,6 +97,7 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
   const server = ["app.ts", "server/**/*.ts", "shared/**/*.ts"]
 
   return {
+    ...assistantFiles,
     ...serverFiles,
     ...documentFiles,
     ...developmentFiles,
@@ -174,6 +185,8 @@ Stopping a device blocks its sync ID. It cannot erase local copies or revoke log
 Installed attachments require object grants. Local files live in PostgreSQL. The inline limit is 1 MiB per file.
 A shared link gives anyone with the URL access to the attached version for 24 hours. Revoke it from Devices & export.
 Detaching the file does not revoke a link or erase earlier downloads.
+Writing tools are optional. Grant intelligence.use and assign roles in Console. Private requests need a local model. Related entries compares up to five recent entries. Grant connections.list and connections.execute for GitHub. Bind github.issues.list to the journal slot. The app never sends a draft to GitHub.
+
 Use GET /api/archive for synced entries and attachments. Store it privately.
 POST /api/archive with the archive and a null review. Send the returned review with the same archive to import.
 The archive excludes login, device and sharing state. A duplicate import reports conflicts.
@@ -203,6 +216,6 @@ ${browser ? "Installed servers serve the browser from dist/web.\n" : ""}`,
 Use Effect Layers for services, tagged errors for domain failures and numbered, append-only migrations.
 Run pnpm check and pnpm build before handing off a change. Never commit secrets or expose the development API.
 `,
-    ...(browser ? webFiles(id, name, system) : {})
+    ...(browser ? { ...webFiles(id, name, system), ...assistantWeb } : {})
   } satisfies Record<string, string>
 }

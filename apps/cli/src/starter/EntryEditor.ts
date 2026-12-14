@@ -156,6 +156,7 @@ import { preview } from "../../../preview/install.ts"
 import { session } from "../../../providers/runtime.ts"
 import { remove, save } from "../atoms/entries.ts"
 import { attachment as download, upload } from "../atoms/files.ts"
+import { Assistant } from "./Assistant.tsx"
 import { NewLink } from "./Links.tsx"
 
 export function Editor({ entry, close }: {
@@ -217,6 +218,9 @@ export function Editor({ entry, close }: {
           />
         )}
       </form.Field>
+      {session && <form.Subscribe selector={state=>state.values.content}>
+        {content=><Assistant id={entry?.id??null} content={content}/>}
+      </form.Subscribe>}
       {!preview && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {attachment ?

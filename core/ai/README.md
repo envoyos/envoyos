@@ -19,4 +19,6 @@ Configure connections, profiles, role assignments, and spending limits in Consol
 
 Make one request from Studio and check Usage for the application, request count and token totals. If a request hits a limit early, check outstanding reservations and any narrower limits before raising the budget.
 
+The gateway reports `Malformed` if Anthropic stops at the token limit, even when the response contains text. Check the reservation before submitting a new request.
+
 See [model access and budgets](../../docs/intelligence/ai.md) and the [behavior checks](../../apps/server/test/database/AI.test.ts).

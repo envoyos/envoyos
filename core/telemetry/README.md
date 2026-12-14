@@ -18,4 +18,6 @@ Review new export fields in [Attributes.ts](src/Attributes.ts). Keep raw request
 
 With a configured trace reader, run `pnpm traces inspect TRACE_ID --tree` from the repository root, replacing `TRACE_ID` with the header value. If no trace appears, check sampling, the query window and the reader credentials separately from export credentials.
 
+The AI panel reports the highest percentage used across nonzero budget limits. Each limit counts settled charges and outstanding reservations for its configured application, agent, provider, role and model.
+
 See [tracing](../../docs/operations/tracing.md) and the [behavior checks](../../apps/server/test/database/Telemetry.test.ts).

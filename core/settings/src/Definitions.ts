@@ -65,8 +65,12 @@ export function register(definitions: ReadonlyArray<Definition>): ReadonlyMap<st
   return registry
 }
 
-/** Versioned browser preferences are isolated by the authenticated application.
+/**
+ * Returns the versioned browser preference contract for the authenticated application.
+ *
  * @stability unstable
+ * @category configuration
+ * @since 0.0.1
  */
 export function preferenceDefinition(app: string, key: string): Definition | undefined {
   if (app === "console" || app === "home") return

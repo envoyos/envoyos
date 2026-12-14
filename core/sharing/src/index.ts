@@ -12,11 +12,3 @@
  * @since 0.0.1
  */
 export { sharing, suspendShares } from "./Shares.ts"
-
-/**
- * Exposes the standalone viewer markup and styles.
- *
- * @stability unstable
- * @category re-exports
- * @since 0.0.1
- */

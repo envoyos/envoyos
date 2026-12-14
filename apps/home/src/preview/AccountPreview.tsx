@@ -106,6 +106,7 @@ function bindExample(root: HTMLElement, state: string) {
     claim: "invitation",
     codes: "codes",
     continue: "signed",
+    "verify-pairing": "pairing",
     inspect: "pairing",
     approve: "signed",
     "cancel-review": "auth",

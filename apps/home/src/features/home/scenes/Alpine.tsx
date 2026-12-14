@@ -1,4 +1,4 @@
-import alpine from "../../../wallpapers/alpine.png"
+import alpine from "../../../wallpapers/alpine-full.webp"
 import { Sunset, Trout } from "./AlpineLight.tsx"
 import { Motion } from "./Motion.tsx"
 

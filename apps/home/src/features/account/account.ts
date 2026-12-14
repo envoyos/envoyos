@@ -24,6 +24,7 @@ export function bindAccount(root: HTMLElement) {
   const status = root.querySelector<HTMLElement>("#status")!
   const codes = root.querySelector<HTMLElement>("#codes")!
   const backup = root.querySelector<HTMLElement>("#backup")!
+  const proof = root.querySelector<HTMLInputElement>("#proof")!
   const pairing = root.querySelector<HTMLInputElement>("#pairing")!
   const details = root.querySelector<HTMLElement>("#request")!
   const approve = root.querySelector<HTMLButtonElement>("#approve")!
@@ -49,6 +50,7 @@ export function bindAccount(root: HTMLElement) {
 
   function clear() {
     field.value = ""
+    proof.value = ""
     codes.textContent = ""
     backup.hidden = true
     pairing.value = ""
@@ -71,13 +73,24 @@ export function bindAccount(root: HTMLElement) {
     else if (openHome) location.replace(origins("home").api + "/system/login?destination=home")
   }
 
-  const access = Effect.fnUntraced(function*(mode: string, primary: boolean) {
-    const secret = field.value.trim()
-    if (mode !== "codes") clear()
+  const access = Effect.fnUntraced(function*(mode: string, source: string) {
+    const secret = ["bootstrap", "recover", "guest"].includes(mode) ? field.value.trim() : ""
 
     const result = yield* (mode === "codes" ? post("codes", {}) : authenticate(mode, secret)).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(enrollment))
     )
+
+    if (source === "verify-pairing" && result.kind !== "owner") return yield* Effect.fail("Owner required")
+    const pair = source === "verify-pairing" ? pendingPairing ?? pairing.value : undefined
+    clear()
+    if (pair !== undefined) {
+      pairing.value = pair
+      renewOnReturn(true)
+      root.querySelector<HTMLElement>("#account")!.hidden = false
+      status.textContent = "Identity verified. Review the pairing request."
+      pairing.focus()
+      return
+    }
 
     status.textContent = mode === "guest" ?
       "Waiting for owner approval. Confirm your guest ID with the owner: " + result.id :
@@ -88,17 +101,20 @@ export function bindAccount(root: HTMLElement) {
     if (mode !== "guest") showAccount(true)
 
     // Direct owner sign-in establishes the Home cookie first. Exchange it for the API grant too.
-    openHome = result.kind === "owner" && (primary || mode === "bootstrap" || mode === "recover")
+    openHome = result.kind === "owner" && (source === "login" || mode === "bootstrap" || mode === "recover")
     if (result.kind) renewOnReturn(result.kind === "owner" && (!openHome || !!state))
     if (result.codes) {
       codes.textContent = result.codes.join("\n")
       backup.hidden = false
-    } else if (mode !== "guest") {
+    } else if (mode !== "guest" && source !== "verify-review") {
       resume()
     }
   })
 
-  function run(task: Effect.Effect<void, unknown>) {
+  function run(
+    task: Effect.Effect<void, unknown>,
+    failure = "Unable to verify access. Check your credentials and try again."
+  ) {
     delete status.dataset.error
     status.textContent = "Verifying…"
     buttons.forEach((item) => {
@@ -108,7 +124,7 @@ export function bindAccount(root: HTMLElement) {
     pending = Effect.runFork(task.pipe(
       Effect.catch(() => Effect.sync(() => {
         status.dataset.error = "true"
-        status.textContent = "Unable to verify access. Check your credentials and try again."
+        status.textContent = failure
       })),
       Effect.ensuring(Effect.sync(() =>
         buttons.forEach((item) => {
@@ -120,9 +136,8 @@ export function bindAccount(root: HTMLElement) {
 
   const inspect = Effect.gen(function*() {
     const code = pairing.value.trim().toUpperCase()
-    clear()
-
     const request = yield* post("inspect", { code }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(requested)))
+    clear()
     renderPairingReview(details, code, location.host, request)
 
     status.textContent = "Approve only if you requested this pairing."
@@ -134,18 +149,20 @@ export function bindAccount(root: HTMLElement) {
     const code = pendingPairing
     if (!code) return
 
-    run(Effect.gen(function*() {
-      yield* post("approve", { code })
-      clear()
-      status.textContent = "Device approved."
-    }))
+    run(
+      Effect.gen(function*() {
+        yield* post("approve", { code })
+        clear()
+        status.textContent = "Device approved."
+      }),
+      "Could not approve this device. Verify your passkey and review the pairing again."
+    )
   })
 
   const claim = Effect.gen(function*() {
     const invitation = field.value.trim()
-    clear()
-
     yield* post("claim", { invitation })
+    clear()
     status.textContent = "Waiting for owner approval."
   })
 
@@ -157,7 +174,12 @@ export function bindAccount(root: HTMLElement) {
     status.textContent = "Signed out."
   })
 
-  window.addEventListener("pagehide", clear, { signal: events.signal })
+  function leave() {
+    if (pending) Effect.runFork(Fiber.interrupt(pending))
+    clear()
+  }
+
+  window.addEventListener("pagehide", leave, { signal: events.signal })
   click(root.querySelector<HTMLButtonElement>("#continue")!, resume)
   click(root.querySelector<HTMLButtonElement>("#cancel-review")!, () => {
     clear()
@@ -165,8 +187,14 @@ export function bindAccount(root: HTMLElement) {
     pairing.focus()
   })
 
-  click(root.querySelector<HTMLButtonElement>("#inspect")!, () => run(inspect))
-  click(root.querySelector<HTMLButtonElement>("#claim")!, () => run(claim))
+  click(
+    root.querySelector<HTMLButtonElement>("#inspect")!,
+    () => run(inspect, "Check the pairing code and verify your passkey before trying again.")
+  )
+  click(
+    root.querySelector<HTMLButtonElement>("#claim")!,
+    () => run(claim, "Could not claim this invitation. Check the invitation and your guest sign-in.")
+  )
   click(root.querySelector<HTMLButtonElement>("#logout")!, () => run(logout))
 
   for (const button of root.querySelectorAll<HTMLButtonElement>(":is(#review, #passkeys) button[data-mode]")) {
@@ -179,21 +207,26 @@ export function bindAccount(root: HTMLElement) {
         return
       }
 
-      run(access(mode, button.id === "login"))
+      run(access(mode, button.id))
     })
   }
+
+  click(
+    root.querySelector<HTMLButtonElement>("#verify-pairing")!,
+    () => run(access("login", "verify-pairing"), "Verify with an owner passkey to pair this device.")
+  )
 
   const invitationLink = new URLSearchParams(location.hash.slice(1)).get("invite")
   if (invitationLink) {
     history.replaceState(history.state, "", location.pathname + location.search)
 
     const challengeForm = root.querySelector<HTMLElement>("#invitation-proof")!
-    const proof = root.querySelector<HTMLInputElement>("#proof")!
     challengeForm.hidden = false
 
     click(root.querySelector<HTMLButtonElement>("#send-proof")!, () =>
       run(Effect.gen(function*() {
         const result = yield* invitation(invitationLink).request
+        proof.value = ""
 
         status.textContent = result.delivery === "accepted"
           ? "Check your email for a new code. Earlier codes have expired."
@@ -227,17 +260,20 @@ export function bindAccount(root: HTMLElement) {
     section.hidden = false
     root.querySelector<HTMLElement>("#target")!.textContent = operation + " · " + target
     click(root.querySelector<HTMLButtonElement>("#cancel-revoke")!, () => location.replace("/auth"))
-    click(root.querySelector<HTMLButtonElement>("#revoke")!, () => run(Effect.gen(function*() {
-      yield* post(operation, operation === "binding-revoke" ? { id: target, revision } : { id: target })
+    click(root.querySelector<HTMLButtonElement>("#revoke")!, () =>
+      run(
+        Effect.gen(function*() {
+          yield* post(operation, operation === "binding-revoke" ? { id: target, revision } : { id: target })
 
-      section.hidden = true
-      status.textContent = "Access revoked."
-    })))
+          section.hidden = true
+          status.textContent = "Access revoked."
+        }),
+        "Could not revoke access. Verify your passkey and check that the access is still active."
+      ))
   }
 
   return () => {
     events.abort()
-    if (pending) Effect.runFork(Fiber.interrupt(pending))
-    clear()
+    leave()
   }
 }

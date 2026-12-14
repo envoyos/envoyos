@@ -42,6 +42,7 @@ export const edgeConfig = Effect.gen(function*() {
   import static console
 }`,
     `os.localhost {
+  header Content-Security-Policy "frame-ancestors 'none'"
   @signin path /auth /auth/
   handle @signin {
     header Cache-Control "no-store"

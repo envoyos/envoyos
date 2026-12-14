@@ -24,6 +24,7 @@ export function Shortcuts(
   const { layout, update, apps } = desktop
   const [selection, select] = useState<Array<string>>([])
   const [page, turn] = useState(0)
+  const shortcuts = useRef<HTMLElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const [bounds, resize] = useState({ width: 0, height: 0 })
   const start = useRef<{ x: number; y: number } | null>(null)
@@ -37,9 +38,9 @@ export function Shortcuts(
   }, [])
   const unit = size + 48
   const rows = Math.max(1, Math.floor(bounds.height / unit))
-  const columns = Math.max(1, Math.floor(bounds.width / 96))
   const placed = new Map<number, string>()
   const list = apps.filter((item) => !layout.hidden.includes(item.id) && !layout.parents[item.id])
+  const columns = Math.max(1, Math.floor(bounds.width / 96), Math.ceil(list.length / rows))
   const pages = Math.ceil(list.length / 16)
   const current = Math.max(0, Math.min(page, pages - 1))
   for (const app of list) {
@@ -90,9 +91,11 @@ export function Shortcuts(
         if (e.dataTransfer.types.includes("application/x-envoyos-app")) e.preventDefault()
       }}
       onDrop={(e) => {
-        const rect = e.currentTarget.getBoundingClientRect()
-        const col = Math.floor((e.clientX - rect.left + e.currentTarget.scrollLeft) / 96)
-        const row = Math.floor((e.clientY - rect.top) / unit)
+        const viewport = shortcuts.current
+        if (!viewport) return
+        const rect = viewport.getBoundingClientRect()
+        const col = Math.floor((e.clientX - rect.left + viewport.scrollLeft) / 96)
+        const row = Math.floor((e.clientY - rect.top + viewport.scrollTop) / unit)
         move(
           e.dataTransfer.getData("application/x-envoyos-app"),
           Math.min(columns - 1, col) * rows + Math.min(rows - 1, row)
@@ -119,6 +122,7 @@ export function Shortcuts(
       </ContextMenu>
       {visible && (
         <nav
+          ref={shortcuts}
           aria-label="Desktop shortcuts"
           className="pointer-events-none relative grid grid-cols-4 items-start gap-y-4 max-md:min-h-52 md:absolute md:inset-0 md:auto-cols-[96px] md:grid-flow-col md:grid-cols-none md:gap-y-0 md:overflow-auto"
           style={{ gridAutoRows: unit }}

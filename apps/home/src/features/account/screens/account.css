@@ -179,7 +179,6 @@
   }
 
   & .access-panel:has(#review:not([hidden])) #passkeys,
-  & .access-panel:not(:has(#status[data-error])) #verify-review,
   & .access-panel:has(:is(#backup, #invitation-proof):not([hidden])) #review {
     @apply hidden;
   }

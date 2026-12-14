@@ -165,6 +165,9 @@ export function AccountScreen({ preview = false }: { preview?: boolean }) {
           Pairing code
           <Input id="pairing" autoComplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" />
         </label>
+        <Button variant="secondary" id="verify-pairing">
+          <Fingerprint />Verify with passkey
+        </Button>
         <Button variant="primary" id="inspect">Review request</Button>
         <dl id="request"></dl>
         <Button variant="primary" id="approve" hidden>Approve device</Button>

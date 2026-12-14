@@ -25,6 +25,83 @@ test("signed-out Home restores browser preferences and supports keyboard app sea
   await expect(page).toHaveURL(kit + "/")
 })
 
+test("Home preserves codes across failed requests and offers passkey verification before revoking", async ({ page }) => {
+  await page.route("**/identity/**", (route) => route.fulfill({ status: 503 }))
+  await page.goto(home + "/auth?preview=off")
+  await page.getByRole("button", { name: "More options" }).click()
+  await page.getByText("Set up or recover access").click()
+  const secret = page.locator("#secret")
+  await secret.fill("test-invitation")
+  await page.locator("#claim").click()
+  await expect(page.locator("#status")).toContainText("Could not claim")
+  await expect(secret).toHaveValue("test-invitation")
+  await page.locator("[data-mode=recover]").click()
+  await expect(page.locator("#status")).toContainText("Unable to verify")
+  await expect(secret).toHaveValue("test-invitation")
+  await page.getByText("Set up or recover access").click()
+  await page.getByText("Pair a device").click()
+  const pairing = page.locator("#pairing")
+  await pairing.fill("ABCD-EFGH-IJKL-MNOP")
+  await page.locator("#inspect").click()
+  await expect(page.locator("#status")).toContainText("Check the pairing code")
+  await expect(pairing).toHaveValue("ABCD-EFGH-IJKL-MNOP")
+  await expect(page.locator("#verify-pairing")).toBeVisible()
+  await page.route("**/identity/inspect", (route) => route.fulfill({
+    json: {
+      label: "Test",
+      resource: null,
+      kind: "device",
+      app: "alpha",
+      actions: ["read"],
+      pairUntil: Date.now() + 60000
+    }
+  }))
+  await page.locator("#inspect").click()
+  await expect(page.locator("#approve")).toBeVisible()
+  await expect(pairing).toHaveValue("")
+  await expect(secret).toHaveValue("")
+  await page.goto(home + "/auth?revoke=revoke&id=79efb8ed-cb82-4ff8-b58e-4d74106d3d4d")
+  await expect(page.locator("#verify-review")).toBeVisible()
+  await expect(page.locator("#status")).toBeEmpty()
+})
+
+test("Home drops shortcuts into the visible scrolled column", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 })
+  await page.addInitScript(() => {
+    const items = Array.from({ length: 65 }, (_, i) => ({
+      id: "folder-" + i,
+      name: "Folder " + i,
+      folder: true,
+      href: ""
+    }))
+    sessionStorage.setItem(
+      "workspace.preview.home",
+      JSON.stringify({
+        "home.v2.layout": { items, parents: {}, names: {}, cells: {}, dock: [], hidden: [] }
+      })
+    )
+  })
+  await page.goto(home + "/?preview")
+  const grid = page.getByRole("navigation", { name: "Desktop shortcuts" })
+  const source = grid.getByRole("button", { name: "Folder 0", exact: true })
+  const target = grid.getByRole("button", { name: "Folder 62", exact: true })
+  await target.scrollIntoViewIfNeeded()
+  expect(await grid.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+  const destination = await target.evaluate((node) => [node.style.gridColumn, node.style.gridRow])
+  await grid.evaluate((element) => {
+    const destination = element.querySelector("[aria-label=\"Folder 62\"]")!.getBoundingClientRect()
+    const dataTransfer = new DataTransfer()
+    dataTransfer.setData("application/x-envoyos-app", "folder-0")
+    element.dispatchEvent(new DragEvent("drop", {
+      dataTransfer,
+      bubbles: true,
+      clientX: destination.left + 10,
+      clientY: destination.top + 10
+    }))
+  })
+  await expect.poll(() => source.evaluate((node) => [node.style.gridColumn, node.style.gridRow])).toEqual(destination)
+})
+
 test("Home restores desktop preferences and launches registered actions", async ({ page }) => {
   await page.goto(home + "/?preview")
   const dock = page.getByRole("navigation", { name: "Dock" })

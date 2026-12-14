@@ -29,7 +29,12 @@ export const buildFixtures = Effect.gen(function*() {
     const result = yield* compile(root, revision)
     const mapRoot = join("dist", "telemetry-maps", revision, id)
 
-    yield* fs.remove(join(root, "dist"), { recursive: true, force: true })
+    // The running development edge bind-mounts this directory. Replacing it leaves Caddy on the old inode.
+    const output = join(root, "dist")
+    yield* fs.makeDirectory(output, { recursive: true })
+    for (const name of yield* fs.readDirectory(output)) {
+      yield* fs.remove(join(output, name), { recursive: true, force: true })
+    }
 
     for (const item of result.output) {
       const destination = item.fileName.endsWith(".map")

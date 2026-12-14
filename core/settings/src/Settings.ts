@@ -29,9 +29,6 @@ export class SettingsError extends Schema.TaggedError<SettingsError>()("Settings
   reason: Schema.Literals(["Invalid", "Conflict", "Corrupt"])
 }) {}
 
-const invalid = Effect.fail(new SettingsError({ reason: "Invalid" }))
-const corrupt = Effect.fail(new SettingsError({ reason: "Corrupt" }))
-const conflict = Effect.fail(new SettingsError({ reason: "Conflict" }))
 const priority = ["device", "application", "owner"] as const
 
 interface Subject {
@@ -48,8 +45,10 @@ const subject = Effect.fnUntraced(function*(call: Call, app: string, device: str
   }
 
   const definition = definitions.get(key) ?? preferenceDefinition(app, key)
-  if (!definition || (definition.application !== "system" && definition.application !== app)) return yield* invalid
-  if (app === "system" && !definition.scopes.includes("owner")) return yield* invalid
+  if (!definition || (definition.application !== "system" && definition.application !== app)) {
+    return yield* new SettingsError({ reason: "Invalid" })
+  }
+  if (app === "system" && !definition.scopes.includes("owner")) return yield* new SettingsError({ reason: "Invalid" })
 
   if (actor.kind === "guest") {
     if (definition.kind !== "flag" || !(yield* demoAllowed(call, actor.id, app))) return yield* denied
@@ -72,7 +71,7 @@ const target = ({ app, device }: Subject, scope: Scope) => {
 }
 
 const reference = Effect.fnUntraced(function*(call: Call, subject: Subject, value: unknown) {
-  if (typeof value !== "string") return yield* invalid
+  if (typeof value !== "string") return yield* new SettingsError({ reason: "Invalid" })
   const [row] = yield* call.tx.select({ id: vault.id }).from(vault).where(and(
     eq(vault.id, value),
     eq(vault.owner, subject.id),
@@ -103,9 +102,13 @@ const load = Effect.fnUntraced(function*(call: Call, subject: Subject) {
   for (const scope of priority) {
     const record = rows.find((row) => row.override?.scope === scope)?.override
     if (!record) continue
-    if (record.version !== definition.version || record.revision > revision) return yield* corrupt
+    if (record.version !== definition.version || record.revision > revision) {
+      return yield* new SettingsError({ reason: "Corrupt" })
+    }
 
-    const value = yield* Schema.decodeUnknownEffect(schema)(record.value).pipe(Effect.catch(() => corrupt))
+    const value = yield* Schema.decodeUnknownEffect(schema)(record.value).pipe(
+      Effect.catch(() => new SettingsError({ reason: "Corrupt" }))
+    )
     if (definition.kind === "credential") yield* reference(call, subject, value)
     return { key, revision, value, source: scope }
   }
@@ -149,7 +152,11 @@ const cached = Effect.fnUntraced(function*(call: Call, subject: Subject) {
       args: { key, device, version }
     },
     result,
-    load(call, subject).pipe(Effect.flatMap((value) => value.revision === revision ? Effect.succeed(value) : conflict))
+    load(call, subject).pipe(
+      Effect.flatMap((value) =>
+        value.revision === revision ? Effect.succeed(value) : new SettingsError({ reason: "Conflict" })
+      )
+    )
   )
 }, Effect.retry({ times: 2, while: (e) => e instanceof SettingsError && e.reason === "Conflict" }))
 
@@ -197,9 +204,9 @@ const mutate = Effect.fnUntraced(
 
     if (
       !Schema.is(scopes)(scope) || !definition.scopes.includes(scope) || !Number.isSafeInteger(revision) || revision < 0
-    ) return yield* invalid
+    ) return yield* new SettingsError({ reason: "Invalid" })
     if ((app === "system") !== (scope === "owner")) return yield* denied
-    if (scope === "device" && !device) return yield* invalid
+    if (scope === "device" && !device) return yield* new SettingsError({ reason: "Invalid" })
 
     const setting = { owner: id, key, scope, target: target(user, scope) }
     const next = revision + 1
@@ -208,10 +215,12 @@ const mutate = Effect.fnUntraced(
       ? yield* tx.insert(revisions).values({ owner: id, key, revision: next }).onConflictDoNothing().returning()
       : yield* tx.update(revisions).set({ revision: next }).where(and(head(user), eq(revisions.revision, revision)))
         .returning()
-    if (!changed) return yield* conflict
+    if (!changed) return yield* new SettingsError({ reason: "Conflict" })
 
     if ("value" in input) {
-      const value = yield* Schema.decodeUnknownEffect(definition.schema)(input.value).pipe(Effect.catch(() => invalid))
+      const value = yield* Schema.decodeUnknownEffect(definition.schema)(input.value).pipe(
+        Effect.catch(() => new SettingsError({ reason: "Invalid" }))
+      )
       if (definition.kind === "credential") yield* reference(call, user, value)
 
       const stored = { value, version: definition.version, revision: next }
@@ -232,7 +241,7 @@ const mutate = Effect.fnUntraced(
 
     yield* audit(call, "value" in input ? "setting.write" : "setting.reset", [app, key, scope, next].join("/"))
     yield* publish(tx, { app, name: "settings.updated", id: key, revision: next, trace: call.traceId }).pipe(
-      Effect.catchTag("EventError", () => invalid)
+      Effect.catchTag("EventError", () => new SettingsError({ reason: "Invalid" }))
     )
     return yield* load(call, user)
   }

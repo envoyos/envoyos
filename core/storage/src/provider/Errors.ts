@@ -25,7 +25,7 @@ export class ProviderError extends Schema.TaggedError<ProviderError>()("Provider
  * @category errors
  * @since 0.0.1
  */
-export const invalid = Effect.fail(new ProviderError({ reason: "Invalid" }))
+export const invalid = Effect.failSync(() => new ProviderError({ reason: "Invalid" }))
 
 /**
  * Maps S3 response status codes to storage failure reasons.

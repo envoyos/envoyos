@@ -50,7 +50,7 @@ export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthoriz
  * @category errors
  * @since 0.0.1
  */
-export const denied = Effect.fail(new Unauthorized())
+export const denied = Effect.failSync(() => new Unauthorized())
 
 /**
  * Records the decision and trace ID in the caller's transaction.

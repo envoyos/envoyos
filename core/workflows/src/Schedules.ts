@@ -30,19 +30,19 @@ interface Definition {
   readonly allowOverlap?: boolean
 }
 
-const invalid = Effect.fail(new ScheduleError({ reason: "Invalid" }))
-const missing = Effect.fail(new ScheduleError({ reason: "Missing" }))
-const conflict = Effect.fail(new ScheduleError({ reason: "Conflict" }))
-
 const visible = (owner: string) => or(eq(schedules.owner, owner), eq(schedules.owner, "system"))
 const active = (owner: string, id: string) => and(visible(owner), eq(schedules.id, id), eq(schedules.deleted, false))
 
 const prepare = Effect.fnUntraced(function*(definition: Definition) {
   const { job, app, rule, misfire = "catch_up_once", catchUpLimit = 10, allowOverlap = false } = definition
-  if (!Number.isInteger(catchUpLimit) || catchUpLimit < 1 || catchUpLimit > 50) return yield* invalid
-  if (misfire === "catch_up_all" && !allowOverlap) return yield* invalid
+  if (!Number.isInteger(catchUpLimit) || catchUpLimit < 1 || catchUpLimit > 50) {
+    return yield* new ScheduleError({ reason: "Invalid" })
+  }
+  if (misfire === "catch_up_all" && !allowOverlap) return yield* new ScheduleError({ reason: "Invalid" })
 
-  const input = yield* validate(app, job, definition.input).pipe(Effect.catch(() => invalid))
+  const input = yield* validate(app, job, definition.input).pipe(
+    Effect.catch(() => new ScheduleError({ reason: "Invalid" }))
+  )
   const [nextAt] = yield* preview(rule, yield* Clock.currentTimeMillis)
 
   return { job, app, input, rule, misfire, catchUpLimit, allowOverlap, nextAt }
@@ -137,12 +137,12 @@ export const change = Effect.fn("Schedules.change")(function*(
     ? { deleted: true, paused: true }
     : { paused: action === "pause" }
   if (id === repairId && typeof action === "object" && (action.job !== "search.repair" || action.app !== "system")) {
-    return yield* invalid
+    return yield* new ScheduleError({ reason: "Invalid" })
   }
 
   const [updated] = yield* db.update(schedules).set({ ...patch, revision: revision + 1 })
     .where(and(active(owner, id), eq(schedules.revision, revision))).returning()
-  if (!updated) return yield* conflict
+  if (!updated) return yield* new ScheduleError({ reason: "Conflict" })
   return updated
 })
 
@@ -186,13 +186,13 @@ export const trigger = Effect.fn("Schedules.trigger")(
     const db = yield* Database
     return yield* db.transaction((tx) => Effect.gen(function*() {
       const [schedule] = yield* tx.select().from(schedules).where(and(active(owner, id), enabled(apps))).for("update")
-      if (!schedule) return yield* missing
+      if (!schedule) return yield* new ScheduleError({ reason: "Missing" })
       const manual = "manual:" + key
       const [previous] = yield* tx.select({ run: occurrences.run, revision: occurrences.revision }).from(occurrences)
         .where(and(eq(occurrences.schedule, id), eq(occurrences.key, manual)))
-      if (previous && previous.revision !== schedule.revision) return yield* conflict
+      if (previous && previous.revision !== schedule.revision) return yield* new ScheduleError({ reason: "Conflict" })
       if (previous) return previous.run
-      if (yield* busy(tx, schedule)) return yield* conflict
+      if (yield* busy(tx, schedule)) return yield* new ScheduleError({ reason: "Conflict" })
       return yield* submit(tx, dispatch, schedule, manual, yield* Clock.currentTimeMillis, null)
     }))
   }

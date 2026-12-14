@@ -50,3 +50,9 @@ The loader can yield `entries.preload` to start the same read. A successful writ
 - `@envoyos/react/Branding` reads the optional installation metadata. Pass the authorized app IDs to `launcher` to get their labels and destinations.
 - Provide `PreferenceContext` from `@envoyos/react/Preferences` with `{ values, set }` for non-sensitive display choices. The application owns persistence.
 - `@envoyos/react/Access` tracks a selected grant by ID and rechecks expiry at confirmation.
+
+## Offline edits
+
+Use `replica` from `@envoyos/react/Sync` in a trusted browser. Scope it by application, installation, principal and stream. Queue an edit before calling `synchronize`. Keep the original operation ID until acknowledged. Resolve conflicts with the displayed remote revision and the chosen version. Use `useReconnect` to retry on focus and reconnect.
+
+IndexedDB retains an unencrypted local copy, including pending edits. Clear site storage only after syncing. Revoking access cannot remotely erase a copy. A new installed Journal tab needs an online sign-in check. Already open tabs can queue text while offline. File uploads require a connection.

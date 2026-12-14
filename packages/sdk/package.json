@@ -49,6 +49,46 @@
       "workspace-source": "./src/Installation.ts",
       "types": "./dist/Installation.d.ts",
       "default": "./dist/Installation.js"
+    },
+    "./Resource": {
+      "workspace-source": "./src/Resource.ts",
+      "types": "./dist/Resource.d.ts",
+      "default": "./dist/Resource.js"
+    },
+    "./Sync": {
+      "workspace-source": "./src/Sync.ts",
+      "types": "./dist/Sync.d.ts",
+      "default": "./dist/Sync.js"
+    },
+    "./Portability": {
+      "workspace-source": "./src/Portability.ts",
+      "types": "./dist/Portability.d.ts",
+      "default": "./dist/Portability.js"
+    },
+    "./Search": {
+      "workspace-source": "./src/Search.ts",
+      "types": "./dist/Search.d.ts",
+      "default": "./dist/Search.js"
+    },
+    "./Storage": {
+      "workspace-source": "./src/Storage.ts",
+      "types": "./dist/Storage.d.ts",
+      "default": "./dist/Storage.js"
+    },
+    "./Sharing": {
+      "workspace-source": "./src/Sharing.ts",
+      "types": "./dist/Sharing.d.ts",
+      "default": "./dist/Sharing.js"
+    },
+    "./Processing": {
+      "workspace-source": "./src/Processing.ts",
+      "types": "./dist/Processing.d.ts",
+      "default": "./dist/Processing.js"
+    },
+    "./Cache": {
+      "workspace-source": "./src/Cache.ts",
+      "types": "./dist/Cache.d.ts",
+      "default": "./dist/Cache.js"
     }
   },
   "files": [

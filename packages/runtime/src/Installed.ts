@@ -38,6 +38,11 @@ type Decision = Extract<typeof Reply.Type, { _tag: "Check" }>
 export class InstalledSession extends Context.Service<
   InstalledSession,
   typeof BrowserSession.Type & {
+    readonly invoke: (
+      operation: string,
+      resource: string,
+      payload: Schema.Json
+    ) => Effect.Effect<Schema.Json, AccessDenied | IssuerUnavailable>
     readonly check: (operation: string, resource: string) => Effect.Effect<Decision, AccessDenied | IssuerUnavailable>
   }
 >()("@envoyos/runtime/InstalledSession") {}
@@ -96,9 +101,13 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       ) return yield* new IssuerUnavailable()
       return result
     },
-    (effect) =>
+    (effect, input) =>
       effect.pipe(
-        Effect.timeout("5 seconds"),
+        Effect.timeout(
+          input._tag === "Data" && ["storage.objects.publish", "storage.processing.run"].includes(input.operation)
+            ? "3 minutes"
+            : "5 seconds"
+        ),
         Effect.catchTag("TimeoutError", () => Effect.fail(new IssuerUnavailable()))
       )
   )
@@ -159,13 +168,21 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       if (decision._tag !== "Check") return yield* new IssuerUnavailable()
       return decision
     })
+    const invoke = Effect.fnUntraced(function*(operation: string, resource: string, payload: Schema.Json) {
+      const { required, optional } = manifest.capabilities
+      if (!required.includes(operation) && !optional.includes(operation)) return yield* new AccessDenied()
+      const result = yield* request({ ...binding, _tag: "Data", token, operation, resource, payload })
+      if (result._tag !== "Data") return yield* new IssuerUnavailable()
+      if (!result.allowed) return yield* new AccessDenied()
+      return result.value
+    })
     const revoked = request({ ...binding, _tag: "Session", token }).pipe(
       Effect.delay("5 seconds"),
       Effect.forever,
       Effect.flip,
       Effect.provideService(Clock.Clock, clock)
     )
-    return { actor, csrf, revision, name, ...(icon ? { icon } : {}), check, revoked }
+    return { actor, csrf, revision, name, ...(icon ? { icon } : {}), check, revoked, installation, invoke }
   })
 
   const protectWith = (
@@ -203,7 +220,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     "/auth/session",
     Effect.gen(function*() {
       const { actor, csrf, revision, name, icon } = yield* InstalledSession
-      return HttpServerResponse.jsonUnsafe({ actor, csrf, revision, name, icon })
+      return HttpServerResponse.jsonUnsafe({ actor, csrf, revision, name, icon, installation })
     })
   ).pipe(Layer.provide(protect))
 

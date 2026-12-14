@@ -5,6 +5,7 @@ import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "eff
 import { TestClock } from "effect/testing"
 import { createHash, randomBytes, randomUUID } from "node:crypto"
 
+import { make } from "../src/Cache.ts"
 import { installed, InstalledSession } from "../src/Installed.ts"
 
 it.effect(
@@ -90,6 +91,22 @@ it.effect(
         Effect.gen(function*() {
           const current = yield* InstalledSession
           assert.strictEqual((yield* Effect.flip(current.check("billing.create", "entry/1")))._tag, "AccessDenied")
+          const cache = make<string>(1, 1000)
+          const key = {
+            resource: { installation, kind: "entry", id: "1", revision: 1, sensitivity: "private" as const },
+            operation: "ai.generate",
+            variant: "summary"
+          }
+          const read = (value: string) => cache.read(key, Effect.void, Effect.succeed(value))
+          assert.strictEqual(yield* read("one"), "one")
+          assert.strictEqual(yield* read("two"), "one")
+          assert.strictEqual(
+            yield* Effect.flip(cache.read(key, Effect.fail("revoked"), Effect.succeed("never"))),
+            "revoked"
+          )
+          assert.isTrue(yield* cache.purge(key))
+          assert.strictEqual(yield* read("three"), "three")
+          assert.containsSubset(yield* cache.stats, { hits: 1, misses: 2 })
           return HttpServerResponse.text("allow")
         }).pipe(Effect.orDie)
       ).pipe(Layer.provide(auth.protectWith(() => ({ operation: "ai.generate", resource: "entry/1" }))))

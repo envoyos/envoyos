@@ -4,7 +4,7 @@ Run an independent Node application with scoped Effect Layers. Use the generated
 
 - Provide `server` from `@envoyos/runtime/Server` to HttpRouter.serve. It listens on HOST and PORT, defaulting to 127.0.0.1 and 4100. Merge `health(application)` after startup checks to expose GET /health.
 - Provide `database` from `@envoyos/runtime/Database` once at startup. Set DATABASE_URL to a dedicated PostgreSQL database with its own credentials. DATABASE_POOL_MAX defaults to 5 and accepts 1–64.
-- Run `migrate(application.id, steps)` before serving. Supply every trusted SQL step in order, starting at version 1. Append steps and leave old SQL unchanged. A transaction lock serializes concurrent starts. Divergent history fails startup. Never include transaction control or interpolated user input.
+- Run `migrate(application.id, steps)` from the migration process. Supply every trusted SQL step in order, starting at version 1. Append steps and leave old SQL unchanged. A transaction lock serializes concurrent starts. Divergent history fails startup. Never include transaction control or interpolated user input.
 - Wrap protected operations with `runAuthorized` from `@envoyos/runtime/Session`. Provide the SDK Authority from an authenticated server session. The check matches installation, actor, app, operation, resource and expiry on every call. Never accept grants from request bodies.
 
 ## Installed applications
@@ -16,3 +16,17 @@ Supply `ENVOYOS_ISSUER` (the HTTPS API origin), `ENVOYOS_ORIGIN` (the registered
 Start at `/auth/login`. The runtime exchanges a single-use code at `/auth/callback` and sets a secure host-only cookie. Fetch `/auth/session` for the actor, revision and CSRF proof. Send the proof in `x-csrf` on same-origin writes. Every protected request checks the current session online. Open HTTP streams repeat the check every five seconds and close on denial or issuer failure. Reauthentication is required after an installation revision changes.
 
 Read `yield* InstalledSession` inside a protected route. Call `yield* current.check("ai.generate", "entry/1")` before each delegated operation and proceed only on `decision === "allow"`. Validate resource ownership in the app as well. Only opt into `{ allowGuests: true }` after implementing resource isolation for invited users. The starter applies `auth.protectWith` to check `entries.read` or `entries.write` for each route. A confirmed reader may read the entire journal. Only the owner may write.
+
+## Offline sync and portability
+
+Run migrations with a dedicated role. At startup call `verify(application.id, steps)` with the runtime role. It reads the migration ledger and rejects missing, changed or unexpected versions. Grant the runtime role only SELECT on that ledger.
+
+Add `migration` from `@envoyos/runtime/Sync` as one numbered step. Each stream has one audience. Authorize every request before selecting a stream and derive the principal from the session. Validate document fields before `push`. Pass null as the first cursor to `pull`, then send the last durably saved cursor. A reset replaces the snapshot. Keep local edits until accepted. A conflict returns both versions. A retry must reuse the same operation ID and content. Revoke a compromised login as well as its sync device.
+
+`@envoyos/runtime/Portability` exports `pack`, `plan` and `restore`. Pass allowlisted fields only. Verify the archive’s source separately, since checksums detect corruption but cannot prove origin. Show conflicts before importing. Supply authorized replacements for foreign links, then recompute the review under a database transaction. Never restore a source grant. The Journal starter demonstrates inline objects up to 1 MiB each.
+
+## Installed data
+
+Use `@envoyos/runtime/Search` to project the title, content and relative path of a declared resource kind. Write pending changes in the same local transaction as the document. Retry delivery until acknowledged. Send deletion markers with their revision. Always check the caller again when opening a result.
+
+Create a process-local cache with `make<A>(capacity, ttlMs)` from `@envoyos/runtime/Cache`. Pass a resource reference, operation and variant to `read`, along with the local authorization and load effects. Every hit checks both the installation and the local permission. Use `purge` for one representation and `stats` for local counters. Give each audience a separate cache key.

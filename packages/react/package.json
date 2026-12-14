@@ -44,6 +44,11 @@
       "workspace-source": "./src/TablePreferences.tsx",
       "types": "./dist/TablePreferences.d.ts",
       "default": "./dist/TablePreferences.js"
+    },
+    "./Sync": {
+      "workspace-source": "./src/Sync.ts",
+      "types": "./dist/Sync.d.ts",
+      "default": "./dist/Sync.js"
     }
   },
   "files": [
@@ -61,6 +66,8 @@
     "dist/Requests.d.ts",
     "dist/Runtime.js",
     "dist/Runtime.d.ts",
+    "dist/Sync.js",
+    "dist/Sync.d.ts",
     "dist/TablePreferences.js",
     "dist/TablePreferences.d.ts"
   ],

@@ -28,6 +28,13 @@ export const Exchange = Schema.Union([
   Schema.TaggedStruct("Begin", { ...binding, challenge: token }),
   Schema.TaggedStruct("Exchange", { ...binding, state: token, code: token, verifier: token }),
   Schema.TaggedStruct("Session", { ...binding, token }),
+  Schema.TaggedStruct("Data", {
+    ...binding,
+    token,
+    operation: capability,
+    resource: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
+    payload: Schema.Json
+  }),
   Schema.TaggedStruct("Check", {
     ...binding,
     token,
@@ -43,6 +50,7 @@ export const Exchange = Schema.Union([
  * @since 0.0.1
  */
 export const BrowserSession = Schema.Struct({
+  installation: binding.installation,
   ...Session.fields,
   revision: Schema.Int,
   name: displayName,
@@ -56,6 +64,7 @@ export const BrowserSession = Schema.Struct({
  * @since 0.0.1
  */
 export const Reply = Schema.Union([
+  Schema.TaggedStruct("Data", { ...binding, allowed: Schema.Boolean, value: Schema.Json }),
   Schema.TaggedStruct("Begin", { ...binding, state: token, home: Schema.NonEmptyString }),
   Schema.TaggedStruct("Exchange", { ...binding, token }),
   Schema.TaggedStruct("Session", { ...binding, ...BrowserSession.fields }),

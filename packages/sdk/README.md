@@ -21,3 +21,5 @@ Provide `Discovery` from `@envoyos/sdk/Capability` to run this effect. Keep edit
 Use `Client.session(baseUrl)` from `@envoyos/sdk/Client` with FetchHttpClient.layer and a trusted app API prefix. It sends cookies. Keep the returned CSRF proof in memory. The Session, Branding and Live modules define shared wire formats. Identifiers validates application and model names.
 
 These contracts are experimental. The workspace tests local archives before publication.
+
+Use `@envoyos/sdk/Sync` for cursors, mutations, tombstones and conflicts. `@envoyos/sdk/Portability` defines the versioned archive, checksummed objects and import report. Use immutable resource references for relationships. A reference conveys identity only. Apps must independently authorize each operation.

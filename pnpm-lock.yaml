@@ -378,9 +378,6 @@ importers:
       '@envoyos/react-host':
         specifier: workspace:*
         version: link:../../packages/react-host
-      '@envoyos/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
       '@tanstack/react-hotkeys':
         specifier: 0.35.0
         version: 0.35.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

@@ -1,6 +1,74 @@
-@import "@envoyos/ui/system.css";
-@import "@envoyos/react-host/access.css";
+@import "tailwindcss";
+@import "./features/home/components/controls.css";
+@import "./features/home/components/dock.css";
 @import "./features/home/windows.css";
 @import "./features/home/desktop.css";
-
 @source "./";
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --color-fg: light-dark(#202024, #f5f5f7);
+  --color-fg-muted: light-dark(#595960, #c0c0c6);
+  --color-fg-subtle: light-dark(#65656c, #b2b2b9);
+  --color-popover: light-dark(#f5f5f7, #252528);
+  --color-field: light-dark(#ffffffb8, #ffffff16);
+  --color-hairline: light-dark(#14141822, #ffffff27);
+  --color-accent: light-dark(#005ecc, #66b5ff);
+  --color-accent-solid: #0679ed;
+  --color-hover: light-dark(#0000000e, #ffffff1a);
+  --color-danger: light-dark(#bd2420, #ff8379);
+}
+:root {
+  color-scheme: light dark;
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  color: var(--color-fg);
+  background: #162434;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+button:enabled,
+a {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid #3899ff;
+  outline-offset: 2px;
+}
+.night-wall {
+  opacity: 0;
+}
+:root[data-theme="dark"] .night-wall {
+  opacity: 1;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .night-wall {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .night-wall {
+    transition: opacity 0.5s 0.16s;
+  }
+  .desk-frame,
+  .desk-widget,
+  .desk-frame [aria-hidden="true"],
+  .desk-widget [aria-hidden="true"] {
+    transition:
+      background-color 0.28s,
+      color 0.28s;
+  }
+  .spotlight[open] {
+    animation: spotlight-in 0.138s cubic-bezier(0.18, 0.84, 0.3, 1);
+  }
+  @keyframes spotlight-in {
+    from {
+      opacity: 0;
+      transform: translateY(5px) scale(0.95);
+    }
+  }
+}

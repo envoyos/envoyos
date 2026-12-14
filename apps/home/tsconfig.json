@@ -16,11 +16,14 @@
     ]
   },
   "references": [
-    { "path": "../../packages/glass-ui" },
-    { "path": "../../packages/client" },
-    { "path": "../../packages/protocol" },
     {
-      "path": "../../packages/ui"
+      "path": "../../packages/glass-ui"
+    },
+    {
+      "path": "../../packages/client"
+    },
+    {
+      "path": "../../packages/protocol"
     },
     {
       "path": "../../packages/react"

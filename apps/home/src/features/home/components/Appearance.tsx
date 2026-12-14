@@ -3,13 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { CheckIcon, ImageIcon } from "@envoyos/ui/icons"
-import { Slider } from "@envoyos/ui/slider"
-import { Switch } from "@envoyos/ui/switch"
+import { Glass } from "@envoyos/glass-ui"
 import { Effect } from "effect"
 import { useState } from "react"
 
 import { prepareImage, readAppearance, readIcon, saveAppearance, wallpapers } from "../model/appearance.ts"
+import { Switch } from "./Controls.tsx"
 
 export { readIcon }
 
@@ -20,8 +19,20 @@ function PhotoPicker({ target, label, apply, disabled }: {
   disabled: boolean
 }) {
   return (
-    <label className="relative flex items-center gap-1.5 rounded-lg border border-hairline bg-field px-2.5 py-1.5 text-xs font-medium shadow-sm focus-within:ring-2 focus-within:ring-focus hover:bg-hover">
-      <ImageIcon size={14} />
+    <label className="glass-action relative flex items-center gap-1.5 focus-within:ring-2 focus-within:ring-accent-solid">
+      <svg
+        aria-hidden="true"
+        width="14"
+        height="14"
+        viewBox="0 0 18 18"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      >
+        <rect x="1.25" y="2.75" width="15.5" height="12.5" rx="3" />
+        <circle cx="6" cy="7" r="1.2" />
+        <path d="m2 13 4-3 3 2 4-5 3.5 4" />
+      </svg>
       {disabled ? "Preparing…" : label}
       <input
         type="file"
@@ -91,7 +102,7 @@ export function IconPicker({ id, preview, onChange }: {
       {custom && (
         <button
           type="button"
-          className="focus-ring rounded-md px-2 py-1.5 text-xs text-fg-muted hover:bg-hover hover:text-fg"
+          className="rounded-md px-2 py-1.5 text-xs text-fg-muted hover:bg-hover hover:text-fg"
           disabled={busy}
           onClick={() => apply("")}
         >
@@ -137,14 +148,14 @@ export function useAppearance(preview: boolean) {
             disabled={busy}
           />
         </div>
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {Object.entries(wallpapers).map(([name, url]) => (
             <button
               key={name}
               type="button"
               aria-pressed={url === wallpaper}
               disabled={busy}
-              className="group focus-ring grid min-w-0 gap-1.5 rounded-xl text-xs text-fg-muted hover:text-fg aria-pressed:text-fg"
+              className="group grid min-w-0 gap-1.5 rounded-xl text-xs text-fg-muted hover:text-fg aria-pressed:text-fg"
               onClick={() => {
                 setError("")
                 change("wallpaper", url)
@@ -158,7 +169,19 @@ export function useAppearance(preview: boolean) {
                 />
                 {url === wallpaper && (
                   <span className="absolute right-1.5 bottom-1.5 grid size-5 place-items-center rounded-full bg-accent-solid text-white shadow-sm">
-                    <CheckIcon size={13} />
+                    <svg
+                      aria-hidden="true"
+                      width="13"
+                      height="13"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m3 8 3 3 7-7" />
+                    </svg>
                   </span>
                 )}
               </span>
@@ -173,7 +196,13 @@ export function useAppearance(preview: boolean) {
       </section>
       <section aria-label="App icons" className="grid gap-2.5">
         <h3 className="font-semibold">App icons</h3>
-        <div className="grid grid-cols-3 rounded-xl bg-field-2 p-1">
+        <Glass
+          className="glass-options"
+          radius={19}
+          bevel={5}
+          tint="var(--control-well)"
+          fallback="var(--color-popover)"
+        >
           {([
             ["color", "Color", "bg-linear-to-br from-cyan-300 via-blue-500 to-indigo-600"],
             ["light", "Light", "bg-linear-to-br from-white to-zinc-200"],
@@ -183,29 +212,30 @@ export function useAppearance(preview: boolean) {
               key={id}
               type="button"
               aria-pressed={style === id}
-              className="focus-ring flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium text-fg-muted hover:text-fg aria-pressed:bg-popover aria-pressed:text-fg aria-pressed:shadow-sm"
+              className="gap-1.5 py-1 text-xs font-medium"
               onClick={() => change("style", id)}
             >
               <span className={"size-4 rounded-[5px] shadow-sm ring-1 ring-black/10 " + tint} />
               {label}
             </button>
           ))}
-        </div>
+        </Glass>
       </section>
       <section aria-label="Dock" className="grid gap-1.5">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">Dock size</h3>
           <span className="text-xs text-fg-muted tabular-nums">{size} px</span>
         </div>
-        <Slider
+        <input
+          type="range"
+          aria-label="Dock size"
+          aria-valuetext={size + " pixels"}
+          className="glass-range"
           value={size}
           min={44}
           max={72}
-          step={1}
-          thumbLabels={["Dock size"]}
-          onValueChange={(next) => {
-            if (typeof next === "number") change("size", next)
-          }}
+          style={{ backgroundSize: ((size - 44) / 28 * 100) + "% 5px, 100% 5px" }}
+          onChange={(event) => change("size", event.currentTarget.valueAsNumber)}
         />
         <label className="flex min-h-9 items-center justify-between gap-2">
           Magnification

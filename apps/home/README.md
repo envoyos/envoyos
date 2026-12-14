@@ -10,11 +10,13 @@ The edge forwards `/auth/authorize` and `/identity/*` to the [server](../server/
 
 ## Use the desktop
 
-Open Applications to launch any available app, pin a favorite first or replace an icon. The dock shows up to five app shortcuts. Open Activity for the personal summary. Drag a window by its title bar, double-click to zoom, or press Escape to close it. A dot in the dock marks the current or minimized panel.
+Click a dock icon or double-click a desktop shortcut to open an app. Press Cmd+K or Ctrl+K to search apps, resources and activity. Open Applications to pin an app or replace its icon. The dock shows up to five app shortcuts.
 
-Right-click the wallpaper or open Appearance to pick a background, change the icon style, resize the dock or turn off magnification. Separate windows are optional for dock links and subject to browser popup settings. Use Home or View to hide the clock. Click the clock or open Calendar from the dock to browse months. Search apps opens the same launcher as Cmd+K or Ctrl+K.
+Home windows can overlap. Drag the title bar, double-click to fill the desktop, or hover over the green button to tile a window on a wide screen. The yellow button minimizes the window. Click its dock icon to restore it. Escape closes the front window. The Window menu can hide all windows or bring one forward.
 
-The dock, search button and windows use [Glass UI](../../packages/glass-ui/README.md). Home bundles three [stock photographs](WALLPAPERS.md) so the desktop works without an image service.
+Right-click the wallpaper or open Appearance to change the background, icon style, dock size and magnification. Silk changes with the light or dark theme. You can also use one of three [stock photographs](WALLPAPERS.md). Use Home or View to hide the widgets. The account screen shares the wallpaper and displays the clock. Separate windows for external apps depend on browser popup settings.
+
+Home and account access use [Glass UI](../../packages/glass-ui/README.md) and the system font. Press Cmd+. or Ctrl+. to switch preview scenarios.
 
 Photos and custom icons stay in the browser. Choose a JPEG, PNG or WebP up to 20 MB. Home re-encodes it before saving locally. Choose a bundled wallpaper or Remove icon to clear an uploaded image. Preview uses tab storage. Signed-in favorites, widget visibility and launch behavior follow the owner account.
 

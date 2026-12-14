@@ -1,7 +1,7 @@
 .desktop {
-  --gap: max(12px, env(safe-area-inset-bottom));
-  --icon: min(var(--dock-size), (100vw - 54px) / var(--slots) / 1.16);
-  --bar: max(35px, env(safe-area-inset-top));
+  --gap: max(5px, env(safe-area-inset-bottom));
+  --icon: min(var(--dock-size), (100vw - 54px) / var(--slots) / 1.3);
+  --bar: max(27px, env(safe-area-inset-top));
   position: relative;
   isolation: isolate;
   height: 100dvh;
@@ -11,7 +11,7 @@
   font:
     13px/1.4 -apple-system,
     BlinkMacSystemFont,
-    "Inter Variable",
+    system-ui,
     sans-serif;
   letter-spacing: -0.01em;
 }
@@ -20,7 +20,7 @@
   outline-offset: 2px;
 }
 .desktop button {
-  cursor: pointer;
+  cursor: default;
 }
 .desk-wall {
   position: absolute;
@@ -40,8 +40,8 @@
   height: var(--bar);
   padding: 0 12px;
   position: relative;
-  z-index: 4;
-  font-weight: 520;
+  z-index: 6;
+  font-weight: 500;
   background: transparent;
 
   text-shadow: 0 1px 4px #0006;
@@ -65,28 +65,21 @@
 .desk-menu:first-child > button {
   font-weight: 700;
 }
-.desk-dropdown,
-.desktop dialog[aria-label="Open"] {
-  color: var(--color-fg);
-  background: color-mix(in srgb, var(--color-popover) 86%, transparent);
-  backdrop-filter: blur(34px) saturate(1.65);
-  border: 1px solid #ffffff42;
-  box-shadow:
-    0 18px 60px #0004,
-    0 3px 14px #0002,
-    0 0 0 1px #0002;
-  text-shadow: none;
-}
 .desk-dropdown {
+  color: var(--color-fg);
+  background: transparent;
+  overflow: visible;
+  box-shadow: 0 10px 35px #0003;
+  text-shadow: none;
   position: fixed;
   inset: calc(var(--bar) + 2px) auto auto 0;
   margin: 0;
   border-radius: 13px;
-  padding: 5px;
+  padding: 0;
   width: 236px;
 }
 .desk-dropdown button {
-  height: 30px;
+  height: 25px;
   width: 100%;
   justify-content: space-between;
 }
@@ -117,57 +110,9 @@
   inset: var(--bar) 0 calc(var(--icon) + 44px);
   display: flex;
   align-items: start;
-  justify-content: center;
+  justify-content: space-between;
+  padding: 14px;
   user-select: none;
-}
-.desktop-clock {
-  margin-top: clamp(3px, 1.5dvh, 28px);
-  display: grid;
-  justify-items: center;
-  padding: 8px 20px;
-  color: #fff9f3;
-  border-radius: 32px;
-  font-weight: 550;
-  font-size: clamp(18px, 1.45vw, 28px);
-  letter-spacing: -0.035em;
-  filter: drop-shadow(0 2px 12px #40203432);
-}
-.desktop-clock strong {
-  display: block;
-  font-family: -apple-system, "Inter Variable", sans-serif;
-  font-weight: 575;
-  font-size: clamp(84px, min(10vw, 13dvh), 175px);
-  line-height: 1;
-  padding-right: 0.055em;
-  letter-spacing: -0.06em;
-  background: linear-gradient(164deg, #fff 5%, #fff8f1de 48%, #fff6e8a8 97%);
-  background-clip: text;
-  color: transparent;
-  -webkit-text-stroke: 1px #ffffff70;
-}
-.calendar-icon {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(#fff, #eee);
-  border-radius: 24%;
-  height: 100%;
-  font-size: var(--icon);
-  line-height: 1;
-  color: #151515;
-  box-shadow: inset 0 -2px 2px #0002;
-}
-.calendar-icon span {
-  color: #ed3631;
-  font-size: 0.205em;
-  font-weight: 650;
-  text-transform: uppercase;
-}
-.calendar-icon strong {
-  font-weight: 420;
-  font-size: 0.56em;
-  letter-spacing: -0.05em;
 }
 .month-tile header button {
   padding: 6px 10px;
@@ -206,28 +151,7 @@
   background: #f3413f;
   color: white;
 }
-.desktop ~ button[aria-label="Preview controls"] {
-  background: #ffffff12;
-  backdrop-filter: blur(18px);
-  color: white;
-  box-shadow: inset 0 0 0 1px #ffffff34;
-  font-size: 0;
-  gap: 0;
-  padding: 8px;
-}
-@keyframes desk-rise {
-  from {
-    opacity: 0;
-    transform: scale(0.97) translateY(8px);
-  }
-}
 @media (max-width: 800px) {
-  .desktop ~ button[aria-label="Preview controls"] {
-    bottom: 110px;
-  }
-  .desktop:has(.desk-frame) ~ button[aria-label="Preview controls"] {
-    visibility: hidden;
-  }
   .desktop {
     --bar: 44px;
   }
@@ -245,89 +169,131 @@
   .desk-bar time span {
     display: none;
   }
-  .desktop-clock {
-    margin-top: 0;
-    padding-block: 4px;
-    font-size: 16px;
-  }
-  .desktop-clock strong {
-    font-size: clamp(48px, calc(23dvh - 86px), 88px);
-  }
 }
-@media (max-height: 480px) {
-  .desktop-clock {
-    margin-top: 2dvh;
-  }
-  .desktop-clock strong {
-    font-size: 15dvh;
-  }
+:root {
+  --menu-tint: light-dark(#f7f7fbc7, #242427cc);
+  --widget: light-dark(#f6f6f9af, #17171aa8);
 }
-@media (prefers-reduced-motion: reduce), (max-width: 690px) {
-  .dock-art,
-  .desk-frame {
-    transform: none !important;
-    transition: none;
-    animation: none;
-  }
-}
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .desk-bar {
-    background: #1b2c40;
-  }
-  .desk-dropdown {
-    background: var(--color-popover);
-  }
-  .desktop-clock strong {
-    background: none;
-    color: inherit;
-  }
-}
-.quick-find {
-  bottom: calc(var(--gap) + var(--icon) * 1.32 + 24px);
-  left: 50%;
-  transform: translateX(-50%);
-  text-shadow: 0 1px 2px #0004;
-}
-.quick-find button {
+.desk-widgets {
   display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  max-width: calc(100% - 90px);
+}
+.desk-widget {
+  width: 156px;
+  height: 156px;
+  color: var(--color-fg);
+  box-shadow: 0 5px 18px #0001;
+}
+.desk-widget button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+  text-align: left;
+}
+.desk-widget strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin: 0 0 5px 3px;
+}
+.widget-month {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 1px;
+  font-size: 10.5px;
+  font-weight: 550;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.widget-month b {
+  font-size: 9px;
+  opacity: 0.65;
+}
+.widget-month [aria-current] {
+  border-radius: 100px;
+  background: #ff433a;
+  color: white;
+}
+.widget-stat {
+  display: flex;
+  gap: 7px;
   align-items: center;
-  justify-content: center;
-  gap: 9px;
-  font-size: 14px;
-  font-weight: 500;
-  height: 43px;
-  min-width: 208px;
-  padding: 0 14px 0 17px;
-  border-radius: inherit;
-  white-space: nowrap;
-}
-.quick-find button:hover {
-  background: #ffffff1c;
-}
-.quick-find kbd {
-  margin-left: auto;
-  background: #ffffff24;
-  padding: 2px 7px;
-  border-radius: 7px;
-  font: inherit;
+  height: 34px;
   font-size: 12px;
+  font-weight: 500;
 }
-@media (hover: hover) {
-  .desktop:has(.dock-slot:hover) .quick-find:not(:focus-within) {
-    opacity: 0;
-    pointer-events: none;
-  }
+.widget-stat i {
+  background: #1688ff;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
 }
-@media (pointer: coarse) {
-  .quick-find kbd {
+.widget-stat:nth-child(3) i {
+  background: #ff962b;
+}
+.widget-stat:last-child i {
+  background: #31c35a;
+}
+.widget-stat b {
+  margin-left: auto;
+  font-size: 16px;
+  font-weight: 550;
+}
+.desk-shortcuts {
+  display: grid;
+  gap: 12px;
+  grid-auto-rows: max-content;
+}
+.desk-shortcuts a {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  cursor: default;
+  outline: none;
+}
+.desk-shortcuts a span:last-child {
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 4px #000a,
+    0 0 1px #0008;
+  font-weight: 600;
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+.desk-shortcuts a:focus span:first-child {
+  outline: 4px solid #ffffff70;
+  border-radius: 13px;
+}
+.desk-shortcuts a:focus span:last-child {
+  background: #087eff;
+}
+@media (max-width: 600px) {
+  .desk-shortcuts {
     display: none;
   }
-  .quick-find button {
-    min-width: 0;
+  .desk-widgets {
+    max-width: 100%;
+  }
+  .desk-widget {
+    width: min(156px, calc(50vw - 20px));
   }
 }
-@media (max-height: 480px) {
-  .quick-find {
+@media (max-height: 550px) {
+  .desk-shortcuts {
     display: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .desk-bar {
+    background: #172634;
   }
 }

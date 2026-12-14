@@ -1,105 +1,325 @@
-@reference "@envoyos/ui/system.css";
+@reference "tailwindcss";
 
-.access-shell:has(#passkeys) {
+.lock-screen {
+  @apply relative isolate flex min-h-dvh flex-col items-center px-3 text-center text-[13px] text-white;
+  padding-block: max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-bottom));
+  background: #1c2436;
+  --sheet-tint: color-mix(in srgb, var(--color-popover) 81%, transparent);
+  --well: color-mix(in srgb, currentColor 9%, transparent);
+  --line: color-mix(in srgb, currentColor 15%, transparent);
+  & .lock-wall,
+  &::before {
+    @apply fixed inset-0 -z-10 size-full object-cover object-top;
+  }
+  & .lock-wall {
+    z-index: -2;
+  }
+  &::before {
+    content: "";
+    background: linear-gradient(
+      #14132440,
+      #10101d0f 38%,
+      #0b112369 70%,
+      #080e1e91
+    );
+  }
+  & > header,
+  & footer {
+    @apply flex w-full items-center gap-4 px-2 text-[13px] font-medium;
+    text-shadow: 0 1px 5px #0008;
+  }
   & > header {
-    @apply [padding:1rem_clamp(1rem,_3vw,_2.5rem)];
-  }
-
-  & .access-panel {
-    @apply w-[min(23rem,_100%_-_2.5rem)] text-[0.8125rem] [padding-block:2rem_max(5rem,_14vh)];
-  }
-
-  & .account-emblem {
-    @apply grid place-items-center relative isolate h-25;
-  }
-
-  & .account-emblem::before {
-    @apply [content:""] absolute -z-1 w-full h-52 [background:repeating-radial-gradient(circle,_transparent_0_15px,_var(--color-border)_15px_16px)] [mask-image:radial-gradient(circle,_black_10%,_transparent_65%)];
-  }
-
-  & .account-emblem svg {
-    @apply [box-shadow:var(--elevation-raised)];
-  }
-
-  & #welcome {
-    @apply gap-3.5 justify-items-center;
-  }
-
-  & #welcome h1 {
-    @apply text-[1.5rem] font-[560] tracking-[-0.04em];
-  }
-
-  & #login {
-    @apply w-[min(100%,_18rem)] mt-3.5 h-10 bg-ink text-on-ink text-[0.875rem] rounded-[0.5rem] [box-shadow:var(--elevation-control)];
-  }
-
-  & #login:hover {
-    @apply bg-ink-hover;
-  }
-
-  & #login:active {
-    @apply [opacity:0.86];
-  }
-
-  & .access-options {
-    @apply flex items-center gap-2 min-h-8;
-  }
-
-  & .access-options::after {
-    @apply [content:""] w-1.5 h-1.5 [border:solid_currentColor] [border-width:0_1px_1px_0] [transform:translateY(-1px)_rotate(45deg)];
-  }
-
-  & .access-options[aria-expanded="true"]::after {
-    @apply [transform:translateY(1px)_rotate(225deg)];
-  }
-
-  & #account {
-    @apply gap-1 mb-2.5;
-  }
-
-  & #account :is(h1,p) {
-    @apply text-left;
-  }
-
-  & #account h1 {
-    @apply text-[1.5rem];
-  }
-
-  & summary {
-    @apply m-0 min-h-16 py-2 px-3 gap-3 text-[0.875rem];
-  }
-
-  & summary > svg {
-    @apply shrink-0;
-  }
-
-  & summary small {
-    @apply block mt-[2px] font-[400] text-[0.75rem] text-fg-muted;
-  }
-
-  & details[open] summary {
-    @apply px-0 mb-4 border-b border-hairline rounded-none;
-  }
-
-  & details[open] > button, & #logout {
-    @apply min-h-9 rounded-[0.5rem] text-[0.8125rem];
-  }
-
-  & #logout {
-    @apply mt-3 [box-shadow:var(--elevation-hairline)];
-  }
-
-  & :is(summary, .access-options):focus-visible {
-    @apply outline-1 outline-focus [outline-offset:2px];
-  }
-
-  &:has(#review:not([hidden])) .account-emblem {
-    @apply hidden;
-  }
-
-  @media (pointer: coarse) {
-    & :is(.access-options, details[open] > button, #logout) {
-      @apply min-h-11;
+    @apply justify-between;
+    & > span {
+      @apply truncate;
     }
+    & .glass-options {
+      @apply shrink-0;
+      color: var(--color-fg);
+      text-shadow: none;
+    }
+  }
+  & footer {
+    @apply flex-wrap justify-center text-xs;
+    & a:hover {
+      @apply underline;
+    }
+  }
+  & .lock-clock {
+    @apply grid font-semibold;
+    margin-top: clamp(0px, 1dvh, 26px);
+    font-size: clamp(17px, 1.6vw, 25px);
+    letter-spacing: -0.025em;
+    filter: drop-shadow(0 2px 12px #11162c40);
+    & strong {
+      @apply leading-none;
+      font-weight: 590;
+      font-size: clamp(44px, min(24dvh - 90px, 24vw), 160px);
+      letter-spacing: -0.065em;
+      padding-inline-end: 0.06em;
+      background: linear-gradient(#fff, #fffaf1ba);
+      background-clip: text;
+      color: transparent;
+      -webkit-text-stroke: 1px #fff6;
+    }
+  }
+  & .lock-content {
+    @apply relative isolate w-full min-w-0 max-w-[388px];
+    margin-block: auto clamp(36px, 8dvh, 96px);
+    padding-top: 24px;
+    text-shadow: 0 1px 6px #0006;
+    overflow-wrap: anywhere;
+  }
+  & .lock-sheet {
+    display: none;
+  }
+  &:has(
+    details[open],
+    #account:not([hidden]),
+    section:not([hidden]),
+    .access-options[aria-expanded="true"]
+  ) {
+    & .lock-clock {
+      display: none;
+    }
+    & .lock-content {
+      margin-block: auto;
+      padding: clamp(16px, 5vw, 24px);
+      color: var(--color-fg);
+      text-shadow: none;
+    }
+    & .lock-sheet {
+      @apply absolute! inset-0 -z-10 block;
+    }
+    & :is(footer, header) {
+      padding-block: 8px;
+    }
+    & #welcome {
+      & .lock-avatar {
+        @apply hidden;
+      }
+      & #login {
+        background: var(--well);
+      }
+    }
+  }
+  & [hidden],
+  & #status:empty,
+  & #request:empty ~ #cancel-review,
+  &:has(#account[hidden]):has(.access-options[aria-expanded="false"]):not(
+      :has(details[open])
+    )
+    details,
+  &:has(details[open]) details:not([open]),
+  &:has(details[open], #account:not([hidden])) #welcome,
+  &:has(details[open]) #account,
+  &:not(:has(#account:not([hidden]), #passkeys-options[open])) #logout,
+  &:has(:is(#backup, #invitation-proof):not([hidden]))
+    :is(#passkeys, #pairing-options, #logout),
+  &:has(#review:not([hidden]))
+    :is(details, #account, #logout, .access-options, #welcome h1, #welcome p),
+  & #pairing-options:has(#request:not(:empty)) :is(label, #inspect) {
+    display: none !important;
+  }
+
+  & :is(section, #welcome, #account) {
+    @apply grid min-w-0 gap-3;
+  }
+  & #welcome {
+    @apply justify-items-center gap-2;
+  }
+  & #account {
+    @apply mb-4 gap-1;
+  }
+  & :is(h1, p) {
+    @apply text-balance;
+  }
+  & h1 {
+    @apply text-xl leading-tight font-semibold tracking-tight;
+  }
+  & p,
+  & small {
+    opacity: 0.8;
+  }
+  & section > svg {
+    @apply mx-auto size-9;
+  }
+  & .lock-avatar {
+    @apply mb-1 grid size-[76px] place-items-center overflow-hidden rounded-full;
+    background: linear-gradient(155deg, #c0dcfa, #6295de 60%, #4470c9);
+    box-shadow:
+      0 3px 12px #0002,
+      inset 0 0 0 1px #fff5;
+    & img {
+      @apply size-full object-cover;
+    }
+    & svg {
+      @apply size-[92%] self-end;
+    }
+  }
+  & .unlock-control {
+    @apply mt-2;
+  }
+  & :is(button, summary) {
+    @apply flex min-h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-full font-medium;
+    transition:
+      background-color 0.14s ease,
+      transform 0.14s ease;
+    background: var(--well);
+    &:hover {
+      background: var(--line);
+    }
+    &:active {
+      transform: scale(0.98);
+    }
+    &:disabled {
+      @apply cursor-wait opacity-60;
+    }
+  }
+  & [data-prominent],
+  & [data-destructive] {
+    @apply text-white;
+    background: #096cd8;
+    &:hover {
+      background: #005bbf;
+    }
+  }
+  & [data-destructive] {
+    background: #ce2c28;
+    &:hover {
+      background: #bc1f1a;
+    }
+  }
+  & #login {
+    @apply min-h-10 px-5 text-sm;
+  }
+  & :is(.access-options, [data-quiet]) {
+    background: transparent;
+  }
+  & .access-options {
+    @apply min-h-8 w-auto px-3;
+    &::after {
+      content: "";
+      @apply size-1.5 -translate-y-px rotate-45 border-r border-b;
+    }
+    &[aria-expanded="true"]::after {
+      @apply translate-y-px rotate-[225deg];
+    }
+  }
+  & :is(button, a, summary, input):focus-visible {
+    outline: 3px solid #4faaff;
+    outline-offset: 2px;
+  }
+  & summary {
+    @apply min-h-14 list-none justify-start gap-3 rounded-xl bg-transparent px-2.5 text-left;
+    &::-webkit-details-marker {
+      display: none;
+    }
+    & small {
+      @apply mt-0.5 block text-xs font-normal;
+    }
+    & svg {
+      @apply shrink-0;
+    }
+    & svg:last-child {
+      @apply ml-auto;
+    }
+  }
+  & details[open] {
+    & summary {
+      @apply mb-3;
+    }
+    & summary svg:last-child {
+      @apply rotate-90;
+    }
+    & > :not(summary) {
+      @apply mt-2.5;
+    }
+  }
+  & .lock-content label {
+    @apply block text-left font-medium;
+    & span {
+      @apply float-right font-normal opacity-70;
+    }
+    &:has(input[type="file"]) {
+      @apply grid;
+      background: var(--well);
+    }
+  }
+  & input:not([type="file"], [type="radio"]) {
+    @apply mt-1.5 h-9 w-full rounded-xl px-3 font-normal;
+    background: var(--well);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  & :is(#proof, #pairing) {
+    @apply font-mono tracking-wider;
+  }
+  & #request:not(:empty),
+  & pre {
+    @apply rounded-xl p-3;
+    background: var(--well);
+  }
+  & #request:not(:empty) {
+    @apply grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-left;
+    & dt {
+      @apply opacity-65;
+    }
+    & dd:first-of-type {
+      @apply font-mono;
+    }
+  }
+  & pre {
+    @apply leading-6 whitespace-pre-wrap select-all;
+  }
+  & :is(#status, #logout) {
+    @apply mt-3;
+  }
+  & #status {
+    @apply font-medium opacity-100;
+  }
+  & fieldset {
+    border-color: var(--line);
+  }
+  & fieldset button:not([data-prominent]) {
+    @apply min-h-6 w-auto bg-transparent text-inherit hover:underline;
+  }
+  @media (max-width: 640px) {
+    & .lock-clock {
+      margin-top: 0;
+      & strong {
+        font-size: clamp(42px, 23dvh - 94px, 24vw);
+      }
+    }
+  }
+  @media (max-height: 480px) {
+    & .lock-clock {
+      display: none;
+    }
+  }
+  @media (pointer: coarse) {
+    & button {
+      min-height: 44px;
+    }
+    & input {
+      font-size: 16px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & .lock-content {
+      animation: unlock 0.28s cubic-bezier(0.2, 0.72, 0.32, 1);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    & .lock-clock strong {
+      color: inherit;
+      background: none;
+    }
+  }
+}
+@keyframes unlock {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.985);
   }
 }

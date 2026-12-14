@@ -1,5 +1,5 @@
 /**
- * Scalable, self-contained artwork for Home shortcuts.
+ * Home shortcut artwork draws each layer at the current icon size.
  * @stability unstable
  * @since 0.0.1
  */
@@ -15,28 +15,30 @@ interface Props {
 const shell = "M50 1C73 1 83 1 91 9S99 27 99 50 99 83 91 91 73 99 50 99 17 99 9 91 1 73 1 50 1 17 9 9 27 1 50 1Z"
 
 const palette = new Map([
-  ["journal", ["#ffb340", "#db5213"]],
-  ["auth", ["#53c9ff", "#1250e5"]],
-  ["ui", ["#6746ff", "#2b157f"]],
-  ["launcher", ["#7ddcff", "#1863ea"]],
-  ["appearance", ["#ebedf1", "#888e99"]]
+  ["journal", ["#fff", "#f2f2f1"]],
+  ["auth", ["#c0bcb1", "#918c7e"]],
+  ["ui", ["#51c9ff", "#0059e5"]],
+  ["launcher", ["#fff", "#ebeaee"]],
+  ["appearance", ["#dedee2", "#85878e"]],
+  ["activity", ["#343b46", "#090b0f"]],
+  ["console", ["#2a2c32", "#08090c"]]
 ])
 
 function Gear({ metal }: { metal: string }) {
   return (
     <>
-      <circle cx="50" cy="50" r="42" fill="#272930" stroke="#ffffffaa" strokeWidth="2" />
-      <circle cx="50" cy="50" r="37" fill="none" stroke="#83878f" strokeWidth="8" strokeDasharray="2.4 3.4" />
-      <circle cx="50" cy="50" r="32" fill="#34353c" stroke="#151821" strokeWidth="2" />
-      <g fill={metal} stroke="#595e6a" strokeWidth=".8">
-        {Array.from({ length: 12 }, (_, tooth) => (
-          <path key={tooth} transform={`rotate(${tooth * 30} 50 50)`} d="M44 25 46 16Q50 15 54 16L56 25Z" />
+      <circle cx="50" cy="50" r="43" fill="#393a40" stroke={metal} strokeWidth="2" />
+      <circle cx="50" cy="50" r="38.5" fill="none" stroke="#a7a8ae" strokeWidth="8" strokeDasharray="1.9 2.58" />
+      <circle cx="50" cy="50" r="34" fill="#444550" stroke="#12141c" strokeWidth="2" />
+      <g fill={metal} stroke="#2c2d35" strokeWidth=".8">
+        {Array.from({ length: 15 }, (_, tooth) => (
+          <path key={tooth} transform={`rotate(${tooth * 24} 50 50)`} d="M44 26 46 17Q50 16 54 17L56 26Z" />
         ))}
         <circle cx="50" cy="50" r="26" />
-        <circle cx="50" cy="50" r="19" fill="#272932" />
+        <circle cx="50" cy="50" r="19" fill="#34363c" />
         <path d="M46 29h8v21l16 10-4 7-16-10-16 10-4-7 16-10Z" />
-        <circle cx="50" cy="50" r="10" />
-        <circle cx="50" cy="50" r="5" fill="#282831" />
+        <circle cx="50" cy="50" r="11" />
+        <circle cx="50" cy="50" r="5" fill="#4a4b53" />
       </g>
     </>
   )
@@ -45,6 +47,7 @@ function Gear({ metal }: { metal: string }) {
 function Artwork({ id, name, style, prefix }: Props & { prefix: string }) {
   const metal = `url(#${prefix}metal)`
   const gleam = `url(#${prefix}gleam)`
+  const ink = style === "dark" ? "#fff" : "#30333b"
 
   switch (id) {
     case "console":
@@ -53,16 +56,16 @@ function Artwork({ id, name, style, prefix }: Props & { prefix: string }) {
         <>
           <path
             d={shell}
-            transform="translate(5 5) scale(.9)"
+            transform="translate(4 4) scale(.92)"
             fill={`url(#${prefix}display)`}
-            stroke="#12161c"
+            stroke="#13151b"
             strokeWidth="2"
           />
           {id === "console" ?
             (
-              <g fill="none" stroke="#78ffb0" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m24 31 19 16-19 16" />
-                <path d="M50 66h23" stroke="white" />
+              <g fill="none" stroke="#f6f7fa" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m21 28 22 18-22 18" />
+                <path d="M50 67h25" />
               </g>
             ) :
             (
@@ -88,61 +91,60 @@ function Artwork({ id, name, style, prefix }: Props & { prefix: string }) {
     case "ui":
       return (
         <>
-          {["#7761ff", "#28cdff", "#ff507c"].map((color, index) => (
-            <g key={color} fill={color} transform={`translate(0 ${16 - index * 16})`}>
+          <path d="M18 36H82M18 64H82M36 18V82M64 18V82M22 22L78 78M22 78L78 22" stroke="#ffffff69" fill="none" />
+          <circle cx="50" cy="50" r="32" fill="none" stroke="#ffffff99" strokeWidth="1.5" />
+          {["#6b41fa", "#2ed9ed", "#fff"].map((color, index) => (
+            <g key={color} transform={`translate(0 ${17 - index * 17})`}>
               <path
-                id={prefix + index}
-                d="M43 28Q50 24 57 28L86 44Q94 50 86 56L57 72Q50 76 43 72L14 56Q6 50 14 44Z"
-                stroke="#ffffffac"
+                d="M43 30Q50 26 57 30L86 46Q92 50 86 54L57 70Q50 74 43 70L14 54Q8 50 14 46Z"
+                fill={color}
+                stroke="#fff9"
                 strokeWidth="1.5"
               />
-              <use href={"#" + prefix + index} fill={gleam} />
+              <path d="M20 50L50 34 80 50 50 66Z" fill={gleam} />
             </g>
           ))}
         </>
       )
     case "launcher":
       return (
-        <g stroke="#fff9" strokeWidth="1.5">
-          {["#fffc", "#ffffff90", "#fff9", "#fff"].map((fill, index) => (
-            <g key={fill} transform={`translate(${18 + index % 2 * 35} ${18 + Math.floor(index / 2) * 35})`}>
-              <rect y="3" width="29" height="29" rx="9" fill="#06278335" stroke="none" />
-              <rect width="29" height="29" rx="9" fill={fill} />
-              <rect width="29" height="29" rx="9" fill={gleam} />
+        <>
+          <rect x="15" y="19" width="70" height="16" rx="8" fill="#9196a170" />
+          <circle cx="24" cy="26" r="4" stroke="white" strokeWidth="2.4" fill="none" />
+          <path d="m27 29 3 3" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
+          {["#19b8f9", "#4bd268", "#fa4d6c", "#ffab27", "#a774ed", "#959ca4"].map((fill, index) => (
+            <g key={fill} transform={`translate(${16 + index % 3 * 25} ${43 + Math.floor(index / 3) * 21})`}>
+              <rect y="1" width="18" height="16" rx="5" fill="#151d3940" />
+              <rect width="18" height="16" rx="5" fill={fill} />
+              <rect width="18" height="16" rx="5" fill={gleam} />
             </g>
           ))}
-        </g>
+        </>
       )
     case "auth":
       return (
-        <g fill={metal} stroke="#424b6070" strokeWidth="1.6">
-          <circle cx="50" cy="32" r="18" />
-          <path d="M17 78C17 47 83 47 83 78 83 90 17 90 17 78Z" />
-        </g>
+        <>
+          {["#04b4ff", "#ffc32d", "#ff5236", "#34cf5a"].map((fill, index) => (
+            <rect key={fill} x="84" y={index * 25} width="16" height="26" fill={fill} />
+          ))}
+          <path d="M86 0V100" stroke="#25273a44" strokeWidth="3" />
+          <circle cx="44" cy="50" r="32" fill="#24232635" stroke="#fff9" strokeWidth="1.5" />
+          <circle cx="44" cy="41" r="13.5" fill="white" />
+          <path d="M21 71C23 53 65 53 67 71Q44 93 21 71" fill="white" />
+        </>
       )
     case "journal":
       return (
         <>
-          <path d="M21 3V95" stroke="#73310a66" strokeWidth="5" />
-          <path d="M24 2V94" stroke="#ffdea059" strokeWidth="2" />
-          <path d="M31 4V91M89 12V87" stroke="#fff2c4" strokeWidth="1.7" strokeDasharray="3 3" opacity=".65" />
-          <rect x="38" y="24" width="44" height="32" rx="5" fill="#68270070" />
-          <rect x="38" y="22" width="44" height="32" rx="5" fill="#fff8db" />
-          <path d="M45 34H75M45 42H66" stroke="#9f724d" strokeWidth="2.6" strokeLinecap="round" />
-          <path d="M19 90Q19 84 25 84H94L89 91H20Z" fill="#fff1cf" />
-          <path d="M62 84H74V98L68 93 62 98Z" fill="#ed3933" />
+          <path d="M0 0H100V27H0Z" fill="#ffc215" />
+          <path d="M0 27H100" stroke="#c7890a" strokeWidth="1.5" />
+          <path d="M4 33H96" stroke={ink} strokeDasharray="1.7 2" strokeWidth="2" opacity=".3" />
+          <path d="M0 48H100M0 65H100M0 82H100" stroke={ink} opacity=".25" strokeWidth="1.6" />
         </>
       )
     default:
       return (
-        <text
-          x="50"
-          y="70"
-          textAnchor="middle"
-          fontWeight="650"
-          fontSize="58"
-          fill={style === "light" ? "#26374b" : "white"}
-        >
+        <text x="50" y="70" textAnchor="middle" fontWeight="650" fontSize="58" fill={style === "light" ? ink : "white"}>
           {Array.from(name.trim() || id)[0]?.toLocaleUpperCase()}
         </text>
       )
@@ -150,8 +152,7 @@ function Artwork({ id, name, style, prefix }: Props & { prefix: string }) {
 }
 
 /**
- * Installation artwork takes precedence over the system icon and falls back on load failure.
- * The containing shortcut supplies the accessible name.
+ * User artwork takes priority. When it fails, render a bundled icon or an initial.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -184,6 +185,9 @@ export function DesktopIcon({ id, name, style, src }: Props) {
   return (
     <svg viewBox="0 0 100 100" aria-hidden="true" className="size-full">
       <defs>
+        <clipPath id={prefix + "mask"}>
+          <path d={shell} />
+        </clipPath>
         <linearGradient id={prefix + "body"} x2="0" y2="1">
           <stop stopColor={colors[0]} />
           <stop offset="1" stopColor={colors[1]} />
@@ -195,18 +199,20 @@ export function DesktopIcon({ id, name, style, src }: Props) {
           <stop offset="1" stopColor="#eef1f7" />
         </linearGradient>
         <linearGradient id={prefix + "display"} x2=".4" y2="1">
-          <stop stopColor="#333c48" />
-          <stop offset="1" stopColor="#080a0f" />
+          <stop stopColor="#252a35" />
+          <stop offset="1" stopColor="#08090c" />
         </linearGradient>
         <linearGradient id={prefix + "gleam"} x2="0" y2="1">
           <stop stopColor="white" stopOpacity=".42" />
           <stop offset=".42" stopColor="white" stopOpacity="0" />
           <stop offset=".83" stopOpacity="0" />
-          <stop offset="1" stopOpacity=".17" />
+          <stop offset="1" stopOpacity=".12" />
         </linearGradient>
       </defs>
       <path d={shell} fill={`url(#${prefix}${bezel ? "metal" : "body"})`} />
-      <Artwork id={id} name={name} style={style} prefix={prefix} />
+      <g clipPath={`url(#${prefix}mask)`}>
+        <Artwork id={id} name={name} style={style} prefix={prefix} />
+      </g>
       <path d={shell} fill={`url(#${prefix}gleam)`} stroke="#ffffff69" strokeWidth="1.5" />
     </svg>
   )

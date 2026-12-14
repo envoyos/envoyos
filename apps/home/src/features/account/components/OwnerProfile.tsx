@@ -3,11 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Button } from "@envoyos/ui/button"
-import { CameraIcon, UserPlus } from "@envoyos/ui/icons"
-import { Input } from "@envoyos/ui/input"
 import { Effect } from "effect"
 import { useRef, useState } from "react"
+
+import { AccountSymbol } from "./AccountSymbol.tsx"
 
 // Crop locally so the original photo and its metadata never leave the browser.
 const crop = Effect.fnUntraced(function*(file: File, canvas: HTMLCanvasElement) {
@@ -59,15 +58,15 @@ export function OwnerProfile() {
   }
 
   return (
-    <fieldset className="rounded-lg border border-hairline p-3">
+    <fieldset className="grid gap-3 rounded-2xl border border-white/20 p-3">
       <legend className="px-1 font-medium">Owner setup</legend>
       <div className="flex items-center gap-3">
         <label
-          className="relative size-12 shrink-0 cursor-pointer overflow-hidden rounded-full bg-field focus-within:ring-2 focus-within:ring-focus hover:bg-hover"
+          className="relative grid size-12 place-items-center shrink-0 cursor-pointer overflow-hidden rounded-full bg-white/15 focus-within:ring-2 hover:bg-white/25"
           title="Choose a public photo"
         >
           <canvas ref={canvas} width={256} height={256} hidden={!photo} className="size-full" />
-          {!photo && <CameraIcon size={19} className="m-auto mt-3.5 text-fg-muted" />}
+          {!photo && <AccountSymbol name="camera" size={20} />}
           <input
             type="file"
             aria-label="Choose owner photo"
@@ -83,28 +82,28 @@ export function OwnerProfile() {
         </label>
         <label className="min-w-0 flex-1">
           Display name <span>Optional</span>
-          <Input id="owner-name" placeholder="Your name" autoComplete="off" maxLength={64} />
+          <input id="owner-name" placeholder="Your name" autoComplete="off" maxLength={64} />
         </label>
       </div>
       <input type="hidden" id="owner-photo" value={photo} disabled={busy} />
       {photo && (
         <button
           type="button"
-          className="justify-self-start text-xs text-fg-muted hover:text-fg"
+          className="justify-self-start text-xs text-white/80 hover:text-white"
           onClick={() => setPhoto("")}
         >
           Remove photo
         </button>
       )}
-      {feedback && <p role="alert" className="text-xs text-danger">{feedback}</p>}
+      {feedback && <p role="alert" className="text-xs text-red-100">{feedback}</p>}
       <p className="text-xs text-pretty!">
         {busy
           ? "Preparing photo…"
           : "Your name and photo are optional. Both appear publicly on Home, Console and link previews."}
       </p>
-      <Button variant="primary" className="min-h-9 rounded-lg" data-mode="bootstrap">
-        <UserPlus />Enroll owner
-      </Button>
+      <button type="button" data-prominent data-mode="bootstrap">
+        Enroll owner
+      </button>
     </fieldset>
   )
 }

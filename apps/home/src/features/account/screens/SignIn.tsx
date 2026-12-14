@@ -1,8 +1,11 @@
-import { previewState } from "@envoyos/react-host/Preview"
+import { Glass } from "@envoyos/glass-ui"
 import { installation } from "@envoyos/react/Branding"
 import { useLayoutEffect, useRef } from "react"
 
 import { Preview, scenarios } from "../../../preview/AccountPreview.tsx"
+import { previewState } from "../../../preview/GlassPreview.tsx"
+import { Wallpaper } from "../../home/components/Wallpaper.tsx"
+import { readAppearance } from "../../home/model/appearance.ts"
 import { bindAccount } from "../account.ts"
 import { AccountScreen } from "./AccountScreen.tsx"
 
@@ -64,8 +67,13 @@ export function SignIn() {
   if (scenario) return <Preview scenario={scenario} />
   if (import.meta.env.DEV && location.hostname === "localhost") {
     return (
-      <main className="grid min-h-dvh place-items-center">
-        <a href="?preview">Preview Account</a>
+      <main className="lock-screen justify-center">
+        <Wallpaper source={readAppearance(true).appearance.wallpaper} className="lock-wall" />
+        <Glass radius={22} bevel={7} tint="rgba(20,24,36,.44)">
+          <a className="block rounded-full px-5 py-3 text-sm font-medium hover:bg-white/15" href="?preview">
+            Preview Account
+          </a>
+        </Glass>
       </main>
     )
   }

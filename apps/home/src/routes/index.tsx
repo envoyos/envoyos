@@ -1,7 +1,7 @@
 import { Preferences } from "@envoyos/react-host/Preferences"
-import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
-import { bindTheme } from "@envoyos/ui/theme"
 import { createFileRoute } from "@tanstack/react-router"
+import { bindTheme } from "../lib/theme.ts"
+import { PreviewPanel, previewState } from "../preview/GlassPreview.tsx"
 
 import { Home } from "../features/home/screens/HomeScreen.tsx"
 import { runtime } from "../lib/atomRegistry.ts"

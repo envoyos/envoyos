@@ -7,6 +7,7 @@ import { Effect } from "effect"
 
 import goldenGate from "../../../wallpapers/golden-gate.webp"
 import pacific from "../../../wallpapers/pacific.webp"
+import silk from "../../../wallpapers/silk.svg"
 import yosemite from "../../../wallpapers/yosemite.webp"
 
 /**
@@ -15,7 +16,7 @@ import yosemite from "../../../wallpapers/yosemite.webp"
  * @category models
  * @since 0.0.1
  */
-export const wallpapers = { "Golden Gate": goldenGate, Yosemite: yosemite, Pacific: pacific }
+export const wallpapers = { Silk: silk, "Golden Gate": goldenGate, Yosemite: yosemite, Pacific: pacific }
 
 type Appearance = {
   wallpaper: string
@@ -24,7 +25,7 @@ type Appearance = {
   magnify: boolean
 }
 
-const defaults: Appearance = { wallpaper: goldenGate, style: "color", size: 62, magnify: true }
+const defaults: Appearance = { wallpaper: silk, style: "color", size: 48, magnify: true }
 
 /**
  * Only accept bundled names and locally encoded pictures as desktop backgrounds.
@@ -40,7 +41,7 @@ export function readAppearance(preview: boolean) {
     const saved = storage.getItem("desktop.wallpaper") ?? ""
     const wallpaper = Object.entries(wallpapers).find(([name]) => name === saved)?.[1]
     const appearance: Appearance = {
-      wallpaper: wallpaper ?? (saved.startsWith("data:image/jpeg;base64,") ? saved : goldenGate),
+      wallpaper: wallpaper ?? (saved.startsWith("data:image/jpeg;base64,") ? saved : silk),
       style: style === "light" || style === "dark" ? style : "color",
       size: Number.isInteger(size) && size >= 44 && size <= 72 ? size : defaults.size,
       magnify: storage.getItem("desktop.magnify") !== "false"

@@ -43,6 +43,17 @@ export const unauthorized = Schema.TaggedStruct("Unauthorized", {}).annotate({ h
 export const conflict = Schema.TaggedStruct("Conflict", {}).annotate({ httpApiStatus: 409 })
 
 /**
+ * The request body exceeds the endpoint's byte limit.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export const payloadTooLarge = Schema.TaggedStruct("PayloadTooLarge", { requestId: Schema.String }).annotate({
+  httpApiStatus: 413
+})
+
+/**
  * A caller has exceeded a service limit, reported as HTTP 429.
  *
  * @stability unstable

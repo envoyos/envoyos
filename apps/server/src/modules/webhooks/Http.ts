@@ -9,10 +9,12 @@ import { Database } from "@envoyos/database/Database"
 import { type Call, denied } from "@envoyos/identity/Contract"
 import * as Endpoints from "@envoyos/integrations/webhooks/Endpoints"
 import { receive } from "@envoyos/integrations/webhooks/Incoming"
-import { ByteSize, Effect } from "effect"
-import { HttpIncomingMessage, HttpServerResponse } from "effect/http"
+import { Effect } from "effect"
+import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
+import { acceptsBody } from "../../platform/http/Body.ts"
+import { RequestId } from "../../platform/http/RequestId.ts"
 import { context, session } from "../identity/BrowserSession.ts"
 import { failure } from "../system/Access.ts"
 
@@ -46,12 +48,15 @@ export const webhookRoutes = (apps: ReadonlyArray<string>) => {
             return yield* denied
           }
 
-          const db = yield* Database
-          const body = new Uint8Array(
-            yield* request.arrayBuffer.pipe(
-              Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(65536))
+          if (!(yield* acceptsBody(request))) {
+            return HttpServerResponse.jsonUnsafe(
+              { _tag: "PayloadTooLarge", requestId: yield* RequestId },
+              { status: 413 }
             )
-          )
+          }
+
+          const db = yield* Database
+          const body = new Uint8Array(yield* request.arrayBuffer)
 
           const accepted = yield* db.transaction((tx) => Effect.gen(function*() {
             const call = yield* context(tx, request, apps)

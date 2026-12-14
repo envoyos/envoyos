@@ -11,11 +11,11 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as OpenApi from "effect/http-api/OpenApi"
 import * as Schema from "effect/Schema"
-import { conflict, unauthorized, uuid } from "./Contract.ts"
+import { conflict, payloadTooLarge, unauthorized, uuid } from "./Contract.ts"
 
 const requestId = { requestId: Schema.String }
 const failures = [
-  Schema.TaggedStruct("PayloadTooLarge", requestId).annotate({ httpApiStatus: 413 }),
+  payloadTooLarge,
   Schema.TaggedStruct("RateLimited", requestId).annotate({ httpApiStatus: 429 }),
   Schema.TaggedStruct("Unavailable", requestId).annotate({ httpApiStatus: 503 })
 ] as const

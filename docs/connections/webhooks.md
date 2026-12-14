@@ -21,7 +21,7 @@ Before registering an outgoing endpoint, set `WEBHOOK_DESTINATIONS` on the API a
 
 ## Sign and receive
 
-Send a server-to-server JSON POST to `/webhooks/:provider/:id` using the registered provider and endpoint UUID. Omit Origin, Authorization and cookies. The body must fit within 64 KiB. For example, `{"type":"calendar.changed","data":{}}` announces a change.
+Send a server-to-server JSON POST to `/webhooks/:provider/:id` using the registered provider and endpoint UUID. Omit Origin, Authorization and cookies. The body must fit within 64 KiB. Larger requests return HTTP 413 before signature verification. For example, `{"type":"calendar.changed","data":{}}` announces a change.
 
 Use the [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) v1 signing format.
 

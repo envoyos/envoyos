@@ -8,7 +8,7 @@ import { registration, relayEvent, replayAction, signingKey } from "@envoyos/pro
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { uuid, workflowErrors } from "./Contract.ts"
+import { payloadTooLarge, uuid, workflowErrors } from "./Contract.ts"
 
 const error = workflowErrors
 
@@ -91,7 +91,7 @@ export const webhooks = HttpApiGroup.make("webhooks").add(
     success: Schema.Struct({ id: uuid, state: Schema.String })
   }),
   HttpApiEndpoint.post("receive", "/webhooks/:provider/:id", {
-    error,
+    error: [...error, payloadTooLarge],
     params: { id: uuid, provider: Schema.NonEmptyString },
     payload: relayEvent,
     success: Schema.Struct({ accepted: Schema.Boolean })

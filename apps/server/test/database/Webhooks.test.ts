@@ -113,6 +113,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
             body: HttpBody.text(content, "application/json")
           })
 
+        const oversized = yield* post(first, body.padEnd(65537))
+
+        assert.strictEqual(oversized.status, 413)
+        assert.include(yield* oversized.json, { _tag: "PayloadTooLarge" })
+
         const retries = yield* Effect.all([post(first), post(first)], { concurrency: 2 })
 
         assert.deepEqual(retries.map((response) => response.status), [200, 200])

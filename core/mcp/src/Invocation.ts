@@ -23,8 +23,22 @@ export function unavailable() {
   return new McpSchema.InvalidParams({ message: "Operation unavailable" })
 }
 
+const refusals = new Set(["Denied", "Missing", "Invalid", "IdentityChanged", "UnsupportedScope"])
+
+// Grant and input refusals are denials. Provider, limit and infrastructure errors are failures.
+const refused = (error: unknown) => {
+  if (typeof error !== "object" || error === null || !("_tag" in error)) return false
+  if (error._tag === "Unauthorized" || error._tag === "SchemaError") return true
+
+  return error._tag === "IntegrationError" && "reason" in error && refusals.has(String(error.reason))
+}
+
 /**
  * Record only registered names and binding IDs. Keep arguments and results out of the audit.
+ *
+ * The operation calls `settle` once a receipt or job outcome exists, so a later failure, such as a revocation
+ * before the result is released, cannot relabel a committed side effect. Without a settled outcome, a grant or
+ * input refusal records `denied` and any other failure records `failed`.
  *
  * @category operations
  * @stability unstable
@@ -34,7 +48,7 @@ export function auditInvocation<A, E, R>(
   db: Database["Service"],
   client: Current["Service"],
   entry: Pick<typeof invocations.$inferInsert, "operation" | "binding">,
-  operation: Effect.Effect<A, E, R>,
+  operation: (settle: (state: string) => void) => Effect.Effect<A, E, R>,
   outcome: (value: A) => string
 ) {
   return Effect.uninterruptibleMask((restore) => Effect.gen(function*() {
@@ -47,12 +61,16 @@ export function auditInvocation<A, E, R>(
       state: "started"
     }).returning({ id: invocations.id }).pipe(Effect.mapError(unavailable))
 
+    let settled: string | undefined
+
     const complete = (state: string) =>
       db.update(invocations).set({ state }).where(eq(invocations.id, audit.id)).pipe(Effect.mapError(unavailable))
 
-    const result = yield* restore(operation).pipe(
-      Effect.onInterrupt(() => complete("cancelled").pipe(Effect.orDie)),
-      Effect.tapError(() => complete("denied"))
+    const result = yield* restore(operation((state) => {
+      settled = state
+    })).pipe(
+      Effect.onInterrupt(() => complete(settled ?? "cancelled").pipe(Effect.orDie)),
+      Effect.tapError((error) => complete(settled ?? (refused(error) ? "denied" : "failed")))
     )
 
     yield* complete(outcome(result))

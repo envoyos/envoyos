@@ -54,6 +54,12 @@ Run `pnpm mcp clients`, `pnpm mcp grants` or `pnpm mcp tools <client-id>` to ins
 and `pnpm mcp history` for the latest 100 sessions and tool activity records. The owner API exposes the same records
 under `GET /system/mcp/clients`, `/grants`, `/sessions` and `/invocations` relative to `/system/mcp`.
 
+An activity record ends in the execution receipt state, such as `completed`, `pending` or `unknown`. Helpers and
+installed tools record `returned`, or the job's `failed`, `timed_out` or `cancelled` state. Before a receipt exists,
+`denied` means a grant or input check refused the call and `failed` means a provider limit or server error stopped it.
+A call that committed before its client or grant was revoked keeps its receipt state, but the client receives no data.
+Check `GET /system/executions` before repeating that request with a new key.
+
 For session-based clients, keep the returned `Mcp-Session-Id` with the same bearer token. Sessions expire after an
 hour or when the token expires, whichever comes first. Reinitialize on HTTP 404. Use transport DELETE or owner
 `POST /system/mcp/sessions/:id/close` with the management ID to end one session. To disable the entire client,
@@ -62,7 +68,7 @@ use `POST /system/mcp/clients/:id/revoke`. HTTP 401 means the token failed valid
 
 The owner routes under `/system/mcp` keep the Console session on business failures. They return HTTP 400 for an
 invalid scope or tool list, 403 `Forbidden` when app access or a kill switch blocks the grant, 404 for an unknown
-client or session, and 409 when a binding target changed. Only an invalid owner session returns HTTP 401.
+client or session, 409 when a binding target changed and 429 for rate limits. A 403 `Reauthorize` means the account needs to reconnect. Only an invalid owner session returns HTTP 401.
 
 ## Expose an installed tool
 

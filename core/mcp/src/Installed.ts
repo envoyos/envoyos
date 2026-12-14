@@ -96,7 +96,11 @@ export const discover = Effect.gen(function*() {
 
 /** @internal */
 export const invoke = Effect.fn("Mcp.installed")(
-  function*(entry: Effect.Success<typeof visible>[number], payload: Readonly<Record<string, unknown>>) {
+  function*(
+    entry: Effect.Success<typeof visible>[number],
+    payload: Readonly<Record<string, unknown>>,
+    settle: (state: string) => void
+  ) {
     const client = yield* Current
     const input = yield* Schema.decodeUnknownEffect(Schema.JsonObject)(payload)
     yield* recheck(client)
@@ -113,11 +117,16 @@ export const invoke = Effect.fn("Mcp.installed")(
         yield* recheck(client)
         const row = yield* Jobs.inspect(entry.app, owner, run.id)
         if (row.status === "completed") {
+          settle("returned")
           yield* Jobs.validatePayload(entry.job.output, row.output)
           yield* recheck(client)
           return yield* Schema.decodeUnknownEffect(Schema.JsonObject)(row.output)
         }
-        if (["timed_out", "failed", "cancelled", "cancelling"].includes(row.status)) return yield* denied
+        if (["timed_out", "failed", "cancelled", "cancelling"].includes(row.status)) {
+          settle(row.status === "cancelling" ? "cancelled" : row.status)
+
+          return yield* denied
+        }
 
         yield* Effect.sleep("300 millis")
       }

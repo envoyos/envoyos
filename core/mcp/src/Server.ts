@@ -25,7 +25,8 @@ const execute = Effect.fnUntraced(
     name: string,
     payload: Readonly<Record<string, unknown>>,
     registry: McpServer.McpServer["Service"],
-    entries: ReadonlyArray<Catalogue.Entry>
+    entries: ReadonlyArray<Catalogue.Entry>,
+    settle: (state: string) => void
   ) {
     const client = yield* Current
     const { helpers } = Catalogue
@@ -88,6 +89,8 @@ const execute = Effect.fnUntraced(
       key: "mcp." + sha256Base64Url(JSON.stringify([client.id, request.key]))
     })
 
+    settle(result.receipt.state)
+
     yield* recheck(client)
 
     const db = yield* Database
@@ -120,10 +123,11 @@ const invoke = Effect.fn("Mcp.invoke")(
           : grant?.operation ?? (Object.hasOwn(Catalogue.helpers, name) ? name : "ungranted"),
         binding: grant?.binding ?? null
       },
-      Effect.gen(function*() {
-        if (installed) return yield* Installed.invoke(installed, payload)
-        return yield* execute(name, payload, registry, entries)
-      }).pipe(Effect.tap((value) => Catalogue.bounded(value))),
+      (settle) =>
+        Effect.gen(function*() {
+          if (installed) return yield* Installed.invoke(installed, payload, settle)
+          return yield* execute(name, payload, registry, entries, settle)
+        }).pipe(Effect.tap((value) => Catalogue.bounded(value))),
       (value) =>
         !installed && Schema.is(Schema.Struct({ receipt: Schema.Struct({ state: Schema.String }) }))(value)
           ? value.receipt.state

@@ -6,6 +6,7 @@ import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
 import { review } from "@envoyos/integrations/Review"
+import { connections } from "@envoyos/integrations/Schema"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Clients from "@envoyos/mcp/Clients"
 import { server } from "@envoyos/mcp/Server"
@@ -117,6 +118,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
         assert.deepEqual(reports, ["11", "11"])
 
         const db = yield* Database
+
+        // A provider cooldown fails the call before any request leaves. It is a failure, not a grant denial.
+        yield* db.update(connections).set({ cooldown: Date.UTC(2100, 0, 1) }).where(eq(connections.id, account.id))
+
+        const limited = yield* client.callTool({
+          tool: summary,
+          arguments: { binding: first.id, key: randomUUID(), input: {} }
+        })
+
+        yield* db.update(connections).set({ cooldown: null }).where(eq(connections.id, account.id))
+
+        assert.strictEqual(limited.isError, true)
+        assert.deepEqual(
+          (yield* Clients.history(owner.owner)).filter((row) => row.operation === operation).map((row) => row.state)
+            .sort(),
+          ["completed", "failed"]
+        )
         yield* db.insert(blockedCapabilities).values({ app: "alpha", capability: "mcp" })
         assert.isTrue(yield* Effect.isFailure(client.readResource({ uri })))
         yield* db.delete(blockedCapabilities).where(eq(blockedCapabilities.app, "alpha"))

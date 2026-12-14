@@ -81,6 +81,9 @@ const product = Schema.Struct({
     version: Schema.Int.check(Schema.isGreaterThan(0)),
     search: Schema.Boolean
   }))),
+  modelRoles: Schema.optionalKey(
+    Schema.Array(Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_][a-zA-Z0-9_.:-]{0,127}$/)))
+  ),
   capabilities: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
   actions: Schema.optionalKey(Schema.Array(Schema.Struct(action))),
   widgets: Schema.optionalKey(Schema.Array(widget)),

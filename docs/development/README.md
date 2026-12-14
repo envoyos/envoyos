@@ -94,6 +94,8 @@ Run `pnpm personal-os create app studio --preview` to inspect the files. Omit `-
 
 Add `--server` to generate an adapter at `apps/server/src/modules/studio/Runtime.ts` and register it in `apps/server/src/modules/Installed.ts`. The adapter starts empty. Return Effect layers for HTTP routes, workers, scheduling and native MCP services. Share a single services layer between them. `DISABLED` excludes disabled apps from startup, search and native MCP grants. Recovery skips product startup.
 
+Add `"modelRoles": ["drafting", "classification"]` to the product descriptor to list the tasks an app can request. The owner assigns profiles and budgets separately. Revoking a grant leaves the declared role available for reassignment.
+
 Declare native MCP tools, resources and prompts in the adapter's `mcp` catalogue and registrations. Enforce grants in the registration middleware. Only one app can own the Telegram receiver.
 
 For a product event, add an entry such as `{"name":"studio.page.saved","resource":"page","version":1,"search":true}` to the product's `events` array in `packages/protocol/src/products.json`. Call `publish` from `@envoyos/events/Outbox` in the transaction that saves the page. For searchable events, supply an adapter `search` provider for that resource. Implement `load` for event delivery, `enumerate` for rebuilds and `resolve` to recheck read access.

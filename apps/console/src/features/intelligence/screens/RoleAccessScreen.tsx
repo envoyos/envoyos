@@ -175,7 +175,9 @@ export function RoleAccessScreen() {
     )
   )
 
+  const declared = result._tag === "Success" ? result.value.find((item) => keyOf(item) === app)?.modelRoles : undefined
   const roles = new Set([
+    ...Schema.is(Schema.Array(Schema.String))(declared) ? declared : [],
     ...workloads.filter((item) => item.app === app).map((item) => item.role),
     ...assignments.keys()
   ])

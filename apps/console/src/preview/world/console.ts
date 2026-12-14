@@ -76,6 +76,7 @@ export function createWorld(scenario: string) {
     applications: ["Tide", "Drive", "Photos", "Analytics"].map((name) => ({
       name,
       id: name.toLowerCase(),
+      modelRoles: name === "Tide" ? ["drafting", "classification"] : [],
       version: "0.0.1",
       status: "Active",
       host: name.toLowerCase() + ".example.com",

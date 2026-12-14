@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { RegistryContext, useAtomMount } from "@effect/atom-react"
-import { makeClient } from "@envoyos/client/Client"
+import { sessionClient } from "@envoyos/client/Client"
 import { subscribe, type Subscription } from "@envoyos/client/Live"
 import { Effect, Stream } from "effect"
 import { FetchHttpClient, type HttpClient } from "effect/http"
@@ -19,7 +19,7 @@ import { useEventCallback } from "usehooks-ts"
  * @since 0.0.1
  */
 export const session = (baseUrl: string) =>
-  makeClient(baseUrl).pipe(
+  sessionClient(baseUrl).pipe(
     Effect.flatMap((client) => client.session()),
     Effect.provide(FetchHttpClient.layer)
   )
@@ -74,7 +74,7 @@ export function createRuntime(scope: { principal: string; app: string; grantRevi
         invalidate(revision?: number) {
           if (!active || (revision !== undefined && revision <= lastRevision)) return
 
-          if (revision !== undefined) lastRevision = revision
+          lastRevision = revision ?? -1
           registry.refresh(atom)
         }
       }

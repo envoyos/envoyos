@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { agents, forApplication as agentGroup } from "@envoyos/api/Agents"
-import { exampleGroup, system } from "@envoyos/api/Api"
+import { exampleGroup, sessionGroup, system } from "@envoyos/api/Api"
 import { forApplication, integrations } from "@envoyos/api/Integrations"
 import { applicationAI, intelligence } from "@envoyos/api/Intelligence"
 import { mcp } from "@envoyos/api/Mcp"
@@ -40,10 +40,20 @@ export const credentials = (client: HttpClient.HttpClient) =>
 export const systemClient = (baseUrl: string | URL) =>
   HttpApiClient.make(HttpApi.make("workspace").add(system), { baseUrl, transformClient: credentials })
 
+/**
+ * Resolve the current principal and CSRF proof at an application or system prefix.
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.1
+ */
+export const sessionClient = (baseUrl: string | URL) =>
+  HttpApiClient.make(HttpApi.make("workspace").add(sessionGroup("app")), { baseUrl, transformClient: credentials })
+    .pipe(Effect.map(({ app }) => app))
+
 const examples = HttpApi.make("workspace").add(exampleGroup("fixture"))
 
 /**
- * Browser entry point. Use an absolute base URL ending in the application ID or its same-origin proxy prefix.
+ * Fixture browser entry point. Use an absolute base URL ending in the application ID or its same-origin proxy prefix.
  *
  * @stability unstable
  * @category constructors

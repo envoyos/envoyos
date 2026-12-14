@@ -2,6 +2,8 @@
 
 Browser applications use this package to call the platform API, manage cached queries and respond to live changes. Start with the API origin for the active installation and the current session.
 
+Use `sessionClient(baseUrl)` to read the actor and CSRF proof. The base URL includes the app or system prefix. Only fixture apps need `makeClient`.
+
 ## Refresh a run after cancellation
 
 Use the system API for Console runs. Reserve `workspaceClient(baseUrl, csrf)` for settings and search on the application prefix. Attach the corresponding keys to the list, detail and successful mutation.

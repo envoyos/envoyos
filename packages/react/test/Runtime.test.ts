@@ -23,6 +23,12 @@ it.effect("loader and screen share a read until a newer resource revision arrive
   assert.strictEqual(yield* route.preload, 2)
   assert.strictEqual(calls, 2)
 
+  route.invalidate()
+  assert.strictEqual(yield* route.preload, 3)
+
+  route.invalidate(1)
+  assert.strictEqual(yield* route.preload, 4)
+
   release()
   runtime.revoke()
 

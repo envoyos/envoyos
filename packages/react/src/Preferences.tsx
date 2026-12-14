@@ -1,6 +1,6 @@
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import { apiConnectionAtom } from "@envoyos/client/Atoms"
-import { makeClient, workspaceClient } from "@envoyos/client/Client"
+import { sessionClient, workspaceClient } from "@envoyos/client/Client"
 import { Cause, Effect, Option, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { Atom } from "effect/reactivity"
@@ -26,7 +26,7 @@ export const preferenceRequest = Effect.fnUntraced(
     const params = { key: "ui." + surface }
     if (!connection) return yield* Effect.fail("Disconnected")
     const base = connection.origin + "/" + app
-    const csrf = connection.csrf ?? (yield* (yield* makeClient(base)).session()).csrf
+    const csrf = connection.csrf ?? (yield* (yield* sessionClient(base)).session()).csrf
     const client = yield* workspaceClient(base, csrf)
     const record = yield* client.read({ params })
     const current = yield* Schema.decodeUnknownEffect(documentSchema)(record.value)

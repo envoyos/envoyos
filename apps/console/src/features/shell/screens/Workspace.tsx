@@ -95,7 +95,10 @@ export function Workspace(
   const machines = useMachineRows(page === "machines" ? records : [], operator.preview)
   const rows = page === "machines" ? machines : records
   const selected = id && page !== "traces" ? rows.find((row) => keyOf(row) === id) : undefined
-  const [rail, setRail] = usePreference(scenario ? "console.demo.rail" : "console.rail", "open")
+  const [rail, setRail] = usePreference(
+    scenario ? "console.demo.rail" : "console.rail",
+    installation?.defaults?.sidebar ?? "open"
+  )
   const collapsed = rail === "closed"
   const [mobile, setMobile] = useState(false)
   const [change, setChange] = useState<Change | null>(null)
@@ -116,7 +119,10 @@ export function Workspace(
       return "/traces/" + encodeURIComponent(record) + "?" + query
     }
     if (target === "logs" && view.trace) query.set("trace", view.trace)
-    if (target === "logs" && view.level) query.set("level", view.level)
+    if (target === "logs" && page === "logs") {
+      if (view.level) query.set("level", view.level)
+      else if (params.get("level") === "all") query.set("level", "all")
+    }
     if (record) query.set("id", record)
     if (target === "traces") query.set("mode", mode)
     return "/" + target + "?" + query
@@ -277,7 +283,7 @@ export function Workspace(
                 label="Minimum severity"
                 value={view.level ?? "All levels"}
                 options={["All levels", "info", "warning", "error"]}
-                change={(value) => update("level", value === "All levels" ? "" : value)}
+                change={(value) => update("level", value === "All levels" ? "all" : value)}
               />
             )}
             {(page === "traces" && !id || page === "logs") && (

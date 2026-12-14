@@ -33,13 +33,15 @@ export function ShareScreen() {
             <Input id="passphrase" placeholder="Enter passphrase" type="password" autoComplete="off" maxLength={256} />
           </label>
           <Button type="submit" variant="primary">Open shared item</Button>
-          <p>
-            Invited by email?{" "}
-            <a href="/login?app=share" target="_blank" rel="noopener noreferrer">
-              Sign in <ArrowUpRight size={14} />
-            </a>{" "}
-            and return here.
-          </p>
+          {identity?.defaults?.invitationHint !== false && (
+            <p>
+              Invited by email?{" "}
+              <a href="/login?app=share" target="_blank" rel="noopener noreferrer">
+                Sign in <ArrowUpRight size={14} />
+              </a>{" "}
+              and return here.
+            </p>
+          )}
         </form>
         <div id="file" hidden>
           <header>

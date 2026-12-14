@@ -59,9 +59,9 @@ function bindExample(root: HTMLElement, state: string) {
   }
 
   target("redeem").hidden = state !== "share"
-  const login = root.querySelector("a")!
-  login.removeAttribute("href")
-  login.removeAttribute("target")
+  const login = root.querySelector("#redeem a")
+  login?.removeAttribute("href")
+  login?.removeAttribute("target")
 
   if (state === "file") {
     visible("file")

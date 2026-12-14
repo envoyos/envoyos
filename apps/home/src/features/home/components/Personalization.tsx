@@ -1,4 +1,5 @@
 import { usePreference } from "@envoyos/react/Access"
+import { installation } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
 import { SegmentedControl, SegmentedControlItem } from "@envoyos/ui/segmented-control"
 import { Slider } from "@envoyos/ui/slider"
@@ -12,17 +13,28 @@ import { Picture } from "./Picture.tsx"
 import { useMotion, WallpaperPicker } from "./WallpaperPicker.tsx"
 import { WidgetSettings } from "./WidgetSettings.tsx"
 
+const wallpaperModes = ["Fixed", "Adaptive", "Daily"]
+const iconSizes = ["Small", "Medium", "Large"]
+const defaults = installation?.defaults
+const initialWallpaper = gallery.find((scene) => scene.id === defaults?.wallpaper)?.name ?? gallery[0].name
+
 /** @internal */
 export function usePersonalization(preview: boolean) {
-  const [wall, choose] = usePreference("home.background", "Alpine glow")
+  const [wall, choose] = usePreference("home.background", initialWallpaper)
   const [photo, setPhoto] = useState(() => picture("background", preview))
-  const [mode, setMode] = usePreference("home.wallpaperMode", "Fixed")
+  const [mode, setMode] = usePreference(
+    "home.wallpaperMode",
+    wallpaperModes.find((value) => value.toLowerCase() === defaults?.wallpaperMode) ?? "Fixed"
+  )
   const [fit, setFit] = usePreference("home.fit", "Fill")
-  const [edge, setEdge] = usePreference("home.edge", "bottom")
-  const [size, setSize] = usePreference("home.iconSize", "Medium")
-  const [auto, setAuto] = usePreference("home.autoHide", "off")
-  const [icons, setIcons] = usePreference("home.shortcuts", "on")
-  const [widgets, setWidgets] = usePreference("home.widgets", "on")
+  const [edge, setEdge] = usePreference("home.edge", defaults?.dockPosition ?? "bottom")
+  const [size, setSize] = usePreference(
+    "home.iconSize",
+    iconSizes.find((value) => value.toLowerCase() === defaults?.iconSize) ?? "Medium"
+  )
+  const [auto, setAuto] = usePreference("home.autoHide", defaults?.dockAutoHide ? "on" : "off")
+  const [icons, setIcons] = usePreference("home.shortcuts", defaults?.shortcuts === false ? "off" : "on")
+  const [widgets, setWidgets] = usePreference("home.widgets", defaults?.widgets === false ? "off" : "on")
   const [dim, setDim] = usePreference("home.dim", "0")
   const [blur, setBlur] = usePreference("home.blur", "0")
   const [accent, setAccent] = usePreference("accent", "blue")
@@ -120,7 +132,7 @@ export function Personalization(
               preview={preview}
               change={(url) => {
                 p.setPhoto(url)
-                p.choose(url ? "Photo" : "Alpine glow")
+                p.choose(url ? "Photo" : initialWallpaper)
                 p.setMode("Fixed")
               }}
             />
@@ -129,7 +141,7 @@ export function Personalization(
           <div className={row}>
             Change<Choices
               name="Change wallpaper"
-              options={["Fixed", "Adaptive", "Daily"]}
+              options={wallpaperModes}
               value={p.mode}
               change={p.setMode}
             />
@@ -175,7 +187,7 @@ export function Personalization(
           <div className={row}>
             Icon size<Choices
               name="Icon size"
-              options={["Small", "Medium", "Large"]}
+              options={iconSizes}
               value={p.size}
               change={p.setSize}
             />

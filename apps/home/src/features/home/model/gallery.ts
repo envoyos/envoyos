@@ -8,6 +8,7 @@ import { Space } from "../scenes/Space.tsx"
 
 /** @internal */
 export interface Wallpaper {
+  id?: string
   name: string
   thumbnail: string
   art?: ComponentType
@@ -18,6 +19,7 @@ export interface Wallpaper {
 /** @internal */
 export const gallery = [
   {
+    id: "alpine",
     name: "Alpine glow",
     thumbnail: alpine,
     art: Alpine,
@@ -25,6 +27,7 @@ export const gallery = [
     layers: ["Smoke", "Birds", "Pines", "Reflections", "Hearth", "Sunset", "Trout"]
   },
   {
+    id: "garden",
     name: "Moss garden",
     thumbnail: japan,
     art: Japan,
@@ -32,6 +35,7 @@ export const gallery = [
     layers: ["Koi", "Ripples", "Waterfall", "Bamboo", "Leaves", "Sunlight"]
   },
   {
+    id: "orbit",
     name: "Far orbit",
     thumbnail: space,
     art: Space,

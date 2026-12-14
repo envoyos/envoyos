@@ -1,4 +1,5 @@
 import { usePreference } from "@envoyos/react/Access"
+import { installation } from "@envoyos/react/Branding"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { Schema } from "effect"
@@ -18,7 +19,8 @@ export function useMotion(scene: Wallpaper) {
   const [value, save] = usePreference("home.motion", "{}", "json")
   const saved = decode(value)
   const all = saved._tag === "Some" ? saved.value : {}
-  const current = all[scene.name] ?? { paused: false, speed: 100, disabled: [] }
+  const current = all[scene.name] ??
+    { paused: installation?.defaults?.wallpaperMotion === false, speed: 100, disabled: [] }
   const speed = Math.min(200, Math.max(25, current.speed))
   return {
     ...current,

@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { application, traceId } from "@envoyos/protocol/Telemetry"
+import { installation } from "@envoyos/react/Branding"
 import { Option, Schema } from "effect"
 
 import { type Page, pages } from "../features/shell/model/pages.ts"
@@ -58,14 +59,14 @@ export function parseRoute(current: string, page: Page) {
   const params = url.searchParams
   const record = url.pathname.split("/")[2]
   const [, name, Icon] = pages.find(([key]) => key === page)!
-  const since = windows.find((value) => value === params.get("since")) ?? "1h"
+  const since = windows.find((value) => value === params.get("since")) ?? installation?.defaults?.timeRange ?? "1h"
   const id = record
     ? Option.getOrElse(decodeRecord(record), () => record)
     : params.get("id") || ""
   const mode = params.get("mode")
   const apps = [...new Set(params.get("app")?.split(","))]
   const trace = params.get("trace")
-  const level = params.get("level")
+  const level = params.get("level") ?? (trace || record || id ? undefined : installation?.defaults?.logLevel)
   const appFilter = page === "traces" || page === "logs" ||
     ((page === "usage" || page === "budgets") && apps.length === 1)
   const view: View = {

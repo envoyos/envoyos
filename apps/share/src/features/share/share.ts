@@ -7,6 +7,7 @@
  * @since 0.0.1
  */
 import { ShareGrant } from "@envoyos/protocol/Sharing"
+import { identity } from "@envoyos/react-host/IdentityMark"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -51,7 +52,7 @@ const main = Effect.gen(function*() {
     }).pipe(
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.flatMap((response) => response.json),
-      Effect.timeout("15 seconds")
+      Effect.timeout(identity?.defaults?.shareRequestTimeoutMs ?? 15000)
     )
 
   const submit = (request: Effect.Effect<void, unknown>) => {
@@ -76,7 +77,7 @@ const main = Effect.gen(function*() {
       }),
       read
     ).pipe(
-      Effect.timeout("20 seconds"),
+      Effect.timeout(identity?.defaults?.sharePreviewTimeoutMs ?? 20000),
       Effect.match({
         onSuccess: () => {
           retry.hidden = true
@@ -135,6 +136,7 @@ const main = Effect.gen(function*() {
 
       if (!actions.includes("preview")) return
 
+      const textLimit = identity?.defaults?.textPreviewBytes ?? 65536
       const media = document.querySelector<HTMLElement>("#media")!
       if (/^image\/(png|jpeg|gif|webp|avif)$/.test(file.mediaType)) {
         const image = document.createElement("img")
@@ -146,7 +148,9 @@ const main = Effect.gen(function*() {
         player.controls = true
         player.src = url
         media.append(player)
-      } else if (file.mediaType === "text/plain" && file.bytes <= 65536) {
+      } else if (
+        file.mediaType === "text/plain" && textLimit > 0 && file.bytes <= textLimit
+      ) {
         yield* loadPreview(Effect.gen(function*() {
           preview.textContent = yield* client.get(new URL(url, location.origin)).pipe(
             Effect.flatMap(HttpClientResponse.filterStatusOk),

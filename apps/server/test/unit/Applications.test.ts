@@ -1,8 +1,10 @@
 import { assert, it } from "@effect/vitest"
 import { resolveBranding } from "@envoyos/protocol/Branding"
 import { releaseAction } from "@envoyos/protocol/Installation"
+import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
-import { Effect, Schema } from "effect"
+import { Branding } from "@envoyos/sdk/Branding"
+import { ConfigProvider, Effect, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 import { applications } from "../../src/config/Applications.ts"
@@ -53,6 +55,44 @@ it("keeps public documents and manifests scoped to enabled applications", () => 
   assert.strictEqual(manifest.start_url, "/auth")
   assert.include(manifest.icons[0].src, "/public/branding/logo.png")
 })
+
+it.effect("delivers validated display defaults through the public installation document", () =>
+  Effect.gen(function*() {
+    assert.isUndefined(resolveBranding({}).defaults)
+    const installation = yield* installationConfig.pipe(
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        HOME_DEFAULT_WALLPAPER: "garden",
+        HOME_DEFAULT_DOCK_AUTO_HIDE: "true",
+        HOME_DEFAULT_WIDGETS: "false",
+        CONSOLE_DEFAULT_LOG_LEVEL: "warning",
+        CONSOLE_DEFAULT_TIME_RANGE: "6h",
+        SHARE_TEXT_PREVIEW_BYTES: "0",
+        SHARE_REQUEST_TIMEOUT_MS: "1000",
+        SHARE_PRIVATE_KEY: "private-value"
+      })))
+    )
+    const html = documentFor("<head></head>", installation, "console")
+    assert.notInclude(html, "private-value")
+    const json = html.split("id=\"os-installation\">")[1]!.split("</script>")[0]!
+    assert.deepStrictEqual(Schema.decodeUnknownSync(Schema.fromJsonString(Branding))(json).defaults, {
+      wallpaper: "garden",
+      dockAutoHide: true,
+      widgets: false,
+      logLevel: "warning",
+      timeRange: "6h",
+      textPreviewBytes: 0,
+      shareRequestTimeoutMs: 1000
+    })
+    for (const [key, value] of Object.entries({
+      HOME_DEFAULT_DOCK_POSITION: "top",
+      HOME_DEFAULT_WIDGETS: "no",
+      CONSOLE_DEFAULT_TIME_RANGE: "30d",
+      CONSOLE_DEFAULT_LOG_LEVEL: "fatal",
+      SHARE_TEXT_PREVIEW_BYTES: "1048577",
+      SHARE_PREVIEW_TIMEOUT_MS: "999",
+      SHARE_REQUEST_TIMEOUT_MS: "120001"
+    })) assert.throws(() => resolveBranding({ [key]: value }), "Invalid " + key)
+  }))
 
 it.effect("admits image requests only on installed service endpoints and rejects oversized bodies", () =>
   Effect.gen(function*() {

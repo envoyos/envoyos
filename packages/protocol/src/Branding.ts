@@ -3,11 +3,29 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Brand, Branding } from "@envoyos/sdk/Branding"
+import { type Brand, type Branding, BrowserDefaults } from "@envoyos/sdk/Branding"
 import * as Schema from "effect/Schema"
 import { applicationId } from "./Identifiers.ts"
 
 export type { Brand, Branding }
+
+const browserSettings = {
+  HOME_DEFAULT_WALLPAPER: "wallpaper",
+  HOME_DEFAULT_WALLPAPER_MODE: "wallpaperMode",
+  HOME_DEFAULT_WALLPAPER_MOTION: "wallpaperMotion",
+  HOME_DEFAULT_DOCK_POSITION: "dockPosition",
+  HOME_DEFAULT_DOCK_AUTO_HIDE: "dockAutoHide",
+  HOME_DEFAULT_ICON_SIZE: "iconSize",
+  HOME_DEFAULT_SHORTCUTS: "shortcuts",
+  HOME_DEFAULT_WIDGETS: "widgets",
+  CONSOLE_DEFAULT_SIDEBAR: "sidebar",
+  CONSOLE_DEFAULT_TIME_RANGE: "timeRange",
+  CONSOLE_DEFAULT_LOG_LEVEL: "logLevel",
+  SHARE_INVITATION_HINT: "invitationHint",
+  SHARE_TEXT_PREVIEW_BYTES: "textPreviewBytes",
+  SHARE_REQUEST_TIMEOUT_MS: "shareRequestTimeoutMs",
+  SHARE_PREVIEW_TIMEOUT_MS: "sharePreviewTimeoutMs"
+} as const satisfies Record<string, keyof typeof BrowserDefaults.Type>
 
 const builtins = { home: "Home", auth: "Account", console: "Console", share: "Share" }
 const fields = [
@@ -46,6 +64,7 @@ export function brandingKeys(): ReadonlyArray<string> {
     "OS_TERMS_URL",
     "OS_CONTACT_EMAIL",
     "HOME_DEFAULT_APP",
+    ...Object.keys(browserSettings),
     "OS_DEVELOPER_TOOLS",
     "AUTH_PASSKEY_NAME",
     ...["os", ...Object.keys(builtins)].flatMap((id) => fields.map((field) => prefix(id) + "_" + field)),
@@ -111,6 +130,17 @@ export function resolveBranding(values: Values, suffix = ""): Branding {
   if (!["true", "false"].includes(dev)) throw new Error("Invalid OS_DEVELOPER_TOOLS")
   const defaultApp = text("HOME_DEFAULT_APP")
   if (defaultApp && defaultApp !== "console") Schema.decodeUnknownSync(applicationId)(defaultApp)
+  const defaults: Record<string, unknown> = {}
+
+  for (const [key, field] of Object.entries(browserSettings)) {
+    const raw = text(key)
+    if (raw === undefined) continue
+
+    const value = raw === "true" || raw === "false" ? raw === "true" : /^\d+$/.test(raw) ? Number(raw) : raw
+    if (!Schema.is(BrowserDefaults.fields[field])(value)) throw new Error("Invalid " + key)
+    defaults[field] = value
+  }
+
   const apps: Record<string, Brand> = {}
   const add = (id: string, label: string, address: string) => {
     const key = prefix(id) + "_"
@@ -150,6 +180,7 @@ export function resolveBranding(values: Values, suffix = ""): Branding {
     origins,
     contact,
     defaultApp,
+    ...(Object.keys(defaults).length ? { defaults: Schema.decodeUnknownSync(BrowserDefaults)(defaults) } : {}),
     customName: Boolean(text("OS_NAME")),
     developerTools: dev === "true",
     docs: url("OS_DOCUMENTATION_URL"),

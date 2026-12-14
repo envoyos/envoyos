@@ -39,6 +39,30 @@ export const Brand = Schema.Struct({
 export type Brand = typeof Brand.Type
 
 /**
+ * Browser-visible defaults for built-in surfaces. Personal preferences and explicit URLs take precedence.
+ * @stability unstable
+ * @category configuration
+ * @since 0.0.1
+ */
+export const BrowserDefaults = Schema.Struct({
+  wallpaper: Schema.optional(Schema.Literals(["alpine", "garden", "orbit"])),
+  wallpaperMode: Schema.optional(Schema.Literals(["fixed", "daily", "adaptive"])),
+  wallpaperMotion: Schema.optional(Schema.Boolean),
+  dockPosition: Schema.optional(Schema.Literals(["bottom", "left", "right"])),
+  dockAutoHide: Schema.optional(Schema.Boolean),
+  iconSize: Schema.optional(Schema.Literals(["small", "medium", "large"])),
+  shortcuts: Schema.optional(Schema.Boolean),
+  widgets: Schema.optional(Schema.Boolean),
+  sidebar: Schema.optional(Schema.Literals(["open", "closed"])),
+  timeRange: Schema.optional(Schema.Literals(["5m", "15m", "1h", "6h", "24h"])),
+  logLevel: Schema.optional(Schema.Literals(["all", "info", "warning", "error"])),
+  invitationHint: Schema.optional(Schema.Boolean),
+  textPreviewBytes: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1048576 }))),
+  shareRequestTimeoutMs: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 120000 }))),
+  sharePreviewTimeoutMs: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 120000 })))
+})
+
+/**
  * Public configuration of an installation.
  * @stability unstable
  * @category models
@@ -53,6 +77,7 @@ export const Branding = Schema.Struct({
   customName: Schema.Boolean,
   developerTools: Schema.Boolean,
   defaultApp: Schema.optional(Schema.String),
+  defaults: Schema.optional(BrowserDefaults),
   docs: Schema.optional(Schema.String),
   support: Schema.optional(Schema.String),
   privacy: Schema.optional(Schema.String),

@@ -44,7 +44,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   const owner = useOwner(preview, "home")
   const local = location.hostname === "localhost"
   const home = installation?.apps.home
-  const kit = local ? "http://localhost:4000/" : "https://ui." + location.host + "/"
+  const kit = local ? "http://localhost:4000/" : hosts.console.replace("https://console.", "https://ui.") + "/"
   const developer = installation?.developerTools ?? (local || location.hostname.endsWith(".localhost"))
   const consoleUrl = local ? "http://localhost:4004/" : hosts.console + "/"
   const suffix = preview ? "?preview" : ""

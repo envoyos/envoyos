@@ -90,7 +90,7 @@ root.render(
     className="grid min-h-dvh justify-items-center content-center gap-4 text-[13px] [&_h1]:text-[22px] [&_h1]:font-semibold [&_a]:rounded-full [&_a]:bg-fg [&_a]:text-bg [&_a]:px-6 [&_a]:py-2"
     role="status"
   >
-    Opening Console…
+    Opening {consoleName}…
   </div>
 )
 Effect.runFork(start.pipe(Effect.catch(() => Effect.sync(() => root.render(<Denied />)))))

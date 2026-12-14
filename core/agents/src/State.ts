@@ -23,7 +23,8 @@ const checkpoint = Schema.fromJsonString(Schema.Struct({
   context: Schema.String,
   observations: Schema.Array(Schema.String),
   pending: Schema.optionalKey(invocation),
-  answer: Schema.optionalKey(Schema.String)
+  answer: Schema.optionalKey(Schema.String),
+  retries: Schema.optionalKey(Schema.Int)
 }))
 
 /**

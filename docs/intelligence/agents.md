@@ -41,6 +41,8 @@ Save the returned ID and revision. To edit the policy, include `previous` with i
 
 Read `GET /<app>/agents` with the application session. POST a unique `key`, the current `revision` and a `task` to `/<app>/agents/:id/run`. A duplicate request returns its original ID. A different request using the same key fails. An optional `grants` list can narrow the policy for one run.
 
+If every model is rate limited or unavailable, the turn returns to `queued` and retries after 30 seconds, then 60 and 120, under a new ledger key. Those attempts cost nothing. A fourth failure, or any failure that may have been charged, fails the run. A worker that stops after a model call cannot replay the turn, because the gateway keeps no responses. The run then fails with `Conflict`. Check the ledger for its charge before you resubmit.
+
 Use `GET /<app>/agents/runs/:id` for status and the completed answer. Subscribe to live hints for the `agent` resource and refetch on changes. Releasing the answer rechecks the original policy, memory and binding permissions, including every contributing child. Expired answers become unavailable.
 
 The system session can read `/system/agents`, `/system/agents/runs` and `/system/agents/runs/:id`. Only system listings include policy instructions. In the operator shell, use `pnpm agents list`, `pnpm agents runs` and `pnpm agents inspect <id>`. Inspection may display private output.

@@ -23,8 +23,12 @@ const decision = Schema.Struct({
 
 const response = Schema.decodeUnknownSync(Schema.JsonObject)(Schema.toJsonSchemaDocument(decision).schema)
 
+const maxRetries = 3
+
 /**
  * Record the validated proposal before a later worker may invoke it. Each turn uses a fixed ledger key.
+ * When the gateway proves that no provider billed the turn, the turn is requeued with backoff under a new key, up to
+ * three times. Any failure that may have been charged fails the run instead of calling the model again.
  *
  * @stability unstable
  * @category operations
@@ -57,11 +61,12 @@ export const turn = Effect.fn("Agents.turn")(function*(
 
   if (Buffer.byteLength(prompt) > 524288) return yield* reject("Limited")
 
-  const result = yield* generate(
+  const { retries = 0, ...current } = state
+  const generated = yield* Effect.result(generate(
     principal,
     row.app,
     {
-      key: "agent." + row.id + "." + row.turn,
+      key: "agent." + row.id + "." + row.turn + (retries ? ".retry." + retries : ""),
       profile: policy.profile,
       ...state.revision ? { revision: state.revision } : {},
       prompt,
@@ -77,13 +82,30 @@ export const turn = Effect.fn("Agents.turn")(function*(
       requireRole: Schema.is(Schema.String.check(Schema.isUUID()))(row.app),
       ...(state.profile ? { pinnedProfile: state.profile } : {})
     }
-  )
+  ))
 
+  if (generated._tag === "Failure") {
+    const { reason } = generated.failure
+
+    // Every attempt behind these reasons settled at zero, so a later key cannot charge twice.
+    if ((reason === "Limited" || reason === "Unavailable") && retries < maxRetries) {
+      return {
+        kind: "retry",
+        meta: { status: "queued" as const },
+        state: { ...state, retries: retries + 1 },
+        delay: 30000 * 2 ** retries
+      }
+    }
+
+    return yield* generated.failure
+  }
+
+  const result = generated.success
   const decisionValue = yield* Schema.decodeUnknownEffect(decision)(result.object).pipe(
     Effect.mapError(() => reject("Invalid"))
   )
   const cost = row.cost + (result.cost ?? result.reserved)
-  const next = { ...state, profile: result.profile, revision: result.revision }
+  const next = { ...current, profile: result.profile, revision: result.revision }
   const meta = { cost, turn: row.turn + 1 }
 
   if (cost > row.budget) return yield* reject("Limited")
@@ -92,6 +114,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
     if (!decisionValue.answer.trim()) return yield* reject("Invalid")
 
     return {
+      kind: "model",
       meta: { ...meta, status: "completed" as const },
       state: { ...next, answer: decisionValue.answer },
       reference: result.id
@@ -116,6 +139,7 @@ export const turn = Effect.fn("Agents.turn")(function*(
   })
 
   return {
+    kind: "model",
     meta: { ...meta, status: "queued" as const, calls: row.calls + 1 },
     state: { ...next, pending },
     reference: result.id,

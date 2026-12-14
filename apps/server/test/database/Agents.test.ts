@@ -5,6 +5,7 @@ import * as Memory from "@envoyos/agents/library/Memory"
 import { tick as dispatch, worker } from "@envoyos/agents/Runner"
 import * as Runs from "@envoyos/agents/Runs"
 import { pendingEvents } from "@envoyos/agents/Schema"
+import { usage } from "@envoyos/ai/Budgets"
 import { configure } from "@envoyos/ai/Models"
 import { Database } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
@@ -40,6 +41,7 @@ const appointment = { summary: "Planning", start: "2027-01-02T08:00:00Z", end: "
 
 const model = Effect.gen(function*() {
   const prompts: Array<string> = []
+  let limited = false
   const server = createServer((request, response) => {
     const parts: Array<Buffer> = []
 
@@ -47,6 +49,13 @@ const model = Effect.gen(function*() {
     request.on("end", () => {
       const prompt = Buffer.concat(parts).toString()
       prompts.push(prompt)
+
+      if (prompt.includes("Rate limited once") && !limited) {
+        limited = true
+        response.writeHead(429)
+        response.end()
+        return
+      }
 
       const proposal = prompt.includes(calendar) && !prompt.includes("reference")
       const content = JSON.stringify(
@@ -302,6 +311,47 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable agents", (it) => {
 
         assert.isNull((yield* Runs.inspect(owner, row.id)).answer)
         assert.lengthOf(prompts, 3)
+      }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
+    }))
+
+  it.effect("requeues a rate-limited turn under a new ledger key and completes it after the delay", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, services } = yield* providerReceiver(callback)
+      const { settings, prompts } = yield* model
+
+      yield* Effect.gen(function*() {
+        yield* profile(owner)
+
+        const agent = yield* Definitions.save(owner, { app: "alpha", definition: policy })
+        const { id } = yield* Runs.submit(owner, "alpha", agent.id, {
+          key: randomUUID(),
+          revision: agent.revision,
+          task: "Rate limited once"
+        })
+
+        yield* tick(owner.apps)
+
+        assert.strictEqual((yield* Runs.inspect(owner, id)).status, "queued")
+        assert.lengthOf(prompts, 1)
+
+        yield* tick(owner.apps)
+
+        assert.lengthOf(prompts, 1)
+
+        yield* TestClock.adjust("30 seconds")
+        yield* tick(owner.apps)
+
+        const view = yield* Runs.inspect(owner, id)
+
+        assert.strictEqual(view.status, "completed", view.reason ?? "")
+        assert.strictEqual(view.answer, "Done")
+        assert.lengthOf(prompts, 2)
+
+        const ledger = (yield* usage(owner)).filter((row) => row.run === id)
+
+        assert.sameMembers(ledger.map((row) => row.cost === 0 ? row.reason : row.state), ["Limited", "completed"])
+        assert.strictEqual(new Set(ledger.map((row) => row.key)).size, 2)
       }).pipe(Effect.provide(settings), Effect.provide([runtime, services]))
     }))
 

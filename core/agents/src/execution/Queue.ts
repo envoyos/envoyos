@@ -87,10 +87,12 @@ interface Transition {
   state?: Checkpoint
   reference?: string
   operation?: string
+  delay?: number
 }
 
 /**
  * Commit a step and its replacement checkpoint only if the worker still owns this generation.
+ * A `delay` in milliseconds holds the next lease back.
  *
  * @stability unstable
  * @category operations
@@ -107,7 +109,7 @@ export const commit = Effect.fnUntraced(function*(principal: Principal, row: Run
       ...result.meta,
       ...expired ? { status: "timed_out" as const } : {},
       updated: call.now,
-      due: call.now
+      due: call.now + (result.delay ?? 0)
     }).where(leased(row)).returning()
 
     if (!updated) return

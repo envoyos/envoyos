@@ -25,9 +25,9 @@ const advance = Effect.fn("Agents.advance")(function*(principal: Principal, row:
   const { pending, ...rest } = state
 
   if (!pending) {
-    const result = yield* turn(principal, row, definition, state)
+    const { kind, ...result } = yield* turn(principal, row, definition, state)
 
-    return yield* commit(principal, row, "model", result)
+    return yield* commit(principal, row, kind, result)
   }
 
   const { receipt, data, next } = yield* invoke(principal, row.app, row.grants, pending, "agent")

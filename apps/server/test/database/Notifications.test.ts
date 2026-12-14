@@ -7,6 +7,7 @@ import { publish } from "@envoyos/events/Outbox"
 import { outbox } from "@envoyos/events/Schema"
 import { invitationAccess, invitationValid } from "@envoyos/identity/access/Invitations"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { digest, overview } from "@envoyos/notifications/Bot"
 import * as Channels from "@envoyos/notifications/Channels"
 import { tick } from "@envoyos/notifications/Dispatcher"
 import * as Inbox from "@envoyos/notifications/Inbox"
@@ -392,6 +393,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         yield* route({ ...message, text: "", token: button(telegram[2]), raw: { update_id: 9 } }),
         "queued"
       )
+
+      const later = Schema.decodeUnknownSync(Schema.fromJsonString(keyboard))(telegram[2])
+        .reply_markup.inline_keyboard[1][0].callback_data.split("\u001f")[1]
+
+      assert.strictEqual(yield* route({ ...message, text: "", token: later, raw: { update_id: 10 } }), "expired")
       assert.isTrue(yield* Effect.isFailure(notify(account, tasks, "review", { ...alert, platform: true })))
 
       const revoked = yield* notify(account, tasks, "review", { ...alert, dedupe: "revoked" })
@@ -408,6 +414,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
       const [approval] = yield* Inbox.list(account, { app: tasks.id, category: "approval" })
       assert.strictEqual((yield* Inbox.inspect(account, revoked.id)).history[0].state, "muted")
       assert.strictEqual((yield* Inbox.inspect(account, approval.id)).history[0].attempts, 1)
+
+      const unreadList = yield* digest(account)
+
+      assert.include(unreadList, "journal / ")
+      assert.notInclude(unreadList, journal.id)
+      assert.include(yield* overview(account), "1 unread approval alert.")
 
       yield* Pairing.unlink(account)
       assert.strictEqual(yield* route({ ...message, token: button(telegram[1]), raw: { update_id: 7 } }), "unlinked")

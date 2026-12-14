@@ -4,11 +4,13 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import type { Envelope } from "@envoyos/events/Events"
 import { publish } from "@envoyos/events/Outbox"
 import { denied } from "@envoyos/identity/Contract"
 import { owner as account } from "@envoyos/identity/passkeys/Schema"
+import { executions } from "@envoyos/integrations/Schema"
 import { type Notification, notification } from "@envoyos/protocol/Notifications"
 import { and, count, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
@@ -18,7 +20,8 @@ import { due, resolve } from "./Preferences.ts"
 import { channels, deliveries, inbox, occurrences, receipts } from "./Schema.ts"
 
 /**
- * An identical deduplication key returns the original item. Grouped occurrences reopen a read item.
+ * An identical deduplication key returns the original item. Grouped occurrences reopen a read item. A grouped
+ * platform alert that is still unread records the occurrence and mutes its channel deliveries.
  *
  * @stability unstable
  * @category operations
@@ -39,6 +42,20 @@ export const send = Effect.fn("Notifications.send")(
     )
 
     if (prior) return prior
+
+    let repeat = false
+    if (content.platform === true && content.group !== undefined) {
+      // Different occurrences can race before the first inbox row exists.
+      const group = JSON.stringify([owner, app, category, groupKey])
+      yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${group},0))`)
+      const [current] = yield* tx.select({ read: inbox.read }).from(inbox).where(and(
+        eq(inbox.owner, owner),
+        eq(inbox.app, app),
+        eq(inbox.category, category),
+        eq(inbox.groupKey, groupKey)
+      )).for("update")
+      repeat = current?.read === null
+    }
 
     const [item] = yield* tx.insert(inbox).values({ owner, app, category, groupKey, content, updated: at })
       .onConflictDoUpdate({
@@ -61,8 +78,12 @@ export const send = Effect.fn("Notifications.send")(
         channel: channel.id,
         occurrence: occurrence.id,
         due: deliverAt ?? at,
-        state: deliverAt === null ? "muted" : "pending",
-        reason: deliverAt === null ? "Disabled by delivery rule" : deliverAt > at
+        state: deliverAt === null || repeat ? "muted" : "pending",
+        reason: repeat ?
+          "Grouped with an unread alert" :
+          deliverAt === null ?
+          "Disabled by delivery rule" :
+          deliverAt > at
           ? rule.digest ? "Scheduled digest" : "Quiet hours"
           : "Ready",
         updated: at
@@ -123,12 +144,22 @@ export const enqueue = Effect.fn("Notifications.enqueue")(function*(tx: Transact
 
   const { type, ...alert } = alerts[event.name as keyof typeof alerts]
 
+  // Syncs retry every minute. Group failures by binding and operation so an outage raises one alert.
+  const [execution] = event.name === "integration.failed"
+    ? yield* tx.select({ binding: executions.binding, operation: executions.operation }).from(executions).where(
+      eq(executions.id, event.resourceId)
+    )
+    : []
+
   yield* send(tx, owner.id, {
     ...alert,
     app: event.app,
     platform: true,
     urgency: "high",
     dedupe: event.id,
+    ...execution && {
+      group: "integration." + sha256Base64Url(JSON.stringify([execution.binding, execution.operation]))
+    },
     resource: { type, id: event.resourceId }
   }, event)
 })
@@ -250,16 +281,16 @@ export const inspect = Effect.fn("Notifications.inspect")(function*(owner: strin
 })
 
 /**
- * Counts unread groups rather than individual delivery attempts.
+ * Counts unread groups rather than individual delivery attempts, optionally for one category.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const unread = Effect.fn("Notifications.unread")(function*(owner: string) {
+export const unread = Effect.fn("Notifications.unread")(function*(owner: string, category?: string) {
   const db = yield* Database
   const [total] = yield* db.select({ count: count() }).from(inbox).where(
-    and(eq(inbox.owner, owner), isNull(inbox.read))
+    and(eq(inbox.owner, owner), isNull(inbox.read), category ? eq(inbox.category, category) : undefined)
   )
 
   return total

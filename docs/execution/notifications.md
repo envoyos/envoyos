@@ -38,11 +38,11 @@ Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` in `.env.dev.local` for dev
 
 In Console, open Notifications and choose Connect Telegram. Open the private link and press Start within 15 minutes. Pairing again replaces the previous chat. Disabling the channel or sending /unlink disconnects all apps.
 
-Use /home or /brief for an overview, /apps for installed commands, /inbox for unread alerts and /approvals for approval alerts.
+Use /home for unread and approval counts, /inbox for the five latest unread alerts, /approvals for unread approval alerts and /apps for installed commands. Alerts name an installed app by its slug.
 
 Declare `telegram: [{ command: "create", job: "entry.create" }]` in the application manifest. Request `jobs.run` and `telegram.commands`. Declare the latter in the job’s capabilities and use `TelegramInput` from `@envoyos/sdk/Telegram` as its input schema. Send `/app journal create My first entry` in the linked chat. The job receives `{ command: "create", text: "My first entry" }`. Telegram IDs and credentials stay with the host.
 
-To request a reply, add `interaction: { command: "create" }` to an alert. The Telegram button queues the job with empty text. A direct reply to that notification supplies text instead. Both include `interaction` set to the original deduplication key. The first response consumes the token. Tokens expire after 15 minutes or when the chat is unlinked or the installation revision changes. Unaddressed messages never go to an app. Repeated Telegram updates reuse the same job.
+To request a reply, add `interaction: { command: "create" }` to an alert. The Telegram button queues the job with empty text. A direct reply to that notification supplies text instead. Both include `interaction` set to the original deduplication key. The first response consumes the token, including the other choices on the same message. Tokens expire after 15 minutes or when the chat is unlinked or the installation revision changes. Unaddressed messages never go to an app. Repeated Telegram updates reuse the same job.
 
 In a worker, check `assignment.telegram?.link` before handling a command. Call `session.invoke("telegram.commands", "link", null)` on the installed session for the current opaque link and its pairing time. Unlinking revokes active commands. If `assignment.telegram.photo` is true, use `session.invoke("telegram.commands", "photo", null)` to receive up to 5,000,000 bytes encoded as base64. Only the worker holding this lease may fetch the attached photo. Check the image format before storing it.
 
@@ -77,7 +77,7 @@ Save a complete rule with `POST /system/notifications/preferences`. Read overrid
 
 Times use local minutes after midnight. This rule batches messages on Mondays at 09:00 and keeps 23:00 to 08:00 quiet. Sunday is zero. Omit weekday for daily delivery or omit digest for individual alerts. Urgent bypass applies only to urgent items on enabled channels.
 
-The dispatcher checks preferences again at delivery. Workflow failures, integration failures, approvals and budget alerts follow the owner's routing rules for the affected app. EnvoyOS sends these alerts even when the app lacks `notifications.send`. The dispatcher checks that grant and the declared category again for app messages.
+The dispatcher checks preferences again at delivery. Workflow failures, integration failures, approvals and budget alerts follow the owner's routing rules for the affected app. Failures of the same integration binding and operation share one inbox item. While that item is unread, a new failure adds to its history but sends nothing to channels. Mark it read to be alerted again. EnvoyOS sends these alerts even when the app lacks `notifications.send`. The dispatcher checks that grant and the declared category again for app messages.
 
 A 429 retries after a minute for up to three total attempts. Timeouts, 5xx responses and interrupted sends leave an unknown result to avoid duplicate sends. Acceptance records provider acknowledgement only.
 

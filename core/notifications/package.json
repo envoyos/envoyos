@@ -18,6 +18,7 @@
     "@envoyos/database": "workspace:*",
     "@envoyos/events": "workspace:*",
     "@envoyos/identity": "workspace:*",
+    "@envoyos/integrations": "workspace:*",
     "@envoyos/protocol": "workspace:*",
     "@envoyos/telegram": "workspace:*",
     "@envoyos/workflows": "workspace:*",

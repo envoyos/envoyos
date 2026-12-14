@@ -45,7 +45,7 @@ export const notifications = (apps: ReadonlyArray<string>) => {
     "notifications",
     (handlers) => handlers.handleAll({
       list: ({ query }) => authorized((id) => Inbox.list(id, query)),
-      unread: () => authorized(Inbox.unread),
+      unread: () => authorized((id) => Inbox.unread(id)),
       inspect: ({ params }) => authorized((id) => Inbox.inspect(id, params.id)),
       read: ({ params }) => write((call, id) => Inbox.markRead(call.tx, id, params.id)),
       readAll: () => write((call, id) => Inbox.markRead(call.tx, id)),

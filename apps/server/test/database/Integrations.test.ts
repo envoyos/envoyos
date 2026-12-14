@@ -1,12 +1,19 @@
 import { assert, layer } from "@effect/vitest"
 import { Database } from "@envoyos/database/Database"
+import { outbox } from "@envoyos/events/Schema"
+import { owner as passkeyOwner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
 import * as OAuth from "@envoyos/integrations/providers/google/OAuth"
 import { review } from "@envoyos/integrations/Review"
+import { executions } from "@envoyos/integrations/Schema"
 import * as Sync from "@envoyos/integrations/Sync"
+import * as Inbox from "@envoyos/notifications/Inbox"
+import { save } from "@envoyos/notifications/Preferences"
+import { channels } from "@envoyos/notifications/Schema"
+import { and, eq, inArray } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber, Redacted } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
@@ -409,6 +416,47 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
         stale.reply(Response.json({ uuid: owner.owner, organization: { id: "org" } }))
         assert.include(yield* Effect.flip(Fiber.join(stale.delayed)), { reason: "Conflict" })
         assert.deepStrictEqual((yield* Connections.list(owner.owner, account.id))[0], latest)
+
+        // The first binding failed twice and the second once. Repeats share an item and page the owner once.
+        const db = yield* Database
+
+        yield* db.insert(passkeyOwner).values({ id: owner.owner }).onConflictDoNothing()
+
+        const [recipient] = yield* db.select({ id: passkeyOwner.id }).from(passkeyOwner)
+        const failed = yield* db.select({ id: executions.id }).from(executions).where(
+          and(eq(executions.connection, account.id), eq(executions.state, "failed"))
+        )
+        const events = yield* db.select().from(outbox).where(and(
+          eq(outbox.name, "integration.failed"),
+          inArray(outbox.resourceId, failed.map((row) => row.id))
+        )).orderBy(outbox.occurred, outbox.revision)
+
+        yield* db.insert(channels).values({
+          owner: recipient.id,
+          kind: "telegram",
+          label: "Chat",
+          destination: randomUUID(),
+          fingerprint: randomUUID(),
+          verified: 0,
+          created: 0
+        })
+        yield* db.transaction((tx) =>
+          save(tx, recipient.id, {
+            app: "*",
+            category: "*",
+            rule: { channels: ["telegram"], timezone: "UTC", urgentBypass: false }
+          })
+        )
+
+        yield* Effect.forEach(events, (event) => db.transaction((tx) => Inbox.enqueue(tx, event)), { concurrency: 3 })
+
+        const items = yield* Inbox.list(recipient.id, { app: "alpha", category: "integration" })
+        const repeated = items.find((item) => item.count === 2)!
+        const { history } = yield* Inbox.inspect(recipient.id, repeated.id)
+
+        assert.lengthOf(events, 3)
+        assert.sameMembers(items.map((item) => item.count), [1, 2])
+        assert.sameMembers(history.map((row) => row.reason), ["Grouped with an unread alert", "Ready"])
       }).pipe(Effect.provide([services, runtime]))
     }))
 })

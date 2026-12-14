@@ -7,7 +7,7 @@ import { installations } from "@envoyos/applications/Schema"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { submitIn } from "@envoyos/workflows/Installed"
-import { and, eq, gt, isNotNull } from "drizzle-orm"
+import { and, eq, gt, isNotNull, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 
 import { interactions, telegramLinks, updates } from "./Schema.ts"
@@ -59,6 +59,18 @@ const keyboard = Schema.Struct({
   })
 })
 
+/**
+ * The buttons of one message share a secret, so the first response consumes every choice. A choice token
+ * appends its index after a period, outside the hashed secret.
+ *
+ * @internal
+ */
+export function interactionHash(token: string) {
+  const [secret, choice] = token.split(".", 2)
+
+  return sha256Base64Url(secret) + (choice === undefined ? "" : "." + choice)
+}
+
 /** @internal */
 export function replyToken(raw: Schema.Json) {
   if (!Schema.is(keyboard)(raw)) return
@@ -102,13 +114,14 @@ export const route = Effect.fn("Telegram.route")(function*(event: {
     if (!seen) return "duplicate" as const
 
     const direct = event.text.match(/^\/(?:app\s+)?([a-z][a-z0-9-]*)\s+([a-z][a-z0-9_-]*)(?:\s+([\s\S]*))?$/)
-    const [reply] = event.token
+    const hash = event.token === undefined ? undefined : interactionHash(event.token)
+    const consumed = hash
       ? yield* tx.delete(interactions).where(and(
-        eq(interactions.hash, sha256Base64Url(event.token)),
         eq(interactions.link, link.id),
-        gt(interactions.expires, now)
+        sql`split_part(${interactions.hash}, '.', 1) = ${hash.split(".")[0]}`
       )).returning()
       : []
+    const reply = consumed.find((row) => row.hash === hash && row.expires > now)
 
     if (event.token && !reply) return "expired" as const
 

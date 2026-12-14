@@ -290,7 +290,7 @@ const webhooks = Command.make("webhooks").pipe(Command.withSubcommands([
 
 const notifications = Command.make("notifications").pipe(Command.withSubcommands([
   Command.make("list", {}, () => asOwner((owner) => Inbox.list(owner))),
-  Command.make("unread", {}, () => asOwner(Inbox.unread)),
+  Command.make("unread", {}, () => asOwner((id) => Inbox.unread(id))),
   Command.make("test", {}, () => asOwner(Inbox.test)),
   Command.make("channels", {}, () => asOwner(Channels.list))
 ]))

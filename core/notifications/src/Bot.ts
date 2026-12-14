@@ -1,4 +1,6 @@
+import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
+import { inArray } from "drizzle-orm"
 import { Effect, Layer, Schema } from "effect"
 import { Chat, ChatHandler, ChatInteraction } from "effect/chat"
 
@@ -19,14 +21,13 @@ export const LINKED = "Connected to workspace. Send /home for your overview or /
 export const UNLINKED = "Disconnected from workspace."
 /** @internal */
 export const HELP =
-  "**workspace**\n\n/home Overview\n/brief Daily brief\n/inbox Unread notifications\n/approvals Approval alerts\n/apps Available apps\n/settings Preferences\n/unlink Disconnect Telegram"
+  "**workspace**\n\n/home Unread and approval counts\n/inbox Latest unread notifications\n/approvals Unread approval alerts\n/apps Available apps\n/settings Preferences\n/unlink Disconnect Telegram"
 
 /** @internal */
 export const systemCommands = ChatInteraction.group(
   ChatInteraction.button("respond", { label: "Respond", value: Schema.String }),
   ChatInteraction.command("start", { description: "Connect workspace" }),
   ChatInteraction.command("home", { description: "Your overview" }),
-  ChatInteraction.command("brief", { description: "Your briefing" }),
   ChatInteraction.command("inbox", { description: "Unread notifications" }),
   ChatInteraction.command("approvals", { description: "Approval alerts" }),
   ChatInteraction.command("apps", { description: "Available apps" }),
@@ -38,13 +39,37 @@ export const systemCommands = ChatInteraction.group(
 const respond = (markdown: string) => ChatInteraction.respond({ markdown, visibility: "public" })
 
 /** @internal */
+export const overview = Effect.fn("Telegram.overview")(function*(owner: string) {
+  const unread = yield* Inbox.unread(owner)
+  const approvals = yield* Inbox.unread(owner, "approval")
+
+  return [
+    "**Overview**",
+    unread.count + " unread " + (unread.count === 1 ? "notification" : "notifications") + ", " +
+    approvals.count + " unread approval " + (approvals.count === 1 ? "alert" : "alerts") + ".",
+    "Send /inbox or /approvals to list them."
+  ].join("\n\n")
+})
+
+/** @internal */
 export const digest = Effect.fn("Telegram.digest")(function*(owner: string, approvals = false) {
+  const db = yield* Database
   const rows = yield* Inbox.list(owner, { unread: "true", ...(approvals ? { category: "approval" } : {}) }).pipe(
     Effect.orDie
   )
+  const shown = rows.slice(0, 5)
+
+  // Installed apps store their installation ID. Show the slug the owner types in commands.
+  const ids = shown.map(({ content }) => content.app).filter(Schema.is(Schema.String.check(Schema.isUUID())))
+  const apps = ids.length
+    ? yield* db.select({ id: installations.id, slug: installations.slug }).from(installations)
+      .where(inArray(installations.id, ids)).pipe(Effect.orDie)
+    : []
+  const slugs = new Map(apps.map((app) => [app.id, app.slug]))
+
   const title = approvals ? "Approval alerts" : "Inbox"
-  const items = rows.slice(0, 5).map(({ content }) =>
-    "- " + (content.app + " / " + content.title).replace(/[^\p{L}\p{N} ,:!?/.-]/gu, " ")
+  const items = shown.map(({ content }) =>
+    "- " + ((slugs.get(content.app) ?? content.app) + " / " + content.title).replace(/[^\p{L}\p{N} ,:!?/.-]/gu, " ")
   )
   return ["**" + title + "**", items.length ? items.join("\n") : "You're all caught up."].join("\n\n")
 })
@@ -59,7 +84,6 @@ const systemHandlers = Effect.gen(function*() {
       return respond(yield* work(link.owner).pipe(Effect.provideService(Database, db)))
     }
   )
-  const overview = (event: ChatInteraction.CommandInvoked) => linked(event, (owner) => digest(owner))
   return systemCommands.of({
     respond: Effect.fnUntraced(function*(event) {
       const result = yield* route({
@@ -104,8 +128,7 @@ const systemHandlers = Effect.gen(function*() {
       )
       return respond(result === "linked" ? LINKED : CODE_REFUSED)
     }),
-    home: overview,
-    brief: overview,
+    home: (event) => linked(event, (owner) => overview(owner).pipe(Effect.orDie)),
     inbox: (event) => linked(event, (owner) => digest(owner)),
     approvals: (event) => linked(event, (owner) => digest(owner, true)),
     settings: (event) =>

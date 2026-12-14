@@ -5,7 +5,6 @@
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
-import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
@@ -18,6 +17,7 @@ import { randomUUID } from "node:crypto"
 import { expireInvites } from "./Invitations.ts"
 import { due, resolve } from "./Preferences.ts"
 import { channels, deliveries, interactions, occurrences, receipts, telegramLinks, updates } from "./Schema.ts"
+import { interactionHash } from "./TelegramCommands.ts"
 import { deliver, type Result } from "./Transport.ts"
 
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(destination))
@@ -117,10 +117,15 @@ const claim = Effect.fnUntraced(function*(id: string) {
         const choices = content.addressedLink && content.interaction.choices
           ? content.interaction.choices
           : [{ label: "Respond to " + app.slug, key: content.dedupe }]
-        buttons = choices.map(({ label }) => ({ label, token: opaqueToken() }))
+        const secret = opaqueToken()
+
+        buttons = choices.map(({ label }, index) => ({
+          label,
+          token: choices.length === 1 ? secret : secret + "." + index
+        }))
 
         yield* tx.insert(interactions).values(buttons.map(({ token }, index) => ({
-          hash: sha256Base64Url(token),
+          hash: interactionHash(token),
           link: channel.destination,
           app: app.id,
           revision: app.revision,
@@ -246,7 +251,7 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
 
     if (buttons.length && result.outcome !== "accepted" && result.outcome !== "unknown") {
       yield* tx.delete(interactions).where(
-        inArray(interactions.hash, buttons.map(({ token }) => sha256Base64Url(token)))
+        inArray(interactions.hash, buttons.map(({ token }) => interactionHash(token)))
       )
     }
 

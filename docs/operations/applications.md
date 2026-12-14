@@ -9,11 +9,12 @@ Generate an Ed25519 key once. Keep it outside the application checkout and back 
 ```sh
 envoyos app keygen ../publisher.pem
 envoyos app release --dry-run
-docker buildx build --push -t ghcr.io/author/journal:1.0.0 .
+docker buildx build --push --metadata-file ../journal-build.json -t ghcr.io/author/journal:0.0.1 .
+DIGEST=$(node -p "require('../journal-build.json')['containerimage.digest'].split(':')[1]")
 envoyos app sign --key ../publisher.pem --image "ghcr.io/author/journal@sha256:$DIGEST"
 ```
 
-Set `DIGEST` to the 64 hexadecimal characters printed by the registry. Distribute `release.json`. Sign each version with the same key. The CLI accepts immutable images on GHCR, Docker Hub and GitLab's registry. The signer binds the built manifest, version, permissions, API and image. Use `--minimum` and `--maximum` for the supported database schema range. Both default to 1. Updates require overlapping ranges. Preserve the previous version's ability to read the database during rollback.
+Run these commands in the application directory after signing in to your registry. Replace `author` with your namespace and match the image tag to the application version. The command reads the registry digest from Buildx metadata. For private dependencies use the [registry secret](../development/standalone.md#build-for-a-second-machine). Distribute `release.json`. Sign each version with the same key. The CLI accepts immutable images on GHCR, Docker Hub and GitLab's registry. The signer binds the built manifest, version, permissions, API and image. Use `--minimum` and `--maximum` for the supported database schema range. Both default to 1. Updates require overlapping ranges. Preserve the previous version's ability to read the database during rollback.
 
 ## Review and install
 

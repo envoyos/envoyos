@@ -24,6 +24,21 @@ Commit the generated lockfile. The default includes the system UI. Use `--custom
 
 Follow the printed local URL. Create an entry, stop the process, run `pnpm dev` again and check the entry. Use `pnpm dev:stop` to stop the database. `pnpm dev:reset` deletes the local Compose volume. The web variants also provide `pnpm preview` with in-memory records.
 
+## Build for a second machine
+
+From the generated Journal directory, run the checks with the same CLI you used to create the project.
+
+```sh
+pnpm check
+envoyos app build
+envoyos app release --dry-run
+docker build -t journal:local .
+```
+
+For a private package registry, replace the last command with `docker build --secret id=npmrc,src=.npmrc -t journal:local .`. Give the builder a read-only registry credential. The generated Dockerfile mounts it during dependency installation, build and pruning. A loopback registry on the developer machine is unreachable inside a normal Docker build. Use a registry hostname reachable by both machines when generating the lockfile. The temporary registry above is only for local development.
+
+To distribute the image, follow [signing and publisher verification](../operations/applications.md#publish-a-signed-release). Send the signed descriptor to the operator. Keep the private key with the author. The operator should [review and install](../operations/applications.md#review-and-install), then open Journal from Home. Save a test entry, reload it and verify a fresh browser session redirects to sign-in. Review the [backup and removal steps](../operations/applications.md#operate-and-recover) before storing real entries.
+
 ## Run as an installed app
 
 Build the app and supply its dedicated DATABASE_URL and the four [installation settings](../../packages/runtime/README.md#installed-applications) to the server at runtime. Keep the credential out of browser builds and source control. The server rejects partial settings. Without them it accepts only loopback traffic.

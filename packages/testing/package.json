@@ -2,16 +2,23 @@
   "name": "@envoyos/testing",
   "version": "0.0.1",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     "./Access": {
       "workspace-source": "./src/Access.ts",
       "types": "./dist/Access.d.ts",
       "default": "./dist/Access.js"
+    },
+    "./Fixtures": {
+      "workspace-source": "./src/Fixtures.ts",
+      "types": "./dist/Fixtures.d.ts",
+      "default": "./dist/Fixtures.js"
     }
   },
   "files": [
-    "dist"
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
   ],
   "dependencies": {
     "@envoyos/sdk": "workspace:*"

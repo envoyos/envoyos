@@ -4,37 +4,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { LiveMessage } from "@envoyos/sdk/Live"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 import { unauthorized, unavailable } from "./Contract.ts"
 
-/**
- * Identifies the changed resource without exposing its contents.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const LiveHint = Schema.Struct({
-  app: Schema.NonEmptyString,
-  resource: Schema.NonEmptyString,
-  id: Schema.NonEmptyString,
-  revision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  name: Schema.NonEmptyString
-})
-
-/**
- * Refresh active views when individual hints may be missing. Stop on revocation.
- *
- * @stability unstable
- * @category schemas
- * @since 0.0.1
- */
-export const LiveMessage = Schema.Union([
-  LiveHint,
-  Schema.Struct({ refresh: Schema.Literal(true) }),
-  Schema.Struct({ revoked: Schema.Literal(true) })
-])
+export { LiveHint, LiveMessage } from "@envoyos/sdk/Live"
 
 const filter = Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9._:-]{1,160}$/)))
 

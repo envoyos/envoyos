@@ -2,19 +2,39 @@
   "name": "@envoyos/runtime",
   "version": "0.0.1",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     "./Access": {
       "workspace-source": "./src/Access.ts",
       "types": "./dist/Access.d.ts",
       "default": "./dist/Access.js"
+    },
+    "./Database": {
+      "workspace-source": "./src/Database.ts",
+      "types": "./dist/Database.d.ts",
+      "default": "./dist/Database.js"
+    },
+    "./Server": {
+      "workspace-source": "./src/Server.ts",
+      "types": "./dist/Server.d.ts",
+      "default": "./dist/Server.js"
+    },
+    "./Session": {
+      "workspace-source": "./src/Session.ts",
+      "types": "./dist/Session.d.ts",
+      "default": "./dist/Session.js"
     }
   },
   "files": [
-    "dist"
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
   ],
   "dependencies": {
-    "@envoyos/sdk": "workspace:*"
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-pg": "catalog:",
+    "@envoyos/sdk": "workspace:*",
+    "@types/node": "catalog:"
   },
   "devDependencies": {
     "@envoyos/testing": "workspace:*",

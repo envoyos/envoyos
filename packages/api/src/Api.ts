@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { Application } from "@envoyos/protocol/Application"
+import { sessionEndpoint } from "@envoyos/sdk/Session"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
@@ -20,21 +21,7 @@ const failures = [
 ] as const
 const protectedErrors = [unauthorized, ...failures] as const
 
-const sessionEndpoint = HttpApiEndpoint.get("session", "/session", {
-  success: Schema.Struct({
-    actor: Schema.Struct({ id: Schema.String, kind: Schema.Literals(["owner", "guest"]), fresh: Schema.Boolean }),
-    csrf: Schema.String
-  }),
-  error: protectedErrors
-}).annotate(OpenApi.Summary, "Read the current app session and CSRF proof")
-
-/**
- * Application sessions without fixture read or write endpoints.
- * @stability unstable
- * @category constructors
- * @since 0.0.1
- */
-export const sessionGroup = <const Id extends string>(id: Id) => HttpApiGroup.make(id).add(sessionEndpoint)
+export { sessionGroup } from "@envoyos/sdk/Session"
 
 /**
  * Discovery requires the owner.

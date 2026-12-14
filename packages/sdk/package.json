@@ -2,16 +2,53 @@
   "name": "@envoyos/sdk",
   "version": "0.0.1",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     "./Access": {
       "workspace-source": "./src/Access.ts",
       "types": "./dist/Access.d.ts",
       "default": "./dist/Access.js"
+    },
+    "./Application": {
+      "workspace-source": "./src/Application.ts",
+      "types": "./dist/Application.d.ts",
+      "default": "./dist/Application.js"
+    },
+    "./Branding": {
+      "workspace-source": "./src/Branding.ts",
+      "types": "./dist/Branding.d.ts",
+      "default": "./dist/Branding.js"
+    },
+    "./Capability": {
+      "workspace-source": "./src/Capability.ts",
+      "types": "./dist/Capability.d.ts",
+      "default": "./dist/Capability.js"
+    },
+    "./Client": {
+      "workspace-source": "./src/Client.ts",
+      "types": "./dist/Client.d.ts",
+      "default": "./dist/Client.js"
+    },
+    "./Identifiers": {
+      "workspace-source": "./src/Identifiers.ts",
+      "types": "./dist/Identifiers.d.ts",
+      "default": "./dist/Identifiers.js"
+    },
+    "./Session": {
+      "workspace-source": "./src/Session.ts",
+      "types": "./dist/Session.d.ts",
+      "default": "./dist/Session.js"
+    },
+    "./Live": {
+      "workspace-source": "./src/Live.ts",
+      "types": "./dist/Live.d.ts",
+      "default": "./dist/Live.js"
     }
   },
   "files": [
-    "dist"
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
   ],
   "devDependencies": {
     "effect": "catalog:"

@@ -1,13 +1,13 @@
 /**
  * Exact app, principal, operation and resource identities. No wildcard expansion.
- * @stability experimental
+ * @stability unstable
  * @since 0.0.1
  */
-import { Schema } from "effect"
+import { Context, type Effect, Schema } from "effect"
 
 /**
  * Identify one authenticated action on one resource within an installation.
- * @stability experimental
+ * @stability unstable
  * @category access
  * @since 0.0.1
  */
@@ -21,7 +21,7 @@ export const Operation = Schema.Struct({
 
 /**
  * Permit exactly one operation until the exclusive Unix millisecond deadline.
- * @stability experimental
+ * @stability unstable
  * @category access
  * @since 0.0.1
  */
@@ -32,8 +32,23 @@ export const Grant = Schema.Struct({
 
 /**
  * Indicate that no current grant authorizes the requested operation.
- * @stability experimental
+ * @stability unstable
  * @category access
  * @since 0.0.1
  */
 export class AccessDenied extends Schema.TaggedError<AccessDenied>()("AccessDenied", {}) {}
+
+/**
+ * A trusted resolver supplies the authenticated identity and its current grants on every use.
+ * @stability unstable
+ * @category services
+ * @since 0.0.1
+ */
+export class Authority extends Context.Service<Authority, {
+  readonly current: Effect.Effect<{
+    readonly installation: string
+    readonly app: string
+    readonly actor: string
+    readonly grants: ReadonlyArray<typeof Grant.Type>
+  }, AccessDenied>
+}>()("@envoyos/sdk/Authority") {}

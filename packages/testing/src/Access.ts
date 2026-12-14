@@ -1,6 +1,6 @@
 /**
  * Build schema-checked grants for deterministic access tests.
- * @stability experimental
+ * @stability unstable
  * @since 0.0.1
  */
 import { Grant, type Operation } from "@envoyos/sdk/Access"
@@ -8,7 +8,7 @@ import { Schema } from "effect"
 
 /**
  * Construct a test grant with an exclusive expiry in Unix milliseconds.
- * @stability experimental
+ * @stability unstable
  * @category access
  * @since 0.0.1
  */

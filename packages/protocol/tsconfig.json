@@ -9,7 +9,11 @@
     "**/node_modules",
     "**/research"
   ],
-  "references": [],
+  "references": [
+    {
+      "path": "../sdk"
+    }
+  ],
   "compilerOptions": {
     "types": [],
     "resolveJsonModule": true

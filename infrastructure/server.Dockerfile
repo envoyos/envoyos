@@ -3,6 +3,7 @@ WORKDIR /workspace
 
 FROM base AS dependencies
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/sdk/package.json packages/sdk/
 COPY packages/api/package.json packages/api/
 COPY packages/protocol/package.json packages/protocol/
 COPY core/database/package.json core/database/
@@ -31,6 +32,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --filte
 FROM dependencies AS build
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile --ignore-scripts
 COPY tsconfig.base.json ./
+COPY packages/sdk packages/sdk
 COPY packages/api packages/api
 COPY packages/protocol packages/protocol
 COPY core/database core/database
@@ -76,6 +78,9 @@ COPY --from=build /workspace/core/notifications/dist core/notifications/dist
 COPY --from=build /workspace/core/telegram/dist core/telegram/dist
 COPY --from=build /workspace/core/workflows/dist core/workflows/dist
 COPY --from=build /workspace/apps/server/dist apps/server/dist
+# Preserve the SDK peer link to the same Effect instance as the host.
+COPY --from=build /workspace/packages/sdk/node_modules packages/sdk/node_modules
+COPY --from=build /workspace/packages/sdk/dist packages/sdk/dist
 COPY --from=build /workspace/packages/api/dist packages/api/dist
 COPY --from=build /workspace/packages/protocol/dist packages/protocol/dist
 COPY --from=build /workspace/apps/server/drizzle apps/server/drizzle

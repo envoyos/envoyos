@@ -14,7 +14,9 @@
     }
   ],
   "compilerOptions": {
-    "types": [],
+    "types": [
+      "node"
+    ],
     "resolveJsonModule": true
   }
 }

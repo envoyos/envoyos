@@ -3,8 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import type { Brand, Branding } from "@envoyos/sdk/Branding"
 import * as Schema from "effect/Schema"
 import { applicationId, reserved } from "./Identifiers.ts"
+
+export type { Brand, Branding }
 
 const builtins = { home: "Home", auth: "Account", console: "Console", share: "Share" }
 const fields = [
@@ -49,55 +52,6 @@ export function brandingKeys(ids: ReadonlyArray<string>): ReadonlyArray<string> 
     ...Object.keys(builtins).map((id) => prefix(id) + "_TITLE"),
     ...ids.map((id) => prefix(id) + "_SUBDOMAIN")
   ]
-}
-
-/**
- * Display information and public origin for one enabled application.
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export interface Brand {
-  id: string
-  name: string
-  shortName: string
-  origin: string
-  icon?: string | undefined
-  logo?: string | undefined
-  logoDark?: string | undefined
-  accent?: string | undefined
-  themeColor?: string | undefined
-  backgroundColor?: string | undefined
-  title?: string | undefined
-  description?: string | undefined
-  seoTitle?: string | undefined
-  seoDescription?: string | undefined
-  seoImage?: string | undefined
-  seoImageAlt?: string | undefined
-}
-
-/**
- * Public configuration of an installation.
- * @stability unstable
- * @category models
- * @since 0.0.1
- */
-export interface Branding {
-  domain: string
-  name: string
-  locale: string
-  timeZone: string
-  theme: "light" | "dark" | "system"
-  customName: boolean
-  developerTools: boolean
-  defaultApp?: string | undefined
-  docs?: string | undefined
-  support?: string | undefined
-  privacy?: string | undefined
-  terms?: string | undefined
-  contact?: string | undefined
-  origins: Record<"home" | "account" | "console" | "api" | "share" | "mcp", string>
-  apps: Record<string, Brand>
 }
 
 type Product = { readonly id: string; readonly name: string }
@@ -219,16 +173,4 @@ export function resolveBranding(values: Values, products: ReadonlyArray<Product>
     privacy: url("OS_PRIVACY_URL"),
     terms: url("OS_TERMS_URL")
   }
-}
-
-/**
- * Read the installation embedded by the renderer, if present.
- * @stability unstable
- * @category configuration
- * @since 0.0.1
- */
-export function browserBranding(): Branding | undefined {
-  if (typeof document === "undefined") return undefined
-  const json = document.getElementById("os-installation")?.textContent
-  return json ? JSON.parse(json) as Branding : undefined
 }

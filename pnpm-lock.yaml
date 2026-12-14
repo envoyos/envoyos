@@ -1177,6 +1177,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -1195,6 +1198,9 @@ importers:
 
   packages/protocol:
     dependencies:
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -1231,9 +1237,18 @@ importers:
 
   packages/runtime:
     dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@effect/sql-pg':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)
       '@envoyos/sdk':
         specifier: workspace:*
         version: link:../sdk
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
     devDependencies:
       '@envoyos/testing':
         specifier: workspace:*

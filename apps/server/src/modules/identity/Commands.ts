@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { identity } from "@envoyos/api/Api"
+import { listActive } from "@envoyos/applications/Registry"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { access, suspendAccess } from "@envoyos/identity/access/index"
@@ -103,7 +104,10 @@ export const commands = (config: ServerConfig) =>
             }
 
             const session = share ? yield* resolve(base, previous, "share", host) : yield* resolve(base, previous)
-            const call = { ...base, actor: session?.actor }
+            const installed = ["begin", "finish", "invite", "claim", "email-invite", "invitations"].includes(op)
+              ? (yield* listActive(base)).map(({ id, slug, grants }) => ({ id, slug, grants }))
+              : []
+            const call = { ...base, actor: session?.actor, installed }
 
             if (op === "begin" || op === "finish" || op === "codes") {
               const result = yield* passkeys(call, op, payload)

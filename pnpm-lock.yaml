@@ -284,6 +284,9 @@ importers:
 
   apps/console:
     dependencies:
+      '@envoyos/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@envoyos/client':
         specifier: workspace:*
         version: link:../../packages/client
@@ -430,6 +433,9 @@ importers:
       '@envoyos/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../../core/applications
       '@envoyos/cache':
         specifier: workspace:*
         version: link:../../core/cache
@@ -700,6 +706,33 @@ importers:
         specifier: 'catalog:'
         version: 4.2.1
 
+  core/applications:
+    dependencies:
+      '@envoyos/crypto':
+        specifier: workspace:*
+        version: link:../crypto
+      '@envoyos/database':
+        specifier: workspace:*
+        version: link:../database
+      '@envoyos/identity':
+        specifier: workspace:*
+        version: link:../identity
+      '@envoyos/policy':
+        specifier: workspace:*
+        version: link:../policy
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(effect@4.2.1)(zod@4.6.6)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+
   core/cache:
     dependencies:
       '@effect/platform-node':
@@ -895,6 +928,12 @@ importers:
       '@types/nodemailer':
         specifier: 8.0.2
         version: 8.0.2
+
+  core/policy:
+    dependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
 
   core/recovery:
     dependencies:
@@ -1406,6 +1445,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0)
+      '@envoyos/applications':
+        specifier: workspace:*
+        version: link:../core/applications
       '@envoyos/crypto':
         specifier: workspace:*
         version: link:../core/crypto

@@ -72,7 +72,8 @@ export const login = Effect.fn("Sessions.login")(function*(call: Call, actor: Ac
  * @since 0.0.1
  */
 export const resolve = Effect.fnUntraced(function*(call: Call, token: string | undefined, app?: string, host?: string) {
-  if (!token) return undefined
+  if (!token || ((app === undefined) !== (host === undefined))) return undefined
+  if (app !== undefined && (!app || !host)) return undefined
   const tx = call.tx
   let family: Family | undefined
   if (app && host) {
@@ -103,22 +104,24 @@ export const resolve = Effect.fnUntraced(function*(call: Call, token: string | u
  * @category constructors
  * @since 0.0.1
  */
-export const beginFlow = Effect.fn("Sessions.begin")(function*(call: Call, app: string, callback: string) {
-  const state = opaqueToken()
-  const nonce = opaqueToken()
-  const seed = opaqueToken()
-  const verifier = sha256Base64Url(seed + nonce)
-  yield* call.tx.delete(flows).where(lte(flows.expires, call.now))
-  yield* call.tx.insert(flows).values({
-    state: sha256Base64Url(state),
-    app,
-    callback,
-    seed,
-    challenge: sha256Base64Url(verifier),
-    expires: call.now + 300000
-  })
-  return { state, nonce }
-})
+export const beginFlow = Effect.fn("Sessions.begin")(
+  function*(call: Call, app: string, callback: string, challenge?: string) {
+    const state = opaqueToken()
+    const nonce = opaqueToken()
+    const seed = opaqueToken()
+    const verifier = sha256Base64Url(seed + nonce)
+    yield* call.tx.delete(flows).where(lte(flows.expires, call.now))
+    yield* call.tx.insert(flows).values({
+      state: sha256Base64Url(state),
+      app,
+      callback,
+      seed,
+      challenge: challenge ?? sha256Base64Url(verifier),
+      expires: call.now + 300000
+    })
+    return { state, nonce }
+  }
+)
 
 /**
  * Binds an unused authorization request to a family and returns the callback URL with a one-minute code.
@@ -136,7 +139,7 @@ export const issueCode = Effect.fn("Sessions.authorize")(function*(call: Call, s
       isNull(flows.code)
     )).returning()
   if (!row) return yield* denied
-  return row.callback + "?code=" + code + "&state=" + state
+  return { app: row.app, callback: row.callback, location: row.callback + "?code=" + code + "&state=" + state }
 })
 
 /**
@@ -157,7 +160,11 @@ export const exchange = Effect.fn("Sessions.exchange")(
         gt(flows.expires, call.now)
       )
     ).returning()
-    if (!row?.family || row.challenge !== sha256Base64Url(sha256Base64Url(row.seed + nonce))) return yield* denied
+    if (!row?.family) return yield* denied
+
+    // Installed backends retain their own PKCE verifier. First-party flows split it across the DB and browser.
+    const verifier = app.startsWith("installed:") ? nonce : sha256Base64Url(row.seed + nonce)
+    if (row.challenge !== sha256Base64Url(verifier)) return yield* denied
     const token = opaqueToken()
     yield* call.tx.insert(sessions).values({ digest: sha256Base64Url(token), family: row.family, host, app })
     const session = yield* resolve(call, token, app, host)

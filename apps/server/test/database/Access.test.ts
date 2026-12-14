@@ -1,8 +1,11 @@
 import { assert, layer } from "@effect/vitest"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
 import { access, authorize } from "@envoyos/identity/access/index"
 import type { Actor } from "@envoyos/identity/Contract"
+import { beginFlow, exchange, issueCode, login, resolve } from "@envoyos/identity/Sessions"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
@@ -33,6 +36,46 @@ const issued = Schema.decodeUnknownEffect(Schema.Struct({ token: Schema.String }
 const invited = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String, invitation: Schema.String }))
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
+  it.effect("binds an installed code to its verifier, revision, callback and parent session", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const key = "installed:" + randomUUID() + ":1"
+        const host = "https://journal.example.org"
+        const callback = host + "/auth/callback"
+        const verifier = opaqueToken()
+        const { state, code, parent } = yield* db.transaction((tx) => Effect.gen(function*() {
+          const c = call(tx, owner, 0)
+          const parent = yield* login(c, owner, undefined)
+          const family = yield* resolve(c, parent)
+          assert.isDefined(family)
+          assert.isUndefined(yield* resolve(c, parent, key))
+          const { state } = yield* beginFlow(c, key, callback, sha256Base64Url(verifier))
+          const { location } = yield* issueCode(c, state, family.id)
+          const code = new URL(location).searchParams.get("code") ?? ""
+          assert.isNotEmpty(code)
+          return { state, code, parent }
+        }))
+        const redeem = (secret = verifier, app = key, target = callback, now = 1) =>
+          db.transaction((tx) => exchange(call(tx, undefined, now), app, host, target, state, code, secret))
+        assert.strictEqual((yield* Effect.flip(redeem(opaqueToken())))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(redeem(verifier, key + "2")))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(redeem(verifier, key, callback + "/other")))._tag, "Unauthorized")
+        assert.strictEqual((yield* Effect.flip(redeem(verifier, key, callback, 60000)))._tag, "Unauthorized")
+        const { token } = yield* redeem()
+        assert.strictEqual((yield* Effect.flip(redeem()))._tag, "Unauthorized")
+        yield* db.transaction((tx) => Effect.gen(function*() {
+          const c = call(tx, undefined, 2)
+          assert.deepStrictEqual((yield* resolve(c, token, key, host))?.actor, owner)
+          assert.isUndefined(yield* resolve(c, token, key, "https://other.example.org"))
+          assert.isUndefined(yield* resolve(c, token, key + "2", host))
+          yield* login(c, owner, parent)
+          assert.isUndefined(yield* resolve(c, token, key, host))
+        }))
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("shares the pairing budget across concurrent attempts and retains it across pool restarts", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

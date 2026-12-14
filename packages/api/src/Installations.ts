@@ -1,0 +1,145 @@
+/**
+ * Owner-visible installation metadata and revision-checked changes.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { displayName } from "@envoyos/sdk/Application"
+import { capability } from "@envoyos/sdk/Capability"
+import { applicationId } from "@envoyos/sdk/Identifiers"
+import { Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+
+import { conflict, invalid, unauthorized, unavailable, uuid } from "./Contract.ts"
+
+const error = [invalid, unauthorized, conflict, unavailable]
+const params = { id: uuid }
+const scope = Schema.Array(capability)
+const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+
+/**
+ * Only the host may supply deployment identity, status and effective permissions.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Installed = Schema.Struct({
+  id: uuid,
+  slug: applicationId,
+  name: Schema.String,
+  defaultName: Schema.String,
+  nameLocked: Schema.Boolean,
+  web: Schema.Boolean,
+  icon: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/))),
+  canEnable: Schema.Boolean,
+  nameSource: Schema.Literals(["owner", "operator", "publisher"]),
+  origin: Schema.String,
+  version: Schema.String,
+  publisher: Schema.String,
+  status: Schema.Literals(["active", "disabled", "removed", "provisioning", "failed"]),
+  revision,
+  grants: scope,
+  required: scope,
+  optional: scope,
+  healthy: Schema.Boolean,
+  lastUsed: Schema.NullOr(Schema.Int)
+})
+
+/**
+ * An owner approves the exact revision shown in Console.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Change = Schema.Union([
+  Schema.Struct({ revision, action: Schema.Literals(["enable", "disable", "reset"]) }),
+  Schema.Struct({
+    revision,
+    action: Schema.Literal("rename"),
+    name: displayName
+  }),
+  Schema.Struct({ revision, action: Schema.Literal("grants"), grants: scope })
+])
+
+/**
+ * Redacted events in newest-first order. Times are Unix milliseconds.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const History = Schema.Struct({
+  retentionDays: Schema.NullOr(Schema.Int),
+  events: Schema.Array(Schema.Struct({
+    at: Schema.Int,
+    actor: Schema.String,
+    action: Schema.String,
+    target: Schema.String,
+    reason: Schema.String,
+    outcome: Schema.String,
+    requestId: Schema.String,
+    digest: Schema.String,
+    grants: scope,
+    previousRevision: revision,
+    revision
+  }))
+})
+
+/**
+ * A simulation explains policy without issuing authority.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Simulation = Schema.Struct({
+  operation: capability,
+  resource: Schema.String.check(Schema.isPattern(/\S/), Schema.isMaxLength(256))
+})
+
+/**
+ * The policy explanation contains no credentials.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Decision = Schema.Struct({
+  decision: Schema.Literals(["allow", "deny", "approval", "limit"]),
+  source: Schema.String,
+  reason: Schema.String
+})
+
+/** @internal */
+export const Invite = Schema.Struct({
+  label: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(100)),
+  days: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 30 }))
+})
+
+/** @internal */
+export const Invitation = Schema.Struct({
+  id: uuid,
+  invitation: Schema.NonEmptyString,
+  redeemUntil: Schema.Int,
+  expires: Schema.Int
+})
+
+/**
+ * Manage independent installations through an owner session.
+ * @stability unstable
+ * @category contracts
+ * @since 0.0.1
+ */
+export const installations = HttpApiGroup.make("installations").add(
+  HttpApiEndpoint.post("invite", "/system/installations/:id/invite", {
+    params,
+    error,
+    payload: Invite,
+    success: Invitation
+  }),
+  HttpApiEndpoint.get("list", "/system/installations", { error, success: Schema.Array(Installed) }),
+  HttpApiEndpoint.post("change", "/system/installations/:id", { params, error, payload: Change, success: Installed }),
+  HttpApiEndpoint.get("audit", "/system/installations/:id/audit", { params, error, success: History }),
+  HttpApiEndpoint.post("simulate", "/system/installations/:id/simulate", {
+    params,
+    error,
+    payload: Simulation,
+    success: Decision
+  })
+)

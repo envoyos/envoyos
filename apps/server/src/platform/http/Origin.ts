@@ -20,6 +20,7 @@ export function origins(config: ServerConfig) {
   const endpoints = new Map(config.apps.map((app) => [app.id, { host: app.host + config.suffix, proxy: app.proxy }]))
 
   return (host: string | undefined, path: string, origin: string | undefined, extensionAllowed = false) => {
+    if (path === "/installed/session") return host === api && origin === undefined
     if (path === "/public/installation.json") {
       return host === api &&
         (origin === undefined || origin === "https://" + api || origin.startsWith("chrome-extension://"))

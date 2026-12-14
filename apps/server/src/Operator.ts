@@ -13,6 +13,7 @@ import * as Compare from "@envoyos/ai/evaluations/Compare"
 import * as Models from "@envoyos/ai/Models"
 import * as Reports from "@envoyos/ai/Reports"
 import { uuid } from "@envoyos/api/Contract"
+import { execute as deployApplication } from "@envoyos/applications/Deployment"
 import { Database } from "@envoyos/database/Database"
 import { catalogue, EventError } from "@envoyos/events/Events"
 import * as History from "@envoyos/events/History"
@@ -39,7 +40,7 @@ import * as Machines from "@envoyos/workflows/Machines"
 import { prune } from "@envoyos/workflows/Retention"
 import * as Runs from "@envoyos/workflows/Runs"
 import * as Schedules from "@envoyos/workflows/Schedules"
-import { Clock, Config, ConfigProvider, Console, Effect, Option } from "effect"
+import { Clock, Config, ConfigProvider, Console, Effect, Option, Schema, Stdio, Stream } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
@@ -337,6 +338,16 @@ const memory = Command.make("memory").pipe(Command.withSubcommands([
 
 Command.make("operator").pipe(
   Command.withSubcommands([
+    Command.make("applications", {}, () => Effect.gen(function*() {
+      const stdio = yield* Stdio.Stdio
+      const text = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)
+      if (text.length > 160000) return yield* Effect.fail("Application request is too large")
+      const request = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text).pipe(
+        Effect.mapError(() => "Invalid application request")
+      )
+      const config = yield* serverConfig
+      yield* withCall((call) => deployApplication(call, config.domain + config.suffix, request))
+    })),
     ...telemetryCommands(asOwner),
     processing(withPrincipal),
     Command.make("jobs").pipe(

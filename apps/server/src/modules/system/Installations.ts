@@ -1,0 +1,71 @@
+/**
+ * Owner-only, revision-checked administration of separately deployed applications.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { installations as group } from "@envoyos/api/Installations"
+import { active, change, Conflict, decide, inventory, record, visible } from "@envoyos/applications/Registry"
+import { history, installations } from "@envoyos/applications/Schema"
+import { invite } from "@envoyos/identity/access/Invitations"
+import { denied, Unauthorized } from "@envoyos/identity/Contract"
+import { desc, eq } from "drizzle-orm"
+import { Effect } from "effect"
+import { HttpServerResponse } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import { session } from "../identity/BrowserSession.ts"
+
+const failure = (error: unknown) =>
+  Effect.succeed(
+    error instanceof Unauthorized ?
+      HttpServerResponse.jsonUnsafe({ _tag: "Unauthorized" }, { status: 401 }) :
+      error instanceof Conflict ?
+      HttpServerResponse.jsonUnsafe({ _tag: "Conflict" }, { status: 409 }) :
+      HttpServerResponse.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })
+  )
+
+/** @internal */
+export const installationRoutes = (apps: ReadonlyArray<string>) => ({
+  group,
+  layer: HttpApiBuilder.group(HttpApi.make("workspace").add(group), "installations", (handlers) => handlers.handleAll({
+    list: () => session(apps, "system", inventory).pipe(Effect.catch(failure)),
+    invite: ({ params, payload }) =>
+      session(apps, "system", (call) => Effect.gen(function*() {
+        const row = yield* active(call, params.id)
+        const invitation = yield* invite(
+          { ...call, installed: [row] },
+          { ...payload, app: row.slug, role: "reader", redeemHours: 24 }
+        )
+        yield* record(call, row, "invite", row.revision, "Reader invitation created")
+        return invitation
+      })).pipe(Effect.catch(failure)),
+    change: ({ params, payload }) =>
+      session(apps, "system", (call) => change(call, params.id, payload).pipe(Effect.map(visible))).pipe(
+        Effect.catch(failure)
+      ),
+    audit: ({ params }) =>
+      session(apps, "system", (call) => Effect.gen(function*() {
+        const events = yield* call.tx.select({
+          at: history.at,
+          actor: history.actor,
+          action: history.action,
+          target: history.target,
+          reason: history.reason,
+          outcome: history.outcome,
+          requestId: history.requestId,
+          digest: history.digest,
+          grants: history.grants,
+          previousRevision: history.previousRevision,
+          revision: history.revision
+        }).from(history).where(eq(history.installation, params.id)).orderBy(desc(history.at), desc(history.id)).limit(
+          1000
+        )
+        return { events, retentionDays: null }
+      })).pipe(Effect.catch(failure)),
+    simulate: ({ params, payload }) =>
+      session(apps, "system", (call) => Effect.gen(function*() {
+        const [row] = yield* call.tx.select().from(installations).where(eq(installations.id, params.id))
+        if (!row) return yield* denied
+        return yield* decide(call, row, payload, true)
+      })).pipe(Effect.catch(failure))
+  }))
+})

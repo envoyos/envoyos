@@ -1,0 +1,33 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "**/dist",
+    "**/node_modules",
+    "**/research"
+  ],
+  "references": [
+    {
+      "path": "../database"
+    },
+    {
+      "path": "../crypto"
+    },
+    {
+      "path": "../identity"
+    },
+    {
+      "path": "../policy"
+    },
+    {
+      "path": "../../packages/sdk"
+    }
+  ],
+  "compilerOptions": {
+    "types": [
+      "node"
+    ]
+  }
+}

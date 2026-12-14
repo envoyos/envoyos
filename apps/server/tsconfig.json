@@ -68,6 +68,9 @@
     },
     {
       "path": "../../core/crypto"
+    },
+    {
+      "path": "../../core/applications"
     }
   ],
   "compilerOptions": {

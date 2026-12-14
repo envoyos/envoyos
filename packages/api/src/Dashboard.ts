@@ -9,7 +9,13 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { uuid, workflowErrors } from "./Contract.ts"
 
 const text = Schema.String
-const link = Schema.Struct({ id: text, name: text, host: text })
+const link = Schema.Struct({
+  id: text,
+  name: text,
+  host: text,
+  icon: Schema.optionalKey(text),
+  origin: Schema.optionalKey(text)
+})
 const item = Schema.Struct({ id: text, app: text, title: text, updated: Schema.Int, status: text })
 const inventory = Schema.Literals([
   "sessions",

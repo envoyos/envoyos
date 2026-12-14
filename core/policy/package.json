@@ -1,0 +1,16 @@
+{
+  "name": "@envoyos/policy",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": {
+      "workspace-source": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "dependencies": {
+    "effect": "catalog:"
+  }
+}

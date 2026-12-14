@@ -279,7 +279,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         const inspect = db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
         const [current, sample] = yield* inspect
         assert.deepStrictEqual(current.storage, { stored: 0, reserved: body.length, limit: body.length })
-        assert.include(sample.capabilities, "mcp")
+        assert.deepStrictEqual(sample.capabilities, ["schedules"])
         assert.isTrue(sample.schedules.some((row) => row.name === "sample.capture.resume" && row.nextRun === 120000))
         const [, paused] = yield* inspect.pipe(Effect.provide(ConfigProvider.layer(
           ConfigProvider.fromUnknown({ SAMPLE_SCHEDULES_ENABLED: "false" })

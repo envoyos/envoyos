@@ -1,0 +1,59 @@
+/**
+ * Current installation state, resumable deployment and append-only decisions.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { epochMillis } from "@envoyos/database/Columns"
+import { core } from "@envoyos/database/schema/Core"
+import { boolean, index, integer, jsonb, text, uuid } from "drizzle-orm/pg-core"
+import type { Release } from "./Release.ts"
+
+/** @internal */
+export const installations = core.table("installations", {
+  id: uuid().primaryKey(),
+  slug: text().notNull().unique(),
+  origin: text().notNull().unique(),
+  publisher: text().notNull(),
+  digest: text().notNull(),
+  release: jsonb().$type<Release>().notNull(),
+  name: text(),
+  lockedName: text("locked_name"),
+  credential: text(),
+  revision: integer().notNull(),
+  status: text({ enum: ["provisioning", "active", "disabled", "removed", "failed"] }).notNull(),
+  grants: jsonb().$type<ReadonlyArray<string>>().notNull(),
+  healthy: boolean().notNull().default(false)
+})
+
+/** @internal */
+export const operations = core.table("installation_operations", {
+  operation: uuid().defaultRandom().primaryKey(),
+  installation: uuid().notNull().unique().references(() => installations.id, { onDelete: "cascade" }),
+  hash: text().notNull(),
+  step: integer().notNull().default(0),
+  revision: integer().notNull(),
+  origin: text().notNull().unique(),
+  digest: text().notNull(),
+  release: jsonb().$type<Release>().notNull(),
+  grants: jsonb().$type<ReadonlyArray<string>>().notNull(),
+  token: text().notNull(),
+  credential: text()
+})
+
+// Retain prior permission snapshots and decisions after the operator purges an installation.
+/** @internal */
+export const history = core.table("installation_history", {
+  id: uuid().defaultRandom().primaryKey(),
+  installation: uuid().notNull(),
+  at: epochMillis().notNull(),
+  actor: text().notNull(),
+  action: text().notNull(),
+  target: text().notNull(),
+  reason: text().notNull(),
+  outcome: text().notNull(),
+  requestId: text("request_id").notNull(),
+  previousRevision: integer("previous_revision").notNull(),
+  revision: integer().notNull(),
+  digest: text().notNull(),
+  grants: jsonb().$type<ReadonlyArray<string>>().notNull()
+}, (r) => [index("installation_history_lookup").on(r.installation, r.at)])

@@ -32,10 +32,9 @@ export const workloads = Effect.fnUntraced(
       const product = registeredProducts.find((item) => item.id === app)
       const enabled = entry?.scheduler ? yield* entry.scheduler.enabled : false
       const capabilities = new Set(product?.capabilities)
-      capabilities.add("storage")
-      capabilities.add("mcp")
+      if (entry?.mcp) capabilities.add("mcp")
       if (entry?.scheduler) capabilities.add("schedules")
-      capabilities.add("search")
+      if (entry?.search?.length) capabilities.add("search")
       if (product?.events?.length) capabilities.add("events")
 
       const runs = yield* tx.select({

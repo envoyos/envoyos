@@ -16,7 +16,7 @@ import { demoItems, guests, invitations } from "./Schema.ts"
 const Invite = Schema.Struct({
   label: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(100)),
   app: Schema.NonEmptyString,
-  role: Schema.Literals(["reader", "tester"]),
+  role: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
   days: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 30 })),
   redeemHours: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 168 }))
 })
@@ -41,7 +41,7 @@ const redeemable = (call: Call, invitationDigest: string) =>
   )
 
 /**
- * Checks whether an invitation can still be claimed for an enabled demo app.
+ * Checks whether an invitation can still be claimed for an active app.
  *
  * @stability unstable
  * @category predicates
@@ -51,7 +51,7 @@ export const invitationValid = Effect.fnUntraced(function*(call: Call, invitatio
   const [invite] = yield* call.tx.select({ app: invitations.app }).from(invitations)
     .where(redeemable(call, invitationDigest))
 
-  return !!invite && demoRegistered(call, invite.app)
+  return !!invite && (demoRegistered(call, invite.app) || !!call.installed?.some((app) => app.id === invite.app))
 })
 
 /**
@@ -158,7 +158,11 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
   if (call.actor?.kind !== "owner" || !call.actor.fresh) return yield* denied
 
   const owner = call.actor.id
-  if (!Schema.is(Invite)(input) || "email" in input || !demoRegistered(call, input.app)) return yield* denied
+  if (!Schema.is(Invite)(input) || "email" in input) return yield* denied
+  const installed = call.installed?.find((app) => app.slug === input.app)
+  if (installed) {
+    if (!["reader", "viewer"].includes(input.role) && !installed.grants.includes(input.role)) return yield* denied
+  } else if (!demoRegistered(call, input.app) || !["reader", "tester"].includes(input.role)) return yield* denied
 
   const id = randomUUID()
   const invitation = opaqueToken()
@@ -169,7 +173,8 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
     id,
     owner,
     label: input.label,
-    app: input.app,
+    // Reinstalling at the same slug must never inherit a previous invitation.
+    app: installed?.id ?? input.app,
     role: input.role,
     digest: sha256Base64Url(invitation),
     redeemUntil,
@@ -198,7 +203,7 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
   const owned = eq(invitations.owner, call.actor.id)
   if (op === "invitations") {
     return {
-      invitations: yield* call.tx.select({
+      invitations: (yield* call.tx.select({
         id: invitations.id,
         app: invitations.app,
         role: invitations.role,
@@ -208,7 +213,10 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
         revoked: invitations.revoked,
         redeemUntil: invitations.redeemUntil,
         expires: invitations.expires
-      }).from(invitations).where(owned).orderBy(desc(invitations.expires))
+      }).from(invitations).where(owned).orderBy(desc(invitations.expires))).map((row) => ({
+        ...row,
+        app: call.installed?.find((app) => app.id === row.app)?.slug ?? row.app
+      }))
     }
   }
   if (!call.actor.fresh) return yield* denied
@@ -230,12 +238,13 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
   const match = and(owned, eq(invitations.id, input.id))
 
   if (op === "reset") {
-    const [grant] = yield* call.tx.select({ id: invitations.id }).from(invitations).where(match).for("update")
-    if (!grant) return yield* denied
+    const [grant] = yield* call.tx.select({ id: invitations.id, app: invitations.app }).from(invitations).where(match)
+      .for("update")
+    if (!grant || !demoRegistered(call, grant.app)) return yield* denied
 
     yield* call.tx.delete(demoItems).where(eq(demoItems.grant, grant.id))
     yield* audit(call, "demo.reset", grant.id)
-    return grant
+    return { id: grant.id }
   }
   if (op !== "confirm" && op !== "cancel") return yield* denied
 

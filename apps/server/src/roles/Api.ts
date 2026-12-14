@@ -16,6 +16,7 @@ import { eventRoutes } from "../modules/events/Http.ts"
 import { fixtureRoutes, productSession } from "../modules/fixtures/http.ts"
 import { reads } from "../modules/fixtures/Reads.ts"
 import { commands } from "../modules/identity/Commands.ts"
+import { installedRoutes } from "../modules/identity/Installed.ts"
 import { applicationIntegrations, integrationRoutes } from "../modules/integrations/Http.ts"
 import { live } from "../modules/live/Http.ts"
 import { mcpRoutes } from "../modules/mcp/Http.ts"
@@ -24,6 +25,7 @@ import { recoveryRoutes } from "../modules/recovery/Http.ts"
 import { library, transfers } from "../modules/storage/http.ts"
 import { dashboardRoutes } from "../modules/system/Dashboard.ts"
 import { ownerRoutes } from "../modules/system/http.ts"
+import { installationRoutes } from "../modules/system/Installations.ts"
 import { browserTelemetry } from "../modules/telemetry/Browser.ts"
 import { telemetryRoutes } from "../modules/telemetry/Http.ts"
 import { webhookRoutes } from "../modules/webhooks/Http.ts"
@@ -46,6 +48,7 @@ export const apiRoutes = (config: ServerConfig) => {
   const modules = [
     ...fixtureRoutes(fixtures, revision),
     ...apps.filter((app) => !fixtures.includes(app)).map((app) => productSession(app.id)),
+    installationRoutes(ids),
     dashboardRoutes(config),
     telemetryRoutes(ids),
     recoveryRoutes(ids),
@@ -89,6 +92,7 @@ export const apiRoutes = (config: ServerConfig) => {
       Layer.provide([ownerRoutes(config), commands(config), ...modules.map(({ layer }) => layer)]),
       Layer.provide(HttpApiMiddleware.layerProblemDetails())
     ),
+    installedRoutes(config),
     ...fixtures.map((a) => reads(a.id)),
     HttpApiScalar.layer(api, { path: "/docs", scalar: { withDefaultFonts: false, agent: { disabled: true } } })
   )

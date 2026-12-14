@@ -6,6 +6,7 @@ export default defineConfig({
     "./core/database/src/schema/*.ts",
     "./core/identity/src/**/Schema.ts",
     "./core/sharing/src/Schema.ts",
+    "./core/applications/src/Schema.ts",
     "./core/settings/src/Schema.ts",
     "./core/search/src/Schema.ts",
     "./core/events/src/**/Schema.ts",

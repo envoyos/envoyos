@@ -1,0 +1,149 @@
+import { assert, layer } from "@effect/vitest"
+import { execute } from "@envoyos/applications/Deployment"
+import { change, decide, inventory, listActive, requireCredential } from "@envoyos/applications/Registry"
+import { signingBytes } from "@envoyos/applications/Release"
+import { sha256Hex } from "@envoyos/crypto/Digest"
+import { Database } from "@envoyos/database/Database"
+import type { Call } from "@envoyos/identity/Contract"
+import { Effect, Schema } from "effect"
+import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
+
+import { Postgres } from "../setup/Postgres.ts"
+import { exerciseSession } from "./InstalledSession.ts"
+
+function publisher(slug: string) {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519")
+  return (version: string) => {
+    const manifest = {
+      format: 1,
+      id: slug,
+      name: slug,
+      description: "Test application",
+      version,
+      surfaces: ["web", "api"],
+      capabilities: { required: ["entries.read"], optional: ["entries.write"] }
+    }
+    const descriptor = JSON.stringify({
+      manifest,
+      manifestDigest: sha256Hex(JSON.stringify(manifest)),
+      image: "ghcr.io/demo/" + slug + "@sha256:" + "a".repeat(64),
+      apiMajor: 1,
+      schema: { min: 1, max: 1 },
+      features: ["http", "postgres", "sessions"],
+      version
+    })
+    return {
+      signed: {
+        descriptor,
+        publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64url"),
+        signature: sign(null, signingBytes(descriptor), privateKey).toString("base64url")
+      },
+      origin: "https://" + slug + ".os.localhost",
+      grants: ["entries.read"]
+    }
+  }
+}
+const approval = Schema.decodeUnknownEffect(
+  Schema.Struct({ id: Schema.String, publisher: Schema.String, hash: Schema.String })
+)
+const operationId = Schema.decodeUnknownEffect(Schema.Struct({ operation: Schema.String }))
+const secret = Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.String }))
+
+layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) => {
+  it.effect("isolates releases and preserves the running version through a failed update", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        const actor = { id: randomUUID(), kind: "owner", fresh: true } as const
+        const transaction = <A, E>(work: (call: Call) => Effect.Effect<A, E>) =>
+          db.transaction((tx) => work({ actor, tx, now: 1234, apps: [], traceId: randomUUID(), origin: "local" }))
+        const run = (body: unknown) => transaction((call) => execute(call, "os.localhost", body))
+        const install = Effect.fnUntraced(function*(release: ReturnType<ReturnType<typeof publisher>>) {
+          const plan = yield* run({ action: "plan", ...release }).pipe(Effect.flatMap(approval))
+          const apply = { ...release, ...plan, action: "apply", credential: randomUUID() }
+          yield* Effect.flip(run({ ...apply, grants: ["entries.read", "entries.write"] }))
+          const { operation } = yield* run(apply).pipe(Effect.flatMap(operationId))
+          assert.deepStrictEqual(yield* run(apply).pipe(Effect.flatMap(operationId)), { operation })
+          yield* Effect.flip(run({ action: "activate", operation }))
+          const enroll = { action: "enroll", id: plan.id, token: apply.credential }
+          const { credential } = yield* run(enroll).pipe(Effect.flatMap(secret))
+          yield* Effect.flip(run(enroll))
+          for (const step of [1, 2, 3]) yield* run({ action: "progress", operation, step })
+          yield* run({ action: "activate", operation })
+          yield* Effect.flip(run(apply))
+          return { id: plan.id, credential, apply }
+        })
+        const journal = publisher("journal")
+        const release = journal("1.0.0")
+        yield* Effect.flip(run({ action: "plan", ...release, origin: "https://api.os.localhost" }))
+        yield* Effect.flip(run({ action: "plan", ...release, grants: [] }))
+        yield* Effect.flip(
+          run({
+            action: "plan",
+            ...release,
+            signed: { ...release.signed, descriptor: release.signed.descriptor + " " }
+          })
+        )
+        const first = yield* install(release)
+        const tasks = publisher("tasks")
+        const second = yield* install(tasks("1.0.0"))
+        yield* Effect.flip(transaction((call) => requireCredential(call, first.id, second.credential)))
+        yield* run({ action: "health", slug: "tasks", healthy: false, revision: 1 })
+        assert.deepStrictEqual((yield* transaction(listActive)).map((r) => r.id), [first.id])
+        yield* Effect.flip(transaction((call) => requireCredential(call, second.id, second.credential)))
+        yield* run({ action: "health", slug: "tasks", healthy: true, revision: 2 })
+        const update = journal("1.1.0")
+        const plan = yield* run({ action: "plan", ...update }).pipe(Effect.flatMap(approval))
+        const { operation } = yield* run({ action: "apply", ...update, ...plan, credential: randomUUID() }).pipe(
+          Effect.flatMap(operationId)
+        )
+        yield* run({ action: "fail", operation })
+        yield* transaction((call) => Effect.gen(function*() {
+          const row = yield* requireCredential(call, first.id, first.credential)
+          assert.strictEqual(row.release.version, "1.0.0")
+          assert.strictEqual(
+            (yield* decide(call, row, { operation: "entries.read", resource: "entry" })).decision,
+            "allow"
+          )
+          assert.strictEqual(
+            (yield* decide(call, row, { operation: "entries.write", resource: "entry" })).decision,
+            "deny"
+          )
+        }))
+        const rows = yield* transaction(inventory)
+        assert.strictEqual(rows.find((r) => r.id === first.id)?.lastUsed, 1234)
+        const revoked = yield* exerciseSession(db, first, second)
+        assert.isFalse(JSON.stringify(rows).includes(first.credential))
+        yield* run({ action: "lock", slug: "journal", name: "Private", revision: 1 })
+        yield* Effect.flip(transaction((call) => change(call, first.id, { action: "reset", revision: 2 })))
+        yield* Effect.flip(run({ action: "disable", slug: "journal", revision: 1 }))
+        yield* run({ action: "disable", slug: "journal", revision: 2 })
+        yield* Effect.flip(transaction((call) => requireCredential(call, first.id, first.credential)))
+        assert.deepStrictEqual((yield* transaction(listActive)).map((r) => r.id), [second.id])
+        yield* run({ action: "enable", slug: "journal", revision: 3 })
+        assert.strictEqual(
+          (yield* transaction((call) => requireCredential(call, first.id, first.credential))).revision,
+          4
+        )
+        yield* revoked
+        const moved = yield* install({ ...tasks("1.1.0"), origin: "https://todo.os.localhost" })
+        assert.strictEqual(moved.id, second.id)
+        yield* Effect.flip(transaction((call) => requireCredential(call, second.id, second.credential)))
+        const edited = yield* transaction((call) =>
+          change(call, moved.id, { action: "grants", revision: 4, grants: ["entries.read", "entries.write"] })
+        )
+        assert.strictEqual(edited.origin, "https://todo.os.localhost")
+        const decision = yield* transaction((call) =>
+          decide(call, edited, { operation: "entries.write", resource: "entry" }, true)
+        )
+        assert.strictEqual(decision.decision, "allow")
+        assert.isNull((yield* transaction(inventory)).find((r) => r.id === moved.id)?.lastUsed)
+        yield* run({ action: "disable", slug: "journal", revision: 4 })
+        yield* run({ action: "remove", slug: "journal", revision: 5 })
+        yield* run({ action: "purge", slug: "journal", revision: 6 })
+        yield* Effect.flip(run(first.apply))
+        assert.notStrictEqual((yield* install(release)).id, first.id)
+      }).pipe(Effect.provide(runtime))
+    }))
+})

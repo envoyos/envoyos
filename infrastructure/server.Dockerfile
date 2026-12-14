@@ -13,6 +13,8 @@ COPY core/storage/package.json core/storage/
 COPY core/crypto/package.json core/crypto/
 COPY core/cache/package.json core/cache/
 COPY core/settings/package.json core/settings/
+COPY core/applications/package.json core/applications/
+COPY core/policy/package.json core/policy/
 COPY core/search/package.json core/search/
 COPY core/events/package.json core/events/
 COPY core/integrations/package.json core/integrations/
@@ -42,6 +44,8 @@ COPY core/storage core/storage
 COPY core/crypto core/crypto
 COPY core/cache core/cache
 COPY core/settings core/settings
+COPY core/applications core/applications
+COPY core/policy core/policy
 COPY core/search core/search
 COPY core/events core/events
 COPY core/integrations core/integrations
@@ -66,6 +70,8 @@ COPY --from=build /workspace/core/storage/dist core/storage/dist
 COPY --from=build /workspace/core/crypto/dist core/crypto/dist
 COPY --from=build /workspace/core/cache/dist core/cache/dist
 COPY --from=build /workspace/core/settings/dist core/settings/dist
+COPY --from=build /workspace/core/applications/dist core/applications/dist
+COPY --from=build /workspace/core/policy/dist core/policy/dist
 COPY --from=build /workspace/core/search/dist core/search/dist
 COPY --from=build /workspace/core/events/dist core/events/dist
 COPY --from=build /workspace/core/integrations/dist core/integrations/dist

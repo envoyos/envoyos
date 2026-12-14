@@ -5,26 +5,31 @@
  * @since 0.0.1
  */
 import { system } from "@envoyos/api/Api"
-import { Database } from "@envoyos/database/Database"
+import { listActive, visible } from "@envoyos/applications/Registry"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
-import { appCookie } from "@envoyos/identity/Sessions"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect } from "effect"
-import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
+import { randomUUID } from "node:crypto"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { appSession, context } from "../identity/BrowserSession.ts"
+import { session } from "../identity/BrowserSession.ts"
 
-const owner = Effect.gen(function*() {
-  const request = yield* HttpServerRequest.HttpServerRequest
-  if (request.headers.authorization !== undefined || !request.cookies[appCookie("system")]) return yield* denied
-  const db = yield* Database
-  return yield* db.transaction((tx) => Effect.gen(function*() {
-    const { actor } = yield* appSession(yield* context(tx, request, []), request, "system")
-    if (actor.kind !== "owner") return yield* denied
-  })).pipe(Effect.catch((e) => e instanceof Unauthorized ? denied : Effect.die(e)))
-})
+const failure = (error: unknown) =>
+  error instanceof Unauthorized ? error : { _tag: "Unavailable" as const, requestId: randomUUID() }
+
+const catalog = session([], "system", (call) => Effect.gen(function*() {
+  const rows = yield* listActive(call)
+  return rows.map((row) => ({
+    id: row.slug,
+    host: new URL(row.origin).host,
+    name: visible(row).name,
+    proxy: false,
+    ...(row.release.manifest.icon ? { icon: row.release.manifest.icon } : {}),
+    commands: [],
+    capabilities: row.grants
+  }))
+})).pipe(Effect.mapError(failure))
 
 /**
  * Restricts status and application discovery to a system owner session.
@@ -36,7 +41,7 @@ const owner = Effect.gen(function*() {
 export const ownerRoutes = (config: ServerConfig) =>
   HttpApiBuilder.group(HttpApi.make("workspace").add(system), "system", (handlers) => handlers.handleAll({
     status: () =>
-      Effect.as(owner, {
+      Effect.as(session([], "system", () => Effect.void).pipe(Effect.mapError(failure)), {
         version: platformVersion,
         revision: config.revision,
         ready: true,
@@ -52,10 +57,13 @@ export const ownerRoutes = (config: ServerConfig) =>
           "machines"
         ]
       }),
-    applications: () => Effect.as(owner, config.apps),
+    applications: () => Effect.map(catalog, (installed) => [...config.apps, ...installed]),
     application: ({ params }) =>
       Effect.andThen(
-        owner,
-        () => Effect.fromNullishOr(config.apps.find((a) => a.id === params.id)).pipe(Effect.catch(() => denied))
+        catalog,
+        (installed) =>
+          Effect.fromNullishOr([...config.apps, ...installed].find((a) => a.id === params.id)).pipe(
+            Effect.catch(() => denied)
+          )
       )
   }))

@@ -4,6 +4,8 @@
  * @since 0.0.1
  */
 import { dashboard } from "@envoyos/api/Dashboard"
+import { listActive, visible } from "@envoyos/applications/Registry"
+import { installations } from "@envoyos/applications/Schema"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { invitationAccess } from "@envoyos/identity/access/Invitations"
 import { devices, invitations } from "@envoyos/identity/access/Schema"
@@ -15,7 +17,7 @@ import { sharing } from "@envoyos/sharing/Shares"
 import { objects, uploads } from "@envoyos/storage/uploads/Schema"
 import { machines } from "@envoyos/workflows/machines/Schema"
 import { approvals, runs } from "@envoyos/workflows/Schema"
-import { and, count, desc, eq, gt, isNull, lt, sum } from "drizzle-orm"
+import { and, count, desc, eq, gt, isNull, lt, sql, sum } from "drizzle-orm"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
@@ -74,9 +76,20 @@ export function dashboardRoutes(config: ServerConfig) {
             .where(and(eq(devices.owner, actor.id), eq(devices.revoked, false))).limit(24)
 
           return {
-            apps: config.apps.filter((app) =>
-              app.capabilities?.includes("web") || config.fixtures && ["alpha", "beta"].includes(app.id)
-            ).map(({ id, name, host }) => ({ id, name, host: host + config.suffix })),
+            apps: [
+              ...config.apps.filter((app) =>
+                app.capabilities?.includes("web") || config.fixtures && ["alpha", "beta"].includes(app.id)
+              ).map(({ id, name, host }) => ({ id, name, host: host + config.suffix })),
+              ...(yield* listActive(call)).filter((row) => row.release.manifest.surfaces?.includes("web")).map(
+                (row) => ({
+                  id: row.slug,
+                  name: visible(row).name,
+                  host: new URL(row.origin).host,
+                  ...(row.release.manifest.icon ? { icon: row.release.manifest.icon } : {}),
+                  origin: row.origin
+                })
+              )
+            ],
             inbox: messages.map(({ id, app, content, updated, read }) => ({
               id,
               app,
@@ -135,14 +148,15 @@ export function dashboardRoutes(config: ServerConfig) {
               return yield* tx.select({
                 id: invitations.id,
                 name: invitations.label,
-                app: invitations.app,
+                app: sql<string>`coalesce(${installations.slug}, ${invitations.app})`,
+                demo: sql<boolean>`${invitations.app} in ('alpha', 'beta')`,
                 role: invitations.role,
                 guest: invitations.guestId,
                 expires: invitations.expires,
                 confirmed: invitations.confirmed,
                 revoked: invitations.revoked
               })
-                .from(invitations).where(
+                .from(invitations).leftJoin(installations, sql`${installations.id}::text = ${invitations.app}`).where(
                   and(eq(invitations.owner, actor.id), cursor ? lt(invitations.id, cursor) : undefined)
                 ).orderBy(desc(invitations.id)).limit(50)
             case "credentials":

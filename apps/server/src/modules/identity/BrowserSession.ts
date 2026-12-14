@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { active, allowsLogin } from "@envoyos/applications/Registry"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { demoAllowed } from "@envoyos/identity/access/Invitations"
@@ -134,7 +135,19 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
       if (!/^[a-zA-Z0-9_-]{43}$/.test(state)) return yield* denied
       const session = yield* resolve(call, request.cookies[familyCookie])
       if (!session) return HttpServerResponse.redirect(home + "/auth?continue=" + state)
-      return HttpServerResponse.redirect(yield* issueCode(call, state, session.id))
+      const flow = yield* issueCode(call, state, session.id)
+      if (flow.app.startsWith("installed:")) {
+        const installation = yield* active(call, flow.app.split(":")[1])
+        if (
+          flow.app !== "installed:" + installation.id + ":" + installation.revision ||
+          flow.callback !== installation.origin + "/auth/callback" ||
+          !(yield* allowsLogin({ ...call, actor: session.actor }, installation))
+        ) return yield* denied
+      }
+
+      return HttpServerResponse.redirect(flow.location).pipe(
+        HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
+      )
     }
     const share = host === "share." + domain
     const [, prefix, route] = url.pathname.split("/")

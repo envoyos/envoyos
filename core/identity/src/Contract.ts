@@ -32,6 +32,9 @@ export type Call = {
   readonly origin: string
   readonly traceId: string
   readonly apps: ReadonlyArray<string>
+  readonly installed?: ReadonlyArray<
+    { readonly id: string; readonly slug: string; readonly grants: ReadonlyArray<string> }
+  >
 }
 
 /**

@@ -1235,6 +1235,9 @@ importers:
         specifier: workspace:*
         version: link:../sdk
     devDependencies:
+      '@envoyos/testing':
+        specifier: workspace:*
+        version: link:../testing
       effect:
         specifier: 'catalog:'
         version: 4.2.1

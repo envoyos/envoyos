@@ -1,4 +1,4 @@
-# Sdk access contracts
+# SDK access contracts
 
 Describe a requested operation and a time-limited resource grant with Effect Schema.
 

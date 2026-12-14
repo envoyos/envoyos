@@ -17,6 +17,7 @@
     "@envoyos/sdk": "workspace:*"
   },
   "devDependencies": {
+    "@envoyos/testing": "workspace:*",
     "effect": "catalog:"
   },
   "peerDependencies": {

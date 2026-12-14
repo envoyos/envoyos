@@ -3,8 +3,12 @@
  * @stability experimental
  * @since 0.0.1
  */
-import { AccessDenied, type Grant, type Operation } from "@envoyos/sdk/Access"
-import { Clock, Effect } from "effect"
+import { AccessDenied, Grant, Operation } from "@envoyos/sdk/Access"
+import { Clock, Effect, Schema } from "effect"
+
+const validOperation = Schema.is(Operation)
+const validGrant = Schema.is(Grant)
+const sameOperation = Schema.toEquivalence(Operation)
 
 /**
  * Fail with AccessDenied unless an exact grant is valid at the current Effect clock time.
@@ -16,13 +20,10 @@ export const authorize = Effect.fn("App.authorize")(function*(
   request: typeof Operation.Type,
   grants: ReadonlyArray<typeof Grant.Type>
 ) {
-  const now = yield* Clock.currentTimeMillis
+  if (!validOperation(request)) return yield* new AccessDenied()
 
-  const allowed = grants.some((grant) =>
-    grant.installation === request.installation && grant.app === request.app &&
-    grant.actor === request.actor && grant.capability === request.capability &&
-    grant.resource === request.resource && grant.expiresAt > now
-  )
+  const now = yield* Clock.currentTimeMillis
+  const allowed = grants.some((grant) => validGrant(grant) && grant.expiresAt > now && sameOperation(request, grant))
 
   if (!allowed) return yield* new AccessDenied()
 })

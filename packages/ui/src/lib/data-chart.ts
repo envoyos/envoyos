@@ -18,7 +18,13 @@ export function ticks(max: number, steps = 4): ReadonlyArray<number> {
   return Array.from({ length: steps + 1 }, (_, index) => (max / steps) * index)
 }
 
-/** Monotone cubic (Fritsch–Carlson): smooth, and never overshoots past a data point. */
+/**
+ * Draws a smooth path through points ordered by x. Each segment stays between its endpoint values.
+ *
+ * @stability unstable
+ * @category charts
+ * @since 0.0.1
+ */
 export function smoothPath(points: ReadonlyArray<Point>): string {
   const count = points.length
   const first = points[0]
@@ -43,7 +49,9 @@ export function smoothPath(points: ReadonlyArray<Point>): string {
     }
     const before = slopes[index - 1] ?? 0
     const after = slopes[index] ?? 0
-    return before * after <= 0 ? 0 : (before + after) / 2
+
+    // The harmonic mean bounds each tangent by twice the smaller slope.
+    return before * after <= 0 ? 0 : 2 * before * after / (before + after)
   })
   let path = `M${first.x},${first.y}`
   for (let index = 0; index < count - 1; index++) {

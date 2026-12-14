@@ -45,6 +45,39 @@ const principal = (owner: string, apps: ReadonlyArray<string>): Principal => ({
   trace: randomUUID()
 })
 
+interface Cursor {
+  readonly at: number
+  readonly seen: ReadonlyMap<string, number>
+}
+
+/** @internal */
+export function logPage(rows: typeof Telemetry.records.Type["rows"], previous: Cursor = { at: -1, seen: new Map() }) {
+  const lines: Array<string> = []
+  const at = Math.max(previous.at, ...rows.map((row) => row.at))
+  const seen = new Map(at === previous.at ? previous.seen : [])
+  const remaining = new Map(previous.seen)
+
+  // Providers can return several indistinguishable entries in the same millisecond.
+  for (const row of [...rows].reverse()) {
+    if (row.at < previous.at) continue
+
+    const line = JSON.stringify(row)
+    const count = remaining.get(line) ?? 0
+
+    if (count > 0) {
+      remaining.set(line, count - 1)
+      continue
+    }
+
+    if (row.at === at) seen.set(line, (seen.get(line) ?? 0) + 1)
+    lines.push(line)
+  }
+
+  const gap = rows.length >= 100 && lines.length > 0 && rows.every((row) => row.at >= previous.at)
+
+  return { lines, gap, cursor: { at, seen } }
+}
+
 /**
  * Inject the operator's enrolled-owner check and scoped database runtime.
  *
@@ -94,14 +127,14 @@ export const telemetryCommands = (asOwner: Owner) => {
 
         if (!options.follow) return result
 
-        let cursor = -1
+        let cursor: Cursor | undefined
 
         while (true) {
-          for (const row of [...result.rows].reverse()) {
-            if (row.at > cursor) yield* Console.log(JSON.stringify(row))
-          }
+          const page = logPage(result.rows, cursor)
+          if (page.gap) yield* Console.warn("Log page reached 100 entries. Some records may be missing.")
 
-          cursor = Math.max(cursor, ...result.rows.map((row) => row.at))
+          for (const line of page.lines) yield* Console.log(line)
+          cursor = page.cursor
 
           yield* Effect.sleep("5 seconds")
 

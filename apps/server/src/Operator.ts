@@ -9,19 +9,22 @@ import * as Library from "@envoyos/agents/library/Context"
 import * as Memory from "@envoyos/agents/library/Memory"
 import * as Agents from "@envoyos/agents/Runs"
 import * as Budgets from "@envoyos/ai/Budgets"
+import { AIError } from "@envoyos/ai/Errors"
 import * as Compare from "@envoyos/ai/evaluations/Compare"
 import * as Models from "@envoyos/ai/Models"
 import * as Reports from "@envoyos/ai/Reports"
 import { uuid } from "@envoyos/api/Contract"
 import { execute as deployApplication } from "@envoyos/applications/Deployment"
+import { Conflict } from "@envoyos/applications/Registry"
+import { ReleaseError } from "@envoyos/applications/Release"
 import { Database } from "@envoyos/database/Database"
 import { catalogue, EventError } from "@envoyos/events/Events"
 import * as History from "@envoyos/events/History"
 import * as Replay from "@envoyos/events/Replay"
-import { type Call, denied } from "@envoyos/identity/Contract"
+import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import type { Principal } from "@envoyos/integrations/Authority"
+import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
@@ -40,6 +43,7 @@ import * as Machines from "@envoyos/workflows/Machines"
 import { prune } from "@envoyos/workflows/Retention"
 import * as Runs from "@envoyos/workflows/Runs"
 import * as Schedules from "@envoyos/workflows/Schedules"
+import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
 import { Clock, Config, ConfigProvider, Console, Effect, Option, Schema, Stdio, Stream } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
@@ -55,11 +59,17 @@ const key = Flag.String("key").pipe(Flag.withSchema(uuid))
 const print = <A, E>(work: Effect.Effect<A, E, Database | Credentials>, format?: (value: A) => string) =>
   work.pipe(
     Effect.provide([Database.layer, Credentials.optionalLayer]),
-    Effect.mapError((error) =>
-      error instanceof JobError || error instanceof EventError
-        ? error.reason
-        : "Operation failed. Check the owner, permissions and database configuration."
-    ),
+    Effect.mapError((error) => {
+      if (
+        error instanceof JobError || error instanceof EventError || error instanceof ScheduleError ||
+        error instanceof AIError || error instanceof IntegrationError || error instanceof Webhooks.WebhookError ||
+        error instanceof ReleaseError
+      ) return error.reason
+
+      if (error instanceof Conflict || error instanceof Unauthorized) return error._tag
+
+      return "Operation failed. Check the owner, permissions and database configuration."
+    }),
     Effect.flatMap((value) => Console.log(format ? format(value) : JSON.stringify(value)))
   )
 

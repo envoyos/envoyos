@@ -9,6 +9,7 @@ import { Database } from "@envoyos/database/Database"
 import { runMigrations } from "@envoyos/database/migrations/Runner"
 import { platformVersion } from "@envoyos/protocol/Version"
 import * as Bundle from "@envoyos/recovery/archive/Bundle"
+import { ArchiveError } from "@envoyos/recovery/archive/Encryption"
 import * as Repository from "@envoyos/recovery/archive/Repository"
 import * as Backup from "@envoyos/recovery/Backup"
 import * as Health from "@envoyos/recovery/Health"
@@ -17,7 +18,7 @@ import { database, identifier, RecoveryError } from "@envoyos/recovery/RecoveryP
 import * as Isolation from "@envoyos/recovery/restore/Isolation"
 import * as Quarantine from "@envoyos/recovery/restore/Quarantine"
 import * as Verification from "@envoyos/recovery/Verification"
-import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
+import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Config, ConfigProvider, Console, Effect, FileSystem, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
@@ -30,6 +31,8 @@ const print = <A, E, R>(work: Effect.Effect<A, E, R>) =>
       if (error instanceof RecoveryError || error instanceof Quarantine.QuarantineError) {
         return "Recovery refused: " + error.reason
       }
+      if (error instanceof ArchiveError) return "Recovery could not " + error.step + " the archive."
+      if (error instanceof ProviderError) return "Recovery storage failed: " + error.reason
       if (error instanceof InventoryError) return "Inventory " + error.reason + " " + error.ids.join(",")
 
       return "Recovery failed. Check credentials, repository, configuration and schema."

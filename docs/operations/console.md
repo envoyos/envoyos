@@ -88,7 +88,9 @@ pnpm incidents silence <id> --minutes 30
 pnpm incidents resolve <id>
 ```
 
-The retention command shows bundled defaults or directs you to Axiom's dataset settings. Confirm the deployed limits before relying on them. Follow mode polls every five seconds and can miss bursts above 100 records. Stop it with Ctrl+C.
+The retention command shows bundled defaults or directs you to Axiom's dataset settings. Confirm the deployed limits before relying on them.
+
+Follow mode polls every five seconds. It counts repeat entries at the latest timestamp so new entries in the same millisecond still appear. A warning on standard error means the 100-record page may have omitted earlier entries. Narrow the filters or check the provider for gaps. Stop with Ctrl+C.
 
 Use `telemetryClient(baseUrl, csrf)` for typed browser requests. For an indented [waterfall](tracing.md), run `pnpm traces inspect <trace-id> --tree`. JSON remains the default for scripts.
 

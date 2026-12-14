@@ -110,6 +110,12 @@ export function Confirm(
           {action === "disconnect" && (
             <p>Apps using this account will lose access. Check the app list before continuing.</p>
           )}
+          {action === "unbind" && (
+            <p>
+              Agents using this access will pause at their next automatic run. Review and save each affected agent to
+              resume it.
+            </p>
+          )}
           {action === "removeBudget" && (
             <p>Removing this {String(row.period)} limit allows spending up to any other applicable limits.</p>
           )}

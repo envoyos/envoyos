@@ -8,7 +8,7 @@ const results: Record<string, { readonly message: string; readonly failed: boole
   connected: { message: "Google account connected.", failed: false },
   cancelled: { message: "Google connection cancelled. No account was added.", failed: true },
   signin: {
-    message: "Your session ended before Google finished. Sign in, then connect the account again.",
+    message: "Verify your identity again, then reconnect Google.",
     failed: true
   },
   expired: { message: "The Google sign-in link expired. Start the connection again.", failed: true },

@@ -285,7 +285,7 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                   (
                     <p className="text-xs text-fg-muted">
                       {kind === "file"
-                        ? "Only permitted operations are shown. With per-file access, this app can edit files it opened or created."
+                        ? "Google limits edits to files this app opened or created. To refresh permissions, choose Discover, then More until you see the file."
                         : "Google account permissions limit the operations available for this target."}
                     </p>
                   )}

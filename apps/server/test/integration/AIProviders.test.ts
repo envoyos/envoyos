@@ -4,7 +4,7 @@ import { validators } from "@envoyos/ai/generation/Structured"
 import type { Profile } from "@envoyos/ai/Models"
 import { discover, dispatch, prepare } from "@envoyos/ai/providers/Transport"
 import type * as AI from "@envoyos/protocol/AI"
-import { ConfigProvider, Effect, Layer, Redacted } from "effect"
+import { ConfigProvider, Effect, Layer, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
@@ -33,7 +33,14 @@ const receiver = HttpRouter.serve(
       }
 
       if (path === "/api.anthropic.com/v1/messages" && request.headers["x-api-key"] === token) {
-        return reply({ content: [{ type: "text", text: "ok" }], usage: { input_tokens: 5, output_tokens: 2 } })
+        const body = yield* request.json.pipe(Effect.orDie)
+        const truncated = Schema.is(Schema.Struct({ max_tokens: Schema.Literal(1) }))(body)
+
+        return reply({
+          content: [{ type: "text", text: "ok" }],
+          stop_reason: truncated ? "max_tokens" : "end_turn",
+          usage: { input_tokens: 5, output_tokens: 2 }
+        })
       }
 
       if (
@@ -164,6 +171,12 @@ layer(receiver)("Model adapters", (it) => {
         assert.strictEqual(result.counts?.input, 5)
       }
     }))
+
+  it.effect("rejects a truncated Anthropic reply even when it contains text", () => Effect.gen(function*() {
+    const error = yield* Effect.flip(run("anthropic", { maxTokens: 1 }))
+
+    assert.strictEqual(error.reason, "Malformed")
+  }))
 
   it.effect("encodes audio as multipart and separates images and vectors from text", () => Effect.gen(function*() {
     const audio = yield* run("openai", { mode: "transcription", media: { mime: "audio/wav", base64: "Ynl0ZXM=" } })

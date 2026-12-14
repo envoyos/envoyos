@@ -48,6 +48,7 @@ const block = Schema.Struct({
 const envelope = Schema.fromJsonString(Schema.Struct({
   type: optionalText,
   error: Schema.optionalKey(Schema.Json),
+  stop_reason: Schema.optionalKey(Schema.NullOr(Schema.String)),
   text: optionalText,
   choices: Schema.optionalKey(Schema.Array(Schema.Struct({
     delta: Schema.optionalKey(message),
@@ -71,8 +72,6 @@ const envelope = Schema.fromJsonString(Schema.Struct({
 const parse = Schema.decodeUnknownEffect(envelope)
 
 type Call = { id: string; name: string; arguments: string; input?: Schema.JsonObject | undefined }
-
-const malformed = reject("Malformed")
 
 /**
  * Each stream accumulates only its own tool argument fragments and usage counters.
@@ -100,16 +99,17 @@ export function collector(
       return ""
     }
 
-    if (streaming && ended) return yield* malformed
+    if (streaming && ended) return yield* reject("Malformed")
 
-    const packet = yield* parse(raw).pipe(Effect.mapError(() => malformed))
+    const packet = yield* parse(raw).pipe(Effect.mapError(() => reject("Malformed")))
     const choice = packet.choices?.[0]
     const message = choice?.delta ?? choice?.message
 
     if (
       packet.error || packet.type === "error" || choice?.finish_reason === "length" ||
-      choice?.finish_reason === "content_filter" || packet.delta?.stop_reason === "max_tokens"
-    ) return yield* malformed
+      choice?.finish_reason === "content_filter" || packet.stop_reason === "max_tokens" ||
+      packet.delta?.stop_reason === "max_tokens"
+    ) return yield* reject("Malformed")
 
     if (packet.type === "message_stop") ended = true
 
@@ -148,12 +148,12 @@ export function collector(
     if (packet.delta?.partial_json) {
       const current = calls.get(packet.index ?? 0)
 
-      if (!current) return yield* malformed
+      if (!current) return yield* reject("Malformed")
 
       current.arguments += packet.delta.partial_json
     }
 
-    if (calls.size > 64) return yield* malformed
+    if (calls.size > 64) return yield* reject("Malformed")
 
     text += delta
 
@@ -161,7 +161,7 @@ export function collector(
   })
 
   const finish = Effect.fnUntraced(function*() {
-    if (!ended) return yield* malformed
+    if (!ended) return yield* reject("Malformed")
 
     const tools: Array<typeof AI.result.Type["tools"][number]> = []
 
@@ -169,26 +169,26 @@ export function collector(
       const check = checks.tools.get(call.name)
       const args = call.arguments ?
         yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.JsonObject))(call.arguments)
-          .pipe(Effect.mapError(() => malformed)) :
+          .pipe(Effect.mapError(() => reject("Malformed"))) :
         call.input
 
       if (!call.id || !check || !args || !check(args) || tools.some((tool) => tool.id === call.id)) {
-        return yield* malformed
+        return yield* reject("Malformed")
       }
 
       tools.push({ id: call.id, name: call.name, input: args })
     }
 
     if (input.mode === "embedding" ? !vector : input.mode === "image" ? !image : !text && !tools.length) {
-      return yield* malformed
+      return yield* reject("Malformed")
     }
 
     const object = checks.schema ?
       yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text)
-        .pipe(Effect.mapError(() => malformed)) :
+        .pipe(Effect.mapError(() => reject("Malformed"))) :
       undefined
 
-    if (checks.schema && !checks.schema(object)) return yield* malformed
+    if (checks.schema && !checks.schema(object)) return yield* reject("Malformed")
 
     let counts: Counts | undefined
     const cached = reported.cache_read_input_tokens ?? reported.prompt_tokens_details?.cached_tokens ?? 0
@@ -198,7 +198,7 @@ export function collector(
       reported.input_tokens + cached + (reported.cache_creation_input_tokens ?? 0))
 
     if (tokens !== undefined && output !== undefined) {
-      if (cached > tokens || tokens > 2147483647) return yield* malformed
+      if (cached > tokens || tokens > 2147483647) return yield* reject("Malformed")
 
       counts = {
         input: tokens,

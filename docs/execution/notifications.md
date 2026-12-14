@@ -34,7 +34,7 @@ Post `{"code":"12345678"}` with the received eight digits to `/system/notificati
 
 ### Telegram
 
-Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` in `.env.dev.local` for development or the [private provider environment](../platform/infrastructure.md) in production. Set `ENVIRONMENT=development` to poll on the scheduler. Production is the default. A single bot can move from development to production. For simultaneous use, give development a separate bot. Development leaves existing webhooks alone. Production requires `TELEGRAM_WEBHOOK_SECRET` (32 to 256 URL-safe letters, digits, underscores or hyphens). The API registers `https://api.<domain>/integrations/telegram/updates` and checks Telegram's secret header before reading each update.
+Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` in `.env.dev.local` for development or the [private provider environment](../platform/infrastructure.md) in production. Set `ENVIRONMENT=development` to poll on the scheduler. Production is the default. A single bot can move from development to production. For simultaneous use, give development a separate bot. Development leaves existing webhooks alone. Production requires `TELEGRAM_WEBHOOK_SECRET` (32 to 256 URL-safe letters, digits, underscores or hyphens). Registration runs in the background and retries once a minute on failure. The API registers `https://api.<domain>/integrations/telegram/updates` and checks Telegram's secret header before reading each update.
 
 In Console, open Notifications and choose Connect Telegram. Open the private link and press Start within 15 minutes. Pairing again replaces the previous chat. Disabling the channel or sending /unlink disconnects all apps.
 

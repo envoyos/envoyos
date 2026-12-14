@@ -22,7 +22,7 @@ import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import { exchange } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { ConfigProvider, Effect, Schema } from "effect"
+import { ConfigProvider, Deferred, Effect, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import * as Redacted from "effect/Redacted"
 import { TestClock } from "effect/testing"
@@ -80,12 +80,44 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
     const secret = secretHex()
     for (const environment of ["development", "production"]) {
       const { calls, forward } = yield* receiver
-      const request = yield* webhook(db, forward, environment, secret)
+      const menu = yield* Deferred.make<void>()
+      const request = yield* webhook(
+        db,
+        async (url, init) => {
+          const response = await forward(url, init)
+          if (String(url).endsWith("/setMyCommands")) Deferred.doneUnsafe(menu, Effect.void)
+          return response
+        },
+        environment,
+        secret
+      )
       assert.strictEqual((yield* request("wrong")).status, environment === "production" ? 401 : 404)
-      if (environment === "production") assert.strictEqual((yield* request(secret)).status, 400)
+      if (environment === "production") {
+        assert.strictEqual((yield* request(secret)).status, 400)
+        yield* Deferred.await(menu)
+      }
       assert.sameMembers(calls, environment === "production" ? ["setWebhook", "setMyCommands"] : [])
     }
   }))
+  it.effect("keeps the authenticated route available while Telegram registration is offline", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const db = yield* Database.pipe(Effect.provide(runtime))
+      const secret = secretHex()
+      const attempted = yield* Deferred.make<void>()
+      const request = yield* webhook(
+        db,
+        async () => {
+          Deferred.doneUnsafe(attempted, Effect.void)
+          return new Response(null, { status: 503 })
+        },
+        "production",
+        secret
+      )
+      assert.strictEqual((yield* request("wrong")).status, 401)
+      yield* Deferred.await(attempted)
+      assert.strictEqual((yield* request(secret)).status, 400)
+    }))
   it.effect("rechecks digest eligibility and isolates rejected push and uncertain Telegram sends", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(now)

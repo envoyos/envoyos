@@ -1,5 +1,5 @@
 import * as TelegramChat from "@effect/chat-telegram/TelegramChat"
-import { Config } from "effect"
+import { Config, Schedule } from "effect"
 import * as Chat from "effect/chat/Chat"
 import type * as ChatAdapter from "effect/chat/ChatAdapter"
 import type * as ChatInteraction from "effect/chat/ChatInteraction"
@@ -47,10 +47,17 @@ export const telegramWebhook = <D extends ChatInteraction.Definition>(
     const config = yield* TelegramConfig
     if (!config.token || (yield* environment) !== "production") return Layer.empty
     const secretToken = yield* Config.Redacted("TELEGRAM_WEBHOOK_SECRET")
-    const register = Layer.effectDiscard(Effect.gen(function*() {
-      yield* TelegramChat.setWebhook({ url: origin + path, secretToken })
-      yield* TelegramChat.setCommands(commands)
-    }))
+    const register = Layer.effectDiscard(
+      Effect.gen(function*() {
+        yield* TelegramChat.setWebhook({ url: origin + path, secretToken })
+        yield* TelegramChat.setCommands(commands)
+      }).pipe(
+        Effect.timeout("15 seconds"),
+        Effect.tapError(() => Effect.logWarning("Telegram webhook registration failed")),
+        Effect.retry(Schedule.spaced("1 minute")),
+        Effect.forkScoped
+      )
+    )
     return Layer.merge(TelegramChat.layerWebhook({ path, secretToken }), register)
       .pipe(
         Layer.provide(adapterOf(config.token))

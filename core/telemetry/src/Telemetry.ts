@@ -73,6 +73,7 @@ const messages = new Map<string, string>([
   ["Search provider unavailable, using PostgreSQL", "Search.query"],
   ["Tool cancellation could not be confirmed", "Mcp.cancel"],
   ["Account health check unavailable", "Accounts.probe"],
+  ["Telegram webhook registration failed", "Telegram.register"],
   ["Telegram adapter unavailable", "Telegram.adapter"],
   ["Telegram command menu unavailable", "Telegram.menu"],
   ["Telegram: polling for updates", "Telegram.poll"],

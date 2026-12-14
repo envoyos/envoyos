@@ -64,10 +64,10 @@ export const edgeConfig = Effect.gen(function*() {
     "ui.os.localhost {\n  import static uikit\n}"
   )
 
-  const path = ".personal-os/sites.caddy"
+  const path = ".envoyos/sites.caddy"
   const contents = sites.join("\n") + "\n"
   if (!(yield* fs.exists(path)) || (yield* fs.readFileString(path)) !== contents) {
-    yield* fs.makeDirectory(".personal-os", { recursive: true })
+    yield* fs.makeDirectory(".envoyos", { recursive: true })
     yield* fs.writeFileString(path, contents)
   }
 

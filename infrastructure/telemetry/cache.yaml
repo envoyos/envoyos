@@ -19,4 +19,4 @@ services:
 
 secrets:
   redis_exporter:
-    file: ${REDIS_EXPORTER_FILE:-/run/personal-os/redis_exporter}
+    file: ${REDIS_EXPORTER_FILE:-/run/envoyos/redis_exporter}

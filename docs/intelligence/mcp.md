@@ -31,7 +31,7 @@ Choose up to 250 binding grants. Each must belong to a selected app. A scope wit
 Read `GET /system/mcp/catalogue` for installed tools, prompts, skills and resources.
 
 Choose a lifetime of 60–31,536,000 seconds. Store the returned `token` in the client's secret store
-immediately. Personal OS saves only its digest. Send `Authorization: Bearer <token>` on every MCP request. The MCP host
+immediately. EnvoyOS saves only its digest. Send `Authorization: Bearer <token>` on every MCP request. The MCP host
 rejects cookies and Origin headers. To rotate a token or change grants, issue a new client and revoke the old one.
 
 ## Discover and call tools
@@ -39,7 +39,7 @@ rejects cookies and Origin headers. To rotate a token or change grants, issue a 
 Run `workspace.search` with an optional query and offset to browse 20 operations per page. Use `workspace.describe` with
 `binding` and `operation` for the input and output schemas. Call the named tool with `binding`, a unique `key`,
 `input` and an optional `cursor`. Alternatively, call `workspace.execute` with the same arguments plus `operation`.
-Personal OS checks the current revision and target. Reuse a key only when retrying the same request with the same client.
+EnvoyOS checks the current revision and target. Reuse a key only when retrying the same request with the same client.
 
 When a write needs approval, check `workspace.approvals`. The owner reviews `GET /system/executions/:id/review` and
 posts the review digest and an `action` of `approve` or `reject` to `/system/executions/:id/decision`. Retry the

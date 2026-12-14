@@ -147,7 +147,7 @@ export const test = Effect.fn("Notifications.test")(function*(owner: string) {
       urgency: "normal",
       dedupe: randomUUID(),
       title: "Test notification",
-      summary: "Your Personal OS inbox is ready."
+      summary: "Your EnvoyOS inbox is ready."
     })
   )
 })

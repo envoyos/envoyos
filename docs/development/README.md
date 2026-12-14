@@ -64,8 +64,8 @@ Run `pnpm dev` after changes. It builds the sites and the server, then prints th
 Caddy issues local certificates. The CLI leaves system trust unchanged. To inspect a site with curl, copy the public development CA from your checkout's edge container. Use the project name printed by the CLI.
 
 ```sh
-docker cp "${project}-edge-1:/data/caddy/pki/authorities/local/root.crt" .personal-os/root.crt
-curl --cacert .personal-os/root.crt "https://api.os.localhost:${port}/openapi.json"
+docker cp "${project}-edge-1:/data/caddy/pki/authorities/local/root.crt" .envoyos/root.crt
+curl --cacert .envoyos/root.crt "https://api.os.localhost:${port}/openapi.json"
 ```
 
 Alpha calls the central API at `/alpha/example`. Beta opts into a same-origin proxy at `/api/example`. Caddy rewrites it to `/beta/example`. The server checks the host and browser origin against the enabled app's prefix. Use `DISABLED=beta pnpm dev` to remove Beta and its API. Run `pnpm dev` again to restore it.
@@ -90,7 +90,7 @@ Keep optional server overrides in the same `.env.dev.local` file. Leave external
 
 ## Application development
 
-Run `pnpm personal-os create app studio --preview` to inspect the files. Omit `--preview` to generate an independent frontend. Choose `--system` for system styling or `--headless` for a domain package. Run `pnpm install` and `pnpm dev` after registration. Use `pnpm personal-os dev studio` to rebuild one existing frontend. Each app stores local notes in its own research folder.
+Run `pnpm envoyos create app studio --preview` to inspect the files. Omit `--preview` to generate an independent frontend. Choose `--system` for system styling or `--headless` for a domain package. Run `pnpm install` and `pnpm dev` after registration. Use `pnpm envoyos dev studio` to rebuild one existing frontend. Each app stores local notes in its own research folder.
 
 Add `--server` to generate an adapter at `apps/server/src/modules/studio/Runtime.ts` and register it in `apps/server/src/modules/Installed.ts`. The adapter starts empty. Return Effect layers for HTTP routes, workers, scheduling and native MCP services. Share a single services layer between them. `DISABLED` excludes disabled apps from startup, search and native MCP grants. Recovery skips product startup.
 
@@ -108,15 +108,15 @@ The following changes require fresh owner verification and create audit records.
 - `POST /system/workloads/capability` with `app`, `capability` and `blocked` controls storage writes, MCP or search visibility. Use `storage`, `mcp` or `search`. Blocking MCP suspends clients with that app in scope, including multi-app clients. Storage cleanup remains available.
 - `POST /system/storage/quota` with `app`, `previous` and `limit` in bytes covers managed uploads and native app objects. A stale limit or a limit below stored and pending bytes returns 409. Use `charge` from `@envoyos/storage/uploads/Native` for product-owned keys.
 
-Use `pnpm personal-os create widget studio recent` for a widget descriptor. The same syntax accepts command, job and integration. These are declarations. Scheduling, provider grants and execution need explicit implementation. The central registry is under packages/protocol/src/products.json. Generation writes it last. If interrupted, inspect the reported paths and pending registry before retrying.
+Use `pnpm envoyos create widget studio recent` for a widget descriptor. The same syntax accepts command, job and integration. These are declarations. Scheduling, provider grants and execution need explicit implementation. The central registry is under packages/protocol/src/products.json. Generation writes it last. If interrupted, inspect the reported paths and pending registry before retrying.
 
 Each router owns one React runtime per principal, app and grant revision. Share a query between its loader and component, then discard the runtime on revocation. Use separate upload checkpoint slots for concurrent files. Preferences belong to the current origin.
 
 ## Terminal
 
-Set `OS_DOMAIN` to your installation hostname. Set `HTTPS_PORT` if you use a port other than 443. Run `pnpm personal-os doctor`, then `pnpm personal-os login`. Review the pairing code at `/auth` on Home. The OS credential store holds the read-only token for up to 30 days.
+Set `OS_DOMAIN` to your installation hostname. Set `HTTPS_PORT` if you use a port other than 443. Run `pnpm envoyos doctor`, then `pnpm envoyos login`. Review the pairing code at `/auth` on Home. The OS credential store holds the read-only token for up to 30 days.
 
-Use `apps list`, `apps inspect <id>`, `jobs list`, `machines`, `backup status` and `logs --follow` after `pnpm personal-os`. Add `--json` for scripts. Clients, invites, shares and bindings support list and revoke by ID. Confirm changes in the browser. Logout revokes the current device. Run migrations separately with the privileged operator profile.
+Use `apps list`, `apps inspect <id>`, `jobs list`, `machines`, `backup status` and `logs --follow` after `pnpm envoyos`. Add `--json` for scripts. Clients, invites, shares and bindings support list and revoke by ID. Confirm changes in the browser. Logout revokes the current device. Run migrations separately with the privileged operator profile.
 
 ## UI catalog
 

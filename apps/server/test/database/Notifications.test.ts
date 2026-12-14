@@ -269,7 +269,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         yield* Effect.all([tick, tick], { concurrency: 2 })
 
         assert.lengthOf(mail, 2)
-        assert.include(mail[1], "2 new Personal OS notifications")
+        assert.include(mail[1], "2 new EnvoyOS notifications")
         assert.notInclude(mail[1], "Private")
         assert.lengthOf(telegram, 1)
         assert.lengthOf(push, 1)

@@ -30,7 +30,7 @@ The server constructs one `@envoyos/database` Layer. Use `yield* Database`, Driz
 
 ## Migration checks
 
-Drizzle Kit generates SQL. The native Effect PostgreSQL migrator executes it and maintains `metadata.migrations`. Local examples have a separate `fixture_migrations` journal. Drizzle records the name, source hash, generation timestamp and application time. Personal OS verifies the target database and role, checks the applied history and takes a transaction-scoped advisory lock before running the migrator.
+Drizzle Kit generates SQL. The native Effect PostgreSQL migrator executes it and maintains `metadata.migrations`. Local examples have a separate `fixture_migrations` journal. Drizzle records the name, source hash, generation timestamp and application time. EnvoyOS verifies the target database and role, checks the applied history and takes a transaction-scoped advisory lock before running the migrator.
 
 If a transactional migration fails, PostgreSQL rolls back the pending batch and journal writes. Check status and correct the unapplied change before retrying. For divergent history, restore the original files from the matching release and inspect the target. Never edit a journal to force a match.
 

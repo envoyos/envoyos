@@ -20,3 +20,7 @@ Use the [preview commands](README.md#preview-the-apps) for UI work. Follow [loca
 Run `pnpm check` and `pnpm build` from the root. Use `pnpm format` to fix formatting and review the diff before staging. Run the relevant [CI suites](docs/development/ci.md) for database, browser and deployment changes. Use disposable databases for migration tests.
 
 Use a Conventional Commit such as `fix(console): keep focus in the role dialog`. Keep independent changes separate. In the pull request, explain the behavior, how to reproduce it, checks run and any remaining risks. Include sanitized screenshots for visual changes. Document downtime, migration and rollback requirements for operators.
+
+## Release intent
+
+Add a [changeset](docs/operations/publishing.md#publish-a-version) for an operator or app developer change. Use the private CLI for host changes. CI owns the release version.

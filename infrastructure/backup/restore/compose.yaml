@@ -42,4 +42,4 @@ networks:
 
 secrets:
   pgbackrest_reader:
-    file: ${PGBACKREST_READER_FILE:-/run/personal-os/pgbackrest-reader.conf}
+    file: ${PGBACKREST_READER_FILE:-/run/envoyos/pgbackrest-reader.conf}

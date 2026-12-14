@@ -104,7 +104,7 @@ export const init = Command.make(
     })
     yield* Console.log(
       "Created local configuration for " + domain +
-        ". Review .env, then run personal-os config validate and personal-os deploy."
+        ". Review .env, then run envoyos config validate and envoyos deploy."
     )
   })
 ).pipe(Command.withDescription("Set up an empty installation directory. Omit --domain for guided setup."))

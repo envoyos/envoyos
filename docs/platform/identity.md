@@ -2,7 +2,7 @@
 
 Each installation has one owner. Guests join by invitation. Choose a permanent Home hostname before enrollment because passkeys depend on it.
 
-Use [personal-os](../operations/installation.md#first-install) for a signed installation. For a development checkout, follow the steps below. Both use the `/auth` route in Home. Keep the edge and API available until enrollment finishes.
+Use [envoyos](../operations/installation.md#first-install) for a signed installation. For a development checkout, follow the steps below. Both use the `/auth` route in Home. Keep the edge and API available until enrollment finishes.
 
 ## Enroll the owner
 
@@ -13,7 +13,7 @@ Use [personal-os](../operations/installation.md#first-install) for a signed inst
 
 Home and Console expose the name and photo at `/public/owner.json` and `/public/owner.png`. The browser crops a JPEG, PNG or WebP up to 10 MB locally. The server saves a 256 px PNG with the owner record. The browser uses the photo when no custom icon is configured. Explicit SEO images take precedence for link previews. If you configure a CDN, route the public PNG path to Home. Leave both fields blank to keep the defaults.
 
-On a signed installation use `personal-os bootstrap` and `https://example.com/auth`. Keep secrets out of URLs, command arguments, shell history, CI output and support tickets.
+On a signed installation use `envoyos bootstrap` and `https://example.com/auth`. Keep secrets out of URLs, command arguments, shell history, CI output and support tickets.
 
 ## Use an app session
 

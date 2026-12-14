@@ -37,7 +37,7 @@ services:
 
 secrets:
   axiom_token:
-    file: ${AXIOM_TOKEN_FILE:-/run/personal-os/axiom_token}
+    file: ${AXIOM_TOKEN_FILE:-/run/envoyos/axiom_token}
 
 networks:
   telemetry:

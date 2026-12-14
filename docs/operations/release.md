@@ -43,11 +43,11 @@ Select a known good revision and verify its backend image, schema compatibility 
 
 ## Private runtime
 
-Use this procedure for a manual installation. The fixture symlink above only stages test applications. Production Caddy reads static files from `/srv/personal-os/products` on the host.
+Use this procedure for a manual installation. The fixture symlink above only stages test applications. Production Caddy reads static files from `/srv/envoyos/products` on the host.
 
 1. Run `pnpm build` for the same revision as the server. Copy the contents of `apps/home/dist/web`, `apps/console/dist/web` and `apps/share/dist/web` to the `home/`, `console/` and `share/` directories under that mount. Home includes `/auth`. Copy each enabled web product from `dist/products/<id>` to its matching directory.
 2. Set `DOMAIN` to the permanent Home hostname. Set `DISABLED` to the comma-separated IDs of products to omit. Match the enabled hosts in the [edge configuration](../../infrastructure/caddy/production.Caddyfile). If uploads go directly to object storage, set `SHARE_STORAGE_ORIGIN` to the HTTPS origin in signed upload URLs.
-3. Keep provider settings in `/run/personal-os/providers.env`, telemetry settings in `/run/personal-os/telemetry.env`. Keep credentials out of source control.
+3. Keep provider settings in `/run/envoyos/providers.env`, telemetry settings in `/run/envoyos/telemetry.env`. Keep credentials out of source control.
 4. Combine `infrastructure/compose.yaml` with `infrastructure/compose.runtime.yaml`. Set `IMAGE` to the verified image reference pinned by digest. Validate with `docker compose -f infrastructure/compose.yaml -f infrastructure/compose.runtime.yaml config --quiet`. The runtime publishes no host ports. It mounts the runtime password and the credential vault key ring and excludes fixture routes and migrations. After [host provisioning](host.md), run the migration container from the same release before starting the API. Use the same Compose project and volume as the provisioned database.
 
 ```sh

@@ -22,7 +22,7 @@ install_cli() (
 
   bin="$HOME/.local/bin"
   mkdir -p "$bin"
-  work=$(mktemp -d "$bin/.personal-os.XXXXXXXX")
+  work=$(mktemp -d "$bin/.envoyos.XXXXXXXX")
   trap 'rm -rf "$work"' EXIT
   trap 'exit 1' INT TERM HUP
   cd "$work"
@@ -38,7 +38,7 @@ PEM
     echo 'Signature verification failed. Check the publisher key and use OpenSSL 3 or later.' >&2
     exit 1
   fi
-  signed=$(sed -n '1s/^# personal-os //p' checksums.txt)
+  signed=$(sed -n '1s/^# envoyos //p' checksums.txt)
   if [ -n "${1:-}" ]; then
     if ! awk -v old="$1" -v new="$signed" 'BEGIN {
       if (new !~ /^[0-9]+\.[0-9]+\.[0-9]+$/) exit 1
@@ -53,16 +53,16 @@ PEM
   fi
   [ "$signed" = "$version" ] || { echo 'Unexpected version.' >&2; exit 1; }
 
-  archive="personal-os-$os-$cpu.tar.gz"
+  archive="envoyos-$os-$cpu.tar.gz"
   digest=$(awk -v file="$archive" '$2 == file { print $1 }' checksums.txt)
   fetch "$source/download/v$version/$archive" "$archive"
   actual=$(openssl dgst -sha256 -r "$archive" | awk '{ print $1 }')
   [ -n "$digest" ] && [ "$actual" = "$digest" ] || { echo 'Invalid archive checksum.' >&2; exit 1; }
-  tar -xzf "$archive" personal-os
-  chmod 755 personal-os
-  [ "$(./personal-os --version)" = "personal-os v$version" ] || { echo 'Unexpected executable version.' >&2; exit 1; }
-  mv -f personal-os "$bin/personal-os"
-  echo "Installed personal-os $version in $bin"
+  tar -xzf "$archive" envoyos
+  chmod 755 envoyos
+  [ "$(./envoyos --version)" = "envoyos v$version" ] || { echo 'Unexpected executable version.' >&2; exit 1; }
+  mv -f envoyos "$bin/envoyos"
+  echo "Installed envoyos $version in $bin"
   case ":${PATH:-}:" in
     *":$bin:"*) ;;
     *) echo "Add $bin to PATH in your shell profile." ;;

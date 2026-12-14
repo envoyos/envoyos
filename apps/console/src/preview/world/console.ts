@@ -1,3 +1,4 @@
+import { platformVersion } from "@envoyos/protocol/Version"
 import type { Page } from "../../features/shell/model/pages.ts"
 import type { Entry, View } from "../../lib/records.ts"
 import { traceSpans } from "./traceSpans.ts"
@@ -77,7 +78,7 @@ export function createWorld(scenario: string) {
       name,
       id: name.toLowerCase(),
       modelRoles: name === "Tide" ? ["drafting", "classification"] : [],
-      version: "0.0.1",
+      version: platformVersion,
       status: "Active",
       host: name.toLowerCase() + ".example.com",
       capabilities: ["web", "jobs", "search"]
@@ -87,12 +88,12 @@ export function createWorld(scenario: string) {
         name: "Production",
         ready: true,
         capabilities: ["storage", "workflows", "telemetry"],
-        version: "0.0.1",
+        version: platformVersion,
         revision: "04dcfb6",
         status: "Active",
         updated: now - 3600000
       },
-      { name: "Previous release", revision: "23b22b7", version: "0.0.1", status: "Archived" }
+      { name: "Previous release", revision: "23b22b7", version: platformVersion, status: "Archived" }
     ],
     machines: [
       {

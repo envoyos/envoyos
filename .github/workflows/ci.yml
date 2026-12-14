@@ -26,6 +26,8 @@ jobs:
         uses: ./.github/actions/setup
       - name: Check (${{ steps.setup.outputs.cache }})
         run: pnpm check
+      - run: bash scripts/test/Distribution.sh
+      - run: sh scripts/test/ReleaseTrain.sh
       - run: pnpm build
       - name: Validate host and local service definitions
         run: |
@@ -64,6 +66,14 @@ jobs:
           node scripts/dist/bin.js --version
       - run: pnpm test:database
       - run: pnpm db:rehearse
+      - name: Exercise generated applications in the disposable checkout
+        run: |
+          node --conditions=workspace-source apps/cli/src/Main.ts create app journal --server
+          node --conditions=workspace-source apps/cli/src/Main.ts create app orchard --system --server
+          node --conditions=workspace-source apps/cli/src/Main.ts create app digestbot --headless --server
+          pnpm install --offline --no-frozen-lockfile --ignore-scripts
+          pnpm check
+          pnpm build
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15

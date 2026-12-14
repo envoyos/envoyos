@@ -5,12 +5,10 @@
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { registeredProducts } from "@envoyos/protocol/Application"
-import { Config, Effect, FileSystem, Path, Redacted } from "effect"
+import { Config, Effect, FileSystem, Path, Redacted, Schema } from "effect"
 import { createHash, createPublicKey } from "node:crypto"
 
-import { compareVersions, decodeRelease, encodeRelease, type Release } from "./Manifest.ts"
-
-const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
+import { encodeRelease, type Release } from "./Manifest.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
@@ -27,10 +25,10 @@ Effect.gen(function*() {
     catch: () => "Invalid signing key"
   })
 
-  const directory = "apps/server/drizzle"
-  const migrations = yield* Effect.forEach(
-    (yield* fs.readDirectory(directory)).sort(),
-    (name) => fs.readFile(join(directory, name, "migration.sql")).pipe(Effect.map((sql) => name + ":" + digest(sql)))
+  const expected = yield* Config.NonEmptyString("RELEASE_PUBLIC_KEY")
+  if (expected.trim() !== publicKey.trim()) return yield* Effect.fail("Signing key mismatch")
+  const migrations = yield* Schema.decodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)))(
+    yield* fs.readFileString(join(output, "migrations.json"))
   )
 
   const release: Release = {
@@ -43,32 +41,14 @@ Effect.gen(function*() {
       recovery: yield* Config.NonEmptyString("RECOVERY_IMAGE")
     },
     installer: {
-      url: "https://github.com/" + repository + "/releases/download/" + tag + "/personal-os.tar.gz",
-      sha256: digest(yield* fs.readFile(join(output, "personal-os.tar.gz")))
+      url: "https://github.com/" + repository + "/releases/download/" + tag + "/envoyos.tar.gz",
+      sha256: createHash("sha256").update(yield* fs.readFile(join(output, "envoyos.tar.gz"))).digest("hex")
     },
     migrations,
     apps: registeredProducts.map(({ id, name }) => ({ id, name }))
   }
 
   const signed = yield* Effect.try(() => encodeRelease(release, Redacted.value(key)))
-
-  for (const name of ["stable", "beta", "rc"]) {
-    const expected = yield* fs.readFileString(join(output, name))
-    if (!expected) continue
-
-    const path = join(output, "previous", name + ".json")
-
-    const raw = yield* fs.readFileString(path)
-    const previous = yield* Effect.try(() => decodeRelease(raw, publicKey))
-
-    if (previous.channel !== name || previous.version !== expected || compareVersions(version, previous.version) <= 0) {
-      return yield* Effect.fail("Release must advance " + name)
-    }
-
-    if (!previous.migrations.every((entry, index) => migrations[index] === entry)) {
-      return yield* Effect.fail("Cannot rewrite published " + name + " migrations")
-    }
-  }
 
   yield* fs.writeFileString(join(output, channel + ".json"), signed)
   yield* fs.writeFileString(join(output, "release.pub"), publicKey)

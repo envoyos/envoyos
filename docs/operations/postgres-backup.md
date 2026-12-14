@@ -8,8 +8,8 @@ The backup image pairs pgBackRest 2.60.1 with the same PostgreSQL 19 and pgvecto
 
 1. Create a dedicated bucket or prefix in an independent account. Enable versioning and provider-enforced retention for previous versions. Keep an offline recovery path for overwritten repository metadata. Give the backup identity list, read and write access within its prefix. Withhold deletion of protected copies and changes to retention policy. Give the restore identity read and list access. Keep the cleanup identity on a separate administrative machine.
 2. Copy [repository.example.conf](../../infrastructure/backup/postgres/repository.example.conf) outside the checkout. Supply the S3 host without a scheme, region, bucket, unique cluster prefix, credentials and a random archive cipher passphrase. Encrypt each role's file with SOPS. Keep the passphrase separately recoverable offline. Use the same passphrase and prefix for all three roles. Verify cloud permissions with disposable backups first.
-3. Decrypt the writer configuration to `/run/personal-os/pgbackrest-writer.conf`. Restrict the parent directory and let container UID 999 read the file. Set `PGBACKREST_WRITER_FILE` to change the host path. Restore the file before each host restart. Never mount these credentials into the application server.
-4. Build `docker build -t workspace-postgres:backup infrastructure/backup/postgres` on the release builder. Preserve a verified copy and set `POSTGRES_BACKUP_IMAGE` to its immutable digest. Use [the backup recipe](../../infrastructure/compose.backup.yaml) in the existing Personal OS project with the same PostgreSQL volume. This recipe includes the recovery operator. Configure [telemetry](monitoring.md) separately. For plain Compose, append `-f infrastructure/backup/postgres.yaml` to the base and runtime files. Plan for a PostgreSQL restart.
+3. Decrypt the writer configuration to `/run/envoyos/pgbackrest-writer.conf`. Restrict the parent directory and let container UID 999 read the file. Set `PGBACKREST_WRITER_FILE` to change the host path. Restore the file before each host restart. Never mount these credentials into the application server.
+4. Build `docker build -t workspace-postgres:backup infrastructure/backup/postgres` on the release builder. Preserve a verified copy and set `POSTGRES_BACKUP_IMAGE` to its immutable digest. Use [the backup recipe](../../infrastructure/compose.backup.yaml) in the existing EnvoyOS project with the same PostgreSQL volume. This recipe includes the recovery operator. Configure [telemetry](monitoring.md) separately. For plain Compose, append `-f infrastructure/backup/postgres.yaml` to the base and runtime files. Plan for a PostgreSQL restart.
 5. Initialize immediately. The archiver retries until the stanza exists. Run these commands with the matching Compose project and files.
 
 ```sh
@@ -52,7 +52,7 @@ Use the signed joint checkpoint for normal recovery. For a database-only drill, 
 
 ## Restore without the source host
 
-Use a fresh Compose project on an isolated machine. Supply the verified backup image digest, a read-only `/run/personal-os/pgbackrest-reader.conf` and the fields from the selected point. Change the file path with `PGBACKREST_READER_FILE`. Confirm the point matches the correct repository, release, timeline and file inventory.
+Use a fresh Compose project on an isolated machine. Supply the verified backup image digest, a read-only `/run/envoyos/pgbackrest-reader.conf` and the fields from the selected point. Change the file path with `PGBACKREST_READER_FILE`. Confirm the point matches the correct repository, release, timeline and file inventory.
 
 ```sh
 export BACKUP_ID=$(jq -er .backupId point.json)
@@ -71,7 +71,7 @@ For an isolated reconciliation client, include `-f infrastructure/backup/restore
 
 The [configuration](../../infrastructure/backup/postgres/pgbackrest.conf) requests 30 days of history. [pgBackRest retention rules](https://pgbackrest.org/configuration.html#section-repository/option-repo-retention-full-type) keep an older full backup and the required WAL when necessary. Allow extra space for the weekly interval. Automatic expiration is disabled for the writer.
 
-On the administrative machine mount `/run/personal-os/pgbackrest-retention.conf` or set `PGBACKREST_RETENTION_FILE`. Preview expiration with `docker compose -f infrastructure/backup/postgres/retention.yaml run --rm expire`. Check every proposed removal against retained joint points and the last successful restore. Only after approval append `--no-dry-run` to that command. Confirm the oldest remaining point still restores. Object lock can delay actual cleanup.
+On the administrative machine mount `/run/envoyos/pgbackrest-retention.conf` or set `PGBACKREST_RETENTION_FILE`. Preview expiration with `docker compose -f infrastructure/backup/postgres/retention.yaml run --rm expire`. Check every proposed removal against retained joint points and the last successful restore. Only after approval append `--no-dry-run` to that command. Confirm the oldest remaining point still restores. Object lock can delay actual cleanup.
 
 ## Test locally
 

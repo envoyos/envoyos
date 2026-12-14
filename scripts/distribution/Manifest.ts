@@ -7,13 +7,13 @@ import { Schema } from "effect"
 import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto"
 
 /**
- * Signed release number with optional preview channel and positive build number.
+ * Signed release number with optional preview channel and zero-based build number.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export const Version = Schema.String.check(
-  Schema.isPattern(/^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}(?:-(?:beta|rc)\.[1-9]\d{0,8})?$/)
+  Schema.isPattern(/^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}(?:-(?:beta|rc)\.(?:0|[1-9]\d{0,8}))?$/)
 )
 const image = Schema.String.check(
   Schema.isPattern(

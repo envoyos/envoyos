@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { platformVersion } from "@envoyos/protocol/Version"
 import { Config, Effect, Layer, Logger, Metric, References, Schema, Tracer } from "effect"
 import { FetchHttpClient } from "effect/http"
 
@@ -97,7 +98,7 @@ export const telemetry = (config: { revision: string; role: string }) =>
     const environment = yield* Config.String("ENVIRONMENT").pipe(Config.withDefault("development"))
     const resource = {
       "service.name": "workspace-server",
-      "service.version": "0.0.1",
+      "service.version": platformVersion,
       "deployment.environment.name": environment,
       revision: config.revision,
       role: config.role

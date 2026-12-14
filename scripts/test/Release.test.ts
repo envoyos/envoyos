@@ -116,18 +116,16 @@ it("advances the selected release from numbered betas through candidates to stab
   const candidates = [...history, { tag_name: "v0.0.1-rc.1", body: "Candidate" }]
   const released = [...candidates, { tag_name: "v0.0.1", body: "First release" }]
 
-  assert.strictEqual(planRelease(history, "beta", "0.0.1").version, "0.0.1-beta.11")
-  assert.strictEqual(planRelease(history, "rc", "0.0.1").version, "0.0.1-rc.1")
-  assert.strictEqual(planRelease(candidates, "rc", "0.0.1").version, "0.0.1-rc.2")
-  assert.strictEqual(planRelease(candidates, "stable", "0.0.1").version, "0.0.1")
-  assert.strictEqual(planRelease(released, "beta", "0.0.2").version, "0.0.2-beta.1")
-  assert.deepStrictEqual(planRelease(released, "stable", "0.0.2").stable, [{
-    version: "0.0.1",
-    notes: "First release"
-  }])
-  assert.throws(() => planRelease(candidates, "beta", "0.0.1"))
-  assert.throws(() => planRelease(released, "stable", "0.0.1"))
-  assert.throws(() => planRelease(released, "rc", "0.0.2-rc.1"))
+  assert.strictEqual(planRelease([], "0.0.1-beta.0").channel, "beta")
+  assert.strictEqual(planRelease(history, "0.0.1-rc.0").channel, "rc")
+  assert.strictEqual(planRelease(candidates, "0.0.1-rc.3").prior.beta, "0.0.1-beta.10")
+  assert.strictEqual(planRelease(candidates, "0.0.1").channel, "stable")
+  assert.deepStrictEqual(planRelease(released, "0.0.2").stable, [{ version: "0.0.1", notes: "First release" }])
+
+  for (const invalid of ["0.0.1-beta.09", "0.0.1-rc.01", "0.0.1-beta.11", "0.0.1-rc.1", "1.0.0-dev.1"]) {
+    assert.throws(() => planRelease(candidates, invalid))
+  }
+  assert.throws(() => planRelease(released, "0.0.1"))
 })
 
 it("orders update candidates numerically across beta and final versions", () => {

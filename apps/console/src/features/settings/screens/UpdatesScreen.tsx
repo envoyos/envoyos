@@ -223,7 +223,7 @@ export function UpdatesScreen() {
       <ServerIcon size={24} className="mb-2 text-fg-muted" />
       <h2 className="font-medium">Updates are managed on the host</h2>
       <p className="text-fg-muted">
-        Run personal-os service on the host to check releases and manage apps from Console.
+        Run envoyos service on the host to check releases and manage apps from Console.
       </p>
     </section>
   )

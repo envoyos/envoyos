@@ -7,12 +7,12 @@ if [ -f storage.sops.json ]; then set -- "$@" storage; fi
 if [ -f valkey.sops.json ]; then set -- "$@" valkey; fi
 
 for secret do
-  target=/run/personal-os/${secret}_password
-  case "$secret" in vault|storage) target=/run/personal-os/$secret ;; esac
+  target=/run/envoyos/${secret}_password
+  case "$secret" in vault|storage) target=/run/envoyos/$secret ;; esac
   /usr/local/bin/sops decrypt --input-type json --output-type binary --output "$target.new" "$secret.sops.json"
   test -s "$target.new"
 
-  # Only root can traverse /run/personal-os. Non-root containers can read their individual bind mounts.
+  # Only root can traverse /run/envoyos. Non-root containers can read their individual bind mounts.
   chmod 0444 "$target.new"
   mv "$target.new" "$target"
 done

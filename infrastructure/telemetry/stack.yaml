@@ -85,12 +85,12 @@ services:
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/personal-os/platform.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/envoyos/platform.json
       ALERT_TOKEN: ${ALERT_TOKEN:?provide an alert signing token}
     volumes:
       - ./telemetry/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
       - ./telemetry/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
-      - ./telemetry/grafana/dashboards:/etc/personal-os:ro
+      - ./telemetry/grafana/dashboards:/etc/envoyos:ro
       - ./telemetry/alerts/rules.yaml:/etc/grafana/provisioning/alerting/rules.yaml:ro
       - ./telemetry/alerts/contacts.yaml:/etc/grafana/provisioning/alerting/contacts.yaml:ro
       - ./telemetry/alerts/routing.yaml:/etc/grafana/provisioning/alerting/routing.yaml:ro

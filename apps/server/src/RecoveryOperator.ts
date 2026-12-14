@@ -7,6 +7,7 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Database } from "@envoyos/database/Database"
 import { runMigrations } from "@envoyos/database/migrations/Runner"
+import { platformVersion } from "@envoyos/protocol/Version"
 import * as Bundle from "@envoyos/recovery/archive/Bundle"
 import * as Repository from "@envoyos/recovery/archive/Repository"
 import * as Backup from "@envoyos/recovery/Backup"
@@ -167,7 +168,7 @@ const recovery = Command.make("recovery").pipe(Command.withSubcommands([
 
 Command.make("workspace").pipe(
   Command.withSubcommands([backup, recovery]),
-  Command.run({ version: "0.0.1" }),
+  Command.run({ version: platformVersion }),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
   NodeRuntime.runMain
 )

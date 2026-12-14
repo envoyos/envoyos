@@ -1,4 +1,4 @@
-# personal-os sets --project-directory to the private installation directory.
+# envoyos sets --project-directory to the private installation directory.
 x-app: &app
   read_only: true
   cap_drop: [ALL]

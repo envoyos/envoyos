@@ -11,16 +11,27 @@ import { posix } from "node:path"
 import { parseSync } from "oxc-parser"
 
 const browser =
-  /^(fixtures\/apps|apps\/(home|console|uikit)|packages\/(client|ui|react|protocol|api)|modules\/[^/]+\/(web|ui|extension|uikit))\//
+  /^(fixtures\/apps|apps\/(home|console|uikit|share)|packages\/(client|ui|react|protocol|api|sdk)|modules\/[^/]+\/(web|ui|extension|uikit))\//
 const server =
-  /^(core\/|apps\/(server|worker)\/|scripts\/|modules\/[^/]+\/server\/|@envoyos\/(core|database|storage|sharing|identity|server|worker|workflows|events|ai|agents|mcp|recovery|telemetry|notifications|integrations|cache|search|settings|[^/]+-server)(\/|$)|@effect\/(platform-node|sql-pg))/
+  /^(core\/|apps\/(server|worker)\/|scripts\/|modules\/[^/]+\/server\/|@envoyos\/(core|crypto|runtime|database|storage|sharing|identity|server|worker|workflows|events|ai|agents|mcp|recovery|telemetry|notifications|integrations|cache|search|settings|[^/]+-server)(\/|$)|@effect\/(platform-node|sql-pg))/
 
 function checkBoundary(file: string, target: string) {
   if (file.startsWith("core/") && /^(apps|modules|fixtures\/apps)\//.test(target)) {
     return "core cannot import an application"
   }
+  if (/^packages\/(sdk|runtime|testing)\/src\//.test(file)) {
+    const source = file.split("/")[1]
+    const allowed = target.startsWith("packages/" + source + "/src/") ||
+      (source !== "sdk" && target.startsWith("packages/sdk/src/"))
+    if (!allowed && /^(packages|core|scripts|apps|modules|fixtures|@envoyos)\//.test(target)) {
+      return "app contracts cannot depend on private host code"
+    }
+  }
   const nodeTool = /\/(?:test\/(?:fixtures|unit)\/|vite\.config\.ts$)/.test(file)
-  if (browser.test(file) && (server.test(target) || (!nodeTool && isBuiltin(target)))) {
+  if (
+    browser.test(file) &&
+    (target.startsWith("packages/runtime/") || server.test(target) || (!nodeTool && isBuiltin(target)))
+  ) {
     return "browser code cannot import server code"
   }
   const product = file.match(/^modules\/([^/]+)\//)?.[1]

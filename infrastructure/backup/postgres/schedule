@@ -13,8 +13,8 @@ container=$(docker ps --quiet \
   --filter 'label=com.docker.compose.service=postgres')
 
 if [ -z "$container" ] || [ "$(printf '%s\n' "$container" | wc -l)" -ne 1 ]; then
-  echo 'Expected one running Personal OS PostgreSQL container.' >&2
+  echo 'Expected one running EnvoyOS PostgreSQL container.' >&2
   exit 1
 fi
 
-exec docker exec -u postgres "$container" flock -n /tmp/personal-os-backup.lock workspace-backup "$1"
+exec docker exec -u postgres "$container" flock -n /tmp/envoyos-backup.lock workspace-backup "$1"

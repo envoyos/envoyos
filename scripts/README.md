@@ -8,7 +8,7 @@ Run the repository commands at the workspace root. [bin.ts](bin.ts) dispatches l
 | Add a product                                     | [create](create)             | [Applications](../docs/development/applications.md) |
 | Build static sites and render deployment metadata | [web](web)                   | [Console](../docs/operations/console.md)            |
 | Sign and verify releases                          | [distribution](distribution) | [Publishing](../docs/operations/publishing.md)      |
-| Configure a host                                  | [host](host)                 | [personal-os](../docs/operations/installation.md)   |
+| Configure a host                                  | [host](host)                 | [envoyos](../docs/operations/installation.md)       |
 
 Run `pnpm test --project scripts` for [script tests](test). Use `pnpm circular` to check workspace import boundaries.
 
@@ -20,7 +20,7 @@ For a local checkout, install the pinned dependencies first. Run these commands 
 pnpm dev
 pnpm dev:stop
 pnpm build
-node scripts/dist/personal-os.mjs --help
+node scripts/dist/envoyos.mjs --help
 ```
 
 The first two commands start and stop the local services. They retain local state between runs. The build produces the development CLI. Release builds embed the publisher key and feed. The help command lets you inspect its interface without changing a host.

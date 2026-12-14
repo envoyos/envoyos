@@ -21,7 +21,7 @@ cluster() {
 }
 
 reader() {
-  credentials=${RESTORE_ENV_FILE:-/run/personal-os/restore.env}
+  credentials=${RESTORE_ENV_FILE:-/run/envoyos/restore.env}
   if [ ! -f "$credentials" ]; then credentials=/dev/null; fi
   docker run --rm --read-only --cap-drop ALL --user "$(id -u):$(id -g)" \
     --env-file "$credentials" \

@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { identity, system } from "@envoyos/api/Api"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { Layer } from "effect"
 import { HttpApi, HttpApiBuilder, HttpApiMiddleware, HttpApiScalar, OpenApi } from "effect/http-api"
 
@@ -77,7 +78,7 @@ export const apiRoutes = (config: ServerConfig) => {
   const api = HttpApi.make("workspace").add(system, identity, ...modules.map(({ group }) => group)).annotateMerge(
     OpenApi.annotations({
       title: "workspace API",
-      version: "0.0.1",
+      version: platformVersion,
       description:
         "Use the application prefix on the central API host. Local fixture items persist in the development database."
     })

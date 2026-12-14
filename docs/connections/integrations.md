@@ -1,6 +1,6 @@
 # Connect an external account
 
-Use an account binding to let an app call specific [provider operations](providers.md). To grant an app, agent or MCP client access to selected Personal OS operations, use a [workspace connection](../intelligence/README.md#delegate-tools).
+Use an account binding to let an app call specific [provider operations](providers.md). To grant an app, agent or MCP client access to selected EnvoyOS operations, use a [workspace connection](../intelligence/README.md#delegate-tools).
 
 A **connection** holds one encrypted credential and the identity verified by its provider. A **binding** gives an app a named slot for one account, target and environment. Each **grant** permits one operation on that binding. Labels can repeat. Save the binding ID and revision with queued work.
 

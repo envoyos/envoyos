@@ -60,6 +60,7 @@ export const generate = Effect.fnUntraced(function*(args: ReadonlyArray<string>)
 
       for (const item of yield* fs.readDirectory(group)) {
         const folder = group + "/" + item
+        if ((yield* fs.stat(folder)).type !== "Directory") continue
         const candidates = group === "modules" ? ["web", "domain"].map((child) => folder + "/" + child) : [folder]
 
         for (const candidate of candidates) {

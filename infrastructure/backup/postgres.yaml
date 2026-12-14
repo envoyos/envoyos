@@ -12,4 +12,4 @@ networks:
 
 secrets:
   pgbackrest_writer:
-    file: ${PGBACKREST_WRITER_FILE:-/run/personal-os/pgbackrest-writer.conf}
+    file: ${PGBACKREST_WRITER_FILE:-/run/envoyos/pgbackrest-writer.conf}

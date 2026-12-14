@@ -1,9 +1,9 @@
 ---
-name: setup-personal-os
-description: Plan, install, verify, update or recover a self-hosted Personal OS instance. Use when an owner wants a VPS or custom deployment, optional apps, provider choices, branding or a safe upgrade.
+name: setup-envoyos
+description: Plan, install, verify, update or recover a self-hosted EnvoyOS instance. Use when an owner wants a VPS or custom deployment, optional apps, provider choices, branding or a safe upgrade.
 ---
 
-# Set up Personal OS
+# Set up EnvoyOS
 
 Work from the repository root. Use the instructions for the revision you are installing. The goal is a working installation the owner can update and recover. Keep the deployment directory outside the checkout.
 
@@ -35,8 +35,8 @@ Summarize the chosen architecture, costs, data destinations and any existing res
 1. Confirm the CPU architecture, disk space, Docker Engine, Compose v2, tar, curl and OpenSSL 3 against the [requirements](docs/operations/installation.md). Check for port conflicts. Keep PostgreSQL, cache and Docker private.
 2. Confirm the release and publisher key through independent channels. [Verify the manifest and archive](docs/operations/publishing.md#verify-the-first-download) before running the installer. Stop on a signature, version or digest mismatch.
 3. Follow [first install](docs/operations/installation.md#first-install) to initialize a new private directory. Use the approved permanent Home hostname without a scheme or port. Choose Valkey at initialization if requested. Keep automatic updates off unless approved.
-4. From that directory, run the verified installer with `config example --full`. Edit the generated `.env`, preserving the feed, keys and host settings. Use [Configure services](#configure-services). Run `config validate` and then `deploy` with the verified installer. Subsequent commands use the installed `personal-os`.
-5. Run `personal-os doctor` and `personal-os apps installed`. Set up DNS and HTTPS for the root, `api`, `console`, `share`, `mcp` and enabled app hosts. Preserve the Host header and streaming to the loopback edge. Use the configured port, which defaults to 8080.
+4. From that directory, run the verified installer with `config example --full`. Edit the generated `.env`, preserving the feed, keys and host settings. Use [Configure services](#configure-services). Run `config validate` and then `deploy` with the verified installer. Subsequent commands use the installed `envoyos`.
+5. Run `envoyos doctor` and `envoyos apps installed`. Set up DNS and HTTPS for the root, `api`, `console`, `share`, `mcp` and enabled app hosts. Preserve the Host header and streaming to the loopback edge. Use the configured port, which defaults to 8080.
 6. [Enroll and verify](#enroll-and-verify).
 
 ## Build from source
@@ -69,7 +69,7 @@ Use `config example --app home` or another app ID for supported fields. Place pu
 ## Enroll and verify
 
 1. Check `https://api.<domain>/health/ready` and open `https://<domain>/auth`. Verify the certificate and permanent hostname. Home and Auth use one router. Keep `/auth/authorize` and `/identity/*` on the API.
-2. Have the owner run `personal-os bootstrap` privately, or `node apps/server/dist/Bootstrap.js` inside the manual server container. The owner enters the secret under **More options → Set up or recover access**, chooses an optional public name and image, then selects **Enroll owner**. Have them store recovery codes offline and add a second passkey.
+2. Have the owner run `envoyos bootstrap` privately, or `node apps/server/dist/Bootstrap.js` inside the manual server container. The owner enters the secret under **More options → Set up or recover access**, chooses an optional public name and image, then selects **Enroll owner**. Have them store recovery codes offline and add a second passkey.
 3. Test a fresh sign-in, Console, enabled apps and a denied request without a session. Verify disabled hosts stay unavailable. Exercise a sample share and revoke it. Check branding, selected providers and persistence across an approved restart.
 4. Verify an isolated restore of the database and files. Report any untested provider or recovery step. Leave the owner a secret-free record of URLs, versions, health results, backup location, restore evidence and routine commands.
 
@@ -77,6 +77,6 @@ Use `config example --app home` or another app ID for supported fields. Place pu
 
 Preserve the domain, key material, volumes and app choices. Review migration changes and take a verified backup before applying anything. New apps require explicit approval.
 
-- With the installer, run `personal-os update check`, then `personal-os update plan`. Apply the approved version with `personal-os update apply "$VERSION"`. Use `personal-os apps installed` to check available apps. Configure DNS, TLS and permissions before enabling one. For environment changes run `personal-os config validate`, `personal-os config plan` and `personal-os config apply`.
+- With the installer, run `envoyos update check`, then `envoyos update plan`. Apply the approved version with `envoyos update apply "$VERSION"`. Use `envoyos apps installed` to check available apps. Configure DNS, TLS and permissions before enabling one. For environment changes run `envoyos config validate`, `envoyos config plan` and `envoyos config apply`.
 - For source deployments, stage matching images and web assets. Rehearse migrations on a restored copy. Apply once, switch the services together, then repeat verification without enrolling again.
 - On failure, stop writes and preserve evidence. Roll back only when migration histories are compatible. Otherwise restore the matching database, object versions and release using the [recovery procedure](docs/operations/recovery.md). Never discard the original installation during diagnosis.

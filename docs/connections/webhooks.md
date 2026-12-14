@@ -1,6 +1,6 @@
 # Receive and deliver webhooks
 
-A trusted relay must verify the provider's notification and sign a new request for Personal OS. For example, [Google Calendar push notifications](https://developers.google.com/workspace/calendar/api/guides/push) need an adapter. Connecting Google or PostHog alone creates no subscription.
+A trusted relay must verify the provider's notification and sign a new request for EnvoyOS. For example, [Google Calendar push notifications](https://developers.google.com/workspace/calendar/api/guides/push) need an adapter. Connecting Google or PostHog alone creates no subscription.
 
 For outbound delivery, [choose which events to send](#deliver-and-recover).
 
@@ -29,7 +29,7 @@ Use the [Standard Webhooks](https://github.com/standard-webhooks/standard-webhoo
 - Set `webhook-timestamp` to Unix seconds within five minutes of the server clock.
 - Sign the ID, a period, the timestamp, a period and the exact request bytes with HMAC-SHA256. Use the decoded key bytes. Set `webhook-signature` to `v1,` followed by the standard base64 digest.
 
-A successful response returns `{"accepted":true}`. When retrying, sign the same bytes and ID with a fresh timestamp. Identical deliveries for the same provider and connection produce one receipt and one `webhook.received` event. Reusing an ID with different bytes fails. Personal OS stores hashes and receipt metadata. Fetch current provider state through the connection when needed.
+A successful response returns `{"accepted":true}`. When retrying, sign the same bytes and ID with a fresh timestamp. Identical deliveries for the same provider and connection produce one receipt and one `webhook.received` event. Reusing an ID with different bytes fails. EnvoyOS stores hashes and receipt metadata. Fetch current provider state through the connection when needed.
 
 ## Deliver and recover
 

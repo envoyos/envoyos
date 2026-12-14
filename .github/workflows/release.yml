@@ -1,18 +1,11 @@
 name: Release
 
 on:
+  push:
+    branches: [main]
+    paths: [release.json]
   workflow_dispatch:
     inputs:
-      base_version:
-        description: Base version without the v prefix or prerelease suffix
-        type: string
-        default: "0.0.1"
-        required: true
-      channel:
-        description: Release channel
-        type: choice
-        options: [beta, rc, stable]
-        required: true
       dry_run:
         description: Run CI, prepare notes and compile the CLI without publishing
         type: boolean
@@ -23,15 +16,42 @@ permissions:
   contents: read
 
 concurrency:
-  group: publish-personal-os
+  group: publish-envoyos
   cancel-in-progress: false
+
+env:
+  RELEASE_DIR: research/scratchpad/distribution
+  RELEASE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
+  TAP: ${{ vars.HOMEBREW_TAP || 'envoy1084/homebrew-tap' }}
 
 jobs:
   checks:
     uses: ./.github/workflows/ci.yml
 
-  images:
+  preflight:
     needs: checks
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.dry_run && 'preview' || 'release' }}
+    timeout-minutes: 25
+    steps:
+      - name: Require the reviewed main branch and public key
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_REPOSITORY" == envoyos/envoyos ]]
+          test -n "${RELEASE_PUBLIC_KEY:?Set the RELEASE_PUBLIC_KEY repository variable}"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/prepare-release
+        with:
+          tap_token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          dry_run: ${{ inputs.dry_run || false }}
+
+  images:
+    needs: preflight
     if: github.ref == 'refs/heads/main' && !inputs.dry_run
     permissions:
       contents: read
@@ -69,6 +89,7 @@ jobs:
             local role="$1" file="$2" context="$3" metadata="$RUNNER_TEMP/$1.json"
             shift 3
             docker buildx build --platform "linux/$ARCH" --metadata-file "$metadata" \
+              --label "org.opencontainers.image.version=$(jq -r .version release.json)" \
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
               --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
               --output "type=image,name=$root/$role,push-by-digest=true,name-canonical=true,push=true" \
@@ -81,26 +102,18 @@ jobs:
           build web infrastructure/portable/web.Dockerfile . --build-arg "REVISION=$GITHUB_SHA"
 
   publish:
-    needs: [checks, images]
-    if: >-
-      !cancelled() && needs.checks.result == 'success' &&
-      (inputs.dry_run || needs.images.result == 'success')
+    needs: images
     runs-on: ubuntu-24.04
-    environment: ${{ inputs.dry_run && 'preview' || 'release' }}
+    environment: release
     timeout-minutes: 25
     permissions:
       contents: write
       packages: write
-    env:
-      RELEASE_DIR: research/scratchpad/distribution
-      RELEASE_PUBLIC_KEY: ${{ vars.RELEASE_PUBLIC_KEY }}
-      BASE_VERSION: ${{ inputs.base_version }}
-      CHANNEL: ${{ inputs.channel }}
     steps:
       - name: Require the reviewed main branch and public key
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_REPOSITORY" == envoyos/envoyos ]]
           test -n "${RELEASE_PUBLIC_KEY:?Set the RELEASE_PUBLIC_KEY repository variable}"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,56 +121,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - name: Check the base version and render changelog entries
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RELEASE_DIR/previous"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" |
-            jq '[.[][] | select(.draft == false) | {tag_name, body}]' > "$RELEASE_DIR/history.json"
-          node --conditions=workspace-source scripts/distribution/Prepare.ts
-          version=$(cat "$RELEASE_DIR/version")
-          if git show-ref --verify --quiet "refs/tags/v$version"; then
-            echo "Tag v$version already exists. Check the previous release run." >&2
-            exit 1
-          fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          {
-            echo "## $CHANNEL v$version"
-            echo
-            cat "$RELEASE_DIR/notes.md"
-          } >> "$GITHUB_STEP_SUMMARY"
-          for name in stable beta rc; do
-            prior=$(cat "$RELEASE_DIR/$name")
-            if [[ -n "$prior" ]]; then
-              gh release download "v$prior" --pattern "$name.json" --dir "$RELEASE_DIR/previous"
-            fi
-          done
-      - name: Check the Homebrew tap before publishing stable
-        if: inputs.channel == 'stable' && !inputs.dry_run
-        env:
-          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY_OWNER/homebrew-tap" | jq -e '.permissions.push == true'
-          gh api "repos/$GITHUB_REPOSITORY_OWNER/homebrew-tap/branches/main" --silent
-      - name: Install the pinned Bun compiler
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.4.tgz -o "$RUNNER_TEMP/bun.tgz"
-          [[ "$(openssl dgst -sha512 -binary "$RUNNER_TEMP/bun.tgz" | openssl base64 -A)" == "CHbbkmHVM28T1GFq+6GL4Ao4ujwwYwj1CxFFwEFzLanPfNsId9AhbIP0Q4reWuWBkGimUkoQygrK7Rgjtj3vog==" ]]
-          tar -xzf "$RUNNER_TEMP/bun.tgz" -C "$RUNNER_TEMP" package/bin/bun
-          echo "$RUNNER_TEMP/package/bin" >> "$GITHUB_PATH"
-      - name: Build all four native CLIs and the deployment kit
-        run: |
-          set -euo pipefail
-          bun --version
-          pnpm build
-          sh scripts/distribution/Binaries.sh "$VERSION" "$RELEASE_DIR"
-          tar -czf "$RELEASE_DIR/personal-os.tar.gz" LICENSE infrastructure/portable/{compose,valkey}.yaml infrastructure/postgres
-      - name: Verify a signed CLI install and reject tampered archives
-        run: sh scripts/test/Installer.sh
+      - uses: ./.github/actions/prepare-release
+        with:
+          tap_token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          dry_run: ${{ inputs.dry_run || false }}
       - name: Assemble the multi-platform indexes
         if: ${{ !inputs.dry_run }}
         env:
@@ -196,9 +163,38 @@ jobs:
           if [[ "$CHANNEL" != stable ]]; then
             flags=(--prerelease --latest=false)
           fi
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Personal OS $VERSION" \
-            --notes-file notes.md "${flags[@]}" personal-os.tar.gz release.pub "$CHANNEL.json" \
-            personal-os-{linux,darwin}-{amd64,arm64}.tar.gz checksums.txt checksums.sig install.sh personal-os.rb CHANGELOG.md
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "EnvoyOS $VERSION" \
+            --notes-file notes.md "${flags[@]}" envoyos.tar.gz release.pub "$CHANNEL.json" \
+            envoyos-{linux,darwin}-{amd64,arm64}.tar.gz checksums.txt checksums.sig install.sh envoyos.rb CHANGELOG.md
+
+  promote:
+    needs: publish
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Verify the published version before updating discovery
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION=$(jq -er .version release.json)
+          [[ "$(git rev-parse "refs/tags/v$VERSION^{commit}")" == "$GITHUB_SHA" ]]
+          mkdir -p "$RELEASE_DIR"
+          gh release download "v$VERSION" --dir "$RELEASE_DIR"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" |
+            jq '[.[][] | select(.draft == false) | {tag_name, body}]' > "$RELEASE_DIR/history.json"
+          VERSION="$VERSION" node scripts/distribution/Promote.ts
+          cd "$RELEASE_DIR"
+          CHANNEL=$(cat channel)
+          echo "CHANNEL=$CHANNEL" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           if jq -e 'any(.[]; .tag_name == "channels")' history.json >/dev/null; then
             gh release upload channels "$CHANNEL.json" --clobber
           else
@@ -206,16 +202,16 @@ jobs:
               --notes "Verify each signed manifest against the trusted release key." --prerelease --latest=false "$CHANNEL.json"
           fi
       - name: Update the stable Homebrew formula
-        if: inputs.channel == 'stable' && !inputs.dry_run
+        if: env.CHANNEL == 'stable' && !inputs.dry_run
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         run: |
           set -euo pipefail
-          tap="repos/$GITHUB_REPOSITORY_OWNER/homebrew-tap"
-          formula=Formula/personal-os.rb
+          tap="repos/$TAP"
+          formula=Formula/envoyos.rb
           sha=$(gh api "$tap/git/trees/main?recursive=1" |
             jq -r --arg path "$formula" 'if .truncated then error("Incomplete tap tree") else .tree[] | select(.path == $path) | .sha end')
           args=()
           if [[ -n "$sha" ]]; then args=(-f "sha=$sha"); fi
           gh api --method PUT "$tap/contents/$formula" -f branch=main "${args[@]}" \
-            -f "message=personal-os $VERSION" -f "content=$(base64 -w0 "$RELEASE_DIR/personal-os.rb")" --silent
+            -f "message=envoyos $VERSION" -f "content=$(base64 -w0 "$RELEASE_DIR/envoyos.rb")" --silent

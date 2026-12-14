@@ -32,6 +32,7 @@ import * as Mcp from "@envoyos/mcp/Clients"
 import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import * as AI from "@envoyos/protocol/AI"
+import { platformVersion } from "@envoyos/protocol/Version"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { JobError, jobs } from "@envoyos/workflows/Jobs"
 import * as Machines from "@envoyos/workflows/Machines"
@@ -358,7 +359,7 @@ Command.make("operator").pipe(
     memory,
     mcp
   ]),
-  Command.run({ version: "0.0.1" }),
+  Command.run({ version: platformVersion }),
   Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
   NodeRuntime.runMain
 )

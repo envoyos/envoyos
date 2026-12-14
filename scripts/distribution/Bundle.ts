@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { NodeServices } from "@effect/platform-node"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect } from "effect"
 import { isBuiltin } from "node:module"
 import process from "node:process"
@@ -17,7 +18,7 @@ const release = process.argv.includes("--release")
 
 await build({
   define: {
-    __CLI_VERSION__: JSON.stringify(release?.version ?? "development"),
+    __CLI_VERSION__: JSON.stringify(release?.version ?? platformVersion),
     __PUBLISHER_PEM__: JSON.stringify(release?.pem ?? ""),
     __DEFAULT_FEED__: JSON.stringify(release?.feed ?? ""),
     __INSTALL_SCRIPT__: JSON.stringify(release?.installer ?? "")
@@ -34,7 +35,7 @@ await build({
     lib: {
       entry: "apps/cli/src/Main.ts",
       formats: ["es"],
-      fileName: () => release ? "personal-os-release.mjs" : "personal-os.mjs"
+      fileName: () => release ? "envoyos-release.mjs" : "envoyos.mjs"
     },
     rolldownOptions: {
       platform: "node",

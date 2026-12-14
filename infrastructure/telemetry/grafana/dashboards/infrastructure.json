@@ -1,6 +1,6 @@
 {
   "uid": "workspace-infrastructure",
-  "title": "Personal OS · Hosts and containers",
+  "title": "EnvoyOS · Hosts and containers",
   "schemaVersion": 39,
   "tags": [
     "workspace"
@@ -13,7 +13,7 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "Personal OS",
+      "title": "EnvoyOS",
       "tags": [
         "workspace"
       ],

@@ -11,7 +11,7 @@ const worker = globalThis as unknown as ServiceWorkerGlobalScope
 worker.addEventListener("push", (event) => {
   const message = event.data?.json()
 
-  event.waitUntil(worker.registration.showNotification("Personal OS", {
+  event.waitUntil(worker.registration.showNotification("EnvoyOS", {
     body: message?.text ?? "Open the inbox to check for updates.",
     tag: "workspace-inbox"
   }))

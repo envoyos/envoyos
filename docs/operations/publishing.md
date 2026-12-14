@@ -1,21 +1,21 @@
-# Publish Personal OS
+# Publish EnvoyOS
 
-Run [Release](../../.github/workflows/release.yml) from main. You choose a base version and channel. CI runs the checks, builds the CLI and publishes on request. A push to main only runs CI.
+A changeset records release intent. A version PR updates the six fixed packages, lockfile, changelogs and `release.json`. Merging that PR to main starts [Release](../../.github/workflows/release.yml). Protect the release environment before merging.
 
 ## One-time setup
 
-1. Enable GitHub Actions and allow the workflow to write releases and packages. It uses the built-in GitHub token. Check that Linux x64 and ARM64 runners are available.
+1. Enable GitHub Actions, allow Actions to create pull requests and allow the workflow to write releases and packages. It uses the built-in GitHub token. Check that Linux x64 and ARM64 runners are available.
 2. Under **Settings → Environments**, create `release`. Restrict deployments to main and configure a reviewer who can approve your runs. Dry runs use `preview` and need no private key.
 3. On a trusted machine outside the checkout, generate one Ed25519 key pair with OpenSSL 3. Sign in to GitHub CLI as a repository administrator.
 
 ```sh
 umask 077
-mkdir -m 700 "$HOME/personal-os-publisher"
-cd "$HOME/personal-os-publisher"
+mkdir -m 700 "$HOME/envoyos-publisher"
+cd "$HOME/envoyos-publisher"
 openssl genpkey -algorithm ED25519 -out publisher.key
 openssl pkey -in publisher.key -pubout -out publisher.pem
 openssl dgst -sha256 publisher.pem
-repo=envoy1084/personal-os
+repo=envoyos/envoyos
 gh variable set RELEASE_PUBLIC_KEY --repo "$repo" < publisher.pem
 gh secret set RELEASE_SIGNING_KEY --repo "$repo" --env release < publisher.key
 ```
@@ -24,38 +24,27 @@ Back up the private key offline. Distribute the public PEM or its fingerprint se
 
 ### Before the first stable release
 
-Create a public `envoy1084/homebrew-tap` repository with a README on main. Allow the publishing account to update `Formula/personal-os.rb` directly. Generate a fine-grained token scoped to that repository alone with **Contents → Read and write**. Choose an expiration and renew the token before it expires. Paste it into the hidden prompt.
+Use the existing `envoy1084/homebrew-tap`, or set the `HOMEBREW_TAP` repository variable to another owner/repository with a main branch. Allow the publishing account to update `Formula/envoyos.rb` directly. Generate a fine-grained token scoped to that repository alone with **Contents → Read and write**. Choose an expiration and renew the token before it expires. Paste it into the hidden prompt.
 
 ```sh
-gh secret set HOMEBREW_TAP_TOKEN --repo envoy1084/personal-os --env release
+gh secret set HOMEBREW_TAP_TOKEN --repo envoyos/envoyos --env release
 ```
 
 Beta and RC skip the tap. No npm credentials are required.
 
 ## Publish a version
 
-Add [release notes](../../CHANGELOG.md) in a new `.changes/*.md` file. Land the notes and code on main together. Keep old files and tags. CI compares names against the last stable tag and checks that published migrations remain unchanged.
-
-```sh
-gh workflow run release.yml --repo envoy1084/personal-os --ref main \
-  -f base_version=0.0.1 -f channel=beta -f dry_run=true
-```
-
-Review the run summary, commit and proposed version. Dry runs compile all four CLI archives and test installation with a disposable key. They skip registry uploads, production signatures, GitHub publication and tap writes. To publish, repeat the command with `-f dry_run=false` and approve the release job. Check the commit again if main changed. Never create a tag by hand.
-
-| Base  | Channel | Next GitHub tag                   |
-| ----- | ------- | --------------------------------- |
-| 0.0.1 | beta    | v0.0.1-beta.1, then v0.0.1-beta.2 |
-| 0.0.1 | rc      | v0.0.1-rc.1, then v0.0.1-rc.2     |
-| 0.0.1 | stable  | v0.0.1                            |
-
-Every release must advance the most recent version. After RC, continue with RC or stable for that base. After stable, choose a higher base. Commit messages never determine the version.
+1. Run `pnpm exec changeset`. For a host or CLI change choose `@envoyos/cli`. For a library change choose the affected library. Use minor for breaking changes before 1.0 and patch for compatible fixes. Commit the new file under `.changeset/` with the change.
+2. Merge to main. Review the generated version PR. The private CLI, SDK, runtime, testing, React and UI move together. Dependent private apps can receive separate internal bumps. The CLI version identifies the platform. CI checks all six versions against the record. No npm packages are uploaded.
+3. The initial beta starts at `0.1.0-beta.0`. To switch to RC, run `pnpm exec changeset pre exit`, then `pnpm exec changeset pre enter rc` and include a fresh changeset. For stable, run `pnpm exec changeset pre exit` and review the accumulated notes under `.changeset/pre/`. Commit the mode changes and let CI generate versions. The prerelease counter can continue across channels.
+4. Approve the protected environment only for the reviewed SHA. A dry run on main needs the generated record and public key. To rehearse before approval, dispatch `gh workflow run release.yml --repo envoyos/envoyos --ref main -f dry_run=true`. Leave the pending promotion unapproved or cancel it first. A dry run builds all four binaries and tests the installer with a disposable key.
+5. Use `sh scripts/test/ReleaseTrain.sh` for a local fixture run. It needs Git, jq, npm and the pinned workspace tools. It never publishes. The five tarballs exercise package selection while the real packages remain private.
 
 Each release includes Linux and macOS binaries for AMD64 and ARM64, a signed checksum list, an installer, a Homebrew formula, deployment files, a channel manifest, the public key and a changelog. Only stable updates GitHub Latest and the tap. The separate `channels` prerelease must allow asset replacement. Hosts fetch the selected `beta.json`, `rc.json` or `stable.json` there.
 
-On the first release, make all three packages under `ghcr.io/envoy1084/personal-os/` public in GitHub Packages. Check anonymous pulls of `server`, `web` and `recovery` using the version without the leading v. The signed manifest pins image digests.
+On the first release, make all three packages under `ghcr.io/envoyos/envoyos/` public in GitHub Packages. Check anonymous pulls of `server`, `web` and `recovery` using the version without the leading v. The signed manifest pins image digests.
 
-If publication stops after creating the version tag, inspect the release before retrying. Restore a missing channel asset from the verified versioned release with `gh release upload channels beta.json --clobber` for beta, substituting the correct channel. If the channels release is missing, create it as a prerelease with that asset. For a failed tap update, copy the stable release formula into the tap. A new dispatch computes a new version or rejects a duplicate stable tag.
+If the discovery update fails after publishing, rerun the failed promotion job for the same commit. It verifies the tag, manifest, revision, signed checksum list and formula before updating the channel or tap. A newer release blocks replay. Inspect a partial draft before retrying. Do not allocate another version to repair an incomplete upload.
 
 ## Verify the first download
 
@@ -63,17 +52,17 @@ Obtain `publisher.pem` independently and compare its SHA-256 fingerprint. In a f
 
 ```sh
 set -eu
-tag=v0.0.1-beta.1
-url="https://github.com/envoy1084/personal-os/releases/download/$tag"
+tag=v0.1.0-beta.0
+url="https://github.com/envoyos/envoyos/releases/download/$tag"
 for file in checksums.txt checksums.sig install.sh; do
   curl -fsSL "$url/$file" -o "$file"
 done
 openssl pkeyutl -verify -pubin -inkey publisher.pem -rawin -in checksums.txt -sigfile checksums.sig
-test "$(head -1 checksums.txt)" = "# personal-os ${tag#v}"
+test "$(head -1 checksums.txt)" = "# envoyos ${tag#v}"
 grep '  install.sh$' checksums.txt | shasum -a 256 -c -
 sh install.sh
 export PATH="$HOME/.local/bin:$PATH"
-personal-os --version
+envoyos --version
 ```
 
 The installer verifies the archive for your platform. For a manual download, verify the matching archive line instead and extract the executable. Continue with [first install](installation.md#first-install).

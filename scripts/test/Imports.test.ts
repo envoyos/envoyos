@@ -4,6 +4,9 @@ import { inspectImports } from "../Imports.ts"
 it("rejects forbidden imports through re-exports, relative paths and deferred imports", () => {
   const problems = inspectImports(
     new Map([
+      ["packages/sdk/src/Api.ts", "import type { User } from \"@envoyos/database/User\""],
+      ["packages/runtime/src/Session.ts", "export * from \"../../protocol/src/Operator.ts\""],
+      ["apps/share/src/client.ts", "import \"node:crypto\""],
       ["core/a/src/A.ts", "export * from \"../../../apps/home/src/App.ts\""],
       ["modules/a/web/src/App.ts", "import(\"@envoyos/database\")"],
       ["modules/b/server/src/B.ts", "import \"../../../a/server/src/A.ts\""],
@@ -16,6 +19,9 @@ it("rejects forbidden imports through re-exports, relative paths and deferred im
     new Map([["@envoyos/database", "core/database"], ["@envoyos/client", "packages/client"]])
   )
   assert.deepStrictEqual(problems.map((p) => p.split(": ")[0]), [
+    "packages/sdk/src/Api.ts imports @envoyos/database/User",
+    "packages/runtime/src/Session.ts imports ../../protocol/src/Operator.ts",
+    "apps/share/src/client.ts imports node:crypto",
     "core/a/src/A.ts imports ../../../apps/home/src/App.ts",
     "modules/a/web/src/App.ts imports @envoyos/database",
     "modules/b/server/src/B.ts imports ../../../a/server/src/A.ts",

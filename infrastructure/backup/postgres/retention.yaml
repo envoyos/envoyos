@@ -12,4 +12,4 @@ services:
 
 secrets:
   pgbackrest_retention:
-    file: ${PGBACKREST_RETENTION_FILE:-/run/personal-os/pgbackrest-retention.conf}
+    file: ${PGBACKREST_RETENTION_FILE:-/run/envoyos/pgbackrest-retention.conf}

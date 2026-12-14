@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { platformVersion } from "@envoyos/protocol/Version"
 
 /**
  * Prepare a private standalone web package or a dependency-free module.
@@ -16,7 +17,7 @@ export function project(id: string, mode: "system" | "independent" | "headless")
   const directory = web ? "web" : "domain"
   const manifest = {
     name: "@envoyos/" + id + "-" + directory,
-    version: "0.0.1",
+    version: platformVersion,
     private: true,
     type: "module",
     ...(web ?
@@ -25,17 +26,17 @@ export function project(id: string, mode: "system" | "independent" | "headless")
         dependencies: {
           "@envoyos/react": "workspace:*",
           ...(mode === "system" ? { "@envoyos/ui": "workspace:*" } : {}),
+          effect: "catalog:",
           react: "19.3.1",
-          "react-dom": "19.3.1",
-          effect: "catalog:"
+          "react-dom": "19.3.1"
         },
         devDependencies: {
           "@tailwindcss/vite": "4.3.5",
+          "@types/react": "19.3.3",
+          "@types/react-dom": "19.3.0",
           "@vitejs/plugin-react": "6.3.1",
           tailwindcss: "4.3.5",
-          vite: "catalog:",
-          "@types/react": "19.3.3",
-          "@types/react-dom": "19.3.0"
+          vite: "catalog:"
         }
       } :
       {})
@@ -113,13 +114,13 @@ export default defineConfig({
  * @stability unstable
  * @since 0.0.1
  */
+import { installation, origins } from "@envoyos/react/Branding"
+import { session } from "@envoyos/react/Runtime"
 ${
   mode === "system"
     ? "import { AccessPanel } from \"@envoyos/ui/access-panel\"\n"
     : ""
-}import { installation, origins } from "@envoyos/react/Branding"
-import { session } from "@envoyos/react/Runtime"
-import { Effect } from "effect"
+}import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
 import "./styles.css"
 
@@ -130,11 +131,18 @@ const name = installation?.apps["${id}"]?.name ?? "${id}"
 session(api.href).pipe(
   Effect.match({
     onFailure: () => root.render(<a href={api.href + "/login"}>Sign in</a>),
-    onSuccess: () => root.render(${
-      mode === "system"
-        ? `<AccessPanel app="${id}" title={name}><p>Signed in</p></AccessPanel>`
-        : `<main className="p-12"><h1>{name}</h1></main>`
-    })
+    onSuccess: () =>
+      root.render(
+        ${
+          mode === "system"
+            ? `<AccessPanel app="${id}" title={name}>
+          <p>Signed in</p>
+        </AccessPanel>`
+            : `<main className="p-12">
+          <h1>{name}</h1>
+        </main>`
+        }
+      )
   }),
   Effect.runFork
 )

@@ -15,7 +15,7 @@ export WORKER_CAPACITY=2
 pnpm worker pair --app alpha --label mac
 ```
 
-`alpha` is a development fixture. Substitute an enabled app in your deployment. For local HTTPS, set `DOMAIN=os.localhost`, set `HTTPS_PORT` to the development HTTPS port and point `NODE_EXTRA_CA_CERTS` at the development `.personal-os/root.crt`.
+`alpha` is a development fixture. Substitute an enabled app in your deployment. For local HTTPS, set `DOMAIN=os.localhost`, set `HTTPS_PORT` to the development HTTPS port and point `NODE_EXTRA_CA_CERTS` at the development `.envoyos/root.crt`.
 
 1. Follow [device pairing](../platform/identity.md#pair-a-client) at `/auth` on Home. Inspect the code, app, label, kind `worker` and action `execute`. Approve only your own request within ten minutes.
 2. Wait for the worker to save its credential. The CLI creates the file with mode 0600 and refuses to overwrite a file. Keep it private. The credential expires after 30 days. To replace it, revoke the old device and pair again with a new path.

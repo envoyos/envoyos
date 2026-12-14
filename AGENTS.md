@@ -1,6 +1,6 @@
 # EnvoyOS
 
-Target the platform release `0.0.1`. Use `@envoyos/*` for workspace packages. Keep them private unless the owner requests publication. Check the tree before assuming a service or command exists.
+Read the release version from the CLI package. Use `@envoyos/*` for workspace packages. Keep them private unless the owner requests publication. Check the tree before assuming a service or command exists.
 
 ## Where work belongs
 

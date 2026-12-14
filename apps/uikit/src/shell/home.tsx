@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { platformVersion } from "@envoyos/protocol/Version"
 import { Link } from "@tanstack/react-router"
 
 import { buttonVariants } from "@envoyos/ui/button"
@@ -63,7 +64,7 @@ export function Home() {
           <BrandMark size={18} />
         </span>
         <h1 className="text-2xl font-semibold tracking-tight text-ink">workspace UI</h1>
-        <p className="mt-1 text-[13px] text-fg-subtle">Version 0.0.1</p>
+        <p className="mt-1 text-[13px] text-fg-subtle">Version {platformVersion}</p>
       </header>
       <section className="flex min-h-80 flex-col items-center justify-center rounded-2xl border border-dashed border-border px-3 py-8 text-center">
         <Samples />

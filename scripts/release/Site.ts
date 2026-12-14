@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { fixtureApplications } from "@envoyos/protocol/Application"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect, FileSystem, Path, Schema } from "effect"
 import { createHash } from "node:crypto"
 
@@ -21,7 +22,7 @@ const Candidate = Schema.Struct({
 
 const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
   ...Candidate.fields,
-  version: Schema.Literal("0.0.1"),
+  version: Schema.NonEmptyString,
   routes: Schema.NonEmptyArray(Schema.Struct({
     id: Schema.String,
     host: Schema.String,
@@ -173,7 +174,7 @@ export const stage = Effect.fn("Release.stage")(
 
     const json = JSON.stringify(
       {
-        version: "0.0.1",
+        version: platformVersion,
         ...config,
         routes: routes.map(({ id, host, proxy, index, assets }) => ({
           id,

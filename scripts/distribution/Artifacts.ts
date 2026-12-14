@@ -24,13 +24,13 @@ Effect.gen(function*() {
   }
 
   yield* fs.writeFileString(join(dir, "install.sh"), installer)
-  const checksums = ["# personal-os " + version]
+  const checksums = ["# envoyos " + version]
   const url = "https://github.com/" + repository
   const sections: Array<string> = []
   for (const os of ["darwin", "linux"]) {
     const block = ["  on_" + (os === "darwin" ? "macos" : "linux") + " do"]
     for (const cpu of ["arm64", "amd64"]) {
-      const file = "personal-os-" + os + "-" + cpu + ".tar.gz"
+      const file = "envoyos-" + os + "-" + cpu + ".tar.gz"
       const bytes = yield* fs.readFile(join(dir, file))
       const hash = createHash("sha256").update(bytes).digest("hex")
       checksums.push(hash + "  " + file)
@@ -42,18 +42,15 @@ Effect.gen(function*() {
     }
     sections.push([...block, "    end", "  end"].join("\n"))
   }
-  for (const file of ["install.sh", "personal-os.tar.gz"]) {
+  for (const file of ["install.sh", "envoyos.tar.gz"]) {
     const bytes = yield* fs.readFile(join(dir, file))
     checksums.push(createHash("sha256").update(bytes).digest("hex") + "  " + file)
   }
 
-  const content = Buffer.from(checksums.join("\n") + "\n")
-  yield* fs.writeFile(join(dir, "checksums.txt"), content)
-  yield* fs.writeFile(join(dir, "checksums.sig"), sign(null, content, key))
   yield* fs.writeFileString(
-    join(dir, "personal-os.rb"),
-    `class PersonalOs < Formula
-  desc "Install and manage a self-hosted Personal OS workspace"
+    join(dir, "envoyos.rb"),
+    `class Envoyos < Formula
+  desc "Install and manage a self-hosted EnvoyOS workspace"
   homepage "${url}"
   version "${version}"
   license "Apache-2.0"
@@ -61,13 +58,18 @@ Effect.gen(function*() {
 ${sections.join("\n\n")}
 
   def install
-    bin.install "personal-os"
+    bin.install "envoyos"
   end
 
   test do
-    assert_match version.to_s, shell_output("#{bin}/personal-os --version")
+    assert_match version.to_s, shell_output("#{bin}/envoyos --version")
   end
 end
 `
   )
+  const formula = yield* fs.readFile(join(dir, "envoyos.rb"))
+  checksums.push(createHash("sha256").update(formula).digest("hex") + "  envoyos.rb")
+  const content = Buffer.from(checksums.join("\n") + "\n")
+  yield* fs.writeFile(join(dir, "checksums.txt"), content)
+  yield* fs.writeFile(join(dir, "checksums.sig"), sign(null, content, key))
 }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain)

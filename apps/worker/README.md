@@ -1,6 +1,6 @@
 # Worker
 
-Use `personal-os worker` with the installed CLI or `pnpm worker` in a source checkout.
+Use `envoyos worker` with the installed CLI or `pnpm worker` in a source checkout.
 
 Run approved workloads on a paired machine. Set `OS_DOMAIN` to the Home hostname and `WORKER_FILE` to a private credential path. Use `HTTPS_PORT` for a nonstandard port.
 
@@ -16,7 +16,7 @@ Choose an enabled app ID and a label you can recognize when approving the device
 
 ```sh
 export OS_DOMAIN=example.org
-export WORKER_FILE="$HOME/.personal-os-worker"
+export WORKER_FILE="$HOME/.envoyos-worker"
 pnpm worker pair --app studio --label studio
 pnpm worker status
 pnpm worker start

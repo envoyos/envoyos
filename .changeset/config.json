@@ -1,0 +1,23 @@
+{
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [
+    [
+      "@envoyos/sdk",
+      "@envoyos/runtime",
+      "@envoyos/testing",
+      "@envoyos/react",
+      "@envoyos/ui",
+      "@envoyos/cli"
+    ]
+  ],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "privatePackages": {
+    "version": true,
+    "tag": false
+  },
+  "updateInternalDependencies": "patch",
+  "ignore": []
+}

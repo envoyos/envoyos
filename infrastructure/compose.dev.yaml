@@ -126,7 +126,7 @@ services:
       - "127.0.0.1:${HTTPS_PORT:?missing HTTPS port}:443"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ../.personal-os:/etc/personal-os:ro
+      - ../.envoyos:/etc/envoyos:ro
       - ../dist/products:/srv/current/products:ro
       - ../apps/console/dist/web:/srv/current/console:ro
       - ../apps/share/dist/web:/srv/current/share:ro

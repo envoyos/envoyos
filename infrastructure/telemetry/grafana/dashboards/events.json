@@ -1,6 +1,6 @@
 {
   "uid": "workspace-events",
-  "title": "Personal OS · Events and notifications",
+  "title": "EnvoyOS · Events and notifications",
   "schemaVersion": 39,
   "tags": [
     "workspace"
@@ -13,7 +13,7 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "Personal OS",
+      "title": "EnvoyOS",
       "tags": [
         "workspace"
       ],

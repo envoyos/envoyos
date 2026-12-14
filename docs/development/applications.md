@@ -1,10 +1,18 @@
 # Create and register an app
 
-Run `pnpm personal-os create app studio --preview` at the workspace root. Review the files and registry changes. Remove `--preview` to create the app.
+Run `pnpm envoyos create app studio --preview` at the workspace root. Review the files and registry changes. Remove `--preview` to create the app.
 
 The default frontend owns its styles. Pass `--system` for the system kit or `--headless` for a package without React or Vite. To register server behavior, add `--server` and [implement the adapter](README.md#application-development).
 
-After creating an app, run `pnpm install` and `pnpm dev`. Open the app on its registered HTTPS host. Run `pnpm personal-os dev studio` to rebuild the frontend. Restart the server after changing registrations. Inspect what a paired terminal can see with `pnpm personal-os apps inspect studio --json`.
+After creating an app, run `pnpm install` and `pnpm dev`. Open the app on its registered HTTPS host. Run `pnpm envoyos dev studio` to rebuild the frontend. Restart the server after changing registrations. Inspect what a paired terminal can see with `pnpm envoyos apps inspect studio --json`.
+
+## App permissions
+
+The generated server adapter runs inside the host. Install only trusted code there. Its empty layers register no endpoints. The app owns its routes, jobs and search projections. Declare model roles separately from the profiles an owner assigns in Console.
+
+The private workspace packages include an experimental access check. Decode operations with `@envoyos/sdk/Access`. Call `authorize` from `@envoyos/runtime/Access` with grants loaded by the host. Installation, app, actor, capability and resource must all match. A grant expires at its deadline. For example, permission to read one notebook grants no write access or access to another notebook.
+
+The check does not authenticate callers or load grants. Generated routes do not enforce it automatically. Never trust grants supplied by a browser. Use `@envoyos/testing/Access` for fixtures only.
 
 ## Web layout
 

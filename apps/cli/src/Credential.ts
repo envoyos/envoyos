@@ -33,7 +33,7 @@ const token = Schema.is(Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}
 
 /** @internal */
 export const credential = (auth: string) => {
-  const attributes = mac ? ["-s", "personal-os", "-a", auth] : ["service", "personal-os", "account", auth]
+  const attributes = mac ? ["-s", "envoyos", "-a", auth] : ["service", "envoyos", "account", auth]
   const read = Effect.gen(function*() {
     const { code, output } = yield* execute(
       mac
@@ -41,7 +41,7 @@ export const credential = (auth: string) => {
         : ["lookup", ...attributes]
     )
 
-    if (code || !token(output)) return yield* Effect.fail("Run personal-os login first. " + unavailable)
+    if (code || !token(output)) return yield* Effect.fail("Run envoyos login first. " + unavailable)
 
     return Redacted.make(output)
   })
@@ -52,14 +52,14 @@ export const credential = (auth: string) => {
     // security -i accepts commands on stdin. Both origin and token have restricted alphabets.
     const { code } = mac
       ? yield* execute(["-i"], Redacted.make("add-generic-password -U " + attributes.join(" ") + " -w " + value + "\n"))
-      : yield* execute(["store", "--label=Personal OS", ...attributes], Redacted.make(value))
+      : yield* execute(["store", "--label=EnvoyOS", ...attributes], Redacted.make(value))
 
     if (code || Redacted.value(yield* read) !== value) return yield* Effect.fail(unavailable)
   })
 
   const remove = Effect.gen(function*() {
     const { code } = yield* execute([mac ? "delete-generic-password" : "clear", ...attributes])
-    if (code) return yield* Effect.fail("Device revoked. Remove the old personal-os credential from your keyring.")
+    if (code) return yield* Effect.fail("Device revoked. Remove the old envoyos credential from your keyring.")
   })
 
   return { read, save, remove }

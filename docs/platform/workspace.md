@@ -31,7 +31,7 @@ Inspect `GET /system/cache` on each process. Compare loads, hits, waits, evictio
 
 For a standalone server, set `CACHE_PROVIDER` to `memory`, `redis` or `valkey`. Give each installation a distinct `CACHE_ENV`. For Valkey, set `VALKEY_HOST`, `VALKEY_PORT` and either `VALKEY_PASSWORD_FILE` or `VALKEY_PASSWORD`. The file takes precedence.
 
-On the host, encrypt a random password using the existing SOPS binary workflow as `/etc/personal-os/valkey.sops.json`. Use only letters, digits, underscores and hyphens. The host start script writes `/run/personal-os/valkey_password`. Include [the cache overlay](../../infrastructure/portable/valkey.yaml) after the base and runtime files. Valkey uses an internal network, a 64 MiB eviction threshold and a 128 MiB container limit. For a signed installation, select Valkey with `--valkey` at initialization. Its contents are disposable.
+On the host, encrypt a random password using the existing SOPS binary workflow as `/etc/envoyos/valkey.sops.json`. Use only letters, digits, underscores and hyphens. The host start script writes `/run/envoyos/valkey_password`. Include [the cache overlay](../../infrastructure/portable/valkey.yaml) after the base and runtime files. Valkey uses an internal network, a 64 MiB eviction threshold and a 128 MiB container limit. For a signed installation, select Valkey with `--valkey` at initialization. Its contents are disposable.
 
 PostgreSQL counts sensitive attempts across processes. Login, pairing, polling, invitations, redemption and publication each have an installation-wide budget of 30 attempts per 60-second window. Local limits also apply. Respect `Retry-After` on HTTP 429. A database failure blocks these operations even if Valkey is healthy.
 

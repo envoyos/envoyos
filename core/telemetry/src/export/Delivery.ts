@@ -4,13 +4,14 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { platformVersion } from "@envoyos/protocol/Version"
 import { Clock, Effect, Metric } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { attributes } from "../Attributes.ts"
 import { snapshot } from "./Metrics.ts"
 
-const scope = { name: "@envoyos/telemetry", version: "0.0.1" }
+const scope = { name: "@envoyos/telemetry", version: platformVersion }
 
 /**
  * Provide synchronous bounded buffers to Effect logger and tracer callbacks.

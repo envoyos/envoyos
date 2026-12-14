@@ -1,5 +1,5 @@
 /**
- * Encode cumulative Personal OS instruments. Runtime libraries may register unrelated or sensitive metrics.
+ * Encode cumulative EnvoyOS instruments. Runtime libraries may register unrelated or sensitive metrics.
  *
  * @stability unstable
  * @since 0.0.1

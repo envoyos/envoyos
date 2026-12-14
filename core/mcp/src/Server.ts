@@ -8,6 +8,7 @@ import * as Tools from "@envoyos/agents/Tools"
 import { Database } from "@envoyos/database/Database"
 import { denied, digest } from "@envoyos/identity/Contract"
 import type { Credentials } from "@envoyos/identity/Credentials"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { eq } from "drizzle-orm"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpSchema, McpServer } from "effect/ai"
@@ -211,8 +212,8 @@ export const server = <E = never>(
   )
 
   return McpServer.layerHttp({
-    name: "Personal OS",
-    version: "0.0.1",
+    name: "EnvoyOS",
+    version: platformVersion,
     path: "/mcp",
     allowSessionTermination: true,
     maxSessions: 200,

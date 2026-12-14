@@ -129,8 +129,8 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
       Effect.fnUntraced(function*(value) {
         const target = yield* decode(Redacted.value(value))
         const text = total === 1
-          ? "You have a new Personal OS notification."
-          : "You have " + total + " new Personal OS notifications."
+          ? "You have a new EnvoyOS notification."
+          : "You have " + total + " new EnvoyOS notifications."
 
         return yield* deliver(target, { text, link: host + "/system/notifications" }, batch)
       })

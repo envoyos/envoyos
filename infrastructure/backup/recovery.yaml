@@ -13,7 +13,7 @@ services:
     cpus: 0.5
     secrets: [migrator_password, backup_storage, recovery_signing, recovery_public]
     env_file:
-      - path: ${BACKUP_ENV_FILE:-/run/personal-os/backup.env}
+      - path: ${BACKUP_ENV_FILE:-/run/envoyos/backup.env}
         required: false
         format: raw
     volumes:
@@ -31,11 +31,11 @@ services:
 
 secrets:
   backup_storage:
-    file: /run/personal-os/backup-storage
+    file: /run/envoyos/backup-storage
   recovery_signing:
-    file: /run/personal-os/recovery-signing
+    file: /run/envoyos/recovery-signing
   recovery_public:
-    file: /run/personal-os/recovery-public
+    file: /run/envoyos/recovery-public
 
 networks:
   backup_egress: {}

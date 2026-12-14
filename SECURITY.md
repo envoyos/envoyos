@@ -2,7 +2,7 @@
 
 ## Report a vulnerability privately
 
-Use **Security → Report a vulnerability** on the [upstream repository](https://github.com/envoy1084/personal-os/security/advisories/new) if private reporting is enabled. If the form is unavailable, ask a maintainer for a private channel without disclosing the issue. For a fork, check its security policy first.
+Use **Security → Report a vulnerability** on the [upstream repository](https://github.com/envoyos/envoyos/security/advisories/new) if private reporting is enabled. If the form is unavailable, ask a maintainer for a private channel without disclosing the issue. For a fork, check its security policy first.
 
 Keep exploit details, logs, credentials and personal data out of public issues and pull requests. Test only on installations you own or have permission to assess.
 

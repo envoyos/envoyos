@@ -96,6 +96,6 @@ const operation = (mode: "migrate" | "status" | "check") =>
  * @since 0.0.1
  */
 export const database = Command.make("database").pipe(
-  Command.withDescription("Manage Personal OS PostgreSQL migrations"),
+  Command.withDescription("Manage EnvoyOS PostgreSQL migrations"),
   Command.withSubcommands([operation("migrate"), operation("status"), operation("check")])
 )

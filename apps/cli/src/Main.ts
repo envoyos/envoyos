@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Personal OS terminal and installation commands.
+ * EnvoyOS terminal and installation commands.
  * @stability unstable
  * @since 0.0.1
  */
 import { NodeHttpClient, NodeRuntime, NodeServices } from "@effect/platform-node"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { hostAppCommands, hostCommands, operator } from "@envoyos/scripts/host"
 import { worker } from "@envoyos/worker/Command"
 import { ConfigProvider, Effect } from "effect"
@@ -20,14 +21,14 @@ import { workspaceCommands } from "./Workspace.ts"
 declare const __CLI_VERSION__: string
 declare const __INSTALL_SCRIPT__: string
 
-const version = typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : "development"
+const version = typeof __CLI_VERSION__ === "string" ? __CLI_VERSION__ : platformVersion
 const upgrade = Command.make("upgrade", {}, () => Effect.gen(function*() {
   if (typeof __INSTALL_SCRIPT__ !== "string" || !__INSTALL_SCRIPT__) {
     return yield* Effect.fail("Use your source checkout to update this development build.")
   }
 
-  if (process.execPath !== join(homedir(), ".local/bin/personal-os")) {
-    return yield* Effect.fail("Use brew upgrade personal-os or replace this binary from a verified GitHub release.")
+  if (process.execPath !== join(homedir(), ".local/bin/envoyos")) {
+    return yield* Effect.fail("Use brew upgrade envoyos or replace this binary from a verified GitHub release.")
   }
 
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -54,8 +55,8 @@ const commands = [
   ...workspaceCommands
 ] as const
 const builtins = new Set<string>(commands.map((command) => command.name))
-const cli = Command.make("personal-os").pipe(
-  Command.withDescription("Manage this host or connect to a Personal OS workspace."),
+const cli = Command.make("envoyos").pipe(
+  Command.withDescription("Manage this host or connect to a EnvoyOS workspace."),
   Command.withSubcommands([...commands, ...productCommands.filter((product) => !builtins.has(product.name))])
 )
 

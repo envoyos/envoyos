@@ -30,7 +30,7 @@ COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 ENV XDG_CONFIG_HOME=/tmp/config XDG_DATA_HOME=/tmp/data
 COPY --from=build /workspace/scripts/dist/edge.mjs /etc/caddy/edge.mjs
 COPY --from=build /workspace/apps/uikit/dist/web /srv/sites/uikit
-COPY LICENSE /usr/share/licenses/personal-os/LICENSE
+COPY LICENSE /usr/share/licenses/envoyos/LICENSE
 COPY --from=build /workspace/apps/home/dist/web /srv/sites/home
 COPY --from=build /workspace/apps/share/dist/web /srv/sites/share
 COPY --from=build /workspace/apps/console/dist/web /srv/sites/console

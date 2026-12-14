@@ -4,8 +4,8 @@ Use the environment for deployment choices. Manage [AI connections, profiles and
 
 | Installation   | Where to edit                                          | How to activate                                                                       |
 | -------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Signed release | `env/infrastructure.env` in the installation directory | Run `personal-os config plan`, then `personal-os config apply`                        |
-| Manual Compose | Private `/run/personal-os/providers.env` on the host   | Recreate the affected services with the same project and overlays                     |
+| Signed release | `env/infrastructure.env` in the installation directory | Run `envoyos config plan`, then `envoyos config apply`                                |
+| Manual Compose | Private `/run/envoyos/providers.env` on the host       | Recreate the affected services with the same project and overlays                     |
 | Development    | `.env.dev.local` at the checkout root                  | Check [forwarded variables](../../infrastructure/providers.yaml), then run `pnpm dev` |
 
 Check **Settings > Infrastructure** in Console. **Connected** means a read check succeeded. **Configured** checks required settings without sending mail, SMS or files. Test a real operation with a destination you control before relying on delivery.

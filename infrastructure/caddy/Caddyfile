@@ -98,7 +98,7 @@ storage.os.localhost {
   }
 }
 
-import /etc/personal-os/sites.caddy
+import /etc/envoyos/sites.caddy
 
 share.os.localhost {
   @services path /identity/* /login /callback /storage/* /search

@@ -7,7 +7,7 @@ services:
 
 secrets:
   storage:
-    file: /run/personal-os/storage
+    file: /run/envoyos/storage
 
 networks:
   storage_egress: {}

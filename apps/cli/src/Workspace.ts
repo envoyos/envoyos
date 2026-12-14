@@ -10,7 +10,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 const run = Effect.fnUntraced(function*(words: ReadonlyArray<string>) {
   const fs = yield* FileSystem.FileSystem
   const file = "scripts/create/Main.ts"
-  if (!(yield* fs.exists(file))) return yield* Effect.fail("Run this command at the root of a Personal OS checkout.")
+  if (!(yield* fs.exists(file))) return yield* Effect.fail("Run this command at the root of an EnvoyOS checkout.")
 
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const code = yield* spawner.exitCode(

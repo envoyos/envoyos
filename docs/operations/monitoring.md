@@ -19,7 +19,7 @@ Both remote modes require `TELEMETRY_ENDPOINT`. Choose one matching Compose over
 ### Axiom
 
 1. Use [Axiom's OpenTelemetry setup](https://axiom.co/docs/send-data/opentelemetry) to create three datasets in one region. Use Events for logs and traces and Metrics for metrics. An ingestion token should write only to these datasets.
-2. Put the token alone in `/run/personal-os/axiom_token` on the host. Restrict the parent directory and grant the collector's UID 10001 read access to the file. Override the host path with `AXIOM_TOKEN_FILE` if needed.
+2. Put the token alone in `/run/envoyos/axiom_token` on the host. Restrict the parent directory and grant the collector's UID 10001 read access to the file. Override the host path with `AXIOM_TOKEN_FILE` if needed.
 3. Set `AXIOM_DOMAIN` to the dataset edge hostname, such as `us-east-1.aws.edge.axiom.co` or `eu-central-1.aws.edge.axiom.co`. Verify it against the selected deployment before starting. Supply the dataset names in `AXIOM_LOGS`, `AXIOM_TRACES` and `AXIOM_METRICS`.
 4. For a manual Compose installation, append `-f infrastructure/telemetry/axiom.yaml` after the runtime file.
 5. Inspect ingestion in all three datasets. A read token for the operator's diagnostics is a separate credential. Keep it off the collector.
@@ -52,9 +52,9 @@ CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 \password monitor
 ```
 
-Put the same password in `/run/personal-os/monitor_password` and grant read access to the exporter user. Use `MONITOR_PASSWORD_FILE` to change the path. Confirm `pg_up` is 1 and check collector success for statement statistics. WAL archive age appears after the first successful archive. Backup age comes from the recovery service.
+Put the same password in `/run/envoyos/monitor_password` and grant read access to the exporter user. Use `MONITOR_PASSWORD_FILE` to change the path. Confirm `pg_up` is 1 and check collector success for statement statistics. WAL archive age appears after the first successful archive. Backup age comes from the recovery service.
 
-For production Valkey, include the cache overlay and append `-f infrastructure/telemetry/cache.yaml`. Supply a private JSON object in `/run/personal-os/redis_exporter` mapping `redis://valkey:6379` to the password. Grant UID 59000 read access. Override the path with `REDIS_EXPORTER_FILE`. Confirm `redis_up` is 1.
+For production Valkey, include the cache overlay and append `-f infrastructure/telemetry/cache.yaml`. Supply a private JSON object in `/run/envoyos/redis_exporter` mapping `redis://valkey:6379` to the password. Grant UID 59000 read access. Override the path with `REDIS_EXPORTER_FILE`. Confirm `redis_up` is 1.
 
 ## Choose error reporting
 
@@ -90,11 +90,11 @@ To add direct Telegram delivery, append `-f infrastructure/telemetry/telegram.ya
 
 ## Detect a complete outage
 
-Install `infrastructure/telemetry/uptime/compose.yaml` on an independent host. Supply the approved external webhook URL in `/run/personal-os/uptime_url`, readable by Alertmanager. The receiver must accept Alertmanager firing and recovery notifications independently of Personal OS. Change the secret path with `UPTIME_WEBHOOK_FILE`.
+Install `infrastructure/telemetry/uptime/compose.yaml` on an independent host. Supply the approved external webhook URL in `/run/envoyos/uptime_url`, readable by Alertmanager. The receiver must accept Alertmanager firing and recovery notifications independently of EnvoyOS. Change the secret path with `UPTIME_WEBHOOK_FILE`.
 
 The probe checks the public HTTPS readiness route every 30 seconds. It rejects redirects, checks certificate expiry and sends no credentials. Replace `targets.json` through `UPTIME_TARGETS` to test staging. Test with a controlled receiver first. Stop staging, verify delivery, restart it and confirm the recovery notification.
 
-For an independent missed-heartbeat alert, append `-f infrastructure/telemetry/heartbeat.yaml` to the primary stack. Store a single curl configuration line of the form `url = "https://your-heartbeat-endpoint"` in `/run/personal-os/heartbeat.curl`. Restrict the directory and grant UID 100 read access to this file. Set a three-minute deadline at the external service. The sender pings once a minute only after the internal readiness check passes. Keep the heartbeat URL out of logs and command arguments.
+For an independent missed-heartbeat alert, append `-f infrastructure/telemetry/heartbeat.yaml` to the primary stack. Store a single curl configuration line of the form `url = "https://your-heartbeat-endpoint"` in `/run/envoyos/heartbeat.curl`. Restrict the directory and grant UID 100 read access to this file. Set a three-minute deadline at the external service. The sender pings once a minute only after the internal readiness check passes. Keep the heartbeat URL out of logs and command arguments.
 
 ## Monitor recovery
 

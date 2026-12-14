@@ -1,7 +1,9 @@
 {
   "extends": "./tsconfig.base.json",
   "references": [
-    { "path": "packages/react" },
+    {
+      "path": "packages/react"
+    },
     {
       "path": "core/database"
     },
@@ -67,6 +69,15 @@
     },
     {
       "path": "./packages/telemetry-browser"
+    },
+    {
+      "path": "packages/sdk"
+    },
+    {
+      "path": "packages/runtime"
+    },
+    {
+      "path": "packages/testing"
     }
   ],
   "include": [
@@ -77,7 +88,11 @@
   ],
   "compilerOptions": {
     "rootDir": ".",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "rewriteRelativeImportExtensions": false,
     "allowImportingTsExtensions": true,
     "noEmit": true,

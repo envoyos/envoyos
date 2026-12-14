@@ -7,7 +7,7 @@ alerting:
     - static_configs:
         - targets: ["alertmanager:9093"]
 
-rule_files: [/etc/personal-os/alerts.yaml]
+rule_files: [/etc/envoyos/alerts.yaml]
 
 scrape_configs:
   - job_name: readiness
@@ -16,7 +16,7 @@ scrape_configs:
     params:
       module: [ready]
     file_sd_configs:
-      - files: [/etc/personal-os/targets.json]
+      - files: [/etc/envoyos/targets.json]
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

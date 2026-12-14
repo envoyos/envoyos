@@ -1,5 +1,5 @@
 /**
- * Public HTTP contracts shared by the Personal OS server and browser clients.
+ * Public HTTP contracts shared by the EnvoyOS server and browser clients.
  *
  * @stability unstable
  * @since 0.0.1

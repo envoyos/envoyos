@@ -2,14 +2,14 @@
   "name": "@envoyos/workspace",
   "version": "0.0.1",
   "private": true,
-  "description": "Private Personal OS workspace",
+  "description": "Private EnvoyOS workspace",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "personal-os": "node --conditions=workspace-source apps/cli/src/Main.ts",
+    "envoyos": "node --conditions=workspace-source apps/cli/src/Main.ts",
     "build": "tsc -b && node scripts/distribution/Bundle.ts && node scripts/web/Build.ts",
     "typecheck": "effect-tsgo tsrs -b tsconfig.json",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm circular && pnpm test",
+    "check": "pnpm release:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm circular && pnpm test",
     "circular": "node --conditions=workspace-source scripts/bin.ts circular",
     "format": "dprint fmt",
     "format:check": "dprint check",
@@ -64,9 +64,12 @@
     "machines": "node --conditions=workspace-source apps/server/src/Operator.ts machines",
     "schedules": "node --conditions=workspace-source apps/server/src/Operator.ts schedules",
     "approvals": "node --conditions=workspace-source apps/server/src/Operator.ts approvals",
-    "preview:uikit": "pnpm --filter @envoyos/uikit dev"
+    "preview:uikit": "pnpm --filter @envoyos/uikit dev",
+    "release:check": "node scripts/distribution/Record.ts",
+    "release:version": "pnpm_config_verify_deps_before_run=false changeset version && pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts && node scripts/distribution/Record.ts --write && dprint fmt"
   },
   "devDependencies": {
+    "@changesets/cli": "3.2.0",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@commitlint/types": "21.3.0",

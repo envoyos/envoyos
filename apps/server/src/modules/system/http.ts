@@ -8,6 +8,7 @@ import { system } from "@envoyos/api/Api"
 import { Database } from "@envoyos/database/Database"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import { appCookie } from "@envoyos/identity/Sessions"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
@@ -36,7 +37,7 @@ export const ownerRoutes = (config: ServerConfig) =>
   HttpApiBuilder.group(HttpApi.make("workspace").add(system), "system", (handlers) => handlers.handleAll({
     status: () =>
       Effect.as(owner, {
-        version: "0.0.1",
+        version: platformVersion,
         revision: config.revision,
         ready: true,
         capabilities: [

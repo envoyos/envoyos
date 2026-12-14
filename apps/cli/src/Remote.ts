@@ -54,7 +54,7 @@ export const remote = Effect.fnUntraced(function*(context: string, input = "") {
     const challenge = yield* request("pair", {
       app: "system",
       kind: "terminal",
-      label: "Personal OS CLI",
+      label: "EnvoyOS CLI",
       actions: ["inspect"]
     }).pipe(Effect.flatMap(pair))
 

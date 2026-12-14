@@ -1,0 +1,74 @@
+name: Prepare EnvoyOS release
+description: Verify release metadata and exercise all CLI artifacts
+inputs:
+  tap_token:
+    description: Stable formula access
+    required: false
+  dry_run:
+    description: Skip privileged checks
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Check the release record and render changelog entries
+      env:
+        GH_TOKEN: ${{ github.token }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p "$RELEASE_DIR/previous"
+        gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" |
+          jq '[.[][] | select(.draft == false) | {tag_name, body}]' > "$RELEASE_DIR/history.json"
+        pnpm release:check
+        node --conditions=workspace-source scripts/distribution/Prepare.ts
+        version=$(cat "$RELEASE_DIR/version")
+        if git show-ref --verify --quiet "refs/tags/v$version"; then
+          echo "Tag v$version already exists. Check the previous release run." >&2
+          exit 1
+        fi
+        CHANNEL=$(cat "$RELEASE_DIR/channel")
+        echo "CHANNEL=$CHANNEL" >> "$GITHUB_ENV"
+        echo "VERSION=$version" >> "$GITHUB_ENV"
+        {
+          echo "## $CHANNEL v$version"
+          echo
+          cat "$RELEASE_DIR/notes.md"
+        } >> "$GITHUB_STEP_SUMMARY"
+        for name in stable beta rc; do
+          prior=$(cat "$RELEASE_DIR/$name")
+          if [[ -n "$prior" ]]; then
+            gh release download "v$prior" --pattern "$name.json" --dir "$RELEASE_DIR/previous"
+          fi
+        done
+    - name: Verify channel signatures and migration history
+      shell: bash
+      run: node scripts/distribution/Preflight.ts
+    - name: Check the Homebrew tap before publishing stable
+      if: env.CHANNEL == 'stable' && inputs.dry_run != 'true'
+      env:
+        GH_TOKEN: ${{ inputs.tap_token }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        [[ "$TAP" =~ ^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+$ ]]
+        gh api "repos/$TAP" | jq -e '.permissions.push == true'
+        gh api "repos/$TAP/branches/main" --silent
+    - name: Install the pinned Bun compiler
+      shell: bash
+      run: |
+        set -euo pipefail
+        curl -fsSL --retry 3 https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.4.tgz -o "$RUNNER_TEMP/bun.tgz"
+        [[ "$(openssl dgst -sha512 -binary "$RUNNER_TEMP/bun.tgz" | openssl base64 -A)" == "CHbbkmHVM28T1GFq+6GL4Ao4ujwwYwj1CxFFwEFzLanPfNsId9AhbIP0Q4reWuWBkGimUkoQygrK7Rgjtj3vog==" ]]
+        tar -xzf "$RUNNER_TEMP/bun.tgz" -C "$RUNNER_TEMP" package/bin/bun
+        echo "$RUNNER_TEMP/package/bin" >> "$GITHUB_PATH"
+    - name: Build all four native CLIs and the deployment kit
+      shell: bash
+      run: |
+        set -euo pipefail
+        bun --version
+        pnpm build
+        sh scripts/distribution/Binaries.sh "$VERSION" "$RELEASE_DIR"
+        tar -czf "$RELEASE_DIR/envoyos.tar.gz" LICENSE release.json infrastructure/portable/{compose,valkey}.yaml infrastructure/postgres
+    - name: Verify a signed CLI install and reject tampered archives
+      shell: bash
+      run: sh scripts/test/Installer.sh

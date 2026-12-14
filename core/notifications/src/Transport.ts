@@ -50,21 +50,21 @@ const prepare = Effect.fnUntraced(function*(target: typeof destination.Type, mes
             greetingTimeout: 4000,
             socketTimeout: 5000,
             auth: { user, pass: Redacted.value(pass) }
-          }).sendMail({ from, to: target.address, subject: "Personal OS", text })
+          }).sendMail({ from, to: target.address, subject: "EnvoyOS", text })
         ).pipe(Effect.asVoid)
       }
       if (provider === "postmark") {
         const token = yield* Config.Redacted("POSTMARK_TOKEN")
         return HttpClientRequest.post("https://api.postmarkapp.com/email").pipe(
           HttpClientRequest.setHeader("X-Postmark-Server-Token", Redacted.value(token)),
-          HttpClientRequest.bodyJsonUnsafe({ From: from, To: target.address, Subject: "Personal OS", TextBody: text })
+          HttpClientRequest.bodyJsonUnsafe({ From: from, To: target.address, Subject: "EnvoyOS", TextBody: text })
         )
       }
       const token = yield* Config.Redacted("RESEND_API_KEY")
       return HttpClientRequest.post("https://api.resend.com/emails").pipe(
         HttpClientRequest.bearerToken(token),
         HttpClientRequest.setHeader("idempotency-key", key),
-        HttpClientRequest.bodyJsonUnsafe({ from, to: [target.address], subject: "Personal OS", text })
+        HttpClientRequest.bodyJsonUnsafe({ from, to: [target.address], subject: "EnvoyOS", text })
       )
     }
 

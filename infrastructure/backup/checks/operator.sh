@@ -3,7 +3,7 @@ set -eu
 umask 077
 
 primary() {
-  docker compose -p "${COMPOSE_PROJECT:?select the Personal OS project}" \
+  docker compose -p "${COMPOSE_PROJECT:?select the EnvoyOS project}" \
     -f "${BACKUP_COMPOSE:-infrastructure/compose.backup.yaml}" "$@"
 }
 

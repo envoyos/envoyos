@@ -15,13 +15,13 @@ services:
 
   server:
     env_file:
-      - path: /run/personal-os/providers.env
+      - path: /run/envoyos/providers.env
         required: false
-      - path: /run/personal-os/telemetry.env
+      - path: /run/envoyos/telemetry.env
         required: false
-      - path: /run/personal-os/intelligence.env
+      - path: /run/envoyos/intelligence.env
         required: false
-      - path: /run/personal-os/integrations.env
+      - path: /run/envoyos/integrations.env
         required: false
     depends_on:
       postgres:
@@ -59,9 +59,9 @@ services:
         condition: service_healthy
     networks: [edge, application]
     volumes:
-      - /srv/personal-os/products:/srv/products:ro
+      - /srv/envoyos/products:/srv/products:ro
       - ./caddy/production.Caddyfile:/etc/caddy/Caddyfile:ro
 
 secrets:
   vault:
-    file: /run/personal-os/vault
+    file: /run/envoyos/vault

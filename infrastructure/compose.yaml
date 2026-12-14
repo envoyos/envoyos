@@ -42,13 +42,13 @@ services:
 
 secrets:
   postgres_password:
-    file: /run/personal-os/postgres_password
+    file: /run/envoyos/postgres_password
   runtime_password:
-    file: /run/personal-os/runtime_password
+    file: /run/envoyos/runtime_password
   migrator_password:
-    file: /run/personal-os/migrator_password
+    file: /run/envoyos/migrator_password
   engine_password:
-    file: /run/personal-os/engine_password
+    file: /run/envoyos/engine_password
 
 volumes:
   postgres:

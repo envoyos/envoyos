@@ -8,6 +8,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@envoyos/protocol": "workspace:*",
     "@envoyos/ui": "workspace:*",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-router": "1.171.0",

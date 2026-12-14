@@ -12,14 +12,14 @@ for os in linux darwin; do
   for cpu in amd64 arm64; do
     arch=$cpu
     if [ "$cpu" = amd64 ]; then arch=x64-baseline; fi
-    bun build scripts/dist/personal-os-release.mjs --compile --target="bun-$os-$arch" \
-      --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile "$work/personal-os"
+    bun build scripts/dist/envoyos-release.mjs --compile --target="bun-$os-$arch" \
+      --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile "$work/envoyos"
     if [ "$os-$cpu" = linux-amd64 ] && [ "$(uname -sm)" = "Linux x86_64" ]; then
-      [ "$("$work/personal-os" --version)" = "personal-os v$VERSION" ]
-      "$work/personal-os" config example > /dev/null
+      [ "$("$work/envoyos" --version)" = "envoyos v$VERSION" ]
+      "$work/envoyos" config example > /dev/null
     fi
     cp LICENSE "$work/LICENSE"
-    COPYFILE_DISABLE=1 tar -czf "$output/personal-os-$os-$cpu.tar.gz" -C "$work" personal-os LICENSE
-    rm "$work/personal-os"
+    COPYFILE_DISABLE=1 tar -czf "$output/envoyos-$os-$cpu.tar.gz" -C "$work" envoyos LICENSE
+    rm "$work/envoyos"
   done
 done

@@ -68,4 +68,4 @@ networks:
 
 secrets:
   monitor_password:
-    file: ${MONITOR_PASSWORD_FILE:-/run/personal-os/monitor_password}
+    file: ${MONITOR_PASSWORD_FILE:-/run/envoyos/monitor_password}

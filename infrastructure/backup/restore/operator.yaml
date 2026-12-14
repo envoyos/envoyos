@@ -13,7 +13,7 @@ services:
     cpus: 0.5
     mem_limit: 384m
     env_file:
-      - path: ${RESTORE_ENV_FILE:-/run/personal-os/restore.env}
+      - path: ${RESTORE_ENV_FILE:-/run/envoyos/restore.env}
         required: false
         format: raw
     secrets: [migrator_password, restore_storage, recovery_identity, recovery_public]

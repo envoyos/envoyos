@@ -4,7 +4,7 @@ import { createHash } from "node:crypto"
 import { origins } from "./Origins.ts"
 
 export async function kitJourney(page: Page) {
-  const source = Buffer.from("Personal OS shared upload")
+  const source = Buffer.from("EnvoyOS shared upload")
   const fonts = new Set<string>()
 
   for (const app of ["alpha", "beta"] as const) {

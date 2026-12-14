@@ -1,6 +1,6 @@
 {
   "uid": "workspace-browser",
-  "title": "Personal OS · Browser and errors",
+  "title": "EnvoyOS · Browser and errors",
   "schemaVersion": 39,
   "tags": [
     "workspace"
@@ -13,7 +13,7 @@
   "links": [
     {
       "type": "dashboards",
-      "title": "Personal OS",
+      "title": "EnvoyOS",
       "tags": [
         "workspace"
       ],

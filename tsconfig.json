@@ -1,7 +1,9 @@
 {
   "files": [],
   "references": [
-    { "path": "core/telegram" },
+    {
+      "path": "core/telegram"
+    },
     {
       "path": "core/database"
     },
@@ -100,6 +102,15 @@
     },
     {
       "path": "apps/cli"
+    },
+    {
+      "path": "packages/sdk"
+    },
+    {
+      "path": "packages/runtime"
+    },
+    {
+      "path": "packages/testing"
     }
   ]
 }

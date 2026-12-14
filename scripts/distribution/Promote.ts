@@ -1,0 +1,45 @@
+/**
+ * Recover discovery from immutable signed assets after a partial release.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { Config, Effect, FileSystem, Path, Schema } from "effect"
+import { createHash, verify } from "node:crypto"
+
+import { decodeRelease } from "./Manifest.ts"
+import { History, planRelease } from "./ReleasePlan.ts"
+
+Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const { join } = yield* Path.Path
+  const dir = yield* Config.NonEmptyString("RELEASE_DIR")
+  const key = yield* Config.NonEmptyString("RELEASE_PUBLIC_KEY")
+  const version = yield* Config.NonEmptyString("VERSION")
+  const revision = yield* Config.NonEmptyString("GITHUB_SHA")
+  const history = yield* Schema.decodeEffect(History)(yield* fs.readFileString(join(dir, "history.json")))
+  const tag = "v" + version
+
+  if (!history.some((item) => item.tag_name === tag)) return yield* Effect.fail("Missing published release")
+  const { channel } = yield* Effect.try(() => planRelease(history.filter((item) => item.tag_name !== tag), version))
+  const raw = yield* fs.readFileString(join(dir, channel + ".json"))
+  const release = yield* Effect.try(() => decodeRelease(raw, key))
+
+  if (release.revision !== revision || release.version !== version || release.channel !== channel) {
+    return yield* Effect.fail("Unexpected release identity")
+  }
+
+  const text = yield* fs.readFileString(join(dir, "checksums.txt"))
+  const signature = yield* fs.readFile(join(dir, "checksums.sig"))
+  const formula = yield* fs.readFile(join(dir, "envoyos.rb"))
+  const digest = createHash("sha256").update(formula).digest("hex")
+
+  if (
+    !verify(null, Buffer.from(text), key, signature) || !text.startsWith("# envoyos " + version + "\n") ||
+    !text.split("\n").includes(digest + "  envoyos.rb")
+  ) {
+    return yield* Effect.fail("Unexpected formula or checksum signature")
+  }
+
+  yield* fs.writeFileString(join(dir, "channel"), channel)
+}).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain)

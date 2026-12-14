@@ -2,7 +2,7 @@ apiVersion: 1
 groups:
   - orgId: 1
     name: workspace
-    folder: Personal OS
+    folder: EnvoyOS
     interval: 30s
     rules:
       - uid: workspace-heartbeat

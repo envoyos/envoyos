@@ -31,7 +31,7 @@ export const contexts = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const config = yield* Config.String("XDG_CONFIG_HOME").pipe(Config.withDefault(""))
-  const directory = path.join(config || path.join(homedir(), ".config"), "personal-os")
+  const directory = path.join(config || path.join(homedir(), ".config"), "envoyos")
   const file = path.join(directory, "contexts.json")
   const current = (yield* fs.exists(file))
     ? (yield* fs.readFileString(file).pipe(Effect.flatMap(parse), Effect.mapError(() => "Cannot read " + file)))
@@ -39,7 +39,7 @@ export const contexts = Effect.gen(function*() {
 
   const select = Effect.fnUntraced(function*(name: string) {
     const item = current.entries.find((entry) => entry.name === name)
-    if (!item) return yield* Effect.fail("Unknown context. Run personal-os context list.")
+    if (!item) return yield* Effect.fail("Unknown context. Run envoyos context list.")
 
     return yield* validate(item.origin)
   })
@@ -90,7 +90,7 @@ export const resolveOrigin = Effect.fnUntraced(function*(context: string, input:
   }
 
   const hostname = domain || (yield* Config.String("DOMAIN").pipe(Config.withDefault("")))
-  if (!hostname) return yield* Effect.fail("Run personal-os context add <name> <https://domain> or set OS_DOMAIN.")
+  if (!hostname) return yield* Effect.fail("Run envoyos context add <name> <https://domain> or set OS_DOMAIN.")
   if (!/^[a-z0-9.-]+$/i.test(hostname)) return yield* Effect.fail(invalid)
 
   const port = yield* Config.Port("HTTPS_PORT").pipe(Config.withDefault(443))

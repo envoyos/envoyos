@@ -71,7 +71,7 @@ const refuse = (status: number, trace: string) =>
     {
       status,
       headers: {
-        ...status === 401 ? { "www-authenticate": "Bearer realm=\"Personal OS\"" } : {},
+        ...status === 401 ? { "www-authenticate": "Bearer realm=\"EnvoyOS\"" } : {},
         ...status === 429 ? { "retry-after": "60" } : {}
       }
     }

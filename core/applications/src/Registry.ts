@@ -9,7 +9,7 @@ import { invitations } from "@envoyos/identity/access/Schema"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { evaluate } from "@envoyos/policy/Decision"
 import { displayName } from "@envoyos/sdk/Application"
-import { and, asc, desc, eq, gt, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { timingSafeEqual } from "node:crypto"
 import { history, installations, operations } from "./Schema.ts"
@@ -79,14 +79,23 @@ export const requireCredential = Effect.fn("Registry.authenticate")(function*(ca
   return row
 })
 
-const invitation = Effect.fnUntraced(function*(call: Call, row: Installation) {
+const invitation = Effect.fnUntraced(function*(call: Call, row: Installation, operation?: string) {
   if (call.actor?.kind !== "guest" || !(yield* guestActive(call, call.actor.id))) return
+
+  // A longer invitation for another operation must not hide a shorter matching grant.
+  const roles = operation === undefined
+    ? undefined
+    : /\.(read|list)$/.test(operation)
+    ? [operation, "reader", "viewer"]
+    : [operation]
+
   const [grant] = yield* call.tx.select().from(invitations).where(and(
     eq(invitations.app, row.id),
     eq(invitations.guestId, call.actor.id),
     eq(invitations.confirmed, true),
     eq(invitations.revoked, false),
-    gt(invitations.expires, call.now)
+    gt(invitations.expires, call.now),
+    roles && inArray(invitations.role, roles)
   )).orderBy(desc(invitations.expires)).limit(1).for("share")
   return grant
 })
@@ -135,11 +144,9 @@ export const record = Effect.fnUntraced(
 export const decide = Effect.fn("Registry.decide")(
   function*(call: Call, row: Installation, input: { operation: string; resource: string }, simulation = false) {
     const actor = call.actor
-    const guest = yield* invitation(call, row)
+    const guest = yield* invitation(call, row, input.operation)
     const { required, optional } = row.release.manifest.capabilities
-    const permitted = guest &&
-      (guest.role === input.operation ||
-        (["reader", "viewer"].includes(guest.role) && /\.(read|list)$/.test(input.operation)))
+
     const decision = evaluate({
       installation: row.id,
       subject: actor?.kind ?? "installation",
@@ -149,8 +156,8 @@ export const decide = Effect.fn("Registry.decide")(
       ...input,
       declared: [...required, ...optional],
       granted: row.grants,
-      accessible: actor?.kind === "owner" || Boolean(permitted),
-      ...(permitted && actor
+      accessible: actor?.kind === "owner" || Boolean(guest),
+      ...(guest && actor
         ? {
           delegation: {
             installation: row.id,

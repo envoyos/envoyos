@@ -4,6 +4,7 @@ import { change, decide, inventory, listActive, requireCredential } from "@envoy
 import { signingBytes } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import type { Call } from "@envoyos/identity/Contract"
 import { Effect, Schema } from "effect"
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
@@ -191,6 +192,33 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         )
         assert.strictEqual(decision.decision, "allow")
         assert.isNull((yield* transaction(inventory)).find((r) => r.id === moved.id)?.lastUsed)
+
+        yield* transaction((call) => Effect.gen(function*() {
+          const owner = { ...call, installed: [edited] }
+          const guest = { ...owner, actor: { kind: "guest" as const, id: randomUUID(), fresh: true } }
+          const grant = Effect.fnUntraced(function*(role: string, days: number) {
+            const issued = yield* invite(owner, { app: "tasks", role, days, redeemHours: 1, label: "Guest" })
+
+            yield* invitationAccess(guest, "claim", { invitation: issued.invitation })
+            yield* invitationAccess(owner, "confirm", { id: issued.id })
+
+            return issued
+          })
+          const read = { operation: "entries.read", resource: "entry" }
+          const write = { operation: "entries.write", resource: "entry" }
+
+          yield* grant("reader", 7)
+          const temporary = yield* grant("entries.write", 1)
+
+          assert.strictEqual((yield* decide(guest, edited, write)).decision, "allow")
+          assert.strictEqual((yield* decide({ ...guest, now: temporary.expires }, edited, write)).decision, "deny")
+
+          yield* invitationAccess(owner, "cancel", { id: temporary.id })
+
+          assert.strictEqual((yield* decide(guest, edited, write)).decision, "deny")
+          assert.strictEqual((yield* decide(guest, edited, read)).decision, "allow")
+        }))
+
         yield* run({ action: "disable", slug: "journal", revision: 4 })
         yield* run({ action: "remove", slug: "journal", revision: 5 })
         yield* run({ action: "purge", slug: "journal", revision: 6 })

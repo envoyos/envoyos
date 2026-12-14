@@ -26,7 +26,7 @@ export interface TimePickerProps {
   /** The time chosen, in minutes after midnight; `null` before one is. */
   readonly value: number | null
   readonly onValueChange: (minutes: number) => void
-  /** Minutes between the times offered. */
+  /** Positive whole minutes between options. Missing or invalid steps default to 15. */
   readonly step?: number
   /** Times that can't be chosen (past, or too late), in minutes after midnight. They stay listed, dimmed. */
   readonly isDisabled?: (minutes: number) => boolean
@@ -57,7 +57,7 @@ function Shade({ share }: { readonly share: number }) {
 export function TimePicker({
   value,
   onValueChange,
-  step = 15,
+  step,
   isDisabled,
   shading,
   placeholder = "Time",
@@ -66,9 +66,10 @@ export function TimePicker({
   "aria-label": label = "Time",
   className
 }: TimePickerProps) {
+  const interval = step !== undefined && Number.isSafeInteger(step) && step > 0 ? step : 15
   const times = useMemo(
-    () => Array.from({ length: Math.floor(DAY_MINUTES / step) }, (_, index) => index * step),
-    [step]
+    () => Array.from({ length: Math.ceil(DAY_MINUTES / interval) }, (_, index) => index * interval),
+    [interval]
   )
   const change = useCallback((key: string | null) => {
     if (key !== null) onValueChange(minutesOf(key))

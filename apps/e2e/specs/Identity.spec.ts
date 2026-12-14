@@ -30,8 +30,25 @@ async function authenticator(page: Page) {
 }
 
 test.use({ trace: "off" })
-test("owner enrollment, app sessions, a private link and recovery", async ({ page, browser, context }) => {
-  test.skip(Option.isNone(bootstrap), "Requires a disposable installation with a one-use bootstrap secret")
+// The disposable installation accepts one bootstrap. Keep its owner session in memory until recovery revokes it.
+test.describe.configure({ mode: "serial" })
+test.skip(Option.isNone(bootstrap), "Requires a disposable installation with a one-use bootstrap secret")
+
+const api = origins.api + "/alpha"
+const proxy = origins.beta + "/api"
+let owner: Page
+let recovery: string
+let fragment: string
+let write: { headers: Record<string, string>; data: { id: string; message: string } }
+
+test.afterAll(async () => {
+  await owner?.context().close()
+})
+
+test("owner enrollment and application sessions", async ({ browser }) => {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true })
+  const page = await context.newPage()
+  owner = page
   const remove = await authenticator(page)
   await page.goto(auth + "/auth")
   await page.getByRole("button", { name: "More options" }).click()
@@ -48,7 +65,7 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   const portrait = await page.request.get(profileOrigin + "/public/owner.png")
   expect(portrait.headers()["content-type"]).toContain("image/png")
   expect((await portrait.body()).readUInt32BE(16)).toBe(256)
-  const recovery = (await page.locator("#codes").innerText()).split("\n")[0]
+  recovery = (await page.locator("#codes").innerText()).split("\n")[0]
   await page.locator("#continue").click()
   await page.locator("summary").filter({ hasText: "Manage owner" }).click()
   await remove()
@@ -59,8 +76,6 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await page.locator("#logout").click()
   await expect(page.locator("#status")).toHaveText("Signed out.")
 
-  const api = origins.api + "/alpha"
-  const proxy = origins.beta + "/api"
   const callbacks: Array<string> = []
   page.on("request", (r) => {
     if (r.url().startsWith(api + "/callback?")) callbacks.push(r.url())
@@ -102,9 +117,17 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   expect(other.status()).toBe(200)
   const session = await request.get(api + "/session", { headers: { origin: origins.alpha } })
   expect(session.status()).toBe(200)
-  const { csrf } = await session.json()
   expect((await request.get(proxy + "/session")).status()).toBe(200)
   expect((await request.get(api + "/session", { headers: { origin: origins.beta } })).status()).toBe(403)
+})
+
+test("device grants, guest revocation and private links", async ({ browser }) => {
+  const page = owner
+  const context = page.context()
+  const request = context.request
+  const other = await request.get(origins.api + "/beta/session", { headers: { origin: origins.beta } })
+  const session = await request.get(api + "/session", { headers: { origin: origins.alpha } })
+  const { csrf } = await session.json()
   const id = randomUUID()
   const data = { id, message: "Shared only on request" }
   const headers = { origin: origins.alpha, "idempotency-key": randomUUID() }
@@ -247,7 +270,7 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await command("approve", { code: second.code })
   const writer = await command("poll", { poll: second.poll })
   const writerHeaders = { authorization: "Bearer " + writer.token, "idempotency-key": randomUUID() }
-  const write = { headers: writerHeaders, data: { id: randomUUID(), message: "Authorized once" } }
+  write = { headers: writerHeaders, data: { id: randomUUID(), message: "Authorized once" } }
   expect((await request.post(api + "/items", write)).status()).toBe(200)
   expect((await request.get(api + "/items/" + id, { headers: writerHeaders })).status()).toBe(401)
 
@@ -301,15 +324,20 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
     data: { app: "alpha", resourceId: id, audience: "link", actions: ["preview"], expiresAt: Date.now() + 60000 }
   })
   expect(link.status()).toBe(200)
-  const { fragment } = await link.json()
+  fragment = (await link.json()).fragment
   const visitor = await browser.newPage({ ignoreHTTPSErrors: true })
   await visitor.goto(share + "/#" + fragment)
   await visitor.getByText("Open shared item").click()
   await expect(visitor.locator("#preview")).toHaveText(data.message)
   await expect(visitor).toHaveURL(share + "/")
 
-  await kitJourney(page)
-  await storageJourney(page, api, auth, share)
+  await visitor.close()
+})
+
+test("owner storage and recovery invalidate previous sessions, grants and links", async ({ browser }) => {
+  const request = owner.request
+  await kitJourney(owner)
+  await storageJourney(owner, api, auth, share)
 
   const replacement = await browser.newPage({ ignoreHTTPSErrors: true })
   await authenticator(replacement)
@@ -336,6 +364,5 @@ test("owner enrollment, app sessions, a private link and recovery", async ({ pag
   await expect(replacement.locator("#status")).toHaveText("Signed out.")
   await replacement.locator("#login").click()
   await expect(replacement.locator("#status")).toHaveText("Signed in.")
-  await visitor.close()
   await replacement.close()
 })

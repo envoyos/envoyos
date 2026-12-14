@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Change, Inventory } from "@envoyos/protocol/Automation"
 import { control, deliveryState, replay } from "@envoyos/protocol/Events"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -74,6 +75,8 @@ const optional = Schema.optionalKey(Schema.NonEmptyString)
  * @since 0.0.1
  */
 export const events = HttpApiGroup.make("events").add(
+  HttpApiEndpoint.get("rules", "/system/automations", { error, success: Inventory }),
+  HttpApiEndpoint.post("changeRule", "/system/automations", { error, payload: Change, success: Schema.JsonObject }),
   HttpApiEndpoint.get("list", "/system/events", {
     query: { app: optional, name: optional, before: Schema.optionalKey(uuid) },
     error,

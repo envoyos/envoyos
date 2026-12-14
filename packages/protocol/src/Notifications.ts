@@ -4,6 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Command } from "@envoyos/sdk/Telegram"
 import { DateTime, Option, Schema } from "effect"
 
 const text = (limit: number) => Schema.NonEmptyString.check(Schema.isMaxLength(limit), Schema.isTrimmed())
@@ -27,6 +28,7 @@ export const notification = Schema.Struct({
   summary: text(1024),
   dedupe: key,
   group: Schema.optionalKey(key),
+  interaction: Schema.optionalKey(Schema.Struct({ command: Command })),
   resource: Schema.optionalKey(Schema.Struct({
     type: Schema.Literals(["run", "approval", "execution"]),
     id: Schema.String.check(Schema.isUUID())
@@ -71,6 +73,7 @@ export const rule = Schema.Struct({
   channels: Schema.Array(channelKind).check(Schema.isMaxLength(4)),
   timezone: text(100).check(Schema.makeFilter((zone) => Option.isSome(DateTime.zoneMakeNamed(zone)))),
   urgentBypass: Schema.Boolean,
+  dailyLimit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000 }))),
   quiet: Schema.optionalKey(
     Schema.Struct({ start: minute, end: minute }).check(Schema.makeFilter(({ start, end }) => start !== end))
   ),

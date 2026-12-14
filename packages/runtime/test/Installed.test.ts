@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest"
 import { Application } from "@envoyos/sdk/Application"
 import { generateObject, Intelligence } from "@envoyos/sdk/Intelligence"
+import { Measurement } from "@envoyos/sdk/Telemetry"
 import { ConfigProvider, Effect, Layer, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
@@ -9,6 +10,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto"
 import { make } from "../src/Cache.ts"
 import { installed, InstalledSession } from "../src/Installed.ts"
 import { services } from "../src/Services.ts"
+import { observe } from "../src/Telemetry.ts"
 
 it.effect(
   "exchanges a browser-bound verifier and checks online authorization on every request",
@@ -20,7 +22,7 @@ it.effect(
         description: "Private journal",
         version: "1.0.0",
         surfaces: ["web"],
-        capabilities: { required: [], optional: ["ai.generate", "intelligence.use"] }
+        capabilities: { required: [], optional: ["ai.generate", "intelligence.use", "telemetry.emit"] }
       })
       const origin = "https://journal.example.org"
       const issuer = "https://api.example.org"
@@ -29,6 +31,7 @@ it.effect(
       const state = randomBytes(32).toString("base64url")
       const code = randomBytes(32).toString("base64url")
       const token = randomBytes(32).toString("base64url")
+      const reports: Array<unknown> = []
       let challenge = ""
       let mode = "active"
 
@@ -55,6 +58,10 @@ it.effect(
           if (mode === "revoked") return new Response(null, { status: 401 })
           if (mode === "outage") return new Response(null, { status: 503 })
           if (input._tag === "Data") {
+            if (input.operation === "telemetry.emit") {
+              reports.push(input.payload)
+              return Response.json({ ...binding, allowed: false, value: null })
+            }
             if (input.payload.action === "structured") {
               assert.exists(input.payload.schema.$defs.Summary)
               return Response.json({
@@ -114,6 +121,12 @@ it.effect(
         "/generate",
         Effect.gen(function*() {
           const current = yield* InstalledSession
+          const measured = Effect.succeed("private contents").pipe(observe("document.write"))
+          assert.strictEqual(yield* measured, "private contents")
+          assert.strictEqual(
+            yield* Effect.flip(Effect.fail("sensitive error").pipe(observe("document.read"))),
+            "sensitive error"
+          )
           assert.strictEqual((yield* Effect.flip(current.check("billing.create", "entry/1")))._tag, "AccessDenied")
           const ai = yield* Intelligence.pipe(Effect.provide(services))
           const summary = yield* generateObject({
@@ -189,6 +202,10 @@ it.effect(
       const headers = { cookie, origin, "x-csrf": "proof" }
       const reply = yield* request("/generate", headers)
       assert.strictEqual(yield* Effect.promise(() => reply.text()), "allow")
+      const measurements = yield* Schema.decodeUnknownEffect(Schema.Array(Measurement), { onExcessProperty: "error" })(
+        reports
+      )
+      assert.deepStrictEqual(measurements.map((item) => item.outcome), ["Success", "Failed"])
       const stream = yield* request("/live", { cookie })
       assert.strictEqual(stream.status, 200)
       const reader = stream.body!.getReader()

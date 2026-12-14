@@ -1,0 +1,105 @@
+import { assert, it } from "@effect/vitest"
+import { Command, make } from "@envoyos/sdk/Jobs"
+import { ConfigProvider, Deferred, Effect, Fiber, Schema } from "effect"
+import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { TestClock } from "effect/testing"
+import { randomUUID } from "node:crypto"
+
+import { run, service } from "../src/Worker.ts"
+
+it.effect("interrupts a lost lease and continues its trace on a new generation", () =>
+  Effect.gen(function*() {
+    const id = randomUUID()
+    const installation = randomUUID()
+    const credential = randomUUID()
+    const traceId = randomUUID().replaceAll("-", "")
+    const parentSpanId = traceId.slice(0, 16)
+    const started = yield* Deferred.make<void>()
+    const operations: Array<string> = []
+    const parents: Array<string> = []
+    let interrupted = false
+    let generation = 0
+    const job = make({
+      name: "document.create",
+      version: 1,
+      timeout: 60000,
+      attempts: 2,
+      concurrency: 1,
+      input: Schema.String,
+      output: Schema.String
+    })
+    const { handler, dispose } = HttpRouter.toWebHandler(
+      HttpRouter.add(
+        "POST",
+        "/installed/worker",
+        Effect.gen(function*() {
+          const request = yield* HttpServerRequest.HttpServerRequest
+          assert.strictEqual(request.headers.authorization, "Bearer " + credential)
+          const { operation } = yield* HttpServerRequest.schemaBodyJson(Command)
+          operations.push(operation._tag)
+          if (operation._tag === "Claim") {
+            if (generation === 2) return HttpServerResponse.empty({ status: 403 })
+            return HttpServerResponse.jsonUnsafe({
+              id,
+              traceId,
+              parentSpanId,
+              job: job.name,
+              version: 1,
+              generation: ++generation,
+              input: "Notes",
+              deadline: 60000
+            })
+          }
+          if (operation._tag === "Service") {
+            assert.equal(request.headers.traceparent?.split("-")[1], traceId)
+            assert.equal(operation.generation, 2)
+            return HttpServerResponse.jsonUnsafe(id)
+          }
+          if (operation._tag === "Renew") return HttpServerResponse.empty({ status: 409 })
+          assert.deepStrictEqual(operation, { _tag: "Complete", id, generation: 2, output: "Notes" })
+          return HttpServerResponse.jsonUnsafe(true)
+        }).pipe(Effect.orDie)
+      ),
+      { disableLogger: true }
+    )
+    yield* Effect.addFinalizer(() => Effect.promise(dispose))
+    const worker = yield* run({
+      id: "notes",
+      version: "1.0.0",
+      format: 1,
+      name: "Notes",
+      description: "Test",
+      jobs: [job],
+      capabilities: { required: ["jobs.run"], optional: [] }
+    }, {
+      [job.name]: (assignment) => Effect.gen(function*() {
+        parents.push((yield* Effect.currentSpan).traceId)
+        if (assignment.generation === 1) {
+          yield* Deferred.succeed(started, undefined)
+          return yield* Effect.never.pipe(Effect.onInterrupt(() =>
+            Effect.sync(() => {
+              interrupted = true
+            })
+          ))
+        }
+        const sent = yield* service(assignment, "notifications.send", "summary.ready", { dedupe: id })
+        assert.equal(sent, id)
+        return assignment.input
+      })
+    }, 1).pipe(
+      Effect.provideService(FetchHttpClient.Fetch, (url, init) => handler(new Request(url, init))),
+      Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        ENVOYOS_INSTALLATION: installation,
+        ENVOYOS_CREDENTIAL: credential,
+        ENVOYOS_ISSUER: "https://api.example.org"
+      }))),
+      Effect.flip,
+      Effect.forkChild
+    )
+    yield* Deferred.await(started)
+    yield* TestClock.adjust("12 seconds")
+    assert.strictEqual((yield* Fiber.join(worker))._tag, "WorkerError")
+    assert.isTrue(interrupted)
+    assert.deepStrictEqual(operations, ["Claim", "Renew", "Claim", "Service", "Complete", "Claim"])
+    assert.deepStrictEqual(parents, [traceId, traceId])
+  }).pipe(Effect.provide(FetchHttpClient.layer)))

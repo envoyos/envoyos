@@ -102,6 +102,20 @@ export const records = Schema.Struct({
     trace: Schema.NullOr(traceId),
     span: Schema.NullOr(Schema.String),
     parent: Schema.NullOr(Schema.String),
+    requestId: Schema.optionalKey(uuid),
+    operationId: Schema.optionalKey(uuid),
+    runId: Schema.optionalKey(uuid),
+    eventId: Schema.optionalKey(uuid),
+    deliveryId: Schema.optionalKey(uuid),
+    workerId: Schema.optionalKey(uuid),
+    decisionId: Schema.optionalKey(uuid),
+    installationId: Schema.optionalKey(uuid),
+    attemptId: Schema.optionalKey(uuid),
+    reason: Schema.optionalKey(Schema.String),
+    service: Schema.optionalKey(Schema.String),
+    provider: Schema.optionalKey(Schema.String),
+    attempt: Schema.optionalKey(Schema.Number),
+    measuredMs: Schema.optionalKey(Schema.Number),
     durationMs: Schema.NullOr(Schema.Number),
     outcome: Schema.String,
     database: Schema.NullOr(
@@ -197,3 +211,17 @@ export const search = Schema.Literals(["all", "slow", "failures"])
  * @since 0.0.1
  */
 export const level = Schema.Literals(["error", "warning", "info"])
+
+/**
+ * Accepted and lost exports are process counters. Internal errors are bounded to the selected window.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const delivery = Schema.Struct({
+  provider: Schema.Literals(["local", "axiom", "grafana"]),
+  errors: Schema.Literals(["internal", "axiom", "sentry"]),
+  since: time,
+  counts: Schema.Record(Schema.String, Schema.Number),
+  faults: records.fields.rows
+})

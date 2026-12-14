@@ -47,6 +47,8 @@ const detail = Schema.Struct({
     at: Schema.Int,
     content: notification,
     channel: Schema.NullOr(uuid),
+    label: Schema.NullOr(Schema.String),
+    reason: Schema.NullOr(Schema.String),
     state: Schema.NullOr(Schema.String),
     due: time,
     attempts: time,

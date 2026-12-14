@@ -34,3 +34,13 @@ Create a process-local cache with `make<A>(capacity, ttlMs)` from `@envoyos/runt
 ## Installed services
 
 Import `services` from `@envoyos/runtime/Services`. Inside an authenticated app route, use `operation.pipe(Effect.provide(services))` with the current `InstalledSession`. The layer supplies the SDK intelligence, agent and connection services. Keep it scoped to the request. The issuer checks the installation and owner session on every call. Provider keys stay on the issuer.
+
+## Application measurements
+
+Wrap a protected operation with `work.pipe(observe("document.write"))` from `@envoyos/runtime/Telemetry`. Declare `telemetry.emit` as optional. Without an installed session, the wrapper skips reporting. A failed report or a 500 ms timeout increments `application_telemetry_dropped_total` and preserves the operation result.
+
+## Background jobs
+
+Use `submit({ job, version, key, input })`, `inspect(id)` and `cancel(id)` from `@envoyos/runtime/Jobs` inside an owner session. Retry a lost response with the same key and payload. Run `run(manifest, handlers, capacity)` from `@envoyos/runtime/Worker` with the installation’s backend configuration and `FetchHttpClient.layer`. Give each declared job an Effect function returning JSON.
+
+A handler may receive the same assignment ID with a later generation. Commit its receipt alongside the mutation. For approved notifications and events use `service(assignment, capability, resource, payload)` with a stable deduplication key. The issuer rechecks the current lease and grant before accepting the operation. See [worker controls](../../docs/execution/workers.md#run-an-installed-application-worker).

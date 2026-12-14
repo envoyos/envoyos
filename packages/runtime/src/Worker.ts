@@ -1,0 +1,170 @@
+/**
+ * Outbound application worker. Persist the assignment ID in the same transaction as the local mutation.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { Manifest } from "@envoyos/sdk/Application"
+import { Assignment, type Command } from "@envoyos/sdk/Jobs"
+import { Clock, Config, Context, Effect, Redacted, Result, Schema, Tracer } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { randomUUID } from "node:crypto"
+
+/**
+ * A lease loss interrupts application work. A transport failure leaves recovery to the scheduler.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class WorkerError extends Schema.TaggedError<WorkerError>()("WorkerError", {
+  reason: Schema.Literals(["Configuration", "Denied", "LeaseLost", "Unavailable"])
+}) {}
+
+type Operation = typeof Command.Type["operation"]
+const transport = Context.Reference<((operation: Operation) => Effect.Effect<unknown, WorkerError>) | undefined>(
+  "Worker.transport",
+  { defaultValue: () => undefined }
+)
+
+/**
+ * Publish or notify under a signed job grant and live lease. Use a stable key across attempts.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const service = Effect.fn("Worker.service")(
+  function*(
+    assignment: typeof Assignment.Type,
+    capability: "notifications.send" | "events.publish",
+    resource: string,
+    payload: Schema.Json
+  ) {
+    const send = yield* transport
+    if (!send) return yield* new WorkerError({ reason: "Configuration" })
+    const result = yield* send({
+      _tag: "Service",
+      id: assignment.id,
+      generation: assignment.generation,
+      capability,
+      resource,
+      payload
+    })
+    if (typeof result !== "string") return yield* new WorkerError({ reason: "Unavailable" })
+    return result
+  }
+)
+
+/**
+ * Return a JSON result for a signed job name. Errors trigger a bounded retry.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export type Work<R = never> = (assignment: typeof Assignment.Type) => Effect.Effect<Schema.Json, unknown, R>
+
+/**
+ * Claim jobs over outbound HTTPS with one long poll per slot. Interrupt the effect to shut down.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const run = Effect.fn("Worker.run")(function*<R>(
+  manifest: Manifest,
+  handlers: Readonly<Record<string, Work<R>>>,
+  capacity = 2
+) {
+  const issuer = yield* Config.schema(Schema.NonEmptyString, "ENVOYOS_ISSUER")
+  const installation = yield* Config.schema(Schema.String.check(Schema.isUUID()), "ENVOYOS_INSTALLATION")
+  const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
+  const client = yield* HttpClient.HttpClient
+  const worker = randomUUID()
+
+  if (
+    !/^[\w.-]{32,256}$/.test(Redacted.value(credential)) || !Number.isInteger(capacity) || capacity < 1 ||
+    capacity > 32 || !URL.canParse(issuer) ||
+    new URL(issuer).origin !== issuer || !issuer.startsWith("https://api.") || !manifest.jobs?.length ||
+    manifest.jobs.some(({ name }) => !Object.hasOwn(handlers, name))
+  ) {
+    return yield* new WorkerError({ reason: "Configuration" })
+  }
+
+  const send = Effect.fnUntraced(
+    function*(operation: typeof Command.Type["operation"]) {
+      const response = yield* client.execute(
+        HttpClientRequest.post(issuer + "/installed/worker").pipe(
+          HttpClientRequest.bearerToken(credential),
+          HttpClientRequest.bodyJsonUnsafe({
+            installation,
+            application: manifest.id,
+            release: manifest.version,
+            operation,
+            worker
+          })
+        )
+      ).pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }))
+      if (response.status !== 200) {
+        return yield* new WorkerError({
+          reason: response.status === 401 || response.status === 403
+            ? "Denied"
+            : response.status === 409
+            ? "LeaseLost"
+            : "Unavailable"
+        })
+      }
+
+      return yield* response.json
+    },
+    Effect.timeout("18 seconds"),
+    Effect.mapError((error) => error instanceof WorkerError ? error : new WorkerError({ reason: "Unavailable" }))
+  )
+
+  const step = Effect.gen(function*() {
+    const reply = yield* send({ _tag: "Claim" })
+    if (reply === null) return
+
+    const assignment = yield* Schema.decodeUnknownEffect(Assignment)(reply)
+    const { id, generation, job, version, deadline, traceId, parentSpanId } = assignment
+    if (!manifest.jobs?.some((item) => item.name === job && item.version === version)) {
+      return yield* new WorkerError({ reason: "Configuration" })
+    }
+
+    const remaining = deadline - (yield* Clock.currentTimeMillis)
+    if (remaining <= 0) return
+
+    const renew = Effect.sleep("12 seconds").pipe(
+      Effect.andThen(send({ _tag: "Renew", id, generation })),
+      Effect.forever
+    )
+    const perform = handlers[job](assignment).pipe(
+      Effect.provideService(transport, send),
+      Effect.withSpan("Worker." + job, {
+        kind: "consumer",
+        attributes: { runId: id, operationId: id, workerId: worker, attempt: generation, installationId: installation },
+        ...(traceId && parentSpanId && /^(?!0{32}$)[a-f0-9]{32}$/.test(traceId) &&
+            /^(?!0{16}$)[a-f0-9]{16}$/.test(parentSpanId)
+          ? { parent: Tracer.externalSpan({ traceId, spanId: parentSpanId }) } :
+          { root: true })
+      }),
+      Effect.timeout(remaining),
+      Effect.result
+    )
+
+    const result = yield* Effect.raceFirst(perform, renew)
+    if (Result.isFailure(result)) {
+      yield* send({ _tag: "Fail", id, generation, retry: true })
+      return
+    }
+
+    yield* send({ _tag: "Complete", id, generation, output: result.success })
+  }).pipe(
+    Effect.catch((error) => {
+      if (error instanceof WorkerError && error.reason === "LeaseLost") return Effect.void
+      if (error instanceof WorkerError && error.reason === "Unavailable") {
+        return Effect.logWarning("Worker transport unavailable").pipe(Effect.andThen(Effect.sleep("5 seconds")))
+      }
+      return Effect.fail(error)
+    }),
+    Effect.forever
+  )
+
+  yield* Effect.forEach(Array.from({ length: capacity }), () => step, { concurrency: capacity, discard: true })
+})

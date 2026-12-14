@@ -11,6 +11,7 @@ import { grant } from "./Agents.ts"
 const native = Schema.Literals(["read", "write"])
 
 const scope = Schema.Struct({
+  revision: Schema.optionalKey(Schema.Int),
   app: Schema.NonEmptyString.check(Schema.isMaxLength(63)),
   native: Schema.optionalKey(native),
   tools: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(250))),

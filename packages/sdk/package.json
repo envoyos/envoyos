@@ -104,6 +104,36 @@
       "workspace-source": "./src/Agents.ts",
       "types": "./dist/Agents.d.ts",
       "default": "./dist/Agents.js"
+    },
+    "./Jobs": {
+      "workspace-source": "./src/Jobs.ts",
+      "types": "./dist/Jobs.d.ts",
+      "default": "./dist/Jobs.js"
+    },
+    "./Events": {
+      "workspace-source": "./src/Events.ts",
+      "types": "./dist/Events.d.ts",
+      "default": "./dist/Events.js"
+    },
+    "./Tools": {
+      "workspace-source": "./src/Tools.ts",
+      "types": "./dist/Tools.d.ts",
+      "default": "./dist/Tools.js"
+    },
+    "./Notifications": {
+      "workspace-source": "./src/Notifications.ts",
+      "types": "./dist/Notifications.d.ts",
+      "default": "./dist/Notifications.js"
+    },
+    "./Telegram": {
+      "workspace-source": "./src/Telegram.ts",
+      "types": "./dist/Telegram.d.ts",
+      "default": "./dist/Telegram.js"
+    },
+    "./Telemetry": {
+      "workspace-source": "./src/Telemetry.ts",
+      "types": "./dist/Telemetry.d.ts",
+      "default": "./dist/Telemetry.js"
     }
   },
   "files": [

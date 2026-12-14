@@ -89,3 +89,18 @@ export const echoInput = Schema.Struct({
   message: Schema.String.check(Schema.isPattern(/^[A-Za-z ]{1,40}$/)),
   wait: Schema.optionalKey(Schema.Boolean)
 })
+
+/**
+ * Per-installation job policy. UTC start is inclusive and end is exclusive.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const workerPolicy = {
+  state: Schema.Literals(["active", "paused", "draining", "stopped"]),
+  revision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  concurrency: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 32 })),
+  capacity: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000 })),
+  startMinute: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1439 })),
+  endMinute: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 }))
+}

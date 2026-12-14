@@ -69,6 +69,31 @@
       "workspace-source": "./src/Services.ts",
       "types": "./dist/Services.d.ts",
       "default": "./dist/Services.js"
+    },
+    "./Jobs": {
+      "workspace-source": "./src/Jobs.ts",
+      "types": "./dist/Jobs.d.ts",
+      "default": "./dist/Jobs.js"
+    },
+    "./Events": {
+      "workspace-source": "./src/Events.ts",
+      "types": "./dist/Events.d.ts",
+      "default": "./dist/Events.js"
+    },
+    "./Worker": {
+      "workspace-source": "./src/Worker.ts",
+      "types": "./dist/Worker.d.ts",
+      "default": "./dist/Worker.js"
+    },
+    "./Notifications": {
+      "workspace-source": "./src/Notifications.ts",
+      "types": "./dist/Notifications.d.ts",
+      "default": "./dist/Notifications.js"
+    },
+    "./Telemetry": {
+      "workspace-source": "./src/Telemetry.ts",
+      "types": "./dist/Telemetry.d.ts",
+      "default": "./dist/Telemetry.js"
     }
   },
   "files": [

@@ -33,3 +33,15 @@ Declare roles in the manifest's `intelligence` array. Give each role a title, on
 - Use `Agents` from `@envoyos/sdk/Agents` to review definitions, submit a task, inspect its steps or cancel it.
 
 Handle `ServiceError.reason` at the feature boundary. When present, `constraint` identifies the limit that blocked the request.
+
+## Application measurements
+
+The `Operation` and `Measurement` schemas in `@envoyos/sdk/Telemetry` define fixed operation names, elapsed milliseconds and outcomes. Request the optional `telemetry.emit` capability. The issuer supplies installation identity and accepts up to 240 measurements per installation per minute per process. Never send document contents or error messages.
+
+## Job contracts
+
+Call `make` from `@envoyos/sdk/Jobs` for each manifest job. Supply a namespaced name, positive integer version, Effect input and output schemas, timeout in milliseconds (1,000–86,400,000), total attempts (1–10) and concurrency (1–32). Request `jobs.run` and declare every extra job capability in the manifest. The issuer imports each JSON Schema before accepting work. Use simple structured fields. The importer rejects patterns and unsupported constraints. Validate domain rules again inside the worker.
+
+## Installed integrations
+
+Declare [event fields](../../docs/execution/events.md#publish-from-an-app), [MCP tools](../../docs/intelligence/mcp.md#expose-an-installed-tool), [notification categories and Telegram commands](../../docs/execution/notifications.md) in the signed manifest. Request the matching capabilities. Each command and tool selects a declared job. Keep the authorization for each entry point in that job’s capability list.

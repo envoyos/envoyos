@@ -31,6 +31,7 @@ const action = { params, success: Telemetry.incident, error }
  * @since 0.0.1
  */
 export const telemetry = HttpApiGroup.make("telemetry").add(
+  HttpApiEndpoint.get("delivery", "/system/telemetry/delivery", { query, success: Telemetry.delivery, error }),
   summary("overview"),
   summary("health"),
   summary("applications"),

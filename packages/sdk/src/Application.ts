@@ -6,7 +6,12 @@
 import { Effect, Schema } from "effect"
 
 import { capability, Discovery } from "./Capability.ts"
+import { Topics } from "./Events.ts"
 import { applicationId, modelName } from "./Identifiers.ts"
+import { Declarations } from "./Jobs.ts"
+import { Categories } from "./Notifications.ts"
+import { Commands } from "./Telegram.ts"
+import { Tools } from "./Tools.ts"
 
 /**
  * Safe public name shared by release defaults, owner overrides and operator locks.
@@ -38,6 +43,11 @@ export const Manifest = Schema.Struct({
       Schema.Struct({ name: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)), label: displayName })
     )
   ),
+  jobs: Schema.optionalKey(Declarations),
+  events: Schema.optionalKey(Topics),
+  tools: Schema.optionalKey(Tools),
+  notifications: Schema.optionalKey(Categories),
+  telegram: Schema.optionalKey(Commands),
   intelligence: Schema.optionalKey(
     Schema.Array(Schema.Struct({
       role: modelName,
@@ -48,19 +58,56 @@ export const Manifest = Schema.Struct({
     })).check(Schema.isMaxLength(64))
   ),
   capabilities: Schema.Struct({ required: names, optional: names })
-}).check(Schema.makeFilter(({ capabilities, resources, surfaces, intelligence }) => {
-  const all = [...capabilities.required, ...capabilities.optional]
+}).check(
+  Schema.makeFilter(
+    ({ capabilities, resources, surfaces, intelligence, jobs, events, tools, notifications, telegram }) => {
+      const all = [...capabilities.required, ...capabilities.optional]
 
-  if (new Set(all).size !== all.length) return "Declare each capability once"
-  if (intelligence?.length) {
-    if (!all.includes("intelligence.use")) return "Declare intelligence.use for model roles"
-    if (new Set(intelligence.map((item) => item.role)).size !== intelligence.length) return "Duplicate model role"
-  }
-  if (resources && new Set(resources.map((r) => r.name)).size !== resources.length) return "Duplicate resource"
-  if (surfaces && (!surfaces.length || new Set(surfaces).size !== surfaces.length)) return "Expected unique surfaces"
+      if (new Set(all).size !== all.length) return "Declare each capability once"
+      for (
+        const [grant, entries] of [
+          ["jobs.run", jobs],
+          ["events.publish", events],
+          ["mcp.tools", tools],
+          ["notifications.send", notifications],
+          ["telegram.commands", telegram]
+        ] as const
+      ) {
+        if (entries?.length && !all.includes(grant)) return "Missing capability " + grant
+      }
+      for (const entries of [jobs, events, tools]) {
+        if (entries && new Set(entries.map((item) => item.name)).size !== entries.length) return "Duplicate declaration"
+      }
+      for (const job of jobs ?? []) {
+        if (job.capabilities?.some((capability) => !all.includes(capability))) return "Unknown job capability"
+      }
+      for (const tool of tools ?? []) {
+        const job = jobs?.find((item) => item.name === tool.job)
+        if (!job?.capabilities?.includes("mcp.tools")) {
+          return "Missing MCP job"
+        }
+        if (job.input.type !== "object" || job.output.type !== "object") {
+          return "MCP jobs require object input and output"
+        }
+      }
+      for (const command of telegram ?? []) {
+        if (!jobs?.some((job) => job.name === command.job && job.capabilities?.includes("telegram.commands"))) {
+          return "Missing Telegram job"
+        }
+      }
+      if (intelligence?.length) {
+        if (!all.includes("intelligence.use")) return "Declare intelligence.use for model roles"
+        if (new Set(intelligence.map((item) => item.role)).size !== intelligence.length) return "Duplicate model role"
+      }
+      if (resources && new Set(resources.map((r) => r.name)).size !== resources.length) return "Duplicate resource"
+      if (surfaces && (!surfaces.length || new Set(surfaces).size !== surfaces.length)) {
+        return "Expected unique surfaces"
+      }
 
-  return true
-}))
+      return true
+    }
+  )
+)
 
 /**
  * Validated public application metadata.

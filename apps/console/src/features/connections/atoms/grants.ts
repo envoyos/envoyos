@@ -1,0 +1,78 @@
+/**
+ * Credentials stay inside short-lived mutation atoms. Access updates refresh the account and app lists.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { EnvoyosApiClient } from "@envoyos/client/Atoms"
+import { queryKeys } from "@envoyos/client/QueryKeys"
+import { authorize, bind, decision, invocation, posthog, tokenConnection } from "@envoyos/protocol/Integrations"
+import { registration, signingKey } from "@envoyos/protocol/Webhooks"
+import { Effect, Schema } from "effect"
+import { Atom } from "effect/reactivity"
+
+import type { Operation } from "../../../atoms/operation.ts"
+
+const token = EnvoyosApiClient.mutation("integrations", "token").pipe(Atom.setIdleTTL(0))
+const hog = EnvoyosApiClient.mutation("integrations", "posthog").pipe(Atom.setIdleTTL(0))
+const google = EnvoyosApiClient.mutation("integrations", "google")
+const workspace = EnvoyosApiClient.mutation("integrations", "workspace")
+const assign = EnvoyosApiClient.mutation("integrations", "assign")
+const discover = EnvoyosApiClient.mutation("integrations", "targets")
+const preview = EnvoyosApiClient.mutation("integrations", "previewOperation").pipe(Atom.setIdleTTL(0))
+const review = EnvoyosApiClient.mutation("integrations", "review").pipe(Atom.setIdleTTL(0))
+const decide = EnvoyosApiClient.mutation("integrations", "decide")
+const register = EnvoyosApiClient.mutation("webhooks", "create").pipe(Atom.setIdleTTL(0))
+const rotate = EnvoyosApiClient.mutation("webhooks", "rotate").pipe(Atom.setIdleTTL(0))
+const configure = EnvoyosApiClient.mutation("webhooks", "configure")
+
+/** @internal */
+export const grantCommands = {
+  saveToken: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(tokenConnection)(row)
+    return yield* get.setResult(token, { payload, reactivityKeys: queryKeys.connections.invalidate })
+  }),
+  connectPosthog: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(posthog)(row)
+    return yield* get.setResult(hog, { payload, reactivityKeys: queryKeys.connections.invalidate })
+  }),
+  connectWorkspace: (_, get) => get.setResult(workspace, { reactivityKeys: queryKeys.connections.invalidate }),
+  connectGoogle: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(authorize)(row)
+    const result = yield* get.setResult(google, { payload })
+    const url = yield* Effect.try(() => new URL(result.url))
+    if (url.origin !== "https://accounts.google.com") return yield* Effect.fail("Invalid Google consent origin")
+    return url.href
+  }),
+  discoverTargets: ({ row, params }, get) =>
+    get.setResult(discover, {
+      params,
+      payload: { kind: String(row.kind), ...(typeof row.cursor === "string" && { cursor: row.cursor }) }
+    }),
+  assignBinding: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(bind)(row)
+    return yield* get.setResult(assign, { payload, reactivityKeys: queryKeys.connections.invalidate })
+  }),
+  previewOperation: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(invocation)(row)
+    return yield* get.setResult(preview, { params: { app: String(row.app) }, payload })
+  }),
+  reviewOperation: ({ params }, get) => get.setResult(review, { params }),
+  decideOperation: Effect.fnUntraced(function*({ row, params }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(decision)(row)
+    return yield* get.setResult(decide, { params, payload, reactivityKeys: queryKeys.connections.invalidate })
+  }),
+  addWebhook: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(registration)(row)
+    return yield* get.setResult(register, { payload, reactivityKeys: queryKeys.webhooks.invalidate })
+  }),
+  rotateWebhook: Effect.fnUntraced(function*({ row, params }, get) {
+    const key = yield* Schema.decodeUnknownEffect(signingKey)(row.key)
+    return yield* get.setResult(rotate, { params, payload: { key }, reactivityKeys: queryKeys.webhooks.invalidate })
+  }),
+  changeWebhook: ({ row, params }, get) =>
+    get.setResult(configure, {
+      params,
+      payload: { enabled: !row.enabled },
+      reactivityKeys: queryKeys.webhooks.invalidate
+    })
+} satisfies Record<string, Operation>

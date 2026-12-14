@@ -6,6 +6,7 @@
 import { inventoryCommands } from "../features/access/atoms/inventoryActions.ts"
 import { connectionsCommands } from "../features/connections/atoms/connectionsActions.ts"
 import { deliveriesCommands } from "../features/connections/atoms/deliveriesActions.ts"
+import { grantCommands } from "../features/connections/atoms/grants.ts"
 import { searchCommands } from "../features/data/atoms/searchActions.ts"
 import { executionCommands } from "../features/execution/atoms/executionActions.ts"
 import { intelligenceCommands } from "../features/intelligence/atoms/intelligenceActions.ts"
@@ -34,6 +35,7 @@ export const commands: Record<Change["action"], Operation> = {
   ...executionCommands,
   ...deliveriesCommands,
   ...connectionsCommands,
+  ...grantCommands,
   ...inventoryCommands,
   ...searchCommands,
   ...telemetryCommands,

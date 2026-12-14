@@ -13,6 +13,7 @@ import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { Status } from "../../../components/Status.tsx"
 import type { bind } from "../../../lib/atomRegistry.ts"
 import { type Entry, keyOf, title, type View } from "../../../lib/records.ts"
+import { serviceApp } from "../../../lib/serviceApp.ts"
 import { ApplicationIntelligence } from "../../intelligence/components/ApplicationIntelligence.tsx"
 import type { Page } from "../../shell/model/pages.ts"
 import { ApplicationWorkloads } from "./ApplicationWorkloads.tsx"
@@ -101,7 +102,7 @@ export function ApplicationScreen(props: Props) {
           Intelligence
         </Button>
       </div>
-      {intelligence ? <ApplicationIntelligence app={keyOf(app)} /> : (
+      {intelligence ? <ApplicationIntelligence app={serviceApp(app).id} /> : (
         <>
           {Schema.is(Installed)(app.installation)
             ? <InstallationPanel key={app.installation.id} app={app.installation} audit={app.audit} />

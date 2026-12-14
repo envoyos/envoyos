@@ -3,8 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Button } from "@envoyos/ui/button"
+import { useState } from "react"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { BindingDialog } from "../components/BindingDialog.tsx"
+import { OperationPreview } from "../components/OperationPreview.tsx"
 
 /**
  * @stability unstable
@@ -12,6 +16,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
  * @since 0.0.1
  */
 export function BindingScreen() {
+  const [open, setOpen] = useState(false)
   const screen = useScreen()
   const row = screen.selected
 
@@ -19,6 +24,13 @@ export function BindingScreen() {
 
   return (
     <>
+      <div className="mb-3 flex items-center gap-3">
+        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+          {row.active ? "Edit access" : "Restore access"}
+        </Button>
+        {open && <BindingDialog current={row} close={() => setOpen(false)} />}
+      </div>
+      {row.active === true && <OperationPreview key={String(row.revision)} binding={row} />}
       {typeof row.connection === "string" && (
         <a className="inline-block mb-4 text-fg-muted hover:text-ink" href={screen.href("accounts", row.connection)}>
           View connected account

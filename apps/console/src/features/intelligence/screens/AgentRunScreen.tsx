@@ -6,6 +6,7 @@
 
 import { Progress } from "@envoyos/ui/progress"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { usd } from "../model/spend.ts"
 
 /**
  * @stability unstable
@@ -28,9 +29,17 @@ export function AgentRunScreen() {
         <a className="hover:underline" href={screen.href("agents")}>Agents</a>
         <span className="text-fg-muted">{String(row.calls)} tool calls</span>
       </div>
+      <div className="mt-3 flex flex-wrap gap-3 text-xs text-fg-muted">
+        {typeof row.revision === "number" && <span>Revision {row.revision}</span>}
+        {typeof row.turn === "number" && <span>Turn {row.turn}</span>}
+        {typeof row.deadline === "number" && <span>Deadline {new Date(row.deadline).toLocaleString()}</span>}
+        {typeof row.receipt === "string" && (
+          <a className="text-accent hover:underline" href={screen.href("executions", row.receipt)}>Review request</a>
+        )}
+      </div>
       {used !== undefined && (
         <label className="mt-4 block text-xs text-fg-muted">
-          Budget used {(used * 100).toFixed(1)}%
+          Budget used · {usd(Number(row.cost))} of {usd(Number(row.budget))} · {(used * 100).toFixed(1)}%
           <Progress className="mt-2 w-full" aria-label="Progress" max={1} value={Math.min(1, used)} />
         </label>
       )}

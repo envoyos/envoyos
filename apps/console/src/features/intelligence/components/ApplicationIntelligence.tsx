@@ -63,7 +63,7 @@ export function ApplicationIntelligence({ app }: { app: string }) {
           : policies.length === 0 ?
           <p className="text-fg-muted">No budgets configured.</p>
           : policies.map((row) => {
-            const spent = usage._tag === "Success" ? budgetUsage(row, usage.value, now) : undefined
+            const spent = budgetUsage(row, operator.preview && usage._tag === "Success" ? usage.value : [], now)
             return (
               <div key={String(row.id)} className="flex flex-wrap items-center justify-between gap-2">
                 <span>

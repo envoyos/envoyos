@@ -22,9 +22,11 @@ export function previewInstallations(now: number) {
       status: index === 0 ? "active" : "disabled",
       healthy: true,
       revision: 2,
-      grants: index === 0 ? ["storage.objects.read", "search.documents.write"] : ["storage.objects.read"],
+      grants: index === 0
+        ? ["storage.objects.read", "search.documents.write", "connections.execute", "intelligence.use"]
+        : ["storage.objects.read"],
       required: ["storage.objects.read"],
-      optional: ["search.documents.write", "notifications.send"],
+      optional: ["search.documents.write", "notifications.send", "connections.execute", "intelligence.use"],
       lastUsed: now - 1850000
     }
     return {

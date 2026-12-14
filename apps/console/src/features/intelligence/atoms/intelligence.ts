@@ -31,6 +31,10 @@ const intelligenceCostsAtom = EnvoyosApiClient.query("intelligence", "costs", {
   reactivityKeys: queryKeys.intelligence.list
 })
 
+const installedRolesAtom = EnvoyosApiClient.query("intelligence", "roles", {
+  reactivityKeys: [...queryKeys.intelligence.list, ...queryKeys.platform.list]
+})
+
 const agentsListAtom = EnvoyosApiClient.query("agents", "list", {
   reactivityKeys: queryKeys.intelligence.list
 })
@@ -83,6 +87,9 @@ export const intelligenceQueries = {
     return [...recent, ...totals].map((item) => ({
       ...item,
       title: item.app ?? "system",
+      ...(typeof item.finished === "number" && item.state !== "reconciled" &&
+        { durationMs: item.finished - Number(item.started) }),
+      ...(item.cost === null && { outstanding: item.reserved }),
       tokens: Number(item.input ?? 0) + Number(item.output ?? 0)
     }))
   }),
@@ -128,5 +135,6 @@ const agentsInspectAtom = Atom.family((id: string) =>
  * @since 0.0.1
  */
 export const intelligenceDetails = {
+  "ai-access": (_view, get) => get.result(installedRolesAtom),
   "agent-runs": ({ id }, get) => get.result(agentsInspectAtom(id)).pipe(Effect.map((run) => run.steps))
 } satisfies Record<string, Projection>

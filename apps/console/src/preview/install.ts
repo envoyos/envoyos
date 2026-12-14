@@ -67,7 +67,35 @@ export function preview(scenario: string) {
           revision: 1
         }))
       }
-      if (page === "agent-runs") return [{ kind: "Tool call", operation: "Search documents", created: now - minute }]
+      if (page === "ai-access") {
+        return [
+          {
+            app: "b394fa28-c785-448d-a928-2069b6251a00",
+            name: "Journal",
+            role: "summarization",
+            title: "Summarize entries",
+            modes: ["text"],
+            streaming: false,
+            tools: false
+          },
+          {
+            app: "b394fa28-c785-448d-a928-2069b6251a00",
+            name: "Journal",
+            role: "classification",
+            title: "Suggest tags",
+            modes: ["structured"],
+            streaming: false,
+            tools: false
+          }
+        ]
+      }
+      if (page === "agent-runs") {
+        return [
+          { kind: "Start", created: now - 2 * minute },
+          { kind: "Tool call", operation: "Search documents", created: now - minute },
+          { kind: "Generation", operation: "Summarize results", created: now - 20000 }
+        ]
+      }
       if (page === "accounts") return fixtures.bindings.filter((item) => item.connection === id)
       if (page === "webhooks") return [{ id: "delivery-1", state: "failed", name: "Issue updated" }]
       if (page === "events") return [{ subscriber: "Search index", state: "Delivered" }]

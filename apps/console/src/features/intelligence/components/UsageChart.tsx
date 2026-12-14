@@ -1,4 +1,4 @@
-import { Chart } from "@envoyos/ui/chart"
+import { Chart, type ChartColor } from "@envoyos/ui/chart"
 import { ViewMenu } from "@envoyos/ui/filter-menu"
 import { type ReactNode, useState } from "react"
 import type { Entry } from "../../../lib/records.ts"
@@ -22,8 +22,10 @@ const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", 
  * @since 0.0.1
  */
 export function UsageChart(
-  { rows, children }: {
+  { rows, children, dimension, names }: {
     rows: ReadonlyArray<Entry>
+    dimension?: string
+    names?: ReadonlyMap<string, string>
     children?: (summary: ReadonlyArray<Entry>, requests: ReadonlyArray<Entry>) => ReactNode
   }
 ) {
@@ -33,11 +35,51 @@ export function UsageChart(
   const start = (Math.floor(Date.now() / day) - length + 1) * day
   const summary = rows.filter((row) => typeof row.day === "number" && row.day >= start)
   const recent = rows.filter((row) => typeof row.started === "number" && row.started >= start)
-  const values = Array.from({ length }, () => 0)
+  const totals = new Map<string, number>()
+  const seriesName = (row: Entry) => {
+    if (!dimension) return "Total"
+    const name = String(row[dimension] ?? "Unassigned")
+    return dimension === "app" ? names?.get(name) ?? name : name
+  }
+
   for (const row of summary) {
+    const name = seriesName(row)
+    totals.set(name, (totals.get(name) ?? 0) + Number(row[metric] ?? 0))
+  }
+  const ranking = [...totals].sort((a, b) => b[1] - a[1])
+  const colors: Array<ChartColor> = ["accent", "sky", "leaf", "sun", "ember"]
+  const series = ranking.slice(0, 5).map(([name], index) => ({
+    key: "series-" + index,
+    label: index === 4 && ranking.length > 5 ? "Others" : name,
+    values: Array.from({ length }, () => 0),
+    color: colors[index]!
+  }))
+  const indexes = new Map(ranking.map(([name], index) => [name, Math.min(index, 4)]))
+  for (const row of summary) {
+    const values = series[indexes.get(seriesName(row))!]!.values
     const index = (Number(row.day) - start) / day
     if (index >= 0 && index < length) values[index] = (values[index] ?? 0) + Number(row[metric] ?? 0)
   }
+
+  const spent = summary.reduce((sum, row) => sum + Number(row.cost ?? 0), 0)
+  const count = summary.reduce((sum, row) => sum + Number(row.requests ?? 0), 0)
+  const held = summary.reduce((sum, row) => sum + Number(row.outstanding ?? 0), 0)
+  const today = new Date()
+  const elapsed = today.getUTCDate() - 1
+  const days = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0)).getUTCDate()
+  const monthStart = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)
+  const complete = rows.filter((row) =>
+    typeof row.day === "number" && row.day >= monthStart && row.day < monthStart + elapsed * day
+  )
+  const forecast = elapsed >= 7 && new Set(complete.map((row) => row.day)).size >= 7 ?
+    usd(complete.reduce((sum, row) => sum + Number(row.cost ?? 0), 0) * days / elapsed) :
+    undefined
+  const durations = recent.flatMap((row) =>
+    typeof row.finished === "number" && row.state !== "reconciled" ?
+      [row.finished - Number(row.started)] :
+      []
+  ).sort((a, b) => a - b)
+  const failures = recent.filter((row) => row.state === "failed").length
   const label = metrics.find(([key]) => key === metric)![1]
   return (
     <>
@@ -71,16 +113,40 @@ export function UsageChart(
             )
           })}
         </div>
-        <Chart
-          type={metric === "requests" ? "bar" : "area"}
-          label={"Daily " + label}
-          height={178}
-          labels={values.map((_, i) => date.format(start + i * day))}
-          series={[{ key: metric, label, values }]}
-          {...(metric === "cost"
-            ? { format: usd, axisFormat: (n: number) => "$" + Number((n / 1_000_000).toFixed(6)) }
-            : {})}
-        />
+        {series.length ?
+          (
+            <Chart
+              type={series.length > 1 ? "line" : metric === "requests" ? "bar" : "area"}
+              label={"Daily " + label}
+              height={194}
+              labels={Array.from({ length }, (_, i) => date.format(start + i * day))}
+              series={series}
+              {...(metric === "cost"
+                ? { format: usd, axisFormat: (n: number) => "$" + Number((n / 1_000_000).toFixed(6)) }
+                : {})}
+            />
+          ) :
+          <p className="py-8 text-center text-fg-muted">No usage for this period.</p>}
+        <dl className="grid grid-cols-2 gap-3 border-t border-hairline pt-3 text-xs @min-[780px]:grid-cols-5">
+          {[
+            ["Reserved", usd(held)],
+            ["Spend per request", count ? usd(spent / count) : "—"],
+            ["Month forecast", forecast ?? "Insufficient history"],
+            ["Recent failures", recent.length ? (failures * 100 / recent.length).toFixed(1) + "%" : "—"],
+            [
+              "Recent P95 latency",
+              durations.length ? durations[Math.ceil(.95 * durations.length) - 1]!.toLocaleString() + " ms" : "—"
+            ]
+          ].map(([name, value]) => (
+            <div key={name}>
+              <dt className="text-fg-muted">{name}</dt>
+              <dd className="mt-1 tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="text-[11px] text-fg-subtle">
+          Recent metrics use up to 500 requests. The forecast uses completed UTC days this month.
+        </p>
       </section>
       {children?.(summary, recent)}
     </>

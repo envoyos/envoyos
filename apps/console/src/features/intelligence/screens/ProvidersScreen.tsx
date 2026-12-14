@@ -21,7 +21,12 @@ export function ProvidersScreen() {
     const profiles = result._tag === "Success"
       ? result.value.filter((profile) => profile.connection === row.id).map((profile) => String(profile.name))
       : undefined
-    return { ...row, linkedProfiles: profiles?.join(", ") || (profiles ? "No profiles" : "—") }
+    return {
+      ...row,
+      lastUse: row.lastUsedAt,
+      rotatedAt: row.rotatedAt,
+      linkedProfiles: profiles?.join(", ") || (profiles ? "No profiles" : "—")
+    }
   })
 
   return (

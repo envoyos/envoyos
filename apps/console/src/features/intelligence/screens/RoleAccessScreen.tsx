@@ -2,6 +2,7 @@ import { assignment, profile, supports, workloads } from "@envoyos/protocol/AI"
 import { AppLabel, AppMark, appName } from "@envoyos/react-host/AppLabel"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
+import { Checkbox } from "@envoyos/ui/checkbox"
 import { LinkIcon, PlusIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
@@ -11,10 +12,16 @@ import { Schema } from "effect"
 import { useEffect, useState } from "react"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { keyOf } from "../../../lib/records.ts"
+import type { Entry } from "../../../lib/records.ts"
+
+import { serviceApp } from "../../../lib/serviceApp.ts"
+import { providerName } from "../model/providerName.ts"
+import { declaredRole } from "../model/roles.ts"
+import { usd } from "../model/spend.ts"
 
 function Choice(
-  { label, value, options, change, profiles }: {
+  { label, value, options, change, profiles, apps }: {
+    apps?: ReadonlyArray<ReturnType<typeof serviceApp>>
     profiles?: ReadonlyArray<typeof profile.Type>
     label: string
     value: string
@@ -23,7 +30,10 @@ function Choice(
   }
 ) {
   function identity(id: string) {
-    if (label === "Application") return <AppLabel app={id} />
+    if (label === "Application") {
+      const app = apps?.find((item) => item.id === id)
+      return app?.installation ? app.name : <AppLabel app={id} />
+    }
     const item = profiles?.find((profile) => profile.name === id)
     if (!item) return id || "Unassigned"
     return (
@@ -53,9 +63,11 @@ function Choice(
 }
 
 function Assignment(
-  { app, role, profiles, draft }: {
+  { app, role, profiles, draft, declaration, budgets }: {
     app: string
     role: string
+    declaration?: typeof declaredRole.Type | undefined
+    budgets?: ReadonlyArray<Entry> | undefined
     profiles: ReadonlyArray<typeof profile.Type>
     draft?: { change: (name: string) => void; duplicate: boolean }
   }
@@ -64,16 +76,43 @@ function Assignment(
   const current = draft
     ? undefined
     : profiles.find((item) => item.roles?.some((grant) => grant.app === app && grant.role === role))
+  const grant = current?.roles?.find((item) => item.app === app && item.role === role)
+  const [fallback, setFallback] = useState(grant?.fallback ?? "")
+  const [external, setExternal] = useState(!!grant?.allowExternal)
+  const [cross, setCross] = useState(!!grant?.allowCrossProvider)
   const [name, setName] = useState(current?.name ?? "")
   const { result, submit } = useMutation(operator.command("assignRole"))
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
-  const required = workloads.find((item) => item.app === app && item.role === role)
-  const options = profiles.filter((item) => item.enabled && supports(item, app, role)).map((item) => item.name)
-  const row = { app, role, previous: current?.name ?? null, profile: name || null }
-
+  const required = declaration ?? workloads.find((item) => item.app === app && item.role === role)
+  const options = profiles.filter((item) =>
+    item.enabled && supports(item, app, role) &&
+    (!declaration || (declaration.modes.every((mode) => item.modes.includes(mode)) &&
+      (!declaration.tools || item.tools) && (!declaration.streaming || item.streaming)))
+  ).map((item) => item.name)
+  const primary = profiles.find((item) => item.name === name)
+  const alternate = profiles.find((item) => item.name === fallback)
+  const remote = !!primary && (primary.provider !== "ollama" || !!alternate && alternate.provider !== "ollama")
+  const crosses = !!alternate && alternate.provider !== primary?.provider
+  const row = {
+    app,
+    role,
+    previous: current?.name ?? null,
+    profile: name || null,
+    ...(name && fallback && { fallback }),
+    ...(remote && external && { allowExternal: true }),
+    ...(crosses && cross && { allowCrossProvider: true })
+  }
   const valid = Schema.is(assignment)(row)
-  const unchanged = row.profile === row.previous
+  const unchanged = row.profile === row.previous && row.fallback === grant?.fallback &&
+    !!row.allowExternal === !!grant?.allowExternal && !!row.allowCrossProvider === !!grant?.allowCrossProvider
+  const restricted = !!name && (!options.includes(name) || !!fallback && !options.includes(fallback) ||
+    (remote && !external) || (crosses && !cross))
+  const limits = budgets?.filter((item) =>
+    (!item.app || item.app === app) && (!item.role || item.role === role) &&
+    !item.agent && (!item.model || item.model === primary?.model || item.model === alternate?.model) &&
+    (!item.provider || item.provider === primary?.provider || item.provider === alternate?.provider)
+  )
   const action = draft || name ? "Save" : "Revoke"
   const status = name ? "Assigned" : "No access"
   useSavedChange(saving && !result.waiting && result._tag === "Success", name ? "Role assigned" : "Access revoked")
@@ -108,7 +147,7 @@ function Assignment(
             <>
               <h3 className="flex h-8 items-center gap-2 font-medium">
                 <LinkIcon size={14} className="shrink-0 text-icon" />
-                <span className="truncate">{role}</span>
+                <span className="truncate">{declaration?.title ?? role}</span>
               </h3>
               <p className="mt-1 flex flex-wrap gap-1 text-xs text-fg-muted">
                 {required
@@ -132,7 +171,12 @@ function Assignment(
           value={name}
           profiles={profiles}
           options={["", ...options]}
-          change={setName}
+          change={(value) => {
+            setName(value)
+            setFallback("")
+            setCross(false)
+            setExternal(false)
+          }}
         />
         {name && (
           <p className="mt-1 truncate text-xs text-fg-muted">{profiles.find((item) => item.name === name)?.model}</p>
@@ -143,7 +187,7 @@ function Assignment(
       <Button
         className="h-8"
         variant={!draft && unchanged ? "ghost" : "primary"}
-        disabled={result.waiting || unchanged || !valid || !!draft?.duplicate}
+        disabled={result.waiting || restricted || unchanged || !valid || !!draft?.duplicate}
         onClick={() => {
           setSaving(true)
           submit({ row, key: crypto.randomUUID(), value: "" })
@@ -151,6 +195,68 @@ function Assignment(
       >
         {saving && result.waiting ? "Saving…" : !draft && unchanged ? status : action}
       </Button>
+      {primary && (
+        <details
+          key={name}
+          open={!unchanged || restricted}
+          className="col-span-full min-w-0 rounded-md bg-panel px-3 py-2 text-xs"
+        >
+          <summary className="cursor-pointer text-fg-muted hover:text-fg">
+            {providerName(primary.provider)} · {primary.privacy.join(", ")} ·{" "}
+            {fallback ? "Fallback to " + fallback : "No fallback"}
+          </summary>
+          <div className="mt-3 grid gap-3 border-t border-hairline pt-3">
+            <div className="grid items-start gap-3 @2xl:grid-cols-2">
+              <div className="grid min-w-0 gap-1.5">
+                <span>Fallback profile</span>
+                <Choice
+                  label={(role || "New role") + " fallback"}
+                  value={fallback}
+                  profiles={profiles}
+                  options={["", ...options.filter((option) => option !== name)]}
+                  change={(value) => {
+                    setFallback(value)
+                    setCross(false)
+                    setExternal(false)
+                  }}
+                />
+                {alternate && (
+                  <p className="text-fg-muted wrap-anywhere">
+                    {providerName(alternate.provider)} · {alternate.model} · {alternate.privacy.join(", ")}
+                  </p>
+                )}
+              </div>
+              <div className="grid min-w-0 gap-1.5">
+                <span>Applicable limits</span>
+                <p className="text-fg-muted">
+                  {limits ?
+                    limits.map((item) =>
+                      usd(Number(item.limit)) + "/" + String(item.period) +
+                      (item.paused ? " paused" : item.notifyOnly ? " alert only" : "")
+                    ).join(" · ") || "No matching budgets" :
+                    "Budget information unavailable"}
+                </p>
+              </div>
+            </div>
+            {remote && (
+              <label className="flex cursor-pointer items-start gap-2">
+                <Checkbox checked={external} onCheckedChange={(value) => setExternal(value === true)} />
+                Allow external processing by {[...new Set(
+                  [primary, alternate].flatMap((item) =>
+                    item && item.provider !== "ollama" ? [providerName(item.provider)] : []
+                  )
+                )].join(" and ")}
+              </label>
+            )}
+            {crosses && (
+              <label className="flex cursor-pointer items-start gap-2">
+                <Checkbox checked={cross} onCheckedChange={(value) => setCross(value === true)} />
+                Allow fallback to a different provider
+              </label>
+            )}
+          </div>
+        </details>
+      )}
     </div>
   )
 }
@@ -165,9 +271,16 @@ export function RoleAccessScreen() {
   const { rows, view, operator } = useScreen()
   const { result } = useQuery(operator.list({ ...view, page: "applications", id: "", before: "" }))
   const requested = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("app") })
-  const apps = [...new Set([...(result._tag === "Success" ? result.value.map(keyOf) : []), "system"])]
+  const { result: discovered } = useQuery(operator.detail(view))
+  const { result: budgets } = useQuery(operator.list({ ...view, page: "budgets", id: "", before: "" }))
+  const applications = result._tag === "Success" ? result.value.map(serviceApp) : []
+  const apps = [...new Set([...applications.map((item) => item.id), "system"])]
   const [selected, setSelected] = useState("")
   const app = selected || (requested && apps.includes(requested) ? requested : apps[0]!)
+  const selectedApp = applications.find((item) => item.id === app)
+  const declarations = discovered._tag === "Success"
+    ? discovered.value.filter(Schema.is(declaredRole)).filter((item) => item.app === app)
+    : []
   const profiles = rows.filter(Schema.is(profile))
   const assignments = new Map(
     profiles.flatMap((item) =>
@@ -175,10 +288,13 @@ export function RoleAccessScreen() {
     )
   )
 
-  const declared = result._tag === "Success" ? result.value.find((item) => keyOf(item) === app)?.modelRoles : undefined
+  const declared = result._tag === "Success"
+    ? result.value.find((item) => serviceApp(item).id === app)?.modelRoles
+    : undefined
   const roles = new Set([
     ...Schema.is(Schema.Array(Schema.String))(declared) ? declared : [],
     ...workloads.filter((item) => item.app === app).map((item) => item.role),
+    ...declarations.map((item) => item.role),
     ...assignments.keys()
   ])
 
@@ -186,7 +302,7 @@ export function RoleAccessScreen() {
     <section className="mx-auto grid max-w-5xl grid-cols-1 gap-4 px-4 py-6 @xl:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <AppMark app={app} large />
+          <AppMark app={selectedApp?.slug ?? app} large />
           <div>
             <h2 className="text-[15px] font-semibold">Model access</h2>
             <p className="text-xs text-fg-muted">Assign a profile to each role the application calls.</p>
@@ -194,6 +310,7 @@ export function RoleAccessScreen() {
         </div>
         <div className="w-full @xl:w-56">
           <Choice
+            apps={applications}
             label="Application"
             options={apps}
             value={app}
@@ -203,12 +320,20 @@ export function RoleAccessScreen() {
           />
         </div>
       </div>
-      {(requested === app || !profiles.length) && <Setup app={app} profiles={profiles} />}
+      {(requested === app || !profiles.length) && (
+        <Setup app={app} name={selectedApp?.name ?? appName(app)} profiles={profiles} />
+      )}
+      {discovered._tag === "Failure" && <p role="alert">Could not load role declarations.</p>}
+      {selectedApp?.installation && !declarations.length && discovered._tag === "Success" && (
+        <p className="text-fg-muted">No roles available. Check that the app is active and has Intelligence access.</p>
+      )}
       {roles.size > 0 && (
         <div className="rounded-lg border border-hairline">
           {[...roles].map((role) => (
             <Assignment
-              key={JSON.stringify([app, role, assignments.get(role)])}
+              key={JSON.stringify([app, role, profiles.find((item) => item.name === assignments.get(role))?.roles])}
+              declaration={declarations.find((item) => item.role === role)}
+              budgets={budgets._tag === "Success" ? budgets.value : undefined}
               app={app}
               role={role}
               profiles={profiles}
@@ -216,12 +341,14 @@ export function RoleAccessScreen() {
           ))}
         </div>
       )}
-      <NewRole key={JSON.stringify([app, ...roles])} app={app} profiles={profiles} roles={roles} />
+      {selectedApp && !selectedApp.installation && (
+        <NewRole key={JSON.stringify([app, ...roles])} app={app} profiles={profiles} roles={roles} />
+      )}
     </section>
   )
 }
 
-function Setup({ app, profiles }: { app: string; profiles: ReadonlyArray<typeof profile.Type> }) {
+function Setup({ app, name, profiles }: { app: string; name: string; profiles: ReadonlyArray<typeof profile.Type> }) {
   const { operator, view, href } = useScreen()
   const list = { ...view, id: "", before: "" }
   const { result: providers } = useQuery(operator.list({ ...list, page: "providers" }))
@@ -240,7 +367,7 @@ function Setup({ app, profiles }: { app: string; profiles: ReadonlyArray<typeof 
 
   return (
     <section className="rounded-lg border border-hairline bg-panel p-4">
-      <h3 className="font-medium">Set up Intelligence for {appName(app)}</h3>
+      <h3 className="font-medium">Set up Intelligence for {name}</h3>
       <p className="mt-1 text-xs text-fg-muted">
         Choose a compatible model for each task below. Leave a role unassigned to keep it off.
       </p>

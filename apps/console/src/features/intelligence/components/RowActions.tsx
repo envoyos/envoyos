@@ -6,6 +6,7 @@ import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { actions, labels } from "../../../lib/actions.ts"
 import { type Entry, title } from "../../../lib/records.ts"
+import { AgentPolicy } from "./AgentPolicy.tsx"
 import { BudgetDialog } from "./BudgetDialog.tsx"
 import { ModelSetup } from "./ModelSetup.tsx"
 import { ProviderSetup } from "./ProviderSetup.tsx"
@@ -14,6 +15,7 @@ import { ProviderSetup } from "./ProviderSetup.tsx"
 export function RowActions({ row }: { row: Entry }) {
   const screen = useScreen()
   const [open, setOpen] = useState(false)
+  const [policy, setPolicy] = useState(false)
   if (screen.view.page === "models") return <ModelSetup row={row} />
   if (screen.view.page === "providers") return <ProviderSetup row={row} />
 
@@ -36,7 +38,26 @@ export function RowActions({ row }: { row: Entry }) {
           {budget && (
             <DropdownMenuItem onSelect={() => screen.act("removeBudget", row)}>Remove budget</DropdownMenuItem>
           )}
-          {agent && <DropdownMenuItem onSelect={() => setOpen(true)}>Recent runs</DropdownMenuItem>}
+          {agent && (
+            <DropdownMenuItem
+              onSelect={() => {
+                setPolicy(true)
+                setOpen(true)
+              }}
+            >
+              Review policy
+            </DropdownMenuItem>
+          )}
+          {agent && (
+            <DropdownMenuItem
+              onSelect={() => {
+                setPolicy(false)
+                setOpen(true)
+              }}
+            >
+              Recent runs
+            </DropdownMenuItem>
+          )}
           {available.map((action) => (
             <DropdownMenuItem key={action} onSelect={() => screen.act(action, row)}>{labels[action]}</DropdownMenuItem>
           ))}
@@ -52,7 +73,9 @@ export function RowActions({ row }: { row: Entry }) {
               <DialogTitle className="wrap-anywhere">{title(row)}</DialogTitle>
             </DialogHeader>
             <DialogBody>
-              <RelatedActivity {...screen} page="agent-runs" match={(run) => run.agent === row.id} />
+              {policy
+                ? <AgentPolicy row={row} />
+                : <RelatedActivity {...screen} page="agent-runs" match={(run) => run.agent === row.id} />}
             </DialogBody>
           </DialogContent>
         </Dialog>

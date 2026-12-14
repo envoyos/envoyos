@@ -80,12 +80,134 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       if (workload) workload.storage = { ...workload.storage, limit: Number(row.limit) }
       return
     }
+    if (["saveToken", "connectPosthog", "connectGoogle", "connectWorkspace"].includes(action)) {
+      const current = fixtures.accounts.find((item) => item.id === row.reconnect)
+      if (current) Object.assign(current, { rotatedAt: Date.now(), state: "active", health: "healthy" })
+      else {
+        fixtures.accounts.unshift({
+          provider: row.provider,
+          label: row.label || "Workspace",
+          id: crypto.randomUUID(),
+          state: "active",
+          health: "healthy",
+          checked: Date.now()
+        })
+      }
+      return
+    }
+    if (action === "discoverTargets") {
+      return { targets: [{ id: row.kind === "account" ? "me" : "12345678", label: "Personal workspace" }], next: null }
+    }
+    if (action === "assignBinding") {
+      const current = fixtures.bindings.find((item) =>
+        item.app === row.app && item.slot === row.slot && item.environment === row.environment
+      )
+      const grant = {
+        ...row,
+        id: current?.id ?? crypto.randomUUID(),
+        active: true,
+        status: "Active",
+        revision: Number(current?.revision ?? 0) + 1,
+        name: row.slot,
+        access: Array.isArray(row.operations) ? row.operations.join(", ") : "",
+        provider: fixtures.accounts.find((item) => item.id === row.connection)?.provider
+      }
+      fixtures.bindings = [grant, ...fixtures.bindings.filter((item) => item !== current)]
+      return
+    }
+    if (action === "previewOperation") {
+      const grant = fixtures.bindings.find((item) => item.id === row.binding)
+      return {
+        provider: grant?.provider,
+        target: grant?.target,
+        operation: row.operation,
+        inputFields: Object.keys(row.input ?? {}),
+        approval: fixtures.integrations.find((item) => item.name === row.operation)?.approval,
+        dailyRemaining: Schema.is(Schema.Struct({ dailyCalls: Schema.Int }))(grant?.policy)
+          ? grant.policy.dailyCalls
+          : null
+      }
+    }
+    if (action === "reviewOperation") {
+      return {
+        receipt: row,
+        request: { input: { title: "Fix upload progress", body: "Show pending uploads while offline." } }
+      }
+    }
+    if (action === "decideOperation") {
+      fixtures.executions = fixtures.executions.map((item) =>
+        item.id === row.id
+          ? {
+            ...item,
+            state: row.action === "reject" ? "rejected" : row.action === "confirmed" ? "completed" : "approved"
+          }
+          : item
+      )
+      return
+    }
+    if (action === "addWebhook") {
+      fixtures.webhooks.unshift({
+        id: crypto.randomUUID(),
+        label: row.label,
+        events: row.events,
+        enabled: true,
+        version: 1,
+        destination: row.destination,
+        connection: row.connection,
+        app: row.app
+      })
+      return
+    }
+    if (action === "rotateWebhook" || action === "changeWebhook") {
+      fixtures.webhooks = fixtures.webhooks.map((item) =>
+        item.id === row.id
+          ? {
+            ...item,
+            enabled: action === "changeWebhook" ? !item.enabled : item.enabled,
+            version: Number(item.version) + 1
+          }
+          : item
+      )
+      return
+    }
+    if (action === "pauseAgents") {
+      fixtures.agents = fixtures.agents.map((agent) =>
+        !row.app
+          ? { ...agent, globalPaused: row.paused }
+          : row.app === agent.app
+          ? { ...agent, paused: row.paused }
+          : agent
+      )
+      return
+    }
+    if (action === "settle") {
+      const request = fixtures.usage.find((item) => item.id === row.id)
+      const day = fixtures.usage.find((item) =>
+        item.app === request?.app && item.role === request?.role &&
+        item.day === Math.floor(Number(request?.started) / 86400000) * 86400000
+      )
+      if (day && request && request.cost === null) {
+        Object.assign(day, {
+          cost: Number(day.cost) + Number(row.cost),
+          outstanding: Number(day.outstanding) - Number(request.reserved)
+        })
+        Object.assign(request, { cost: row.cost, state: "reconciled" })
+      }
+      return
+    }
     if (action === "assignRole") {
       fixtures.models = fixtures.models.map((item) => {
         const prior = Array.isArray(item.roles) ? item.roles : []
         const roles = prior.filter((role) => role.app !== row.app || role.role !== row.role)
-        if (item.name === row.profile) roles.push({ app: row.app, role: row.role })
-        else if (roles.length === prior.length) return item
+        if (item.name === row.profile) {
+          roles.push({
+            app: row.app,
+            role: row.role,
+            ...(typeof row.fallback === "string" && { fallback: row.fallback }),
+            ...(row.allowExternal === true && { allowExternal: true }),
+            ...(row.allowCrossProvider === true && { allowCrossProvider: true })
+          })
+        } else if (roles.length === prior.length) return item
         return { ...item, roles, revision: Number(item.revision ?? 0) + 1 }
       })
       return { saved: true }
@@ -166,7 +288,7 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       test: { health: "Connected" },
       reconnect: { health: "Connected", state: "active" },
       disconnect: { state: "disconnected", health: "Disconnected" },
-      unbind: { active: false },
+      unbind: { active: false, status: "Revoked" },
       acknowledge: { acknowledged: Date.now() },
       resolve: { resolved: Date.now() },
       silence: { silencedUntil: Date.now() + 3600000 },

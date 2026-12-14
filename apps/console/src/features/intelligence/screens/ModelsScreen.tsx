@@ -3,6 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { profile } from "@envoyos/protocol/AI"
+import { Schema } from "effect"
+
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { ModelSetup } from "../components/ModelSetup.tsx"
@@ -15,6 +18,16 @@ import { ModelSetup } from "../components/ModelSetup.tsx"
  */
 export function ModelsScreen() {
   const screen = useScreen()
+  const rows = screen.rows.map((item) => {
+    if (!Schema.is(profile)(item)) return item
+    const rates = item.provider === "ollama" ? "Local" : !item.pricing ?
+      "Unavailable" :
+      item.pricing.expiresAt && item.pricing.expiresAt <= Date.now()
+      ? "Expired"
+      : "Available"
+
+    return { ...item, rates }
+  })
 
   return (
     <>
@@ -22,7 +35,7 @@ export function ModelsScreen() {
         <h2 className="font-semibold">Model profiles</h2>
         <ModelSetup />
       </div>
-      <Collection {...screen} />
+      <Collection {...screen} rows={rows} />
     </>
   )
 }

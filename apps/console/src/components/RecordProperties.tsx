@@ -2,6 +2,7 @@ import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { ClockIcon, HashIcon, TagIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { Predicate } from "effect"
+import { usd } from "../features/intelligence/model/spend.ts"
 import { type Page, pages } from "../features/shell/model/pages.ts"
 import { display, type Entry, fields, state, title } from "../lib/records.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
@@ -86,6 +87,8 @@ export function RecordProperties(
                       {display(key, value)}
                     </time>
                   )
+                  : view.page === "agent-runs" && typeof value === "number" && (key === "cost" || key === "budget")
+                  ? usd(value)
                   : display(key, value)}
               </dd>
             </div>

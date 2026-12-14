@@ -63,6 +63,17 @@ export function samePolicy(a: Entry, b: Entry) {
   return a.period === b.period && dimensions.every((key) => a[key] === b[key])
 }
 
+const currentUsage = Schema.Struct({
+  settled: Schema.Number,
+  held: Schema.Number,
+  unresolved: Schema.Number,
+  requests: Schema.Number,
+  tokens: Schema.Number,
+  remaining: Schema.Number,
+  resetsAt: Schema.Number,
+  warning: Schema.Boolean
+})
+
 /**
  * Include unsettled reservations in available funds.
  * @stability unstable
@@ -70,21 +81,49 @@ export function samePolicy(a: Entry, b: Entry) {
  * @since 0.0.1
  */
 export function budgetUsage(policy: Entry, rows: ReadonlyArray<Entry>, now: Date) {
+  if (Schema.is(currentUsage)(policy.usage)) {
+    const { settled, held } = policy.usage
+    return { ...policy.usage, used: settled + held }
+  }
+
+  // Preview policies change in memory. Never substitute an estimate for a live ledger.
+  if (!rows.length) return undefined
+
   const start = new Date(now)
   start.setUTCHours(0, 0, 0, 0)
   if (policy.period === "month") start.setUTCDate(1)
   if (policy.period === "week") start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 6) % 7)
+  const end = new Date(start)
+  if (policy.period === "month") end.setUTCMonth(start.getUTCMonth() + 1)
+  else end.setUTCDate(start.getUTCDate() + (policy.period === "day" ? 1 : 7))
 
-  const used = rows.reduce((sum, item) => {
+  let settled = 0, held = 0, unresolved = 0, requests = 0, tokens = 0
+  for (const item of rows) {
+    if (dimensions.some((key) => policy[key] && policy[key] !== item[key])) continue
     if (
-      typeof item.day !== "number" || item.day < start.getTime() ||
-      dimensions.some((key) => policy[key] && policy[key] !== item[key])
-    ) return sum
+      typeof item.started === "number" && item.started >= start.getTime() && item.cost === null &&
+      item.state !== "running"
+    ) unresolved++
+    if (typeof item.day !== "number" || item.day < start.getTime()) continue
+    settled += Number(item.cost ?? 0)
+    held += Number(item.outstanding ?? 0)
+    requests += Number(item.requests ?? 0)
+    tokens += Number(item.tokens ?? 0)
+  }
 
-    return sum + Number(item.cost ?? 0) + Number(item.outstanding ?? 0)
-  }, 0)
-
-  return { used, remaining: Math.max(0, Number(policy.limit) - used) }
+  const used = settled + held
+  const warning = !!policy.notifyAt && used * 100 >= Number(policy.limit) * Number(policy.notifyAt)
+  return {
+    settled,
+    held,
+    requests,
+    tokens,
+    warning,
+    unresolved,
+    resetsAt: end.getTime(),
+    used,
+    remaining: Math.max(0, Number(policy.limit) - used)
+  }
 }
 
 /**

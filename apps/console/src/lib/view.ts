@@ -74,7 +74,11 @@ export function parseRoute(current: string, page: Page) {
     ...(page === "logs" && Schema.is(traceId)(trace) ? { trace } : {}),
     before: params.get("before") ?? "",
     since,
-    ...(appFilter && apps.length && apps.every(Schema.is(application))
+    ...(appFilter && apps.length &&
+        apps.every((value) =>
+          Schema.is(application)(value) ||
+          (page === "usage" || page === "budgets") && Schema.is(Schema.String.check(Schema.isUUID()))(value)
+        )
       ? { app: apps.join(",") }
       : {}),
     mode: mode === "failures" || mode === "slow" || mode === "slow,failures" ? mode : "all"

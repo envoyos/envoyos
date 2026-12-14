@@ -25,9 +25,10 @@ import { providerName } from "../model/providerName.ts"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { type Entry, keyOf } from "../../../lib/records.ts"
+import { serviceApp } from "../../../lib/serviceApp.ts"
 import { dimensions, microdollars, money, samePolicy } from "../model/spend.ts"
 
-function scopeValue(name: string, value: string) {
+function scopeValue(name: string, value: string, labels: Map<string, string>) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
       {value && name === "app" && <AppMark app={value} />}
@@ -37,7 +38,11 @@ function scopeValue(name: string, value: string) {
         </span>
       )}
       <span className={["provider", "app", "period"].includes(name) ? "truncate capitalize" : "truncate"}>
-        {name === "provider" && value ? providerName(value) : name === "app" && value ? appName(value) : value || "All"}
+        {name === "provider" && value
+          ? providerName(value)
+          : name === "app" && value
+          ? (labels.get(value) ?? appName(value))
+          : (labels.get(value) ?? value) || "All"}
       </span>
     </span>
   )
@@ -62,6 +67,9 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
   const { result: apps } = useQuery(operator.list({ ...list, page: "applications" }))
   const { result: agents } = useQuery(operator.list({ ...list, page: "agents" }))
   const { result: models } = useQuery(operator.list({ ...list, page: "models" }))
+  const applications = apps._tag === "Success" ? apps.value.map(serviceApp) : []
+  const labels = new Map(applications.map(({ id, name }) => [id, name]))
+  if (agents._tag === "Success") { for (const item of agents.value) labels.set(keyOf(item), String(item.name)) }
   const profiles = models._tag === "Success" ? models.value : []
   const roles = profiles.flatMap((row) =>
     Array.isArray(row.roles) ? row.roles.filter(Schema.is(role)).map((item) => item.role) : []
@@ -141,7 +149,11 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
             )}
             <div className="grid grid-cols-2 gap-3">
               {([
-                ["app", "Application", apps._tag === "Success" ? [...apps.value.map(keyOf), "system"] : ["system"]],
+                [
+                  "app",
+                  "Application",
+                  apps._tag === "Success" ? [...applications.map((item) => item.id), "system"] : ["system"]
+                ],
                 ["period", "Period", budget.fields.period.literals],
                 ["role", "Role", [...workloads.map((item) => item.role), ...roles]],
                 ["agent", "Agent", agents._tag === "Success" ? agents.value.map(keyOf) : []],
@@ -160,12 +172,12 @@ export function BudgetDialog({ initial, close }: { initial?: Entry | undefined; 
                         }}
                       >
                         <SelectTrigger className="h-8 w-full data-disabled:opacity-75" aria-label={label}>
-                          {scopeValue(name, field.state.value)}
+                          {scopeValue(name, field.state.value, labels)}
                         </SelectTrigger>
                         <SelectContent>
                           {name !== "period" && <SelectItem value="">All</SelectItem>}
                           {[...new Set(options)].map((option) => (
-                            <SelectItem key={option} value={option}>{scopeValue(name, option)}</SelectItem>
+                            <SelectItem key={option} value={option}>{scopeValue(name, option, labels)}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>

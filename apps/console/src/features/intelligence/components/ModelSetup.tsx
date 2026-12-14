@@ -1,4 +1,4 @@
-import { catalogModel, connection, mode, profile, supports } from "@envoyos/protocol/AI"
+import { catalogModel, connection, mode, privacy, profile, supports } from "@envoyos/protocol/AI"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
@@ -142,7 +142,7 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
               integration: selected === current?.integration ? selected : undefined,
               apps: current?.apps ?? [],
               aliases: current?.aliases ?? [],
-              privacy: current?.privacy ?? ["internal"],
+              privacy: form.getAll("privacy"),
               enabled: form.has("enabled"),
               streaming: form.has("streaming"),
               tools: form.has("tools"),
@@ -154,8 +154,11 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
               pricing: same && !entry ? current.pricing : undefined
             }
             const payload = Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined))
-            if (!Schema.is(profile)(payload) || !payload.modes.length || payload.maxTokens > payload.context) {
-              return setError("Check the profile name, model ID, capabilities and token limits.")
+            if (
+              !Schema.is(profile)(payload) || !payload.privacy.length || !payload.modes.length ||
+              payload.maxTokens > payload.context
+            ) {
+              return setError("Check the profile name, model ID, capabilities, input classes and token limits.")
             }
             if (payload.roles?.some((item) => !supports(payload, item.app, item.role))) {
               return setError(
@@ -291,6 +294,22 @@ function ModelDialog({ current, close }: { current: typeof profile.Type | undefi
                     defaultChecked={same ? current[field] ?? false : field === "streaming" || !!entry?.tools}
                   />
                   {field}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="flex flex-wrap gap-1.5">
+              <legend className="mb-2">Allowed input classes</legend>
+              {privacy.literals.map((item) => (
+                <label
+                  key={item}
+                  className="flex cursor-pointer items-center gap-2 rounded-md border border-hairline px-2 py-2 text-xs capitalize hover:bg-hover has-[[data-checked]]:border-accent-solid/35 has-[[data-checked]]:bg-accent-solid/10"
+                >
+                  <Checkbox
+                    name="privacy"
+                    value={item}
+                    defaultChecked={current ? current.privacy.includes(item) : item === "internal"}
+                  />
+                  {item}
                 </label>
               ))}
             </fieldset>

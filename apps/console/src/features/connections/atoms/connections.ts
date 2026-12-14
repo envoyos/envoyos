@@ -39,7 +39,14 @@ const webhooksListAtom = EnvoyosApiClient.query("webhooks", "list", {
  */
 export const connectionsQueries = {
   "accounts": (_view, get) => get.result(integrationsConnectionsAtom),
-  "bindings": (_view, get) => get.result(integrationsBindingsAtom).pipe(Effect.map(rows)),
+  "bindings": (_view, get) =>
+    get.result(integrationsBindingsAtom).pipe(Effect.map((bindings) => rows(bindings.map((item) => ({
+      ...item,
+      name: item.slot,
+      access: item.operations.join(", "),
+      expires: item.policy?.expiresAt,
+      status: item.active ? "Active" : "Revoked"
+    }))))),
   "integrations": (_view, get) => get.result(integrationsOperationsAtom),
   "executions": (_view, get) => get.result(integrationsHistoryAtom),
   "webhooks": (_view, get) => get.result(webhooksListAtom)
@@ -60,5 +67,14 @@ export const connectionsDetails = {
     get.result(integrationsBindingsAtom).pipe(
       Effect.map((bindings) => bindings.filter((binding) => binding.connection === id))
     ),
-  webhooks: ({ id }, get) => get.result(webhooksHistoryAtom(id)).pipe(Effect.map((history) => history.outgoing))
+  webhooks: ({ id }, get) => get.result(webhooksHistoryAtom(id)).pipe(Effect.map((history) =>
+    [
+      ...history.outgoing.map((item) => ({
+        ...item,
+        kind: "Outgoing",
+        ...history.attempts.find((attempt) => attempt.delivery === item.id && attempt.generation === item.generation)
+      })),
+      ...history.incoming.map((item) => ({ ...item, created: item.received, state: "received" }))
+    ].sort((a, b) => b.created - a.created)
+  ))
 } satisfies Record<string, Projection>

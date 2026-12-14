@@ -178,6 +178,11 @@ export function Collection(
   const filtered = range || term || conditions.rules.length > 0
   const compact = rows.length <= 6 && !filtered && !saved && !displayState && [
     "backups",
+    "agents",
+    "budgets",
+    "usage",
+    "models",
+    "providers",
     "accounts",
     "bindings",
     "integrations",

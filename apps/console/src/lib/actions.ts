@@ -34,6 +34,18 @@ export const labels = {
   test: "Test connection",
   reconnect: "Reconnect Google",
   disconnect: "Disconnect account",
+  saveToken: "Save API key",
+  connectPosthog: "Connect PostHog",
+  connectWorkspace: "Connect workspace",
+  connectGoogle: "Connect Google",
+  assignBinding: "Save access",
+  previewOperation: "Preview request",
+  reviewOperation: "Inspect pending request",
+  decideOperation: "Review request",
+  discoverTargets: "Load targets",
+  addWebhook: "Add webhook",
+  rotateWebhook: "Rotate signing key",
+  changeWebhook: "Update webhook",
   unbind: "Remove access",
   revoke: "Revoke device",
   unpublish: "Revoke share",
@@ -52,6 +64,8 @@ export const labels = {
   issueMcp: "Create MCP client",
   revokeClient: "Revoke client",
   stop: "Cancel agent run",
+  pauseAgents: "Update agent access",
+  settle: "Reconcile request",
   inviteTelegram: "Connect Telegram",
   disable: "Disable channel",
   previewReplay: "Review deliveries",
@@ -126,7 +140,7 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
       if (row.section === "Clients" && !row.revoked) return ["revokeClient"]
       return row.section === "Sessions" && !row.closed ? ["close"] : []
     case "agent-runs":
-      return ["running", "waiting", "queued"].includes(status) ? ["stop"] : []
+      return ["running", "waiting", "queued", "waiting_children", "waiting_approval"].includes(status) ? ["stop"] : []
     case "notifications":
       return row.disabled ? [] : ["disable"]
     case "events":

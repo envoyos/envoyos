@@ -253,7 +253,14 @@ export function createWorld(scenario: string) {
       })
     ],
     providers: [
-      { id: "28386ffa-ca50-4bca-8fbb-b315603e9c45", name: "Production", provider: "anthropic", enabled: true },
+      {
+        id: "28386ffa-ca50-4bca-8fbb-b315603e9c45",
+        name: "Production",
+        rotatedAt: now - 7 * 86400000,
+        lastUsedAt: now - 2 * minute,
+        provider: "anthropic",
+        enabled: true
+      },
       { id: "cf8021cd-356e-45c4-851d-0286d7efbe6b", name: "Research", provider: "openai", enabled: true }
     ],
     "ai-access": [],
@@ -264,7 +271,7 @@ export function createWorld(scenario: string) {
         provider: "anthropic",
         enabled: true,
         revision: 3,
-        roles: [{ app: "tide", role: "drafting" }],
+        roles: [{ app: "tide", role: "drafting", allowExternal: true }],
         apps: [],
         connection: "28386ffa-ca50-4bca-8fbb-b315603e9c45",
         streaming: true,
@@ -282,7 +289,10 @@ export function createWorld(scenario: string) {
         provider: "anthropic",
         enabled: true,
         revision: 2,
-        roles: [{ app: "tide", role: "classification" }, { app: "system", role: "console-filter" }],
+        roles: [
+          { app: "tide", role: "classification", allowExternal: true },
+          { app: "system", role: "console-filter" }
+        ],
         apps: [],
         connection: "28386ffa-ca50-4bca-8fbb-b315603e9c45",
         streaming: true,
@@ -312,8 +322,55 @@ export function createWorld(scenario: string) {
       }
     ],
     agents: [
-      { id: "research", name: "Research assistant", app: "tide", status: "Active" },
-      { id: "curator", name: "Document curator", app: "drive", status: "Active" }
+      {
+        id: "research",
+        name: "Research assistant",
+        app: "tide",
+        revision: 3,
+        paused: false,
+        globalPaused: false,
+        definition: {
+          name: "research",
+          instructions: "Summarize recent activity",
+          profile: "tide-draft",
+          privacy: "internal",
+          skills: ["summarize"],
+          grants: [{
+            binding: "cbd25218-28e0-496d-9ba2-f532a8afc240",
+            revision: 1,
+            operation: "google.gmail.messages.list",
+            target: "self"
+          }],
+          maxTurns: 12,
+          maxTools: 8,
+          maxCost: 250000,
+          maxTokens: 8192,
+          timeout: 120000,
+          retention: 86400000
+        }
+      },
+      {
+        id: "curator",
+        name: "Document curator",
+        app: "drive",
+        revision: 1,
+        paused: false,
+        globalPaused: false,
+        definition: {
+          name: "curator",
+          instructions: "Tag a document",
+          profile: "tide-small",
+          privacy: "internal",
+          skills: [],
+          grants: [],
+          maxTurns: 4,
+          maxTools: 0,
+          maxCost: 100000,
+          maxTokens: 4096,
+          timeout: 60000,
+          retention: 86400000
+        }
+      }
     ],
     "agent-runs": [{
       agent: "research",
@@ -321,6 +378,9 @@ export function createWorld(scenario: string) {
       app: "tide",
       status: "running",
       id: "agent-13",
+      revision: 3,
+      turn: 7,
+      deadline: now + minute,
       calls: 6,
       cost: 325,
       budget: 1000
@@ -360,49 +420,127 @@ export function createWorld(scenario: string) {
         model: "claude-sonnet-5-5",
         provider: "anthropic",
         started: now - 2 * minute,
-        status: "Completed",
+        state: "completed",
+        finished: now - 2 * minute + 683,
         tokens: 407,
         input: 298,
         output: 109,
         cached: 68,
         cost: 2282
+      },
+      {
+        id: "cbd25218-28e0-496d-9ba2-f532a8afc24a",
+        title: "tide",
+        app: "tide",
+        role: "drafting",
+        agent: "research",
+        model: "claude-sonnet-5-5",
+        provider: "anthropic",
+        started: now - 15 * minute,
+        state: "unresolved",
+        cost: null,
+        reserved: 18000,
+        outstanding: 18000
       }
     ],
     budgets: [{ id: "monthly-limit", name: "Monthly limit", limit: 25000000, period: "month" }],
     accounts: providers.map((provider, i) => ({
-      provider,
-      id: "account-" + i,
+      provider: provider.toLowerCase(),
+      id: "cbd25218-28e0-496d-9ba2-f532a8afc25" + i,
       label: i === 0 ? "Personal" : provider,
       health: i === 0 ? "consent" : "healthy",
       state: i === 0 ? "reauthorize" : "active",
       checked: now - 20 * minute,
+      rotatedAt: now - 2000 * minute,
+      lastUsed: now - 30 * minute,
       scopes: ["read"]
     })),
-    bindings: providers.map((provider, i) => ({
-      app: apps[i],
-      provider,
-      id: "binding-" + i,
-      connection: "account-" + i,
-      active: true,
-      revision: 1
-    })),
-    integrations: ["List messages", "Read file", "List projects", "Read analytics"].map((name, i) => ({
+    bindings: [
+      {
+        name: "inbox",
+        slot: "inbox",
+        app: "tide",
+        provider: "google",
+        id: "cbd25218-28e0-496d-9ba2-f532a8afc240",
+        connection: "cbd25218-28e0-496d-9ba2-f532a8afc250",
+        active: true,
+        revision: 1,
+        kind: "account",
+        target: "me",
+        environment: "production",
+        operations: ["google.gmail.messages.list"],
+        policy: { dailyCalls: 50 },
+        access: "google.gmail.messages.list",
+        status: "Active"
+      },
+      {
+        name: "issues",
+        slot: "issues",
+        app: "drive",
+        provider: "github",
+        id: "cbd25218-28e0-496d-9ba2-f532a8afc241",
+        connection: "cbd25218-28e0-496d-9ba2-f532a8afc251",
+        active: true,
+        revision: 2,
+        kind: "repository",
+        target: "12345678",
+        environment: "production",
+        operations: ["github.issues.list"],
+        policy: { dailyCalls: 25, outputFields: ["id", "title"] },
+        access: "github.issues.list",
+        status: "Active"
+      }
+    ],
+    integrations: [
+      ["google.gmail.messages.list", "List messages", "google", "account"],
+      ["google.gmail.messages.send", "Send a message", "google", "account", true],
+      ["github.issues.list", "List repository issues", "github", "repository"],
+      ["github.issues.create", "Create an issue", "github", "repository", true],
+      ["posthog.projects.list", "List projects", "posthog", "project"],
+      ["cloudflare.analytics", "Read analytics", "cloudflare", "zone"],
+      ["vercel.projects.list", "List projects", "vercel", "project"]
+    ].map(([name, description, provider, target, approval]) => ({
       name,
-      provider: providers[i],
-      risk: "Read"
+      description,
+      provider,
+      target,
+      risk: approval ? "write" : "read",
+      approval: !!approval
     })),
     executions: [{
       id: "request-1",
-      binding: "binding-0",
-      connection: "account-0",
+      binding: "cbd25218-28e0-496d-9ba2-f532a8afc240",
+      connection: "cbd25218-28e0-496d-9ba2-f532a8afc250",
       started: now - minute,
-      name: "List messages",
+      operation: "google.gmail.messages.list",
       app: "tide",
-      provider: "Google",
-      status: "failed",
+      provider: "google",
+      state: "failed",
+      reason: "Consent required",
+      trace
+    }, {
+      id: "request-2",
+      binding: "cbd25218-28e0-496d-9ba2-f532a8afc241",
+      connection: "cbd25218-28e0-496d-9ba2-f532a8afc251",
+      started: now - 3 * minute,
+      operation: "github.issues.create",
+      app: "drive",
+      provider: "github",
+      state: "pending",
+      digest: "example",
+      target: "12345678",
       trace
     }],
-    webhooks: [{ name: "Repository events", provider: "GitHub", status: "Active", id: "hook-1" }],
+    webhooks: [{
+      label: "Repository events",
+      provider: "github",
+      version: 2,
+      enabled: true,
+      id: "hook-1",
+      rejected: 1,
+      lastFailure: "Invalid signature",
+      events: ["issue.updated"]
+    }],
     notifications: [{ name: "Personal email", kind: "email", status: "Verified", id: "email" }],
     logs: runs.map((run, i) => ({
       id: String(i),
@@ -439,7 +577,15 @@ export function createWorld(scenario: string) {
       { name: "vps-primary", id: "worker-1", kind: "worker", app: "drive", lastUse: now - minute },
       { name: "MacBook", id: "device-1", kind: "terminal", lastUse: now - minute, app: "system" }
     ],
-    credentials: [{ service: "Google", purpose: "OAuth", version: "2" }],
+    credentials: [{
+      service: "Google",
+      purpose: "OAuth",
+      version: "2",
+      createdAt: now - 22000 * minute,
+      rotatedAt: now - 2200 * minute,
+      lastUsedAt: now - 8 * minute,
+      dependents: ["Tide inbox", "Personal mail"]
+    }],
     audit: [{ action: "device.approve", decision: "Allowed", at: now - 33 * minute, trace }],
     updates: [{
       version: "0.2.0",

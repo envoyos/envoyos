@@ -29,12 +29,12 @@ export function usePersonalization(preview: boolean) {
   const { resolved } = useTheme()
   const now = useNow(60000)
   const bundled = photo
-    ? [{ name: "Photo", image: photo, thumbnail: photo, layers: [], group: "Personal" }, ...gallery]
+    ? [{ name: "Photo", thumbnail: photo, layers: [] }, ...gallery]
     : gallery
   const scene = mode === "Daily"
     ? gallery[Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000) % gallery.length]
     : mode === "Adaptive" && resolved === "dark"
-    ? gallery.find((item) => item.name === "Midnight") ?? gallery[0]
+    ? gallery[2]
     : bundled.find((item) => item.name === wall) ?? gallery[0]
   const motion = useMotion(scene)
   const position: "left" | "right" | "bottom" = edge === "left" || edge === "right" ? edge : "bottom"
@@ -134,7 +134,7 @@ export function Personalization(
               change={p.setMode}
             />
           </div>
-          {p.mode === "Adaptive" && <p className="text-xs text-fg-muted">Switches to Midnight in dark mode.</p>}
+          {p.mode === "Adaptive" && <p className="text-xs text-fg-muted">Switches to Far orbit in dark mode.</p>}
           <div className={row}>
             Image fit<Choices name="Image fit" options={["Fill", "Fit", "Center"]} value={p.fit} change={p.setFit} />
           </div>

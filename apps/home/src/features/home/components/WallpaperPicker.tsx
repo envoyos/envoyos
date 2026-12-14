@@ -2,7 +2,7 @@ import { usePreference } from "@envoyos/react/Access"
 import { Slider } from "@envoyos/ui/slider"
 import { Switch } from "@envoyos/ui/switch"
 import { Schema } from "effect"
-import { useState } from "react"
+
 import type { Wallpaper } from "../model/gallery.ts"
 import type { usePersonalization } from "./Personalization.tsx"
 
@@ -31,29 +31,11 @@ export function useMotion(scene: Wallpaper) {
 
 /** @internal */
 export function WallpaperPicker({ prefs: p }: { prefs: ReturnType<typeof usePersonalization> }) {
-  const [filter, select] = useState("All")
   const { scene, motion } = p
   return (
     <>
-      <div className="flex flex-wrap gap-1 mb-3">
-        {["All", "Live", "Scenes", "Nature", "Prints", "Abstract", "Space"].map((group) => (
-          <button
-            key={group}
-            aria-pressed={filter === group}
-            className="rounded-full px-2.5 py-1 text-xs text-fg-muted hover:bg-hover aria-pressed:bg-selected aria-pressed:text-ink"
-            onClick={() => select(group)}
-          >
-            {group}
-          </button>
-        ))}
-      </div>
-      <div
-        key={filter}
-        className="-mx-1 grid max-h-64 grid-cols-2 gap-3 overflow-y-auto p-1 sm:grid-cols-4"
-      >
-        {p.bundled.filter((item) =>
-          filter === "All" || filter === item.group || (filter === "Live" && item.layers.length > 0)
-        ).map((item) => (
+      <div className={p.photo ? "grid grid-cols-2 gap-3 sm:grid-cols-4" : "grid grid-cols-3 gap-2 sm:gap-3"}>
+        {p.bundled.map((item) => (
           <button
             key={item.name}
             aria-label={item.name}
@@ -70,14 +52,6 @@ export function WallpaperPicker({ prefs: p }: { prefs: ReturnType<typeof usePers
               src={item.thumbnail}
               className="aspect-video w-full rounded-lg object-cover ring-offset-2 ring-offset-panel"
             />
-            {item.layers.length > 0 && (
-              <span
-                aria-hidden="true"
-                className="absolute top-1.5 left-1.5 rounded-full bg-black/60 px-1.5 py-px text-[10px] font-medium text-white"
-              >
-                Live
-              </span>
-            )}
             {item.name}
           </button>
         ))}

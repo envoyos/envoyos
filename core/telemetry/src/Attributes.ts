@@ -34,6 +34,19 @@ const codes = new Set([
   "AuthorizationChanged",
   "SqlError",
   "DatabaseError",
+  "ConnectionError",
+  "AuthenticationError",
+  "AuthorizationError",
+  "SqlSyntaxError",
+  "UniqueViolation",
+  "ConstraintError",
+  "DeadlockError",
+  "SerializationError",
+  "LockTimeoutError",
+  "StatementTimeoutError",
+  "UnknownError",
+  "EffectDrizzleQueryError",
+  "SchemaError",
   "RateLimited"
 ])
 

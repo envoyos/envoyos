@@ -368,6 +368,8 @@ it.effect("exports one heartbeat role and only approved operational messages ove
 
     yield* HttpServer.addressFormattedWith((origin) =>
       Effect.gen(function*() {
+        yield* Effect.logError("identity-command-failed").pipe(Effect.annotateLogs({ reason: "ConnectionError" }))
+        yield* Effect.logError("identity-command-failed").pipe(Effect.annotateLogs({ reason: marker }))
         yield* Effect.logError("Webhooks.poll failed", marker)
         yield* Effect.logWarning("Search provider unavailable, using PostgreSQL")
         yield* Effect.logError(marker + ".poll failed")
@@ -390,6 +392,7 @@ it.effect("exports one heartbeat role and only approved operational messages ove
     assert.lengthOf(payloads[0].match(/"key":"role"/g) ?? [], 1)
 
     assert.lengthOf(logs, 1)
+    assert.include(logs[0], "\"key\":\"reason\",\"value\":{\"stringValue\":\"ConnectionError\"}")
     assert.include(logs[0], "\"body\":{\"stringValue\":\"Webhooks.poll failed\"}")
     assert.include(logs[0], "\"key\":\"operation\",\"value\":{\"stringValue\":\"Webhooks.poll\"}")
     assert.include(logs[0], "\"body\":{\"stringValue\":\"Search provider unavailable, using PostgreSQL\"}")

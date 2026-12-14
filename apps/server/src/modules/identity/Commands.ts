@@ -8,6 +8,7 @@ import { identity } from "@envoyos/api/Api"
 import { listActive } from "@envoyos/applications/Registry"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
+import { databaseReason } from "@envoyos/database/DatabaseError"
 import { access, suspendAccess } from "@envoyos/identity/access/index"
 import { audit, Unauthorized } from "@envoyos/identity/Contract"
 import { passkeys } from "@envoyos/identity/passkeys/index"
@@ -185,7 +186,9 @@ export const commands = (config: ServerConfig) =>
               })).pipe(Effect.orDie)
               return reject
             }
-            yield* Effect.logError("identity-command-failed").pipe(Effect.annotateLogs({ op }))
+            yield* Effect.logError("identity-command-failed").pipe(
+              Effect.annotateLogs({ op, reason: databaseReason(error) })
+            )
             return HttpServerResponse.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })
           })))
         })

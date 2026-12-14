@@ -1,16 +1,24 @@
 # Home
 
-Home uses one TanStack Router app for the [launcher](src/features/home) at `/` and [account access](src/features/account) at `/auth`. Both routes use the same origin and Vite build.
+Home uses one TanStack Router app for the [desktop](src/features/home) at `/` and [account access](src/features/account) at `/auth`. Both routes use the same origin and Vite build.
 
-The signed-in dashboard adds active, healthy web apps to the launcher. It supplies the display name and exact origin. Pin an app to keep it first, or press Ctrl+K or Cmd+K to search.
+## Use the desktop
 
-Run `pnpm preview:home` at the repository root. Open the [sample launcher](http://localhost:4001/?preview) or [sign-in preview](http://localhost:4001/auth?preview). Run `pnpm --filter @envoyos/home build` for the static output in `dist/web`.
+Double-click a shortcut or tap it on a phone. Right-click the wallpaper to add a folder or link. Drag shortcuts onto folders to group them. Select a shortcut and press F2 to rename it or Alt and an arrow key to move it.
+
+Press Ctrl+K or Cmd+K to search apps and commands. Press Ctrl+, or Cmd+, to open Personalization. Choose a [wallpaper](WALLPAPERS.md), adjust the dock and select widgets. Uploaded icons and wallpapers stay in this browser. Home restores open panels when you reload the tab.
+
+Activity shows your inbox, approvals and recent runs. Installed apps open on their own origins. They can contribute shortcuts, commands and text widgets through the application SDK.
+
+## Run locally
+
+Run `pnpm preview:home` at the repository root. Open the [sample desktop](http://localhost:4001/?preview) or [sign-in preview](http://localhost:4001/auth?preview). Run `pnpm --filter @envoyos/home build` for the static output in `dist/web`.
 
 The edge forwards `/auth/authorize` and `/identity/*` to the [server](../server/README.md). Keep the [passkey origin](../../docs/platform/identity.md) stable across upgrades.
 
 ## Check the launcher and sign-in
 
-1. Check [no installed apps](http://localhost:4001/?preview=empty), [loading](http://localhost:4001/?preview=loading) and [offline](http://localhost:4001/?preview=offline). Retry returns to the sample workspace. Open the [launcher](http://localhost:4001/?preview=launcher). Change themes with the preview panel and check the app grid at phone width.
+1. Check [no installed apps](http://localhost:4001/?preview=empty), [loading](http://localhost:4001/?preview=loading) and [offline](http://localhost:4001/?preview=offline). Retry opens the sample [Activity window](http://localhost:4001/?preview=activity). Open the [launcher](http://localhost:4001/?preview=launcher). Change themes with the preview panel and check the app grid at phone width.
 2. Open [owner setup](http://localhost:4001/auth?preview=setup) in a new tab. Reload it directly to verify the static host serves the same entry at both paths.
 3. For real enrollment, start [local HTTPS](../../docs/development/README.md) and open the printed Home address. Preview never creates a passkey.
 

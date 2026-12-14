@@ -14,7 +14,16 @@ import type { homeAtom } from "../atoms/home.ts"
  * @since 0.0.1
  */
 const workspace: typeof homeAtom = Atom.make(AsyncResult.success({
-  apps: [{ id: "journal", name: "Journal", host: "journal.example.com" }],
+  apps: [{
+    id: "journal",
+    name: "Journal",
+    host: "journal.example.com",
+    desktop: {
+      shortcuts: [{ id: "favorites", name: "Favorites", path: "/favorites" }],
+      commands: [{ id: "compose", name: "Write an entry", path: "/new" }],
+      widgets: [{ id: "daily", name: "Daily entry", text: "Open today’s journal", path: "/today" }]
+    }
+  }],
   inbox: [{ id: "notice-0", app: "system", updated: Date.now(), title: "Account sync failed", status: "Unread" }],
   approvals: [],
   runs: [{ id: "run-8241", app: "system", updated: Date.now(), title: "Sync account", status: "Failed" }],

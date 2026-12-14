@@ -1,0 +1,250 @@
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger
+} from "@envoyos/ui/context-menu"
+import { useLayoutEffect, useRef, useState } from "react"
+import type { App, Desktop } from "../model/desktop.ts"
+import { DesktopIcon } from "./DesktopIcon.tsx"
+
+/** @internal */
+export function Shortcuts(
+  { desktop, visible, show, edit, folder, size, search }: {
+    desktop: Desktop
+    visible: boolean
+    show: (id: string) => void
+    edit: (id: string) => void
+    folder: (id: string) => void
+    size: number
+    search: () => void
+  }
+) {
+  const { layout, update, apps } = desktop
+  const [selection, select] = useState<Array<string>>([])
+  const [page, turn] = useState(0)
+  const grid = useRef<HTMLDivElement>(null)
+  const [bounds, resize] = useState({ width: 0, height: 0 })
+  const start = useRef<{ x: number; y: number } | null>(null)
+  useLayoutEffect(() => {
+    const element = grid.current!
+    const observer = new ResizeObserver(([entry]) =>
+      resize({ width: entry.contentRect.width, height: entry.contentRect.height })
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  const unit = size + 48
+  const rows = Math.max(1, Math.floor(bounds.height / unit))
+  const columns = Math.max(1, Math.floor(bounds.width / 96))
+  const placed = new Map<number, string>()
+  const list = apps.filter((item) => !layout.hidden.includes(item.id) && !layout.parents[item.id])
+  const pages = Math.ceil(list.length / 16)
+  const current = Math.max(0, Math.min(page, pages - 1))
+  for (const app of list) {
+    const cell = layout.cells[app.id]
+    if (Number.isInteger(cell) && cell >= 0 && cell < columns * rows && !placed.has(cell)) placed.set(cell, app.id)
+  }
+  const assigned = new Set(placed.values())
+  let next = 0
+  for (const app of list) {
+    if (assigned.has(app.id)) continue
+    while (placed.has(next)) next++
+    placed.set(next, app.id)
+  }
+  const positions = new Map([...placed].map(([cell, id]) => [id, cell]))
+  function move(id: string, cell: number) {
+    const from = positions.get(id)
+    if (from === undefined || cell < 0 || cell >= columns * rows) return
+    const swap = placed.get(cell)
+    update({ cells: { ...layout.cells, [id]: cell, ...swap ? { [swap]: from } : {} } })
+  }
+  function launch(app: App) {
+    if (app.folder) folder(app.id)
+    else location.assign(app.href)
+  }
+  return (
+    <div
+      ref={grid}
+      className="relative min-w-0 flex-1 md:h-full"
+      onTouchStart={(e) => {
+        const point = e.touches[0]
+        start.current = { x: point.clientX, y: point.clientY }
+      }}
+      onTouchEnd={(e) => {
+        const point = e.changedTouches[0]
+        if (
+          start.current && Math.abs(point.clientX - start.current.x) > 65 &&
+          Math.abs(point.clientY - start.current.y) < 40
+        ) {
+          turn(Math.max(0, Math.min(pages - 1, current + (point.clientX < start.current.x ? 1 : -1))))
+        }
+        if (
+          start.current && point.clientY - start.current.y > 84 && Math.abs(point.clientX - start.current.x) < 45 &&
+          grid.current?.parentElement?.scrollTop === 0
+        ) search()
+        start.current = null
+      }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("application/x-envoyos-app")) e.preventDefault()
+      }}
+      onDrop={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect()
+        const col = Math.floor((e.clientX - rect.left + e.currentTarget.scrollLeft) / 96)
+        const row = Math.floor((e.clientY - rect.top) / unit)
+        move(
+          e.dataTransfer.getData("application/x-envoyos-app"),
+          Math.min(columns - 1, col) * rows + Math.min(rows - 1, row)
+        )
+      }}
+    >
+      <ContextMenu
+        onAction={(action) => {
+          if (action === "sort") {
+            update({
+              cells: Object.fromEntries(list.toSorted((a, b) => a.name.localeCompare(b.name)).map((a, i) => [a.id, i]))
+            })
+          } else show(action)
+        }}
+      >
+        <ContextMenuTrigger className="absolute inset-0" aria-label="Desktop options" onClick={() => select([])} />
+        <ContextMenuContent className="pointer-events-auto">
+          <ContextMenuItem value="new:folder">New folder</ContextMenuItem>
+          <ContextMenuItem value="new:link">New shortcut</ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem value="sort">Sort by name</ContextMenuItem>
+          <ContextMenuItem value="settings">Change wallpaper…</ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+      {visible && (
+        <nav
+          aria-label="Desktop shortcuts"
+          className="pointer-events-none relative grid grid-cols-4 items-start gap-y-4 max-md:min-h-52 md:absolute md:inset-0 md:auto-cols-[96px] md:grid-flow-col md:grid-cols-none md:gap-y-0 md:overflow-auto"
+          style={{ gridAutoRows: unit }}
+        >
+          {list.map((app, index) => {
+            const cell = positions.get(app.id) ?? 0
+            const selected = selection.includes(app.id)
+            const group = selected ? selection : [app.id]
+            return (
+              <ContextMenu
+                key={app.id}
+                onAction={(action) => {
+                  if (action === "launch") launch(app)
+                  if (action === "pin") desktop.pin(app.id)
+                  if (action === "edit") edit(app.id)
+                  if (action === "hide") update({ hidden: [...layout.hidden, ...group] })
+                }}
+              >
+                <ContextMenuTrigger
+                  className={(Math.floor(index / 16) !== current ? "max-md:hidden " : "") +
+                    "pointer-events-auto mx-auto grid w-full max-w-[92px] justify-items-center gap-1 rounded-xl px-1 py-1.5 text-white hover:bg-white/10 data-open:bg-white/20 aria-pressed:bg-white/25 max-md:col-auto! max-md:row-auto!"}
+                  role="button"
+                  aria-label={app.name}
+                  aria-pressed={selected}
+                  title={app.name}
+                  style={{ gridRow: cell % rows + 1, gridColumn: Math.floor(cell / rows) + 1 }}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData("application/x-envoyos-app", app.id)
+                    e.dataTransfer.effectAllowed = "move"
+                  }}
+                  onDragOver={(e) => {
+                    if (app.folder) e.preventDefault()
+                  }}
+                  onDrop={(e) => {
+                    if (!app.folder) return
+                    const id = e.dataTransfer.getData("application/x-envoyos-app")
+                    if (!apps.some((a) => a.id === id && !a.folder)) return
+                    e.preventDefault()
+                    e.stopPropagation()
+                    const members = selection.includes(id) ? selection : [id]
+                    update({
+                      parents: {
+                        ...layout.parents,
+                        ...Object.fromEntries(
+                          apps.filter((a) => !a.folder && members.includes(a.id)).map((a) => [a.id, app.id])
+                        )
+                      }
+                    })
+                    select([])
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault()
+                      launch(app)
+                    }
+                    if (e.key === "F2") edit(app.id)
+                    if (e.altKey) {
+                      const step = new Map([
+                        ["ArrowDown", 1],
+                        ["ArrowUp", -1],
+                        ["ArrowLeft", -rows],
+                        ["ArrowRight", rows]
+                      ]).get(e.key)
+                      if (step) {
+                        e.preventDefault()
+                        move(app.id, cell + step)
+                      }
+                    }
+                  }}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey) {
+                      select(selected ? selection.filter((i) => i !== app.id) : [...selection, app.id])
+                    } else if (matchMedia("(max-width:767px), (pointer:coarse)").matches) launch(app)
+                    else select([app.id])
+                  }}
+                  onDoubleClick={() => {
+                    if (!matchMedia("(max-width:767px), (pointer:coarse)").matches) launch(app)
+                  }}
+                >
+                  <span
+                    className="pointer-events-none block max-w-full drop-shadow-md"
+                    style={{ width: size, height: size }}
+                  >
+                    <DesktopIcon id={app.folder ? "folder" : app.id} name={app.name} src={app.src} />
+                  </span>
+                  <span
+                    className="max-w-full truncate rounded px-1.5 py-0.5 text-xs font-semibold [text-shadow:0_1px_3px_#000,0_0_8px_#0009] aria-selected:bg-accent-solid"
+                    aria-selected={selected}
+                  >
+                    {app.name}
+                  </span>
+                </ContextMenuTrigger>
+                <ContextMenuContent className="pointer-events-auto">
+                  <ContextMenuItem value="launch">Open</ContextMenuItem>
+                  {!app.folder && (
+                    <ContextMenuItem value="pin">
+                      {desktop.dock.slice(0, 5).some((a) => a.id === app.id) ? "Unpin from dock" : "Pin to dock"}
+                    </ContextMenuItem>
+                  )}
+                  <ContextMenuItem value="edit">Rename…</ContextMenuItem>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem value="hide">
+                    Hide {group.length > 1 ? group.length + " shortcuts" : "from desktop"}
+                  </ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
+            )
+          })}
+        </nav>
+      )}
+      {visible && pages > 1 && (
+        <div className="relative flex justify-center gap-1 md:hidden">
+          {Array.from({ length: pages }, (_, i) => (
+            <button
+              className="grid size-7 place-items-center rounded-full bg-black/20 text-white"
+              key={i}
+              aria-label={"Desktop page " + (i + 1)}
+              aria-current={i === current ? "page" : undefined}
+              onClick={() => turn(i)}
+            >
+              {i === current ? "●" : "○"}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

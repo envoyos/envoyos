@@ -3,49 +3,32 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { AppIdentities, AppMark } from "@envoyos/react-host/AppLabel"
+import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { useOwner } from "@envoyos/react-host/Owner"
-import { usePreference } from "@envoyos/react/Access"
+
 import { installation, origins } from "@envoyos/react/Branding"
-import { useNow } from "@envoyos/react/Browser"
+
 import { useAtomValue } from "@envoyos/react/Runtime"
-import {
-  ArrowUpRight,
-  BookOpen,
-  Boxes,
-  LayersIcon,
-  LayoutGridIcon,
-  MonitorIcon,
-  Search,
-  StarIcon,
-  UserRound
-} from "@envoyos/ui/icons"
+import { BookOpen, Boxes, LayersIcon, LayoutGridIcon, MonitorIcon, UserRound } from "@envoyos/ui/icons"
 import { homeAtom } from "../../../atoms/home.ts"
 import { example } from "../../../preview/home.ts"
 
-import { ThemeSwitch } from "@envoyos/ui/theme"
 import { useHotkey } from "@tanstack/react-hotkeys"
-import { lazy, Suspense, useState } from "react"
+import { useState } from "react"
+import { DesktopBar } from "../components/DesktopBar.tsx"
+import { DesktopDock } from "../components/DesktopDock.tsx"
+import { DesktopWindow } from "../components/DesktopWindow.tsx"
+import { EditShortcut, Library } from "../components/Library.tsx"
+import { Personalization, usePersonalization } from "../components/Personalization.tsx"
+import { Shortcuts } from "../components/Shortcuts.tsx"
+import { Calendar, Widgets } from "../components/Widgets.tsx"
+import { usePanels } from "../hooks/usePanels.ts"
+import { useDesktop } from "../model/desktop.ts"
 
-const Personal = lazy(() => import("../components/Activity.tsx"))
+import Personal from "../components/Activity.tsx"
 
 const hosts = origins("home")
-
-function Today() {
-  const now = useNow(30000)
-
-  return (
-    <time dateTime={now.toISOString()}>
-      {now.toLocaleDateString(installation?.locale, {
-        timeZone: installation?.timeZone,
-        weekday: "long",
-        month: "long",
-        day: "numeric"
-      })}
-    </time>
-  )
-}
 
 /**
  * The preview routes to local examples without requesting an operator session.
@@ -63,11 +46,6 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   const developer = installation?.developerTools ?? (local || location.hostname.endsWith(".localhost"))
   const consoleUrl = local ? "http://localhost:4004/" : hosts.console + "/"
   const suffix = preview ? "?preview" : ""
-  const [favorite, setFavorite] = usePreference(
-    preview ? "home.demo.v1.favorite" : "home.v1.favorite",
-    installation?.defaultApp ?? "console"
-  )
-
   const query = scenario ? example(scenario) : homeAtom
   const dashboard = useAtomValue(query)
   const identities = new Map(dashboard._tag === "Success" ? dashboard.value.apps.map((app) => [app.id, app]) : [])
@@ -112,92 +90,215 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     ...installation?.support ? [{ name: "Support", icon: UserRound, href: installation.support }] : []
   ]
 
-  useHotkey("Mod+K", () => setOpen(true))
-
+  const personal = usePersonalization(preview)
+  const panels = usePanels(scenario)
+  const { show, visible, close } = panels
+  const desktop = useDesktop(
+    preview,
+    apps.map(({ id, name, href }) => {
+      const item = identities.get(id)
+      const registered = item?.origin && item.icon && /^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/.test(item.icon)
+        ? new URL(item.icon, item.origin).href
+        : undefined
+      return {
+        id,
+        name,
+        href,
+        src: registered || customMark(id) || (id === "auth" ? owner?.image : undefined) || undefined
+      }
+    })
+  )
+  const summary = dashboard._tag === "Success" ? dashboard.value : null
+  const unread = summary?.inbox.filter((n) => n.status.toLowerCase() === "unread").length ?? 0
+  const links = [...identities.values()].flatMap((app) =>
+    [...app.desktop?.shortcuts ?? [], ...app.desktop?.commands ?? []].map((link) => ({
+      name: app.name + " · " + link.name,
+      href: new URL(link.path, app.origin ?? "https://" + app.host).href
+    }))
+  )
+  const items = summary ?
+    [
+      { id: "inbox", name: "Unread", value: String(unread) },
+      { id: "approvals", name: "Approvals", value: String(summary.approvals.length) },
+      { id: "runs", name: "Recent runs", value: String(summary.runs.length) },
+      ...summary.apps.flatMap((app) =>
+        (app.desktop?.widgets ?? []).map((widget) => ({
+          id: app.id + ":" + widget.id,
+          name: app.name + " · " + widget.name,
+          value: widget.text,
+          href: new URL(widget.path, app.origin ?? "https://" + app.host).href
+        }))
+      )
+    ] :
+    []
+  const brand = installation?.customName ? installation.name : owner?.name ?? "Workspace"
+  const search = () => setOpen(true)
+  useHotkey("Mod+K", search)
+  useHotkey("Mod+,", () => show("settings"))
+  const front = visible.at(-1)?.id
+  const windows = panels.windows.map((w) => ({
+    ...w,
+    title: w.id === "folder"
+      ? desktop.apps.find((app) => app.id === panels.folder)?.name ?? w.title
+      : w.id === "shortcuts"
+      ? panels.editing === "new:folder" ? "New folder" : panels.editing === "new:link" ? "New shortcut" : "Rename"
+      : w.title
+  }))
   return (
-    <main className="mx-auto min-h-dvh max-w-4xl px-5 pb-20 text-[13px] sm:px-12 [&_a]:focus-ring [&_button]:focus-ring">
-      <header className="flex h-20 items-center justify-between">
-        <span className="mr-4 flex min-w-0 items-center gap-2.5 text-base font-semibold">
-          <IdentityMark app="home" size={28} fallback={owner?.image} />
-          <span className="truncate">{installation?.customName ? installation.name : owner?.name ?? "Workspace"}</span>
-        </span>
-        <ThemeSwitch className="w-28" />
-      </header>
-      <section className="mt-[8vh]">
-        <div className="mb-7 flex items-end justify-between gap-2">
-          <div className="min-w-0 wrap-anywhere text-fg-muted">
-            <Today />
-            <h1 className="mt-1 text-3xl font-[560] tracking-tight text-ink">{home?.title ?? home?.name ?? "Home"}</h1>
-            {home?.description && <p className="mt-2 max-w-prose text-sm">{home.description}</p>}
-          </div>
-          <button
-            className="flex h-8 shrink-0 items-center gap-2 rounded-md border border-hairline bg-panel px-2.5 text-fg-muted hover:bg-hover"
-            aria-label="Open app search"
-            aria-haspopup="dialog"
-            onClick={() => setOpen(true)}
-          >
-            <Search size={15} />Find an app{" "}
-            <kbd className="hidden text-xs sm:inline">{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
-          </button>
+    <AppIdentities value={identities}>
+      <main
+        data-desktop=""
+        className="relative isolate h-dvh overflow-clip bg-[#172138] text-[13px] text-fg [&_a]:focus-ring [&_button]:focus-ring"
+      >
+        <h1 className="sr-only">{home?.title ?? home?.name ?? "Home"}</h1>
+        <img
+          src={personal.background}
+          alt=""
+          fetchPriority="high"
+          className="absolute inset-0 -z-10 size-full pointer-events-none select-none"
+          style={{
+            objectFit: personal.fit === "Fit" ? "contain" : personal.fit === "Center" ? "none" : "cover",
+            filter: "brightness(" + (100 - personal.dim) + "%) blur(" + personal.blur + "px)"
+          }}
+        />
+        <div className={front ? "max-sm:hidden" : ""}>
+          <DesktopBar
+            brand={brand}
+            image={owner?.image}
+            show={show}
+            search={search}
+            windows={windows}
+            unread={unread}
+            hide={panels.hide}
+            icons={personal.icons}
+            widgets={personal.widgets}
+            toggleIcons={personal.toggleIcons}
+            toggleWidgets={personal.toggleWidgets}
+          />
+          <DesktopDock
+            apps={desktop.dock}
+            show={show}
+            search={search}
+            active={panels.order}
+            position={personal.position}
+            autoHide={personal.auto === "on"}
+            reorder={desktop.reorder}
+          />
         </div>
-        <AppIdentities value={identities}>
-          <nav aria-label="Apps" className="grid gap-2 sm:grid-cols-3">
-            {apps.toSorted((a, b) => Number(b.id === favorite) - Number(a.id === favorite)).map((
-              { id, name, icon: Icon, href }
-            ) => (
-              <div
-                key={id}
-                className="flex items-center rounded-lg border border-hairline bg-linear-to-br from-panel to-bg pr-3 hover:border-icon-muted"
-              >
-                <a className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-4 font-medium sm:py-6" href={href}>
-                  {Icon && !customMark(id) ? <Icon size={18} /> : <AppMark app={id} />}
-                  <span className="truncate">{name}</span>
-                </a>
-                <button
-                  aria-label={"Pin " + name}
-                  aria-pressed={id === favorite}
-                  className="rounded p-1 text-icon-muted hover:text-fg aria-pressed:text-accent"
-                  onClick={() => setFavorite(id === favorite ? "" : id)}
-                >
-                  <StarIcon size={15} />
-                </button>
-              </div>
-            ))}
-          </nav>
-          <Suspense fallback={<p role="status" className="mt-8 text-fg-muted">Loading activity…</p>}>
-            <Personal
-              query={query}
-              preview={preview}
-              consoleUrl={consoleUrl}
-              open={open}
-              close={() => setOpen(false)}
-              entries={[
-                ...apps.map(({ id, name, href, icon }) => ({
-                  name,
-                  href,
-                  icon,
-                  app: icon && !customMark(id) ? undefined : id
-                })),
-                ...resources
-              ]}
-            />
-          </Suspense>
-        </AppIdentities>
-        {resources.length > 0 && (
-          <nav
-            aria-label="Resources"
-            className="mt-9 flex flex-wrap gap-5 border-t border-hairline pt-5 text-xs text-fg-muted"
+        <div
+          className={"absolute inset-x-0 top-9 bottom-20 flex flex-col gap-5 px-4 pt-5 md:flex-row md:justify-start md:pt-6 md:pr-6 max-md:overflow-y-auto " +
+            (personal.position === "left"
+              ? "sm:left-20 sm:bottom-4"
+              : personal.position === "right"
+              ? "sm:right-20 sm:bottom-4"
+              : "")}
+        >
+          <Shortcuts
+            desktop={desktop}
+            size={personal.size === "Small" ? 40 : personal.size === "Large" ? 64 : 52}
+            visible={personal.icons}
+            show={show}
+            edit={panels.editItem}
+            folder={panels.openFolder}
+            search={search}
+          />
+          {personal.widgets && (
+            <div className="max-md:order-first shrink-0 md:w-[228px] md:overflow-y-auto md:pb-3 [scrollbar-width:none]">
+              <Widgets items={items} preview={preview} show={show} />
+            </div>
+          )}
+        </div>
+        {dashboard._tag === "Failure" && !panels.order.includes("activity") && (
+          <button
+            className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-panel px-4 py-2 shadow-menu"
+            onClick={() => show("activity")}
           >
-            {resources.map(({ name, icon: Icon, href }) => (
-              <a className="flex items-center gap-1.5 hover:text-ink" href={href} key={name}>
-                <Icon size={15} />
-                {name}
-                <ArrowUpRight size={12} />
-              </a>
-            ))}
-          </nav>
+            Activity unavailable · Review
+          </button>
         )}
-      </section>
-    </main>
+        {windows.filter((w) => visible.some((v) => v.id === w.id)).map(({ id, title }) => (
+          <DesktopWindow
+            key={id}
+            id={id}
+            title={title}
+            active={front === id}
+            preview={preview}
+            position={personal.position}
+            onFocus={() => show(id)}
+            onClose={() => close(id)}
+            onMinimize={() => panels.minimize(id)}
+          >
+            {id === "calendar" && <Calendar />}
+            {id === "settings" && <Personalization prefs={personal} items={items} preview={preview} />}
+            {(id === "launcher" || id === "folder") && (
+              <Library
+                desktop={desktop}
+                preview={preview}
+                folder={id === "launcher" ? null : panels.folder}
+                openFolder={panels.openFolder}
+                edit={panels.editItem}
+                links={[...links, ...resources]}
+              />
+            )}
+            {id === "shortcuts" && (
+              <EditShortcut
+                key={panels.editing}
+                desktop={desktop}
+                id={panels.editing}
+                folder={visible.some((w) => w.id === "folder") ? panels.folder : null}
+                done={() => close(id)}
+              />
+            )}
+            {id === "about" && (
+              <section className="grid justify-items-center gap-3 p-7 text-center">
+                <IdentityMark app="home" size={56} fallback={owner?.image} />
+                <h2 className="text-lg font-semibold">{brand}</h2>
+                <p className="text-fg-muted">{home?.description ?? "Your personal workspace"}</p>
+                <a href={apps.at(-1)?.href} className="text-accent">Manage account ↗</a>
+                <dl className="mt-3 grid w-full gap-3 text-xs">
+                  {[
+                    ["Search", "⌘ / Ctrl K"],
+                    ["Personalization", "⌘ / Ctrl ,"],
+                    ["Move selected icon", "Alt + arrow keys"],
+                    ["Rename", "F2"],
+                    ["Close window", "Esc"]
+                  ].map(([label, key]) => (
+                    <div key={key} className="flex justify-between">
+                      <dt>{label}</dt>
+                      <dd className="text-fg-muted">{key}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+            {id === "activity" && (
+              <div className="p-5">
+                <Personal query={query} preview={preview} consoleUrl={consoleUrl} />
+              </div>
+            )}
+          </DesktopWindow>
+        ))}
+        {open && (
+          <Personal
+            query={query}
+            preview={preview}
+            consoleUrl={consoleUrl}
+            close={() => setOpen(false)}
+            entries={[
+              ...apps.map(({ id, name, href, icon }) => ({
+                name: desktop.layout.names[id] || name,
+                href,
+                icon,
+                app: icon && !customMark(id) ? undefined : id
+              })),
+              ...desktop.apps.filter((a) => a.id.startsWith("user:") && !a.folder),
+              ...links,
+              ...resources
+            ]}
+            show={show}
+          />
+        )}
+      </main>
+    </AppIdentities>
   )
 }

@@ -1,0 +1,54 @@
+import { Effect } from "effect"
+import { useState } from "react"
+import { picture, prepareImage } from "../model/artwork.ts"
+
+/** @internal */
+export function Picture({ id, preview, change }: { id: string; preview: boolean; change: (url: string) => void }) {
+  const [error, fail] = useState("")
+  const [busy, setBusy] = useState(false)
+  const target = id === "background" ? "wallpaper" : "icon"
+  function save(value: string) {
+    try {
+      const storage = preview ? sessionStorage : localStorage
+      if (value) storage.setItem("home.picture." + id, value)
+      else storage.removeItem("home.picture." + id)
+      change(value)
+      fail("")
+    } catch {
+      fail("Unable to save. Try a smaller image or allow browser storage.")
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <label className="relative overflow-hidden rounded-full surface-control px-3 py-1.5 font-medium focus-within:ring-2 focus-within:ring-accent-solid">
+        {busy ? "Preparing…" : target === "icon" ? "Change icon" : "Upload photo"}
+        <input
+          type="file"
+          disabled={busy}
+          aria-label={"Choose " + target}
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0]
+            event.currentTarget.value = ""
+            if (!file) {
+              return
+            }
+            setBusy(true)
+            Effect.runFork(
+              prepareImage(file, target).pipe(
+                Effect.match({
+                  onSuccess: save,
+                  onFailure: (e) => fail(typeof e === "string" ? e : "Couldn’t read this image.")
+                }),
+                Effect.ensuring(Effect.sync(() => setBusy(false)))
+              )
+            )
+          }}
+        />
+      </label>
+      {picture(id, preview) && <button disabled={busy} onClick={() => save("")}>Remove {target}</button>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  )
+}

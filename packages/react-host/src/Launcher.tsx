@@ -17,7 +17,8 @@ import { Button } from "@envoyos/ui/button"
  * @since 0.0.1
  */
 export function Launcher(
-  { dialog, entries, onClose }: {
+  { dialog, entries, onClose, actions = [] }: {
+    actions?: ReadonlyArray<{ name: string; run: () => void }>
     onClose?: () => void
     dialog: RefObject<HTMLDialogElement | null>
     entries: ReadonlyArray<{ name: string; href: string; icon?: SystemIcon | undefined; app?: string | undefined }>
@@ -25,6 +26,7 @@ export function Launcher(
 ) {
   const [query, setQuery] = useState("")
   const [term] = useDebouncedValue(query, { wait: 90 })
+  const commands = actions.filter((action) => action.name.toLowerCase().includes(term.trim().toLowerCase()))
   const matches = entries.filter((entry) => entry.name.toLowerCase().includes(term.trim().toLowerCase()))
 
   return (
@@ -40,7 +42,7 @@ export function Launcher(
         if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
 
         event.preventDefault()
-        const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("input, a"))
+        const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("input, a, [data-command]"))
         const index = items.indexOf(document.activeElement as HTMLElement)
         const step = event.key === "ArrowDown" ? 1 : -1
 
@@ -53,7 +55,7 @@ export function Launcher(
           autoFocus
           className="min-w-0 flex-1 text-[13px] pointer-coarse:text-base outline-none placeholder:text-fg-subtle"
           aria-label="Find an app"
-          placeholder="Find an app…"
+          placeholder={actions.length ? "Search apps, activity and actions…" : "Find an app…"}
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -61,6 +63,7 @@ export function Launcher(
               const match = entries.find((entry) => entry.name.toLowerCase().includes(query.trim().toLowerCase()))
 
               if (match) location.assign(match.href)
+              else actions.find((action) => action.name.toLowerCase().includes(query.trim().toLowerCase()))?.run()
             }
           }}
         />
@@ -84,7 +87,21 @@ export function Launcher(
             </a>
           )
         })}
-        {!matches.length && <p className="p-6 text-center text-fg-muted" role="status">No matching apps</p>}
+        {commands.length > 0 && <h3 className="px-3 pt-3 pb-1 text-xs font-medium text-fg-muted">Actions</h3>}
+        {commands.map((action) => (
+          <button
+            data-command
+            key={action.name}
+            className="flex min-h-9 items-center justify-between rounded-md px-3 hover:bg-hover focus-visible:bg-hover focus-ring"
+            onClick={action.run}
+          >
+            {action.name}
+            <span aria-hidden className="text-fg-subtle">↵</span>
+          </button>
+        ))}
+        {!commands.length && !matches.length && (
+          <p className="p-6 text-center text-fg-muted" role="status">No matching apps</p>
+        )}
       </div>
     </dialog>
   )

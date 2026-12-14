@@ -8,7 +8,7 @@ import { usePreference } from "@envoyos/react/Access"
 import { origins } from "@envoyos/react/Branding"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { StarIcon } from "@envoyos/ui/icons"
-import { type ComponentProps, useEffect, useRef } from "react"
+import { type ComponentProps, useLayoutEffect, useRef } from "react"
 
 import type { homeAtom } from "../../../atoms/home.ts"
 
@@ -16,9 +16,9 @@ interface Props {
   readonly preview: boolean
   readonly query: typeof homeAtom
   readonly consoleUrl: string
-  readonly entries: ComponentProps<typeof Launcher>["entries"]
-  readonly open: boolean
-  readonly close: () => void
+  readonly entries?: ComponentProps<typeof Launcher>["entries"]
+  readonly show?: (id: string) => void
+  readonly close?: () => void
 }
 
 /**
@@ -27,7 +27,7 @@ interface Props {
  * @category components
  * @since 0.0.1
  */
-export default function Activity({ query, preview, consoleUrl, entries, open, close }: Props) {
+export default function Activity({ query, preview, consoleUrl, entries = [], show, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const prefix = preview ? "home.demo.v1." : "home.v1."
   const [hidden, setHidden] = usePreference(prefix + "hidden", "", "list")
@@ -37,9 +37,9 @@ export default function Activity({ query, preview, consoleUrl, entries, open, cl
   const result = useAtomValue(query)
   const refresh = useAtomRefresh(query)
 
-  useEffect(() => {
-    if (open) dialog.current?.showModal()
-  }, [open])
+  useLayoutEffect(() => {
+    if (close) dialog.current?.showModal()
+  }, [close])
 
   const { apps, inbox, approvals, runs, machines } = result._tag === "Success"
     ? result.value
@@ -98,9 +98,33 @@ export default function Activity({ query, preview, consoleUrl, entries, open, cl
     setOrder(ids.join(","))
   }
 
+  if (close && show) {
+    return (
+      <Launcher
+        dialog={dialog}
+        onClose={close}
+        entries={[...entries, ...matches].filter((item, i, list) =>
+          list.findIndex((other) => other.href === item.href) === i
+        )}
+        actions={[
+          ["Applications", "launcher"],
+          ["Personalization", "settings"],
+          ["New folder", "new:folder"],
+          ["New shortcut", "new:link"],
+          ["Activity", "activity"],
+          ["Calendar", "calendar"]
+        ].map(([name, id]) => ({
+          name,
+          run: () => {
+            close()
+            show(id)
+          }
+        }))}
+      />
+    )
+  }
   return (
     <>
-      <Launcher dialog={dialog} onClose={close} entries={[...entries, ...matches]} />
       {result._tag === "Initial" ?
         <p role="status" className="mt-8 text-fg-muted">Loading activity…</p> :
         result._tag === "Failure" ?
@@ -114,16 +138,16 @@ export default function Activity({ query, preview, consoleUrl, entries, open, cl
             )}
             <button
               className="rounded-md bg-field px-3 py-1.5 text-fg hover:bg-hover"
-              onClick={() => preview ? location.assign("?preview=home") : refresh()}
+              onClick={() => preview ? location.assign("?preview=activity") : refresh()}
             >
               Retry
             </button>
           </div>
         ) :
         (
-          <section aria-label="Activity" className="mt-9">
+          <section aria-label="Activity" className="mt-0">
             <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
-              <h2 className="mr-auto text-sm font-medium text-fg">Activity</h2>
+              <h2 className="mr-auto text-xs font-medium text-fg-muted">Workspace overview</h2>
               <button onClick={refresh} disabled={result.waiting} className="hover:text-fg disabled:opacity-50">
                 Refresh
               </button>

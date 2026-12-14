@@ -162,7 +162,11 @@ export const integrations = HttpApiGroup.make("integrations").add(
   }),
   HttpApiEndpoint.get("callback", "/integrations/google/callback", {
     error,
-    query: { state: Schema.String, code: Schema.optionalKey(Schema.String), error: Schema.optionalKey(Schema.String) },
+    query: {
+      state: Schema.optionalKey(Schema.String),
+      code: Schema.optionalKey(Schema.String),
+      error: Schema.optionalKey(Schema.String)
+    },
     success: Schema.Void
   }),
   HttpApiEndpoint.post("workspace", "/system/connections/workspace", { error, success: connection }),

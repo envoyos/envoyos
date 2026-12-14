@@ -27,6 +27,18 @@ it.effect("allows each browser origin only on its own prefix and proxies only op
     assert.strictEqual((yield* send("other." + domain, origin, "/alpha/example")).status, 403)
   }))
 
+it.effect("returns incomplete Google callbacks to Console without reflecting provider input", () =>
+  Effect.gen(function*() {
+    const client = yield* http()
+    const result = yield* client.execute(HttpClientRequest.get("/integrations/google/callback?code=private", {
+      headers: { host: api }
+    }))
+    assert.strictEqual(result.status, 302)
+    assert.strictEqual(result.headers.location, "https://console." + domain + "/accounts?google=expired")
+    assert.strictEqual(result.headers["referrer-policy"], "no-referrer")
+    assert.strictEqual(result.headers["cache-control"], "no-store")
+  }))
+
 it.effect("limits Home access to its configured origin and selected system routes", () => Effect.gen(function*() {
   const client = yield* http("", undefined, "all", { OS_HOME_SUBDOMAIN: "home", HTTPS_PORT: "8443" })
   const host = "api.os.localhost:8443"

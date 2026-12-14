@@ -78,13 +78,14 @@ export const integrationRoutes = (config: ServerConfig) => {
       callback: Effect.fnUntraced(function*({ query }) {
         const request = yield* HttpServerRequest.HttpServerRequest
 
-        const outcome = yield* principal(apps, "system").pipe(
+        const state = query.state
+        const outcome = !state ? "expired" : yield* principal(apps, "system").pipe(
           Effect.flatMap((actor) =>
             Connections.connectGoogle(
               actor,
               request.cookies[appCookie("system")],
               callback,
-              query.state,
+              state,
               query.error ? undefined : query.code
             )
           ),

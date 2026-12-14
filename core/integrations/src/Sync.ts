@@ -263,7 +263,7 @@ const page = Effect.fn("Sync.page")(function*(row: Sync, apps: ReadonlyArray<str
  * @category operations
  * @since 0.0.1
  */
-export const tick = Effect.fn("Sync.tick")(function*(apps: ReadonlyArray<string>) {
+export const tick = Effect.fn("Sync.tick")(function*(apps: ReadonlyArray<string>, concurrency = 2) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
 
@@ -271,7 +271,7 @@ export const tick = Effect.fn("Sync.tick")(function*(apps: ReadonlyArray<string>
     const rows = yield* tx.select().from(syncs).where(and(
       inArray(syncs.state, ["ready", "running"]),
       lte(syncs.due, now)
-    )).orderBy(syncs.due).limit(4).for("update", { skipLocked: true })
+    )).orderBy(syncs.due).limit(concurrency * 2).for("update", { skipLocked: true })
 
     return yield* Effect.forEach(rows, (row) =>
       tx.update(syncs).set({
@@ -289,5 +289,5 @@ export const tick = Effect.fn("Sync.tick")(function*(apps: ReadonlyArray<string>
       reason: blocked ? "ReviewBinding" : "Retry",
       due: now + Math.max(60000, row.interval)
     }).where(and(eq(syncs.id, row.id), eq(syncs.generation, row.generation)))
-  })), { concurrency: 2, discard: true })
+  })), { concurrency, discard: true })
 })

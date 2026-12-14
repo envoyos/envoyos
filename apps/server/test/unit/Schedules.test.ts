@@ -1,7 +1,51 @@
 import { assert, it } from "@effect/vitest"
+import { searchBatchSize } from "@envoyos/search/External"
+import { enginePoolConfig } from "@envoyos/workflows/engine/Cluster"
 import { due, preview, type Rule } from "@envoyos/workflows/scheduling/Recurrence"
-import { Clock, Effect } from "effect"
+import { Clock, ConfigProvider, Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
+
+import { executionSettings } from "../../src/config/ExecutionSettings.ts"
+
+it.effect("limits polling, provider fan-out and engine pool waits before work starts", () =>
+  Effect.gen(function*() {
+    const settings = ConfigProvider.fromUnknown({
+      ENGINE_ACQUIRE_TIMEOUT: "250 millis",
+      SCHEDULER_POLL_MS: "500",
+      WEBHOOK_CONCURRENCY: "1",
+      SEARCH_BATCH_SIZE: "25"
+    })
+
+    const execution = yield* executionSettings.parse(settings)
+    const pool = yield* enginePoolConfig.parse(settings)
+
+    assert.strictEqual(execution.schedulerPollMs, 500)
+    assert.strictEqual(execution.workerPollMs, 1000)
+    assert.strictEqual(execution.webhookConcurrency, 1)
+    assert.strictEqual(yield* searchBatchSize.parse(settings), 25)
+    assert.strictEqual(Duration.toMillis(pool.acquireTimeout), 250)
+    assert.strictEqual(Duration.toMillis(pool.idleTimeout), 60000)
+
+    for (const invalid of [
+      { SCHEDULER_POLL_MS: "0" },
+      { WORKER_POLL_MS: "5001" },
+      { DELIVERY_POLL_MS: "1000.5" },
+      { MAINTENANCE_POLL_MS: "1" },
+      { AGENT_DISPATCH_BATCH_SIZE: "17" },
+      { INTEGRATION_CONCURRENCY: "-1" },
+      { NOTIFICATION_CONCURRENCY: "unlimited" },
+      { WEBHOOK_CONCURRENCY: "0" }
+    ]) {
+      const error = yield* Effect.flip(executionSettings.parse(ConfigProvider.fromUnknown(invalid)))
+
+      assert.strictEqual(error._tag, "ConfigError")
+    }
+
+    const invalid = ConfigProvider.fromUnknown({ SEARCH_BATCH_SIZE: "201", ENGINE_IDLE_TIMEOUT: "0 seconds" })
+
+    assert.strictEqual((yield* Effect.flip(searchBatchSize.parse(invalid)))._tag, "ConfigError")
+    assert.strictEqual((yield* Effect.flip(enginePoolConfig.parse(invalid)))._tag, "ConfigError")
+  }))
 
 it.effect("skips a nonexistent time and fires only the first repeated wall time", () =>
   Effect.gen(function*() {

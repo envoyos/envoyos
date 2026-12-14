@@ -233,6 +233,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Webhooks", (it) => {
         yield* deliver(receiver, ["alpha"])
 
         assert.lengthOf(seen, 2)
+
+        yield* push()
+        yield* push()
+        yield* deliver(receiver, ["alpha"], 1)
+
+        assert.lengthOf(seen, 3)
+
+        yield* deliver(receiver, ["alpha"], 1)
+
+        assert.lengthOf(seen, 4)
+        assert.notStrictEqual(seen[2], seen[3])
       }).pipe(
         Effect.provide([runtime, secrets]),
         Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ WEBHOOK_DESTINATIONS: target })))

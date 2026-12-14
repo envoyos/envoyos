@@ -270,7 +270,7 @@ const sendBatch = Effect.fn("Notifications.sendBatch")(function*(id: string) {
  * @category operations
  * @since 0.0.1
  */
-export const tick = Effect.gen(function*() {
+export const dispatch = Effect.fn("Notifications.tick")(function*(concurrency: number) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
 
@@ -298,5 +298,8 @@ export const tick = Effect.gen(function*() {
   yield* Effect.forEach(destinations, ({ id }) =>
     sendBatch(id).pipe(
       Effect.catch(() => Effect.logWarning("Notification channel unavailable"))
-    ), { concurrency: 4, discard: true })
-}).pipe(Effect.withSpan("Notifications.tick"))
+    ), { concurrency, discard: true })
+})
+
+/** @internal */
+export const tick = dispatch(4)

@@ -14,6 +14,7 @@ import { sweep } from "@envoyos/integrations/Executions"
 import { probe } from "@envoyos/integrations/Health"
 import * as Sync from "@envoyos/integrations/Sync"
 import * as Outgoing from "@envoyos/integrations/webhooks/Outgoing"
+import { platformBot, platformWebhook } from "@envoyos/notifications/Bot"
 import * as Notifications from "@envoyos/notifications/Dispatcher"
 import { collect as collectRecovery } from "@envoyos/recovery/Health"
 import { admit } from "@envoyos/recovery/restore/Isolation"
@@ -23,9 +24,9 @@ import { collect } from "@envoyos/telemetry/operations/Gauges"
 import { engine, type Operations } from "@envoyos/workflows/Engine"
 import { installRepair } from "@envoyos/workflows/Schedules"
 import { Config, Duration, Effect, Layer, Metric } from "effect"
-
-import { platformBot, platformWebhook } from "@envoyos/notifications/Bot"
 import { FetchHttpClient } from "effect/http"
+
+import { executionSettings } from "./config/ExecutionSettings.ts"
 import type { ServerConfig } from "./config/ServerConfig.ts"
 import { tick as automations } from "./modules/events/Automations.ts"
 import { pump } from "./modules/events/Dispatch.ts"
@@ -43,11 +44,11 @@ const samplePool = Effect.gen(function*() {
   yield* Metric.update(Metric.gauge("platform_pool_checkout_ms"), Duration.toMillis(wait))
 })
 
-const poll = <A, E, R>(name: string, work: Effect.Effect<A, E, R>, seconds = 2) =>
+const poll = <A, E, R>(name: string, work: Effect.Effect<A, E, R>, delay: Duration.Input) =>
   work.pipe(
     Effect.withSpan(name),
     Effect.catchCause((cause) => reportCause(cause).pipe(Effect.andThen(Effect.logError(name + " failed")))),
-    Effect.andThen(Effect.sleep(seconds * 1000)),
+    Effect.andThen(Effect.sleep(delay)),
     Effect.forever,
     Effect.forkScoped
   )
@@ -73,33 +74,40 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
     )
     if (config.role === "api") return platform(config, webhook)
 
+    const settings = yield* executionSettings
+
     if (config.role !== "worker") {
+      const delivery = yield* pendingBatch
+
       yield* installRepair()
       yield* observeApplications(apps)
 
       if (yield* Config.String("TELEMETRY_ENDPOINT").pipe(Config.withDefault(""))) {
         if (yield* Config.Boolean("BACKUP_ENABLED").pipe(Config.withDefault(false))) {
-          yield* poll("Recovery.health", collectRecovery, 30)
+          yield* poll("Recovery.health", collectRecovery, "30 seconds")
         }
 
-        yield* poll("Telemetry.pool", samplePool, 30)
-        yield* poll("Telemetry.collect", collect(apps), 30)
+        yield* poll("Telemetry.pool", samplePool, "30 seconds")
+        yield* poll("Telemetry.collect", collect(apps), "30 seconds")
       }
 
-      yield* poll("Automations.tick", automations, 1)
-      yield* poll("Workloads.expire", expireAttempts, 60)
-      const delivery = yield* pendingBatch
-      if (delivery) yield* poll("Search.publish", delivery)
-      yield* poll("Memory.expire", purge, 60)
-      yield* poll("Integrations.sync", Sync.tick(apps))
-      yield* poll("Integrations.recover", sweep, 60)
-      yield* poll("Integrations.health", probe(apps), 60)
-      yield* poll("Webhooks.deliver", Outgoing.tick(apps))
-      yield* poll("Notifications.deliver", Notifications.tick)
+      yield* poll("Automations.tick", automations, settings.schedulerPollMs)
+      yield* poll("Workloads.expire", expireAttempts, settings.maintenancePollMs)
+      if (delivery) yield* poll("Search.publish", delivery, settings.deliveryPollMs)
+      yield* poll("Memory.expire", purge, settings.maintenancePollMs)
+      yield* poll("Integrations.sync", Sync.tick(apps, settings.integrationConcurrency), settings.deliveryPollMs)
+      yield* poll("Integrations.recover", sweep, settings.maintenancePollMs)
+      yield* poll("Integrations.health", probe(apps, settings.integrationConcurrency), settings.maintenancePollMs)
+      yield* poll("Webhooks.deliver", Outgoing.tick(apps, settings.webhookConcurrency), settings.deliveryPollMs)
+      yield* poll(
+        "Notifications.deliver",
+        Notifications.dispatch(settings.notificationConcurrency),
+        settings.deliveryPollMs
+      )
       yield* Effect.forkScoped(pump(apps, yield* LiveUpdates))
     }
 
-    const execution = engine(config.role, operations, agents(config.role, apps))
+    const execution = engine(config.role, operations, agents(config.role, apps, settings), settings)
 
     const bot = config.role === "worker"
       ? Layer.empty

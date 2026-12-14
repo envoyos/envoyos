@@ -21,7 +21,7 @@ import { type Checkpoint, encode, policy, progress, read } from "../State.ts"
  * @category operations
  * @since 0.0.1
  */
-export const claim = Effect.gen(function*() {
+export const claim = Effect.fnUntraced(function*(batchSize: number) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
   const environment = yield* deployment
@@ -40,7 +40,7 @@ export const claim = Effect.gen(function*() {
             notInArray(executions.state, ["pending", "running", "unknown"])
           )
         )
-      )).orderBy(runs.due, runs.id).limit(4).for("update", { of: runs, skipLocked: true })
+      )).orderBy(runs.due, runs.id).limit(batchSize).for("update", { of: runs, skipLocked: true })
 
     if (!rows.length) return []
 

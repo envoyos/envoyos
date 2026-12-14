@@ -87,11 +87,17 @@ export const externalCandidates = Effect.fnUntraced(
   Effect.mapError(failure)
 )
 
+/** @internal */
+export const searchBatchSize = Config.schema(
+  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 })),
+  "SEARCH_BATCH_SIZE"
+).pipe(Config.withDefault(50))
+
 const task = Schema.Struct({ taskUid: Schema.Int })
 const progress = Schema.Struct({ status: Schema.String })
 
 // A 202 response only means the batch was queued. Failed tasks must remain eligible for retry.
-const deliver = Effect.fnUntraced(function*(replay: boolean) {
+const deliver = Effect.fnUntraced(function*(replay: boolean, batchSize: number) {
   const backend = yield* settings
   if (!backend) return yield* failure()
   const { base, url, meili, execute } = backend
@@ -125,7 +131,7 @@ const deliver = Effect.fnUntraced(function*(replay: boolean) {
           documents.app,
           documents.kind,
           documents.id
-        ).limit(50)
+        ).limit(batchSize)
         if (!rows.length) return 0
         const batch = rows.map((row) => ({
           id: digest([row.app, row.kind, row.id]),
@@ -173,14 +179,16 @@ const deliver = Effect.fnUntraced(function*(replay: boolean) {
       }).pipe(Effect.timeout("25 seconds"))
     )
     count += size
-    if (!replay || size < 50) return { submitted: count }
+    if (!replay || size < batchSize) return { submitted: count }
   }
 }, Effect.mapError(failure))
 
 /** @internal */
 export const pendingBatch = Effect.gen(function*() {
+  const size = yield* searchBatchSize
   if (!(yield* settings)) return
-  return deliver(false)
+
+  return deliver(false, size)
 })
 
 /**
@@ -190,7 +198,7 @@ export const pendingBatch = Effect.gen(function*() {
  * @category operations
  * @since 0.0.1
  */
-export const syncExternal = () => deliver(true)
+export const syncExternal = () => Effect.flatMap(searchBatchSize, (size) => deliver(true, size))
 
 /** @internal */
 export const externalStatus = Effect.gen(function*() {

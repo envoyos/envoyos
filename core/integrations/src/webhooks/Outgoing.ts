@@ -44,7 +44,7 @@ export const enqueue = Effect.fn("Webhooks.enqueue")(function*(tx: Transaction, 
   ).onConflictDoNothing()
 })
 
-const claim = Effect.gen(function*() {
+const claim = Effect.fnUntraced(function*(concurrency: number) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
 
@@ -60,7 +60,7 @@ const claim = Effect.gen(function*() {
           lte(deliveries.due, now)
         )
       )
-      .orderBy(deliveries.due, deliveries.id).limit(4).for("update", { of: deliveries, skipLocked: true })
+      .orderBy(deliveries.due, deliveries.id).limit(concurrency).for("update", { of: deliveries, skipLocked: true })
 
     const batch = []
 
@@ -94,7 +94,7 @@ const claim = Effect.gen(function*() {
   }))
 })
 
-type Claim = Effect.Success<typeof claim>[number]
+type Claim = Effect.Success<ReturnType<typeof claim>>[number]
 
 const prepare = Effect.fnUntraced(function*(job: Claim, apps: ReadonlyArray<string>) {
   const db = yield* Database
@@ -207,8 +207,8 @@ const complete = Effect.fnUntraced(function*(job: Claim, response: Response | un
  * @since 0.0.1
  */
 export const deliver = Effect.fn("Webhooks.deliver")(
-  function*(transport: (request: Dispatch) => Effect.Effect<Response>, apps: ReadonlyArray<string>) {
-    const batch = yield* claim
+  function*(transport: (request: Dispatch) => Effect.Effect<Response>, apps: ReadonlyArray<string>, concurrency = 4) {
+    const batch = yield* claim(concurrency)
 
     yield* Effect.forEach(batch, (job) => Effect.gen(function*() {
       const request = yield* prepare(job, apps).pipe(Effect.catchTags({
@@ -219,7 +219,7 @@ export const deliver = Effect.fn("Webhooks.deliver")(
       const result = request ? yield* transport(request) : undefined
 
       yield* complete(job, result)
-    }), { concurrency: 4, discard: true })
+    }), { concurrency, discard: true })
   }
 )
 
@@ -230,4 +230,4 @@ export const deliver = Effect.fn("Webhooks.deliver")(
  * @category operations
  * @since 0.0.1
  */
-export const tick = (apps: ReadonlyArray<string>) => deliver(send, apps)
+export const tick = (apps: ReadonlyArray<string>, concurrency?: number) => deliver(send, apps, concurrency)

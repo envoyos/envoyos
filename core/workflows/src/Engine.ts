@@ -39,13 +39,13 @@ export interface Operations {
   readonly execute: (run: string, generation: number, runner: string) => Effect.Effect<unknown, unknown, Database>
 }
 
-const scheduler = (tick: Operations["tick"]) =>
+const scheduler = (tick: Operations["tick"], interval: number) =>
   Singleton.make(
     "workspace.scheduler",
     tick.pipe(
       Effect.withSpan("Workflows.tick"),
       Effect.catchCause(() => Effect.logError("Scheduler pass failed. Retrying on the next pass.")),
-      Effect.andThen(Effect.sleep("1 second")),
+      Effect.andThen(Effect.sleep(interval)),
       Effect.forever
     ),
     { shardGroup: "scheduler" }
@@ -75,7 +75,8 @@ const worker = (execute: Operations["execute"], runner: string) =>
 export const engine = <E = never, R = never>(
   role: "scheduler" | "worker" | "all",
   operations: Operations,
-  extensions: Layer.Layer<never, E, R> = Layer.empty
+  extensions: Layer.Layer<never, E, R> = Layer.empty,
+  { schedulerPollMs, workerPollMs } = { schedulerPollMs: 1000, workerPollMs: 1000 }
 ) =>
   Layer.unwrap(Effect.gen(function*() {
     const address = yield* runnerAddress
@@ -84,10 +85,10 @@ export const engine = <E = never, R = never>(
 
     return Layer.mergeAll(
       extensions,
-      role === "worker" ? Layer.empty : scheduler(operations.tick),
+      role === "worker" ? Layer.empty : scheduler(operations.tick, schedulerPollMs),
       role === "scheduler" ? Layer.empty : worker(operations.execute, runner)
     ).pipe(
-      Layer.provideMerge(cluster(address, groups)),
+      Layer.provideMerge(cluster(address, groups, workerPollMs)),
       Layer.tap(() => Effect.logInfo("Runner registered").pipe(Effect.annotateLogs({ runner, groups, role })))
     )
   }))

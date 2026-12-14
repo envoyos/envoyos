@@ -11,7 +11,8 @@ const boundedDuration = Schema.DurationFromString.check(Schema.makeFilter((durat
   return Number.isInteger(ms) && ms >= 1 && ms <= 2147483647
 }))
 
-const timeout = (name: string, seconds: number) =>
+/** @internal */
+export const poolTimeout = (name: string, seconds: number) =>
   Config.schema(boundedDuration, name).pipe(Config.withDefault(Duration.seconds(seconds)))
 
 const connection = Effect.fnUntraced(function*(role: "runtime" | "migrator") {
@@ -52,9 +53,9 @@ export const databaseConfig = Effect.gen(function*() {
     "DATABASE_POOL_MAX"
   ).pipe(Config.withDefault(10))
 
-  const acquireTimeout = yield* timeout("DATABASE_ACQUIRE_TIMEOUT", 5)
-  const statementTimeout = yield* timeout("DATABASE_STATEMENT_TIMEOUT", 15)
-  const idleTimeout = yield* timeout("DATABASE_IDLE_TIMEOUT", 60)
+  const acquireTimeout = yield* poolTimeout("DATABASE_ACQUIRE_TIMEOUT", 5)
+  const statementTimeout = yield* poolTimeout("DATABASE_STATEMENT_TIMEOUT", 15)
+  const idleTimeout = yield* poolTimeout("DATABASE_IDLE_TIMEOUT", 60)
 
   return {
     ...credentials,

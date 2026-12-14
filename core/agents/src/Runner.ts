@@ -132,22 +132,22 @@ export const worker = (apps: ReadonlyArray<string>) =>
   )
 
 /**
- * Claim up to four ready leases and dispatch each generation to its workflow shard.
+ * Claim a batch of ready leases and dispatch each generation to its workflow shard.
  *
  * @stability unstable
  * @category operations
  * @since 0.0.1
  */
-export const tick = Effect.fn("Agents.tick")(function*(apps: ReadonlyArray<string>, discard = false) {
+export const tick = Effect.fn("Agents.tick")(function*(apps: ReadonlyArray<string>, discard = false, batchSize = 4) {
   yield* expire
   const current = yield* eligible(apps)
   yield* dispatch(current)
   yield* join(current)
 
-  const rows = yield* claim
+  const rows = yield* claim(batchSize)
 
   yield* Effect.forEach(rows, (row) => attempt.execute({ run: row.id, generation: row.generation }, { discard }), {
-    concurrency: 4,
+    concurrency: batchSize,
     discard: true
   })
 })
@@ -159,12 +159,16 @@ export const tick = Effect.fn("Agents.tick")(function*(apps: ReadonlyArray<strin
  * @category layers
  * @since 0.0.1
  */
-export const agents = (role: "all" | "scheduler" | "worker", apps: ReadonlyArray<string>) => {
+export const agents = (
+  role: "all" | "scheduler" | "worker",
+  apps: ReadonlyArray<string>,
+  { schedulerPollMs, agentDispatchBatchSize } = { schedulerPollMs: 1000, agentDispatchBatchSize: 4 }
+) => {
   const scheduler = Singleton.make(
     "workspace.agents",
-    tick(apps, true).pipe(
+    tick(apps, true, agentDispatchBatchSize).pipe(
       Effect.catchCause(() => Effect.logError("Agent scheduler pass failed")),
-      Effect.andThen(Effect.sleep("1 second")),
+      Effect.andThen(Effect.sleep(schedulerPollMs)),
       Effect.forever
     ),
     { shardGroup: "scheduler" }

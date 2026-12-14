@@ -6,6 +6,7 @@
  */
 import * as NodeClusterSocket from "@effect/platform-node/NodeClusterSocket"
 import * as PgClient from "@effect/sql-pg/PgClient"
+import { poolTimeout } from "@envoyos/database/DatabaseConfig"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { ClusterWorkflowEngine, RunnerAddress } from "effect/cluster"
 import { isIPv4 } from "node:net"
@@ -52,19 +53,25 @@ export class UnexpectedEngineDatabase
   extends Schema.TaggedError<UnexpectedEngineDatabase>()("UnexpectedEngineDatabase", {})
 {}
 
-const pool = Layer.unwrap(Effect.gen(function*() {
-  const credentials = yield* connection
-  const maxConnections = yield* Config.schema(
+/** @internal */
+export const enginePoolConfig = Config.all({
+  maxConnections: Config.schema(
     Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 64 })),
     "ENGINE_POOL_MAX"
-  ).pipe(Config.withDefault(8))
+  ).pipe(Config.withDefault(8)),
+  acquireTimeout: poolTimeout("ENGINE_ACQUIRE_TIMEOUT", 5),
+  idleTimeout: poolTimeout("ENGINE_IDLE_TIMEOUT", 60)
+})
+
+const pool = Layer.unwrap(Effect.gen(function*() {
+  const credentials = yield* connection
+  const settings = yield* enginePoolConfig
 
   return PgClient.layer({
     ...credentials,
-    maxConnections,
+    ...settings,
     applicationName: "engine",
-    acquireTimeout: "5 seconds",
-    connectTimeout: "5 seconds"
+    connectTimeout: settings.acquireTimeout
   })
 })).pipe(Layer.tap((context) =>
   Effect.gen(function*() {
@@ -88,7 +95,7 @@ const pool = Layer.unwrap(Effect.gen(function*() {
  * @category layers
  * @since 0.0.1
  */
-export const cluster = (address: RunnerAddress.RunnerAddress, groups: ReadonlyArray<string>) =>
+export const cluster = (address: RunnerAddress.RunnerAddress, groups: ReadonlyArray<string>, workerPollMs: number) =>
   ClusterWorkflowEngine.layer.pipe(
     Layer.provideMerge(NodeClusterSocket.layer({
       storage: "sql",
@@ -101,7 +108,7 @@ export const cluster = (address: RunnerAddress.RunnerAddress, groups: ReadonlyAr
         shardLockRefreshInterval: "3 seconds",
         shardLockExpiration: "15 seconds",
         runnerHealthCheckInterval: "5 seconds",
-        entityMessagePollInterval: "1 second",
+        entityMessagePollInterval: workerPollMs,
         refreshAssignmentsInterval: "1 second",
         entityTerminationTimeout: "4 seconds",
         preemptiveShutdown: true

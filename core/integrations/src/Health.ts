@@ -67,7 +67,7 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
  * @category operations
  * @since 0.0.1
  */
-export const probe = Effect.fn("Accounts.probe")(function*(apps: ReadonlyArray<string>) {
+export const probe = Effect.fn("Accounts.probe")(function*(apps: ReadonlyArray<string>, concurrency = 2) {
   const db = yield* Database
   const now = yield* Clock.currentTimeMillis
 
@@ -75,7 +75,7 @@ export const probe = Effect.fn("Accounts.probe")(function*(apps: ReadonlyArray<s
     const rows = yield* tx.select({ id: connections.id, owner: connections.owner }).from(connections).where(and(
       eq(connections.state, "active"),
       or(isNull(connections.checked), lt(connections.checked, now - 900000))
-    )).limit(4).for("update", { skipLocked: true })
+    )).limit(concurrency * 2).for("update", { skipLocked: true })
 
     for (const row of rows) yield* tx.update(connections).set({ checked: now }).where(eq(connections.id, row.id))
 
@@ -89,7 +89,7 @@ export const probe = Effect.fn("Accounts.probe")(function*(apps: ReadonlyArray<s
       fresh: false,
       trace: randomUUID()
     }, account.id).pipe(Effect.catch(() => Effect.logWarning("Account health check unavailable"))), {
-    concurrency: 2,
+    concurrency,
     discard: true
   })
 })

@@ -5,8 +5,9 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
 import { access, authorize } from "@envoyos/identity/access/index"
 import type { Actor } from "@envoyos/identity/Contract"
+import { events } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, issueCode, login, resolve } from "@envoyos/identity/Sessions"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -116,7 +117,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Delegated access", (it) => {
       const rotated = yield* run(owner, "rotate", pair).pipe(Effect.flatMap(issued))
       assert.strictEqual((yield* Effect.flip(use(token, "alpha", "read", resource)))._tag, "Unauthorized")
       assert.strictEqual(yield* use(rotated.token, "alpha", "read", resource), "agent/" + pair.id)
+
       yield* run(owner, "revoke", pair)
+      assert.deepStrictEqual<unknown>(yield* run(owner, "revoke", pair), { id: pair.id })
+      assert.strictEqual((yield* Effect.flip(run({ ...owner, id: randomUUID() }, "revoke", pair)))._tag, "Unauthorized")
+
+      const revocations = yield* db.select({ id: events.id }).from(events).where(and(
+        eq(events.action, "device.revoke"),
+        eq(events.target, pair.id)
+      ))
+
+      assert.lengthOf(revocations, 1)
       assert.strictEqual((yield* Effect.flip(use(rotated.token, "alpha", "read", resource)))._tag, "Unauthorized")
 
       const late = yield* run(undefined, "pair", reader)

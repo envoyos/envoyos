@@ -57,7 +57,7 @@ For an execute-only credential, follow [worker pairing](../execution/workers.md)
 
 Call `pair` with `label`, `kind` of `device`, `service` or `agent`, `app`, an `actions` array containing `read` or `create`, and an optional `resource` UUID. Show the returned code to the owner. Keep the separate `poll` secret on the client. At `/auth`, review the code, app, resource and requested actions before approving.
 
-Send the poll secret to `poll` at most once every five seconds. Pairing expires after ten minutes. These two operations accept non-browser clients. An approved client receives a bearer token once. It expires in 30 days. Send it in `Authorization`. Revocation blocks new operations, including retries of completed writes.
+Send the poll secret to `poll` at most once every five seconds. Pairing expires after ten minutes. These two operations accept non-browser clients. An approved client receives a bearer token once. It expires in 30 days. Send it in `Authorization`. Revocation blocks new operations, including retries of completed writes. A verified owner can repeat `revoke` for the same device. Only the first revocation writes an audit entry.
 
 ### Invite a tester
 

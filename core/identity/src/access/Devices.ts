@@ -173,9 +173,20 @@ export const deviceAccess = Effect.fnUntraced(function*(call: Call, op: string, 
 
   const [row] = yield* call.tx.update(devices).set({ revoked: true, tokenDigest: null, pollDigest: null })
     .where(active).returning({ id: devices.id })
-  if (!row) return yield* denied
+
+  if (!row) {
+    const [revoked] = yield* call.tx.select({ id: devices.id }).from(devices).where(and(
+      owned,
+      eq(devices.id, input.id),
+      eq(devices.revoked, true)
+    ))
+
+    if (!revoked) return yield* denied
+    return revoked
+  }
 
   yield* audit(call, "device.revoke", input.id)
+
   return row
 })
 

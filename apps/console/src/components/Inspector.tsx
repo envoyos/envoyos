@@ -52,8 +52,8 @@ export function Inspector(
   return (
     <aside
       className={fullPage
-        ? "absolute inset-0 overflow-auto wrap-anywhere bg-bg px-[max(1rem,calc((100%-840px)/2))] pt-3 pb-20"
-        : "w-[clamp(310px,30%,430px)] overflow-auto wrap-anywhere border-l border-hairline bg-panel px-5 pb-16 max-[980px]:absolute max-[980px]:inset-y-0 max-[980px]:right-0 max-[980px]:w-[min(100%,400px)] max-[980px]:shadow-overlay"}
+        ? "absolute inset-0 overflow-auto overscroll-contain wrap-anywhere bg-bg px-[max(1rem,calc((100%-840px)/2))] pt-3 pb-20"
+        : "w-[clamp(310px,30%,430px)] overflow-auto overscroll-contain wrap-anywhere border-l border-hairline bg-panel px-5 pb-16 max-[980px]:absolute max-[980px]:inset-y-0 max-[980px]:right-0 max-[980px]:w-[min(100%,400px)] max-[980px]:shadow-overlay"}
       aria-label="Properties"
     >
       <header className="flex items-center justify-between h-11 text-xs text-fg-muted">

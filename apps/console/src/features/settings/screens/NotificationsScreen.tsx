@@ -22,7 +22,7 @@ import { RowActions } from "../../intelligence/components/RowActions.tsx"
  * @since 0.0.1
  */
 export function NotificationsScreen() {
-  const { operator, rows } = useScreen()
+  const { operator, rows, href } = useScreen()
   const command = operator.command("inviteTelegram")
   const { result, submit } = useMutation(command)
   const invite =
@@ -31,8 +31,11 @@ export function NotificationsScreen() {
       : undefined
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex justify-between items-center gap-3 px-5 py-4">
-        <h2 className="font-medium">Delivery channels</h2>
+      <div className="flex flex-wrap justify-between items-center gap-3 px-5 py-4">
+        <div className="grid gap-1">
+          <h2 className="font-medium">Delivery channels</h2>
+          <a className="text-xs text-fg-muted hover:text-ink" href={href("settings")}>Manage delivery rules →</a>
+        </div>
         <Dialog
           onOpenChange={(open) => {
             if (!open) command.registry.set(command.atom, Atom.Reset)
@@ -84,11 +87,17 @@ export function NotificationsScreen() {
               <h3 className="truncate font-medium">{title(row)}</h3>
               <p className="mt-1 capitalize text-xs text-fg-muted">{String(row.kind ?? "")}</p>
             </div>
-            <Status row={row} />
+            <Status
+              row={{ status: row.disabled ? "Disabled" : row.verified != null ? "Verified" : "Pending verification" }}
+            />
             <RowActions row={row} />
           </article>
         ))}
-        {!rows.length && <p className="p-4 text-fg-muted">No delivery channels connected.</p>}
+        {!rows.length && (
+          <p className="p-4 text-fg-muted">
+            Inbox still receives alerts. Connect a channel to receive copies outside Console.
+          </p>
+        )}
       </div>
     </div>
   )

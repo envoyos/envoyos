@@ -7,20 +7,22 @@ import { LinkIcon, PlusIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@envoyos/ui/select"
-import { useRouterState } from "@tanstack/react-router"
+import { useRouter, useRouterState } from "@tanstack/react-router"
 import { Schema } from "effect"
 import { useEffect, useState } from "react"
+
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
-
 import { serviceApp } from "../../../lib/serviceApp.ts"
+import { RoleSetup } from "../components/RoleSetup.tsx"
 import { providerName } from "../model/providerName.ts"
 import { declaredRole } from "../model/roles.ts"
 import { usd } from "../model/spend.ts"
 
 function Choice(
-  { label, value, options, change, profiles, apps }: {
+  { label, value, options, change, profiles, apps, disabled = false }: {
+    disabled?: boolean
     apps?: ReadonlyArray<ReturnType<typeof serviceApp>>
     profiles?: ReadonlyArray<typeof profile.Type>
     label: string
@@ -47,6 +49,7 @@ function Choice(
   }
   return (
     <Select<string>
+      disabled={disabled}
       value={value}
       onValueChange={(option) => {
         if (option !== null) change(option)
@@ -167,6 +170,7 @@ function Assignment(
       </div>
       <div className="min-w-0">
         <Choice
+          disabled={result.waiting}
           label={draft ? "New role profile" : role + " profile"}
           value={name}
           profiles={profiles}
@@ -210,6 +214,7 @@ function Assignment(
               <div className="grid min-w-0 gap-1.5">
                 <span>Fallback profile</span>
                 <Choice
+                  disabled={result.waiting}
                   label={(role || "New role") + " fallback"}
                   value={fallback}
                   profiles={profiles}
@@ -240,7 +245,11 @@ function Assignment(
             </div>
             {remote && (
               <label className="flex cursor-pointer items-start gap-2">
-                <Checkbox checked={external} onCheckedChange={(value) => setExternal(value === true)} />
+                <Checkbox
+                  disabled={result.waiting}
+                  checked={external}
+                  onCheckedChange={(value) => setExternal(value === true)}
+                />
                 Allow external processing by {[...new Set(
                   [primary, alternate].flatMap((item) =>
                     item && item.provider !== "ollama" ? [providerName(item.provider)] : []
@@ -250,7 +259,11 @@ function Assignment(
             )}
             {crosses && (
               <label className="flex cursor-pointer items-start gap-2">
-                <Checkbox checked={cross} onCheckedChange={(value) => setCross(value === true)} />
+                <Checkbox
+                  disabled={result.waiting}
+                  checked={cross}
+                  onCheckedChange={(value) => setCross(value === true)}
+                />
                 Allow fallback to a different provider
               </label>
             )}
@@ -268,16 +281,33 @@ function Assignment(
  * @since 0.0.1
  */
 export function RoleAccessScreen() {
-  const { rows, view, operator } = useScreen()
+  const { rows, view, operator, href } = useScreen()
+  const router = useRouter()
   const { result } = useQuery(operator.list({ ...view, page: "applications", id: "", before: "" }))
   const requested = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("app") })
   const { result: discovered } = useQuery(operator.detail(view))
   const { result: budgets } = useQuery(operator.list({ ...view, page: "budgets", id: "", before: "" }))
   const applications = result._tag === "Success" ? result.value.map(serviceApp) : []
   const apps = [...new Set([...applications.map((item) => item.id), "system"])]
-  const [selected, setSelected] = useState("")
-  const app = selected || (requested && apps.includes(requested) ? requested : apps[0]!)
+  const app = applications.find((item) => item.id === requested || item.slug === requested)?.id ?? requested ?? apps[0]!
   const selectedApp = applications.find((item) => item.id === app)
+
+  if (result._tag === "Initial") return <p role="status" className="p-5 text-fg-muted">Loading applications…</p>
+  if (result._tag === "Failure") {
+    return <p role="alert" className="p-5">Couldn’t load applications. Refresh before assigning access.</p>
+  }
+  if (!apps.includes(app)) {
+    return (
+      <section className="mx-auto grid max-w-md justify-items-start gap-3 p-5">
+        <h2 className="font-medium">Application unavailable</h2>
+        <p className="text-fg-muted">Check that the app is installed before assigning model access.</p>
+        <Button variant="secondary" onClick={() => router.history.push(href("ai-access"))}>
+          Choose another application
+        </Button>
+      </section>
+    )
+  }
+
   const declarations = discovered._tag === "Success"
     ? discovered.value.filter(Schema.is(declaredRole)).filter((item) => item.app === app)
     : []
@@ -288,9 +318,7 @@ export function RoleAccessScreen() {
     )
   )
 
-  const declared = result._tag === "Success"
-    ? result.value.find((item) => serviceApp(item).id === app)?.modelRoles
-    : undefined
+  const declared = result.value.find((item) => serviceApp(item).id === app)?.modelRoles
   const roles = new Set([
     ...Schema.is(Schema.Array(Schema.String))(declared) ? declared : [],
     ...workloads.filter((item) => item.app === app).map((item) => item.role),
@@ -315,13 +343,13 @@ export function RoleAccessScreen() {
             options={apps}
             value={app}
             change={(value) => {
-              setSelected(value)
+              router.history.push(href("ai-access") + "&app=" + encodeURIComponent(value))
             }}
           />
         </div>
       </div>
-      {(requested === app || !profiles.length) && (
-        <Setup app={app} name={selectedApp?.name ?? appName(app)} profiles={profiles} />
+      {(requested === app || requested === selectedApp?.slug || !profiles.length) && (
+        <RoleSetup app={app} name={selectedApp?.name ?? appName(app)} profiles={profiles} />
       )}
       {discovered._tag === "Failure" && <p role="alert">Could not load role declarations.</p>}
       {selectedApp?.installation && !declarations.length && discovered._tag === "Success" && (
@@ -344,47 +372,6 @@ export function RoleAccessScreen() {
       {selectedApp && !selectedApp.installation && (
         <NewRole key={JSON.stringify([app, ...roles])} app={app} profiles={profiles} roles={roles} />
       )}
-    </section>
-  )
-}
-
-function Setup({ app, name, profiles }: { app: string; name: string; profiles: ReadonlyArray<typeof profile.Type> }) {
-  const { operator, view, href } = useScreen()
-  const list = { ...view, id: "", before: "" }
-  const { result: providers } = useQuery(operator.list({ ...list, page: "providers" }))
-  const { result: budgets } = useQuery(operator.list({ ...list, page: "budgets" }))
-  const budget = budgets._tag === "Success" && budgets.value.some((policy) => policy.app === app)
-  const anyEnabled = profiles.some((profile) => profile.enabled)
-
-  const steps = [
-    [
-      providers._tag === "Success" && providers.value.length ? "Review providers" : "Connect a provider",
-      href("providers")
-    ],
-    [anyEnabled ? "Review model profiles" : "Create a model profile", href("models")],
-    [budget ? "Review limits" : "Set a budget", href("budgets") + "&app=" + encodeURIComponent(app)]
-  ] as const
-
-  return (
-    <section className="rounded-lg border border-hairline bg-panel p-4">
-      <h3 className="font-medium">Set up Intelligence for {name}</h3>
-      <p className="mt-1 text-xs text-fg-muted">
-        Choose a compatible model for each task below. Leave a role unassigned to keep it off.
-      </p>
-      <div className="mt-3 grid gap-2 @xl:grid-cols-3">
-        {steps.map(([label, link], index) => (
-          <a
-            key={link}
-            href={link}
-            className="flex items-center gap-2 rounded-md border border-hairline px-3 py-2 text-xs font-medium hover:bg-hover focus-ring"
-          >
-            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-field tabular-nums text-fg-muted">
-              {index + 1}
-            </span>
-            {label}
-          </a>
-        ))}
-      </div>
     </section>
   )
 }

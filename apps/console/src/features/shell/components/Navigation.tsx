@@ -53,6 +53,7 @@ export function Navigation(
   const dragging = dragWidth !== undefined
   const { favorites, pin, visible, layout, expanded, toggle } = sidebar
   const rail = useRef<HTMLElement>(null)
+  const dismiss = useRef<HTMLButtonElement>(null)
   const [customizing, setCustomizing] = useState(false)
   const pinned = favorites.includes(page)
 
@@ -60,6 +61,10 @@ export function Navigation(
     rail.current?.querySelectorAll("a[aria-current]").forEach((el) => el.scrollIntoView({ block: "nearest" }))
     if (!settings) previous.current = page
   }, [page, collapsed, settings, open])
+
+  useEffect(() => {
+    if (open) dismiss.current?.focus()
+  }, [open])
 
   function link([key, name, Icon]: typeof pages[number]) {
     return (
@@ -125,10 +130,10 @@ export function Navigation(
                     aria-label={"Back to " + consoleName}
                     href={href(previous.current)}
                     onClick={close}
-                    className="text-fg-muted hover:text-ink"
+                    className="min-w-0 text-fg-muted hover:text-ink"
                   >
-                    <ArrowLeftIcon size={16} />
-                    {consoleName}
+                    <ArrowLeftIcon className="shrink-0" size={16} />
+                    <span className="truncate">{consoleName}</span>
                   </a>
                 ) :
                 (
@@ -155,6 +160,7 @@ export function Navigation(
               </IconButton>
               <IconButton
                 className="md:hidden"
+                ref={dismiss}
                 aria-label="Close navigation"
                 onClick={close}
               >
@@ -162,7 +168,7 @@ export function Navigation(
               </IconButton>
             </header>
             <nav
-              className="flex-1 min-h-0 overflow-auto px-3 pt-2 pb-6 [scrollbar-width:thin] [&_a]:flex [&_a]:items-center [&_a]:gap-2 [&_a]:h-7 max-md:[&_a]:h-10 [&_a]:my-px [&_a]:px-2 [&_a]:rounded-md [&_a]:text-fg-muted [&_a]:font-medium [&_a:hover]:bg-hover [&_a:hover]:text-fg [&_a[aria-current]]:bg-selected [&_a[aria-current]]:text-ink"
+              className="flex-1 min-h-0 overflow-auto overscroll-contain px-3 pt-2 pb-6 [scrollbar-width:thin] [&_a]:flex [&_a]:items-center [&_a]:gap-2 [&_a]:h-7 max-md:[&_a]:h-10 [&_a]:my-px [&_a]:px-2 [&_a]:rounded-md [&_a]:text-fg-muted [&_a]:font-medium [&_a:hover]:bg-hover [&_a:hover]:text-fg [&_a[aria-current]]:bg-selected [&_a[aria-current]]:text-ink"
               ref={rail}
               data-surface="sidebar"
               aria-label={settings ? "Settings" : consoleName}

@@ -1,15 +1,8 @@
 import { ResourceList } from "../../../components/ResourceList.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
+import { elapsedSeconds } from "../../../lib/elapsed.ts"
 import { display, keyOf } from "../../../lib/records.ts"
-
-function duration(seconds: number) {
-  if (!(seconds >= 0)) return "—"
-  if (seconds < 60) return Math.round(seconds) + "s"
-  if (seconds < 3600) return Math.floor(seconds / 60) + "m " + Math.floor(seconds % 60) + "s"
-  if (seconds < 86400) return Math.floor(seconds / 3600) + "h " + Math.floor(seconds % 3600 / 60) + "m"
-  return Math.floor(seconds / 86400) + "d " + Math.floor(seconds % 86400 / 3600) + "h"
-}
 
 /**
  * @stability unstable
@@ -31,7 +24,7 @@ export function BackupsScreen() {
   const evidence = [
     {
       label: "Recovery point age",
-      value: duration(summary.backup_age_seconds),
+      value: elapsedSeconds(summary.backup_age_seconds),
       detail: target >= 0 ? display("started", target) : "No verified checkpoint"
     },
     {
@@ -48,8 +41,8 @@ export function BackupsScreen() {
         : summary.backup_archive_healthy
         ? "Healthy"
         : "At risk",
-      warning: !summary.backup_archive_healthy,
-      detail: archive >= 0 ? "Checked " + duration(archive) + " ago" : "Awaiting archive checks"
+      warning: !(archive >= 0) || archive >= 660 || !summary.backup_archive_healthy,
+      detail: archive >= 0 ? "Checked " + elapsedSeconds(archive) + " ago" : "Awaiting archive checks"
     },
     {
       label: "Isolated restore",
@@ -60,8 +53,8 @@ export function BackupsScreen() {
         : summary.backup_drill_healthy
         ? "Passed"
         : "Stale",
-      warning: !summary.backup_drill_healthy,
-      detail: drill >= 0 ? "Tested " + duration(drill) + " ago" : "No drill recorded"
+      warning: !(drill >= 0) || !summary.backup_drill_passed || !summary.backup_drill_healthy,
+      detail: drill >= 0 ? "Tested " + elapsedSeconds(drill) + " ago" : "No drill recorded"
     }
   ]
   return (
@@ -85,14 +78,15 @@ export function BackupsScreen() {
                 <h3 className="font-medium">Checkpoint history</h3>
                 <span className="text-xs text-fg-muted">{verified.length} of {points.length} verified</span>
               </div>
-              <div className="mt-3 flex gap-0.5">
+              <div className="mt-3 flex gap-0.5 overflow-x-auto">
                 {points.toReversed().map((point) => (
                   <a
                     key={keyOf(point)}
                     href={href("backups", keyOf(point))}
                     title={display("started", point.started) + " · " + String(point.state)}
                     aria-label={display("started", point.started) + " · " + String(point.state)}
-                    className={"h-6 flex-1 rounded-sm hover:opacity-75 " +
+                    data-record=""
+                    className={"h-6 min-w-2 flex-1 rounded-sm hover:opacity-75 " +
                       (point.state === "Verified"
                         ? "bg-teal-500/70"
                         : point.state === "Unusable"
@@ -114,9 +108,9 @@ export function BackupsScreen() {
               </h3>
               <dl className="mt-3 flex flex-wrap gap-x-12 gap-y-3 text-xs">
                 {[
-                  ["Restore duration", duration(summary.backup_drill_duration_ms / 1000)],
-                  ["Database gap", duration(summary.backup_database_loss_ms / 1000)],
-                  ["Object gap", duration(summary.backup_object_loss_ms / 1000)]
+                  ["Restore duration", elapsedSeconds(summary.backup_drill_duration_ms / 1000)],
+                  ["Database gap", elapsedSeconds(summary.backup_database_loss_ms / 1000)],
+                  ["Object gap", elapsedSeconds(summary.backup_object_loss_ms / 1000)]
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-fg-muted">{label}</dt>

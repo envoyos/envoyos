@@ -77,6 +77,31 @@ const artwork: Record<Page, IllustrationName> = {
   settings: "Setup"
 }
 
+const emptyGuidance: Partial<Record<Page, string>> = {
+  applications:
+    "Use envoyos app install with a signed release to add an application. Review its permissions before applying the plan.",
+  deployments: "Check that the server has reported its release and readiness.",
+  machines: "Start a worker and check that it can reach the server.",
+  workflows: "Installed apps register workflows when they start.",
+  runs: "Start a workflow to see its attempts and results here.",
+  queues: "No jobs are running or waiting for a worker.",
+  schedules: "Recurring and one-time jobs appear when an app registers a schedule.",
+  approvals: "Requests that need your approval appear here.",
+  storage: "Files appear here after an application finishes an upload.",
+  uploads: "Transfers appear when an app starts an upload.",
+  models: "Connect a provider, then create a profile for the model you want to use.",
+  providers: "Add a provider to make its models available for profiles.",
+  agents: "Agents appear when an app registers them.",
+  usage: "Token counts and costs appear after the first model request.",
+  budgets: "Add a spending limit for an app or share one across applications.",
+  accounts: "Connect an account before granting an application access to it.",
+  bindings: "A grant limits an application to specific operations on one account.",
+  executions: "Calls to connected services appear here with their outcomes.",
+  devices: "Paired clients appear here. You can revoke their access at any time.",
+  guests: "Invite a guest from an application to grant access.",
+  shares: "Create a share in an app to manage its expiry and access here."
+}
+
 type Link = (page: Page, id?: string, before?: string) => string
 
 /**
@@ -118,7 +143,7 @@ export function Collection(
       const words = title(row).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._-]+/g, " ")
       return { ...row, title: words.charAt(0).toUpperCase() + words.slice(1) }
     }) :
-    rows.filter((row) => !overview || row.section === "Runs")
+    rows
   const filters = columns(matches, page === "activity" || page === "events", page === "usage").filter((c) =>
     page !== "applications" || c.field !== "host"
   )
@@ -139,7 +164,7 @@ export function Collection(
   const settings = extraHidden.length && !savedSettings.activityFields
     ? { ...savedSettings, hidden: [...new Set([...savedSettings.hidden, ...extraHidden])], activityFields: true }
     : savedSettings
-  const active = settings.group &&
+  const active = overview || settings.group &&
       !available.some((c) => c.field === settings.group && (settings.layout === "Timeline" ? c.date : c.groupable))
     ? defaults
     : settings
@@ -196,6 +221,7 @@ export function Collection(
     "notifications",
     "alerts"
   ].includes(page)
+  const guidance = !filtered && !view.before ? emptyGuidance[page] : undefined
   const more = ["inbox", "events", "activity", "devices", "guests", "credentials", "shares", "sessions"].includes(page)
 
   return (
@@ -204,7 +230,7 @@ export function Collection(
         <RunVolume rows={rows} queue={page === "queues"} conditions={conditions} change={change} />
       )}
       {compact && <div className="h-4" />}
-      {rows.length > 0 && !compact && (
+      {(overview || rows.length > 0 && !compact) && (
         <div className="flex flex-wrap min-h-11 py-2 items-center px-3 gap-2 @min-[720px]:px-[22px] @min-[720px]:gap-3 text-xs text-fg-muted">
           {overview ?
             <h2 className="flex-1 text-sm font-[550] text-fg">Recent runs</h2> :
@@ -218,34 +244,44 @@ export function Collection(
               />
             )}
           {overview && <a href={href("runs")}>View all</a>}
-          <div className="flex items-center gap-1.5">
-            <FilterButton {...props} />
-            {!spans && (
-              <DisplayOptions
-                defaults={defaults}
-                settings={active}
-                columns={available}
-                change={(value) => setDisplayState(JSON.stringify(value))}
-              />
-            )}
-          </div>
+          {!overview && (
+            <div className="flex items-center gap-1.5">
+              <FilterButton {...props} />
+              {!spans && (
+                <DisplayOptions
+                  defaults={defaults}
+                  settings={active}
+                  columns={available}
+                  change={(value) => setDisplayState(JSON.stringify(value))}
+                />
+              )}
+            </div>
+          )}
         </div>
       )}
       {ai && <AiFilter columns={filters} close={() => setAi(false)} change={change} />}
       <FilterBar {...props} />
       {records.length === 0 ?
         (
-          <section className="grid min-h-[45vh] justify-items-center content-center gap-3 text-fg-muted [&_h2]:font-medium [&_h2]:text-fg">
+          <section className="grid min-h-[45vh] justify-items-center content-center gap-3 p-5 text-center text-fg-muted [&_h2]:font-medium [&_h2]:text-fg">
             <Illustration name={filtered ? "Search" : artwork[page]} />
             <h2>
               {filtered
                 ? "No matches"
+                : view.before
+                ? "No older records"
                 : overview
                 ? "No recent runs"
+                : page === "queues"
+                ? "Queue clear"
                 : page === "inbox"
                 ? "Inbox zero"
                 : "No " + name.toLowerCase() + " yet"}
             </h2>
+            {guidance && <p className="max-w-sm text-xs leading-relaxed">{guidance}</p>}
+            {!filtered && view.before && (
+              <a href={href(page, "", "")} className="text-xs text-accent hover:underline">Return to latest</a>
+            )}
             {filtered && (
               <Button
                 variant="secondary"

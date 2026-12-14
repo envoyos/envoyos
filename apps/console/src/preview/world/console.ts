@@ -32,6 +32,7 @@ export function createWorld(scenario: string) {
     job: jobs[i % 8],
     app: apps[i % 8],
     status: i === 0 ? "failed" : i === 1 ? "running" : i === 2 ? "queued" : "completed",
+    created: now - (i * i + 3) * minute,
     updated: now - (i * i + 2) * minute,
     version: 3,
     generation: 1,
@@ -564,7 +565,7 @@ export function createWorld(scenario: string) {
       lastFailure: "Invalid signature",
       events: ["issue.updated"]
     }],
-    notifications: [{ name: "Personal email", kind: "email", status: "Verified", id: "email" }],
+    notifications: [{ name: "Personal email", kind: "email", verified: now - minute, disabled: null, id: "email" }],
     logs: runs.map((run, i) => ({
       id: String(i),
       operation: run.job,
@@ -706,7 +707,6 @@ export function createWorld(scenario: string) {
       )
     }
 
-    if (page === "overview") return [...samples, ...runs.slice(0, 8).map((item) => ({ ...item, section: "Runs" }))]
     if (page === "ai-access") return fixtures.models
     if (page === "queues") return runs.filter((run) => ["queued", "running"].includes(run.status))
     if (page === "alerts") return fixtures.incidents

@@ -101,6 +101,7 @@ export function Workspace(
   const [change, setChange] = useState<Change | null>(null)
   const [message, setMessage] = useState("")
   const launcher = useRef<HTMLDialogElement>(null)
+  const navigation = useRef<HTMLButtonElement>(null)
   const prior = useRef<HTMLElement | null>(null)
 
   function href(target: Page, record = "", before = target === page ? view.before : "") {
@@ -153,8 +154,25 @@ export function Workspace(
     document.querySelector("meta[property=\"og:description\"]")?.setAttribute("content", description)
   }, [page, name, id])
 
+  useEffect(() => {
+    if (!mobile) return
+
+    const desktop = window.matchMedia("(min-width: 768px)")
+    const closeDrawer = () => setMobile(false)
+    desktop.addEventListener("change", closeDrawer)
+
+    return () => {
+      desktop.removeEventListener("change", closeDrawer)
+      if (!desktop.matches && !launcher.current?.open) navigation.current?.focus()
+    }
+  }, [mobile])
+
   const search = () => launcher.current?.showModal()
   useHotkey("Mod+K", search)
+  useHotkey("Mod+B", () => {
+    if (window.matchMedia("(min-width: 768px)").matches) setRail(collapsed ? "open" : "closed")
+    else setMobile((visible) => !visible)
+  })
 
   useEffect(() => {
     if (!message) return
@@ -180,7 +198,8 @@ export function Workspace(
       onClick={(event) => {
         const anchor = event.target instanceof Element ? event.target.closest("a") : null
         if (
-          !anchor || anchor.origin !== location.origin || event.defaultPrevented || event.metaKey || event.ctrlKey ||
+          !anchor || anchor.target || anchor.hasAttribute("download") || anchor.origin !== location.origin ||
+          event.defaultPrevented || event.metaKey || event.ctrlKey ||
           event.shiftKey || event.altKey
         ) return
         event.preventDefault()
@@ -205,9 +224,11 @@ export function Workspace(
         className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg md:my-2 md:mr-2 md:data-[collapsed=true]:ml-2 md:rounded-xl md:border md:border-hairline md:shadow-sm"
         inert={mobile}
       >
-        <header className="flex h-11 shrink-0 items-center gap-2 border-b border-hairline pl-[22px] pr-4 max-md:px-2 max-md:[&>svg]:hidden [&>svg]:text-fg-muted [&_h1]:font-[520] [&_h1]:truncate">
+        <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-hairline pl-[22px] pr-4 py-1 max-md:px-2 max-md:[&>svg]:hidden [&>svg]:text-fg-muted [&_h1]:font-[520] [&_h1]:truncate">
           <IconButton
             className="md:hidden"
+            ref={navigation}
+            aria-expanded={mobile}
             aria-label="Open navigation"
             onClick={() => setMobile(true)}
           >
@@ -217,6 +238,7 @@ export function Workspace(
             className="hidden md:grid"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
+            shortcut="mod+b"
             onClick={() => setRail(collapsed ? "open" : "closed")}
           >
             <PanelLeftIcon size={16} />
@@ -239,7 +261,7 @@ export function Workspace(
               </Breadcrumb>
             ) :
             <h1>{name}</h1>}
-          <div className="ml-auto flex items-center gap-1 text-xs">
+          <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 text-xs">
             {page === "inbox" && !selected && rows.some((row) => row.status === "Unread") && (
               <Button size="sm" variant="ghost" onClick={() => act("readAll", { name: "Inbox" })}>
                 Mark all as read
@@ -421,7 +443,7 @@ export function Workspace(
       )}
       {message && (
         <div
-          className="popup-surface fixed bottom-16 right-4 rounded-xl bg-popover px-4 py-3 shadow-menu"
+          className="popup-surface fixed bottom-16 right-4 max-w-[calc(100vw-2rem)] wrap-anywhere rounded-xl bg-popover px-4 py-3 shadow-menu"
           role="status"
         >
           {message}

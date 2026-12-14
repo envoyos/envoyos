@@ -63,9 +63,10 @@ function ClockField({ label, value, change }: { label: string; value: string; ch
 }
 
 /** @internal */
-export function DeliveryRule({ initial, quiet, apps, close }: {
+export function DeliveryRule({ initial, quiet, apps, close, verified }: {
   initial?: Entry | undefined
   quiet: boolean
+  verified: ReadonlySet<string> | undefined
   apps: Map<string, string>
   close: () => void
 }) {
@@ -140,13 +141,13 @@ export function DeliveryRule({ initial, quiet, apps, close }: {
             void form.handleSubmit()
           }}
         >
-          <DialogBody className="grid gap-4 text-[13px]">
+          <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
             <form.Subscribe selector={(s) => s.values}>
               {(v) => (
                 <>
                   {!quiet && (
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="grid gap-1.5">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid min-w-0 gap-1.5">
                         <span>Application</span>
                         <Select<string>
                           disabled={!!initial}
@@ -161,7 +162,7 @@ export function DeliveryRule({ initial, quiet, apps, close }: {
                           </SelectContent>
                         </Select>
                       </div>
-                      <label className="grid gap-1.5">
+                      <label className="grid min-w-0 gap-1.5">
                         Category<Input
                           disabled={!!initial}
                           value={v.category}
@@ -195,18 +196,25 @@ export function DeliveryRule({ initial, quiet, apps, close }: {
                         )
                       })}
                     </div>
+                    {verified && v.channels.some((kind) => !verified.has(kind)) && (
+                      <p role="status" className="mt-2 text-xs text-warning">
+                        No verified destination for{" "}
+                        {v.channels.filter((kind) => !verified.has(kind)).join(", ")}. Connect a channel to receive
+                        these copies.
+                      </p>
+                    )}
                     {!v.channels.length && (
                       <p className="mt-2 text-xs text-fg-muted">Inbox only. Scheduled deliveries stay muted.</p>
                     )}
                   </fieldset>
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="grid gap-1.5">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="grid min-w-0 gap-1.5">
                       Time zone<Input
                         value={v.timezone}
                         onChange={(event) => form.setFieldValue("timezone", event.target.value)}
                       />
                     </label>
-                    <label className="grid gap-1.5">
+                    <label className="grid min-w-0 gap-1.5">
                       Limit per 24 hours<Input
                         inputMode="numeric"
                         value={v.limit}
@@ -214,7 +222,7 @@ export function DeliveryRule({ initial, quiet, apps, close }: {
                         onChange={(event) => form.setFieldValue("limit", event.target.value)}
                       />
                     </label>
-                    <p className="col-span-2 text-xs text-fg-muted">
+                    <p className="col-span-full text-xs text-fg-muted">
                       Limits apply separately to each app, category and destination.
                     </p>
                   </div>
@@ -278,7 +286,9 @@ export function DeliveryRule({ initial, quiet, apps, close }: {
           </DialogBody>
           <DialogFooter className="flex-row justify-end border-t border-hairline pt-3 pb-4">
             <DialogClose size="md" disabled={result.waiting}>Cancel</DialogClose>
-            <Button type="submit" disabled={result.waiting}>{quiet ? "Set quiet hours" : "Save rule"}</Button>
+            <Button type="submit" disabled={result.waiting}>
+              {result.waiting ? "Saving…" : quiet ? "Set quiet hours" : "Save rule"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -13,8 +13,13 @@ export function SettingsScreen() {
   const { rows, href, act, operator, view } = useScreen()
   const [editing, setEditing] = useState<{ initial?: Entry | undefined; quiet: boolean }>()
   const { result } = useQuery(operator.list({ ...view, page: "applications", id: "", before: "" }))
+  const { result: destinations } = useQuery(operator.list({ ...view, page: "notifications", id: "", before: "" }))
+  const verified = destinations._tag === "Success"
+    ? new Set(destinations.value.filter((row) => row.verified != null && !row.disabled).map((row) => String(row.kind)))
+    : undefined
   const apps = new Map([["*", "All applications"]])
   if (result._tag === "Success") { for (const app of result.value.map(serviceApp)) apps.set(app.id, app.name) }
+
   const defaults = rows.find((row) => row.app === "*" && row.category === "*")
   return (
     <section className="mx-auto grid max-w-3xl gap-4 p-4 @min-[720px]:p-6">
@@ -30,6 +35,12 @@ export function SettingsScreen() {
           <Button onClick={() => setEditing({ quiet: false })}>Add rule</Button>
         </div>
       </header>
+      {destinations._tag === "Failure" && (
+        <p role="alert" className="text-xs text-warning">Couldn’t verify delivery channels.</p>
+      )}
+      {result._tag === "Failure" && (
+        <p role="alert" className="text-xs text-warning">Apps unavailable. Only global rules can be added.</p>
+      )}
       {!rows.length && (
         <p className="rounded-lg border border-hairline p-5 text-fg-muted">
           Alerts go to Inbox. Add a rule to send them to other channels.
@@ -40,6 +51,7 @@ export function SettingsScreen() {
         const { channels, quiet, timezone, digest, dailyLimit, urgentBypass } = row.preference
         const name = (row.category === "*" ? "All categories" : String(row.category)) + " for " +
           (row.app === "*" ? "all applications" : apps.get(String(row.app)) ?? String(row.app))
+        const missing = channels.filter((kind) => verified && !verified.has(kind))
         const entries = [
           [
             "Channels",
@@ -59,7 +71,10 @@ export function SettingsScreen() {
           ["Limit per 24 hours", dailyLimit?.toLocaleString() ?? "Unlimited"]
         ]
         return (
-          <article key={name} className="overflow-hidden rounded-lg border border-hairline">
+          <article
+            key={JSON.stringify([row.app, row.category])}
+            className="overflow-hidden rounded-lg border border-hairline"
+          >
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-panel px-4 py-3">
               <h3 className="break-all font-medium">{name}</h3>
               <div className="flex gap-1">
@@ -79,6 +94,12 @@ export function SettingsScreen() {
                 </div>
               ))}
             </dl>
+            {missing.length > 0 && (
+              <p className="px-4 pb-4 text-xs text-warning">
+                No verified destination for {missing.join(", ")}.{" "}
+                <a href={href("notifications")} className="underline">Review channels</a>
+              </p>
+            )}
             {(quiet || digest) && (
               <p className="px-4 pb-4 text-xs text-fg-muted">
                 {timezone} · {urgentBypass ? "Urgent alerts bypass the schedule" : "Urgent alerts follow the schedule"}
@@ -87,7 +108,7 @@ export function SettingsScreen() {
           </article>
         )
       })}
-      {editing && <DeliveryRule {...editing} apps={apps} close={() => setEditing(undefined)} />}
+      {editing && <DeliveryRule {...editing} verified={verified} apps={apps} close={() => setEditing(undefined)} />}
     </section>
   )
 }

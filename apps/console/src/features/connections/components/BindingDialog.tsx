@@ -118,6 +118,24 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
   const provider = active.find((item) => item.id === account)?.provider
   const available = catalog._tag === "Success" ? catalog.value.filter((item) => item.provider === provider) : []
   const kinds = [...new Set(available.map((item) => String(item.target)))]
+  const sources = [apps, accounts, catalog]
+  const pending = sources.some((source) => source._tag === "Initial")
+  const unavailable = sources.some((source) => source._tag === "Failure")
+  const blocked = unavailable ?
+    "Couldn’t load apps, accounts or operations. Try again."
+    : pending ?
+    "Checking available grants…"
+    : !choices.length ?
+    "Activate an app with permission to use connected accounts."
+    : !active.length ?
+    "Connect an account before granting access."
+    : app && !choices.some((item) => item.id === app) ?
+    "This app no longer has permission to use connected accounts."
+    : account && !provider ?
+    "This account is no longer active. Choose another account."
+    : provider && !available.length ?
+    "This account has no available operations."
+    : undefined
   const policy = Schema.is(bindingPolicy)(current?.policy) ? current.policy : undefined
   const expires = policy?.expiresAt ? new Date(policy.expiresAt) : undefined
   const destinations = operations.some((name) =>
@@ -144,6 +162,8 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault()
+            if (result.waiting || blocked) return
+
             const form = new FormData(event.currentTarget)
             const expiry = String(form.get("expiry") ?? "")
             const daily = form.get("daily")
@@ -176,6 +196,11 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
           }}
         >
           <DialogBody className="grid grid-cols-1 gap-4">
+            {blocked && (
+              <p role={unavailable ? "alert" : "status"} className="rounded-md bg-field p-3 text-xs">
+                {blocked}
+              </p>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               <Choice label="Application" options={choices} value={app} change={setApp} disabled={!!current} />
               <Choice
@@ -215,10 +240,16 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
                   setOperations([])
                 }}
               />
-              <Target key={account + kind} account={account} kind={kind} value={target} change={setTarget} />
+              <Target
+                key={JSON.stringify([account, kind])}
+                account={account}
+                kind={kind}
+                value={target}
+                change={setTarget}
+              />
             </div>
             {kind && (
-              <fieldset className="grid max-h-44 gap-2 overflow-auto">
+              <fieldset className="grid max-h-44 gap-2 overflow-auto overscroll-contain">
                 <legend className="mb-2 font-medium">Operations</legend>
                 {available.filter((item) => item.target === kind).map((item) => {
                   const name = String(item.name)
@@ -287,8 +318,11 @@ export function BindingDialog({ current, close }: { current?: Entry; close: () =
           </DialogBody>
           <DialogFooter>
             <DialogClose disabled={result.waiting}>Cancel</DialogClose>
-            <Button type="submit" disabled={result.waiting || !app || !target || !operations.length || !provider}>
-              Save access
+            <Button
+              type="submit"
+              disabled={result.waiting || !!blocked || !app || !target || !operations.length || !provider}
+            >
+              {result.waiting ? "Saving…" : "Save access"}
             </Button>
           </DialogFooter>
         </form>

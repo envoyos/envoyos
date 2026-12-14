@@ -6,6 +6,7 @@ import { AccountDialog } from "../components/AccountDialog.tsx"
 import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
 
 function health(row: Entry) {
+  if (row.state === "disconnected") return "Disconnected"
   if (row.state === "reauthorize" || row.health === "consent") return "Reconnect"
   if (row.health === "healthy") return "Healthy"
   return String(row.health ?? "Unknown")

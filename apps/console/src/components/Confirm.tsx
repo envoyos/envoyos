@@ -46,12 +46,15 @@ export function Confirm(
   const form = useForm({
     defaultValues: { value: "" },
     onSubmit: ({ value: { value } }) => {
+      if (result.waiting || deliveries?.length === 0) return
+
       setStarted(true)
       submit({ row, key: change.key, value })
     }
   })
 
   const danger = [
+    "clear",
     "removeBudget",
     "cancel",
     "remove",
@@ -89,7 +92,7 @@ export function Confirm(
     >
       <DialogContent showClose={false} morph={false} className="w-[min(480px,calc(100%-2rem))]">
         <form
-          className="overflow-y-auto p-5 [&_p]:my-2 [&_p]:text-fg-muted [&_p]:wrap-anywhere [&_label]:grid [&_label]:gap-1.5 [&_label]:mt-3 [&_footer]:flex [&_footer]:justify-end [&_footer]:gap-2 [&_footer]:mt-5"
+          className="overflow-y-auto overscroll-contain p-5 text-left [&_p]:my-2 [&_p]:text-fg-muted [&_p]:wrap-anywhere [&_label]:grid [&_label]:gap-1.5 [&_label]:mt-3 [&_footer]:flex [&_footer]:justify-end [&_footer]:gap-2 [&_footer]:mt-5"
           onSubmit={(event) => {
             event.preventDefault()
             void form.handleSubmit()
@@ -97,6 +100,13 @@ export function Confirm(
         >
           <DialogTitle className="text-[15px] font-semibold">{labels[action]}?</DialogTitle>
           <p>{title(row)} {row.id != null && <small className="ml-2 text-fg-muted">{String(row.id)}</small>}</p>
+          {action === "clear" && (
+            <p>
+              {row.app === "*" && row.category === "*"
+                ? "This removes your default delivery schedule and limits."
+                : "Notifications will follow the next matching rule."}
+            </p>
+          )}
           {action === "disconnect" && (
             <p>Apps using this account will lose access. Check the app list before continuing.</p>
           )}
@@ -124,7 +134,7 @@ export function Confirm(
                     : "Reason for retry"}
                   <Input
                     name={field.name}
-                    readOnly={!!deliveries}
+                    readOnly={!!deliveries || result.waiting}
                     value={field.state.value}
                     aria-invalid={!field.state.meta.isValid}
                     onBlur={field.handleBlur}

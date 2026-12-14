@@ -2,6 +2,12 @@
 
 Console lets the owner inspect workloads, manage access, and configure services. Run `pnpm preview:console` at the repository root and open the [sample workspace](http://localhost:4004/?preview=workspace).
 
+## Check a new installation
+
+Open the [empty overview](http://localhost:4004/overview?preview=empty). The setup checklist opens automatically when no independent apps are installed. Check provider configuration and recovery evidence before putting data on the installation. An app is optional.
+
+Press Ctrl+B or Cmd+B to toggle navigation. Ctrl+K or Cmd+K opens search. In **Settings**, review **Notifications** for verified destinations before adding delivery rules. Inbox receives alerts even when no channel is connected.
+
 ## Change a page
 
 1. Find the file route in [routes](src/routes/_app). Update its screen and data access in the matching [feature](src/features).

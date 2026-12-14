@@ -2,7 +2,9 @@
 
 Sign in as the owner on the Console host. For development, use the HTTPS address printed by `pnpm dev`, including the port. Press Cmd+K or Ctrl+K to search pages and loaded records. Pin frequently used pages with the star.
 
-Open Settings at the bottom of the sidebar for Data, Connections, Access and Settings. Select Console to go back. Drag the sidebar edge left to hide it or drag from the left edge to reopen it. The header button also toggles the sidebar.
+Open Settings at the bottom of the sidebar for Data, Connections, Access and Settings. Select Console to go back. Drag the sidebar edge left to hide it or drag from the left edge to reopen it. Press Cmd+B or Ctrl+B to toggle the sidebar.
+
+On Overview, expand **Setup checklist**. Check provider failures, the latest verified checkpoint, the archive and the most recent restore test. Open Applications to review a disabled or unhealthy installation. The checklist opens automatically when no independent apps are installed. You can use the core without installing an app.
 
 Collections open in Table unless you saved a different layout. In Display options, choose Board or Timeline where available, or reset to Table. On Runs and Queues, select a status in the chart legend to filter the table. Counts reflect all records loaded for the chart.
 

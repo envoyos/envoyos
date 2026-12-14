@@ -6,10 +6,16 @@ import { display } from "../../../lib/records.ts"
 export function SessionsScreen() {
   const { rows } = useScreen()
   if (!rows.length) return <ResourceList />
+  const now = Date.now()
+  const verified = rows.flatMap((row) => typeof row.verified === "number" ? [row.verified] : [])
+  const expiring = rows.flatMap((row) =>
+    !row.revoked && typeof row.expires === "number" && row.expires > now ? [row.expires] : []
+  )
+
   const readings = [
     ["Sessions on this page", rows.length.toLocaleString()],
-    ["Last verification", display("verified", Math.max(...rows.map((row) => Number(row.verified))))],
-    ["Next expiry", display("expires", Math.min(...rows.map((row) => Number(row.expires))))]
+    ["Last verification", display("verified", verified.length ? Math.max(...verified) : undefined)],
+    ["Next expiry", display("expires", expiring.length ? Math.min(...expiring) : undefined)]
   ]
   return (
     <ResourceList>

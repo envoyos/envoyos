@@ -42,7 +42,7 @@ export const descriptions = {
   backups:
     "Find the latest verified recovery point, compare backup sizes and inspect verification status before a restore.",
   providers: "Manage encrypted API keys and check which models each connection offers.",
-  models: "Set capabilities and prices for reusable model profiles.",
+  models: "Create reusable model profiles and check provider pricing availability.",
   "ai-access": "Choose which model each application can use for a task.",
   agents:
     "Inspect registered agents and their available capabilities before reviewing recent tasks and execution outcomes.",
@@ -59,7 +59,7 @@ export const descriptions = {
   executions: "Inspect requests to connected services, review outcomes and follow the history of provider operations.",
   webhooks:
     "Inspect webhook subscriptions and delivery status to troubleshoot events exchanged with external services.",
-  notifications: "Manage delivery preferences, review notification rules and choose quiet hours for workspace alerts.",
+  notifications: "Connect a private Telegram chat and review your delivery channels.",
   logs:
     "Filter server logs by application, severity and time range. Inspect individual entries and open related request traces.",
   traces:
@@ -82,6 +82,5 @@ export const descriptions = {
   audit: "Review administrative actions, check when access changed and inspect security events recorded by workspace.",
   updates: "Check for releases, review migrations and manage the apps available on this installation.",
   services: "Check configured providers and service availability.",
-  settings:
-    "Choose which sections appear in the sidebar and adjust the appearance and navigation of your private console."
+  settings: "Choose delivery channels, quiet hours and digest schedules for each application and category."
 } satisfies Record<Page, string>

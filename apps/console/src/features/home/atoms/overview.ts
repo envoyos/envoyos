@@ -6,7 +6,6 @@
 import { Effect } from "effect"
 
 import type { Projection } from "../../../atoms/context.ts"
-import { executionRunsAtom } from "../../../atoms/runs.ts"
 import { sampleAtom } from "../../../atoms/samples.ts"
 
 /**
@@ -17,7 +16,7 @@ import { sampleAtom } from "../../../atoms/samples.ts"
  */
 export const homeQueries = {
   "overview": Effect.fnUntraced(function*({ since }, get) {
-    const summaries = yield* Effect.forEach(
+    return yield* Effect.forEach(
       ["health", "infrastructure", "database", "workflows", "storage", "errors"] as const,
       (name) =>
         get.result(sampleAtom(name, since)).pipe(
@@ -30,9 +29,5 @@ export const homeQueries = {
         ),
       { concurrency: 3 }
     )
-
-    const runs = yield* get.result(executionRunsAtom)
-
-    return [...summaries, ...runs.slice(0, 12).map((item) => ({ ...item, section: "Runs" }))]
   })
 } satisfies Record<string, Projection>

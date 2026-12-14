@@ -5,53 +5,21 @@
  */
 
 import { Installed } from "@envoyos/api/Installations"
-import { AppMark } from "@envoyos/react-host/AppLabel"
 import { Button } from "@envoyos/ui/button"
 import { Schema } from "effect"
 import { useState } from "react"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"
 import { Status } from "../../../components/Status.tsx"
 import type { bind } from "../../../lib/atomRegistry.ts"
-import { type Entry, keyOf, title, type View } from "../../../lib/records.ts"
+import { type Entry, keyOf, type View } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
 import { ApplicationIntelligence } from "../../intelligence/components/ApplicationIntelligence.tsx"
 import type { Page } from "../../shell/model/pages.ts"
+import { ApplicationIdentity } from "./ApplicationIdentity.tsx"
 import { ApplicationWorkloads } from "./ApplicationWorkloads.tsx"
 import { InstallationPanel } from "./InstallationPanel.tsx"
 
 type Link = (page: Page, id?: string) => string
-
-/** @stability unstable */
-export function ApplicationIdentity({ app, detail }: { app: Entry; detail?: string }) {
-  const installed = Schema.is(Installed)(app.installation) ? app.installation : undefined
-  const host = typeof app.host === "string" ? app.host : ""
-  return (
-    <div className="flex min-w-0 items-center gap-3">
-      <AppMark app={keyOf(app)} large />
-      <div className="min-w-0">
-        <h2 className="truncate font-semibold text-sm">
-          {detail
-            ? <a data-record="" href={detail} className="after:absolute after:inset-0 after:rounded-xl">{title(app)}</a>
-            : title(app)}
-        </h2>
-        <p className="truncate text-xs text-fg-muted">
-          {installed && (!installed.web || installed.status !== "active" || !installed.healthy) ? host : host
-            ? (
-              <a
-                className="relative hover:text-fg hover:underline underline-offset-2"
-                href={installed?.origin ?? "https://" + host}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {host}
-              </a>
-            )
-            : keyOf(app)}
-        </p>
-      </div>
-    </div>
-  )
-}
 
 interface Props {
   app: Entry
@@ -70,10 +38,10 @@ export function ApplicationScreen(props: Props) {
   const { app } = props
   const [intelligence, setIntelligence] = useState(false)
   return (
-    <article className="mx-auto grid max-w-5xl gap-5 px-4 pt-7 pb-20 @min-[640px]:px-8">
+    <article className="mx-auto grid max-w-5xl grid-cols-1 gap-5 px-4 pt-7 pb-20 @min-[640px]:px-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <ApplicationIdentity app={app} />
-        <div className="ml-auto flex items-center gap-4">
+        <div className="ml-auto flex flex-wrap items-center gap-4">
           <nav className="flex gap-4 text-xs font-medium text-fg-muted [&_a:hover]:text-fg">
             {(["logs", "traces"] as const).map((page) => (
               <a key={page} className="capitalize" href={props.href(page) + "&app=" + encodeURIComponent(keyOf(app))}>

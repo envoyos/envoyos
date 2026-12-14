@@ -67,6 +67,8 @@ export function state(row: Entry) {
   if (row.deleted) return "Deleted"
   if (row.paused === true) return "Paused"
   if (typeof row.expires === "number" && row.expires < Date.now()) return "Expired"
+  if (row.state === "disconnected") return "Disconnected"
+  if (row.state === "reauthorize") return "Reconnect"
   if (row.online === false) return "Offline"
   return String(
     row.status ?? row.health ?? row.state ?? row.outcome ?? row.decision ?? row.severity ?? row.freshness ??

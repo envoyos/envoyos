@@ -18,7 +18,7 @@ export function StatGrid({ items: readings }: { items?: ReturnType<typeof useScr
         const value = row.value ?? row.values
         return (
           <div key={keyOf(row)} data-surface="card" className="rounded-lg bg-panel p-4 min-w-0">
-            <dt className="flex min-h-6 items-center justify-between gap-2 text-xs text-fg-muted">
+            <dt className="flex min-h-6 wrap-anywhere items-center justify-between gap-2 text-xs text-fg-muted">
               {label[0]?.toUpperCase() + label.slice(1)}
               {row.freshness !== undefined ? <SampleStatus row={row} /> : <RowActions row={row} />}
             </dt>

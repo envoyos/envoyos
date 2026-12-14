@@ -3,18 +3,24 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { useQuery } from "@envoyos/react/Requests"
+import { Button } from "@envoyos/ui/button"
 import { ArrowUpRight } from "@envoyos/ui/icons"
+
 import { Collection } from "../../../components/Collection.tsx"
 import { MetricTrend } from "../../../components/MetricTrend.tsx"
 import { Status } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { display, type Entry, keyOf, title } from "../../../lib/records.ts"
 import { type Page, pages } from "../../shell/model/pages.ts"
+import { SetupChecklist } from "../components/SetupChecklist.tsx"
 
 function Samples({ rows, href }: { rows: ReadonlyArray<Entry>; href: (page: Page) => string }) {
+  if (!rows.length) return null
+
   return (
     <section
-      className="grid grid-cols-2 gap-2 p-3.5 @min-[720px]:grid-cols-3 @min-[720px]:gap-2.5 @min-[720px]:p-6 [&_time]:@max-[720px]:hidden"
+      className="grid grid-cols-2 gap-2 p-3.5 @min-[720px]:grid-cols-3 @min-[720px]:gap-2.5 @min-[720px]:p-[22px] [&_time]:@max-[720px]:hidden"
       aria-label="System health"
     >
       {rows.map((row) => {
@@ -47,7 +53,7 @@ function Samples({ rows, href }: { rows: ReadonlyArray<Entry>; href: (page: Page
               )}
             <MetricTrend row={row} />
             <footer className="flex flex-wrap items-center justify-between gap-1 mt-auto pt-3 text-[11px]">
-              {row.freshness === "unavailable" && <Status row={row} />}
+              {row.freshness !== "current" && <Status row={row} />}
               {typeof row.collectedAt === "number" && (
                 <time className="ml-auto">{new Date(row.collectedAt).toLocaleTimeString()}</time>
               )}
@@ -67,10 +73,22 @@ function Samples({ rows, href }: { rows: ReadonlyArray<Entry>; href: (page: Page
  */
 export function OverviewScreen() {
   const screen = useScreen()
+  const { result, refresh } = useQuery(screen.operator.list({ ...screen.view, page: "runs", id: "", before: "" }))
+
   return (
     <>
-      <Samples rows={screen.rows.filter((row) => row.freshness)} href={screen.href} />
-      <Collection {...screen} />
+      <SetupChecklist />
+      <Samples rows={screen.rows} href={screen.href} />
+      {result._tag === "Success" ?
+        <Collection {...screen} rows={result.value.slice(0, 12)} /> :
+        result._tag === "Initial" ?
+        <p role="status" className="p-5 text-fg-muted">Loading recent runs…</p> :
+        (
+          <div role="alert" className="flex items-center gap-3 p-5 text-fg-muted">
+            Recent runs unavailable.
+            <Button size="sm" variant="secondary" onClick={refresh}>Try again</Button>
+          </div>
+        )}
     </>
   )
 }

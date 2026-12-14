@@ -81,7 +81,16 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         status: "Incomplete",
         detail: "Install clamscan on the server"
       })
-      assert.strictEqual(local.find((row) => row.name === "OCR")?.status, "Incomplete")
+      assert.strictEqual(local.find((row) => row.name === "OCR")?.status, "Off")
+      assert.strictEqual(local.find((row) => row.name === "PDF")?.status, "Off")
+      const previews = yield* inspect({ UPLOAD_PREVIEWS: "true", PATH: "" })
+      assert.strictEqual(previews.find((row) => row.name === "OCR")?.status, "Off")
+      assert.strictEqual(previews.find((row) => row.name === "PDF")?.status, "Incomplete")
+      for (const settings of [{ UPLOAD_OCR: "true" }, { OCR_PROVIDER: "tesseract", PDF_PROVIDER: "local" }] as const) {
+        const requested = yield* inspect({ ...settings, PATH: "" })
+        assert.strictEqual(requested.find((row) => row.name === "OCR")?.status, "Incomplete")
+        assert.strictEqual(requested.find((row) => row.name === "PDF")?.status, "Incomplete")
+      }
       assert.strictEqual(local.find((row) => row.name === "Geocoding")?.status, "Off")
       const disabled = yield* inspect({ SCAN_PROVIDER: "" })
       assert.strictEqual(disabled.find((row) => row.name === "Upload scanning")?.status, "Off")

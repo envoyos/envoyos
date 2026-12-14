@@ -145,6 +145,12 @@ export const infrastructure = Effect.gen(function*() {
     if (missing.length) return { ...row, status: "Incomplete", detail: "Missing " + missing.join(", ") }
     const executable = executables[key + ":" + provider]
     if (executable && !(yield* installed(executable))) {
+      if ((key === "OCR" || key === "PDF") && !(yield* configured(key + "_PROVIDER"))) {
+        // Upload OCR also renders the first page of PDFs, even if previews are disabled.
+        const required = (yield* Config.Boolean("UPLOAD_OCR").pipe(Config.withDefault(false))) ||
+          (key === "PDF" && (yield* Config.Boolean("UPLOAD_PREVIEWS").pipe(Config.withDefault(false))))
+        if (!required) return { ...row, status: "Off", detail: "Optional processor not installed" }
+      }
       return { ...row, status: "Incomplete", detail: "Install " + executable + " on the server" }
     }
     const check = Effect.gen(function*() {

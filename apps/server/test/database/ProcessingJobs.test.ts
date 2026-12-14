@@ -7,6 +7,7 @@ import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import { eq } from "drizzle-orm"
 import { ConfigProvider, Effect, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
+import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import sharp from "sharp"
 
@@ -53,6 +54,10 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Processing jobs", (it) => {
 
         for (const attempts of [1, 2, 3, 4]) {
           assert.containsSubset(yield* outage, { state: "retry", attempts })
+          yield* TestClock.adjust("999 millis")
+          assert.containsSubset(yield* outage, { state: "retry", attempts })
+          assert.strictEqual(calls, attempts)
+          yield* TestClock.adjust("1 millis")
         }
         assert.containsSubset(yield* outage, { state: "rejected", attempts: 5 })
         assert.containsSubset(yield* outage, { state: "rejected", attempts: 5 })

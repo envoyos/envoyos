@@ -124,7 +124,8 @@ export const runJob = Effect.fn("Processing.run")(
     const rendersPdf = kind === "ocr" && input.mediaType === "application/pdf" &&
       external.includes(yield* pdfProvider)
     if (!consent && (sendsOutput || rendersPdf || external.includes(implementation))) return yield* denied
-    const { tx, now } = call
+    const { tx } = call
+    const now = yield* Clock.currentTimeMillis
     const fields = {
       app: access.app,
       owner: access.owner,
@@ -141,7 +142,7 @@ export const runJob = Effect.fn("Processing.run")(
       .onConflictDoUpdate({
         target: [processingJobs.objectId, processingJobs.kind, processingJobs.implementation],
         set: { state: "running", consent, updatedAt: now, attempts: sql`${processingJobs.attempts} + 1` },
-        setWhere: sql`${processingJobs.state} = 'retry' or
+        setWhere: sql`(${processingJobs.state} = 'retry' and ${processingJobs.updatedAt} <= ${now - 1000}) or
           (${processingJobs.state} = 'running' and ${processingJobs.updatedAt} <= ${now - 660000})`
       }).returning()
 

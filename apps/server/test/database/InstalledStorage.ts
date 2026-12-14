@@ -8,6 +8,7 @@ import { sharing } from "@envoyos/sharing/Shares"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
+import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import sharp from "sharp"
 import { resourceVersion } from "../../src/modules/storage/Access.ts"
@@ -102,6 +103,7 @@ export const installedStorage = Effect.gen(function*() {
   yield* db.update(installations).set({ revision: 2 }).where(eq(installations.id, installation.id))
   yield* Effect.flip(lease)
   yield* db.update(installations).set({ revision: 1 }).where(eq(installations.id, installation.id))
+  yield* TestClock.adjust("1 second")
   assert.containsSubset(yield* invoke("processing.run", job), { state: "completed", attempts: 2 })
 
   const read = { id: first.id }
@@ -150,6 +152,7 @@ export const installedStorage = Effect.gen(function*() {
     )
   yield* Effect.flip(scan(false, { clean: true }))
   assert.containsSubset(yield* scan(true, {}), { state: "retry", attempts: 1 })
+  yield* TestClock.adjust("1 second")
   assert.containsSubset(yield* scan(true, { clean: false }), { state: "rejected", attempts: 2 })
   const overview = yield* db.transaction((tx) => storageInventory({ ...request, tx }, "uploads"))
   const scanJob = overview.find((row) => "name" in row && row.name === "scan")

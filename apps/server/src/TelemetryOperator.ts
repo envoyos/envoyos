@@ -73,7 +73,7 @@ export function logPage(rows: typeof Telemetry.records.Type["rows"], previous: C
     lines.push(line)
   }
 
-  const gap = rows.length >= 100 && lines.length > 0 && rows.every((row) => row.at >= previous.at)
+  const gap = previous.at >= 0 && rows.length >= 100 && lines.length > 0 && rows.every((row) => row.at >= previous.at)
 
   return { lines, gap, cursor: { at, seen } }
 }

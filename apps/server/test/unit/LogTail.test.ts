@@ -25,6 +25,7 @@ it("warns when a full log page can hide entries and stays quiet for an unchanged
   const initial = logPage([record({ at: 0 })])
   const burst = logPage(rows, initial.cursor)
 
+  assert.isFalse(logPage(rows).gap)
   assert.isTrue(burst.gap)
   assert.isFalse(logPage(rows, burst.cursor).gap)
   assert.isFalse(logPage(rows, logPage([rows[50]]).cursor).gap)

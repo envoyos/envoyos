@@ -6,7 +6,7 @@
 import { Effect, Fiber, Schema } from "effect"
 import { useEffect, useState } from "react"
 
-import { installation } from "./Branding.tsx"
+import { installation } from "@envoyos/react/Branding"
 
 const Profile = Schema.Struct({
   name: Schema.NullOr(Schema.String),

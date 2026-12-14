@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useQuery } from "@envoyos/react/Requests"
-import { AppLabel } from "@envoyos/ui/app-label"
 import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { ArrowLeftIcon, X } from "@envoyos/ui/icons"

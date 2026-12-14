@@ -1,5 +1,5 @@
+import { previewState } from "@envoyos/react-host/Preview"
 import { installation } from "@envoyos/react/Branding"
-import { previewState } from "@envoyos/ui/preview"
 import { useLayoutEffect, useRef } from "react"
 
 import { Preview, scenarios } from "../../../preview/AccountPreview.tsx"

@@ -1,4 +1,4 @@
-import { AppLabel } from "@envoyos/ui/app-label"
+import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { InfoIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"

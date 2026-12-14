@@ -1,5 +1,5 @@
+import { appName } from "@envoyos/react-host/AppLabel"
 import { useQuery } from "@envoyos/react/Requests"
-import { appName } from "@envoyos/ui/app-label"
 import { Button } from "@envoyos/ui/button"
 import { PlusIcon } from "@envoyos/ui/icons"
 import { useState } from "react"

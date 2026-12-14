@@ -19,7 +19,7 @@ function checkBoundary(file: string, target: string) {
   if (file.startsWith("core/") && /^(apps|modules|fixtures\/apps)\//.test(target)) {
     return "core cannot import an application"
   }
-  if (/^packages\/(sdk|runtime|testing)\/src\//.test(file)) {
+  if (/^packages\/(sdk|runtime|testing|react|ui)\/src\//.test(file)) {
     const source = file.split("/")[1]
     const allowed = target.startsWith("packages/" + source + "/src/") ||
       (source !== "sdk" && target.startsWith("packages/sdk/src/"))

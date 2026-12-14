@@ -309,7 +309,7 @@ export function SidebarContent({
   className,
   children,
   ...props
-}: ComponentProps<typeof motion.div>) {
+}: Omit<ComponentProps<"div">, "onDrag" | "onDragStart" | "onDragEnd" | "onAnimationStart" | "style">) {
   return (
     <motion.div
       {...props}

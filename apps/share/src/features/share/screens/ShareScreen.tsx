@@ -3,10 +3,10 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { identity } from "@envoyos/ui/branding"
+import { identity } from "@envoyos/react-host/IdentityMark"
 import { ArrowUpRight, CloudUpload, Download, FileText, Link2, Link2Off, Send } from "@envoyos/ui/icons"
 
-import { AccessPanel } from "@envoyos/ui/access-panel"
+import { AccessPanel } from "@envoyos/react-host/AccessPanel"
 import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
 import { Textarea } from "@envoyos/ui/textarea"

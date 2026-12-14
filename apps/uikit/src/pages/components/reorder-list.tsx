@@ -1,4 +1,4 @@
-import { AppLabel, appName, appNames } from "@envoyos/ui/app-label"
+import { AppLabel, appName, appNames } from "@envoyos/react-host/AppLabel"
 import { ReorderList } from "@envoyos/ui/reorder-list"
 import { useState } from "react"
 import { Preview, Section } from "../../docs/kit.tsx"

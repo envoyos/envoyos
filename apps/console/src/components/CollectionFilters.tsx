@@ -1,4 +1,4 @@
-import { AppMark } from "@envoyos/ui/app-label"
+import { AppMark } from "@envoyos/react-host/AppLabel"
 import { DatePicker, DatePickerContent, DatePickerInput, DatePickerTrigger } from "@envoyos/ui/date-picker"
 import {
   DropdownMenuItem,

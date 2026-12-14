@@ -1,6 +1,6 @@
 import { assignment, profile, supports, workloads } from "@envoyos/protocol/AI"
+import { AppLabel, AppMark, appName } from "@envoyos/react-host/AppLabel"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
-import { AppLabel, AppMark, appName } from "@envoyos/ui/app-label"
 import { Button } from "@envoyos/ui/button"
 import { LinkIcon, PlusIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"

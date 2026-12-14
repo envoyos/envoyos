@@ -1,0 +1,6 @@
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss" source(none);
+@import "./index.css";
+
+@source "../src";
+@source "../dist";

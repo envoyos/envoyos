@@ -1,13 +1,13 @@
-import { Preferences } from "@envoyos/react/Preferences"
+import { Preferences } from "@envoyos/react-host/Preferences"
 /**
  * Console owns its session, router and isolated preview.
  * @stability unstable
  * @since 0.0.1
  */
 import "./styles.css"
+import { IdentityMark } from "@envoyos/react-host/IdentityMark"
+import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
 import { installation, origins } from "@envoyos/react/Branding"
-import { IdentityMark } from "@envoyos/ui/branding"
-import { PreviewPanel, previewState } from "@envoyos/ui/preview"
 import { bindTheme, initializeTheme } from "@envoyos/ui/theme"
 import { RouterProvider } from "@tanstack/react-router"
 import { Effect } from "effect"

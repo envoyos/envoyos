@@ -5,6 +5,9 @@
       "path": "packages/react"
     },
     {
+      "path": "packages/react-host"
+    },
+    {
       "path": "core/database"
     },
     {

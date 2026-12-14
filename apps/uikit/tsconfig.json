@@ -26,6 +26,9 @@
     },
     {
       "path": "../../packages/protocol"
+    },
+    {
+      "path": "../../packages/react-host"
     }
   ]
 }

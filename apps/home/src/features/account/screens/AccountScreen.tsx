@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useOwner } from "@envoyos/react/Owner"
-import { AccessPanel } from "@envoyos/ui/access-panel"
-import { identity, IdentityMark } from "@envoyos/ui/branding"
+import { AccessPanel } from "@envoyos/react-host/AccessPanel"
+import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
+import { useOwner } from "@envoyos/react-host/Owner"
 import { Button } from "@envoyos/ui/button"
 import {
   ChevronRight,

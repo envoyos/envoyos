@@ -437,7 +437,7 @@ export function DataTable<TData extends RowData>({
     [reveal, visibleRows.length]
   )
 
-  // Every table on a page registers these; only the one under the pointer or focus is enabled.
+  // A focused table owns shortcuts even when the pointer moves over another table.
   useHotkey("/", () => search.current?.focus(), { enabled: active && searchable, conflictBehavior: "allow" })
   useHotkey("J", () => move(1), { enabled: active, conflictBehavior: "allow" })
   useHotkey("K", () => move(-1), { enabled: active, conflictBehavior: "allow" })
@@ -481,28 +481,20 @@ export function DataTable<TData extends RowData>({
     if (!element) {
       return undefined
     }
-    const enter = () => setActive(true)
-    const leave = (event: Event) => {
-      if (event instanceof FocusEvent && element.contains(event.relatedTarget as Node | null)) {
-        return
-      }
-      if (event.type === "focusout" && element.matches(":hover")) {
-        return
-      }
-      if (event.type === "pointerleave" && element.contains(document.activeElement)) {
-        return
-      }
-      setActive(false)
+    const update = () => {
+      const focused = document.activeElement?.closest("[data-shortcut-table]")
+      setActive(focused ? focused === element : element.matches(":hover"))
     }
-    element.addEventListener("focusin", enter)
-    element.addEventListener("pointerenter", enter)
-    element.addEventListener("focusout", leave)
-    element.addEventListener("pointerleave", leave)
+    update()
+    document.addEventListener("focusin", update)
+    document.addEventListener("focusout", update)
+    element.addEventListener("pointerenter", update)
+    element.addEventListener("pointerleave", update)
     return () => {
-      element.removeEventListener("focusin", enter)
-      element.removeEventListener("pointerenter", enter)
-      element.removeEventListener("focusout", leave)
-      element.removeEventListener("pointerleave", leave)
+      document.removeEventListener("focusin", update)
+      document.removeEventListener("focusout", update)
+      element.removeEventListener("pointerenter", update)
+      element.removeEventListener("pointerleave", update)
     }
   }, [])
 
@@ -548,6 +540,7 @@ export function DataTable<TData extends RowData>({
         <section
           aria-label={label}
           ref={root}
+          data-shortcut-table=""
           className={cn("@container/grid relative flex min-w-0 w-full flex-col gap-3", className)}
         >
           {!searchable && toolbar === undefined && hideable.length === 0 ?

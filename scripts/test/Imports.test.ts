@@ -4,6 +4,8 @@ import { inspectImports } from "../Imports.ts"
 it("rejects forbidden imports through re-exports, relative paths and deferred imports", () => {
   const problems = inspectImports(
     new Map([
+      ["packages/react/src/Owner.ts", "export * from \"@envoyos/client\""],
+      ["packages/ui/src/Theme.ts", "import \"@envoyos/client\""],
       ["packages/sdk/src/Api.ts", "import type { User } from \"@envoyos/database/User\""],
       ["packages/runtime/src/Session.ts", "export * from \"../../protocol/src/Operator.ts\""],
       ["apps/share/src/client.ts", "import \"node:crypto\""],
@@ -27,6 +29,8 @@ it("rejects forbidden imports through re-exports, relative paths and deferred im
     ])
   )
   assert.deepStrictEqual(problems.map((p) => p.split(": ")[0]), [
+    "packages/react/src/Owner.ts imports @envoyos/client",
+    "packages/ui/src/Theme.ts imports @envoyos/client",
     "packages/sdk/src/Api.ts imports @envoyos/database/User",
     "packages/runtime/src/Session.ts imports ../../protocol/src/Operator.ts",
     "apps/share/src/client.ts imports node:crypto",

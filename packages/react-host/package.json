@@ -1,0 +1,23 @@
+{
+  "name": "@envoyos/react-host",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.tsx",
+    "./access.css": "./src/access.css"
+  },
+  "dependencies": {
+    "@effect/atom-react": "4.2.1",
+    "@envoyos/client": "workspace:*",
+    "@envoyos/react": "workspace:*",
+    "@envoyos/ui": "workspace:*",
+    "@tanstack/react-pacer": "0.24.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "effect": "catalog:",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "usehooks-ts": "3.1.1"
+  }
+}

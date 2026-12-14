@@ -5,7 +5,7 @@
  * @since 0.0.1
  */
 import { makeClient, workspaceClient } from "@envoyos/client/Client"
-import { subscribe } from "@envoyos/client/Live"
+import { subscribe } from "@envoyos/react/Live"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 

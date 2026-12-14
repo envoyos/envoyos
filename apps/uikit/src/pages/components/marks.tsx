@@ -1,4 +1,4 @@
-import { AppLabel, AppMark, appNames } from "@envoyos/ui/app-label"
+import { AppLabel, AppMark, appNames } from "@envoyos/react-host/AppLabel"
 import { ProviderMark, providerNames } from "@envoyos/ui/provider-mark"
 import { ViewIcon, viewIcons } from "@envoyos/ui/view-icon"
 import { Preview, Section } from "../../docs/kit.tsx"

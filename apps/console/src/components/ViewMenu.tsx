@@ -1,4 +1,4 @@
-import { AppLabel } from "@envoyos/ui/app-label"
+import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { CircleAlertIcon } from "@envoyos/ui/icons"
 import { ProviderMark } from "@envoyos/ui/provider-mark"
 import { providerName } from "../features/intelligence/model/providerName.ts"

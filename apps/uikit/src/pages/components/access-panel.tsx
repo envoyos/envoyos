@@ -1,4 +1,4 @@
-import { AccessPanel } from "@envoyos/ui/access-panel"
+import { AccessPanel } from "@envoyos/react-host/AccessPanel"
 import { Button } from "@envoyos/ui/button"
 import { ThemeSwitch } from "@envoyos/ui/theme"
 

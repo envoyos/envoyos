@@ -1,11 +1,10 @@
 import { assert, it } from "@effect/vitest"
-import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Deferred, Effect } from "effect"
-import { FetchHttpClient, HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { Reactivity } from "effect/reactivity"
-import { preferenceRequest } from "../src/Preferences.tsx"
+import { AtomRegistry } from "effect/reactivity"
 
-import { createRuntime } from "../src/Runtime.tsx"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import { createRuntime, useCapability, useSession } from "../src/Runtime.tsx"
 
 it.effect("loader and screen share a read until a newer resource revision arrives", () => Effect.gen(function*() {
   const scope = { principal: "owner", app: "studio", grantRevision: "1" }
@@ -57,66 +56,48 @@ it.effect("revoking the grant interrupts a pending write", () => Effect.gen(func
   yield* Deferred.await(stopped)
 }))
 
-it.effect("a schedule write refreshes its lists and detail, while reconnect refreshes every live resource", () =>
+it.effect("successful commands refresh the current grant immediately and failures leave the view alone", () =>
   Effect.gen(function*() {
-    const reactivity = yield* Reactivity.make
-    const invalidated = new Set<string>()
-    const subscriptions = {
-      schedules: queryKeys.schedules.list,
-      current: queryKeys.schedules.detail("daily"),
-      other: queryKeys.schedules.detail("weekly"),
-      runs: queryKeys.runs.list
-    }
-    for (const [name, keys] of Object.entries(subscriptions)) {
-      reactivity.registerUnsafe(keys, () => invalidated.add(name))
-    }
+    const runtime = createRuntime({ app: "journal", principal: "owner", grantRevision: "1" })
+    const other = createRuntime({ app: "journal", principal: "guest", grantRevision: "1" })
+    let reads = 0
+    const entries = runtime.query("entries", () => Effect.sync(() => ++reads))("")
+    const save = (valid: boolean) => valid ? Effect.succeed("saved") : Effect.fail("invalid")
+    const command = runtime.mutation(save, [entries])
+    assert.throws(() => other.mutation(save, [entries]), Error)
 
-    yield* reactivity.invalidate(queryKeys.schedules.changed("daily"))
+    runtime.registry.mount(entries.atom)
+    runtime.registry.mount(command.atom)
+    assert.strictEqual(yield* entries.preload, 1)
 
-    assert.deepEqual([...invalidated].sort(), ["current", "schedules"])
-    invalidated.clear()
+    runtime.registry.set(command.atom, true)
+    assert.strictEqual(yield* AtomRegistry.getResult(runtime.registry, command.atom), "saved")
+    assert.strictEqual(yield* entries.preload, 2)
 
-    yield* reactivity.invalidate(queryKeys.reconnect)
-
-    assert.deepEqual([...invalidated].sort(), ["current", "other", "runs", "schedules"])
+    runtime.registry.set(command.atom, false)
+    assert.strictEqual(yield* Effect.flip(AtomRegistry.getResult(runtime.registry, command.atom)), "invalid")
+    assert.strictEqual(yield* entries.preload, 2)
+    runtime.revoke()
+    other.revoke()
   }))
 
-it.effect("a sidebar change preserves a concurrent appearance update after a revision conflict", () =>
-  Effect.gen(function*() {
-    let revision = 0
-    const requests: Array<string> = []
-    const bodies: Array<unknown> = []
-    const proofs: Array<string | undefined> = []
-    const serve = HttpEffect.toWebHandler(Effect.gen(function*() {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      requests.push(request.method + " " + new URL(request.url, "https://api.example.org").pathname)
-      const record = {
-        key: "ui.console",
-        source: "owner",
-        revision,
-        value: { version: 1, values: { theme: revision ? "dark" : "light" } }
-      }
-      if (request.method === "GET") return HttpServerResponse.jsonUnsafe(record)
-      proofs.push(request.headers["x-csrf"])
-      const payload = yield* request.json.pipe(Effect.orDie)
-      bodies.push(payload)
-      if (!revision++) return HttpServerResponse.jsonUnsafe({ _tag: "Conflict" }, { status: 409 })
-      return HttpServerResponse.jsonUnsafe({
-        ...record,
-        revision,
-        value: { version: 1, values: { theme: "dark", "sidebar.pins": ["runs"] } }
-      })
-    }))
-    const values = yield* preferenceRequest(
-      "console",
-      { origin: "https://api.example.org", csrf: "proof" },
-      { "sidebar.pins": ["runs"] }
-    ).pipe(Effect.provideService(FetchHttpClient.Fetch, (url, init) => serve(new Request(url, init))))
-    assert.deepStrictEqual(proofs, ["proof", "proof"])
-    assert.deepStrictEqual(bodies[1], { revision: 1, scope: "owner", value: { version: 1, values } })
-    assert.deepStrictEqual(values, { theme: "dark", "sidebar.pins": ["runs"] })
-    assert.deepStrictEqual(
-      requests,
-      ["GET", "POST", "GET", "POST"].map((method) => method + " /system/settings/ui.console")
-    )
-  }))
+it("exposes capabilities only inside the matching actor's active grant", () => {
+  const grant = {
+    app: "journal",
+    principal: "writer",
+    grantRevision: "2",
+    session: { actor: { id: "writer", kind: "guest", fresh: true }, csrf: "proof" },
+    capabilities: { "ai.generate": { _tag: "QuotaExceeded" } }
+  } as const
+  assert.throws(() => createRuntime({ ...grant, principal: "owner" }), Error)
+  const runtime = createRuntime(grant)
+
+  function Feature() {
+    return [useSession()?.actor.id, useCapability("ai.generate")._tag, useCapability("contacts.read")._tag].join("/")
+  }
+
+  const page = createElement(runtime.Boundary, { denied: "expired", children: createElement(Feature) })
+  assert.strictEqual(renderToStaticMarkup(page), "writer/QuotaExceeded/NotConfigured")
+  runtime.revoke()
+  assert.strictEqual(renderToStaticMarkup(page), "expired")
+})

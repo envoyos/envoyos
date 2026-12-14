@@ -2,19 +2,84 @@
   "name": "@envoyos/react",
   "version": "0.0.1",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
-    "./*": "./src/*.tsx"
+    "./Access": {
+      "workspace-source": "./src/Access.tsx",
+      "types": "./dist/Access.d.ts",
+      "default": "./dist/Access.js"
+    },
+    "./Branding": {
+      "workspace-source": "./src/Branding.tsx",
+      "types": "./dist/Branding.d.ts",
+      "default": "./dist/Branding.js"
+    },
+    "./Browser": {
+      "workspace-source": "./src/Browser.tsx",
+      "types": "./dist/Browser.d.ts",
+      "default": "./dist/Browser.js"
+    },
+    "./Live": {
+      "workspace-source": "./src/Live.ts",
+      "types": "./dist/Live.d.ts",
+      "default": "./dist/Live.js"
+    },
+    "./Preferences": {
+      "workspace-source": "./src/Preferences.tsx",
+      "types": "./dist/Preferences.d.ts",
+      "default": "./dist/Preferences.js"
+    },
+    "./Requests": {
+      "workspace-source": "./src/Requests.tsx",
+      "types": "./dist/Requests.d.ts",
+      "default": "./dist/Requests.js"
+    },
+    "./Runtime": {
+      "workspace-source": "./src/Runtime.tsx",
+      "types": "./dist/Runtime.d.ts",
+      "default": "./dist/Runtime.js"
+    },
+    "./TablePreferences": {
+      "workspace-source": "./src/TablePreferences.tsx",
+      "types": "./dist/TablePreferences.d.ts",
+      "default": "./dist/TablePreferences.js"
+    }
   },
+  "files": [
+    "dist/Access.js",
+    "dist/Access.d.ts",
+    "dist/Branding.js",
+    "dist/Branding.d.ts",
+    "dist/Browser.js",
+    "dist/Browser.d.ts",
+    "dist/Live.js",
+    "dist/Live.d.ts",
+    "dist/Preferences.js",
+    "dist/Preferences.d.ts",
+    "dist/Requests.js",
+    "dist/Requests.d.ts",
+    "dist/Runtime.js",
+    "dist/Runtime.d.ts",
+    "dist/TablePreferences.js",
+    "dist/TablePreferences.d.ts"
+  ],
   "dependencies": {
+    "@envoyos/sdk": "workspace:*",
+    "usehooks-ts": "3.1.1"
+  },
+  "devDependencies": {
     "@effect/atom-react": "4.2.1",
-    "@envoyos/client": "workspace:*",
-    "@envoyos/protocol": "workspace:*",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "effect": "catalog:",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "usehooks-ts": "3.1.1"
+    "react-dom": "19.3.1"
+  },
+  "peerDependencies": {
+    "@effect/atom-react": "4.2.1",
+    "effect": "4.2.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

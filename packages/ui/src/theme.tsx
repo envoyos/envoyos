@@ -20,6 +20,7 @@ export const THEME_BOOT_SCRIPT =
 const listeners = new Set<() => void>()
 
 let accountTheme = false
+let pagePreference: ThemePreference | undefined
 let binding: { value: ThemePreference; change: (value: string) => void } | undefined
 
 /** @stability unstable */
@@ -36,6 +37,7 @@ function readPreference(): ThemePreference {
   const configured = document.documentElement.dataset.defaultTheme
   const fallback = configured === "dark" || configured === "light" ? configured : "system"
   if (accountTheme) return fallback
+  if (pagePreference) return pagePreference
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     return stored === "light" || stored === "dark" || stored === "system" ? stored : fallback
@@ -113,13 +115,12 @@ export function useTheme(): {
     }
     if (accountTheme) return
     try {
-      if (next === "system") localStorage.removeItem(STORAGE_KEY)
-      else localStorage.setItem(STORAGE_KEY, next)
+      localStorage.setItem(STORAGE_KEY, next)
+      pagePreference = undefined
     } catch {
-      // Without storage the choice lasts for this page only.
+      pagePreference = next
     }
-    applyTheme(next)
-    for (const listener of listeners) listener()
+    notify()
   }, [])
   return { preference, resolved, setPreference }
 }

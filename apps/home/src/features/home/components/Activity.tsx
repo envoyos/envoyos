@@ -3,11 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Launcher } from "@envoyos/react-host/Launcher"
 import { usePreference } from "@envoyos/react/Access"
 import { origins } from "@envoyos/react/Branding"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { StarIcon } from "@envoyos/ui/icons"
-import { Launcher } from "@envoyos/ui/Launcher"
 import { type ComponentProps, useEffect, useRef } from "react"
 
 import { homeAtom } from "../../../atoms/home.ts"

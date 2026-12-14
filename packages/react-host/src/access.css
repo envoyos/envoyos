@@ -1,3 +1,5 @@
+@source "./";
+
 @layer components {
   .access-shell {
     @apply grid min-h-dvh [grid-template-rows:auto_1fr] grid-cols-[minmax(0,_1fr)] bg-bg text-fg;

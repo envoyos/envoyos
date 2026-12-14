@@ -6,6 +6,7 @@
   "dependencies": {
     "@envoyos/client": "workspace:*",
     "@envoyos/react": "workspace:*",
+    "@envoyos/react-host": "workspace:*",
     "@envoyos/telemetry-browser": "workspace:*",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

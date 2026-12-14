@@ -69,7 +69,7 @@ Run `pnpm events prune` to preview at most 100 completed events. The default win
 Subscribe through the central app API or the app's configured same-origin proxy. For a local example, sign into Alpha and open `/?live`. Beta demonstrates the proxy. The [fixture](../../fixtures/apps/Live.ts) connects before loading its initial value.
 
 ```ts
-import { subscribe } from "@envoyos/client/Live"
+import { subscribe } from "@envoyos/react/Live"
 import { Stream } from "effect"
 
 const changes = subscribe({

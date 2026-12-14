@@ -3,12 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { browserBranding } from "@envoyos/protocol/Branding"
+import { installation as identity } from "@envoyos/react/Branding"
 
-import { BrandMark } from "./logo.tsx"
+import { BrandMark } from "@envoyos/ui/logo"
 
 /** @internal */
-export const identity = browserBranding()
+export { identity }
 
 /**
  * Prefer the operator's logo, then the public owner picture and the bundled mark.

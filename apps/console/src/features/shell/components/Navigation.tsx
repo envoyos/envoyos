@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { useOwner } from "@envoyos/react/Owner"
-import { identity, IdentityMark } from "@envoyos/ui/branding"
+import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
+import { useOwner } from "@envoyos/react-host/Owner"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
   ArrowLeftIcon,

@@ -6,8 +6,8 @@
  */
 import type { ReactNode } from "react"
 
-import { identity, IdentityMark } from "./branding.tsx"
-import { ThemeSwitch } from "./theme.tsx"
+import { ThemeSwitch } from "@envoyos/ui/theme"
+import { identity, IdentityMark } from "./IdentityMark.tsx"
 
 /**
  * Keeps owner navigation out of public pages. Theme preference stays on this origin.

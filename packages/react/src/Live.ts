@@ -6,7 +6,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { LiveMessage } from "@envoyos/api/Live"
+import { LiveMessage } from "@envoyos/sdk/Live"
 import * as Effect from "effect/Effect"
 import * as Metric from "effect/Metric"
 import * as Option from "effect/Option"

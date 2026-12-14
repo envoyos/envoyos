@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { usePreference } from "@envoyos/react/Preferences"
+import { usePreference } from "@envoyos/react-host/Preferences"
 import { useQuery } from "@envoyos/react/Requests"
 import { Identifier } from "@envoyos/ui/identifier"
 import { SearchField } from "@envoyos/ui/input"

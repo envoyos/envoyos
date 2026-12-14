@@ -13,3 +13,5 @@ Run `pnpm test:browser` at the repository root against a [disposable development
 3. For a failed sign-in, check the initial credential state in [Identity.spec.ts](specs/Identity.spec.ts). Recreate the disposable stack before repeating enrollment if the first run already registered an owner.
 
 Keep checks that need a browser here. For endpoint decoding or response policy alone, use the [server suites](../server/test/README.md).
+
+The [UI kit checks](specs/UiKit.spec.ts) run independently with `pnpm test:browser UiKit.spec.ts`. Playwright starts a local catalog server on port 4167 for this suite.

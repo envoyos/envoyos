@@ -25,7 +25,7 @@ export function project(id: string, mode: "system" | "independent" | "headless")
         scripts: { dev: "vite dev", build: "vite build" },
         dependencies: {
           "@envoyos/react": "workspace:*",
-          ...(mode === "system" ? { "@envoyos/ui": "workspace:*" } : {}),
+          ...(mode === "system" ? { "@envoyos/react-host": "workspace:*", "@envoyos/ui": "workspace:*" } : {}),
           effect: "catalog:",
           react: "19.3.1",
           "react-dom": "19.3.1"
@@ -103,7 +103,7 @@ export default defineConfig({
   files.set(
     "web/src/styles.css",
     `@import "${mode === "system" ? "@envoyos/ui/system.css" : "tailwindcss"}";
-@source "./";
+${mode === "system" ? "@import \"@envoyos/react-host/access.css\";\n" : ""}@source "./";
 `
   )
 
@@ -114,13 +114,13 @@ export default defineConfig({
  * @stability unstable
  * @since 0.0.1
  */
-import { installation, origins } from "@envoyos/react/Branding"
-import { session } from "@envoyos/react/Runtime"
 ${
   mode === "system"
-    ? "import { AccessPanel } from \"@envoyos/ui/access-panel\"\n"
+    ? "import { AccessPanel } from \"@envoyos/react-host/AccessPanel\"\n"
     : ""
-}import { Effect } from "effect"
+}import { installation, origins } from "@envoyos/react/Branding"
+import { session } from "@envoyos/react/Runtime"
+import { Effect } from "effect"
 import { createRoot } from "react-dom/client"
 import "./styles.css"
 

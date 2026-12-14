@@ -51,7 +51,7 @@ export function useForm(): FormState {
 }
 
 function readValues(data: FormData): FormValues {
-  const values: Record<string, FormDataEntryValue | Array<FormDataEntryValue>> = {}
+  const values: Record<string, FormDataEntryValue | Array<FormDataEntryValue>> = Object.create(null)
   for (const [name, value] of data) {
     const previous = values[name]
     if (previous === undefined) values[name] = value
@@ -63,7 +63,7 @@ function readValues(data: FormData): FormValues {
 
 /** The browser's own checks (`required`, `type="email"`, `minLength`…), as messages by name. */
 function nativeErrors(form: HTMLFormElement): Record<string, string> {
-  const errors: Record<string, string> = {}
+  const errors: Record<string, string> = Object.create(null)
   for (const element of form.elements) {
     if (
       !(element instanceof HTMLInputElement || element instanceof HTMLSelectElement ||
@@ -78,7 +78,7 @@ function nativeErrors(form: HTMLFormElement): Record<string, string> {
 }
 
 function onlyErrors(errors: FormFieldErrors): Record<string, string> {
-  const kept: Record<string, string> = {}
+  const kept: Record<string, string> = Object.create(null)
   for (const [name, message] of Object.entries(errors)) {
     if (message !== undefined && message !== "") kept[name] = message
   }
@@ -118,6 +118,7 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
   const [formError, setFormError] = useState<string | undefined>(undefined)
   const [pending, setPending] = useState(false)
   const busy = useRef(false)
+  const revision = useRef(0)
   const form = useRef<HTMLFormElement>(null)
 
   const show = useCallback((element: HTMLFormElement, issues: FormIssues) => {
@@ -139,12 +140,16 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
       event.preventDefault()
       if (busy.current) return
       const element = event.currentTarget
+      const submitted = revision.current
       const values = readValues(new FormData(element))
+      const native = nativeErrors(element)
       busy.current = true
       try {
         const checked = validate?.(values)
+        if (checked instanceof Promise) setPending(true)
         const custom = checked instanceof Promise ? await checked : checked
-        const fields = onlyErrors({ ...nativeErrors(element), ...custom })
+        if (submitted !== revision.current || form.current !== element) return
+        const fields = onlyErrors({ ...native, ...custom })
         if (Object.keys(fields).length > 0) {
           show(element, { fields })
           return
@@ -153,10 +158,12 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
         setFormError(undefined)
         setPending(true)
         const result = await onSubmit?.(values, element)
+        if (submitted !== revision.current || form.current !== element) return
         if (result && (result.form !== undefined || Object.keys(onlyErrors(result.fields ?? {})).length > 0)) {
           show(element, result)
         }
       } catch (error) {
+        if (submitted !== revision.current || form.current !== element) return
         show(element, { form: error instanceof Error ? error.message : "Something went wrong. Try again." })
       } finally {
         busy.current = false
@@ -169,10 +176,11 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
   // Editing a field clears its error; the field's next check happens on submit.
   const clearEdited = useCallback(
     (target: EventTarget) => {
+      revision.current++
       if (!(target instanceof Element)) return
       const field = target.closest("[data-form-field]")?.getAttribute("data-form-field")
       const edited = field ?? target.getAttribute("name") ?? ""
-      if (edited !== "" && errors[edited] !== undefined) {
+      if (edited !== "" && Object.hasOwn(errors, edited)) {
         setErrors((current) => ({ ...current, [edited]: undefined }))
       }
     },
@@ -196,6 +204,7 @@ export function Form({ validate, onSubmit, onInput, onChange, onReset, className
   const reset = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
       onReset?.(event)
+      revision.current++
       setErrors({})
       setFormError(undefined)
     },
@@ -239,7 +248,12 @@ export function FormField({ name, ...props }: FormFieldProps) {
   const { errors } = useForm()
   return (
     <FieldNameContext value={name}>
-      <Field {...props} name={name} invalid={errors[name] !== undefined} data-form-field={name} />
+      <Field
+        {...props}
+        name={name}
+        invalid={Object.hasOwn(errors, name) && errors[name] !== undefined}
+        data-form-field={name}
+      />
     </FieldNameContext>
   )
 }
@@ -248,7 +262,11 @@ export function FormField({ name, ...props }: FormFieldProps) {
 export function FormFieldError({ className }: { readonly className?: string }) {
   const name = use(FieldNameContext)
   const { errors } = useForm()
-  return <FieldError {...(className === undefined ? {} : { className })}>{errors[name]}</FieldError>
+  return (
+    <FieldError {...(className === undefined ? {} : { className })}>
+      {Object.hasOwn(errors, name) ? errors[name] : undefined}
+    </FieldError>
+  )
 }
 
 export type FormSubmitProps = Omit<ButtonProps, "type" | "loading">

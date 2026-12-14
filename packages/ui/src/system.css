@@ -1,7 +1,0 @@
-@import "@ui-sdk/core/layer.css";
-@import "tailwindcss" source(none);
-@import "./styles/index.css";
-@import "./access.css";
-
-@source "./";
-@source "../../../apps/{home,share}/src/**/*.tsx";

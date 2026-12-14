@@ -1,6 +1,6 @@
 import { budget, providers, workloads } from "@envoyos/protocol/AI"
+import { AppMark, appName } from "@envoyos/react-host/AppLabel"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
-import { AppMark, appName } from "@envoyos/ui/app-label"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,

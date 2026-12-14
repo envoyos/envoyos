@@ -290,6 +290,9 @@ importers:
       '@envoyos/react':
         specifier: workspace:*
         version: link:../../packages/react
+      '@envoyos/react-host':
+        specifier: workspace:*
+        version: link:../../packages/react-host
       '@envoyos/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -363,6 +366,9 @@ importers:
       '@envoyos/react':
         specifier: workspace:*
         version: link:../../packages/react
+      '@envoyos/react-host':
+        specifier: workspace:*
+        version: link:../../packages/react-host
       '@envoyos/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -496,6 +502,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/react-host':
+        specifier: workspace:*
+        version: link:../../packages/react-host
       '@envoyos/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -533,6 +542,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@envoyos/react-host':
+        specifier: workspace:*
+        version: link:../../packages/react-host
       '@envoyos/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -1150,6 +1162,9 @@ importers:
       '@envoyos/react':
         specifier: workspace:*
         version: link:../../packages/react
+      '@envoyos/react-host':
+        specifier: workspace:*
+        version: link:../../packages/react-host
       '@envoyos/telemetry-browser':
         specifier: workspace:*
         version: link:../../packages/telemetry-browser
@@ -1207,15 +1222,49 @@ importers:
 
   packages/react:
     dependencies:
+      '@envoyos/sdk':
+        specifier: workspace:*
+        version: link:../sdk
+      usehooks-ts:
+        specifier: 3.1.1
+        version: 3.1.1(react@19.3.1)
+    devDependencies:
+      '@effect/atom-react':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(react@19.3.1)(scheduler@0.28.0)
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
+  packages/react-host:
+    dependencies:
       '@effect/atom-react':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(react@19.3.1)(scheduler@0.28.0)
       '@envoyos/client':
         specifier: workspace:*
         version: link:../client
-      '@envoyos/protocol':
+      '@envoyos/react':
         specifier: workspace:*
-        version: link:../protocol
+        version: link:../react
+      '@envoyos/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@tanstack/react-pacer':
+        specifier: 0.24.1
+        version: 0.24.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
@@ -1287,18 +1336,12 @@ importers:
 
   packages/ui:
     dependencies:
-      '@envoyos/protocol':
-        specifier: workspace:*
-        version: link:../protocol
       '@fontsource-variable/inter':
         specifier: 5.2.8
         version: 5.2.8
       '@tanstack/charts':
         specifier: 1.5.0
         version: 1.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tanstack/react-form':
-        specifier: 1.33.6
-        version: 1.33.6(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-hotkeys':
         specifier: 0.35.0
         version: 0.35.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1311,12 +1354,6 @@ importers:
       '@tanstack/react-virtual':
         specifier: 3.14.32
         version: 3.14.32(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@types/react':
-        specifier: 19.3.3
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: 19.3.0
-        version: 19.3.0(@types/react@19.3.3)
       '@ui-sdk/core':
         specifier: 0.1.0-beta.24
         version: 0.1.0-beta.24
@@ -1329,18 +1366,9 @@ importers:
       clsx:
         specifier: 2.1.1
         version: 2.1.1
-      effect:
-        specifier: 'catalog:'
-        version: 4.2.1
       motion:
         specifier: 15.0.1
         version: 15.0.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: 19.3.1
-        version: 19.3.1(react@19.3.1)
       skullet:
         specifier: 0.0.3
         version: 0.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1356,6 +1384,19 @@ importers:
       web-haptics:
         specifier: 0.0.6
         version: 0.0.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
 
   scripts:
     dependencies:

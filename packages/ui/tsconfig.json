@@ -10,7 +10,8 @@
       "DOM",
       "DOM.Iterable"
     ],
-    "skipLibCheck": true
-  },
-  "references": [{ "path": "../protocol" }]
+    "skipLibCheck": true,
+    "declarationMap": false,
+    "sourceMap": false
+  }
 }

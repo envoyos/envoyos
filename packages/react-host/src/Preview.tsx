@@ -5,8 +5,8 @@
  */
 import { useEffect, useRef } from "react"
 
-import { CheckIcon, SlidersHorizontalIcon, XIcon } from "./icons.tsx"
-import { ThemeSwitch } from "./theme.tsx"
+import { CheckIcon, SlidersHorizontalIcon, XIcon } from "@envoyos/ui/icons"
+import { ThemeSwitch } from "@envoyos/ui/theme"
 
 type Scenarios = Readonly<Record<string, string>>
 

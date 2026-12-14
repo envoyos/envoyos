@@ -3,11 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { RegistryContext, useAtom, useAtomValue } from "@effect/atom-react"
-import type { Subscription } from "@envoyos/client/Live"
+import { RegistryContext, useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { Cause } from "effect"
 import type { AsyncResult, Atom, AtomRegistry } from "effect/reactivity"
 import { type ReactNode, use } from "react"
+import type { Subscription } from "./Live.ts"
 
 import { useLive } from "./Runtime.tsx"
 
@@ -67,9 +67,11 @@ export function useLiveQuery<A, E>(query: Query<A, E>, options: Omit<Subscriptio
  * @since 0.0.1
  */
 export function useMutation<Input, A, E>(command: Bound<Atom.AtomResultFn<Input, A, E>>) {
-  const [result, submit] = useAtom(useBoundAtom(command))
+  const atom = useBoundAtom(command)
+  const [result, submit] = useAtom(atom)
+  const submitExit = useAtomSet(atom, { mode: "promiseExit" })
 
-  return { result, submit: (input: Input) => submit(() => input) }
+  return { result, submitExit, submit: (input: Input) => submit(() => input) }
 }
 
 /**

@@ -3,9 +3,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { identity } from "./branding.tsx"
-import { CameraIcon, ChartLineIcon, FolderIcon, LayoutGridIcon, ServerIcon } from "./icons.tsx"
-import { ProviderMark } from "./provider-mark.tsx"
+import { CameraIcon, ChartLineIcon, FolderIcon, LayoutGridIcon, ServerIcon } from "@envoyos/ui/icons"
+import { ProviderMark } from "@envoyos/ui/provider-mark"
+import { identity } from "./IdentityMark.tsx"
 
 const appMarks = new Map([
   ["system", [ServerIcon, "bg-field", "text-icon"] as const],

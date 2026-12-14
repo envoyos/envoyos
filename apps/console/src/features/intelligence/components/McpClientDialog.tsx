@@ -1,6 +1,6 @@
 import { registration } from "@envoyos/protocol/Mcp"
+import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
-import { AppLabel } from "@envoyos/ui/app-label"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
 import {

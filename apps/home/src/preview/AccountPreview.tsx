@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { PreviewPanel } from "@envoyos/ui/preview"
+import { PreviewPanel } from "@envoyos/react-host/Preview"
 import { useLayoutEffect, useRef } from "react"
 
 import { renderPairingReview } from "../features/account/components/PairingReview.ts"

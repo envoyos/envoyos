@@ -1,4 +1,4 @@
-import { AppLabel } from "@envoyos/ui/app-label"
+import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { ClockIcon, HashIcon, TagIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { Predicate } from "effect"

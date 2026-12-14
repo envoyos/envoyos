@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import "@envoyos/ui/system.css"
-import { previewState } from "@envoyos/ui/preview"
+import "./styles.css"
+import { previewState } from "@envoyos/react-host/Preview"
 import { initializeTheme } from "@envoyos/ui/theme"
 import { Effect } from "effect"
 import { createRoot } from "react-dom/client"

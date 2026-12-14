@@ -1,4 +1,5 @@
 @import "@envoyos/ui/system.css";
+@source "../../../packages/react-host/src";
 @source "./";
 
 @container (width < 560px) {

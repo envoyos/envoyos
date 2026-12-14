@@ -4,13 +4,15 @@
  * @since 0.0.1
  */
 import { RegistryContext, useAtomMount } from "@effect/atom-react"
-import { sessionClient } from "@envoyos/client/Client"
-import { subscribe, type Subscription } from "@envoyos/client/Live"
+import type { Availability } from "@envoyos/sdk/Capability"
+import { session as readSession } from "@envoyos/sdk/Client"
+import type { Session } from "@envoyos/sdk/Session"
 import { Effect, Stream } from "effect"
 import { FetchHttpClient, type HttpClient } from "effect/http"
 import { Atom, AtomRegistry } from "effect/reactivity"
 import { createContext, type ReactNode, use, useMemo, useState, useSyncExternalStore } from "react"
 import { useEventCallback } from "usehooks-ts"
+import { subscribe, type Subscription } from "./Live.ts"
 
 /**
  * Resolve the current app cookie through the typed HTTP contract.
@@ -18,19 +20,44 @@ import { useEventCallback } from "usehooks-ts"
  * @category operations
  * @since 0.0.1
  */
-export const session = (baseUrl: string) =>
-  sessionClient(baseUrl).pipe(
-    Effect.flatMap((client) => client.session()),
-    Effect.provide(FetchHttpClient.layer)
-  )
+export const session = (baseUrl: string) => readSession(baseUrl).pipe(Effect.provide(FetchHttpClient.layer))
 
-const GrantContext = createContext<
-  {
-    readonly app: string
-    readonly principal: string
-    readonly revoke: () => void
-  } | null
->(null)
+/**
+ * Cache boundary for one app and one actor at a particular access revision.
+ * @stability unstable
+ * @category models
+ * @since 0.0.1
+ */
+export interface Grant {
+  readonly app: string
+  readonly principal: string
+  readonly grantRevision: string
+  readonly session?: Session
+  readonly capabilities?: Readonly<Record<string, Availability>>
+}
+
+const GrantContext = createContext<(Grant & { readonly revoke: () => void }) | null>(null)
+
+/**
+ * Return the current session. Standalone apps may run without an account.
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
+export function useSession() {
+  return use(GrantContext)?.session
+}
+
+/**
+ * Resolve an optional feature for display. Only the API may authorize its use.
+ * @stability unstable
+ * @category hooks
+ * @since 0.0.1
+ */
+export function useCapability(name: string): Availability {
+  const states = use(GrantContext)?.capabilities
+  return states && Object.hasOwn(states, name) ? states[name] : { _tag: "NotConfigured" }
+}
 
 /**
  * Construct once per grant. Discard the instance when the principal or grant changes.
@@ -38,7 +65,10 @@ const GrantContext = createContext<
  * @category constructors
  * @since 0.0.1
  */
-export function createRuntime(scope: { principal: string; app: string; grantRevision: string }) {
+export function createRuntime(scope: Grant) {
+  if (scope.session && scope.session.actor.id !== scope.principal) {
+    throw new Error("The session actor must match the runtime principal")
+  }
   const registry = AtomRegistry.make({ defaultIdleTTL: 30000 })
   const listeners = new Set<() => void>()
 
@@ -52,7 +82,7 @@ export function createRuntime(scope: { principal: string; app: string; grantRevi
     registry.dispose()
   }
 
-  const grant = { app: scope.app, principal: scope.principal, revoke }
+  const grant = { ...scope, revoke }
 
   function request<Input, A, E>(operation: (input: Input) => Effect.Effect<A, E, HttpClient.HttpClient>, input: Input) {
     return Effect.suspend(() =>
@@ -83,17 +113,33 @@ export function createRuntime(scope: { principal: string; app: string; grantRevi
     return family
   }
 
-  function mutation<Input, A, E>(write: (input: Input) => Effect.Effect<A, E, HttpClient.HttpClient>) {
-    const atom = Atom.fn<Input>()((input) => request(write, input)).pipe(Atom.setIdleTTL(0))
+  function mutation<Input, A, E>(
+    write: (input: Input) => Effect.Effect<A, E, HttpClient.HttpClient>,
+    invalidate: ReadonlyArray<{ readonly registry: AtomRegistry.AtomRegistry; readonly invalidate: () => void }> = []
+  ) {
+    if (invalidate.some((query) => query.registry !== registry)) {
+      throw new Error("A mutation may only refresh its own grant")
+    }
+    const atom = Atom.fn<Input>()((input) =>
+      request(write, input).pipe(
+        Effect.tap(() => Effect.sync(() => {
+          for (const query of invalidate) query.invalidate()
+        }))
+      )
+    ).pipe(Atom.setIdleTTL(0))
 
     return { registry, atom }
   }
 
   function Boundary({ children, denied = null }: { children: ReactNode; denied?: ReactNode }) {
-    const allowed = useSyncExternalStore((listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    }, () => active)
+    const allowed = useSyncExternalStore(
+      (listener) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      () => active,
+      () => active
+    )
 
     if (!allowed) return denied
 

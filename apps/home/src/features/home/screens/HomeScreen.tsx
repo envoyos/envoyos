@@ -3,12 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { AppMark } from "@envoyos/react-host/AppLabel"
+import { IdentityMark } from "@envoyos/react-host/IdentityMark"
+import { useOwner } from "@envoyos/react-host/Owner"
 import { usePreference } from "@envoyos/react/Access"
 import { installation, origins } from "@envoyos/react/Branding"
 import { useNow } from "@envoyos/react/Browser"
-import { useOwner } from "@envoyos/react/Owner"
-import { AppMark } from "@envoyos/ui/app-label"
-import { IdentityMark } from "@envoyos/ui/branding"
 import {
   ArrowUpRight,
   BookOpen,

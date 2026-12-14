@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Launcher } from "@envoyos/react-host/Launcher"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { useQuery } from "@envoyos/react/Requests"
@@ -19,7 +20,6 @@ import { Button } from "@envoyos/ui/button"
 import { IconButton } from "@envoyos/ui/icon-button"
 import { MenuIcon, PanelLeftIcon, RefreshCwIcon, Search } from "@envoyos/ui/icons"
 import { Illustration } from "@envoyos/ui/illustration"
-import { Launcher } from "@envoyos/ui/Launcher"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
 import { Predicate } from "effect"

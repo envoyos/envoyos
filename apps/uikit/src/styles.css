@@ -1,7 +1,7 @@
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "@envoyos/ui/styles.css";
-@import "@envoyos/ui/access.css";
+@import "@envoyos/react-host/access.css";
 
 @source "../../../packages/ui/src";
 

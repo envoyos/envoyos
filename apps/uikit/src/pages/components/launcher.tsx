@@ -1,6 +1,6 @@
+import { Launcher } from "@envoyos/react-host/Launcher"
 import { Button } from "@envoyos/ui/button"
 import { ListIcon, PanelLeftIcon, SlidersHorizontalIcon } from "@envoyos/ui/icons"
-import { Launcher } from "@envoyos/ui/Launcher"
 import { useRef } from "react"
 
 import { Preview, Section } from "../../docs/kit.tsx"

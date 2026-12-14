@@ -4,8 +4,8 @@
  * @since 0.0.1
  */
 import { installation, type releaseAction } from "@envoyos/protocol/Installation"
+import { AppMark } from "@envoyos/react-host/AppLabel"
 import { useMutation } from "@envoyos/react/Requests"
-import { AppMark } from "@envoyos/ui/app-label"
 import { Button } from "@envoyos/ui/button"
 import {
   Dialog,

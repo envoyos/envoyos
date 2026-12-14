@@ -24,7 +24,7 @@ Keep filters and cursors in the request inputs. All filtered run lists share the
 
 [Client.ts](src/Client.ts) constructs typed browser clients for the [HTTP contracts](../api/README.md). [Atoms.ts](src/Atoms.ts) provides reactive access to those operations.
 
-When a mutation changes a resource, use [QueryKeys.ts](src/QueryKeys.ts) to invalidate the affected lists and details. [Live.ts](src/Live.ts) handles live updates. Keep the active grant in the [React runtime](../react/README.md) so switching accounts also changes the query registry.
+When a mutation changes a resource, use [QueryKeys.ts](src/QueryKeys.ts) to invalidate the affected lists and details. [Live.ts](../react/src/Live.ts) handles live updates. Keep the active grant in the [React runtime](../react/README.md) so switching accounts also changes the query registry.
 
 ## Check the result
 

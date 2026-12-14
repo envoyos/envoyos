@@ -1,5 +1,5 @@
-import { Preferences } from "@envoyos/react/Preferences"
-import { PreviewPanel, previewState } from "@envoyos/ui/preview"
+import { Preferences } from "@envoyos/react-host/Preferences"
+import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
 import { bindTheme } from "@envoyos/ui/theme"
 import { createFileRoute } from "@tanstack/react-router"
 

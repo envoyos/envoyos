@@ -1,4 +1,4 @@
-import "@envoyos/ui/system.css"
+import "./styles.css"
 import { initializeTheme } from "@envoyos/ui/theme"
 import { RouterProvider } from "@tanstack/react-router"
 import { createRoot } from "react-dom/client"

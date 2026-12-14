@@ -3,12 +3,12 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { ArrowUpRight, Search, type SystemIcon, X } from "@envoyos/ui/icons"
 import { useDebouncedValue } from "@tanstack/react-pacer"
 import { type RefObject, useState } from "react"
-import { AppMark } from "./app-label.tsx"
-import { ArrowUpRight, Search, type SystemIcon, X } from "./icons.tsx"
+import { AppMark } from "./AppLabel.tsx"
 
-import { Button } from "./button.tsx"
+import { Button } from "@envoyos/ui/button"
 
 /**
  * Only pass destinations already authorized for this host.

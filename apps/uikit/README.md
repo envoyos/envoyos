@@ -23,3 +23,9 @@ export default function Example() {
 ```
 
 Show the normal state alongside any loading, disabled, and error states a caller must handle. Use short labels and one unusually long label to expose sizing problems.
+
+## Browser checks
+
+Run `pnpm test:browser UiKit.spec.ts` from the root with Playwright Chromium installed. Playwright starts its own Vite server on port 4167. These checks run without a database, an owner session or the HTTPS edge.
+
+[controls.html](controls.html) mounts [test fixtures](src/test/Controls.tsx) for pending forms, keyboard shortcuts, charts and time pickers. This entry is available in development only. The destructive hold test uses the public alert dialog example.

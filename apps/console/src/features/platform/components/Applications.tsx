@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 
-import { AppMark } from "@envoyos/ui/app-label"
+import { AppMark } from "@envoyos/react-host/AppLabel"
 import { Button } from "@envoyos/ui/button"
 import { useState } from "react"
 import { RelatedActivity } from "../../../components/RelatedActivity.tsx"

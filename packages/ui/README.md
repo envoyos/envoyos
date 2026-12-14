@@ -1,32 +1,36 @@
-# UI kit
+# EnvoyOS UI
 
-The UI kit provides React components, typography, color tokens and interaction styles shared across the platform. Use the component catalog to try a control before adding it to an application.
+React controls, icons, tables, charts and theme tokens for browser apps. Each component has its own ESM entry point and TypeScript declarations. You can use the kit without the EnvoyOS runtime, an account or an API server.
 
-## Use a shared control
+## Start with a button
 
-In the stylesheet beside the application source, import the shared styles and tell Tailwind where to find the app's class names.
+Install the UI archive with React and React DOM 19.3.1 or a compatible 19.x release. Use the same React version for both peers. For TypeScript, include the matching React types. Configure Tailwind CSS 4 in your build. With Vite, add `tailwindcss()` from `@tailwindcss/vite` to the plugins array.
+
+Create a stylesheet beside your application's source files and import it once from your browser entry point.
 
 ```css
 @import "@envoyos/ui/system.css";
 @source "./";
 ```
 
-Import a component from its package subpath. Give the action a visible label and set its button type explicitly when placing it in a form.
+The shared stylesheet scans the shipped controls and includes the Inter font, color tokens, focus styles and dark mode rules. The second line tells Tailwind to scan your own components too. Adjust the path if the stylesheet lives outside your source directory.
 
 ```tsx
 import { Button } from "@envoyos/ui/button"
 
-export function SaveButton() {
-  return <Button type="submit">Save changes</Button>
+export function SaveButton({ saving }: { saving: boolean }) {
+  return <Button type="submit" loading={saving}>Save changes</Button>
 }
 ```
 
-## Where to make changes
+A loading button prevents form submission. Use `Form` and `FormSubmit` from `@envoyos/ui/form` to coordinate pending state and field errors. Editing a field during asynchronous validation cancels that submission.
 
-Home, Share, and Console import the shared controls and theme. [system.css](src/system.css) combines the UI SDK layer, Tailwind, tokens, and account styles. A new app must include its own source directory in Tailwind's scan. See [Console's stylesheet](../../apps/console/src/styles.css).
+## Add a theme switch
 
-Use [branding.tsx](src/branding.tsx) for deployment artwork and [app-label.tsx](src/app-label.tsx) for application labels. Keep app-specific layouts in the app. Run `pnpm preview:uikit` at the repository root to check changes in the [component catalog](../../apps/uikit/README.md).
+Call `initializeTheme()` from `@envoyos/ui/theme` before mounting React. Render `<ThemeSwitch labels />` to let the user choose light, dark or system colors. The choice is stored on the current origin. If the browser denies writes, it lasts for the current page.
 
-## Check the result
+## Package boundaries
 
-Tab to the control, activate it with the keyboard and check its disabled state. Compare light and dark themes at phone and desktop widths. If the catalog looks right but app-specific classes have no effect, check the path in `@source`.
+Use the subpaths in the package export map. The browser bundle resolves provider artwork from the SVGs included with the kit. Pass application labels, links and authorization decisions from your own host.
+
+In the platform repository, run `pnpm preview:uikit` for interactive examples or `pnpm test:browser UiKit.spec.ts` for Chromium regression checks. Run `pnpm --filter @envoyos/ui build` to regenerate declarations, JavaScript and assets.

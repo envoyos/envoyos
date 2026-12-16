@@ -19,6 +19,7 @@ const routes = new Set([
   "/system/telemetry/database",
   "/system/telemetry/storage",
   "/auth/session",
+  "/auth/bootstrap",
   "/auth/login",
   "/auth/authorize",
   "/auth/callback",

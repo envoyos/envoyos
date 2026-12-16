@@ -188,7 +188,9 @@ async function trial(scenario: string, state: State, share: string, round: numbe
     } else if (["expired", "signedout"].includes(scenario)) {
       await navigate("tide")
       await visible(role(p, "link", "Sign in with your account"), "content")
-      if (!row.trace.some((r) => r.route === "/auth/session" && r.status === 401)) throw Error()
+      if (!row.trace.some((r) => (r.route === "/auth/bootstrap" || r.route === "/auth/session") && r.status === 401)) {
+        throw Error()
+      }
       row.outcome = scenario === "expired" ? "expired" : "signed-out"
     } else {
       if (scenario === "dock") await dock.click()

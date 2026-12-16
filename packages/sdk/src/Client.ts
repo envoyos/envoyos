@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Effect } from "effect"
+import { Effect, Predicate, Schema } from "effect"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import { HttpApi, HttpApiClient } from "effect/http-api"
 
@@ -34,3 +34,42 @@ export const session = Effect.fn("App.session")(function*(baseUrl: string | URL)
 
   return yield* client.app.session()
 })
+
+/**
+ * Distinguish a session transition from a policy decision or temporary failure.
+ * Supply a schema from bootstrapSchema and the trusted application URL.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const bootstrap = Effect.fn("App.bootstrap")(
+  function*<S extends Schema.Decoder<unknown>>(
+    schema: S,
+    url: string,
+    pending?: Promise<Response | null>
+  ) {
+    const response = yield* Effect.tryPromise((signal) =>
+      pending ?? fetch(url, {
+        credentials: "include",
+        redirect: "error",
+        cache: "no-store",
+        signal
+      })
+    )
+    if (response?.status === 401) return yield* Effect.fail({ _tag: "Unauthorized" } as const)
+    if (response?.status === 403) return yield* Effect.fail({ _tag: "Forbidden" } as const)
+    if (response?.status === 409) return yield* Effect.fail({ _tag: "StaleRelease" } as const)
+    if (!response?.ok) return yield* Effect.fail({ _tag: "Unavailable" } as const)
+
+    const body: unknown = yield* Effect.tryPromise(() => response.json())
+    if (Predicate.isObject(body) && "version" in body && body.version !== 1) {
+      return yield* Effect.fail({ _tag: "StaleRelease" } as const)
+    }
+    return yield* Schema.decodeUnknownEffect(schema)(body)
+  },
+  Effect.timeout("10 seconds"),
+  Effect.mapError((error) => {
+    if (error._tag === "Unauthorized" || error._tag === "Forbidden" || error._tag === "StaleRelease") return error
+    return { _tag: "Unavailable" } as const
+  })
+)

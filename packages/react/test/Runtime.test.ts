@@ -1,5 +1,6 @@
 import { assert, it, vi } from "@effect/vitest"
-import { Deferred, Effect, Fiber, Stream } from "effect"
+import { bootstrapSchema } from "@envoyos/sdk/Session"
+import { Deferred, Effect, Fiber, Schema, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { AtomRegistry } from "effect/reactivity"
 import { TestClock } from "effect/testing"
@@ -7,7 +8,7 @@ import { TestClock } from "effect/testing"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { subscribe } from "../src/Live.ts"
-import { createRuntime, useCapability, useSession } from "../src/Runtime.tsx"
+import { bootstrap, createRuntime, useCapability, useSession } from "../src/Runtime.tsx"
 
 it.effect("loader and screen share a read until a newer resource revision arrives", () => Effect.gen(function*() {
   const scope = { principal: "owner", app: "studio", grantRevision: "1" }
@@ -142,4 +143,29 @@ it.effect("a closed stream reconnects after a gateway outage and stops when the 
     } finally {
       vi.unstubAllGlobals()
     }
+  }))
+
+it.effect("an independent app may omit its summary, but cannot launch with an oversized one", () =>
+  Effect.gen(function*() {
+    const schema = bootstrapSchema(Schema.Struct({ note: Schema.String }))
+    const session = {
+      version: 1,
+      actor: { kind: "guest", id: "visitor", fresh: false },
+      csrf: "proof",
+      grants: ["notes.read"],
+      installation: "notes",
+      revision: "7",
+      display: { revision: 4, values: {} }
+    } as const
+    const open = (body: unknown) =>
+      bootstrap(schema, "https://notes.example.org/bootstrap", Promise.resolve(Response.json(body)))
+
+    assert.deepStrictEqual(yield* open(session), session)
+    const complete = { ...session, summary: { note: "Ready" } }
+    assert.deepStrictEqual(yield* open(complete), complete)
+    assert.strictEqual(
+      (yield* Effect.flip(open({ ...session, summary: { note: "界".repeat(3000) } })))._tag,
+      "Unavailable"
+    )
+    assert.strictEqual((yield* Effect.flip(open({ ...session, version: 2 })))._tag, "StaleRelease")
   }))

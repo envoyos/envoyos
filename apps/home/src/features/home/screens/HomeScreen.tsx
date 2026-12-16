@@ -11,7 +11,7 @@ import { useHomeScope } from "@envoyos/react-host/Preferences"
 
 import { installation, origins } from "@envoyos/react/Branding"
 
-import { useAtomValue } from "@envoyos/react/Runtime"
+import { launchMark, useAtomValue } from "@envoyos/react/Runtime"
 import { BookOpen, Boxes, LayersIcon, LayoutGridIcon, MonitorIcon, UserRound } from "@envoyos/ui/icons"
 import { Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -47,9 +47,11 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   const preview = scenario !== null
   const scope = useHomeScope()
   useEffect(() => {
+    if (!preview && scope !== "local") launchMark("navigation")
+    launchMark("useful")
     if (!preview) resumeHome(scope === "local")
   }, [preview, scope])
-  const owner = useOwner(preview, "home")
+  const owner = useOwner(preview || scope === "local", "home")
   const local = location.hostname === "localhost"
   const home = installation?.apps.home
   const kit = local ? "http://localhost:4000/" : hosts.console.replace("https://console.", "https://ui.") + "/"
@@ -61,7 +63,9 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
   const summary = Option.getOrUndefined(AsyncResult.value(dashboard)) ?? null
   const identities = new Map(summary?.apps.map((app) => [app.id, app]))
   const products = new Map(
-    Object.values(installation?.apps ?? {}).map(({ id, name, origin }) => [id, { id, name, origin }])
+    Object.values(scope === "local" ? {} : installation?.apps ?? {}).map((
+      { id, name, origin }
+    ) => [id, { id, name, origin }])
   )
   if (summary) {
     for (const app of summary.apps) {

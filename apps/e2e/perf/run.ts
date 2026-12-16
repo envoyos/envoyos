@@ -163,6 +163,11 @@ async function trial(scenario: string, state: State, share: string, round: numbe
       const inbox = role(p, "link", "Inbox")
       await visible(inbox, "nav")
       await visible(role(p, "region", "System health"), "content")
+      if (scenario === "delayed" || scenario === "intercepted") {
+        const request = p.waitForRequest("**/system/telemetry/errors**")
+        await role(p, "button", "Show diagnostics").click()
+        await request
+      }
       await inbox.click()
       await role(p, "heading", "Inbox").waitFor()
     } else if (scenario === "share" || scenario === "denied") {
@@ -204,6 +209,10 @@ async function trial(scenario: string, state: State, share: string, round: numbe
           new URL(r.name).origin === location.origin && /\.(css|js)$/.test(new URL(r.name).pathname)
         )
         return {
+          milestones: Object.fromEntries(["envoyos.frame", "envoyos.navigation", "envoyos.useful"].flatMap((name) => {
+            const entry = performance.getEntriesByName(name, "mark")[0]
+            return entry ? [[name, Math.round(entry.startTime)]] : []
+          })),
           paint: paint ? Math.round(performance.timeOrigin + paint.startTime - start) : null,
           assets: {
             count: assets.length,

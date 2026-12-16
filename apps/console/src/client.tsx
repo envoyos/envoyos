@@ -1,4 +1,3 @@
-import { Preferences } from "@envoyos/react-host/Preferences"
 /**
  * Console owns its session, router and isolated preview.
  * @stability unstable
@@ -6,14 +5,17 @@ import { Preferences } from "@envoyos/react-host/Preferences"
  */
 import "./styles.css"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
+import { Launch } from "@envoyos/react-host/Launch"
+import { Preferences } from "@envoyos/react-host/Preferences"
 import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
 import { installation, origins } from "@envoyos/react/Branding"
 import { bindTheme, initializeTheme } from "@envoyos/ui/theme"
 import { RouterProvider } from "@tanstack/react-router"
 import { Effect } from "effect"
+import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 
-import type { bind } from "./lib/atomRegistry.ts"
+import { type bind, connect } from "./lib/atomRegistry.ts"
 import { getRouter } from "./router.tsx"
 
 initializeTheme("account")
@@ -48,11 +50,13 @@ function Denied() {
   )
 }
 
-function mount(operator: ReturnType<typeof bind>) {
-  const router = getRouter({ operator, scenario, origin })
-  const { Boundary } = operator.runtime
+function Console({ create }: { create: () => ReturnType<typeof bind> }) {
+  const [operator] = useState(create)
+  const [router] = useState(() => getRouter({ operator, scenario, origin }))
+  const { Boundary, revoke } = operator.runtime
+  useEffect(() => revoke, [revoke])
 
-  root.render(
+  return (
     <>
       <Boundary denied={<Denied />}>
         <Preferences theme={bindTheme} surface="console" preview={!!scenario}>
@@ -76,21 +80,22 @@ const start = Effect.gen(function*() {
   }
   if (scenario) {
     const { preview } = yield* Effect.tryPromise(() => import("./preview/install.ts"))
-    mount(preview(scenario))
+    const operator = preview(scenario)
+    root.render(<Console create={() => operator} />)
     return
   }
 
-  const { connect } = yield* Effect.tryPromise(() => import("./lib/atomRegistry.ts"))
-  const operator = yield* connect(origin)
-  mount(operator)
+  root.render(
+    <Launch surface="console" signedOut={<Denied />}>
+      {(session) => <Console create={() => connect(origin, session)} />}
+    </Launch>
+  )
 })
 
-root.render(
-  <div
-    className="grid min-h-dvh justify-items-center content-center gap-4 text-[13px] [&_h1]:text-[22px] [&_h1]:font-semibold [&_a]:rounded-full [&_a]:bg-fg [&_a]:text-bg [&_a]:px-6 [&_a]:py-2"
-    role="status"
-  >
-    Opening {consoleName}…
-  </div>
-)
-Effect.runFork(start.pipe(Effect.catch(() => Effect.sync(() => root.render(<Denied />)))))
+Effect.runFork(start.pipe(Effect.catch(() => Effect.sync(() =>
+  root.render(
+    <main role="alert">
+      Couldn’t load Console. <button onClick={() => location.reload()}>Retry</button>
+    </main>
+  )
+))))

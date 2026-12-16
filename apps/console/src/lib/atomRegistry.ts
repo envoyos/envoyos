@@ -4,8 +4,9 @@
  * @since 0.0.1
  */
 import { apiConnectionAtom, EnvoyosApiClient } from "@envoyos/client/Atoms"
+import type { SystemBootstrap } from "@envoyos/client/Client"
 import { queryKeys } from "@envoyos/client/QueryKeys"
-import { createRuntime, session } from "@envoyos/react/Runtime"
+import { createRuntime } from "@envoyos/react/Runtime"
 import { Data, Effect, Predicate } from "effect"
 import { Atom, Reactivity } from "effect/reactivity"
 
@@ -97,15 +98,12 @@ export function bind(principal: string, grantRevision: string, source: Source) {
  * @category constructors
  * @since 0.0.1
  */
-export const connect = Effect.fnUntraced(function*(origin: string) {
-  const { actor, csrf } = yield* session(origin + "/system")
-  if (actor.kind !== "owner") return yield* Effect.fail("denied")
-
-  return bind(actor.id, "owner", {
+export function connect(origin: string, { actor, csrf, revision }: SystemBootstrap) {
+  return bind(actor.id, revision, {
     connection: { origin, csrf },
     list: (view, get) => queries[view.page](view, get),
     detail: inspect,
     write: (action) => commands[action],
     refresh: EnvoyosApiClient.runtime.fn<void>()(() => Reactivity.invalidate(queryKeys.reconnect))
   })
-})
+}

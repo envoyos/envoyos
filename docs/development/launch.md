@@ -39,13 +39,15 @@ Times are milliseconds from navigation or the Home dock click. Paint is Chromium
 | cold, warm, reload            | Tide in an empty browser cache, reopened in the same context, or reloaded with cache disabled. Wait for the account, click its waiting count and verify the People heading. |
 | home, warmhome                | Fresh or primed Home. Wait for Tide in the dock and find it in app search.                                                                                                  |
 | dock                          | Click Tide from an authenticated Home desktop and open People.                                                                                                              |
-| console, intercepted, delayed | Wait for System health and open Inbox. The last two intercept the errors request with zero or 2,000 ms added delay. Interception changes browser caching.                   |
+| console, intercepted, delayed | Wait for System health and open Inbox. The last two open diagnostics first and intercept the errors request with zero or 2,000 ms added delay.                              |
 | mobile                        | Cold Tide with 390 × 844 touch emulation, 4× CPU slowdown, 70 ms latency, 10 Mbps down and 2 Mbps up. Desktop is 1440 × 900 on local HTTPS.                                 |
 | burst                         | Four independent session families for the same owner open Tide together. Each attempt counts separately.                                                                    |
 | share, denied                 | Open the item as a visitor and verify its text, or change the secret and require a refusal and the error message.                                                           |
 | expired, signedout            | An expired family or no cookie must yield a session 401 and the sign-in link. The expected terminal state is timed separately from successful launches.                     |
 
 Nearest-rank p50 and p95 include failures as unbounded durations. A null percentile means the rank has no successful bound. Check the expected row count before using any interrupted run. A step times out after six seconds. Compare repeated runs before claiming a gain. The initial desktop p95 goals are 300 ms for warm Home, 500 ms for warm Tide and 1,500 ms for cold Tide.
+
+Home and Console report `envoyos.frame`, `envoyos.navigation` and `envoyos.useful` in milliseconds from the document time origin. These mark public frame insertion, authorized navigation and the first usable screen. The browser runner measures the completed action separately. See [app bootstrap](bootstrap.md).
 
 Each JSONL row contains up to 256 response observations and an overflow count. The path allowlist discards identifiers, searches and fragments. A new random ID connects each instrumented response to its timings. Resource counts and transfer bytes cover completed same-origin JS and CSS. A cached resource has decoded bytes and zero transfer size.
 

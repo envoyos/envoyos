@@ -69,7 +69,7 @@ export function origins(config: ServerConfig) {
     if (host === api && path.startsWith("/system/")) {
       if (origin === addresses.console) return true
 
-      return ["/system/home", "/system/session", "/system/settings/ui.home"].includes(path) &&
+      return ["/system/bootstrap/home", "/system/home", "/system/session", "/system/settings/ui.home"].includes(path) &&
         origin === addresses.home
     }
 

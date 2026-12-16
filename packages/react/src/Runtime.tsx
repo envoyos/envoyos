@@ -209,3 +209,16 @@ export function useLive(
  * @since 0.0.1
  */
 export { useAtomRefresh, useAtomValue } from "@effect/atom-react"
+
+/**
+ * Mark the first committed interactive surface once per navigation.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export function launchMark(stage: "frame" | "navigation" | "useful") {
+  const name = "envoyos." + stage
+  if (!performance.getEntriesByName(name, "mark").length) performance.mark(name)
+}
+
+export { bootstrap } from "@envoyos/sdk/Client"

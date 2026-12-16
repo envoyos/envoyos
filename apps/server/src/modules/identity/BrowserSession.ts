@@ -62,6 +62,22 @@ export const context = Effect.fnUntraced(function*(tx: Transaction, request: Req
   return { tx, now, traceId, actor: undefined, apps, origin: "https://" + request.headers.host } satisfies Call
 })
 
+/** Verify the cookie and proof before applying surface-specific guest policy.
+ * @internal
+ */
+export const verifiedSession = Effect.fnUntraced(function*(call: Call, request: Request, app: string) {
+  const token = request.cookies[appCookie(app)]
+  const session = yield* resolve(call, token, app, request.headers.host)
+  if (!session || !token) return yield* denied
+  if (request.headers.authorization !== undefined) return yield* denied
+  const actor = session.actor
+  const csrf = proof(token, app)
+  if (request.method === "POST" && (!request.headers.origin || request.headers["x-csrf"] !== csrf)) {
+    return yield* denied
+  }
+  return { actor, csrf }
+})
+
 /**
  * Checks app membership, active grants and POST origin proof before returning the actor.
  *
@@ -70,16 +86,8 @@ export const context = Effect.fnUntraced(function*(tx: Transaction, request: Req
  * @since 0.0.1
  */
 export const appSession = Effect.fnUntraced(function*(call: Call, request: Request, app: string) {
-  const token = request.cookies[appCookie(app)]
-  const session = yield* resolve(call, token, app, request.headers.host)
-  if (!session || !token) return yield* denied
-  if (request.headers.authorization !== undefined) return yield* denied
-  const actor = session.actor
+  const { actor, csrf } = yield* verifiedSession(call, request, app)
   if (actor.kind === "guest" && app !== "share" && !(yield* demoAllowed(call, actor.id, app))) return yield* denied
-  const csrf = proof(token, app)
-  if (request.method === "POST" && (!request.headers.origin || request.headers["x-csrf"] !== csrf)) {
-    return yield* denied
-  }
   return { actor, csrf }
 })
 

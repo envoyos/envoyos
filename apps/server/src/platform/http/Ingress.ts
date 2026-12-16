@@ -173,7 +173,9 @@ export const ingress = (config: ServerConfig) =>
           return HttpServerResponse.setHeaders(response, {
             "x-request-id": requestId,
             "x-trace-id": traceId,
-            "cache-control": (path === "/public/owner.png" || path.startsWith("/public/branding/")) &&
+            "cache-control": path.startsWith("/system/bootstrap/") ?
+              "private, no-store" :
+              (path === "/public/owner.png" || path.startsWith("/public/branding/")) &&
                 (response.status === 200 || response.status === 304)
               ? response.headers["cache-control"] ?? "no-store"
               : "no-store",

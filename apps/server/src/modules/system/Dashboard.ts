@@ -20,6 +20,7 @@ import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { session } from "../identity/BrowserSession.ts"
 import { storageInventory } from "../storage/Inventory.ts"
+import { bootstrap } from "../workspace/Bootstrap.ts"
 import { failure } from "./Access.ts"
 import { accessInventory } from "./AccessInventory.ts"
 
@@ -54,6 +55,7 @@ export function dashboardRoutes(config: ServerConfig) {
     HttpApi.make("workspace").add(dashboard),
     "dashboard",
     (handlers) => handlers.handleAll({
+      bootstrap: ({ params }) => bootstrap(config, apps, params.surface).pipe(Effect.catch(failure)),
       home: () =>
         session(apps, "system", (call) => Effect.gen(function*() {
           if (!call.actor) return yield* denied

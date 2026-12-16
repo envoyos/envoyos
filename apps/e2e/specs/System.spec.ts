@@ -788,3 +788,73 @@ test("automations validate without executing and pause the saved revision", asyn
   await page.getByRole("button", { name: "Pause", exact: true }).click()
   await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible()
 })
+
+test("Console separates an outage, a refused grant, an old shell and a signed-out session", async ({ page }) => {
+  const origin = origins.api.replace("api.", "console.")
+  let status = 503
+  await page.route(origins.api + "/system/bootstrap/console", (route) => route.fulfill({
+    status,
+    json: { version: 2 },
+    headers: { "access-control-allow-origin": origin, "access-control-allow-credentials": "true" }
+  }))
+  await page.goto(origin + "/?preview=off")
+  await expect(page.getByRole("alert")).toContainText("Couldn’t reach")
+  await expect(page.getByText("Sign in to Console")).toHaveCount(0)
+
+  status = 403
+  await page.getByRole("button", { name: "Retry" }).click()
+  await expect(page.getByRole("alert")).toHaveText("Owner access required")
+  status = 200
+  await page.reload()
+  await expect(page.getByRole("alert")).toContainText("reload")
+  status = 401
+  await page.getByRole("button", { name: "Reload" }).click()
+  await expect(page.getByRole("link", { name: "Sign in to Console" })).toBeVisible()
+})
+
+test("Home clears verified shortcuts on a guest switch and keeps them out of signed-out history", async ({ page }) => {
+  let kind = "owner"
+  const headers = { "access-control-allow-origin": home, "access-control-allow-credentials": "true" }
+  const record = {
+    version: 1,
+    installation: origins.api,
+    revision: "test",
+    grants: ["home"],
+    csrf: "fixture",
+    display: {
+      revision: 2,
+      values: {
+        "home.v2.layout": {
+          items: [{ id: "private", name: "Private folder", href: "", folder: true }],
+          parents: {},
+          names: {},
+          cells: {},
+          dock: [],
+          hidden: []
+        }
+      }
+    }
+  }
+  await page.route(origins.api + "/system/bootstrap/home", (route) => route.fulfill({
+    status: kind === "signed-out" ? 401 : 200,
+    headers,
+    json: { ...record, actor: { id: kind, kind, fresh: true } }
+  }))
+  await page.route(
+    origins.api + "/system/home",
+    (route) => route.fulfill({ status: 503, headers, json: { _tag: "Unavailable" } })
+  )
+  await page.goto(home + "/?preview=off")
+  const folder = page.getByText("Private folder", { exact: true }).first()
+  await expect(folder).toBeVisible()
+  await expect(page.getByRole("button", { name: "Open app search", exact: true })).toBeEnabled()
+  kind = "guest"
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")))
+  await expect(page.getByRole("alert")).toHaveText("Owner access required")
+  await expect(folder).toHaveCount(0)
+  kind = "signed-out"
+  await page.goto(home + "/auth")
+  await page.goBack()
+  await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible()
+  await expect(folder).toHaveCount(0)
+})

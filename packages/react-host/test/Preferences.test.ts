@@ -56,17 +56,18 @@ it.effect("a sidebar change preserves a concurrent appearance update after a rev
         value: { version: 1, values: { theme: "dark", "sidebar.pins": ["runs"] } }
       })
     }))
-    const values = yield* preferenceRequest(
+    const { values } = yield* preferenceRequest(
       "console",
       { origin: "https://api.example.org", csrf: "proof" },
-      { "sidebar.pins": ["runs"] }
+      { "sidebar.pins": ["runs"] },
+      { revision: 0, values: { theme: "light" } }
     ).pipe(Effect.provideService(FetchHttpClient.Fetch, (url, init) => serve(new Request(url, init))))
     assert.deepStrictEqual(proofs, ["proof", "proof"])
     assert.deepStrictEqual(bodies[1], { revision: 1, scope: "owner", value: { version: 1, values } })
     assert.deepStrictEqual(values, { theme: "dark", "sidebar.pins": ["runs"] })
     assert.deepStrictEqual(
       requests,
-      ["GET", "POST", "GET", "POST"].map((method) => method + " /system/settings/ui.console")
+      ["POST", "GET", "POST"].map((method) => method + " /system/settings/ui.console")
     )
   }))
 
@@ -93,15 +94,8 @@ it("restores unsent desktop changes only for their owner and preserves newer edi
 it.effect("writes Home settings with a system session and reads the desktop back with a new grant", () =>
   Effect.gen(function*() {
     let value: unknown = { version: 1, values: {} }
-    let session = 0
     const server = HttpEffect.toWebHandler(Effect.gen(function*() {
       const request = yield* HttpServerRequest.HttpServerRequest
-      if (request.url === "/system/session") {
-        return HttpServerResponse.jsonUnsafe({
-          actor: { kind: "owner", id: "alice", fresh: true },
-          csrf: "proof-" + ++session
-        })
-      }
       assert.strictEqual(request.url, "/system/settings/ui.home")
       if (request.method === "POST") {
         assert.strictEqual(request.headers["x-csrf"], "proof-1")
@@ -113,12 +107,11 @@ it.effect("writes Home settings with a system session and reads the desktop back
     }))
     const desktop = { "home.v2.layout": { dock: ["console"], cells: { console: 4 } }, "home.widgets.order": ["clock"] }
     const home = (patch?: typeof desktop) =>
-      preferenceRequest("home", { origin: "https://api.example.org" }, patch).pipe(
+      preferenceRequest("home", { origin: "https://api.example.org", csrf: patch ? "proof-1" : "proof-2" }, patch).pipe(
         Effect.provideService(FetchHttpClient.Fetch, (url, init) => server(new Request(url, init)))
       )
     yield* home(desktop)
-    assert.deepStrictEqual(yield* home(), desktop)
-    assert.strictEqual(session, 2)
+    assert.deepStrictEqual((yield* home()).values, desktop)
   }))
 
 it.effect("Home retains a desktop on 502 but cannot restore it after a revoked session", () =>
@@ -132,7 +125,7 @@ it.effect("Home retains a desktop on 502 but cannot restore it after a revoked s
         return Response.json({ key: "ui.home", source: "owner", revision: 1, value: { version: 1, values: desktop } })
       })
     )
-    const atom = retainOnOutage(Atom.make(read))
+    const atom = retainOnOutage(Atom.make(read.pipe(Effect.map((record) => record.values))))
     const registry = AtomRegistry.make()
     registry.mount(atom)
     assert.deepStrictEqual(yield* AtomRegistry.getResult(registry, atom), desktop)

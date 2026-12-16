@@ -4,7 +4,9 @@ Sign in as the owner on the Console host. For development, use the HTTPS address
 
 Open Settings at the bottom of the sidebar for Data, Connections, Access and Settings. Select Console to go back. Drag the sidebar edge left to hide it or drag from the left edge to reopen it. Press Cmd+B or Ctrl+B to toggle the sidebar.
 
-On Overview, expand **Setup checklist**. Check provider failures, the latest verified checkpoint, the archive and the most recent restore test. Open Applications to review a disabled or unhealthy installation. The checklist opens automatically when no independent apps are installed. You can use the core without installing an app.
+Overview shows how many of the latest 12 inbox items are unread and when Console checked. Select **Show diagnostics** for individual readings. Slow providers leave the other panels and navigation usable.
+
+Choose **Review setup** and expand **Setup checklist**. Check provider failures, the latest verified checkpoint, the archive and the most recent restore test. Open Applications to review a disabled or unhealthy installation. If no independent apps are installed, **Review setup** opens the expanded checklist. You can use the core without installing an app.
 
 Access lists and the audit log open with the newest 50 records. Select **Next page** to see older entries. The inventory API accepts the last record’s ID as `before` and uses it to resolve ties at the same millisecond.
 
@@ -12,7 +14,7 @@ Collections open in Table unless you saved a different layout. In Display option
 
 For local examples, run `pnpm preview:console` and open `http://localhost:4004/runs?preview`. Try `?preview=offline` or `?preview=partial`. Preview changes stay in the tab. The Home preview runs at `http://localhost:4001/?preview` with `pnpm preview:home`.
 
-Home reads a personal summary from `/system/home`. Use Customize to reorder or hide sections. Signed-in preferences follow the owner account. Returning to Home refreshes the summary.
+Home reads a personal summary from `/system/home`. Use Customize to reorder or hide sections. Signed-in preferences follow the owner account. Home keeps pending edits on this browser until the server acknowledges them. If saving fails, choose **Retry** while signed in as the same owner. Returning to Home refreshes the summary.
 
 Serve the Console build only on the private operator host. The development edge config does not provision production DNS or private access.
 

@@ -199,3 +199,5 @@ export const recoveryClient = (baseUrl: string | URL, csrf: string) =>
     baseUrl,
     transformClient: authenticated(csrf)
   }).pipe(Effect.map(({ recovery }) => recovery))
+
+export { SystemBootstrap } from "@envoyos/api/Dashboard"

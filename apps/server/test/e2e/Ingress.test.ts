@@ -46,6 +46,11 @@ it.effect("limits Home access to its configured origin and selected system route
   const preflight = (path: string, source: string) =>
     client.execute(HttpClientRequest.options(path, { headers: { host, origin: source } }))
 
+  assert.strictEqual((yield* preflight("/system/bootstrap/console", origin)).status, 403)
+  const launch = yield* client.execute(HttpClientRequest.get("/system/bootstrap/home", { headers: { host, origin } }))
+  assert.strictEqual(launch.status, 401)
+  assert.strictEqual(launch.headers["cache-control"], "private, no-store")
+
   const allowed = yield* preflight("/system/home", origin)
   assert.strictEqual(allowed.status, 204)
   assert.strictEqual(allowed.headers["access-control-allow-origin"], origin)

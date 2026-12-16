@@ -1,10 +1,18 @@
+/**
+ * Scope the desktop and its queries to the current grant.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Launch, useLaunch } from "@envoyos/react-host/Launch"
 import { Preferences } from "@envoyos/react-host/Preferences"
 import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
 import { bindTheme } from "@envoyos/ui/theme"
 import { createFileRoute } from "@tanstack/react-router"
 
+import { useEffect, useState } from "react"
+
 import { Home } from "../features/home/screens/HomeScreen.tsx"
-import { runtime } from "../lib/atomRegistry.ts"
+import { homeRuntime } from "../lib/atomRegistry.ts"
 
 /**
  * @stability unstable
@@ -21,6 +29,20 @@ const scenarios = {
   offline: "Offline",
   loading: "Loading"
 }
+function Desktop({ scenario }: { scenario: string | null }) {
+  const launch = useLaunch()
+  const [runtime] = useState(() => homeRuntime(launch?.session))
+  useEffect(() => runtime.revoke, [runtime])
+
+  return (
+    <runtime.Boundary>
+      <Preferences surface="home" preview={!!scenario} theme={bindTheme}>
+        <Home scenario={scenario} />
+      </Preferences>
+    </runtime.Boundary>
+  )
+}
+
 function HomeRoute() {
   const scenario = previewState("home", scenarios)
 
@@ -33,11 +55,13 @@ function HomeRoute() {
       ) :
       (
         <>
-          <runtime.Boundary>
-            <Preferences surface="home" preview={!!scenario} theme={bindTheme}>
-              <Home scenario={scenario} />
-            </Preferences>
-          </runtime.Boundary>
+          {scenario ?
+            <Desktop scenario={scenario} /> :
+            (
+              <Launch surface="home" signedOut={<Desktop scenario={null} />}>
+                {() => <Desktop scenario={null} />}
+              </Launch>
+            )}
           {scenario && <PreviewPanel app="Home" scenarios={scenarios} state={scenario} />}
         </>
       )

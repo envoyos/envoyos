@@ -133,7 +133,7 @@ export default function Activity({ query, preview, consoleUrl, entries = [], sho
         (
           <div className="mt-8 flex flex-wrap items-center gap-3 rounded-lg border border-hairline p-4 text-fg-muted">
             <p role="status" className="mr-auto">Activity is unavailable.</p>
-            {!preview && (
+            {query === signedOut && (
               <a className="text-fg hover:underline" href={origins("home").api + "/system/login?destination=home"}>
                 Sign in to view activity
               </a>

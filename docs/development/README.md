@@ -19,7 +19,7 @@ The first start generates credentials and stable loopback ports in `.env.dev.loc
 
 The CLI prints the Compose project and ports. It derives the project name from the checkout's absolute path. Separate worktrees get separate networks and volumes. Moving a checkout changes the project name. Stop the old project before moving it and keep its original project name for recovery.
 
-For production builds, [measure launch time and idle cost](launch.md) in an isolated installation.
+Read the [app bootstrap contract](bootstrap.md) before adding a signed-in screen. For production builds, [measure launch time and idle cost](launch.md) in an isolated installation.
 
 ## Connect locally
 

@@ -7,6 +7,8 @@ type Response = {
 // Positive lists only. Never store request URLs, bodies, headers or exception strings.
 const routes = new Set([
   "/",
+  "/system/bootstrap/home",
+  "/system/bootstrap/console",
   "/system/home",
   "/system/session",
   "/system/settings/ui.home",

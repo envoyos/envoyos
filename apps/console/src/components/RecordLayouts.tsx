@@ -3,7 +3,7 @@ import { ClockIcon } from "@envoyos/ui/icons"
 import { Identifier } from "@envoyos/ui/identifier"
 import { Progress } from "@envoyos/ui/progress"
 import { Schema } from "effect"
-import { Fragment } from "react"
+import { Fragment, lazy, Suspense } from "react"
 import { Notification } from "../features/activity/components/Notification.tsx"
 import { RowActions } from "../features/intelligence/components/RowActions.tsx"
 import { ApplicationIdentity } from "../features/platform/components/ApplicationIdentity.tsx"
@@ -14,9 +14,10 @@ import { type Entry, keyOf, title } from "../lib/records.ts"
 import { collectionOnly } from "../lib/view.ts"
 import type { Screen } from "../providers/ScreenContext.tsx"
 import type { Settings } from "./DisplayOptions.tsx"
-import { MetricTrend } from "./MetricTrend.tsx"
 import { AppLink, RecordId } from "./RecordLinks.tsx"
 import { FilterValue } from "./ViewMenu.tsx"
+
+const MetricTrend = lazy(() => import("./MetricTrend.tsx").then(({ MetricTrend }) => ({ default: MetricTrend })))
 
 const day = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
@@ -41,7 +42,9 @@ function Property({ row, column }: { row: Entry; column: Column }) {
       <span className="flex items-center gap-4 tabular-nums">
         {value}
         <span className="w-28 [&_svg]:mt-0">
-          <MetricTrend row={row} />
+          <Suspense fallback={null}>
+            <MetricTrend row={row} />
+          </Suspense>
         </span>
       </span>
     )

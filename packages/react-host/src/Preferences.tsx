@@ -1,15 +1,21 @@
-import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
+/**
+ * Apply a verified display revision and journal pending Home changes per owner.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { useAtom } from "@effect/atom-react"
 import { apiConnectionAtom } from "@envoyos/client/Atoms"
-import { sessionClient, workspaceClient } from "@envoyos/client/Client"
+import { workspaceClient } from "@envoyos/client/Client"
 import { installation } from "@envoyos/react/Branding"
 import { PreferenceContext as Context, usePreference } from "@envoyos/react/Preferences"
 import { Cause, Effect, Option, Predicate, Schema } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientError } from "effect/http"
-import { AsyncResult, Atom } from "effect/reactivity"
+import { FetchHttpClient } from "effect/http"
+import { Atom } from "effect/reactivity"
 import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from "react"
 import { useSessionStorage } from "usehooks-ts"
 
 import { homeChanges } from "./HomeChanges.ts"
+import { useLaunch } from "./Launch.tsx"
 
 type Value = typeof Schema.Json.Type
 type Values = Readonly<Record<string, Value>>
@@ -22,71 +28,50 @@ const documentSchema = Schema.Struct({
  * @stability unstable
  */
 export const preferenceRequest = Effect.fnUntraced(
-  function*(surface: string, connection: Atom.Type<typeof apiConnectionAtom>, patch?: Values) {
-    const app = surface === "console" || surface === "home" ? "system" : surface
+  function*(
+    surface: "home" | "console",
+    connection: Atom.Type<typeof apiConnectionAtom>,
+    patch?: Values,
+    initial?: Display
+  ) {
     const params = { key: "ui." + surface }
-    if (!connection) return yield* Effect.fail("Disconnected")
-    const base = connection.origin + "/" + app
-    const csrf = connection.csrf ?? (yield* (yield* sessionClient(base)).session()).csrf
-    const client = yield* workspaceClient(base, csrf)
-    const record = yield* client.read({ params })
-    const current = yield* Schema.decodeUnknownEffect(documentSchema)(record.value)
-    if (!patch) return current.values
-    const saved = yield* client.write({
-      params,
-      payload: {
-        scope: app === "system" ? "owner" : "application",
-        revision: record.revision,
-        value: { version: 1, values: { ...current.values, ...patch } }
-      }
+    if (!connection?.csrf) return yield* Effect.fail("Disconnected")
+    const base = connection.origin + "/system"
+    const client = yield* workspaceClient(base, connection.csrf)
+    const read = Effect.gen(function*() {
+      const record = yield* client.read({ params })
+      const current = yield* Schema.decodeUnknownEffect(documentSchema)(record.value)
+      return { revision: record.revision, values: current.values }
     })
-    return (yield* Schema.decodeUnknownEffect(documentSchema)(saved.value)).values
+    if (!patch) return yield* read
+
+    let known = initial
+    return yield* Effect.gen(function*() {
+      const current = known ?? (yield* read)
+      known = undefined
+      const saved = yield* client.write({
+        params,
+        payload: {
+          scope: "owner",
+          revision: current.revision,
+          value: { version: 1, values: { ...current.values, ...patch } }
+        }
+      })
+      return {
+        revision: saved.revision,
+        values: (yield* Schema.decodeUnknownEffect(documentSchema)(saved.value)).values
+      }
+    }).pipe(Effect.retry({
+      times: 3,
+      while: (error) => typeof error === "object" && "_tag" in error && error._tag === "Conflict"
+    }))
   },
-  Effect.retry({
-    times: 3,
-    while: (error) => typeof error === "object" && "_tag" in error && error._tag === "Conflict"
-  }),
   Effect.provide(FetchHttpClient.layer)
 )
 
-/**
- * Retain reads only across transport outages. A policy or session failure breaks the
- * chain, even if the next attempt also fails before reaching the server.
- * @stability unstable
- * @category queries
- * @since 0.0.1
- */
-export function retainOnOutage<A, E>(source: Atom.Atom<AsyncResult.AsyncResult<A, E>>) {
-  return Atom.transform(source, (get, atom) => {
-    const result = get(atom)
-    if (result._tag !== "Failure") return result
-    const error = Option.getOrUndefined(Cause.findErrorOption(result.cause))
-    // HttpApiClient reports undeclared gateway statuses as response decoding failures.
-    const transient = HttpClient.isTransientError(error) ||
-      (HttpClientError.isHttpClientError(error) && error.response && HttpClient.isTransientResponse(error.response)) ||
-      Predicate.isTagged(error, "Unavailable") ||
-      Predicate.isTagged(error, "RateLimited")
-    return AsyncResult.failureWithPrevious(result.cause, {
-      previous: transient ? get.self<AsyncResult.AsyncResult<A, E>>() : Option.none(),
-      waiting: result.waiting
-    })
-  })
-}
+export { retainOnOutage } from "./Launch.tsx"
 
-const preferences = Atom.family((surface: string) =>
-  Atom.make((get) =>
-    Effect.gen(function*() {
-      const connection = get(apiConnectionAtom)
-      if (surface === "home" && connection) {
-        const session = yield* (yield* sessionClient(connection.origin + "/system")).session()
-        const values = yield* preferenceRequest(surface, { ...connection, csrf: session.csrf })
-        return { values, owner: session.actor.id, csrf: session.csrf }
-      }
-      const values = yield* preferenceRequest(surface, connection)
-      return { values, owner: undefined, csrf: undefined }
-    }).pipe(Effect.provide(FetchHttpClient.layer))
-  ).pipe(Atom.refreshOnWindowFocus, retainOnOutage)
-)
+type Display = { revision: number; values: Values }
 
 const scope = createContext("preview")
 
@@ -96,7 +81,7 @@ export function useHomeScope() {
 }
 
 type ThemeBinding = (value: string, change: (value: string) => void) => () => void
-type Props = { surface: string; children: ReactNode; theme: ThemeBinding; preview: boolean }
+type Props = { surface: "home" | "console"; children: ReactNode; theme: ThemeBinding; preview: boolean }
 
 function Appearance({ theme }: { theme: ThemeBinding }) {
   const [value, set] = usePreference("theme", installation?.theme ?? "system")
@@ -145,60 +130,19 @@ function LocalHome({ children, theme }: Props) {
   )
 }
 
-function Connected(props: Props) {
-  const load = preferences(props.surface)
-  const result = useAtomValue(load)
-  const refresh = useAtomRefresh(load)
-
-  const loaded = Option.getOrUndefined(AsyncResult.value(result))
-  if (props.surface === "home" && result._tag !== "Success" && !loaded) {
-    if (result._tag === "Initial") {
-      // The static shell remains on screen until React mounts the restored desktop.
-      return typeof document !== "undefined" && document.querySelector("[data-launch]") ?
-        null :
-        <main role="status" className="grid min-h-dvh place-items-center">Opening Home…</main>
-    }
-
-    const reason = Option.getOrUndefined(Cause.findErrorOption(result.cause))
-    if (Predicate.isTagged(reason, "Unauthorized")) {
-      return <LocalHome {...props} />
-    }
-
-    return (
-      <main className="grid min-h-dvh place-content-center gap-3 text-center">
-        <p role="alert">Couldn’t load your desktop.</p>
-        <button className="underline" onClick={refresh}>Retry</button>
-      </main>
-    )
-  }
-  return (
-    <Editor
-      key={loaded?.owner ?? props.surface}
-      {...props}
-      loaded={loaded}
-      refreshing={result.waiting}
-      refresh={refresh}
-      error={result._tag === "Failure"}
-    />
-  )
-}
-
-type Loaded = { values: Values; owner: string | undefined; csrf: string | undefined }
-
-function Editor({ children, surface, theme, loaded, refresh, refreshing, error }: Props & {
-  loaded: Loaded | undefined
-  refreshing: boolean
-  refresh: () => void
-  error: boolean
+function Editor({ children, surface, theme, launch }: Props & {
+  launch: NonNullable<ReturnType<typeof useLaunch>>
 }) {
-  const [write] = useState(() => Atom.fn<{ patch: Values; csrf: string | undefined }>()(({ patch, csrf }, get) => {
-    const connection = get(apiConnectionAtom)
-    return preferenceRequest(surface, connection && csrf ? { ...connection, csrf } : connection, patch)
-  }))
+  const { session, refresh, refreshing, offline: error } = launch
+  const [write] = useState(() =>
+    Atom.fn<{ patch: Values; base: Display }>()(({ patch, base }, get) =>
+      preferenceRequest(surface, get(apiConnectionAtom), patch, base)
+    )
+  )
   const [mutation, submit] = useAtom(write)
-  const [journal] = useState(() => loaded?.owner ? homeChanges(loaded.owner) : undefined)
+  const [journal] = useState(() => surface === "home" ? homeChanges(session.actor.id) : undefined)
   const [pending, queue] = useState<Values>(() => journal?.read() ?? {})
-  const [committed, commit] = useState<Values>(loaded?.values ?? {})
+  const [committed, commit] = useState(session.display)
   const sending = useRef<Values | null>(null)
   const [failed, fail] = useState(false)
   const [volatile, warn] = useState(false)
@@ -208,29 +152,30 @@ function Editor({ children, surface, theme, loaded, refresh, refreshing, error }
   }, [journal])
 
   useEffect(() => {
-    if (loaded) commit(loaded.values)
-  }, [loaded])
+    commit((old) => session.display.revision > old.revision ? session.display : old)
+  }, [session.display])
   useEffect(() => {
     const patch = sending.current
     if (!patch || mutation.waiting || mutation._tag === "Initial") return
     sending.current = null
     if (mutation._tag === "Failure") {
+      const error = Option.getOrUndefined(Cause.findErrorOption(mutation.cause))
+      if (Predicate.isTagged(error, "Unauthorized")) refresh()
       fail(true)
       return
     }
-    commit(mutation.value)
+    commit((old) => mutation.value.revision > old.revision ? mutation.value : old)
     journal?.acknowledge(patch)
     queue((old) => Object.fromEntries(Object.entries(old).filter(([key, value]) => patch[key] !== value)))
-    refresh()
-  }, [mutation, refresh, journal])
+  }, [mutation, journal, refresh])
   useEffect(() => {
-    if (sending.current || failed || error || refreshing || !Object.keys(pending).length || !loaded) return
+    if (sending.current || failed || error || refreshing || !Object.keys(pending).length) return
     sending.current = pending
-    submit({ patch: pending, csrf: loaded.csrf })
-  }, [pending, failed, error, loaded, refreshing, submit])
+    submit({ patch: pending, base: committed })
+  }, [pending, failed, error, committed, refreshing, submit])
   return (
-    <scope.Provider value={loaded?.owner ?? surface}>
-      <Context value={{ values: { ...committed, ...pending }, set }}>
+    <scope.Provider value={session.actor.id}>
+      <Context value={{ values: { ...committed.values, ...pending }, set }}>
         <Appearance theme={theme} />
         {children}
         {volatile && !!Object.keys(pending).length && !failed && (
@@ -267,7 +212,9 @@ function Editor({ children, surface, theme, loaded, refresh, refreshing, error }
  * @stability unstable
  */
 export function Preferences(props: Props) {
-  return props.preview ? <Preview {...props} /> : <Connected {...props} />
+  const launch = useLaunch()
+  if (props.preview) return <Preview {...props} />
+  return launch ? <Editor {...props} launch={launch} /> : <LocalHome {...props} />
 }
 
 export { usePreference }

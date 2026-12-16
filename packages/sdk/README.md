@@ -84,3 +84,18 @@ Call `make` from `@envoyos/sdk/Jobs` for each manifest job. Supply a namespaced 
 ## Installed integrations
 
 Declare [event fields](../../docs/execution/events.md#publish-from-an-app), [MCP tools](../../docs/intelligence/mcp.md#expose-an-installed-tool), [notification categories and Telegram commands](../../docs/execution/notifications.md) in the signed manifest. Request the matching capabilities. Each command and tool selects a declared job. Keep the authorization for each entry point in that job’s capability list.
+
+## Open a signed-in app
+
+Use the same schema on both sides of your app's own endpoint. The server checks the current session and grants before returning display settings or product information. Set `Cache-Control: private, no-store`. The browser can start this request while the app loads.
+
+```ts
+import { bootstrap } from "@envoyos/sdk/Client"
+import { bootstrapSchema } from "@envoyos/sdk/Session"
+import { Schema } from "effect"
+
+const Journal = bootstrapSchema(Schema.Struct({ entries: Schema.Int }))
+const open = bootstrap(Journal, "/api/bootstrap")
+```
+
+Run `open` at the browser boundary. Expect version 1, `actor`, `csrf`, `installation`, `grants`, `revision` and `display` with its own revision and values. The optional `summary` can hold up to 8 KiB of JSON. Keep the proof in memory and replace the registry when the session changes. Only `Unauthorized` calls for sign-in. Show a refusal for `Forbidden`, offer reload for `StaleRelease` and retry for `Unavailable`.

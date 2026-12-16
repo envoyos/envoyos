@@ -5,11 +5,12 @@
  */
 import { Installed } from "@envoyos/api/Installations"
 import { AppIdentities } from "@envoyos/react-host/AppLabel"
+import { useLaunch } from "@envoyos/react-host/Launch"
 import { Launcher } from "@envoyos/react-host/Launcher"
 import { usePreference } from "@envoyos/react/Access"
 import { installation } from "@envoyos/react/Branding"
 import { useQuery } from "@envoyos/react/Requests"
-import { useLive } from "@envoyos/react/Runtime"
+import { launchMark, useLive } from "@envoyos/react/Runtime"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -25,12 +26,10 @@ import { Illustration } from "@envoyos/ui/illustration"
 import { useHotkey } from "@tanstack/react-hotkeys"
 import { Outlet, useRouter, useRouterState } from "@tanstack/react-router"
 import { Predicate, Schema } from "effect"
-import { useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { useMachineRows } from "../../platform/components/MachineIdentity.tsx"
 
 import { ViewMenu } from "@envoyos/ui/filter-menu"
-import { Confirm } from "../../../components/Confirm.tsx"
-import { Inspector } from "../../../components/Inspector.tsx"
 import type { Change } from "../../../lib/actions.ts"
 import type { bind } from "../../../lib/atomRegistry.ts"
 import { type Entry, keyOf, title } from "../../../lib/records.ts"
@@ -41,6 +40,11 @@ import { descriptions } from "../model/descriptions.ts"
 import { groups, type Page, pages } from "../model/pages.ts"
 
 import { collectionOnly, listView, parseRoute, windows } from "../../../lib/view.ts"
+
+const Inspector = lazy(() =>
+  import("../../../components/Inspector.tsx").then(({ Inspector }) => ({ default: Inspector }))
+)
+const Confirm = lazy(() => import("../../../components/Confirm.tsx").then(({ Confirm }) => ({ default: Confirm })))
 
 const detailRoutes = new Set<Page>([
   "deployments",
@@ -74,6 +78,10 @@ function Watch({ origin, refresh }: { origin: string; refresh: () => void }) {
 export function Workspace(
   { operator, scenario, origin }: { operator: ReturnType<typeof bind>; scenario: string | null; origin: string }
 ) {
+  useEffect(() => {
+    launchMark("navigation")
+  }, [])
+  const launch = useLaunch()
   const router = useRouter()
   const current = useRouterState({ select: (s) => s.location.href })
   const route = useRouterState({ select: (state) => state.matches.at(-1)?.staticData })
@@ -81,6 +89,10 @@ export function Workspace(
   const { since, id, mode } = view
   const query = operator.list(listView(view))
   const { result, refresh } = useQuery(query)
+  useEffect(() => {
+    if (result._tag === "Success") launchMark("useful")
+  }, [result])
+
   const applications = useQuery(operator.list({ ...listView(view), page: "applications", id: "", before: "" })).result
   const installed = applications._tag === "Success"
     ? applications.value.map((row) => row.installation).filter(Schema.is(Installed))
@@ -295,6 +307,7 @@ export function Workspace(
             <IconButton
               aria-label="Refresh"
               onClick={() => {
+                if (page === "overview") launch?.refresh()
                 refresh()
                 if (selected && scenario) operator.detail(view).invalidate()
               }}
@@ -386,16 +399,18 @@ export function Workspace(
               )}
           </section>
           {selected && !application && !fullPage && (
-            <Inspector
-              fullPage={false}
-              key={id}
-              view={view}
-              row={selected}
-              operator={operator}
-              href={href}
-              act={act}
-              close={close}
-            />
+            <Suspense fallback={<p role="status">Opening…</p>}>
+              <Inspector
+                fullPage={false}
+                key={id}
+                view={view}
+                row={selected}
+                operator={operator}
+                href={href}
+                act={act}
+                close={close}
+              />
+            </Suspense>
           )}
         </div>
       </main>
@@ -422,30 +437,33 @@ export function Workspace(
         />
       </AppIdentities>
       {change && (
-        <Confirm
-          operator={operator}
-          change={change}
-          cancel={() => setChange(null)}
-          complete={(receipt) => {
-            setChange(null)
-            if (
-              change.action === "reconnect" && !scenario && Predicate.isObject(receipt) &&
-              typeof receipt.url === "string"
-            ) {
-              location.assign(receipt.url)
-              return
-            }
+        <Suspense fallback={<p role="status">Opening…</p>}>
+          <Confirm
+            operator={operator}
+            change={change}
+            cancel={() => setChange(null)}
+            complete={(receipt) => {
+              setChange(null)
+              if (
+                change.action === "reconnect" && !scenario && Predicate.isObject(receipt) &&
+                typeof receipt.url === "string"
+              ) {
+                location.assign(receipt.url)
+                return
+              }
 
-            if (scenario) {
-              refresh()
-              if (selected) operator.detail(view).invalidate()
-            }
-            setMessage("Change saved")
-            if (change.action === "retry" && Predicate.isObject(receipt) && typeof receipt.id === "string") {
-              router.history.push(href("runs", receipt.id))
-            }
-          }}
-        />
+              if (scenario) {
+                if (page === "overview") launch?.refresh()
+                refresh()
+                if (selected) operator.detail(view).invalidate()
+              }
+              setMessage("Change saved")
+              if (change.action === "retry" && Predicate.isObject(receipt) && typeof receipt.id === "string") {
+                router.history.push(href("runs", receipt.id))
+              }
+            }}
+          />
+        </Suspense>
       )}
       {message && (
         <div

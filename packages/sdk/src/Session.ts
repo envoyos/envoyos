@@ -54,3 +54,26 @@ export const sessionEndpoint = HttpApiEndpoint.get("session", "/session", {
  * @since 0.0.1
  */
 export const sessionGroup = <const Id extends string>(id: Id) => HttpApiGroup.make(id).add(sessionEndpoint)
+
+/**
+ * Decode a verified launch with the product's own summary. The revision identifies
+ * the grant. Display edits use their separate optimistic concurrency revision.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const bootstrapSchema = <S extends Schema.Schema<Schema.Json>>(summary: S) => Schema.Struct({
+  version: Schema.Literal(1),
+  ...Session.fields,
+  installation: Schema.NonEmptyString,
+  grants: Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(128)),
+  revision: Schema.NonEmptyString,
+  display: Schema.Struct({
+    revision: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    values: Schema.Record(Schema.String, Schema.Json)
+  }),
+  summary: Schema.optionalKey(summary.check(Schema.makeFilter((value) => {
+    const json = JSON.stringify(value)
+    return json !== undefined && new TextEncoder().encode(json).length <= 8192
+  })))
+})

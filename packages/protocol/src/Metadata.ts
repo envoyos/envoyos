@@ -87,7 +87,25 @@ export function documentFor(source: string, installation: Branding, id: string) 
   const head = "<link rel=\"canonical\" href=\"" + escape(app.origin) + "\">" + accent +
     "<script type=\"application/json\" id=\"os-installation\">" + json(installation) + "</script>"
   const scheme = installation.theme === "system" ? "light dark" : installation.theme
+  // Loopback supports session-persisted previews. Let the preview boundary choose whether to connect.
+  const early = id === "home" || id === "console" ?
+    `<script>
+    if (!location.hostname.endsWith("localhost") && ${id === "console" ? "true" : "location.pathname === \"/\""}) {
+      const url = ${json(installation.origins.api + "/system/bootstrap/" + id)}
+      window.envoyosLaunch = fetch(url, {
+        credentials: "include", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000)
+      }).catch(() => null)
+    }
+  </script>` :
+    ""
+  const frame = id === "home" ?
+    "[data-launch]::after{inset:auto 0 14px;margin:auto;width:min(78vw,360px);height:64px;border-radius:22px}" :
+    id === "console" ?
+    "@media(min-width:768px){[data-launch]::after{inset:0 auto 0 0;width:228px}}" :
+    ""
   const paint = `<style>
+    [data-launch]::after{content:"";position:absolute;pointer-events:none;background:currentColor;opacity:.06}
+    ${frame}
     [data-launch]{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;color-scheme:${scheme};background:light-dark(#fafafa,#101012);color:light-dark(#53535a,#b1b1b7);font:500 13px system-ui,sans-serif}
     [data-launch] svg,[data-launch] img{grid-area:1/1}
     [data-launch] img{opacity:0}
@@ -96,8 +114,12 @@ export function documentFor(source: string, installation: Branding, id: string) 
     #root:not(:empty)+[data-launch]{display:none}
   </style>`
   return source
-    .replace("<head>", () => "<head>" + paint)
-    .replace("<div id=\"root\"></div>", (root) => root + startup(app, installation.theme))
+    .replace("<head>", () => "<head>" + paint + early)
+    .replace(
+      "<div id=\"root\"></div>",
+      (root) =>
+        root + startup(app, installation.theme) + (early ? "<script>performance.mark(\"envoyos.frame\")</script>" : "")
+    )
     .replace(
       /<html lang="[^"]*"/,
       () => "<html lang=\"" + escape(installation.locale) + "\" data-default-theme=\"" + installation.theme + "\""

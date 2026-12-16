@@ -8,8 +8,8 @@ import type { Manifest } from "@envoyos/sdk/Application"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Assignment, Command, leaseMs } from "@envoyos/sdk/Jobs"
 import { Cause, Clock, Config, Context, Effect, Exit, Option, Redacted, Schema, Stream, Tracer } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { randomUUID } from "node:crypto"
+import { issuerClient } from "./IssuerTransport.ts"
 import { workers } from "./Readiness.ts"
 
 import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
@@ -83,7 +83,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
   const issuer = yield* Config.schema(Schema.NonEmptyString, "ENVOYOS_ISSUER")
   const installation = yield* Config.schema(Schema.String.check(Schema.isUUID()), "ENVOYOS_INSTALLATION")
   const credential = yield* Config.Redacted("ENVOYOS_CREDENTIAL")
-  const client = yield* HttpClient.HttpClient
+  const post = yield* issuerClient(issuer, credential)
   const worker = randomUUID()
   const origin = Option.getOrUndefined(yield* Config.option(Config.NonEmptyString("ENVOYOS_ORIGIN")))
   const binding = { issuer, installation, origin, application: manifest.id }
@@ -99,18 +99,13 @@ export const run = Effect.fn("Worker.run")(function*<R>(
 
   const request = Effect.fnUntraced(
     function*(operation: typeof Command.Type["operation"]) {
-      const response = yield* client.execute(
-        HttpClientRequest.post(issuer + "/installed/worker").pipe(
-          HttpClientRequest.bearerToken(credential),
-          HttpClientRequest.bodyJsonUnsafe({
-            installation,
-            application: manifest.id,
-            release: manifest.version,
-            operation,
-            worker
-          })
-        )
-      ).pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }))
+      const response = yield* post("worker", {
+        installation,
+        application: manifest.id,
+        release: manifest.version,
+        operation,
+        worker
+      })
       if (response.status !== 200) {
         return yield* new WorkerError({
           reason: response.status === 401 || response.status === 403

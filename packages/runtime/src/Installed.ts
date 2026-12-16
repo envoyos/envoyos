@@ -7,17 +7,10 @@ import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { type BrowserSession, Exchange, Reply } from "@envoyos/sdk/Installation"
 import { Clock, Config, Context, Effect, Layer, Redacted, Schema, Stream } from "effect"
-import {
-  FetchHttpClient,
-  HttpBody,
-  HttpClient,
-  HttpClientRequest,
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerResponse
-} from "effect/http"
+import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createHash, randomBytes } from "node:crypto"
 
+import { issuerClient } from "./IssuerTransport.ts"
 import { IssuerUnavailable, readStream } from "./ServiceResponse.ts"
 
 export { IssuerUnavailable }
@@ -66,7 +59,6 @@ const failure = (error: AccessDenied | IssuerUnavailable) =>
  * @since 0.0.1
  */
 export const installed = Effect.fn("App.installed")(function*(manifest: Manifest, options?: { allowGuests?: boolean }) {
-  const client = yield* HttpClient.HttpClient
   const clock = yield* Clock.Clock
   const issuer = yield* Config.schema(originSchema, "ENVOYOS_ISSUER")
   const origin = yield* Config.schema(originSchema, "ENVOYOS_ORIGIN")
@@ -75,19 +67,14 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
   if (!issuer.startsWith("https://api.") || issuer === origin || !/^[\w.-]{32,256}$/.test(Redacted.value(credential))) {
     return yield* new AccessDenied()
   }
+  const post = yield* issuerClient(issuer, credential)
   const binding = { issuer, origin, installation, application: manifest.id }
   const apex = issuer.replace("https://api.", "https://")
   const home = issuer.replace("https://api.", "https://home.")
   const request = Effect.fnUntraced(
     function*(input: typeof Exchange.Type) {
       if (!Schema.is(Exchange)(input)) return yield* new AccessDenied()
-      const response = yield* client.execute(
-        HttpClientRequest.post(issuer + "/installed/session").pipe(
-          HttpClientRequest.bearerToken(credential),
-          HttpClientRequest.bodyJsonUnsafe(input)
-        )
-      ).pipe(
-        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      const response = yield* post("session", input).pipe(
         Effect.mapError(() => new IssuerUnavailable())
       )
       if (response.status === 401 || response.status === 403) return yield* new AccessDenied()
@@ -172,13 +159,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       if (!required.includes(operation) && !optional.includes(operation)) return yield* new AccessDenied()
 
       const input = { ...binding, _tag: "Data" as const, token, operation, resource, payload }
-      const response = yield* client.execute(
-        HttpClientRequest.post(issuer + "/installed/session").pipe(
-          HttpClientRequest.bearerToken(credential),
-          HttpClientRequest.bodyJsonUnsafe(input)
-        )
-      ).pipe(
-        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      const response = yield* post("session", input).pipe(
         Effect.timeout("3 minutes"),
         Effect.mapError(() => new IssuerUnavailable())
       )
@@ -202,15 +183,31 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     ...operations({ backend: id, release: manifest.version })
   })
 
+  // Core binds each token to the installation revision. Never retain a completed decision.
+  const pending = new Map<string, ReturnType<typeof request>>()
+  const sessionRead = Effect.fnUntraced(function*(token: string) {
+    const running = pending.get(token)
+    if (running) return yield* running
+
+    const read = yield* Effect.cached(
+      request({ ...binding, _tag: "Session", token }).pipe(
+        Effect.ensuring(Effect.sync(() => pending.delete(token)))
+      )
+    )
+    pending.set(token, read)
+    return yield* read
+  })
+
   const authenticate = Effect.gen(function*() {
     const req = yield* browser
     const token = req.cookies["__Host-installed"]
     if (!token) return yield* new AccessDenied()
-    const result = yield* request({ ...binding, _tag: "Session", token })
+    const safe = req.method === "GET" || req.method === "HEAD"
+    const result = yield* (safe ? sessionRead(token) : request({ ...binding, _tag: "Session", token }))
     if (result._tag !== "Session") return yield* new IssuerUnavailable()
     const { actor, csrf, revision, name, icon } = result
     if (
-      req.method !== "GET" && req.method !== "HEAD" && (req.headers.origin !== origin || req.headers["x-csrf"] !== csrf)
+      !safe && (req.headers.origin !== origin || req.headers["x-csrf"] !== csrf)
     ) {
       return yield* new AccessDenied()
     }

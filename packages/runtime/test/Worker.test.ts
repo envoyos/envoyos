@@ -118,9 +118,15 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
         return assignment.input
       })
     }, 1).pipe(
-      Effect.provideService(FetchHttpClient.Fetch, (url, init) => handler(new Request(url, init))),
+      Effect.provideService(FetchHttpClient.Fetch, (url, init) => {
+        const request = new Request(url, init)
+        assert.equal(request.url, "http://" + installation + ".issuer.invalid:8081/installed/worker")
+        assert.equal(request.redirect, "error")
+        return handler(request)
+      }),
       Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
         ENVOYOS_INSTALLATION: installation,
+        ENVOYOS_TRANSPORT: "private",
         ENVOYOS_CREDENTIAL: credential,
         ENVOYOS_ISSUER: binding.issuer,
         ENVOYOS_ORIGIN: binding.origin

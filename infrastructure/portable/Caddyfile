@@ -26,6 +26,11 @@
 
 import /tmp/routes/*.caddy
 
+# Never answer an unknown issuer host with an empty success during route reconciliation.
+http://:8081 {
+  respond 404
+}
+
 http://mcp.{$DOMAIN}:8080 {
 	handle /mcp {
 		header Cache-Control "private, no-store" {

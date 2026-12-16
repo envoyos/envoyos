@@ -114,8 +114,9 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
                 {sample && (
                   <>
                     <p>
-                      Pool {sample.used}/{sample.max} busy · Database {sample.database} · Issuer {sample.issuer}{" "}
-                      · Worker {sample.worker}
+                      Pool {sample.used}/{sample.max} busy · Database {sample.database} · Issuer {sample.issuer}
+                      {sample.transport && <> · {sample.transport} route</>}
+                      {sample.issuerMs !== undefined && <> · {sample.issuerMs} ms</>} · Worker {sample.worker}
                     </p>
                     <p>
                       Sample age at host check{" "}

@@ -181,7 +181,6 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
       Effect.tapError(() => writeText(file, prior).pipe(Effect.andThen(start(host, dir, app))))
     )
   } else {
-    if (action === "restart") yield* runCompose(dir, app, "restart")
     if (action === "repair") {
       yield* fs.remove(path + "/restarts.json", { force: true })
       yield* docker(["pull", app.image])

@@ -14,7 +14,7 @@ Use a fresh EnvoyOS installation with its application agent running. Sign in as 
 
 The app has no public port. Each app has a private database network and a separate connection to the edge. Console shows remaining PostgreSQL slots. Each app reserves its approved pool plus two migration slots. The signed recommendation is the default. Review, apply, resource edits and recovery enforce the signed minimum. Choose a new release if one lacks a database profile. Check available host memory and CPU too.
 
-**Check readiness.** Host health distinguishes the process, database, issuer and worker. A saturated pool can leave HTTP responsive. Close long transactions or raise the pool after checking free slots. Restore matching migrations when the journal differs. For an issuer failure check Core, TLS and DNS. Check worker permissions separately. Optional AI or file failures leave the app available. Unknown means the app has no observation yet. Stale diagnostics require a fresh host check. The agent restarts stopped processes with backoff and leaves a running process alone during a dependency outage.
+**Check readiness.** Host health distinguishes the process, database, issuer and worker. A saturated pool can leave HTTP responsive. Close long transactions or raise the pool after checking free slots. Restore matching migrations when the journal differs. For a private issuer failure check Core, the edge and the app network. For a public issuer check Core, TLS and DNS. Check worker permissions separately. Optional AI or file failures leave the app available. Unknown means the app has no observation yet. Stale diagnostics require a fresh host check. The agent restarts stopped processes with backoff and leaves a running process alone during a dependency outage.
 
 **Manage an app.** Stop pauses the container and removes its route. Disable also revokes access. Enable a disabled app before an update. To update, review the same subdomain and publisher, then check the entire grant list again. Unchecked optional permissions are removed. Repair pulls the approved image and checks the app. In Settings, leave a saved value blank to keep it. Clear it explicitly to remove it.
 
@@ -104,3 +104,17 @@ Each confirmed invitation for an installed app expires independently. If a guest
 Health checks suspend access while the app is unavailable and preserve the installation revision. A change to the installation revision ends existing app sessions. Sign in again through Home. Protected streams recheck their session every five seconds. For sensitive downloads, serve the bytes through a protected route and check access on each read. A recipient can keep downloaded copies. Previously issued storage links remain usable until their own expiry.
 
 The history panel exports up to 1,000 recent events. The database retains older events and keeps them after purge. Export before purging if you need a copy accessible outside PostgreSQL.
+
+## How managed apps reach Core
+
+The host sets `ENVOYOS_TRANSPORT=private` in generated Compose. Install the matching edge and host together and rebuild apps with the matching runtime. Older runtime images can still use public HTTPS. Check the route in Host health after starting each app.
+
+The agent attaches the edge to the installation's internal Docker bridge before starting the app. Docker resolves `<installation UUID>.issuer.invalid` on that bridge. The edge accepts plain HTTP on unpublished port 8081 from that bridge for three requests only.
+
+- `GET /health/ready` checks Core readiness.
+- `POST /installed/session` handles login exchange, session checks, service calls and model streams.
+- `POST /installed/worker` handles claims, renewals, results and job services.
+
+Keep port 8081 private. Both containers must run on the same trusted host. The edge sets the upstream Host to the public API host. Core still checks the credential and installation. The browser uses public HTTPS for Home authorization, callbacks and app traffic. External models, presigned object transfers, remote storage, integrations and telemetry exports can still need outbound access.
+
+The agent reconciles routes after an edge restart. Streams can close. Reconnect and recheck access. If a write lost its reply, check its operation key before retrying. For rollback, stop new work and restore a matching verified host, edge and app configuration together. Never redirect an uncertain request to the other transport.

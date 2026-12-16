@@ -83,6 +83,8 @@ it("strips private fields and distinguishes stale, saturated and optional failur
     used: 2,
     max: 5,
     issuer: "available",
+    transport: "private",
+    issuerMs: 9,
     worker: "stopped",
     ai: "disabled",
     storage: "unavailable",
@@ -90,7 +92,9 @@ it("strips private fields and distinguishes stale, saturated and optional failur
     sql: "private"
   })
   assert.isFalse(Object.hasOwn(sample, "sql"))
+  assert.equal(sample.issuerMs, 9)
   assert.isUndefined(diagnosis(sample, 12))
+  assert.match(diagnosis({ ...sample, ready: false, issuer: "unavailable" }, 12)!, /edge network/)
   assert.match(diagnosis(sample, 26000)!, /stale/)
   assert.match(diagnosis({ ...sample, database: "saturated", ready: false }, 12)!, /raise the connection limit/)
 })

@@ -43,6 +43,7 @@ export function readStream(response: HttpClientResponse.HttpClientResponse, bind
   return response.stream.pipe(
     Stream.decodeText(),
     Stream.splitLines,
+    Stream.timeoutOrElse({ duration: "3 minutes", orElse: () => Stream.fail(new IssuerUnavailable()) }),
     Stream.mapEffect((line) => Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(line)),
     Stream.mapEffect((value) => readValue(value, binding)),
     Stream.mapError(() => new IssuerUnavailable())

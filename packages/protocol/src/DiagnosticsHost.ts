@@ -95,6 +95,8 @@ export const AppSample = Schema.Struct({
   used: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 64 })),
   max: ResourceLimits.fields.connections,
   issuer: capability,
+  transport: Schema.optionalKey(Schema.Literals(["private", "public"])),
+  issuerMs: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   worker: Schema.Literals(["starting", "available", "disabled", "unavailable", "stopped"]),
   ai: Schema.optionalKey(capability),
   storage: Schema.optionalKey(capability),
@@ -119,6 +121,9 @@ export function diagnosis(sample: typeof AppSample.Type | undefined, now: number
       return "Pool too small. Raise the limit to the signed minimum."
     case "unavailable":
       return "Database unavailable. Check PostgreSQL and the runtime role."
+  }
+  if (!sample.ready && sample.transport === "private") {
+    return "Private issuer unavailable. Check Core readiness and the app’s edge network."
   }
   if (!sample.ready) return "Required issuer unavailable. Check Core readiness, DNS and TLS."
 }

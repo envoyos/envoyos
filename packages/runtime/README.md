@@ -23,6 +23,10 @@ Acquire `installed(application)` from `@envoyos/runtime/Installed` with `FetchHt
 
 Supply `ENVOYOS_ISSUER` (the HTTPS API origin), `ENVOYOS_ORIGIN` (the registered app origin), `ENVOYOS_INSTALLATION` (UUID) and `ENVOYOS_CREDENTIAL` (the server's enrolled secret). Preserve the public Host header at the proxy. Exclude callback query strings and authorization headers from logs.
 
+The managed host selects `ENVOYOS_TRANSPORT=private`. Leave it unset for standalone installations to use public HTTPS. Never put a private address in `ENVOYOS_ISSUER`. The runtime derives its internal address from the installation UUID and verifies the public binding on replies. It refuses redirects and never retries an uncertain write over another route.
+
+Concurrent GET and HEAD requests with the same revision-bound token share only the pending session check. Writes and stream revocation checks always ask Core again. Ordinary session checks time out after five seconds. Worker calls allow 18 seconds, service calls up to three minutes and streamed model responses up to three minutes between lines.
+
 Start at `/auth/login`. The runtime exchanges a single-use code at `/auth/callback` and sets a secure host-only cookie. Fetch `/auth/session` for the actor, revision and CSRF proof. Send the proof in `x-csrf` on same-origin writes. Every protected request checks the current session online. Open HTTP streams repeat the check every five seconds and close on denial or issuer failure. Reauthentication is required after an installation revision changes.
 
 For routes that also accept application device tokens, use `yield* auth.owner` for the browser branch. It rejects guests and enforces the same cookie, host, origin and CSRF checks. Bind the returned value to `InstalledSession` on that request only. Interrupt streaming responses with its `revoked` effect. Never fall back to a device token after browser authentication fails.

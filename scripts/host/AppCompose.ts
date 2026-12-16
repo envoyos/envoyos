@@ -115,6 +115,7 @@ export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type 
           HOST: "0.0.0.0",
           ENVOYOS_INSTALLATION: app.id,
           ENVOYOS_ISSUER: app.issuer,
+          ENVOYOS_TRANSPORT: app.managed ? "private" : "public",
           ENVOYOS_ORIGIN: app.origin,
           ...app.manual ?
             {
@@ -124,7 +125,11 @@ export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type 
             {}
         },
         ...app.manual || app.managed ? { expose: ["4100"] } : { ports: ["127.0.0.1:" + app.port + ":4100"] },
-        networks: app.manual ? ["outbound"] : ["outbound", "local"],
+        networks: app.managed
+          ? { outbound: {}, local: {}, front: { aliases: [workload(app)] } }
+          : app.manual
+          ? ["outbound"]
+          : ["outbound", "local"],
         healthcheck: {
           test: ["CMD-SHELL", probe],
           timeout: "4s",
@@ -138,7 +143,11 @@ export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type 
     },
     networks: app.manual
       ? { outbound: {} }
-      : { outbound: {}, local: { external: true, name: workload(app) + "_private" } }
+      : {
+        outbound: {},
+        local: { external: true, name: workload(app) + "_private" },
+        ...app.managed ? { front: { external: true, name: workload(app) + "_front" } } : {}
+      }
   }
 }
 

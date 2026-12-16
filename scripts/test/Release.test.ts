@@ -532,6 +532,11 @@ it("keeps operator settings outside the release and gives generated credentials 
   assert.notStrictEqual(restored.name, composeFile(app).name)
   assert.notDeepEqual(restored.networks, composeFile(app).networks)
   assert.isFalse("ports" in restored.services.app)
+  assert.equal(restored.services.app.environment.ENVOYOS_TRANSPORT, "private")
+  assert.equal(restored.services.app.environment.ENVOYOS_ISSUER, app.issuer)
+  assert.containsSubset(restored.networks, { front: { external: true, name: restored.name + "_front" } })
+  assert.equal(composeFile(app).services.app.environment.ENVOYOS_TRANSPORT, "public")
+  assert.equal(composeFile({ ...app, manual: true }).services.app.environment.ENVOYOS_TRANSPORT, "public")
   assert.deepEqual(composeFile(app).services.app.env_file, [
     { path: "../settings.env", required: false, format: "raw" },
     { path: "./app.env", format: "raw" }

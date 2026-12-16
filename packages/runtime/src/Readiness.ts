@@ -5,10 +5,11 @@
  */
 import * as PgClient from "@effect/sql-pg/PgClient"
 import type { Manifest } from "@envoyos/sdk/Application"
-import { Clock, Config, Effect, Layer, Option, Schedule } from "effect"
+import { Clock, Config, Duration, Effect, Layer, Option, Schedule } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 import { renameSync, writeFileSync } from "node:fs"
 import type { MigrationError } from "./Database.ts"
+import { issuerTransport } from "./IssuerTransport.ts"
 
 /** @internal */
 type Capability = "unknown" | "disabled" | "available" | "unavailable"
@@ -36,9 +37,9 @@ export const probe = Effect.fnUntraced(function*(
 ) {
   let lastSuccess: number | null = null
   const sample = Effect.gen(function*() {
-    const [result, connected] = yield* Effect.all([
+    const [result, [elapsed, connected]] = yield* Effect.all([
       verify.pipe(Effect.timeout("1200 millis"), Effect.result),
-      issuer ?? Effect.succeed(null)
+      Effect.timed(issuer ?? Effect.succeed(null))
     ], { concurrency: "unbounded" })
     const { used, max } = yield* stats
     const database = max < minimum ? "undersized" : result._tag === "Success" ?
@@ -53,6 +54,7 @@ export const probe = Effect.fnUntraced(function*(
     if (ready) lastSuccess = sampledAt
     return {
       sampledAt,
+      issuerMs: Math.round(Duration.toMillis(elapsed)),
       lastSuccess,
       database,
       used,
@@ -78,13 +80,14 @@ export function health(
   return Layer.unwrap(Effect.gen(function*() {
     const sql = yield* PgClient.PgClient
     const issuer = yield* Config.option(Config.NonEmptyString("ENVOYOS_ISSUER"))
+    const transport = Option.isSome(issuer) ? yield* issuerTransport(issuer.value) : undefined
     const managed = yield* Config.Boolean("ENVOYOS_PROBE_FILE").pipe(Config.withDefault(false))
     const { id, version, format } = app
     const sample = yield* probe(
       verify.pipe(Effect.provideService(PgClient.PgClient, sql)),
       sql.poolStats,
       app.database?.minimum ?? 1,
-      Option.isSome(issuer) ? reach(issuer.value) : undefined,
+      transport ? reach(transport.address) : undefined,
       !options?.local && (app.database?.requiresIssuer ?? true)
     )
     const startedAt = yield* Clock.currentTimeMillis
@@ -100,7 +103,7 @@ export function health(
           : last.connected
           ? "available"
           : "unavailable"
-        const details = { ...options?.capabilities?.(), ...status, worker }
+        const details = { ...options?.capabilities?.(), ...status, transport: transport?.mode, worker }
         yield* Effect.try(() => {
           const path = "/tmp/envoyos-health"
           writeFileSync(path + ".new", JSON.stringify(details), { mode: 0o600 })

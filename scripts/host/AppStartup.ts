@@ -43,12 +43,21 @@ export const verifyPool = Effect.fnUntraced(function*(postgres: string, dir: str
 })
 
 /** @internal */
+export const activate = Effect.fnUntraced(function*(host: OperatorHost, dir: string, app: Deployment, seconds: number) {
+  if (app.managed) yield* route(host, app, "prepare")
+
+  // Stop and disable remove the bridge. Compose can reuse a detached container with the same config.
+  const recreate = app.managed ? ["--force-recreate"] : []
+  yield* runCompose(dir, app, "up", "-d", ...recreate, "--wait", "--wait-timeout", String(seconds)).pipe(
+    Effect.mapError(() => "Startup failed. Check the runtime database, migration journal and issuer.")
+  )
+  if (app.managed) yield* route(host, app, true)
+})
+
+/** @internal */
 export const start = Effect.fnUntraced(function*(host: OperatorHost, dir: string, app: Deployment, staged?: number) {
   const postgres = yield* host.postgres
   yield* verifyPool(postgres, dir, app, staged)
   yield* attach(postgres, app)
-  yield* runCompose(dir, app, "up", "-d", "--wait", "--wait-timeout", "60").pipe(
-    Effect.mapError(() => "Startup failed. Check the runtime database, migration journal and issuer.")
-  )
-  if (app.managed) yield* route(host, app, true)
+  yield* activate(host, dir, app, 60)
 })

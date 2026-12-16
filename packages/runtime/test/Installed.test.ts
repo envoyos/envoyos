@@ -2,7 +2,7 @@ import { assert, it } from "@effect/vitest"
 import { Application } from "@envoyos/sdk/Application"
 import { generateObject, Intelligence } from "@envoyos/sdk/Intelligence"
 import { Measurement } from "@envoyos/sdk/Telemetry"
-import { ConfigProvider, Effect, Layer, Schema, Stream } from "effect"
+import { ConfigProvider, Effect, Fiber, Layer, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import { createHash, randomBytes, randomUUID } from "node:crypto"
@@ -35,14 +35,27 @@ it.effect(
       let home = "https://example.org"
       let challenge = ""
       let mode = "active"
+      const checks: Array<string> = []
+      const writes: Array<string> = []
+      let resume!: () => void
+      let hold: Promise<void> | undefined
 
       const fetch: typeof globalThis.fetch = (url, init) => {
         const req = new Request(url, init)
-        assert.strictEqual(req.url, issuer + "/installed/session")
+        if (mode === "lost") {
+          writes.push(req.url)
+          return Promise.reject(new Error("Lost the response after sending"))
+        }
+        assert.strictEqual(req.url, "http://" + installation + ".issuer.invalid:8081/installed/session")
         assert.strictEqual(req.headers.get("authorization"), "Bearer " + secret)
         assert.strictEqual(req.redirect, "error")
         assert.isFalse(req.headers.has("cookie"))
-        return req.json().then((input) => {
+        return req.json().then(async (input) => {
+          if (input._tag === "Session") {
+            checks.push(input.token)
+            if (hold) await hold
+            if (input.token !== token) return new Response(null, { status: 401 })
+          }
           const binding = { application: app.id, origin, issuer, installation, _tag: input._tag }
           assert.containsSubset(input, binding)
           if (input._tag === "Begin") {
@@ -112,6 +125,7 @@ it.effect(
         Effect.provideService(HttpClient.HttpClient, client),
         Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
           ENVOYOS_ISSUER: issuer,
+          ENVOYOS_TRANSPORT: "private",
           ENVOYOS_ORIGIN: origin,
           ENVOYOS_INSTALLATION: installation,
           ENVOYOS_CREDENTIAL: secret
@@ -221,6 +235,24 @@ it.effect(
       assert.notInclude(yield* Effect.promise(() => session.text()), token)
       assert.strictEqual((yield* request("/generate", { cookie, origin })).status, 401)
       const headers = { cookie, origin, "x-csrf": "proof" }
+      checks.length = 0
+      hold = new Promise<void>((resolve) => {
+        resume = resolve
+      })
+      const other = randomBytes(32).toString("base64url")
+      const concurrent = yield* Effect.forkChild(Effect.all([
+        request("/auth/session", { cookie }),
+        request("/auth/session", { cookie }),
+        request("/auth/session", { cookie: "__Host-installed=" + other }),
+        request("/generate", headers)
+      ], { concurrency: "unbounded" }))
+      yield* Effect.promise(() => new Promise<void>((resolve) => setImmediate(resolve)))
+      resume()
+      hold = undefined
+      const responses = yield* Fiber.join(concurrent)
+      assert.deepEqual(responses.map((response) => response.status), [200, 200, 401, 200])
+      assert.deepEqual(checks.sort(), [token, token, other].sort())
+      reports.length = 0
       const reply = yield* request("/generate", headers)
       assert.strictEqual(yield* Effect.promise(() => reply.text()), "allow")
       const measurements = yield* Schema.decodeUnknownEffect(Schema.Array(Measurement), { onExcessProperty: "error" })(
@@ -245,5 +277,10 @@ it.effect(
       }
       yield* TestClock.adjust("5 seconds")
       assert.isTrue((yield* Effect.promise(() => reader.read())).done)
+
+      mode = "lost"
+      const uncertain = yield* Effect.flip(auth.background(randomUUID()).invoke("intelligence.use", "summary", {}))
+      assert.equal(uncertain._tag, "IssuerUnavailable")
+      assert.deepEqual(writes, ["http://" + installation + ".issuer.invalid:8081/installed/session"])
     }).pipe(Effect.provide(FetchHttpClient.layer))
 )

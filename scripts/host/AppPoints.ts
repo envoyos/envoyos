@@ -10,9 +10,8 @@ import { Clock, Effect, FileSystem, Schema } from "effect"
 import { attach, checkOrigin, type Deployment, migrate, runCompose } from "./AppCompose.ts"
 import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
-import { route } from "./AppRoutes.ts"
 import { environment, saved, settingsFor } from "./AppSettings.ts"
-import { verifyPool } from "./AppStartup.ts"
+import { activate, verifyPool } from "./AppStartup.ts"
 import { active, summary } from "./AppState.ts"
 import { write, writeText } from "./Installation.ts"
 import { discard, ownsPoint, replace, snapshot, storedPoints } from "./PointDatabase.ts"
@@ -159,8 +158,7 @@ export const runPoint = Effect.fn("Agent.runPoint")(
     const stopped = yield* fs.exists(root + "/stopped")
     const start = Effect.gen(function*() {
       if (stopped) return
-      yield* runCompose(dir, app, "up", "-d", "--wait", "--wait-timeout", "120")
-      yield* route(host, app, true)
+      yield* activate(host, dir, app, 120)
       yield* checkOrigin(app)
     })
     if (request.action === "snapshot") {

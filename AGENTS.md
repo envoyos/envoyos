@@ -2,6 +2,12 @@
 
 Read the release version from the CLI package. Use `@envoyos/*` for workspace packages. Keep them private unless the owner requests publication. Check the tree before assuming a service or command exists.
 
+## Beta reset policy
+
+Until EnvoyOS leaves beta, target fresh installs. Breaking changes are allowed. Squash unpublished schema work and replace earlier beta migrations with a verified baseline when useful. Skip compatibility layers, data backfills for prior betas and upgrade paths that exist only for older beta deployments. Document reset requirements before release. Verify fresh installs, restarts and recovery of the current version.
+
+The owner handles live resets. This policy grants no permission to delete deployments, volumes, provider data, credentials or backups. Revisit it before the first release candidate.
+
 ## Where work belongs
 
 - Keep platform plans in the root `research/`. The runtime, infrastructure, shared contracts, Console, Home, system UI and release work belong there.

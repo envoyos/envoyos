@@ -15,9 +15,10 @@ import { Clock, Effect, Metric, Random, Schema } from "effect"
 
 import { approved } from "./Approvals.ts"
 import { dispatchOrder } from "./DispatchPolicy.ts"
-import { AutomationProof, submitIn, TelegramProof, ToolProof, validatePayload } from "./Installed.ts"
+import { AutomationProof, ScheduleProof, submitIn, TelegramProof, ToolProof, validatePayload } from "./Installed.ts"
 import { conflict, denied } from "./Jobs.ts"
 import { leaseMs } from "./machines/Access.ts"
+import { schedules } from "./scheduling/Schema.ts"
 import { attempts, type Run, runs } from "./Schema.ts"
 import { locked, terminal, transition } from "./Transitions.ts"
 import { openAt, policy } from "./WorkerPolicies.ts"
@@ -85,6 +86,18 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
     if (!actor || row.installationRevision !== installation.revision) return false
 
     if (row.checkpoint === null) return true
+    if (Schema.is(ScheduleProof)(row.checkpoint)) {
+      const [current] = yield* tx.select({ id: schedules.id }).from(schedules).where(and(
+        eq(schedules.id, row.checkpoint.schedule),
+        eq(schedules.app, app),
+        eq(schedules.owner, row.principal),
+        eq(schedules.revision, row.checkpoint.revision),
+        eq(schedules.installationRevision, installation.revision),
+        eq(schedules.paused, false),
+        eq(schedules.deleted, false)
+      ))
+      return !!current
+    }
     if (Schema.is(TelegramProof)(row.checkpoint)) {
       if (!currentLink || !installation.grants.includes("telegram.commands")) return false
       const link = yield* currentLink(tx, row.principal)
@@ -201,6 +214,14 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       assignments.push({
         id: row.id,
         owner: row.principal,
+        ...(Schema.is(ScheduleProof)(row.checkpoint) &&
+          {
+            schedule: {
+              id: row.checkpoint.schedule,
+              revision: row.checkpoint.revision,
+              scheduledAt: row.checkpoint.scheduledAt
+            }
+          }),
         ...(Schema.is(ToolProof)(row.checkpoint) && { tool: row.checkpoint }),
         ...(Schema.is(TelegramProof)(row.checkpoint) &&
           { telegram: { link: row.checkpoint.link, ...(row.checkpoint.photo && { photo: true as const }) } }),
@@ -236,6 +257,9 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   if (!attempt) return yield* conflict
 
   if (operation._tag === "Service") {
+    if (operation.capability === "jobs.run" && row.checkpoint !== null && !Schema.is(ScheduleProof)(row.checkpoint)) {
+      return yield* denied
+    }
     if (operation.capability === "events.publish" && Schema.is(AutomationProof)(row.checkpoint)) return yield* denied
     if (
       !installation.grants.includes(operation.capability) ||

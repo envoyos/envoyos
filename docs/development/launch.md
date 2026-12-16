@@ -106,3 +106,14 @@ The benchmark gateway logs status, encoded body size, cache policy, encoding and
 | Missing asset                                    | 404, never the document                                        |
 
 Caddy negotiates gzip for buffered text and SVG. It passes ranges, live streams, fonts and compressed images through. The release ID identifies the static build. Changing an installation icon changes its URL independently.
+
+## Verify durable schedules
+
+Use a fresh project and set `PERF_TIDE_IMAGE` to a local Tide image built with this runtime. The fixture uses its Node dependencies and starts a single-slot sample worker. It seeds a test installation directly in the isolated database. No notification is sent.
+
+```sh
+bash scripts/perf/stack.sh setup 0
+bash scripts/perf/timers.sh
+```
+
+After `sample.setup` completes, restart both processes with `docker restart "$PERF_PROJECT-timers" "$PERF_PROJECT-server-1"`. Check Schedules in Console after two minutes. The reminder should have one completed run at revision 2. Compare its scheduled time with the Kolkata quiet-hours deadline in the setup output. Cleanup runs every minute. Restart again and confirm the reminder stays at one run. Finish with `bash scripts/perf/stack.sh clean`.

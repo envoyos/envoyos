@@ -79,6 +79,7 @@ export function state(row: Entry) {
   if (row.draining) return "Draining"
   if (row.deleted) return "Deleted"
   if (row.paused === true) return "Paused"
+  if (row.nextAt === null && row.rule) return "Finished"
   if (typeof row.expires === "number" && row.expires < Date.now()) return "Expired"
   if (row.state === "disconnected") return "Disconnected"
   if (row.state === "reauthorize") return "Reconnect"

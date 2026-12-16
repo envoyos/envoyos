@@ -103,6 +103,9 @@ export function preview(scenario: string) {
 
         return runs.filter((run) => run.job === schedule?.job && run.app === schedule?.app).map((run) => ({
           run: run.id,
+          scheduledAt: run.updated - minute - 850,
+          delayMs: 850,
+          status: run.status,
           submittedAt: run.updated - minute,
           revision: 1
         }))

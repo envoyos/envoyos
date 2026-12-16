@@ -160,6 +160,10 @@ export function createWorld(scenario: string) {
     schedules: jobs.slice(0, 5).map((job, i) => ({
       job,
       id: "schedule-" + i,
+      rule: { kind: "interval", everyMs: minute * 15 * (i + 1) },
+      misfire: "catch_up_once",
+      retrySafe: i > 0,
+      ...(i === 0 && { lastSkippedAt: now - minute * 15, skipReason: "Previous run active" }),
       app: apps[i],
       revision: 1,
       nextAt: now + minute * 15 * (i + 1),

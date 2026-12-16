@@ -206,7 +206,7 @@ The archive excludes login, device and sharing state. A duplicate import reports
 ### Automate entries
 
 Grant jobs.run to enable the outbound worker. POST to /system/schedules with the installation UUID as app,
-digest.weekly as job, {} as input and a weekly rule. Grant notifications.send for the summary.ready category.
+digest.weekly as job, {} as input, a weekly rule, catch_up_once as misfire and 3600000 as expiresAfterMs. Grant notifications.send for the summary.ready category.
 It reports the number of entries updated in the last seven days. It never sends their contents.
 Grant telegram.commands and link your private chat to capture text with the capture command.
 Grant mcp.tools and authorize the append tool on an MCP client to request a new entry with title and content.

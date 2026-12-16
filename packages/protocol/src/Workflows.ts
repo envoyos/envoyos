@@ -36,18 +36,7 @@ export const runStatus = Schema.Literals([
  * @category schemas
  * @since 0.0.1
  */
-export const scheduleRule = Schema.Union([
-  Schema.Struct({
-    kind: Schema.Literal("cron"),
-    expression: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
-    timezone: Schema.NonEmptyString.check(Schema.isMaxLength(128))
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("interval"),
-    everyMs: Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 31536000000 }))
-  }),
-  Schema.Struct({ kind: Schema.Literal("once"), at: Schema.Int.check(Schema.isGreaterThan(0)) })
-])
+export { ScheduleRule as scheduleRule } from "@envoyos/sdk/Jobs"
 
 const uuid = Schema.String.check(Schema.isUUID())
 

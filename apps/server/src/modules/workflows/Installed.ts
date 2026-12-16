@@ -26,6 +26,7 @@ import { publishInstalled } from "../events/Publish.ts"
 import { context } from "../identity/BrowserSession.ts"
 import { notify } from "../notifications/Installed.ts"
 import { workerDispatch } from "./Availability.ts"
+import { jobsIn } from "./Jobs.ts"
 
 /**
  * Reauthorize on every poll and release the SQL transaction between polls. Responds 401 for a bad credential, 403 for a
@@ -96,6 +97,9 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           resource: op.resource
         })
         if (authorization.decision !== "allow") return yield* denied
+        if (op.capability === "jobs.run") {
+          return { value: yield* jobsIn(tx, installation.id, owner, op.resource, op.payload) }
+        }
         if (op.capability === "telegram.commands") {
           if (op.payload !== null) return yield* denied
           if (op.resource === "link") return { value: yield* linkStatus(tx, owner) }
@@ -148,6 +152,13 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           tx
         )
       })).pipe(
+        Effect.catchIf(
+          (error) =>
+            command.operation._tag === "Service" && command.operation.capability === "jobs.run" &&
+            error instanceof ServiceError,
+          (error) =>
+            Effect.succeed({ value: { failure: error instanceof ServiceError ? error.reason : "Unavailable" } })
+        ),
         // A rejected service payload does not invalidate the lease.
         Effect.catchIf(
           (error) =>

@@ -26,6 +26,30 @@ const job = capability.check(
 )
 
 /**
+ * Zoned calendar, anchored interval or absolute UTC millisecond instant.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const ScheduleRule = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("cron"),
+    expression: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
+    timezone: Schema.NonEmptyString.check(Schema.isMaxLength(128))
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("interval"),
+    everyMs: Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 31536000000 }))
+  }),
+  Schema.Struct({ kind: Schema.Literal("once"), at: Schema.Int.check(Schema.isGreaterThan(0)) })
+])
+
+const missed = Schema.Literals(["skip", "catch_up_once", "catch_up_all"])
+const limit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))
+const expiry = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 31536000000 }))
+const recurring = ScheduleRule.check(Schema.makeFilter((rule) => rule.kind !== "once" || "Expected a recurring rule"))
+
+/**
  * Signed job contracts. A release can only request capabilities granted by the owner.
  * @stability unstable
  * @category schemas
@@ -41,10 +65,24 @@ export const Declaration = Schema.Struct({
   concurrency: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 32 })),
   /** Run once per UTC interval while a worker is connected. The input must accept an empty object. */
   intervalMinutes: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 }))),
+  retrySafe: Schema.optionalKey(Schema.Boolean),
+  recurring: Schema.optionalKey(Schema.Struct({
+    rule: recurring,
+    misfire: Schema.optionalKey(missed),
+    catchUpLimit: Schema.optionalKey(limit),
+    expiresAfterMs: Schema.optionalKey(expiry)
+  })),
   optionalCapabilities: Schema.optionalKey(Schema.Array(capability)),
   capabilities: Schema.optionalKey(Schema.Array(capability))
 }).check(Schema.makeFilter((job) => {
-  if (!job.intervalMinutes) return true
+  if (job.intervalMinutes && job.recurring) return "Only one recurring rule is allowed"
+  if (!job.intervalMinutes && !job.recurring) return true
+  if (
+    job.recurring && job.capabilities?.includes("notifications.send") &&
+    (!job.recurring.misfire || !job.recurring.expiresAfterMs)
+  ) {
+    return "Scheduled notifications require an expiry and a missed-run policy"
+  }
   const schema = SchemaRepresentation.fromJsonSchemaDocument(JsonSchema.fromSchemaDraft2020_12(job.input))
   return Schema.is(schema)({}) || "Periodic jobs must accept an empty input object"
 }))
@@ -117,6 +155,7 @@ const id = Schema.String.check(Schema.isUUID())
  */
 export const Assignment = Schema.Struct({
   owner: id,
+  schedule: Schema.optionalKey(Schema.Struct({ id, revision: version, scheduledAt: Schema.NullOr(Schema.Int) })),
   tool: Schema.optionalKey(Schema.Struct({ client: id, tool: Schema.String, write: Schema.Boolean })),
   telegram: Schema.optionalKey(Schema.Struct({ link: id, photo: Schema.optionalKey(Schema.Literal(true)) })),
   id,
@@ -170,6 +209,7 @@ export const Command = Schema.Struct({
     Schema.TaggedStruct("Service", {
       ...lease,
       capability: Schema.Literals([
+        "jobs.run",
         "notifications.send",
         "events.publish",
         "telegram.commands",
@@ -202,4 +242,57 @@ export const Result = Schema.Struct({
   progress: Schema.Int,
   output: Schema.Json,
   failure: Schema.NullOr(Schema.String)
+})
+
+/**
+ * A one-off delivery requires an explicit lateness budget. Recurring maintenance defaults to latest only.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Timer = Schema.Struct({
+  ...Submission.fields,
+  rule: ScheduleRule,
+  misfire: Schema.optionalKey(missed),
+  catchUpLimit: Schema.optionalKey(limit),
+  expiresAfterMs: Schema.optionalKey(expiry)
+}).check(
+  Schema.makeFilter((timer) =>
+    timer.rule.kind !== "once" || (timer.misfire !== undefined && timer.expiresAfterMs !== undefined) ||
+    "Choose an expiry and a missed-run policy for a one-off delivery"
+  )
+)
+
+/**
+ * App-scoped schedule operations. The service supplies the actor and installation.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const TimerCommand = Schema.Union([
+  Schema.TaggedStruct("Register", { timer: Timer }),
+  Schema.TaggedStruct("Replace", { timer: Timer, revision: version }),
+  Schema.TaggedStruct("CancelTimer", { key: Submission.fields.key, revision: version }),
+  Schema.TaggedStruct("InspectTimer", { key: Submission.fields.key }),
+  Schema.TaggedStruct("PreviewTimer", { rule: ScheduleRule })
+])
+
+/**
+ * The committed cursor and revision. No arguments or authorization proofs are returned.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const TimerStatus = Schema.Struct({
+  id,
+  revision: version,
+  job,
+  paused: Schema.Boolean,
+  deleted: Schema.Boolean,
+  nextAt: Schema.NullOr(Schema.Int),
+  rule: ScheduleRule,
+  misfire: missed,
+  expiresAfterMs: Schema.NullOr(Schema.Int),
+  lastSkippedAt: Schema.NullOr(Schema.Int),
+  skipReason: Schema.NullOr(Schema.String)
 })

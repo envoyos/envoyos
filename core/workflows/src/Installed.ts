@@ -21,6 +21,13 @@ import { locked, terminal, transition } from "./Transitions.ts"
 import { policy } from "./WorkerPolicies.ts"
 
 /** @internal */
+export const ScheduleProof = Schema.Struct({
+  schedule: Schema.String.check(Schema.isUUID()),
+  revision: Schema.Int,
+  scheduledAt: Schema.NullOr(Schema.Int)
+})
+
+/** @internal */
 export const TelegramProof = Schema.Struct({
   link: Schema.String.check(Schema.isUUID()),
   photo: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(512)))
@@ -72,14 +79,16 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   principal: string,
   request: typeof Submission.Type,
   parent?: string,
-  proof?: typeof ToolProof.Type | typeof AutomationProof.Type | typeof TelegramProof.Type,
-  source?: "interval"
+  proof?: typeof ScheduleProof.Type | typeof ToolProof.Type | typeof AutomationProof.Type | typeof TelegramProof.Type,
+  source?: "interval",
+  expiresAt?: number
 ) {
   if (!Schema.is(Submission)(request)) return yield* invalid
 
   const { job, version, input } = request
   const { definition, revision } = yield* workload(tx, app, job)
   if ((source === "interval") !== (definition.intervalMinutes !== undefined)) return yield* denied
+  if (definition.recurring && !Schema.is(ScheduleProof)(proof)) return yield* denied
   if (version !== definition.version) return yield* conflict
 
   const [actor] = yield* tx.select({ id: owner.id }).from(owner).where(eq(owner.id, principal)).for("share")
@@ -87,7 +96,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
 
   yield* validatePayload(definition.input, input)
 
-  const key = sha256Base64Url("installed:" + request.key)
+  const key = sha256Base64Url((Schema.is(ScheduleProof)(proof) ? "scheduled:" : "installed:") + request.key)
   const digest = sha256Base64Url(JSON.stringify([version, input, parent, proof]))
   const limits = yield* policy(tx, app)
   const [prior] = yield* tx.select().from(runs).where(and(
@@ -128,7 +137,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     created: now,
     updated: now,
     due: now,
-    deadline: now + definition.timeout
+    deadline: Math.min(now + definition.timeout, expiresAt ?? Infinity)
   }).returning()
 
   yield* tx.insert(history).values({
@@ -158,7 +167,8 @@ export const submit = Effect.fn("Jobs.submit")(
   }
 )
 
-const scoped = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, id: string) {
+/** @internal */
+export const inspectIn = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, id: string) {
   if (!Schema.is(Schema.String.check(Schema.isUUID()))(id)) return yield* invalid
 
   const row = yield* locked(tx, id)
@@ -177,7 +187,17 @@ const scoped = Effect.fnUntraced(function*(tx: Transaction, app: string, princip
  * @since 0.0.1
  */
 export const inspect = Effect.fn("Jobs.inspect")(function*(app: string, principal: string, id: string) {
-  return yield* (yield* Database).transaction((tx) => scoped(tx, app, principal, id))
+  return yield* (yield* Database).transaction((tx) => inspectIn(tx, app, principal, id))
+})
+
+/** @internal */
+export const cancelIn = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, id: string) {
+  const row = yield* inspectIn(tx, app, principal, id)
+  if (terminal.includes(row.status) || row.status === "cancelling") return
+
+  yield* transition(tx, row, principal, "cancel requested", {
+    status: row.status === "running" ? "cancelling" : "cancelled"
+  })
 })
 
 /**
@@ -187,12 +207,5 @@ export const inspect = Effect.fn("Jobs.inspect")(function*(app: string, principa
  * @since 0.0.1
  */
 export const cancel = Effect.fn("Jobs.cancel")(function*(app: string, principal: string, id: string) {
-  yield* (yield* Database).transaction((tx) => Effect.gen(function*() {
-    const row = yield* scoped(tx, app, principal, id)
-    if (terminal.includes(row.status) || row.status === "cancelling") return
-
-    yield* transition(tx, row, principal, "cancel requested", {
-      status: row.status === "running" ? "cancelling" : "cancelled"
-    })
-  }))
+  yield* (yield* Database).transaction((tx) => cancelIn(tx, app, principal, id))
 })

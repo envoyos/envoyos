@@ -1016,9 +1016,19 @@ CREATE TABLE "workflows"."occurrences" (
 	CONSTRAINT "occurrences_pkey" PRIMARY KEY("schedule","key")
 );
 --> statement-breakpoint
+CREATE TABLE "workflows"."schedule_changes" (
+	"app" uuid PRIMARY KEY
+);
+--> statement-breakpoint
 CREATE TABLE "workflows"."schedules" (
 	"id" uuid PRIMARY KEY,
 	"installation_revision" integer,
+	"stable_key" text,
+	"job_version" integer,
+	"declared" boolean DEFAULT false NOT NULL,
+	"expires_after_ms" bigint,
+	"last_skipped_at" bigint,
+	"skip_reason" text,
 	"owner" text NOT NULL,
 	"app" text NOT NULL,
 	"job" text NOT NULL,
@@ -1332,8 +1342,9 @@ CREATE INDEX "incident_notes" ON "telemetry"."notes" ("incident","at");--> state
 CREATE INDEX "mcp_owner" ON "mcp"."clients" ("owner");--> statement-breakpoint
 CREATE INDEX "mcp_activity_client" ON "mcp"."invocations" ("client","started");--> statement-breakpoint
 CREATE INDEX "mcp_session_client" ON "mcp"."sessions" ("client");--> statement-breakpoint
-CREATE UNIQUE INDEX "occurrence_instant" ON "workflows"."occurrences" ("schedule","scheduled_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "occurrence_instant" ON "workflows"."occurrences" ("schedule","revision","scheduled_at");--> statement-breakpoint
 CREATE INDEX "occurrence_history" ON "workflows"."occurrences" ("schedule","submitted_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "schedule_key" ON "workflows"."schedules" ("app","owner","declared","stable_key");--> statement-breakpoint
 CREATE INDEX "schedules_due" ON "workflows"."schedules" ("paused","deleted","next_at");--> statement-breakpoint
 CREATE INDEX "runs_ready" ON "workflows"."runs" ("status","due");--> statement-breakpoint
 CREATE INDEX "runs_scope" ON "workflows"."runs" ("app","created");--> statement-breakpoint
@@ -1783,7 +1794,20 @@ FOR EACH ROW EXECUTE FUNCTION workflows.wake_worker();
 CREATE TRIGGER wake_scheduler AFTER INSERT ON workflows.runs
 FOR EACH ROW EXECUTE FUNCTION events.wake_scheduler('workflows');
 --> statement-breakpoint
-CREATE TRIGGER wake_scheduler AFTER INSERT ON workflows.schedules
+CREATE FUNCTION workflows.reconcile_schedules() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  INSERT INTO workflows.schedule_changes (app) VALUES (COALESCE(NEW.id, OLD.id))
+  ON CONFLICT (app) DO UPDATE SET app = EXCLUDED.app;
+  PERFORM pg_notify('envoyos_work', 'workflows');
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER reconcile_schedules AFTER INSERT OR DELETE OR UPDATE OF revision, release, status, grants ON core.installations
+FOR EACH ROW EXECUTE FUNCTION workflows.reconcile_schedules();
+--> statement-breakpoint
+CREATE TRIGGER wake_scheduler AFTER INSERT OR UPDATE OF revision ON workflows.schedules
 FOR EACH ROW EXECUTE FUNCTION events.wake_scheduler('workflows');
 --> statement-breakpoint
 CREATE TRIGGER wake_scheduler AFTER INSERT ON agents.runs

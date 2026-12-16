@@ -59,6 +59,8 @@ Wrap a protected operation with `work.pipe(observe("document.write"))` from `@en
 
 ## Background jobs
 
+Use [durable schedules](../../docs/execution/scheduling.md#schedule-from-an-app) for one-off reminders and recurring work. Core holds the timer and supplies the original scheduled instant to the worker.
+
 Use `submit({ job, version, key, input })`, `inspect(id)` and `cancel(id)` from `@envoyos/runtime/Jobs` inside an owner session. Retry a lost response with the same key and payload. Run `run(manifest, handlers, capacity)` from `@envoyos/runtime/Worker` with the installation’s backend configuration and `FetchHttpClient.layer`. Give each declared job an Effect function returning JSON.
 
 A handler may receive the same assignment ID with a later generation. Commit its receipt alongside the mutation. For approved notifications and events use `service(assignment, capability, resource, payload)` with a stable deduplication key. The issuer rechecks the current lease and grant before accepting the operation. See [worker controls](../../docs/execution/workers.md#run-an-installed-application-worker).

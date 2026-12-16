@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "aae74400-2ecb-483b-a281-dcffb1ebf8fd",
+  "id": "e25a1c50-b9c8-4f51-9c71-32ecddc049df",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -1852,6 +1852,25 @@
         "n|rel|workflows.occurrences",
         "n|type|workflows.occurrences",
         "n|rel|workflows.occurrences_pkey"
+      ],
+      "reads": [
+        "n|sch|workflows"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "schedule_changes"
+      ],
+      "writes": [
+        "s|tbl|workflows.schedule_changes",
+        "n|tbl|workflows.schedule_changes",
+        "e|tbl|workflows.schedule_changes",
+        "n|rel|workflows.schedule_changes",
+        "n|type|workflows.schedule_changes",
+        "n|rel|workflows.schedule_changes_pkey"
       ],
       "reads": [
         "n|sch|workflows"
@@ -3720,6 +3739,7 @@
         "n|tbl|workflows.occurrences",
         "n|sch|workflows",
         "n|col|workflows.occurrences.schedule",
+        "n|col|workflows.occurrences.revision",
         "n|col|workflows.occurrences.scheduled_at"
       ]
     },
@@ -3742,6 +3762,29 @@
         "n|sch|workflows",
         "n|col|workflows.occurrences.schedule",
         "n|col|workflows.occurrences.submitted_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "workflows",
+        "schedules",
+        "schedule_key"
+      ],
+      "writes": [
+        "s|idx|workflows.schedule_key",
+        "n|idx|workflows.schedule_key",
+        "e|idx|workflows.schedule_key",
+        "n|rel|workflows.schedule_key"
+      ],
+      "reads": [
+        "n|tbl|workflows.schedules",
+        "n|sch|workflows",
+        "n|col|workflows.schedules.app",
+        "n|col|workflows.schedules.owner",
+        "n|col|workflows.schedules.declared",
+        "n|col|workflows.schedules.stable_key"
       ]
     },
     {
@@ -5884,6 +5927,12 @@
     {
       "schema": "workflows",
       "name": "occurrences",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "workflows",
+      "name": "schedule_changes",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -15155,6 +15204,19 @@
     },
     {
       "schema": "workflows",
+      "table": "schedule_changes",
+      "name": "app",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
       "table": "schedules",
       "name": "id",
       "type": "uuid",
@@ -15171,6 +15233,84 @@
       "table": "schedules",
       "name": "installation_revision",
       "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "schedules",
+      "name": "stable_key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "schedules",
+      "name": "job_version",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "schedules",
+      "name": "declared",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "schedules",
+      "name": "expires_after_ms",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "schedules",
+      "name": "last_skipped_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "schedules",
+      "name": "skip_reason",
+      "type": "text",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -19501,6 +19641,13 @@
           "opclass": null
         },
         {
+          "value": "revision",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
           "value": "scheduled_at",
           "isExpression": false,
           "asc": true,
@@ -19536,6 +19683,47 @@
         }
       ],
       "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "workflows",
+      "table": "schedules",
+      "name": "schedule_key",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "app",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "owner",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "declared",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "stable_key",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
       "where": null,
       "with": "",
       "method": "btree",
@@ -21896,6 +22084,16 @@
       "name": "machines_pkey",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "workflows",
+      "table": "schedule_changes",
+      "name": "schedule_changes_pkey",
+      "columns": [
+        "app"
       ],
       "nameExplicit": false,
       "entityType": "pks"

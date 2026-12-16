@@ -22,6 +22,7 @@ import { randomUUID } from "node:crypto"
 
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { workerRoutes } from "../../src/modules/workflows/Installed.ts"
+import { exerciseTimers } from "./InstalledTimers.ts"
 
 export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   const db = yield* Database
@@ -32,7 +33,7 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
     version: 1,
     timeout: 300000,
     attempts: 2,
-    capabilities: ["notifications.send"],
+    capabilities: ["notifications.send", "jobs.run"],
     concurrency: 1,
     input: Schema.Struct({ title: Schema.String }),
     output: Schema.Struct({ id: Schema.String })
@@ -210,6 +211,8 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
     app,
     job: request.job,
     input: request.input,
+    expiresAfterMs: 60000,
+    misfire: "catch_up_once",
     rule: { kind: "once", at: (yield* Clock.currentTimeMillis) + 5000 }
   })
   yield* TestClock.adjust("6 seconds")
@@ -223,6 +226,8 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   yield* recoverInstalled()
   assert.strictEqual((yield* inspect(app, account, scheduledId)).status, "cancelled")
 
+  yield* exerciseTimers(account, app, request, poll, post)
+
   const proof = { client: randomUUID(), tool: "notes.create", write: true }
   yield* db.insert(clients).values({
     id: proof.client,
@@ -234,7 +239,7 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
     scopes: [{ app, native: "write", tools: [proof.tool], resources: false, prompts: false, revision: 1 }],
     created: 0,
     window: 0,
-    expires: 9999999
+    expires: (yield* Clock.currentTimeMillis) + 9999999
   })
   const tool = yield* submit(app, account, { ...request, job: "document.tool" }, proof)
   assert.strictEqual(tool.status, "waiting_approval")
@@ -323,11 +328,56 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   if (!next || next === true) return assert.fail("Expected the next interval")
   assert.notStrictEqual(first.id, next.id)
   assert.strictEqual(yield* poll({ _tag: "Complete", id: next.id, generation: next.generation, output: true }), true)
+  const recurring = make({
+    name: "document.cleanup",
+    version: 1,
+    timeout: 60000,
+    concurrency: 1,
+    attempts: 1,
+    recurring: { rule: { kind: "interval", everyMs: 60000 } },
+    input: Schema.Struct({ prune: Schema.optionalKey(Schema.Boolean) }),
+    output: Schema.Boolean
+  })
+  const manifest = { ...release.manifest, jobs: [...release.manifest.jobs!, recurring] }
+  yield* db.update(installations).set({ release: { ...release, manifest } }).where(eq(installations.id, app))
+  yield* tick(submitScheduled)
+  const automatic = (yield* list(account)).find((item) => item.job === recurring.name)!
+  assert.isTrue(automatic.declared)
+  yield* TestClock.adjust("1 minute")
+  yield* tick(submitScheduled)
+  const cleanupRun = yield* claim
+  if (!cleanupRun || cleanupRun === true) return assert.fail("Expected declared cleanup")
+  assert.strictEqual(cleanupRun.schedule?.scheduledAt, automatic.nextAt)
+  yield* poll({ _tag: "Complete", id: cleanupRun.id, generation: cleanupRun.generation, output: true })
+  yield* db.update(installations).set({ release }).where(eq(installations.id, app))
+  yield* tick(submitScheduled)
+  assert.isTrue((yield* list(account)).find((item) => item.id === automatic.id)!.paused)
+
   const pending = yield* submit(app, account, { ...request, key: randomUUID() })
+  // The original actor is no longer present when the scheduler wakes.
+  const former = randomUUID()
+  const orphan = yield* create(account, {
+    app,
+    job: request.job,
+    input: request.input,
+    expiresAfterMs: 60000,
+    misfire: "catch_up_once",
+    rule: { kind: "interval", everyMs: 60000 }
+  })
+  yield* db.update(schedules).set({ owner: former }).where(eq(schedules.id, orphan.id))
+  yield* TestClock.adjust("1 minute")
+  yield* tick(submitScheduled)
+  assert.isEmpty(yield* history(former, orphan.id))
+  assert.containsSubset((yield* list(former)).find((item) => item.id === orphan.id)!, {
+    paused: true,
+    skipReason: "Owner unavailable"
+  })
   const pinned = yield* create(account, {
     app,
     job: request.job,
     input: request.input,
+    expiresAfterMs: 60000,
+    misfire: "catch_up_once",
     rule: { kind: "interval", everyMs: 60000 }
   })
   yield* db.update(installations).set({ revision: 2, grants: [] }).where(eq(installations.id, app))

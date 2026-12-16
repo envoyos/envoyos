@@ -39,7 +39,7 @@ The server validates inputs against the registered job. Supply references for pr
 
 The server saves each run, its scheduled instant and the next due time in one PostgreSQL transaction. A second scheduler cannot claim the same instant. If the transaction fails, the original instant remains due.
 
-- `catch_up_once` is the default. Submit the first missed occurrence and advance to the next future instant.
+- `catch_up_once` is the default. Submit the latest missed occurrence and advance to the next future instant.
 - `skip` drops the backlog when an occurrence is at least one minute late or a second instant is already due.
 - `catch_up_all` submits the earliest missed occurrences up to `catchUpLimit`, then skips the rest. Set `allowOverlap` to true for this mode. The limit defaults to 10 and accepts 1 through 50.
 
@@ -52,9 +52,9 @@ GET `/system/schedules` for IDs, revisions, pause state and upcoming instants. U
 | Method | Path       | Body or result                                                                                                                                             |
 | ------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | POST   | `/update`  | Full definition plus current `revision`. This recalculates the next instant and preserves the pause state.                                                 |
-| POST   | `/pause`   | Send `{"revision":1}` with the current revision. Existing runs continue.                                                                                   |
+| POST   | `/pause`   | Send `{"revision":1}` with the current revision. Installed runs from the old revision are cancelled.                                                       |
 | POST   | `/resume`  | Send the current revision. The missed-run policy applies to the paused period.                                                                             |
-| POST   | `/trigger` | Send `{"key":"<new UUID>"}` to run now, even when paused. Reuse that key for a retry on the same revision. The response contains the run ID.               |
+| POST   | `/trigger` | Send `{"key":"<new UUID>"}` to run now while active. Reuse that key for a retry on the same revision. The response contains the run ID.                    |
 | POST   | `/delete`  | Send the current revision to stop future submissions.                                                                                                      |
 | GET    | `/runs`    | Up to 100 recent submissions with run ID, revision, scheduled time and submission time. Manual runs have a null scheduled time. History survives deletion. |
 
@@ -72,7 +72,35 @@ For Journal, grant `jobs.run` and `notifications.send`. Choose the `summary.read
 {
   "app": "167d4b73-5d99-45ca-b939-e753dc8fea26",
   "job": "digest.weekly",
+  "misfire": "catch_up_once",
+  "expiresAfterMs": 3600000,
   "input": {},
   "rule": { "kind": "cron", "expression": "0 9 * * 1", "timezone": "UTC" }
 }
 ```
+
+## Schedule from an app
+
+Use `@envoyos/runtime/Jobs` in an owner session or a leased owner job with `jobs.run`. Declare the target job and its input schema in the signed manifest. Use `submit` for immediate work. A future timer occupies no worker slot.
+
+```ts
+const reminder = {
+  job: "note.remind",
+  version: 1,
+  key: "note:42",
+  input: { noteId: "42" },
+  misfire: "catch_up_once" as const,
+  expiresAfterMs: 60000
+}
+const saved = yield * Jobs.schedule({ ...reminder, at: dueAt })
+const moved = yield * Jobs.replaceSchedule({
+  ...reminder,
+  rule: { kind: "once", at: quietHoursEnd }
+}, saved.revision)
+```
+
+The app decides quiet hours. Preview up to five instants with `Jobs.previewSchedule(rule)` before saving. Register a repeating rule with `Jobs.recurring({ job, version, key, input, rule })`. For maintenance shared by the installation, put `recurring: { rule }` on the signed job instead. Its input must accept `{}`. Core reconciles the declaration on installation changes. Choose one of `intervalMinutes` and `recurring`.
+
+Retry a registration with the same key and definition. A different definition conflicts. Use `Jobs.inspectSchedule(key)` to recover the revision and `Jobs.cancelSchedule(key, revision)` to retire the key. Pick a new key after cancellation. An installation can hold 10,000 pending app timers. Replacing a timer resumes it and invalidates older assignments. Cancellation cannot undo an external action already sent.
+
+One-off app timers and scheduled notification jobs require both a missed-run policy and `expiresAfterMs` between 1 and 31536000000. Expiry starts at the scheduled instant. Installed catch-up batches also respect the app's capacity. Inspect the assignment's `schedule.scheduledAt` and recheck the user's preferences before sending. Console shows the next instant, last skip reason, dispatch delay and attempts. Manual runs of installed schedules require a signed `retrySafe: true` job without expiry.

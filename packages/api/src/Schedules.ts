@@ -16,6 +16,7 @@ const misfire = Schema.Literals(["skip", "catch_up_once", "catch_up_all"])
 const catchUpLimit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))
 const definition = {
   ...target,
+  expiresAfterMs: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 31536000000 }))),
   misfire: Schema.optionalKey(misfire),
   catchUpLimit: Schema.optionalKey(catchUpLimit),
   allowOverlap: Schema.optionalKey(Schema.Boolean)
@@ -29,10 +30,19 @@ const schedule = Schema.Struct({
   allowOverlap: Schema.Boolean,
   paused: Schema.Boolean,
   deleted: Schema.Boolean,
+  retrySafe: Schema.optionalKey(Schema.Boolean),
+  declared: Schema.Boolean,
+  expiresAfterMs: Schema.NullOr(Schema.Int),
+  lastSkippedAt: Schema.NullOr(Schema.Int),
+  skipReason: Schema.NullOr(Schema.String),
   nextAt: Schema.NullOr(Schema.Int)
 })
 const occurrence = Schema.Struct({
   run: uuid,
+  status: Schema.NullOr(Schema.String),
+  failure: Schema.NullOr(Schema.String),
+  attemptedAt: Schema.NullOr(Schema.Int),
+  delayMs: Schema.NullOr(Schema.Int),
   revision,
   scheduledAt: Schema.NullOr(Schema.Int),
   submittedAt: Schema.Int

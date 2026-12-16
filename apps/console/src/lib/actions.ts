@@ -112,7 +112,10 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
       ) return ["cancel"]
       return []
     case "schedules":
-      return row.deleted ? [] : [row.paused ? "resume" : "pause", "trigger"]
+      if (row.deleted) return []
+      if (row.paused) return ["resume"]
+      if (row.nextAt === null) return row.retrySafe ? ["trigger"] : []
+      return row.retrySafe ? ["pause", "trigger"] : ["pause"]
     case "machines":
       return row.revoked ? [] : [row.draining ? "enable" : "drain"]
     case "approvals":

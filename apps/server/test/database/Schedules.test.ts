@@ -37,7 +37,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
         yield* tickBoth
         const entries = yield* history(id, schedule.id)
         assert.lengthOf(entries, 1)
-        assert.strictEqual(entries[0].scheduledAt, times[0])
+        assert.strictEqual(entries[0].scheduledAt, times[3])
         assert.strictEqual((yield* list(id))[0].nextAt, times[4])
 
         yield* TestClock.adjust("1 minute")
@@ -55,6 +55,40 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Schedules", (it) => {
         assert.lengthOf(yield* history(id, schedule.id), 2)
       }).pipe(Effect.provide(runtime))
     }))
+
+  it.effect("uses the revised timezone and records bounded replay after a week offline", () => Effect.gen(function*() {
+    yield* TestClock.setTime(Date.parse("2026-03-06T22:00:00Z"))
+    const { runtime } = yield* Postgres
+    yield* Effect.gen(function*() {
+      const db = yield* Database
+      yield* db.insert(owner).values({ id: randomUUID() }).onConflictDoNothing()
+      const [{ id }] = yield* db.select({ id: owner.id }).from(owner)
+      const definition = {
+        app: "alpha",
+        job: "demo.echo",
+        input: { message: "daily" },
+        rule: { kind: "cron" as const, expression: "0 8 * * *", timezone: "Asia/Kolkata" },
+        misfire: "catch_up_all" as const,
+        allowOverlap: true,
+        catchUpLimit: 2
+      }
+      const saved = yield* create(id, definition)
+      const rule = { ...definition.rule, timezone: "America/New_York" }
+      const times = yield* preview(rule, yield* Clock.currentTimeMillis)
+      const moved = yield* change(id, saved.id, saved.revision, { ...definition, rule })
+      assert.strictEqual(moved.nextAt, times[0])
+      yield* TestClock.adjust("7 days")
+      yield* Effect.all([tick(submitScheduled), tick(submitScheduled)], { concurrency: 2 })
+      const receipts = yield* history(id, saved.id)
+      assert.deepStrictEqual(receipts.map((row) => row.scheduledAt), times.slice(0, 2))
+      assert.strictEqual(times[1] - times[0], 23 * 3600000)
+      assert.containsSubset((yield* list(id)).find((row) => row.id === saved.id)!, {
+        skipReason: "Catch-up limit",
+        lastSkippedAt: times[2]
+      })
+      yield* change(id, moved.id, moved.revision, "delete")
+    }).pipe(Effect.provide(runtime))
+  }))
 
   it.effect("a full batch of failed submissions cannot starve a later due job", () =>
     Effect.gen(function*() {

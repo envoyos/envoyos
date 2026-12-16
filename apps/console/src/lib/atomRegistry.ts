@@ -84,6 +84,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
     runtime,
     command,
     readReceipt: (id: string) => ({ registry, atom: readReceipt(id) }),
+    origin: source.connection?.origin,
     preview: !source.connection,
     list: collection("pages", source.list),
     detail: collection("details", source.detail)

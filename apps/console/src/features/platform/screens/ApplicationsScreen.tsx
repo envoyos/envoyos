@@ -5,6 +5,7 @@
  */
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { ApplicationHost } from "../components/ApplicationHost.tsx"
 import { ApplicationScreen } from "../components/Applications.tsx"
 
 /**
@@ -16,5 +17,10 @@ import { ApplicationScreen } from "../components/Applications.tsx"
 export function ApplicationsScreen() {
   const screen = useScreen()
   if (screen.selected) return <ApplicationScreen {...screen} app={screen.selected} />
-  return <Collection {...screen} />
+  return (
+    <>
+      {!screen.operator.preview && <ApplicationHost />}
+      <Collection {...screen} />
+    </>
+  )
 }

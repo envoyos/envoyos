@@ -1,6 +1,7 @@
 import { Change, Invite, Simulation } from "@envoyos/api/Installations"
 import { EnvoyosApiClient } from "@envoyos/client/Atoms"
 import { queryKeys } from "@envoyos/client/QueryKeys"
+import { Request } from "@envoyos/protocol/Agent"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import type { Operation } from "../../../atoms/operation.ts"
@@ -36,3 +37,11 @@ export const inviteReader: Operation = ({ row, params }, get) =>
       get.setResult(invite, { params, payload, reactivityKeys: queryKeys.inventory.invalidate })
     )
   )
+
+/** @internal */
+export const hostQuery = EnvoyosApiClient.query("installations", "agent", { reactivityKeys: queryKeys.platform.list })
+const submit = EnvoyosApiClient.mutation("installations", "submit")
+
+/** @internal */
+export const manageHost: Operation = ({ row }, get) =>
+  Schema.decodeUnknownEffect(Request)(row).pipe(Effect.flatMap((payload) => get.setResult(submit, { payload })))

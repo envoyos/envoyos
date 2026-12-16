@@ -15,6 +15,7 @@ import { type Entry, state } from "./records.ts"
 export const labels = {
   changeRule: "Update automation",
   inviteReader: "Invite a reader",
+  manageHost: "Manage application host",
   changeInstallation: "Edit application",
   simulateAccess: "Check access",
   installationChange: "Manage installation",

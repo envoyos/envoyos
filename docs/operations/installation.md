@@ -121,7 +121,7 @@ envoyos app list
 
 Use the exact version from the plan without a leading v. Apply stops writes, archives PostgreSQL, restores into a fresh volume, migrates the copy and waits for healthy services. Allow downtime for the full copy. A failed migration or startup attempts to restart the previous stack and prints the unused volume ID. Remove that volume after review. Keep the archive until the update succeeds. Verify public routes and sign-in after every change.
 
-[Install and update signed apps](applications.md) separately. Review the publisher, grants, DNS and TLS for each app.
+Use [Console → Applications](applications.md#install-from-console) for signed apps. The agent has administrative access through the local Docker socket. Save a fresh kit and snapshot after app changes. Review the publisher, grants, DNS and TLS for each app.
 
 To opt into automatic maintenance, set `OS_UPDATE_MODE=auto` in `.env` and run `envoyos config apply`. Leave it at `notify` if downtime requires approval. Automatic mode tries each version once. After a failure it skips that version until you run `envoyos update apply`. Use `OS_UPDATE_CHANNEL` to select `stable`, `rc` or `beta`. Switching feeds cannot downgrade an installation. Run `envoyos config apply` after changing channels. Wait until the target channel has a newer version. Update the CLI separately with `envoyos upgrade` for stable curl installs, `brew upgrade envoyos` for Homebrew or a verified versioned download for previews.
 

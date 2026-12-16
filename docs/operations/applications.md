@@ -1,6 +1,36 @@
 # Install an independent app
 
-Run owner commands in the private installation directory on the Docker host. Keep this directory in encrypted backups. It holds credentials, reviewed plans and rollback pointers. The API never needs a Docker socket.
+## Install from Console
+
+Use a fresh EnvoyOS installation with its application agent running. Sign in as the owner and open **Console → Applications**.
+
+1. Choose **Review Tide** or import a signed release JSON file under 150 kB. The catalog ships with the host image. To install another version, import the publisher's signed release. The host must be able to pull its image.
+2. Use the app name as the subdomain or enter another available label before review. Route that exact hostname over HTTPS to the existing EnvoyOS edge. With Dokploy select service `edge`, port 8080. With a tunnel or standalone reverse proxy, target the same upstream as Home and preserve the Host header. A wildcard route works if you own all its subdomains. Keep unrelated routes separate.
+3. Check the publisher, image digest, permissions and resource limits. For private releases, enter the publisher fingerprint obtained independently. Choose optional permissions and review the resulting plan. An approval expires after ten minutes. Host changes and database downloads require a recent owner sign-in.
+4. Enter app settings. For Tide, copy the ID from Chrome's extensions page and enter `chrome-extension://` followed by the ID. Leave it unset if you do not use the extension.
+5. Approve installation. The agent provisions a database and restricted logins on the shared PostgreSQL server, migrates, starts the container and checks the public health endpoint. Watch operation history, then choose **Open app**. Save a new encrypted kit and matching snapshot after changes.
+
+The app has no public port. Each app has a private database network and a separate connection to the edge. The host reserves 14 PostgreSQL connections per app, including two for migration. The displayed capacity estimates database slots only. Check available host memory and CPU too.
+
+**Manage an app.** Stop pauses the container and removes its route. Disable also revokes access. Enable a disabled app before an update. To update, review the same subdomain and publisher, then check the entire grant list again. Unchecked optional permissions are removed. Repair pulls the approved image and checks the app. In Settings, leave a saved value blank to keep it. Clear it explicitly to remove it.
+
+**Remove an app.** Export creates a PostgreSQL custom archive available for 15 minutes. Save external files separately. Disable and uninstall to remove the container while retaining the database. Reinstall with the same publisher and a compatible schema to reuse it. Permanent deletion requires typing the app name and drops its database and host deployment files. It does not erase earlier backups or external storage.
+
+**Host access.** The agent is a trusted administrator with Docker socket access. Keep the host dedicated to trusted workloads. The API can submit constrained, authenticated operations and read receipts. Only the agent runs Docker. Keep the Compose project name and domain stable across recovery. The encrypted kit includes managed state under `state/managed` on CLI hosts or the `agent` volume on Dokploy. Take the kit when no operation is in progress. After restoring a matching cluster and kit, allow a minute for routing to return. Check app health and external files.
+
+## Command-line ownership
+
+Use a separate CLI-managed installation only when you intend to operate that app outside Console. Keep one manager per app. Run owner commands in the private installation directory on the Docker host. Keep this directory in encrypted backups. It holds credentials, reviewed plans and rollback pointers. The API never needs a Docker socket.
+
+## Declare application settings
+
+App authors can include a `settings` array in the signed manifest. Start keys with the uppercase app ID followed by an underscore, replacing hyphens with underscores. For example, a Journal release can declare the following field.
+
+```json
+{ "key": "JOURNAL_TITLE", "label": "Notebook title", "kind": "text", "required": false }
+```
+
+Supported kinds are `text`, `secret`, `url` (HTTPS), `boolean`, `number`, `duration`, `extension-origin` and `select`. Only selects take a `choices` list. Values are single-line environment variables. Console displays which keys are configured and never reads back their values. Operators with Docker access can inspect the container environment.
 
 ## Publish a signed release
 
@@ -16,7 +46,7 @@ envoyos app sign --key ../publisher.pem --image "ghcr.io/author/journal@sha256:$
 
 Run these commands in the application directory after signing in to your registry. Replace `author` with your namespace and match the image tag to the application version. The command reads the registry digest from Buildx metadata. For private dependencies use the [registry secret](../development/standalone.md#build-for-a-second-machine). Distribute `release.json`. Sign each version with the same key. The CLI accepts immutable images on GHCR, Docker Hub and GitLab's registry. The signer binds the built manifest, version, permissions, API and image. Use `--minimum` and `--maximum` for the supported database schema range. Both default to 1. Updates require overlapping ranges. Preserve the previous version's ability to read the database during rollback.
 
-## Review and install
+## Review and install with the CLI
 
 Check the fingerprint independently. A signature proves the publisher signed the descriptor. You still need to trust the image with application data and outbound network access. Choose a dedicated host for untrusted workloads.
 

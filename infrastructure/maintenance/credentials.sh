@@ -12,6 +12,7 @@ case "$operation" in
       exit 1
     }
     age -d -o /tmp/keys.tar /kit.age
+    tar -xpf /tmp/keys.tar managed
     for file do
       tar -xOf /tmp/keys.tar "$file" >"$file.tmp"
       mv "$file.tmp" "$file"

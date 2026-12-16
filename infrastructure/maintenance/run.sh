@@ -27,7 +27,7 @@ case "${1:-}" in
   kit)
     cd /keys
     sha256sum --quiet -c /database/.envoyos
-    tar -cf /tmp/keys.tar admin migrate server backup
+    tar -cf /tmp/keys.tar admin migrate server backup managed
     exec age -p -a /tmp/keys.tar ;;
   backup) shift; exec sh /maintenance/backup.sh "$@" ;;
   *) echo "Use keys, provision, kit, restore-kit, rotate or backup." >&2; exit 2 ;;

@@ -2,7 +2,7 @@
 
 A changeset records release intent. A version PR updates every workspace manifest, the lockfile, changelogs and `release.json` together. Only SDK, Runtime, Testing, React and UI publish to npm. Merging that PR to main starts [Release](../../.github/workflows/release.yml). Protect the release environment before merging.
 
-A live release builds server, web, recovery, maintenance and collector images. Both native runners test a new Compose installation and a local restore before the platform indexes are promoted. The signed checksums cover `dokploy.yaml`. Its images are pinned by digest. A new single beta baseline requires a fresh installation. Existing hosts refuse upgrades with divergent migration histories.
+A live release builds server, web, recovery, maintenance, agent and collector images. Both native runners test a new Compose installation and a local restore before the platform indexes are promoted. The signed checksums cover `dokploy.yaml`. Its images are pinned by digest. A new single beta baseline requires a fresh installation. Existing hosts refuse upgrades with divergent migration histories.
 
 ## One-time setup
 

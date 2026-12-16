@@ -77,6 +77,7 @@ import { migrations } from "./Migrations.ts"
 migrations.pipe(Effect.provide(database), NodeRuntime.runMain)
 `,
   "server/Migrations.ts": `import { migrate, verify } from "@envoyos/runtime/Database"
+import { migration as receipts } from "@envoyos/runtime/Outbox"
 import { migration } from "@envoyos/runtime/Sync"
 
 import { application } from "../app.ts"
@@ -113,11 +114,9 @@ const steps = [
   {
     version: 3,
     sql: \`
+    \${receipts}
+    --> statement-breakpoint
     DO $$ BEGIN
-    CREATE TABLE job_receipts (
-      run uuid PRIMARY KEY,
-      result jsonb NOT NULL
-    );
     CREATE TABLE entry_events (
       id uuid PRIMARY KEY,
       revision bigint NOT NULL,

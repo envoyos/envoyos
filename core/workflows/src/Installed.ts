@@ -63,7 +63,7 @@ export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string
   const definition = installation.release.manifest.jobs?.find((item) => item.name === job)
   if (!definition || definition.capabilities?.some((name) => !installation.grants.includes(name))) return yield* denied
 
-  return { definition, revision: installation.revision }
+  return { definition, revision: installation.revision, restoreGeneration: installation.restoreGeneration }
 })
 
 /**
@@ -86,7 +86,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   if (!Schema.is(Submission)(request)) return yield* invalid
 
   const { job, version, input } = request
-  const { definition, revision } = yield* workload(tx, app, job)
+  const { definition, revision, restoreGeneration } = yield* workload(tx, app, job)
   if ((source === "interval") !== (definition.intervalMinutes !== undefined)) return yield* denied
   if (definition.recurring && !Schema.is(ScheduleProof)(proof)) return yield* denied
   if (version !== definition.version) return yield* conflict
@@ -108,7 +108,8 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
 
   if (prior) {
     if (
-      prior.installationRevision !== revision || prior.version !== version || prior.parent !== (parent ?? null)
+      prior.restoreGeneration !== restoreGeneration || prior.installationRevision !== revision ||
+      prior.version !== version || prior.parent !== (parent ?? null)
       || !isDeepStrictEqual(prior.checkpoint, proof ?? null) || !isDeepStrictEqual(prior.input, input)
     ) return yield* conflict
     return prior
@@ -131,6 +132,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
     digest,
     parent: parent ?? null,
     installationRevision: revision,
+    restoreGeneration,
     checkpoint: proof ?? null,
     status: proof && "write" in proof && proof.write ? "waiting_approval" : "waiting_capacity",
     originatingSpan: yield* submissionTrace,
@@ -174,8 +176,8 @@ export const inspectIn = Effect.fnUntraced(function*(tx: Transaction, app: strin
   const row = yield* locked(tx, id)
   if (row.app !== app || row.principal !== principal || row.installationRevision === null) return yield* denied
 
-  const { revision } = yield* workload(tx, app, row.job)
-  if (revision !== row.installationRevision) return yield* denied
+  const { revision, restoreGeneration } = yield* workload(tx, app, row.job)
+  if (restoreGeneration !== row.restoreGeneration || revision !== row.installationRevision) return yield* denied
 
   return row
 })
@@ -193,6 +195,7 @@ export const inspect = Effect.fn("Jobs.inspect")(function*(app: string, principa
 /** @internal */
 export const cancelIn = Effect.fnUntraced(function*(tx: Transaction, app: string, principal: string, id: string) {
   const row = yield* inspectIn(tx, app, principal, id)
+  if (row.status === "reconciling") return yield* conflict
   if (terminal.includes(row.status) || row.status === "cancelling") return
 
   yield* transition(tx, row, principal, "cancel requested", {

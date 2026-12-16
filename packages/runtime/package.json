@@ -80,6 +80,16 @@
       "types": "./dist/Services.d.ts",
       "default": "./dist/Services.js"
     },
+    "./Workflow": {
+      "workspace-source": "./src/Workflow.ts",
+      "types": "./dist/Workflow.d.ts",
+      "default": "./dist/Workflow.js"
+    },
+    "./Outbox": {
+      "workspace-source": "./src/Outbox.ts",
+      "types": "./dist/Outbox.d.ts",
+      "default": "./dist/Outbox.js"
+    },
     "./Jobs": {
       "workspace-source": "./src/Jobs.ts",
       "types": "./dist/Jobs.d.ts",

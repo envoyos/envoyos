@@ -17,14 +17,21 @@ import { approved } from "./Approvals.ts"
 import { dispatchOrder } from "./DispatchPolicy.ts"
 import { AutomationProof, ScheduleProof, submitIn, TelegramProof, ToolProof, validatePayload } from "./Installed.ts"
 import { conflict, denied } from "./Jobs.ts"
+import { pauseStep, unfinished } from "./Journal.ts"
 import { leaseMs } from "./machines/Access.ts"
 import { schedules } from "./scheduling/Schema.ts"
-import { attempts, type Run, runs } from "./Schema.ts"
+import { attempts, type Run, runs, steps } from "./Schema.ts"
 import { locked, terminal, transition } from "./Transitions.ts"
 import { openAt, policy } from "./WorkerPolicies.ts"
 
 const finish = Effect.fnUntraced(
   function*(tx: Transaction, row: Run, now: number, reason: string, attemptLimit: number, output?: Schema.Json) {
+    const pending = yield* unfinished(tx, row)
+    if (pending && output !== undefined) return yield* conflict
+    if (pending?.state === "started" && pending.mode === "external") {
+      return yield* pauseStep(tx, row, now, pending.name, "uncertain")
+    }
+
     const failures = row.failures + 1
     const retryAt = now + Math.min(300000, 5000 * 2 ** row.failures) + (yield* Random.nextIntBetween(0, 1000))
     const status = row.status === "cancelling" ? "cancelled" : now >= row.deadline ?
@@ -34,6 +41,17 @@ const finish = Effect.fnUntraced(
       failures < attemptLimit && retryAt < row.deadline
       ? "retrying"
       : "failed"
+
+    if (pending && !(status === "retrying" && pending.state === "delayed")) {
+      if (pending.mode === "deduplicated" && pending.state === "started" && status !== "retrying") {
+        return yield* pauseStep(tx, row, now, pending.name, "uncertain")
+      }
+      yield* tx.update(steps).set({
+        state: status === "retrying" ? "retryable" : status === "cancelled" ? "cancelled" : "refused",
+        due: status === "retrying" ? retryAt : null,
+        updated: now
+      }).where(and(eq(steps.run, row.id), eq(steps.name, pending.name)))
+    }
 
     yield* tx.update(attempts).set({ finished: now, lease: null, outcome: status }).where(
       and(eq(attempts.run, row.id), eq(attempts.generation, row.generation))
@@ -73,6 +91,8 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
     !installation.grants.includes("jobs.run")
   ) return yield* denied
 
+  if (operation._tag === "Deliver") return yield* denied
+
   const limits = yield* policy(tx, app)
   const now = yield* Clock.currentTimeMillis
   const definitions = installation.release.manifest.jobs?.filter((job) =>
@@ -83,7 +103,10 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
 
   const permitted = Effect.fnUntraced(function*(row: Run) {
     const [actor] = yield* tx.select({ id: owner.id }).from(owner).where(eq(owner.id, row.principal)).for("share")
-    if (!actor || row.installationRevision !== installation.revision) return false
+    if (
+      !actor || row.installationRevision !== installation.revision ||
+      row.restoreGeneration !== installation.restoreGeneration
+    ) return false
 
     if (row.checkpoint === null) return true
     if (Schema.is(ScheduleProof)(row.checkpoint)) {
@@ -214,6 +237,11 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       assignments.push({
         id: row.id,
         owner: row.principal,
+        installation: app,
+        installationRevision: installation.revision,
+        restoreGeneration: row.restoreGeneration,
+        operationKey: row.key,
+        inputDigest: row.digest,
         ...(Schema.is(ScheduleProof)(row.checkpoint) &&
           {
             schedule: {
@@ -255,6 +283,8 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   )
   const [attempt] = yield* tx.select().from(attempts).where(lease).for("update")
   if (!attempt) return yield* conflict
+
+  if (operation._tag === "Journal") return true
 
   if (operation._tag === "Service") {
     if (operation.capability === "jobs.run" && row.checkpoint !== null && !Schema.is(ScheduleProof)(row.checkpoint)) {

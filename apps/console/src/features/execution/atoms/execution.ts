@@ -71,6 +71,10 @@ export const executionQueries = {
   "schedules": (_view, get) => get.result(schedulesListAtom)
 } satisfies Record<string, Projection>
 
+const journalAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("execution", "journal", { params: { id }, reactivityKeys: queryKeys.runs.detail(id) })
+)
+
 const executionAttemptsAtom = Atom.family((id: string) =>
   EnvoyosApiClient.query("execution", "attempts", { params: { id }, reactivityKeys: queryKeys.runs.detail(id) })
 )
@@ -114,7 +118,10 @@ const eventDetails: Projection = ({ id }, get) => get.result(eventsDeliveriesAto
  * @since 0.0.1
  */
 export const executionDetails = {
-  runs: runDetails,
+  runs: (view, get) =>
+    view.journalGeneration === undefined
+      ? runDetails(view, get)
+      : get.result(journalAtom(view.id)).pipe(Effect.map((journal) => [journal])),
   queues: (view, get) => view.id === "policies" ? get.result(workerPolicies) : runDetails(view, get),
   events: eventDetails,
   schedules: ({ id }, get) => get.result(schedulesHistoryAtom(id))

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { active, decide } from "@envoyos/applications/Registry"
+import { active, decide, requireCredential } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import { allowedTool } from "@envoyos/mcp/Installed"
@@ -11,8 +11,9 @@ import { linkStatus } from "@envoyos/notifications/TelegramCommands"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { Command } from "@envoyos/sdk/Jobs"
 import { readPhoto } from "@envoyos/telegram/Photo"
-import { TelegramProof } from "@envoyos/workflows/Installed"
+import { submitIn, TelegramProof } from "@envoyos/workflows/Installed"
 import { denied as jobDenied, JobError } from "@envoyos/workflows/Jobs"
+import { advance } from "@envoyos/workflows/Journal"
 import { dispatch, exchange } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
@@ -83,8 +84,33 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
 
       const result = yield* db.transaction((tx) => Effect.gen(function*() {
         const call = yield* context(tx, request, [])
-        const reply = yield* exchange(call, token, command, allowedTool, linkStatus)
         const op = command.operation
+        if (op._tag === "Deliver") {
+          const app = yield* requireCredential(call, command.installation, token)
+          const definition = app.release.manifest.jobs?.find((item) => item.name === op.request.job)
+          if (
+            app.slug !== command.application || app.release.manifest.version !== command.release ||
+            app.revision !== op.revision || !definition?.outbox
+          ) return yield* jobDenied
+
+          const current = { ...call, actor: { kind: "owner" as const, id: op.owner, fresh: false } }
+          const access = yield* decide(current, app, { operation: "jobs.run", resource: op.request.job })
+          if (access.decision !== "allow") return yield* jobDenied
+
+          return (yield* submitIn(tx, app.id, op.owner, op.request)).id
+        }
+
+        const reply = yield* exchange(call, token, command, allowedTool, linkStatus)
+        if (op._tag === "Journal") {
+          if (reply !== true) return yield* denied
+          const app = yield* active(call, command.installation)
+          const [row] = yield* tx.select({ job: runs.job }).from(runs).where(eq(runs.id, op.id))
+          const definition = app.release.manifest.jobs?.find((item) => item.name === row.job)
+          if (!definition) return yield* jobDenied
+
+          return yield* advance(tx, op.id, op.action, definition.attempts)
+        }
+
         if (op._tag !== "Service") return reply
         if (reply !== true) return yield* denied
         const installation = yield* active(call, command.installation)
@@ -186,7 +212,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
       status: error instanceof Unauthorized
         ? 401
         : error instanceof JobError
-        ? error.reason === "Denied" ? 403 : 409
+        ? error.reason === "Denied" ? 403 : error.reason === "Busy" ? 429 : error.reason === "Invalid" ? 422 : 409
         : 503
     }))))
   )

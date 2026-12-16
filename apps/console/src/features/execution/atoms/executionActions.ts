@@ -8,13 +8,22 @@ import { queryKeys } from "@envoyos/client/QueryKeys"
 import { Change } from "@envoyos/protocol/Automation"
 import { Effect, Schema } from "effect"
 
-import { workerPolicy } from "@envoyos/protocol/Workflows"
+import { journalResolution, workerPolicy } from "@envoyos/protocol/Workflows"
 
 import type { Operation } from "../../../atoms/operation.ts"
 
 const changeRule = EnvoyosApiClient.mutation("events", "changeRule")
 
 const updatePolicy = EnvoyosApiClient.mutation("execution", "policy")
+
+const resolveJournal = EnvoyosApiClient.mutation("execution", "resolveJournal")
+
+const recover = (decision: typeof journalResolution.Type["decision"]): Operation => ({ params, row }, get) =>
+  Schema.decodeUnknownEffect(journalResolution)({ generation: row.generation, decision }).pipe(
+    Effect.flatMap((payload) =>
+      get.setResult(resolveJournal, { params, payload, reactivityKeys: queryKeys.runs.changed(params.id) })
+    )
+  )
 
 const executionRetryAtom = EnvoyosApiClient.mutation("execution", "retry")
 
@@ -49,6 +58,9 @@ export const executionCommands = {
     Schema.decodeUnknownEffect(Change)(row).pipe(
       Effect.flatMap((payload) => get.setResult(changeRule, { payload, reactivityKeys: queryKeys.events.invalidate }))
     ),
+  retryStep: recover("retry"),
+  confirmStep: recover("confirm"),
+  cancelWorkflow: recover("cancel"),
   retry: ({ params, row }, get) => get.setResult(executionRetryAtom, {
     reactivityKeys: queryKeys.runs.invalidate,
     params,

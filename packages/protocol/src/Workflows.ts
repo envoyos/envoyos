@@ -119,3 +119,39 @@ export const workerStatus = Schema.Struct({
     "stopped"
   ])
 })
+
+/**
+ * Recovery only applies to the generation the owner reviewed.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const journalResolution = Schema.Struct({
+  generation: Schema.Int.check(Schema.isGreaterThan(0)),
+  decision: Schema.Literals(["retry", "cancel", "confirm"])
+})
+
+/**
+ * Owner-visible checkpoints. Step inputs, results, digests and provider keys stay private.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const runJournal = Schema.Struct({
+  generation: journalResolution.fields.generation,
+  status: runStatus,
+  journaled: Schema.Boolean,
+  nextRetry: Schema.NullOr(Schema.Int),
+  canResume: Schema.Boolean,
+  canCancel: Schema.Boolean,
+  steps: Schema.Array(Schema.Struct({
+    name: Schema.String,
+    state: Schema.Literals(["started", "completed", "delayed", "retryable", "uncertain", "cancelled", "refused"]),
+    mode: Schema.Literals(["safe", "external", "deduplicated", "delay"]),
+    attempts: Schema.Int,
+    updated: Schema.Int,
+    due: Schema.NullOr(Schema.Int)
+  }))
+})

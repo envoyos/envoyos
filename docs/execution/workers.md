@@ -52,6 +52,8 @@ Each API process admits up to four simultaneous claims or waits per installation
 
 A claim leases the run for at most 45 seconds. The worker renews every 12 seconds and interrupts work on lease loss. A 403 on a renewal or result means the run lost its authorization, for example a paused automation. It ends that run only. A 403 on a claim stops the worker. Output that breaks the job output schema returns 422 and fails the run without a retry. The scheduler recovers expired attempts within the signed retry count and deadline. Late results cannot replace a newer generation. An installation revision change fences outstanding work.
 
+See [workflow receipts](workflow-receipts.md) for transactional submission, resumable steps and owner recovery after an uncertain send.
+
 Save the assignment ID and result in the same database transaction as the change. Return that result on redelivery. For external writes pass the same ID as the provider’s idempotency key. Reconcile uncertain results if the provider cannot deduplicate. A manual rerun has a new ID and can repeat side effects.
 
 In Console, open **Queues → Application workers** to set the maximum outstanding jobs, concurrent jobs and dispatch window in UTC. A window may cross midnight. Pausing accepts jobs and holds dispatch. Draining rejects new jobs and lets active work finish. Stopping also cancels queued runs and refuses lease renewals. It cannot undo work already committed. Deadlines continue during pauses. The queue view shows active leases, pending work, age since the earliest due time and the reason work is held. Idle means no pending jobs. Check application health separately for worker connectivity.

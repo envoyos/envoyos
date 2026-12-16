@@ -22,6 +22,7 @@ import { randomUUID } from "node:crypto"
 
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { workerRoutes } from "../../src/modules/workflows/Installed.ts"
+import { exerciseJournal } from "./InstalledJournal.ts"
 import { exerciseTimers } from "./InstalledTimers.ts"
 
 export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
@@ -67,7 +68,7 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
         capabilities: { required: grants, optional: [] },
         jobs: [
           contract,
-          { ...contract, name: "document.export" },
+          { ...contract, name: "document.export", outbox: true },
           { ...contract, name: "document.tool", capabilities: ["mcp.tools"] }
         ],
         tools: [{ name: "create", job: "document.tool", description: "Create", risk: "write" }]
@@ -226,6 +227,7 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   yield* recoverInstalled()
   assert.strictEqual((yield* inspect(app, account, scheduledId)).status, "cancelled")
 
+  yield* exerciseJournal(account, app, request, poll, post)
   yield* exerciseTimers(account, app, request, poll, post)
 
   const proof = { client: randomUUID(), tool: "notes.create", write: true }

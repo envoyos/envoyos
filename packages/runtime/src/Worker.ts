@@ -25,6 +25,7 @@ import {
 import { randomUUID } from "node:crypto"
 import { issuerClient } from "./IssuerTransport.ts"
 import { workers } from "./Readiness.ts"
+import { journal, StepFailure, Suspended } from "./Workflow.ts"
 
 import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
 import { readStream, readValue } from "./ServiceResponse.ts"
@@ -203,7 +204,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     const session = InstalledSession.of({
       installation,
       name: manifest.name,
-      revision: generation,
+      revision: assignment.installationRevision,
       actor: { id: assignment.owner, kind: "owner", fresh: false },
       csrf: "",
       check: () => Effect.fail(new AccessDenied()),
@@ -241,6 +242,7 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     const perform = Effect.suspend(() => handlers[job](assignment)).pipe(
       Effect.provideService(InstalledSession, session),
       Effect.provideService(transport, send),
+      Effect.provideService(journal, (action) => send({ _tag: "Journal", id, generation, action })),
       Effect.withSpan("Worker." + job, {
         kind: "consumer",
         attributes: { runId: id, operationId: id, workerId: worker, attempt: generation, installationId: installation },
@@ -257,7 +259,9 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     const result = yield* Effect.raceFirst(perform, renew)
     if (Exit.isFailure(result)) {
       const error = Option.getOrUndefined(Cause.findErrorOption(result.cause))
-      const denied = error instanceof AccessDenied ||
+      if (error instanceof Suspended) return
+
+      const denied = error instanceof AccessDenied || error instanceof StepFailure && error.reason !== "retryable" ||
         (error instanceof WorkerError || error instanceof ServiceError) && error.reason === "Denied"
 
       yield* settle({ _tag: "Fail", id, generation, retry: !denied })
@@ -280,7 +284,8 @@ export const run = Effect.fn("Worker.run")(function*<R>(
 
     if (
       batch.assignments.length > free ||
-      batch.assignments.some(({ job, version }) =>
+      batch.assignments.some(({ job, version, installation: target }) =>
+        target !== installation ||
         !manifest.jobs?.some((item) => item.name === job && item.version === version)
       )
     ) return yield* new WorkerError({ reason: "Configuration" })
@@ -310,3 +315,5 @@ export const run = Effect.fn("Worker.run")(function*<R>(
 
   return yield* Effect.scoped(dispatch)
 })
+
+export { dispatchOutbox, sender } from "./OutboxDelivery.ts"

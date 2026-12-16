@@ -164,6 +164,7 @@ export const signal = Effect.fn("Runs.signal")(
       const row = yield* locked(tx, id)
 
       if (row.generation !== generation || row.failure === recoveryHold) return yield* conflict
+      if (row.installationRevision !== null) return yield* conflict
       if (kind === "continue" ? row.status !== "waiting_signal" : row.status !== "reconciling") return yield* conflict
 
       yield* authorize(tx, row)

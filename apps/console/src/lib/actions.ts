@@ -23,6 +23,9 @@ export const labels = {
   setSchedule: "Update schedule",
   quota: "Edit storage limit",
   retry: "Retry run",
+  retryStep: "Retry step",
+  confirmStep: "Mark delivered",
+  cancelWorkflow: "Stop workflow",
   cancel: "Cancel run",
   pause: "Pause schedule",
   resume: "Resume schedule",
@@ -106,7 +109,7 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
   switch (page) {
     case "runs":
     case "queues":
-      if (["failed", "cancelled", "timed_out"].includes(status)) return ["retry"]
+      if (["failed", "cancelled", "timed_out"].includes(status)) return row.journaled ? [] : ["retry"]
       if (
         ["running", "queued", "waiting_capacity", "waiting_signal", "waiting_approval", "retrying"].includes(status)
       ) return ["cancel"]

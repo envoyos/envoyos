@@ -57,7 +57,9 @@ export const automationManifest = {
 
 /** @internal */
 export const automationFiles = {
-  "server/Automation.ts": `import { run, service } from "@envoyos/runtime/Worker"
+  "server/Automation.ts": `import { once } from "@envoyos/runtime/Outbox"
+import * as Workflow from "@envoyos/runtime/Workflow"
+import { run, service } from "@envoyos/runtime/Worker"
 import type { Assignment } from "@envoyos/sdk/Jobs"
 import { TelegramInput } from "@envoyos/sdk/Telegram"
 import { Clock, Effect, Schedule, Schema } from "effect"
@@ -76,22 +78,10 @@ export const capture = Effect.fn("Journal.capture")(function*(input: Schema.Json
   })
 })
 
-// A worker can lose its lease after commit. Retain the original output for the next generation.
-const once = <A extends Schema.Json, E, R>(id:string, operation:Effect.Effect<A,E,R>) =>
-  Effect.gen(function*() {
-    const sql = yield* SqlClient.SqlClient
-    return yield* sql.withTransaction(Effect.gen(function*() {
-      yield* sql\`SELECT pg_advisory_xact_lock(hashtextextended(\${id},0))\`
-      const [receipt] = yield* sql<{result:A}>\`SELECT result FROM job_receipts WHERE run=\${id}\`
-      if (receipt) return receipt.result
-      const result = yield* operation
-      yield* sql\`INSERT INTO job_receipts(run,result) VALUES(\${id},\${JSON.stringify(result)}::jsonb)\`
-      return result
-    }))
-  })
-
 const create = Effect.fn("Journal.create")(function*(assignment: typeof Assignment.Type) {
-  return yield* once(assignment.id, Effect.gen(function*() {
+  return yield* once({
+    run: assignment.id, step: "create", digest: assignment.inputDigest, deadline: assignment.deadline
+  }, Schema.Struct({ id: Schema.String }), Effect.gen(function*() {
     const draft = yield* (assignment.job === "entry.capture"
       ? capture(assignment.input)
       : Schema.decodeUnknownEffect(Draft)(assignment.input))
@@ -102,19 +92,20 @@ const create = Effect.fn("Journal.create")(function*(assignment: typeof Assignme
 })
 
 const digest = Effect.fn("Journal.digest")(function*(assignment: typeof Assignment.Type) {
-  const result = yield* once(assignment.id, Effect.gen(function*() {
+  const result = yield* Workflow.step("count", assignment.input, Schema.Struct({ count: Schema.Int }), Effect.gen(function*() {
     const sql = yield* SqlClient.SqlClient
     const start = (yield* Clock.currentTimeMillis) - 7 * 86400000
     const [row] = yield* sql<{count:number}>\`SELECT count(*)::int AS count FROM entries WHERE "updatedAt">=\${start}\`
     return { count: row.count }
   }))
-  yield* service(assignment, "notifications.send", "summary.ready", {
+  yield* Workflow.deduplicated("notify", result, Schema.String, (key) =>
+    service(assignment, "notifications.send", "summary.ready", {
     category: "summary.ready",
     urgency: "normal",
     title: "Weekly journal summary",
     summary: result.count + (result.count === 1 ? " entry" : " entries") + " updated in the last seven days.",
-    dedupe: assignment.id
-  })
+    dedupe: "digest:" + key
+  }))
   return result
 })
 

@@ -24,6 +24,7 @@ import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
 import type { PollOperation } from "@envoyos/telemetry/Telemetry"
 import { engine, type Operations } from "@envoyos/workflows/Engine"
+import { expireSteps } from "@envoyos/workflows/Retention"
 import { installRepair } from "@envoyos/workflows/Schedules"
 import { Config, Duration, Effect, Layer, Metric } from "effect"
 import { FetchHttpClient } from "effect/http"
@@ -105,6 +106,7 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
       }
 
       yield* poll("Automations.tick", automations, settings.schedulerPollMs, hints.automations)
+      yield* poll("Workflows.expire", expireSteps, 3600000)
       yield* poll("Workloads.expire", expireAttempts, settings.maintenancePollMs)
       if (delivery) yield* poll("Search.publish", delivery, settings.deliveryPollMs)
       yield* poll("Memory.expire", purge, settings.maintenancePollMs)

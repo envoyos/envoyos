@@ -223,7 +223,7 @@ export const retry = Effect.fn("Runs.retry")(function*(id: string, key: string) 
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const run = yield* locked(tx, id)
-    if (!["failed", "cancelled", "timed_out"].includes(run.status)) return yield* conflict
+    if (run.journaled || !["failed", "cancelled", "timed_out"].includes(run.status)) return yield* conflict
     if (run.installationRevision !== null) {
       const { revision } = yield* workload(tx, run.app, run.job)
       if (revision !== run.installationRevision || run.checkpoint !== null) return yield* denied

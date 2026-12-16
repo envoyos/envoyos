@@ -58,6 +58,8 @@ export function Confirm(
     "clear",
     "removeBudget",
     "cancel",
+    "retryStep",
+    "cancelWorkflow",
     "remove",
     "unpublish",
     "reset",
@@ -100,6 +102,21 @@ export function Confirm(
         >
           <DialogTitle className="text-[15px] font-semibold">{labels[action]}?</DialogTitle>
           <p>{title(row)} {row.id != null && <small className="ml-2 text-fg-muted">{String(row.id)}</small>}</p>
+          {action === "retryStep" && (
+            <p>
+              Retry <strong>{String(row.step)}</strong>{" "}
+              only if you verified the provider did not complete it. Retrying a completed step can duplicate the action.
+            </p>
+          )}
+          {action === "confirmStep" && (
+            <p>
+              Confirm only if the provider shows <strong>{String(row.step)}</strong>{" "}
+              was delivered. The workflow will continue without sending it again.
+            </p>
+          )}
+          {action === "cancelWorkflow" && (
+            <p>Stop the remaining work. This cannot undo an action the provider already completed.</p>
+          )}
           {action === "clear" && (
             <p>
               {row.app === "*" && row.category === "*"

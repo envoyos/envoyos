@@ -66,6 +66,8 @@ export const Declaration = Schema.Struct({
   /** Run once per UTC interval while a worker is connected. The input must accept an empty object. */
   intervalMinutes: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 }))),
   retrySafe: Schema.optionalKey(Schema.Boolean),
+  /** Permit the authenticated application backend to dispatch its own committed intents. */
+  outbox: Schema.optionalKey(Schema.Boolean),
   recurring: Schema.optionalKey(Schema.Struct({
     rule: recurring,
     misfire: Schema.optionalKey(missed),
@@ -155,6 +157,11 @@ const id = Schema.String.check(Schema.isUUID())
  */
 export const Assignment = Schema.Struct({
   owner: id,
+  installation: id,
+  installationRevision: version,
+  restoreGeneration: version,
+  operationKey: Schema.NonEmptyString,
+  inputDigest: Schema.NonEmptyString,
   schedule: Schema.optionalKey(Schema.Struct({ id, revision: version, scheduledAt: Schema.NullOr(Schema.Int) })),
   tool: Schema.optionalKey(Schema.Struct({ client: id, tool: Schema.String, write: Schema.Boolean })),
   telegram: Schema.optionalKey(Schema.Struct({ link: id, photo: Schema.optionalKey(Schema.Literal(true)) })),
@@ -191,6 +198,39 @@ export const Batch = Schema.Struct({
 })
 
 const lease = { id, generation: version }
+const step = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9._:-]{0,95}$/))
+
+/**
+ * A step starts before application code runs. Only a confirmed result permits advancement.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const JournalAction = Schema.Union([
+  Schema.TaggedStruct("Begin", {
+    name: step,
+    mode: Schema.Literals(["safe", "deduplicated", "external"]),
+    digest: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
+  }),
+  Schema.TaggedStruct("Delay", { name: step, until: Schema.Int }),
+  Schema.TaggedStruct("Commit", { name: step, result: Schema.Json }),
+  Schema.TaggedStruct("Stop", {
+    name: step,
+    reason: Schema.Literals(["retryable", "refused", "uncertain", "cancelled"])
+  })
+])
+
+/**
+ * Keys remain stable across attempts. A paused assignment has surrendered its slot.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const JournalReply = Schema.Union([
+  Schema.TaggedStruct("Execute", { key: Schema.NonEmptyString }),
+  Schema.TaggedStruct("Recorded", { result: Schema.Json }),
+  Schema.TaggedStruct("Suspended", {})
+])
 
 /**
  * Every request is authenticated using the installed backend credential.
@@ -206,6 +246,8 @@ export const Command = Schema.Struct({
   operation: Schema.Union([
     Schema.TaggedStruct("Claim", { availability: Schema.optionalKey(Availability) }),
     Schema.TaggedStruct("Renew", lease),
+    Schema.TaggedStruct("Journal", { ...lease, action: JournalAction }),
+    Schema.TaggedStruct("Deliver", { owner: id, revision: version, request: Submission }),
     Schema.TaggedStruct("Service", {
       ...lease,
       capability: Schema.Literals([

@@ -7,9 +7,11 @@
 import { applicationRuns, operations, submissions } from "@envoyos/api/Workflows"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { JobError, jobs } from "@envoyos/workflows/Jobs"
+import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
 import * as Runs from "@envoyos/workflows/Runs"
 import * as Policies from "@envoyos/workflows/WorkerPolicies"
 import { Effect } from "effect"
+import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import { access, owner } from "../system/Access.ts"
@@ -71,6 +73,13 @@ export const management = (apps: ReadonlyArray<string>) => {
     job: ({ params }) => authorized(() => found(jobs.find((job) => job.name === params.name))),
     runs: () => authorized(() => Runs.list()),
     inspect: ({ params }) => authorized(() => Runs.get(params.id)),
+    journal: ({ params }) => authorized((id) => inspectJournal(id, params.id)),
+    resolveJournal: ({ params, payload }) =>
+      access(apps, "system")((actor) =>
+        actor.fresh
+          ? resolveJournal(actor.id, params.id, payload.generation, payload.decision)
+          : Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 }))
+      ),
     attempts: ({ params }) => authorized(() => Runs.attempts(params.id)),
     progress: ({ params }) => authorized(() => Runs.progress(params.id)),
     cancel: ({ params }) => authorized((id) => Runs.cancel(params.id, id)),

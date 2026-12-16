@@ -6,7 +6,7 @@
  */
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import type { runStatus } from "@envoyos/protocol/Workflows"
-import { bigint, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
+import { bigint, boolean, index, integer, jsonb, pgSchema, primaryKey, text, unique, uuid } from "drizzle-orm/pg-core"
 
 /**
  * PostgreSQL namespace for operator-visible execution state.
@@ -26,6 +26,8 @@ export const workflowSchema = pgSchema("workflows")
  */
 export const runs = workflowSchema.table("runs", {
   installationRevision: integer("installation_revision"),
+  restoreGeneration: integer("restore_generation").default(1).notNull(),
+  journaled: boolean().default(false).notNull(),
   originatingSpan: text("originating_span"),
   id: generatedId(),
   app: text().notNull(),
@@ -151,3 +153,23 @@ export const policies = workflowSchema.table("worker_policies", {
   endMinute: integer("end_minute").notNull(),
   revision: integer().notNull()
 })
+
+/**
+ * A run pins its installation, definition and restore generation. Keep only bounded results here.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const steps = workflowSchema.table("steps", {
+  run: uuid().notNull().references(() => runs.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  mode: text({ enum: ["safe", "external", "deduplicated", "delay"] }).notNull(),
+  digest: text().notNull(),
+  generation: integer().notNull(),
+  attempts: integer().notNull(),
+  state: text({ enum: ["started", "completed", "delayed", "retryable", "uncertain", "cancelled", "refused"] })
+    .notNull(),
+  due: epochMillis(),
+  updated: epochMillis().notNull(),
+  result: jsonb()
+}, (s) => [primaryKey({ columns: [s.run, s.name] })])

@@ -29,6 +29,7 @@ export const installedContext = Effect.gen(function*() {
     credential: randomUUID(),
     digest: "test",
     revision: 1,
+    restoreGeneration: 1,
     healthy: true,
     status: "active",
     origin: "https://storage-fixture.os.localhost",

@@ -1,24 +1,30 @@
+import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { attempts } from "@envoyos/database/schema/Workloads"
 import { expireAttempts, recordAttempt, scheduled } from "@envoyos/database/Workloads"
 import { guests, invitations } from "@envoyos/identity/access/Schema"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import { vault } from "@envoyos/identity/Schema"
+import { families, sessions, vault } from "@envoyos/identity/Schema"
+import { appCookie, proof } from "@envoyos/identity/Sessions"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { charge } from "@envoyos/storage/uploads/Native"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { begin, finish, recover } from "@envoyos/workflows/Attempts"
 import { reserve, sweep } from "@envoyos/workflows/Queue"
-import { prune } from "@envoyos/workflows/Retention"
+import { expireSteps, prune } from "@envoyos/workflows/Retention"
 import { cancel, get, inspect, retry, submit } from "@envoyos/workflows/Runs"
-import { runs } from "@envoyos/workflows/Schema"
+import { runs, steps } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
-import { Clock, Effect } from "effect"
+import { Clock, Effect, Layer } from "effect"
+import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
+import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import { scheduler } from "../fixtures/Scheduler.ts"
 
+import { management } from "../../src/modules/workflows/Http.ts"
 import { changeCapability, changeSchedule, workloads } from "../../src/modules/workspace/Workloads.ts"
 import { Postgres } from "../setup/Postgres.ts"
 import { exerciseWorker } from "./InstalledJobs.ts"
@@ -309,5 +315,97 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Durable runs", (it) => {
       assert.include(offered.map((item) => item.id), target.id)
       assert.isAtMost(offered.filter((item) => item.app === "blocked").length, 2)
     }).pipe(Effect.provide(runtime))
+  }))
+
+  it.effect("exposes only journal metadata and accepts a fresh owner decision once", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    const { group, layer: routes } = management(apps)
+    const server = HttpRouter.serve(
+      HttpApiBuilder.layer(HttpApi.make("workspace").add(group)).pipe(Layer.provide(routes)),
+      { disableListenLog: true, disableLogger: true }
+    ).pipe(Layer.provideMerge(NodeHttpServer.layerTest))
+    yield* Effect.gen(function*() {
+      const db = yield* enrollment
+      const client = yield* HttpClient.HttpClient
+      const now = yield* Clock.currentTimeMillis
+      const id = randomUUID()
+      const host = new URL(HttpServer.formatAddress((yield* HttpServer.HttpServer).address)).host
+      const makeCookie = Effect.fnUntraced(function*(verified: number) {
+        const token = randomUUID()
+        const [family] = yield* db.insert(families).values({
+          subject: account,
+          digest: randomUUID(),
+          kind: "owner",
+          verified,
+          expires: now + 600000
+        }).returning()
+        yield* db.insert(sessions).values({ host, app: "system", digest: sha256Base64Url(token), family: family.id })
+        return {
+          host,
+          origin: "https://console.example.test",
+          cookie: appCookie("system") + "=" + token,
+          "x-csrf": proof(token, "system")
+        }
+      })
+      const stale = yield* makeCookie(now - 300000)
+      const fresh = yield* makeCookie(now)
+      yield* db.insert(runs).values({
+        id,
+        principal: account,
+        app: randomUUID(),
+        job: "notes.send",
+        journaled: true,
+        key: "sample",
+        digest: "private",
+        input: {},
+        status: "reconciling",
+        failure: "EffectUncertain",
+        created: 10,
+        updated: now - 31 * 86400000,
+        deadline: now + 600000,
+        due: 10
+      })
+      yield* db.insert(steps).values({
+        run: id,
+        name: "deliver",
+        mode: "external",
+        generation: 1,
+        digest: "private",
+        attempts: 1,
+        state: "uncertain",
+        updated: 12,
+        result: "private"
+      })
+      const path = "/system/runs/" + id
+      const decide = (headers: Record<string, string>, generation = 1) =>
+        client.execute(
+          HttpClientRequest.post(path + "/resolve", { headers }).pipe(
+            HttpClientRequest.bodyJsonUnsafe({ decision: "cancel", generation })
+          )
+        )
+      const staleReply = yield* decide(stale)
+      assert.deepEqual(yield* staleReply.json, { _tag: "FreshSignInRequired" })
+      assert.strictEqual(staleReply.status, 403)
+      assert.strictEqual((yield* decide({ host })).status, 401)
+      assert.strictEqual((yield* decide({ ...fresh, "x-csrf": "invalid" })).status, 401)
+      yield* expireSteps
+      const journal = yield* client.execute(HttpClientRequest.get(path + "/journal", { headers: fresh }))
+      assert.strictEqual(journal.status, 200)
+      assert.deepStrictEqual(yield* journal.json, {
+        generation: 1,
+        status: "reconciling",
+        journaled: true,
+        nextRetry: null,
+        canResume: false,
+        canCancel: true,
+        steps: [{ name: "deliver", mode: "external", state: "uncertain", attempts: 1, updated: 12, due: null }]
+      })
+      assert.strictEqual((yield* decide(fresh, 2)).status, 409)
+      assert.strictEqual((yield* decide(fresh)).status, 200)
+      assert.strictEqual((yield* decide(fresh)).status, 409)
+      yield* db.update(runs).set({ updated: now - 31 * 86400000 }).where(eq(runs.id, id))
+      yield* expireSteps
+      assert.isEmpty(yield* db.select().from(steps).where(eq(steps.run, id)))
+    }).pipe(Effect.provide(server.pipe(Layer.provideMerge(runtime))))
   }))
 })

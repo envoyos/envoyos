@@ -31,12 +31,13 @@ export function createWorld(scenario: string) {
     id: "run-" + (8241 - i),
     job: jobs[i % 8],
     app: apps[i % 8],
-    status: i === 0 ? "failed" : i === 1 ? "running" : i === 2 ? "queued" : "completed",
+    status: i === 0 ? "failed" : i === 1 ? "running" : i === 2 ? "queued" : i === 6 ? "reconciling" : "completed",
+    journaled: i === 6,
     created: now - (i * i + 3) * minute,
     updated: now - (i * i + 2) * minute,
     version: 3,
     generation: 1,
-    progress: i === 1 ? 64 : i === 2 ? 0 : 100,
+    progress: i === 1 ? 64 : i === 2 ? 0 : i === 6 ? 66 : 100,
     trace,
     ...(i === 0 ? { failure: "Google authorization expired. Reconnect the Personal account before retrying." } : {})
   }))

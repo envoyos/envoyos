@@ -2015,6 +2015,25 @@
       "statementType": "create_table",
       "statementTarget": [
         "table",
+        "workflows",
+        "steps"
+      ],
+      "writes": [
+        "s|tbl|workflows.steps",
+        "n|tbl|workflows.steps",
+        "e|tbl|workflows.steps",
+        "n|rel|workflows.steps",
+        "n|type|workflows.steps",
+        "n|rel|workflows.steps_pkey"
+      ],
+      "reads": [
+        "n|sch|workflows"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
         "core",
         "security_limits"
       ],
@@ -5235,6 +5254,29 @@
       "statementType": "create_fk",
       "statementTarget": [
         "table",
+        "workflows",
+        "steps"
+      ],
+      "writes": [
+        "s|fk|workflows.steps.steps_run_runs_id_fkey",
+        "n|fk|workflows.steps.steps_run_runs_id_fkey",
+        "e|fk|workflows.steps.steps_run_runs_id_fkey",
+        "n|con|workflows.steps.steps_run_runs_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|workflows.steps",
+        "n|sch|workflows",
+        "n|tbl|workflows.runs",
+        "n|sch|workflows",
+        "n|col|workflows.steps.run",
+        "n|col|workflows.runs.id",
+        "e|uniqueness|workflows.runs.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
         "storage",
         "moves"
       ],
@@ -5975,6 +6017,12 @@
     {
       "schema": "workflows",
       "name": "runs",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "workflows",
+      "name": "steps",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -8061,6 +8109,19 @@
       "notNull": true,
       "dimensions": 0,
       "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "installations",
+      "name": "restore_generation",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -15920,6 +15981,32 @@
     {
       "schema": "workflows",
       "table": "runs",
+      "name": "restore_generation",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "journaled",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
       "name": "originating_span",
       "type": "text",
       "typeSchema": null,
@@ -16286,6 +16373,136 @@
       "table": "runs",
       "name": "failure",
       "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "run",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "mode",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "digest",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "generation",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "attempts",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "state",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "due",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "updated",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "result",
+      "type": "jsonb",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -21030,6 +21247,23 @@
       "entityType": "fks"
     },
     {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "steps_run_runs_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "run"
+      ],
+      "schemaTo": "workflows",
+      "tableTo": "runs",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
       "schema": "storage",
       "table": "moves",
       "name": "moves_blob_id_blobs_id_fkey",
@@ -21378,6 +21612,17 @@
       "columns": [
         "run",
         "sequence"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "workflows",
+      "table": "steps",
+      "name": "steps_pkey",
+      "columns": [
+        "run",
+        "name"
       ],
       "nameExplicit": false,
       "entityType": "pks"

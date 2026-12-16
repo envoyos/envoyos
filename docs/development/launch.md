@@ -117,3 +117,16 @@ bash scripts/perf/timers.sh
 ```
 
 After `sample.setup` completes, restart both processes with `docker restart "$PERF_PROJECT-timers" "$PERF_PROJECT-server-1"`. Check Schedules in Console after two minutes. The reminder should have one completed run at revision 2. Compare its scheduled time with the Kolkata quiet-hours deadline in the setup output. Cleanup runs every minute. Restart again and confirm the reminder stays at one run. Finish with `bash scripts/perf/stack.sh clean`.
+
+## Workflow crash drill
+
+Use the local images and variables above with a fresh project. Set `PERF_TIDE_IMAGE` to an app image with Node, Effect and the matching EnvoyOS runtime installed under `/app/server`. The drill runs its own fixture in that image. It needs no Tide account or external provider.
+
+```sh
+bash scripts/perf/stack.sh setup 0
+bash scripts/perf/receipts.sh
+node apps/e2e/perf/receipts.ts
+bash scripts/perf/stack.sh clean
+```
+
+The first two containers must exit 137 after the domain commit and after Core accepts the delivery. Docker restarts a third container after it finishes two batches. Allow up to two minutes for lease recovery. The simulated receiver records a send and loses its reply. Chromium verifies the paused run, confirms delivery through Console and checks the completed output. Expect one document, two delivery attempts, one run, two batches and one send. Run cleanup even if the checks fail.

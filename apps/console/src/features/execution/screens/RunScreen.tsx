@@ -6,6 +6,7 @@
 import { Progress } from "@envoyos/ui/progress"
 import { Inspector } from "../../../components/Inspector.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { RunJournal } from "../components/RunJournal.tsx"
 
 /**
  * @stability unstable
@@ -34,6 +35,9 @@ export function RunScreen() {
           </label>
         )}
       </section>
+      {row.journaled === true && typeof row.generation === "number" && (
+        <RunJournal generation={row.generation} row={row} />
+      )}
     </Inspector>
   )
 }

@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { runStatus, workerPolicy, workerStatus } from "@envoyos/protocol/Workflows"
+import { journalResolution, runJournal, runStatus, workerPolicy, workerStatus } from "@envoyos/protocol/Workflows"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { uuid, workflowErrors } from "./Contract.ts"
@@ -27,6 +27,7 @@ const run = Schema.Struct({
   job: Schema.String,
   version: Schema.Int,
   status: runStatus,
+  journaled: Schema.Boolean,
   created: Schema.Int,
   updated: Schema.Int,
   deadline: Schema.Int,
@@ -139,6 +140,13 @@ export const operations = HttpApiGroup.make("execution").add(
   }),
   HttpApiEndpoint.get("runs", "/system/runs", { error: workflowErrors, success: Schema.Array(run) }),
   HttpApiEndpoint.get("inspect", "/system/runs/:id", { params, error: workflowErrors, success: run }),
+  HttpApiEndpoint.get("journal", "/system/runs/:id/journal", { params, error: workflowErrors, success: runJournal }),
+  HttpApiEndpoint.post("resolveJournal", "/system/runs/:id/resolve", {
+    params,
+    payload: journalResolution,
+    error: [...workflowErrors, Schema.TaggedStruct("FreshSignInRequired", {}).annotate({ httpApiStatus: 403 })],
+    success: Schema.Void
+  }),
   HttpApiEndpoint.get("attempts", "/system/runs/:id/attempts", {
     params,
     error: workflowErrors,

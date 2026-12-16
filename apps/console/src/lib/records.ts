@@ -24,6 +24,7 @@ export interface View {
   readonly since: "5m" | "15m" | "1h" | "6h" | "24h"
   readonly id: string
   readonly before: string
+  readonly journalGeneration?: number
   readonly trace?: string
   readonly level?: "error" | "warning" | "info"
   readonly app?: string

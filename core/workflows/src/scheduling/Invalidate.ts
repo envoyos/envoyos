@@ -14,9 +14,12 @@ import { occurrences } from "./Schema.ts"
 /** @internal */
 export const invalidate = Effect.fnUntraced(function*(tx: Transaction, id: string, actor: string) {
   const live = yield* tx.select({ run: runs }).from(occurrences).innerJoin(runs, eq(runs.id, occurrences.run))
-    .where(and(eq(occurrences.schedule, id), notInArray(runs.status, [...terminal, "cancelling"]))).for("update", {
-      of: runs
-    })
+    .where(and(eq(occurrences.schedule, id), notInArray(runs.status, [...terminal, "cancelling", "reconciling"]))).for(
+      "update",
+      {
+        of: runs
+      }
+    )
   for (const { run } of live) {
     yield* transition(tx, run, actor, "schedule revised", {
       status: run.status === "running" ? "cancelling" : "cancelled"

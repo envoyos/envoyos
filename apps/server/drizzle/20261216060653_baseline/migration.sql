@@ -1435,6 +1435,25 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON core.setting_revisions, core.setting_ove
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON core.security_limits TO runtime;
 --> statement-breakpoint
+CREATE TABLE "workflows"."steps" (
+	"run" uuid,
+	"name" text,
+	"mode" text NOT NULL,
+	"digest" text NOT NULL,
+	"generation" integer NOT NULL,
+	"attempts" integer NOT NULL,
+	"state" text NOT NULL,
+	"due" bigint,
+	"updated" bigint NOT NULL,
+	"result" jsonb,
+	CONSTRAINT "steps_pkey" PRIMARY KEY("run","name")
+);
+--> statement-breakpoint
+ALTER TABLE "core"."installations" ADD COLUMN "restore_generation" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "workflows"."runs" ADD COLUMN "restore_generation" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "workflows"."runs" ADD COLUMN "journaled" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "workflows"."steps" ADD CONSTRAINT "steps_run_runs_id_fkey" FOREIGN KEY ("run") REFERENCES "workflows"."runs"("id") ON DELETE CASCADE;
+--> statement-breakpoint
 GRANT USAGE ON SCHEMA workflows TO runtime;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA workflows TO runtime;

@@ -7,6 +7,7 @@ import { Cause, Option, Predicate } from "effect"
 import type { AsyncResult } from "effect/reactivity"
 
 const messages: Record<string, string> = {
+  FreshSignInRequired: "Sign in again, then reopen this run and check its current state.",
   Forbidden: "Access is turned off for this action. Check the app’s grants and kill switches.",
   Reauthorize: "This account needs to be reconnected. Reconnect it from Connected accounts, then try again."
 }

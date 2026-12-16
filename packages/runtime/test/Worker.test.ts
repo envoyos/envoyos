@@ -54,6 +54,11 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
               assignments: [{
                 id,
                 owner: randomUUID(),
+                installation,
+                installationRevision: 1,
+                restoreGeneration: 1,
+                inputDigest: "input",
+                operationKey: "key",
                 traceId,
                 parentSpanId,
                 job: job.name,
@@ -192,6 +197,11 @@ it.effect("isolates handler denials and defects while bounding renewal retries b
               assignments: [{
                 id,
                 owner: randomUUID(),
+                installation,
+                installationRevision: 1,
+                restoreGeneration: 1,
+                inputDigest: "input",
+                operationKey: "key",
                 traceId: null,
                 parentSpanId: null,
                 job: job.name,
@@ -280,6 +290,7 @@ it.effect("isolates handler denials and defects while bounding renewal retries b
 
 it.effect("ends only the refused run and reports rejected output without stopping other slots", () =>
   Effect.gen(function*() {
+    const installation = randomUUID()
     const [paused, active] = [randomUUID(), randomUUID()]
     const interrupted = yield* Deferred.make<void>()
     const completed = yield* Deferred.make<void>()
@@ -317,6 +328,11 @@ it.effect("ends only the refused run and reports rejected output without stoppin
               assignments: [paused, active].map((id) => ({
                 id,
                 owner: randomUUID(),
+                installation,
+                installationRevision: 1,
+                restoreGeneration: 1,
+                inputDigest: "input",
+                operationKey: "key",
                 traceId: null,
                 parentSpanId: null,
                 job: job.name,
@@ -356,7 +372,7 @@ it.effect("ends only the refused run and reports rejected output without stoppin
     }, 2).pipe(
       Effect.provideService(FetchHttpClient.Fetch, (url, init) => handler(new Request(url, init))),
       Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
-        ENVOYOS_INSTALLATION: randomUUID(),
+        ENVOYOS_INSTALLATION: installation,
         ENVOYOS_CREDENTIAL: randomUUID(),
         ENVOYOS_ISSUER: "https://api.example.org"
       }))),

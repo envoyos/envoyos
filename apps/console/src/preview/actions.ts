@@ -20,6 +20,16 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
     { id: "report", label: "Report", allowedOperations: ["google.drive.files.get"] }
   ]
   return (action: Change["action"]) => ({ row }: Pick<Change, "row" | "value">) => Effect.sync(() => {
+    if (action === "retryStep" || action === "confirmStep" || action === "cancelWorkflow") {
+      const run = runs.find((item) => item.id === row.id)
+      if (!run || run.generation !== row.generation || run.status !== "reconciling") return
+
+      run.generation++
+      run.status = action === "cancelWorkflow" ? "cancelled" : "completed"
+      if (run.status === "completed") run.progress = 100
+      run.updated = Date.now()
+      return
+    }
     if (action === "changeRule") return rehearse(fixtures.automations[0], row)
     if (action === "simulateAccess" || action === "changeInstallation" || action === "inviteReader") {
       return previewInstallationAction(fixtures, action, row)

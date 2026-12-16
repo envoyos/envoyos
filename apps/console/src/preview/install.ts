@@ -76,7 +76,7 @@ export function preview(scenario: string) {
             }
           }, ...metricCharts(traces, logs)]
         }),
-    detail: ({ page, id }) => Effect.sync(() => {
+    detail: ({ page, id, journalGeneration }) => Effect.sync(() => {
       if (page === "inbox") {
         return [
           { label: "Telegram", state: "sent", reason: "Accepted", at: now - minute },
@@ -144,6 +144,32 @@ export function preview(scenario: string) {
       if (page === "events") return [{ subscriber: "Search index", state: "Delivered" }]
       if (page === "queues" && id === "policies") {
         return scenario === "empty" ? [] : fixtures.queues.map((row) => ({ ...row }))
+      }
+      if (page === "runs" && journalGeneration !== undefined) {
+        const run = runs.find((item) => item.id === id)
+        if (!run?.journaled) return []
+
+        const uncertain = run.status === "reconciling"
+        const step = { mode: "safe", state: "completed", attempts: 1, due: null }
+        return [{
+          generation: run.generation,
+          status: run.status,
+          journaled: true,
+          nextRetry: null,
+          canResume: uncertain,
+          canCancel: uncertain,
+          steps: [
+            { ...step, name: "collect", updated: run.created },
+            { ...step, name: "render", updated: run.created + 1000 },
+            {
+              ...step,
+              mode: "external",
+              name: "deliver",
+              state: uncertain ? "uncertain" : run.status,
+              updated: run.updated
+            }
+          ]
+        }]
       }
       if (page === "runs" || page === "queues") {
         return [

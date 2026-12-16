@@ -9,7 +9,7 @@ import { opaqueToken } from "@envoyos/crypto/Random"
 import { type PointRequest, restoreActive, RestoreReceipt } from "@envoyos/protocol/AppPoints"
 import { Clock, Effect, FileSystem, Schema } from "effect"
 
-import { attach, checkOrigin, type Deployment, migrate, render, runCompose } from "./AppCompose.ts"
+import { attach, checkOrigin, type Deployment, migrate, migrationSlot, render, runCompose } from "./AppCompose.ts"
 import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { environment, settingsFor } from "./AppSettings.ts"
@@ -74,6 +74,7 @@ export const restoreApp = Effect.fn("Agent.restoreApp")(function*(
     if (request.action !== "restore" || request.point === ticket || !row.restoreGeneration || row.pending) {
       return yield* Effect.fail("Refresh recovery points before restoring.")
     }
+    yield* migrationSlot(postgres)
     yield* settings(request.point)
     const requiredBytes = yield* previewSpace(postgres, id, request.point)
     return {

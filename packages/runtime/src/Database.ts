@@ -5,8 +5,14 @@
  */
 import * as PgClient from "@effect/sql-pg/PgClient"
 import { applicationId } from "@envoyos/sdk/Identifiers"
-import { Config, Effect, Layer, Schema } from "effect"
+import { Config, Effect, Layer, Option, Schema } from "effect"
 import { createHash } from "node:crypto"
+
+/** @internal */
+export const configuredPool = Config.option(Config.schema(
+  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 })),
+  "DATABASE_POOL_MAX"
+))
 
 /**
  * Read a dedicated application URL from the current ConfigProvider. The Layer owns the pool.
@@ -16,12 +22,16 @@ import { createHash } from "node:crypto"
  */
 export const database = Layer.unwrap(Effect.gen(function*() {
   const url = yield* Config.Redacted("DATABASE_URL")
-  const maxConnections = yield* Config.schema(
-    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 })),
-    "DATABASE_POOL_MAX"
-  ).pipe(Config.withDefault(5))
+  const maxConnections = Option.getOrElse(yield* configuredPool, () => 3)
 
-  return PgClient.layer({ url, maxConnections, acquireTimeout: "5 seconds", connectTimeout: "5 seconds" })
+  return PgClient.layer({
+    url,
+    maxConnections,
+    acquireTimeout: "5 seconds",
+    connectTimeout: "5 seconds",
+    idleTimeout: "60 seconds",
+    startupParameters: { statement_timeout: "15000" }
+  })
 }))
 
 /**
@@ -87,6 +97,7 @@ export const migrate = Effect.fn("App.migrate")(function*(app: string, steps: ty
   const plan = yield* prepare(app, steps)
   const sql = yield* PgClient.PgClient
   return yield* sql.withTransaction(Effect.gen(function*() {
+    yield* sql`SET LOCAL statement_timeout = '5min'`
     yield* sql`SET LOCAL lock_timeout = '15s'`
     yield* sql`SELECT pg_advisory_xact_lock(hashtextextended('envoyos.app_migrations',0))`
     yield* sql`CREATE TABLE IF NOT EXISTS app_migrations (

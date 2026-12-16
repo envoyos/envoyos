@@ -309,7 +309,7 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{updatesOnly ? "Application updates" : "Application host"}</h2>
         <span className="text-xs text-fg-muted">
-          {host.capacity} PostgreSQL slots available · Each app also needs two migration slots
+          {host.capacity} PostgreSQL slots available · Two migration slots already reserved for all apps
         </span>
       </div>
       {host.inspectionErrors?.map((message) => <p key={message} role="alert">{message}</p>)}

@@ -21,11 +21,13 @@ Scheduler loops wait after each pass. Shorter waits increase database traffic. E
 
 | Variable                    | Default | Range | Limit per process                                                                                            |
 | --------------------------- | ------: | ----: | ------------------------------------------------------------------------------------------------------------ |
-| `AGENT_DISPATCH_BATCH_SIZE` |       4 |  1–16 | Agent jobs claimed and dispatched in parallel per pass                                                       |
+| `AGENT_DISPATCH_BATCH_SIZE` |       2 |  1–16 | Agent jobs claimed and dispatched in parallel per pass                                                       |
 | `INTEGRATION_CONCURRENCY`   |       2 |   1–8 | Parallel syncs and parallel health checks, counted separately. Each pass can claim twice this many accounts. |
-| `WEBHOOK_CONCURRENCY`       |       4 |  1–16 | Webhooks claimed and sent in parallel per pass                                                               |
-| `NOTIFICATION_CONCURRENCY`  |       4 |  1–16 | Parallel notification deliveries from a batch of up to 16                                                    |
+| `WEBHOOK_CONCURRENCY`       |       2 |  1–16 | Webhooks claimed and sent in parallel per pass                                                               |
+| `NOTIFICATION_CONCURRENCY`  |       2 |  1–16 | Parallel notification deliveries from a batch of up to 16                                                    |
 | `SEARCH_BATCH_SIZE`         |      50 | 1–200 | Documents per batch sent to Meilisearch or Typesense                                                         |
+
+The scheduler caps each agent, integration, webhook and notification pass at half the application pool after subtracting a LISTEN connection, rounded down with a minimum of one. Separate passes can overlap. With eight connections and a listener, each pass can run at most three tasks at once.
 
 The scheduler publishes one search batch per pass. Manual replay processes successive batches. The batch size leaves query result limits unchanged.
 
@@ -33,13 +35,14 @@ The scheduler publishes one search batch per pass. Manual replay processes succe
 
 Budget for both the [application pool](../platform/database.md#server-settings) and the [workflow engine](../execution/engine.md) on each process that runs them. Include overlapping replicas during upgrades and leave room for migrations.
 
-| Engine setting           | Default    | Accepted values                 |
-| ------------------------ | ---------- | ------------------------------- |
-| `ENGINE_POOL_MAX`        | 8          | 3–64 connections                |
-| `ENGINE_ACQUIRE_TIMEOUT` | 5 seconds  | Connection and checkout timeout |
-| `ENGINE_IDLE_TIMEOUT`    | 60 seconds | Idle connection lifetime        |
+| Engine setting             | Default    | Accepted values                 |
+| -------------------------- | ---------- | ------------------------------- |
+| `ENGINE_POOL_MAX`          | 5          | 3–64 connections                |
+| `ENGINE_ACQUIRE_TIMEOUT`   | 5 seconds  | Connection and checkout timeout |
+| `ENGINE_STATEMENT_TIMEOUT` | 15 seconds | Per SQL statement               |
+| `ENGINE_IDLE_TIMEOUT`      | 60 seconds | Idle connection lifetime        |
 
-Use Effect durations such as `250 millis` or `5 seconds` for both timeouts. Each must resolve to a whole number of milliseconds between 1 and 2147483647.
+Use Effect durations such as `250 millis` or `5 seconds` for these timeouts. Each must resolve to a whole number of milliseconds between 1 and 2147483647.
 
 ## Measure idle CPU
 

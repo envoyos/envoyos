@@ -6,6 +6,7 @@
 import { presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
 import { Effect, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { connectionGuard, migrationConnections, refusal } from "./ConnectionBudget.ts"
 import { settings } from "./Environment.ts"
 import { installation } from "./Installation.ts"
 
@@ -91,22 +92,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE ${name}_m IN SCHEMA public GRANT USAGE,SELECT 
 `
 }
 
-const connectionGuard = (
-  name: string,
-  connections: number
-) => `SELECT pg_advisory_lock(hashtext('envoyos.app.provision'));
-SELECT coalesce(sum(rolconnlimit), 0) + ${connections} + 2 + 24
-  + current_setting('superuser_reserved_connections')::int + current_setting('reserved_connections')::int
-  > current_setting('max_connections')::int AS exhausted
-FROM pg_roles WHERE rolname ~ '^app_[a-f0-9]{32}(_m)?$' AND rolconnlimit > 0
-  AND rolname NOT IN ('${name}', '${name}_m')
-\\gset
-\\if :exhausted
-\\echo exhausted
-\\quit
-\\endif
-`
-
 /** @internal */
 export const updateConnections = Effect.fnUntraced(
   function*(postgres: string, id: string, connections: number, reviewOnly = false) {
@@ -131,7 +116,7 @@ export const updateConnections = Effect.fnUntraced(
       connectionGuard(name, connections) +
         (reviewOnly ? "SELECT 1;\n" : `ALTER ROLE ${name} CONNECTION LIMIT ${connections};\n`)
     )
-    if (result === "exhausted") return yield* Effect.fail("Insufficient PostgreSQL connections. Lower the app limit.")
+    if (result.startsWith("exhausted ")) return yield* Effect.fail(refusal(result, connections))
   }
 )
 
@@ -163,18 +148,14 @@ SELECT 'CREATE ROLE ${name}_m NOLOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WH
 REVOKE ALL ON DATABASE ${name} FROM PUBLIC;
 GRANT CONNECT ON DATABASE ${name} TO ${name}, ${name}_m;
 ALTER ROLE ${name} CONNECTION LIMIT ${connections};
-ALTER ROLE ${name}_m CONNECTION LIMIT 2;
+ALTER ROLE ${name}_m CONNECTION LIMIT ${migrationConnections};
 ALTER DATABASE ${name} ALLOW_CONNECTIONS true;
 \\connect ${name}
 ${applicationPrivileges(id)}
 ALTER ROLE ${name} IN DATABASE ${name} SET search_path = public;
 `
     )
-    if (result === "exhausted") {
-      return yield* Effect.fail(
-        "PostgreSQL has too few free connection slots. Review max_connections before adding another app."
-      )
-    }
+    if (result.startsWith("exhausted ")) return yield* Effect.fail(refusal(result, connections))
     const accessible = yield* docker(
       psql,
       `SELECT 1 FROM pg_database WHERE datallowconn AND datname <> '${name}' AND (has_database_privilege('${name}',oid,'CONNECT') OR has_database_privilege('${name}_m',oid,'CONNECT')) LIMIT 1;
@@ -189,8 +170,8 @@ ALTER ROLE ${name} IN DATABASE ${name} SET search_path = public;
     yield* docker([...psql, "-c", "\\password " + name], password + "\n" + password + "\n")
     yield* docker(
       psql,
-      `ALTER ROLE ${name} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT ${connections};
-ALTER ROLE ${name}_m LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2;\n`
+      `ALTER ROLE ${name} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+ALTER ROLE ${name}_m LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT ${migrationConnections};\n`
     )
   }
 )

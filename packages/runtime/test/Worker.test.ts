@@ -102,6 +102,7 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
       name: "Notes",
       description: "Test",
       jobs: [job],
+      database: { minimum: 3, recommended: 5, listeners: 1, workflows: 1, requiresIssuer: true },
       capabilities: { required: ["jobs.run"], optional: [] }
     }, {
       [job.name]: (assignment) => Effect.gen(function*() {
@@ -126,7 +127,7 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
 
         return assignment.input
       })
-    }, 1).pipe(
+    }, 8).pipe(
       Effect.provideService(FetchHttpClient.Fetch, (url, init) => {
         const request = new Request(url, init)
         assert.equal(request.url, "http://" + installation + ".issuer.invalid:8081/installed/worker")
@@ -134,6 +135,7 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
         return handler(request)
       }),
       Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
+        DATABASE_POOL_MAX: "5",
         ENVOYOS_INSTALLATION: installation,
         ENVOYOS_TRANSPORT: "private",
         ENVOYOS_CREDENTIAL: credential,

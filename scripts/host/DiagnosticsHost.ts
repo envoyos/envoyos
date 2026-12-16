@@ -7,6 +7,7 @@ import type { Agent } from "@envoyos/protocol/Agent"
 import {
   AppSample,
   Capacity,
+  ConnectionBudget,
   DatabaseStatus,
   diagnosis,
   type DiagnosticsHost,
@@ -22,6 +23,7 @@ import { readSigned } from "./AppRelease.ts"
 import { container } from "./AppRoutes.ts"
 import { start } from "./AppStartup.ts"
 import { active, summary } from "./AppState.ts"
+import { budgetSql } from "./ConnectionBudget.ts"
 import { write } from "./Installation.ts"
 
 type Limits = typeof ResourceLimits.Type
@@ -150,33 +152,65 @@ const readSample = Effect.fnUntraced(
   Effect.orElseSucceed(() => undefined)
 )
 
-const database = Effect.fnUntraced(function*(postgres: string, name: string, label: string) {
-  // Aggregate only. Even a failed query must not expose current statements or application rows.
-  const output = yield* docker([
-    "exec",
-    postgres,
-    "psql",
-    "-XwqAt",
-    "-U",
-    "postgres",
-    "-d",
-    name,
-    "-c",
-    `
- SET statement_timeout = '5s';
- SELECT json_build_object(
-  'name',current_database(),'bytes',pg_database_size(current_database()),
+// Client backends include blocked queries. Clients queued in the app pool have no backend yet.
+const sessionCounts = `
   'sessions',count(*),
   'active',count(*) FILTER (WHERE state='active'),
-  'blocked',count(*) FILTER (WHERE wait_event_type='Lock'),
+  'idle',count(*) FILTER (WHERE state='idle'),
+  'migrating',count(*) FILTER (WHERE usename='migrator' OR usename ~ '^app_[a-f0-9]{32}_m$'),
+  'blocked',count(*) FILTER (WHERE wait_event_type='Lock')`
+
+const clients = "FROM pg_stat_activity WHERE pid<>pg_backend_pid() AND backend_type='client backend'"
+
+// Aggregate only. Even a failed query must not expose current statements or application rows.
+const aggregate = (postgres: string, name: string, sql: string) => {
+  const command = ["exec", postgres, "psql", "-XwqAt", "-U", "postgres", "-d", name]
+  return docker([...command, "-c", "SET statement_timeout = '5s'; " + sql])
+}
+
+const connections = Effect.fnUntraced(function*(postgres: string) {
+  const output = yield* aggregate(
+    postgres,
+    "postgres",
+    `
+    SELECT to_jsonb(budget) || (SELECT jsonb_build_object(${sessionCounts}) ${clients})
+    FROM (${budgetSql}) budget`
+  )
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ConnectionBudget))(output)
+})
+
+/** @internal */
+export function connectionPressure(
+  budget: Pick<typeof ConnectionBudget.Type, "sessions" | "maximum" | "reserved" | "available">
+) {
+  if (budget.sessions >= budget.maximum - budget.reserved) {
+    return "PostgreSQL has no ordinary connections free. Pause imports and release idle sessions."
+  }
+  if (budget.available < 0) {
+    return "PostgreSQL is over budget. Lower app limits before installing more apps."
+  }
+}
+
+const database = Effect.fnUntraced(function*(postgres: string, name: string, label: string) {
+  const runtime = "CASE WHEN current_database()='workspace' THEN 'runtime' ELSE current_database() END"
+  const output = yield* aggregate(
+    postgres,
+    name,
+    `
+ SELECT json_build_object(
+  'name',current_database(),'bytes',pg_database_size(current_database()),
+  'workload',CASE current_database() WHEN 'workspace' THEN 'core' WHEN 'engine' THEN 'engine' ELSE 'app' END,
+  ${sessionCounts},
+  'runtimeSessions',count(*) FILTER (WHERE usename=${runtime}),
+  'runtimeActive',count(*) FILTER (WHERE usename=${runtime} AND state='active'),
   'longQueries',count(*) FILTER (WHERE state='active' AND query_start<now()-interval '30 seconds'),
   'idleTransactions',count(*) FILTER (WHERE state LIKE 'idle in transaction%'),
   'deadlocks',(SELECT deadlocks FROM pg_stat_database WHERE datname=current_database()),
-  'limit',coalesce((SELECT rolconnlimit FROM pg_roles WHERE rolname=current_database()),current_setting('max_connections')::int),
+  'limit',(SELECT nullif(rolconnlimit,-1) FROM pg_roles WHERE rolname=${runtime}),
   'indexes',(SELECT coalesce(sum(pg_indexes_size(relid)),0) FROM pg_stat_user_tables),
   'deadRows',(SELECT coalesce(sum(n_dead_tup),0) FROM pg_stat_user_tables)
- ) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND backend_type='client backend'`
-  ])
+ ) ${clients} AND datname=current_database()`
+  )
   const decoded = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(DatabaseStatus))(output)
   return { ...decoded, name: label }
 })
@@ -267,13 +301,22 @@ const alerts = Effect.fnUntraced(function*(host: OperatorHost, issues: ReadonlyM
 export const diagnostics = Effect.fn("Agent.diagnostics")(function*(host: OperatorHost, managed: Managed) {
   const fs = yield* FileSystem.FileSystem
   const postgres = yield* host.postgres
-  const [usage, containers, workspace] = yield* Effect.all([
+  const [usage, containers, budget] = yield* Effect.all([
     capacity(postgres),
     services(host.project),
-    database(postgres, "workspace", "workspace")
+    connections(postgres)
   ], { concurrency: 3 })
   const issues = new Map<string, string>()
-  const databases = [workspace]
+  const pressure = connectionPressure(budget)
+  if (pressure) issues.set("connections", pressure)
+  const databases: Array<typeof DatabaseStatus.Type> = []
+  const collect = Effect.fnUntraced(function*(name: string, label = name) {
+    const db = yield* Effect.result(database(postgres, name, label))
+    if (db._tag === "Success") databases.push(db.success)
+    else issues.set("probe." + name.replaceAll("_", "-"), label + " diagnostics unavailable. Check PostgreSQL.")
+  })
+  yield* collect("workspace")
+  yield* collect("engine")
   const apps: Array<Snapshot["apps"][number]> = []
   if (usage.freeDiskMiB < Math.max(1024, usage.diskMiB / 10)) {
     issues.set("disk", "PostgreSQL storage is low. Check backups and database growth.")
@@ -299,9 +342,7 @@ export const diagnostics = Effect.fn("Agent.diagnostics")(function*(host: Operat
     const sample = current && app.running ? yield* readSample(current.app) : undefined
     const now = yield* Clock.currentTimeMillis
     const reason = diagnosis(sample, now)
-    const db = yield* Effect.result(database(postgres, databaseName(app.id), app.slug))
-    if (db._tag === "Success") databases.push(db.success)
-    else issues.set("probe." + app.slug, app.slug + " database diagnostics unavailable. Check PostgreSQL.")
+    yield* collect(databaseName(app.id), app.slug)
     if (app.status === "active" && !(yield* fs.exists(path + "/stopped"))) {
       if (!app.running) {
         issues.set(
@@ -334,17 +375,22 @@ export const diagnostics = Effect.fn("Agent.diagnostics")(function*(host: Operat
     apps.push({ id: app.id, limits, attempts: retry.count, ...profile ? { profile } : {}, ...sample ? { sample } : {} })
   }
   for (const row of databases) {
-    if (row.active >= row.limit * 0.9) {
-      issues.set("sessions." + row.name, row.name + " is near its database connection limit.")
+    const key = row.workload + "." + row.name
+    if (row.limit !== null && row.limit > 0 && row.runtimeActive >= row.limit * 0.9) {
+      issues.set("sessions." + key, row.name + " is near its runtime limit. Check pool waits and import concurrency.")
     }
     if (row.blocked || row.longQueries || row.idleTransactions) {
-      issues.set("queries." + row.name, row.name + " has slow queries, idle transactions or lock waits.")
+      issues.set(
+        "queries." + key,
+        row.name + " has slow queries, idle transactions or lock waits. Check blockers and close idle transactions."
+      )
     }
   }
   const sampledAt = yield* Clock.currentTimeMillis
   return {
     sampledAt,
     capacity: usage,
+    connections: budget,
     containers,
     databases,
     apps,

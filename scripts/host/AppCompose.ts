@@ -8,6 +8,7 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
 import { Effect, FileSystem, Schema } from "effect"
 import { databaseName, docker } from "./AppOperator.ts"
+import { budgetSql, migrationConnections } from "./ConnectionBudget.ts"
 import { write, writeText } from "./Installation.ts"
 
 /** @internal */
@@ -253,16 +254,47 @@ export const checkOrigin = Effect.fn("Applications.checkOrigin")(function*(app: 
   }
 })
 
+const migrationBusy = "Another app is migrating on this cluster. Retry after it finishes."
+
+/** @internal */
+export const migrationSlot = Effect.fnUntraced(function*(postgres: string) {
+  // Docker retains the name if the host CLI dies while the runner is still using its connections.
+  const cluster = yield* docker(["inspect", "--type", "container", "--format", "{{.Id}}", postgres])
+  if (!/^[a-f0-9]{64}$/.test(cluster)) return yield* Effect.fail("Cannot identify the PostgreSQL container.")
+  const slot = "envoyos-migration-" + cluster
+  const occupied = docker(["ps", "-aq", "--filter", "name=^/" + slot + "$"])
+  if (yield* occupied) return yield* Effect.fail(migrationBusy)
+  const fits = yield* docker([
+    "exec",
+    postgres,
+    "psql",
+    "-XwqAt",
+    "-U",
+    "postgres",
+    "-d",
+    "postgres",
+    "-c",
+    `SELECT available >= 0 FROM (${budgetSql}) AS capacity`
+  ])
+  if (fits !== "t") return yield* Effect.fail("PostgreSQL is over budget. Reduce app pool limits before migrating.")
+  return { slot, occupied }
+})
+
 /** @internal */
 export const migrate = Effect.fn("Applications.migrate")(
   function*(postgres: string, path: string, app: Deployment, password: string) {
     const fs = yield* FileSystem.FileSystem
     const name = databaseName(app.id)
-    const file = path + "/migration.env"
+    const { slot, occupied } = yield* migrationSlot(postgres)
+    const file = yield* fs.makeTempFileScoped({ directory: path, prefix: "migration-" })
     yield* writeText(file, "DATABASE_URL=postgresql://" + name + "_m:" + password + "@postgres:5432/" + name + "\n")
     yield* docker([
       "run",
       "--rm",
+      "--name",
+      slot,
+      "--env",
+      "DATABASE_POOL_MAX=" + migrationConnections,
       "--network",
       workload(app) + "_private",
       "--user",
@@ -280,10 +312,15 @@ export const migrate = Effect.fn("Applications.migrate")(
       "node",
       app.image,
       "dist/server/Migrate.js"
-    ]).pipe(Effect.ensuring(fs.remove(file, { force: true }).pipe(Effect.orDie)))
+    ]).pipe(Effect.catch((error) => Effect.gen(function*() {
+      // A second install can win between the advisory check and Docker's atomic name allocation.
+      if (yield* occupied) return yield* Effect.fail(migrationBusy)
+      return yield* Effect.fail(error)
+    })))
     yield* docker(
       ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", name],
       `REVOKE INSERT, UPDATE, DELETE ON public.app_migrations FROM ${name};\n`
     )
-  }
+  },
+  Effect.scoped
 )

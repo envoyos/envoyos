@@ -66,6 +66,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     DOMAIN: config.domain,
     EDGE_PORT: String(config.port),
     PG_VOLUME: target.volume,
+    PLATFORM_CONNECTIONS: String(host.platformConnections),
     VALKEY_SECRET_FILE: path.join(root, "secrets", "valkey_password"),
     AGENT_IMAGE: release.images.agent,
     MAINTENANCE_IMAGE: release.images.maintenance

@@ -119,6 +119,10 @@ ALTER DATABASE ${target} ALLOW_CONNECTIONS true;\n`
       yield* query(target, applicationPrivileges(lock.id))
       yield* docker([
         ...exec,
+        "flock",
+        "-w",
+        "60",
+        "/var/run/postgresql/envoyos-app-copy.lock",
         "sh",
         "-ec",
         `umask 077

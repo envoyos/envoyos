@@ -15,6 +15,24 @@ const boundedDuration = Schema.DurationFromString.check(Schema.makeFilter((durat
 export const poolTimeout = (name: string, seconds: number) =>
   Config.schema(boundedDuration, name).pipe(Config.withDefault(Duration.seconds(seconds)))
 
+/** @internal */
+export const corePoolDefault = 8
+
+/** @internal */
+export const enginePoolDefault = 5
+
+/** @internal */
+export const enginePoolLimit = Config.schema(
+  Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 64 })),
+  "ENGINE_POOL_MAX"
+).pipe(Config.withDefault(enginePoolDefault))
+
+/** @internal */
+export const corePoolLimit = Config.schema(
+  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 })),
+  "DATABASE_POOL_MAX"
+).pipe(Config.withDefault(corePoolDefault))
+
 const connection = Effect.fnUntraced(function*(role: "runtime" | "migrator") {
   const file = yield* Config.option(
     Config.String(role === "runtime" ? "RUNTIME_PASSWORD_FILE" : "MIGRATOR_PASSWORD_FILE")
@@ -37,7 +55,15 @@ const connection = Effect.fnUntraced(function*(role: "runtime" | "migrator") {
  * @stability unstable
  * @since 0.0.1
  */
-export const migratorConnection = connection("migrator")
+export const migratorConnection = Effect.gen(function*() {
+  return {
+    ...yield* connection("migrator"),
+    acquireTimeout: "10 seconds",
+    connectTimeout: "10 seconds",
+    idleTimeout: "60 seconds",
+    startupParameters: { lock_timeout: "30s", statement_timeout: "5min" }
+  } as const
+})
 
 /**
  * Pool limits and runtime credentials. A mounted password file takes precedence over the connection URL.
@@ -48,10 +74,7 @@ export const migratorConnection = connection("migrator")
  */
 export const databaseConfig = Effect.gen(function*() {
   const credentials = yield* connection("runtime")
-  const maxConnections = yield* Config.schema(
-    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 })),
-    "DATABASE_POOL_MAX"
-  ).pipe(Config.withDefault(10))
+  const maxConnections = yield* corePoolLimit
 
   const acquireTimeout = yield* poolTimeout("DATABASE_ACQUIRE_TIMEOUT", 5)
   const statementTimeout = yield* poolTimeout("DATABASE_STATEMENT_TIMEOUT", 15)

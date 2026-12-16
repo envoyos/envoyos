@@ -16,6 +16,7 @@ services:
     restart: unless-stopped
     logging: *logging
     networks: [database]
+    command: ["postgres", "-c", "envoyos.platform_connections=${PLATFORM_CONNECTIONS:-24}"]
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       POSTGRES_DB: workspace

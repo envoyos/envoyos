@@ -20,9 +20,9 @@ export const ResourceLimits = Schema.Struct({
  * @since 0.0.1
  */
 export const presets = {
-  Small: { cpu: 0.5, memoryMiB: 256, connections: 5 },
-  Standard: { cpu: 1, memoryMiB: 512, connections: 12 },
-  Large: { cpu: 2, memoryMiB: 1024, connections: 20 }
+  Small: { cpu: 0.5, memoryMiB: 256, connections: 2 },
+  Standard: { cpu: 1, memoryMiB: 512, connections: 3 },
+  Large: { cpu: 2, memoryMiB: 1024, connections: 5 }
 } as const
 
 /** @internal */
@@ -65,17 +65,37 @@ export const Capacity = Schema.Struct({
   load: Schema.Finite
 })
 
-/** @internal */
-export const DatabaseStatus = Schema.Struct({
-  name: Schema.String,
-  bytes: Schema.Int,
+const sessions = {
   sessions: Schema.Int,
   active: Schema.Int,
+  idle: Schema.Int,
+  migrating: Schema.Int,
+  blocked: Schema.Int
+}
+
+/** @internal */
+export const ConnectionBudget = Schema.Struct({
+  ...sessions,
+  maximum: Schema.Int,
+  reserved: Schema.Int,
+  platform: Schema.Int,
+  migrations: Schema.Int,
+  applications: Schema.Int,
+  available: Schema.Int
+})
+
+/** @internal */
+export const DatabaseStatus = Schema.Struct({
+  ...sessions,
+  name: Schema.String,
+  workload: Schema.Literals(["core", "engine", "app"]),
+  bytes: Schema.Int,
+  runtimeSessions: Schema.Int,
+  runtimeActive: Schema.Int,
   longQueries: Schema.Int,
   idleTransactions: Schema.Int,
-  blocked: Schema.Int,
   deadlocks: Schema.Int,
-  limit: Schema.Int,
+  limit: Schema.NullOr(Schema.Int),
   indexes: Schema.Int,
   deadRows: Schema.Int
 })
@@ -94,6 +114,8 @@ export const AppSample = Schema.Struct({
   database: Schema.Literals(["ready", "saturated", "undersized", "migration", "unavailable"]),
   used: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 64 })),
   max: ResourceLimits.fields.connections,
+  poolPending: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  poolCheckoutMs: Schema.optionalKey(Schema.NullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)))),
   issuer: capability,
   transport: Schema.optionalKey(Schema.Literals(["private", "public"])),
   issuerMs: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
@@ -116,7 +138,7 @@ export function diagnosis(sample: typeof AppSample.Type | undefined, now: number
     case "migration":
       return "Migration mismatch. Restore a matching database point or run the signed migrator."
     case "saturated":
-      return "Pool saturated. Release long transactions or raise the connection limit."
+      return "Pool saturated. Shorten transactions or raise the connection limit if the budget allows."
     case "undersized":
       return "Pool too small. Raise the limit to the signed minimum."
     case "unavailable":
@@ -132,6 +154,7 @@ export function diagnosis(sample: typeof AppSample.Type | undefined, now: number
 export const DiagnosticsHost = Schema.Struct({
   sampledAt: Schema.Int,
   capacity: Capacity,
+  connections: ConnectionBudget,
   databases: Schema.Array(DatabaseStatus),
   containers: Schema.Array(Schema.Struct({
     service: Schema.String,

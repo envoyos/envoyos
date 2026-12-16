@@ -18,10 +18,19 @@ it.effect("shares concurrent checks, expires success, cancels a blocked read and
         ))
         : Effect.void
     })
-    const check = yield* probe(read, Effect.succeed({ used: 5, max: 5 }), 5, Effect.succeed(true), true)
+    const check = yield* probe(
+      read,
+      Effect.succeed({ used: 5, max: 5, pending: 2 }),
+      5,
+      Effect.succeed(true),
+      true,
+      Effect.succeed(47)
+    )
     const samples = yield* Effect.all([check, check, check], { concurrency: "unbounded" })
     assert.equal(reads, 1)
     assert.isTrue(samples[0].ready)
+    assert.equal(samples[0].poolPending, 2)
+    assert.equal(samples[0].poolCheckoutMs, 47)
     yield* TestClock.adjust("2100 millis")
     const stalled = yield* Effect.forkChild(check)
     yield* TestClock.adjust("1300 millis")

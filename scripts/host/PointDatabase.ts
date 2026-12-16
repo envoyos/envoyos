@@ -109,6 +109,10 @@ COMMIT;`
     const checksum = yield* docker([
       "exec",
       postgres,
+      "flock",
+      "-w",
+      "60",
+      "/var/run/postgresql/envoyos-app-copy.lock",
       "bash",
       "-eo",
       "pipefail",

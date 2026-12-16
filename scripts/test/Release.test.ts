@@ -408,11 +408,13 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     const defaults = { ...Redacted.value(source), OS_UPDATE_FEED: "https://example.org/feed" }
     const host = yield* resolveEnvironment(project, Redacted.make(defaults))
     assert.strictEqual(host.home, "test.example.org")
+    assert.equal(host.platformConnections, 24)
     assert.deepStrictEqual(host.limits, { OS_LOG_MAX_SIZE_MB: 10, OS_LOG_MAX_FILES: 3, OS_VALKEY_MEMORY_MB: 128 })
 
     const custom = yield* validateEnvironment(Redacted.make({
       ...defaults,
       OS_HOME_SUBDOMAIN: "home",
+      DATABASE_POOL_MAX: "16",
       OS_LOG_MAX_SIZE_MB: "25",
       OS_LOG_MAX_FILES: "5",
       OS_VALKEY_MEMORY_MB: "512",
@@ -425,6 +427,7 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     const next = yield* resolveEnvironment(project, custom)
     const output = composeEnvironment(custom)
     assert.strictEqual(next.home, "home.test.example.org")
+    assert.equal(next.platformConnections, 32)
     assert.deepStrictEqual(next.limits, { OS_LOG_MAX_SIZE_MB: 25, OS_LOG_MAX_FILES: 5, OS_VALKEY_MEMORY_MB: 512 })
     assert.include(Redacted.value(output.server), "HTTP_LOG_MODE=failures")
     assert.notInclude(output.edge, "HTTP_LOG_MODE")

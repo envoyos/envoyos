@@ -40,14 +40,16 @@ Run nontransactional operations separately. For a concurrent index, inspect its 
 
 Supply `DATABASE_URL` with the runtime login. Private Compose mounts separate credentials for migration and runtime. The web process checks the exact migration history before listening. An older binary with a shorter history will refuse startup even after an additive change. Prepare a rollback build with the current migration files and verify its readers first.
 
-| Variable                     | Default                            |
-| ---------------------------- | ---------------------------------- |
-| `DATABASE_POOL_MAX`          | 10 connections, allowed range 1–64 |
-| `DATABASE_ACQUIRE_TIMEOUT`   | `5 seconds`                        |
-| `DATABASE_STATEMENT_TIMEOUT` | `15 seconds`                       |
-| `DATABASE_IDLE_TIMEOUT`      | `60 seconds`                       |
+| Variable                     | Default                           |
+| ---------------------------- | --------------------------------- |
+| `DATABASE_POOL_MAX`          | 8 connections, allowed range 1–64 |
+| `DATABASE_ACQUIRE_TIMEOUT`   | `5 seconds`                       |
+| `DATABASE_STATEMENT_TIMEOUT` | `15 seconds`                      |
+| `DATABASE_IDLE_TIMEOUT`      | `60 seconds`                      |
 
 Use Effect durations such as `250 millis` or `5 seconds`. Budget the pool limit per process, including overlapping releases. Reserve one connection for migrations, headroom for maintenance and recovery, and a separate engine budget before enabling workers. Inspect `pg_stat_activity` and acquisition delays before raising limits.
+
+Migration and offline recovery commands allow 10 seconds for connection and checkout, 60 seconds for idle connections, 30 seconds for locks and five minutes per statement.
 
 Readiness performs a database read with a one-second deadline. It returns 503 when the database is blocked or unavailable. Liveness stays independent. A later successful read restores readiness.
 

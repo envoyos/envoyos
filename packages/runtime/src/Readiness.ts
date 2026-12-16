@@ -30,18 +30,24 @@ const reach = (issuer: string) =>
 /** @internal */
 export const probe = Effect.fnUntraced(function*(
   verify: Effect.Effect<void, MigrationError>,
-  stats: Effect.Effect<{ used: number; max: number }>,
+  stats: Effect.Effect<{ used: number; max: number; pending?: number }>,
   minimum: number,
   issuer: Effect.Effect<boolean> | undefined,
-  required: boolean
+  required: boolean,
+  checkout: Effect.Effect<number | null> = Effect.succeed(null)
 ) {
   let lastSuccess: number | null = null
   const sample = Effect.gen(function*() {
+    let poolCheckoutMs: number | null = null
+    const read = Effect.gen(function*() {
+      poolCheckoutMs = yield* checkout
+      yield* verify
+    })
     const [result, [elapsed, connected]] = yield* Effect.all([
-      verify.pipe(Effect.timeout("1200 millis"), Effect.result),
+      read.pipe(Effect.timeout("1200 millis"), Effect.result),
       Effect.timed(issuer ?? Effect.succeed(null))
     ], { concurrency: "unbounded" })
-    const { used, max } = yield* stats
+    const { used, max, pending } = yield* stats
     const database = max < minimum ? "undersized" : result._tag === "Success" ?
       "ready" :
       result.failure._tag === "MigrationError" && result.failure.reason !== "Database" ?
@@ -54,6 +60,8 @@ export const probe = Effect.fnUntraced(function*(
     if (ready) lastSuccess = sampledAt
     return {
       sampledAt,
+      poolPending: pending ?? 0,
+      poolCheckoutMs,
       issuerMs: Math.round(Duration.toMillis(elapsed)),
       lastSuccess,
       database,
@@ -88,7 +96,13 @@ export function health(
       sql.poolStats,
       app.database?.minimum ?? 1,
       transport ? reach(transport.address) : undefined,
-      !options?.local && (app.database?.requiresIssuer ?? true)
+      !options?.local && (app.database?.requiresIssuer ?? true),
+      managed ?
+        Effect.scoped(Effect.timed(sql.reserve)).pipe(
+          Effect.map(([duration]) => Math.round(Duration.toMillis(duration))),
+          Effect.orElseSucceed(() => null)
+        ) :
+        undefined
     )
     const startedAt = yield* Clock.currentTimeMillis
     let written: number | undefined

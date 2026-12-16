@@ -3,7 +3,7 @@ import { AppSample, diagnosis, presets, ResourceRequest } from "@envoyos/protoco
 import { Schema } from "effect"
 
 import { composeFile, Deployment, poolProblem } from "../host/AppCompose.ts"
-import { shortage, updateIncidents } from "../host/DiagnosticsHost.ts"
+import { connectionPressure, shortage, updateIncidents } from "../host/DiagnosticsHost.ts"
 
 const capacity = { cores: 2, memoryMiB: 2048, availableMiB: 768, freeDiskMiB: 1024, diskMiB: 4096, load: 0 }
 const id = "dbbe8ce8-9461-42cd-8001-829de5f6c01e"
@@ -47,7 +47,7 @@ it("enforces approved limits and leaves managed restarts to the host", () => {
   assert.equal(app.restart, "no")
   assert.equal(app.cpus, 0.5)
   assert.equal(app.mem_limit, "256m")
-  assert.equal(app.environment.DATABASE_POOL_MAX, "5")
+  assert.equal(app.environment.DATABASE_POOL_MAX, "2")
 })
 
 it("groups repeated failures, queues one recovery and reopens a later incident separately", () => {
@@ -81,6 +81,8 @@ it("strips private fields and distinguishes stale, saturated and optional failur
     lastSuccess: 10,
     database: "ready",
     used: 2,
+    poolPending: 1,
+    poolCheckoutMs: 8,
     max: 5,
     issuer: "available",
     transport: "private",
@@ -93,8 +95,17 @@ it("strips private fields and distinguishes stale, saturated and optional failur
   })
   assert.isFalse(Object.hasOwn(sample, "sql"))
   assert.equal(sample.issuerMs, 9)
+  assert.equal(sample.poolPending, 1)
+  assert.equal(sample.poolCheckoutMs, 8)
   assert.isUndefined(diagnosis(sample, 12))
   assert.match(diagnosis({ ...sample, ready: false, issuer: "unavailable" }, 12)!, /edge network/)
   assert.match(diagnosis(sample, 26000)!, /stale/)
   assert.match(diagnosis({ ...sample, database: "saturated", ready: false }, 12)!, /raise the connection limit/)
+})
+
+it("only reports connection pressure for exhausted sessions or overcommitted limits", () => {
+  const budget = { maximum: 100, reserved: 3, available: 0, sessions: 6 }
+  assert.isUndefined(connectionPressure(budget))
+  assert.match(connectionPressure({ ...budget, sessions: 97 })!, /ordinary connections/)
+  assert.match(connectionPressure({ ...budget, available: -2 })!, /lower app limits/i)
 })

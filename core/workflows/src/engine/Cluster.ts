@@ -6,8 +6,8 @@
  */
 import * as NodeClusterSocket from "@effect/platform-node/NodeClusterSocket"
 import * as PgClient from "@effect/sql-pg/PgClient"
-import { poolTimeout } from "@envoyos/database/DatabaseConfig"
-import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
+import { enginePoolLimit, poolTimeout } from "@envoyos/database/DatabaseConfig"
+import { Config, Context, Duration, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { ClusterWorkflowEngine, RunnerAddress } from "effect/cluster"
 import { isIPv4 } from "node:net"
 
@@ -55,22 +55,21 @@ export class UnexpectedEngineDatabase
 
 /** @internal */
 export const enginePoolConfig = Config.all({
-  maxConnections: Config.schema(
-    Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 64 })),
-    "ENGINE_POOL_MAX"
-  ).pipe(Config.withDefault(8)),
+  maxConnections: enginePoolLimit,
   acquireTimeout: poolTimeout("ENGINE_ACQUIRE_TIMEOUT", 5),
+  statementTimeout: poolTimeout("ENGINE_STATEMENT_TIMEOUT", 15),
   idleTimeout: poolTimeout("ENGINE_IDLE_TIMEOUT", 60)
 })
 
 const pool = Layer.unwrap(Effect.gen(function*() {
   const credentials = yield* connection
-  const settings = yield* enginePoolConfig
+  const { statementTimeout, ...settings } = yield* enginePoolConfig
 
   return PgClient.layer({
     ...credentials,
     ...settings,
     applicationName: "engine",
+    startupParameters: { statement_timeout: String(Duration.toMillis(statementTimeout)) },
     connectTimeout: settings.acquireTimeout
   })
 })).pipe(Layer.tap((context) =>

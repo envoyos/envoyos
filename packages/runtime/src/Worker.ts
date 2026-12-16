@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import * as PgClient from "@effect/sql-pg/PgClient"
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
@@ -23,6 +24,7 @@ import {
   Tracer
 } from "effect"
 import { randomUUID } from "node:crypto"
+import { configuredPool } from "./Database.ts"
 import { issuerClient } from "./IssuerTransport.ts"
 import { workers } from "./Readiness.ts"
 import { journal, StepFailure, Suspended } from "./Workflow.ts"
@@ -93,7 +95,7 @@ export type Work<R = never> = (assignment: typeof Assignment.Type) => Effect.Eff
 export const run = Effect.fn("Worker.run")(function*<R>(
   manifest: Manifest,
   handlers: Readonly<Record<string, Work<R>>>,
-  capacity = 2
+  requested = 2
 ) {
   const issuer = yield* Config.schema(Schema.NonEmptyString, "ENVOYOS_ISSUER")
   const installation = yield* Config.schema(Schema.String.check(Schema.isUUID()), "ENVOYOS_INSTALLATION")
@@ -104,13 +106,26 @@ export const run = Effect.fn("Worker.run")(function*<R>(
   const binding = { issuer, installation, origin, application: manifest.id }
 
   if (
-    !/^[\w.-]{32,256}$/.test(Redacted.value(credential)) || !Number.isInteger(capacity) || capacity < 1 ||
-    capacity > 32 || !URL.canParse(issuer) ||
+    !/^[\w.-]{32,256}$/.test(Redacted.value(credential)) || !Number.isInteger(requested) || requested < 1 ||
+    requested > 32 || !URL.canParse(issuer) ||
     new URL(issuer).origin !== issuer || !issuer.startsWith("https://api.") || !manifest.jobs?.length ||
     manifest.jobs.some(({ name }) => !Object.hasOwn(handlers, name))
   ) {
     return yield* new WorkerError({ reason: "Configuration" })
   }
+
+  const client = yield* Effect.serviceOption(PgClient.PgClient)
+  const maximum = Option.isSome(client)
+    ? (yield* client.value.poolStats).max
+    : Option.getOrUndefined(yield* configuredPool)
+  if (maximum !== undefined && maximum < (manifest.database?.minimum ?? 1)) {
+    return yield* new WorkerError({ reason: "Configuration" })
+  }
+
+  const reserved = (manifest.database?.listeners ?? 0) + (manifest.database?.workflows ?? 0)
+  const capacity = maximum === undefined
+    ? requested
+    : Math.min(requested, Math.max(1, Math.floor((maximum - reserved) / 2)))
 
   const request = Effect.fnUntraced(
     function*(operation: typeof Command.Type["operation"]) {

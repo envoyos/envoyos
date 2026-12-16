@@ -11,7 +11,14 @@ import { Config, Console, Effect, FileSystem, Schema } from "effect"
 import assert from "node:assert/strict"
 import { generateKeyPairSync, randomUUID } from "node:crypto"
 import { attach, detach, migrate, render } from "../host/AppCompose.ts"
-import { databaseName, docker, dropDatabase, type OperatorHost, provision } from "../host/AppOperator.ts"
+import {
+  databaseName,
+  docker,
+  dropDatabase,
+  type OperatorHost,
+  provision,
+  updateConnections
+} from "../host/AppOperator.ts"
 import { beforeUpdate, points, purgePoints, rollbackUpdate, runPoint } from "../host/AppPoints.ts"
 import { readSigned, signRelease } from "../host/AppRelease.ts"
 import { recover } from "../host/AppState.ts"
@@ -107,7 +114,7 @@ Effect.gen(function*() {
   const peer = databaseName(other)
   const password = secretHex()
   const migrator = secretHex()
-  yield* provision(pg, id, password, migrator)
+  yield* provision(pg, id, password, migrator, database.recommended)
   yield* provision(pg, other, secretHex(), secretHex())
   const slug = release.manifest.id
   const issuer = "https://api.example.org"
@@ -230,6 +237,38 @@ Effect.gen(function*() {
       sha256Base64Url("installed:once")
     }','digest','{}','completed',1,2,1,9);`
   )
+  // Keep the cluster at the runtime ceiling while replaying a restore through every crash boundary.
+  yield* updateConnections(pg, other, 71 - database.recommended)
+  yield* Effect.gen(function*() {
+    yield* Effect.acquireRelease(
+      docker([
+        "run",
+        "-d",
+        "--rm",
+        "--network",
+        "none",
+        "--name",
+        "envoyos-migration-" + pg,
+        "--entrypoint",
+        "node",
+        serverImage,
+        "-e",
+        "setTimeout(() => {}, 60000)"
+      ]),
+      (runner) => docker(["rm", "-f", runner]).pipe(Effect.orDie)
+    )
+    const refusals = yield* Effect.all([
+      Effect.flip(runPoint(host, restore, randomUUID())),
+      Effect.flip(migrate(pg, dir, app, migrator)),
+      Effect.flip(updateConnections(pg, other, 72 - database.recommended)),
+      Effect.flip(provision(pg, randomUUID(), secretHex(), secretHex(), 1))
+    ], { concurrency: "unbounded" })
+    assert.match(String(refusals[0]), /migrating/)
+    assert.match(String(refusals[1]), /migrating/)
+    assert.match(String(refusals[2]), /PostgreSQL/)
+    assert.match(String(refusals[3]), /PostgreSQL/)
+    assert.equal(yield* query(db, "SELECT count(*) FROM rehearsal;", db), "2")
+  }).pipe(Effect.scoped)
   const ticket = randomUUID()
   const remaining = ["checking", "frozen", "copying", "swapping", "migrating", "reconciling", "verifying", "activating"]
   while (remaining.length) {

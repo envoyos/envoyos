@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { corePoolLimit, enginePoolLimit } from "@envoyos/database/DatabaseConfig"
 import { brandingKeys, resolveBranding } from "@envoyos/protocol/Branding"
 import { releaseStatus } from "@envoyos/protocol/Installation"
 import { Config, ConfigProvider, Effect, FileSystem, Path, Redacted, Schema } from "effect"
@@ -118,10 +119,14 @@ export const resolveEnvironment = Effect.fnUntraced(function*(project: string, s
     valkey: values.OS_VALKEY === "true"
   })
 
-  const limits = yield* Config.all(composeSettings).parse(ConfigProvider.fromUnknown(values))
+  const provider = ConfigProvider.fromUnknown(values)
+  const limits = yield* Config.all(composeSettings).parse(provider)
+  const pools = yield* Config.all({ core: corePoolLimit, engine: enginePoolLimit }).parse(provider)
+  // Portable Compose runs one combined process. Preserve maintenance headroom when owners enlarge its pools.
+  const platformConnections = Math.max(24, pools.core + pools.engine + 11)
   const home = values.OS_HOME_SUBDOMAIN?.trim() === "home" ? "home." + config.domain : config.domain
 
-  return { config, source, limits, home }
+  return { config, source, limits, home, platformConnections }
 })
 
 /** @internal */

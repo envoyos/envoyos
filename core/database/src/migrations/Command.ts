@@ -29,9 +29,7 @@ export const executeMigrations = Effect.fn("Database.executeMigrations")(
     const client = PgClient.layer({
       ...yield* migratorConnection,
       maxConnections: 1,
-      acquireTimeout: "10 seconds",
-      applicationName: "migrator",
-      startupParameters: { lock_timeout: "30s", statement_timeout: "5min" }
+      applicationName: "migrator"
     })
 
     const { applied, pending } = yield* runMigrations(mode, fixtures).pipe(Effect.provide(client))

@@ -26,7 +26,7 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
     description: "A private collection of journal entries.",
     version: "0.0.1",
     surfaces: browser ? ["api", "web", "worker"] as const : ["api", "worker"] as const,
-    database: { minimum: 2, recommended: 5, listeners: 0, workflows: 0, requiresIssuer: true },
+    database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
     ...automationManifest,
     resources: [{ name: "entry", label: "Entry" }],
     intelligence: [

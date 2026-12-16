@@ -9,12 +9,13 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { attach, checkOrigin, runCompose } from "./AppCompose.ts"
 import { deployApplication, manageApplication } from "./AppLifecycle.ts"
-import { databaseName, docker, type OperatorHost } from "./AppOperator.ts"
+import { databaseName, docker, type OperatorHost, updateConnections } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { container, route } from "./AppRoutes.ts"
 import { environment, saved, settingsFor, tidePublisher } from "./AppSettings.ts"
 import { start } from "./AppStartup.ts"
 import { active, recover, summary } from "./AppState.ts"
+import { budgetSql } from "./ConnectionBudget.ts"
 import { capacityCheck, restartStopped } from "./DiagnosticsHost.ts"
 import { writeText } from "./Installation.ts"
 
@@ -208,10 +209,9 @@ export const perform = Effect.fn("Agent.perform")(
     const fs = yield* FileSystem.FileSystem
     const file = plan.approval + ".json"
     const path = directory(host, plan.id)
-    // A retry may already own the last available slots. Provision checks the live budget under a lock.
-    if (!resume && !plan.update && state.capacity === 0 && !(yield* fs.exists(path + "/postgres"))) {
-      return yield* Effect.fail("Insufficient PostgreSQL connection slots.")
-    }
+    // A retry may own the last slots already. Recheck the live role before pulling the image.
+    if (plan.connections !== undefined) yield* updateConnections(yield* host.postgres, plan.id, plan.connections, true)
+
     const current = yield* active(path)
     const values = yield* environment(plan.fields, yield* saved(current?.dir), request.settings)
     yield* capacityCheck(host, plan.id)
@@ -235,9 +235,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
   const postgres = yield* host.postgres
   const sql = (query: string) =>
     docker(["exec", postgres, "psql", "-XwAt", "-U", "postgres", "-d", "postgres", "-c", query])
-  const slots = yield* sql(
-    "SELECT current_setting('max_connections')::int-current_setting('reserved_connections')::int-current_setting('superuser_reserved_connections')::int-24-coalesce(sum(rolconnlimit),0) FROM pg_roles WHERE rolname ~ '^app_[0-9a-f]{32}(_m)?$' AND rolconnlimit>0"
-  )
+  const slots = yield* sql(`SELECT available FROM (${budgetSql}) AS capacity`)
   const inspectionErrors: Array<string> = []
   const managed: Array<typeof Managed.Type> = []
   const rows = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(yield* host.request({ action: "list" }))

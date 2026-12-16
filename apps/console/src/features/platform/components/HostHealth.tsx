@@ -30,10 +30,16 @@ function draft(limits: Limits) {
 }
 
 function Resources(
-  { app, expected, send, disabled, minimum }: Actions & { minimum: number; app: typeof Managed.Type; expected: Limits }
+  { app, expected, send, disabled, minimum, allowance }: Actions & {
+    allowance: number
+    minimum: number
+    app: typeof Managed.Type
+    expected: Limits
+  }
 ) {
   const [values, setValues] = useState(() => draft(expected))
   const next = { cpu: Number(values.cpu), memoryMiB: Number(values.memoryMiB), connections: Number(values.connections) }
+  const shortfall = next.connections - allowance
   const allowed = next.connections >= minimum && Schema.is(ResourceLimits)(next) &&
     fields.some(({ key }) => expected[key] !== next[key])
   return (
@@ -73,6 +79,12 @@ function Resources(
         {next.connections < minimum && (
           <p role="alert">Plan rejected. This release needs at least {minimum} connections.</p>
         )}
+        {next.connections > expected.connections && shortfall > 0 && Number.isInteger(shortfall) && (
+          <p role="alert">
+            This plan exceeds the last reported budget by {shortfall}{" "}
+            {shortfall === 1 ? "connection" : "connections"}. Lower another app’s limit or request fewer connections.
+          </p>
+        )}
         <p>
           Changing limits restarts a running app and can interrupt requests. A stopped app stays stopped. Lowering the
           connection limit affects new connections.
@@ -91,7 +103,7 @@ function Resources(
 export function HostHealth({ host, send, disabled }: Actions & { host: typeof Agent.Type }) {
   const snapshot = host.diagnostics
   if (!snapshot) return <p className="text-sm">Host diagnostics unavailable. Check the host service and PostgreSQL.</p>
-  const { capacity, containers, databases, incidents, apps } = snapshot
+  const { capacity, connections, containers, databases, incidents, apps } = snapshot
   return (
     <section className="grid min-w-0 gap-3 text-sm" aria-label="Host health">
       <h3 className="font-medium">Host health</h3>
@@ -103,6 +115,26 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
       {Date.now() - snapshot.sampledAt > 180000 && (
         <p role="status">Host diagnostics stale. Check the host service before changing limits.</p>
       )}
+      <div>
+        <h4 className="font-medium">PostgreSQL connections</h4>
+        <p>
+          {connections.sessions} of {connections.maximum} open · {connections.active} active · {connections.idle} idle ·
+          {" "}
+          {connections.blocked} waiting on locks · {connections.migrating} migration sessions
+        </p>
+        <p>
+          {Math.max(0, connections.maximum - connections.reserved - connections.sessions)} ordinary slots free now ·
+          {" "}
+          {connections.reserved} reserved for administration
+        </p>
+        <p>
+          Budget · {connections.platform} platform · {connections.applications} app limits · {connections.migrations}
+          {" "}
+          for migrations · {connections.available < 0
+            ? `${-connections.available} over budget`
+            : `${connections.available} available for apps`}
+        </p>
+      </div>
       {apps.map(({ id, sample, profile }) => {
         const app = host.managed.find((row) => row.id === id)
         if (!app) return null
@@ -116,7 +148,26 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
                 {sample && (
                   <>
                     <p>
-                      Pool {sample.used}/{sample.max} busy · Database {sample.database} · Issuer {sample.issuer}
+                      Pool {sample.used}/{sample.max} busy
+                      {sample.poolPending !== undefined && <> · {sample.poolPending} waiting for a connection</>}
+                      {sample.poolCheckoutMs !== undefined && (
+                        <>
+                          {" "}
+                          · Probe checkout{" "}
+                          {sample.poolCheckoutMs === null ? "unavailable" : `${sample.poolCheckoutMs} ms`}
+                        </>
+                      )}
+                    </p>
+                    {sample.poolPending !== undefined && sample.poolPending > 0 && (
+                      <p>
+                        Reduce concurrent imports or shorten transactions.
+                        {connections.available > 0
+                          ? " If waits persist, consider raising the app limit."
+                          : " Free up budget before raising the app limit."}
+                      </p>
+                    )}
+                    <p>
+                      Database {sample.database} · Issuer {sample.issuer}
                       {sample.transport && <> · {sample.transport} route</>}
                       {sample.issuerMs !== undefined && <> · {sample.issuerMs} ms</>} · Worker {sample.worker}
                     </p>
@@ -180,14 +231,17 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
         <summary className="cursor-pointer">PostgreSQL databases</summary>
         <ul className="grid gap-2 py-2">
           {databases.map((row) => (
-            <li key={row.name}>
-              <strong>{row.name}</strong> · {size(row.bytes / 1048576)} total · {size(row.indexes / 1048576)} indexes ·
-              {" "}
-              {row.deadRows} estimated dead rows
+            <li key={row.workload + row.name}>
+              <strong>{row.workload === "app" && "App · "}{row.name}</strong> · {size(row.bytes / 1048576)} total ·{" "}
+              {size(row.indexes / 1048576)} indexes · {row.deadRows} estimated dead rows
               <p>
-                {row.sessions}/{row.limit} connections · {row.active} active · {row.longQueries} over 30s ·{" "}
-                {row.idleTransactions} idle in transaction · {row.blocked} waiting on locks · {row.deadlocks}{" "}
-                deadlocks since statistics reset
+                {row.sessions} open · {row.active} active · {row.idle} idle · {row.runtimeSessions}
+                {row.limit !== null && `/${row.limit}`} runtime ({row.runtimeActive} active) · {row.migrating}{" "}
+                migration sessions
+              </p>
+              <p>
+                {row.longQueries} over 30s · {row.idleTransactions} idle in transaction · {row.blocked}{" "}
+                waiting on locks · {row.deadlocks} deadlocks since statistics reset
               </p>
             </li>
           ))}
@@ -195,10 +249,13 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
       </details>
       {apps.map(({ id, limits, profile }) => {
         const app = host.managed.find((item) => item.id === id)
+        const db = databases.find((row) => row.workload === "app" && row.name === app?.slug)
+        const allocated = Math.max(db?.limit ?? limits.connections, db?.runtimeSessions ?? 0)
         return app?.status === "active"
           ? (
             <Resources
               minimum={profile?.minimum ?? 1}
+              allowance={allocated + connections.available}
               key={id + JSON.stringify(limits)}
               app={app}
               expected={limits}

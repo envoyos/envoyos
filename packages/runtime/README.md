@@ -3,7 +3,7 @@
 Run an independent Node application with scoped Effect Layers. Use the generated Journal server as a complete example.
 
 - Provide `server` from `@envoyos/runtime/Server` to HttpRouter.serve. It listens on HOST and PORT, defaulting to 127.0.0.1 and 4100. Merge `health(application, verify(application.id, steps))` into the router. Local development without Core can pass `{ local: true }` as the third argument.
-- Provide `database` from `@envoyos/runtime/Database` once at startup. Set DATABASE_URL to a dedicated PostgreSQL database with its own credentials. DATABASE_POOL_MAX defaults to 5 and accepts 1–64.
+- Provide `database` from `@envoyos/runtime/Database` once at startup. Set DATABASE_URL to a dedicated PostgreSQL database with its own credentials. DATABASE_POOL_MAX defaults to 3 and accepts 1–64. The pool allows five seconds for connection and checkout, 60 seconds for idle connections and 15 seconds per statement. Migrations allow five minutes per statement.
 - Run `migrate(application.id, steps)` from the migration process. Supply every trusted SQL step in order, starting at version 1. Append steps and leave old SQL unchanged. A transaction lock serializes concurrent starts. Divergent history fails startup. Never include transaction control or interpolated user input.
 - Wrap protected operations with `runAuthorized` from `@envoyos/runtime/Session`. Provide the SDK Authority from an authenticated server session. The check matches installation, actor, app, operation, resource and expiry on every call. Never accept grants from request bodies.
 
@@ -13,9 +13,9 @@ Declare `database` in the signed manifest. Set `minimum` and `recommended` betwe
 
 `GET /health/live` returns 204 while HTTP responds. `GET /health` returns only id, version, format and ready. It returns 503 when a required check fails. Concurrent requests share a two-second cache. The journal check uses the application pool with a 1.2 second deadline. Core readiness runs alongside it with a 1.5 second deadline.
 
-Managed containers set `ENVOYOS_PROBE_FILE=true`. Keep a writable private /tmp, a POSIX shell, cat, date and stat in the image. The runtime samples every 15 seconds. Docker checks the local ready flag every two seconds during startup and every 30 seconds thereafter. A flag older than 25 seconds fails. Public checks can detect failure within 3.5 seconds of a previously successful sample. Host inventory normally refreshes once a minute.
+Managed containers set `ENVOYOS_PROBE_FILE=true`. Keep a writable private /tmp, a POSIX shell, cat, date and stat in the image. The runtime samples every 15 seconds. The private health file records pending borrowers and a timed checkout in milliseconds. A missing measurement is null. Docker checks the local ready flag every two seconds during startup and every 30 seconds thereafter. A flag older than 25 seconds fails. Public checks can detect failure within 3.5 seconds of a previously successful sample. Host inventory normally refreshes once a minute.
 
-A single coordinator waits for all free slots. Each assignment renews independently. Use the default capacity of two unless the handler can safely run more work concurrently. Update Core before rebuilding the worker with this SDK.
+A single coordinator waits for all free slots. Each assignment renews independently. The worker requests two slots by default. When the worker has a database pool or DATABASE_POOL_MAX, it caps claims at half the connections left after listener and workflow reservations, rounded down with a minimum of one. A single free connection must serve both requests and jobs. Update Core before rebuilding the worker with this SDK.
 
 Pass the same manifest object to the worker and HTTP layers. The worker reports its last exchange with Core. After a minute without contact the host reports it stopped. The optional `capabilities` callback reports observed AI and storage availability without sending test requests or spending credits.
 

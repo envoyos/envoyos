@@ -26,6 +26,22 @@ it.effect("limits polling, provider fan-out and engine pool waits before work st
     assert.strictEqual(yield* searchBatchSize.parse(settings), 25)
     assert.strictEqual(Duration.toMillis(pool.acquireTimeout), 250)
     assert.strictEqual(Duration.toMillis(pool.idleTimeout), 60000)
+    assert.strictEqual(Duration.toMillis(pool.statementTimeout), 15000)
+    assert.strictEqual(pool.maxConnections, 5)
+
+    const limited = yield* executionSettings.parse(ConfigProvider.fromUnknown({
+      DATABASE_POOL_MAX: "4",
+      WEBHOOK_CONCURRENCY: "16"
+    }))
+    assert.strictEqual(limited.webhookConcurrency, 1)
+    assert.strictEqual(limited.notificationConcurrency, 1)
+    assert.strictEqual(limited.integrationConcurrency, 1)
+    assert.strictEqual(limited.agentDispatchBatchSize, 1)
+    const polling = yield* executionSettings.parse(ConfigProvider.fromUnknown({
+      DATABASE_POOL_MAX: "4",
+      SCHEDULER_NOTIFICATIONS: "false"
+    }))
+    assert.strictEqual(polling.webhookConcurrency, 2)
 
     for (const invalid of [
       { IDLE_POLL_MAX_MS: "0" },

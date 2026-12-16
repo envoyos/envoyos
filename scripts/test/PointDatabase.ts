@@ -10,7 +10,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 
-import { databaseName, docker, provision } from "../host/AppOperator.ts"
+import { databaseName, docker, dropDatabase, provision, updateConnections } from "../host/AppOperator.ts"
 import { previewSpace, replace, snapshot, storedPoints } from "../host/PointDatabase.ts"
 
 const drill = Effect.gen(function*() {
@@ -52,6 +52,35 @@ const drill = Effect.gen(function*() {
     "postgres",
     "REVOKE CONNECT ON DATABASE postgres FROM PUBLIC; REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;"
   )
+  // 100 slots minus 3 for PostgreSQL, 24 for the platform and 2 shared by migrations.
+  yield* provision(pg, id, secretHex(), secretHex(), 64)
+  const contenders = [other, randomUUID()]
+  const approvals = yield* Effect.all(
+    contenders.map((app) => provision(pg, app, secretHex(), secretHex(), 7)),
+    { concurrency: "unbounded", mode: "result" }
+  )
+  assert.equal(approvals.filter((result) => result._tag === "Success").length, 1)
+  const winner = contenders[approvals.findIndex((result) => result._tag === "Success")]!
+  const loser = contenders.find((app) => app !== winner)!
+  assert.equal(yield* query("postgres", `SELECT count(*) FROM pg_roles WHERE rolname='${databaseName(loser)}';`), "0")
+  yield* updateConnections(pg, id, 63)
+  const edits = yield* Effect.all([
+    provision(pg, loser, secretHex(), secretHex(), 1),
+    updateConnections(pg, id, 64)
+  ], { concurrency: "unbounded", mode: "result" })
+  assert.equal(edits.filter((result) => result._tag === "Success").length, 1)
+  assert.equal(
+    yield* query("postgres", "SELECT sum(rolconnlimit) FROM pg_roles WHERE rolname ~ '^app_[a-f0-9]{32}$';"),
+    "71"
+  )
+  assert.match(String(yield* Effect.flip(updateConnections(pg, winner, 8, true))), /allocate 7 connections/)
+  for (const app of [id, ...contenders]) yield* dropDatabase(pg, app)
+
+  // An interrupted CREATE ROLE may have no limit yet. Retrying still has to fit the cluster.
+  yield* query("postgres", `CREATE ROLE ${db} NOLOGIN; ALTER DATABASE postgres SET envoyos.platform_connections = 32;`)
+  assert.match(String(yield* Effect.flip(provision(pg, id, secretHex(), secretHex(), 64))), /allocate 63 connections/)
+  yield* query("postgres", "ALTER DATABASE postgres RESET envoyos.platform_connections;")
+
   for (const app of [id, other]) yield* provision(pg, app, secretHex(), secretHex())
   for (const name of [db, peer]) {
     yield* query(name, "CREATE TABLE entries (i int); INSERT INTO entries VALUES(1);", name + "_m")

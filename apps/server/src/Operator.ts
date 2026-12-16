@@ -36,6 +36,7 @@ import * as Mcp from "@envoyos/mcp/Clients"
 import * as Channels from "@envoyos/notifications/Channels"
 import * as Inbox from "@envoyos/notifications/Inbox"
 import * as AI from "@envoyos/protocol/AI"
+import { HostAlert } from "@envoyos/protocol/DiagnosticsHost"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { pendingRemoval } from "@envoyos/search/External"
 import * as Approvals from "@envoyos/workflows/Approvals"
@@ -45,10 +46,11 @@ import { prune } from "@envoyos/workflows/Retention"
 import * as Runs from "@envoyos/workflows/Runs"
 import * as Schedules from "@envoyos/workflows/Schedules"
 import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
-import { Clock, Config, ConfigProvider, Console, Effect, Option, Schema, Stdio, Stream } from "effect"
+import { Clock, Config, Console, Effect, Option, Schema, Stdio, Stream } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
+import { providerConfig } from "./config/ProviderOverlay.ts"
 import { serverConfig } from "./config/ServerConfig.ts"
 import { processing } from "./modules/processing/Command.ts"
 import { telemetryCommands } from "./TelemetryOperator.ts"
@@ -356,6 +358,20 @@ Command.make("operator").pipe(
       const request = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text).pipe(
         Effect.mapError(() => "Invalid application request")
       )
+      if (Schema.is(HostAlert)(request)) {
+        return yield* withCall((call) => Effect.gen(function*() {
+          if (!call.actor) return yield* denied
+          return yield* Inbox.send(call.tx, call.actor.id, {
+            app: "system",
+            platform: true,
+            category: "infrastructure",
+            urgency: request.resolved ? "normal" : "high",
+            title: request.resolved ? "Host incident resolved" : "Host needs attention",
+            summary: request.summary,
+            dedupe: "host:" + request.key + ":" + request.started + ":" + Number(request.resolved)
+          })
+        }))
+      }
       const config = yield* serverConfig
       yield* withCall((call) => deployApplication(call, config.domain + config.suffix, request, pendingRemoval))
     })),
@@ -382,6 +398,6 @@ Command.make("operator").pipe(
     mcp
   ]),
   Command.run({ version: platformVersion }),
-  Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
+  Effect.provide([NodeServices.layer, providerConfig]),
   NodeRuntime.runMain
 )

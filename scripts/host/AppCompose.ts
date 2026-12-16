@@ -5,6 +5,7 @@
  */
 import { Release } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
 import { Effect, FileSystem, Schema } from "effect"
 import { databaseName, docker } from "./AppOperator.ts"
 import { write, writeText } from "./Installation.ts"
@@ -33,7 +34,15 @@ export function workload(app: Deployment) {
 }
 
 /** @internal */
-export function composeFile(app: Deployment) {
+export const resourceLimits = Effect.fnUntraced(function*(path: string) {
+  const fs = yield* FileSystem.FileSystem
+  const file = path + "/resources.json"
+  if (!(yield* fs.exists(file))) return presets.Standard
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ResourceLimits))(yield* fs.readFileString(file))
+})
+
+/** @internal */
+export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type = presets.Standard) {
   const probe =
     "fetch('http://127.0.0.1:4100/health').then(r=>r.json()).then(v=>{if(!v.ready||v.id!==process.argv[1]||v.version!==process.argv[2])process.exit(1)}).catch(()=>process.exit(1))"
   return {
@@ -41,14 +50,14 @@ export function composeFile(app: Deployment) {
     services: {
       app: {
         image: app.image,
-        restart: "unless-stopped",
+        restart: app.managed ? "no" : "unless-stopped",
         user: "1000:1000",
         cap_drop: ["ALL"],
         read_only: true,
         security_opt: ["no-new-privileges:true"],
         tmpfs: ["/tmp:nosuid,nodev,noexec,size=64m"],
-        cpus: 1,
-        mem_limit: "512m",
+        cpus: limits.cpu,
+        mem_limit: limits.memoryMiB + "m",
         pids_limit: 128,
         ...app.manual ? {} : {
           env_file: [
@@ -57,6 +66,7 @@ export function composeFile(app: Deployment) {
           ]
         },
         environment: {
+          ...app.managed ? { DATABASE_POOL_MAX: String(limits.connections) } : {},
           PORT: "4100",
           HOST: "0.0.0.0",
           ENVOYOS_INSTALLATION: app.id,
@@ -95,7 +105,10 @@ export const render = Effect.fn("Applications.render")(
     const name = databaseName(app.id)
     const url = app.manual ? "" : "postgresql://" + name + ":" + password + "@postgres:5432/" + name
     yield* write(path + "/deployment.json", app)
-    yield* write(path + "/compose.json", composeFile(app))
+    yield* write(
+      path + "/compose.json",
+      composeFile(app, app.managed ? yield* resourceLimits(path + "/..") : undefined)
+    )
     yield* writeText(path + "/app.env", "DATABASE_URL=" + url + "\nENVOYOS_CREDENTIAL=" + credential + "\n")
     yield* writeText(
       path + "/Caddyfile",

@@ -82,10 +82,12 @@ services:
       OS_CONTROL_DIR: /run/control
       BACKUP_REPORTS: core
       OS_AGENT_DIR: /exchange
+      OS_PROVIDER_DIR: /providers
     volumes:
       - reports:/run/backup-reports/core:ro
       - requests:/exchange/in
       - receipts:/exchange/out:ro
+      - ./state/providers:/providers:ro
       - type: bind
         source: ./branding
         target: /branding
@@ -107,6 +109,7 @@ services:
       start_period: 10s
 
   edge:
+    volumes: [./state/provider-origin:/provider-origin:ro]
     <<: *app
     image: ${WEB_IMAGE:?provide the verified web image}
     restart: unless-stopped
@@ -143,8 +146,10 @@ services:
       PROJECT: ${COMPOSE_PROJECT_NAME:?Provide a Compose project}
       OS_DOMAIN: ${DOMAIN}
     volumes:
+      - ./state/provider-origin:/provider-origin
       - /var/run/docker.sock:/var/run/docker.sock
       - ./state/managed:/host
+      - ./state/providers:/providers
       - requests:/exchange/in
       - receipts:/exchange/out
   backup:

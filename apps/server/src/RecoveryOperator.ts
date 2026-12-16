@@ -19,9 +19,10 @@ import * as Isolation from "@envoyos/recovery/restore/Isolation"
 import * as Quarantine from "@envoyos/recovery/restore/Quarantine"
 import * as Verification from "@envoyos/recovery/Verification"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { Config, ConfigProvider, Console, Effect, FileSystem, Schema } from "effect"
+import { Config, Console, Effect, FileSystem, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { providerConfig } from "./config/ProviderOverlay.ts"
 
 const id = Argument.String("id").pipe(Argument.withSchema(identifier))
 
@@ -179,6 +180,6 @@ const recovery = Command.make("recovery").pipe(Command.withSubcommands([
 Command.make("workspace").pipe(
   Command.withSubcommands([backup, recovery]),
   Command.run({ version: platformVersion }),
-  Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
+  Effect.provide([NodeServices.layer, providerConfig]),
   NodeRuntime.runMain
 )

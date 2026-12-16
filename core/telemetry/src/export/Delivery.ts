@@ -5,10 +5,11 @@
  * @since 0.0.1
  */
 import { platformVersion } from "@envoyos/protocol/Version"
-import { Clock, Config, Effect, Metric, Schema } from "effect"
+import { Clock, Config, Effect, Metric, Option, Redacted, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 
 import { attributes } from "../Attributes.ts"
+import { dataset, domain } from "../operations/Axiom.ts"
 import { snapshot } from "./Metrics.ts"
 
 const rejection = Schema.optionalKey(Schema.Union([Schema.Number, Schema.NumberFromString]))
@@ -45,9 +46,31 @@ export const delivery = Effect.fnUntraced(function*(endpoint: string, resourceFi
   const context = yield* Effect.context<never>()
   const client = HttpClient.filterStatusOk(HttpClient.withScope(yield* HttpClient.HttpClient))
 
-  const send = (signal: string, body: object, size: number) =>
+  const token = yield* Config.option(Config.Redacted("AXIOM_DIRECT_TOKEN"))
+  const direct = Option.isSome(token) && endpoint === "https://" + (yield* Config.schema(domain, "AXIOM_DOMAIN"))
+  const names = direct ?
+    {
+      logs: yield* Config.schema(dataset, "AXIOM_LOGS"),
+      traces: yield* Config.schema(dataset, "AXIOM_TRACES"),
+      metrics: yield* Config.schema(dataset, "AXIOM_METRICS")
+    } :
+    undefined
+
+  const send = (signal: "logs" | "traces" | "metrics", body: object, size: number) =>
     client.execute(
-      HttpClientRequest.post(endpoint + "/v1/" + signal).pipe(HttpClientRequest.bodyJsonUnsafe(body))
+      HttpClientRequest.post(endpoint + "/v1/" + signal).pipe(
+        HttpClientRequest.bodyJsonUnsafe(body),
+        (request) =>
+          names && Option.isSome(token) ?
+            request.pipe(
+              HttpClientRequest.bearerToken(Redacted.value(token.value)),
+              HttpClientRequest.setHeader(
+                signal === "metrics" ? "x-axiom-metrics-dataset" : "x-axiom-dataset",
+                names[signal]
+              )
+            ) :
+            request
+      )
     ).pipe(
       Effect.flatMap((result) => result.text),
       Effect.scoped,

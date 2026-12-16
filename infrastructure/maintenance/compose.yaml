@@ -18,7 +18,7 @@ services:
     command: [keys]
     read_only: true
     tmpfs: ["/tmp:nosuid,nodev,noexec,size=64m"]
-    volumes: [agent:/keys/managed, admin:/keys/admin, migrate:/keys/migrate, runtime:/keys/server, encryption:/keys/backup, database:/database, archive:/archive, reports:/reports]
+    volumes: [providers_config:/keys/providers, agent:/keys/managed, admin:/keys/admin, migrate:/keys/migrate, runtime:/keys/server, encryption:/keys/backup, database:/database, archive:/archive, reports:/reports]
   postgres:
     image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
     depends_on: {keys: {condition: service_completed_successfully}}
@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
     depends_on: {migrate: {condition: service_completed_successfully}}
     networks: {private: {}, providers: {}, application: {aliases: [envoyos-private-api]}}
-    volumes: [runtime:/keys/server:ro, reports:/run/backup-reports/core:ro, requests:/exchange/in, receipts:/exchange/out:ro]
+    volumes: [runtime:/keys/server:ro, reports:/run/backup-reports/core:ro, requests:/exchange/in, receipts:/exchange/out:ro, providers_config:/providers:ro]
     environment:
       <<: *site
       ENVIRONMENT: production
@@ -65,6 +65,7 @@ services:
       VAULT_FILE: /keys/server/vault
       BACKUP_REPORTS: core
       OS_AGENT_DIR: /exchange
+      OS_PROVIDER_DIR: /providers
       STORAGE_PROVIDER:
       STORAGE_ACCESS_KEY_ID:
       STORAGE_SECRET_ACCESS_KEY:
@@ -86,6 +87,7 @@ services:
       interval: 5s
       retries: 18
   edge:
+    volumes: [provider_origin:/provider-origin:ro]
     <<: *private
     image: ${WEB_IMAGE:?Use the signed release template}
     restart: unless-stopped
@@ -123,8 +125,10 @@ services:
       PROJECT: ${COMPOSE_PROJECT_NAME:?Provide a Compose project}
       OS_DOMAIN: ${OS_DOMAIN}
     volumes:
+      - provider_origin:/provider-origin
       - /var/run/docker.sock:/var/run/docker.sock
       - agent:/host
+      - providers_config:/providers
       - requests:/exchange/in
       - receipts:/exchange/out
   backup:
@@ -158,6 +162,8 @@ networks:
   archive: {}
 volumes:
   agent: {}
+  providers_config: {}
+  provider_origin: {}
   requests: {}
   receipts: {}
   database: {}

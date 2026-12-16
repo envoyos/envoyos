@@ -10,8 +10,9 @@ import { Credentials } from "@envoyos/identity/Credentials"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { ErrorReporter } from "@envoyos/telemetry/errors/Reporter"
 import { telemetry } from "@envoyos/telemetry/Telemetry"
-import { ConfigProvider, Effect, Layer } from "effect"
+import { Effect, Layer } from "effect"
 
+import { providerConfig } from "./config/ProviderOverlay.ts"
 import { serverConfig } from "./config/ServerConfig.ts"
 import { localTools } from "./modules/ai/LocalTools.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
@@ -35,7 +36,7 @@ serverConfig.pipe(
   Layer.launch,
   Effect.provide([
     NodeServices.layer,
-    ConfigProvider.layer(ConfigProvider.fromEnv())
+    providerConfig
   ]),
   NodeRuntime.runMain
 )

@@ -9,7 +9,8 @@ import { Effect, Schema } from "effect"
 import { type Deployment, members, workload } from "./AppCompose.ts"
 import { docker, type OperatorHost } from "./AppOperator.ts"
 
-const reload =
+/** @internal */
+export const reload =
   "export HOME_HOST=\"${OS_HOME_SUBDOMAIN:+home.}$OS_DOMAIN\"; caddy reload --address unix//tmp/control.sock --config /tmp/edge.caddy --adapter caddyfile"
 
 /** @internal */

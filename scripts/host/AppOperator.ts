@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
 import { Effect, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { settings } from "./Environment.ts"
@@ -58,6 +59,7 @@ export const operatorHost = Effect.fn("Applications.operatorHost")(
     })
     return {
       issuer: "https://api." + domain,
+      server,
       project,
       domain,
       request,
@@ -89,20 +91,11 @@ ALTER DEFAULT PRIVILEGES FOR ROLE ${name}_m IN SCHEMA public GRANT USAGE,SELECT 
 `
 }
 
-/** @internal */
-export const provision = Effect.fn("Applications.provision")(
-  function*(postgres: string, id: string, password: string, migrator: string) {
-    const name = databaseName(id)
-    if (![password, migrator].every((value) => /^[a-f0-9]{64}$/.test(value))) {
-      return yield* Effect.fail("Invalid local database secret.")
-    }
-    const psql = ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"]
-
-    // CREATE DATABASE cannot run in a transaction. Keep new databases closed until PUBLIC has no rights.
-    const result = yield* docker(
-      psql,
-      `SELECT pg_advisory_lock(hashtext('envoyos.app.provision'));
-SELECT coalesce(sum(rolconnlimit), 0) + 14 + 24
+const connectionGuard = (
+  name: string,
+  connections: number
+) => `SELECT pg_advisory_lock(hashtext('envoyos.app.provision'));
+SELECT coalesce(sum(rolconnlimit), 0) + ${connections} + 2 + 24
   + current_setting('superuser_reserved_connections')::int + current_setting('reserved_connections')::int
   > current_setting('max_connections')::int AS exhausted
 FROM pg_roles WHERE rolname ~ '^app_[a-f0-9]{32}(_m)?$' AND rolconnlimit > 0
@@ -112,13 +105,56 @@ FROM pg_roles WHERE rolname ~ '^app_[a-f0-9]{32}(_m)?$' AND rolconnlimit > 0
 \\echo exhausted
 \\quit
 \\endif
-SELECT 'CREATE DATABASE ${name} ALLOW_CONNECTIONS false' WHERE NOT EXISTS
+`
+
+/** @internal */
+export const updateConnections = Effect.fnUntraced(function*(postgres: string, id: string, connections: number) {
+  const name = databaseName(id)
+  if (!Schema.is(ResourceLimits.fields.connections)(connections)) return yield* Effect.fail("Invalid connection limit.")
+  const result = yield* docker([
+    "exec",
+    "-i",
+    postgres,
+    "psql",
+    "-XwqAt",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-U",
+    "postgres",
+    "-d",
+    "postgres"
+  ], connectionGuard(name, connections) + `ALTER ROLE ${name} CONNECTION LIMIT ${connections};\n`)
+  if (result === "exhausted") return yield* Effect.fail("Insufficient PostgreSQL connections. Lower the app limit.")
+})
+
+/** @internal */
+export const provision = Effect.fn("Applications.provision")(
+  function*(
+    postgres: string,
+    id: string,
+    password: string,
+    migrator: string,
+    connections: number = presets.Standard.connections
+  ) {
+    if (!Schema.is(ResourceLimits.fields.connections)(connections)) {
+      return yield* Effect.fail("Invalid connection limit.")
+    }
+    const name = databaseName(id)
+    if (![password, migrator].every((value) => /^[a-f0-9]{64}$/.test(value))) {
+      return yield* Effect.fail("Invalid local database secret.")
+    }
+    const psql = ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"]
+
+    // CREATE DATABASE cannot run in a transaction. Keep new databases closed until PUBLIC has no rights.
+    const result = yield* docker(
+      psql,
+      `${connectionGuard(name, connections)}SELECT 'CREATE DATABASE ${name} ALLOW_CONNECTIONS false' WHERE NOT EXISTS
     (SELECT FROM pg_database WHERE datname='${name}')\n\\gexec
 SELECT 'CREATE ROLE ${name} NOLOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='${name}')\n\\gexec
 SELECT 'CREATE ROLE ${name}_m NOLOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='${name}_m')\n\\gexec
 REVOKE ALL ON DATABASE ${name} FROM PUBLIC;
 GRANT CONNECT ON DATABASE ${name} TO ${name}, ${name}_m;
-ALTER ROLE ${name} CONNECTION LIMIT 12;
+ALTER ROLE ${name} CONNECTION LIMIT ${connections};
 ALTER ROLE ${name}_m CONNECTION LIMIT 2;
 ALTER DATABASE ${name} ALLOW_CONNECTIONS true;
 \\connect ${name}
@@ -145,7 +181,7 @@ ALTER ROLE ${name} IN DATABASE ${name} SET search_path = public;
     yield* docker([...psql, "-c", "\\password " + name], password + "\n" + password + "\n")
     yield* docker(
       psql,
-      `ALTER ROLE ${name} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 12;
+      `ALTER ROLE ${name} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT ${connections};
 ALTER ROLE ${name}_m LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS CONNECTION LIMIT 2;\n`
     )
   }

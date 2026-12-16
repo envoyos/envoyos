@@ -11,7 +11,16 @@ import { ConfigProvider, Effect, FileSystem } from "effect"
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const config = yield* installationConfig
-  const routes = [yield* fs.readFileString("/etc/caddy/Caddyfile")]
+  let template = yield* fs.readFileString("/etc/caddy/Caddyfile")
+  const marker = "/provider-origin/storage"
+  if (yield* fs.exists(marker)) {
+    const storage = yield* fs.readFileString(marker)
+    if (storage && !/^https:\/\/[a-f0-9]{32}\.r2\.cloudflarestorage\.com$/.test(storage)) {
+      return yield* Effect.fail("Invalid storage origin.")
+    }
+    template = template.replace("{$SHARE_STORAGE_ORIGIN}", storage)
+  }
+  const routes = [template]
   const sites = ["home", "share", "console"]
   for (const id of sites) {
     const app = config.apps[id]!

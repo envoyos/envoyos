@@ -40,7 +40,16 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       const status = Schema.decodeUnknownSync(installation)(fixtures.updates[0])
       const change = Schema.decodeUnknownSync(releaseAction)(row)
 
-      if (change.action === "apply") {
+      if (change.action === "schedule") {
+        const { version, zone, hour } = change
+        fixtures.updates = [{
+          ...status,
+          scheduled: { version, zone, hour, paused: false },
+          result: "Update scheduled."
+        }]
+      } else if (change.action === "cancel") {
+        fixtures.updates = [{ ...status, scheduled: null, result: "Schedule cancelled." }]
+      } else if (change.action === "apply") {
         fixtures.updates = [{
           ...status,
           available: null,

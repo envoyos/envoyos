@@ -1,0 +1,272 @@
+/**
+ * Persist the exact signed candidates selected by the owner. Serialize upgrades across the shared cluster.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { sha256Hex } from "@envoyos/crypto/Digest"
+import { type Agent, Review } from "@envoyos/protocol/Agent"
+import { type Candidate, type UpdatePolicy, type UpdateRequest, Updates } from "@envoyos/protocol/Updates"
+import { platformVersion } from "@envoyos/protocol/Version"
+import { Clock, Effect, FileSystem, Schema } from "effect"
+
+import type { OperatorHost } from "./AppOperator.ts"
+import { readSigned } from "./AppRelease.ts"
+import { settingsFor, tidePublisher } from "./AppSettings.ts"
+import { active } from "./AppState.ts"
+import { compatible, inWindow, latest, permits } from "./Feed.ts"
+import { write, writeText } from "./Installation.ts"
+import { invalidateKit } from "./Kit.ts"
+import { perform } from "./ManagedApps.ts"
+
+type State = typeof Agent.Type
+type Policy = typeof UpdatePolicy.Type
+type Item = typeof Candidate.Type
+
+/** @internal */
+export function permissionChanges(
+  grants: ReadonlyArray<string>,
+  { required, optional }: { required: ReadonlyArray<string>; optional: ReadonlyArray<string> }
+) {
+  return {
+    added: required.filter((key) => !grants.includes(key)),
+    removed: grants.filter((key) => !required.includes(key) && !optional.includes(key)),
+    retained: optional.filter((key) => grants.includes(key))
+  }
+}
+
+const empty: typeof Updates.Type = {
+  at: 0,
+  policy: { mode: "manual", frequency: 6, hour: 3, zone: "UTC", overrides: [] },
+  platform: platformVersion,
+  approval: "0".repeat(64),
+  scheduled: false,
+  items: [],
+  errors: [],
+  paused: []
+}
+const lock = Schema.Struct({ grants: Schema.Array(Schema.String), revision: Schema.Int, status: Schema.String })
+const resolve = (policy: Policy, slug: string) => policy.overrides.find((entry) => entry.slug === slug)
+const file = "updates.json"
+const journal = "updating.json"
+const batch = Schema.Struct({
+  approval: Updates.fields.approval,
+  items: Updates.fields.items,
+  plan: Schema.NullOr(Review)
+})
+const cache = (item: Pick<Item, "digest">) => "updates/" + item.digest + ".json"
+
+/** @internal */
+export const readUpdates = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* fs.exists(file))) return empty
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Updates))(yield* fs.readFileString(file))
+})
+
+const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previous: typeof Updates.Type) {
+  const fs = yield* FileSystem.FileSystem
+  yield* fs.makeDirectory("updates", { recursive: true, mode: 0o700 })
+  const { policy } = previous
+  const items: Array<Item> = []
+  const errors: Array<string> = []
+  for (const app of state.managed) {
+    if (app.status !== "active") continue
+    const { slug, id, current, revision } = { ...app, current: app.version }
+    const override = resolve(policy, slug)
+    const mode = override?.mode ?? policy.mode
+    const result = yield* Effect.gen(function*() {
+      const installed = yield* active("state/applications/" + host.project + "/" + id)
+      if (!installed?.app.managed || installed.app.project !== host.project) return
+      const old = yield* readSigned(installed.dir + "/release.json")
+      const repository = override?.repository ||
+        (slug === "tide" && old.publisher === tidePublisher ? "envoyos/tide" : "")
+      if (!repository) return
+      const candidate = yield* latest(repository, slug, old.publisher, current, mode)
+      if (!candidate) return
+      const { release, digest, publisher, source } = candidate
+      const row = yield* Schema.decodeUnknownEffect(lock)(yield* host.request({ action: "doctor", slug }))
+      if (row.revision !== revision) return yield* Effect.fail("App changed")
+      const { added, removed, retained } = permissionChanges(row.grants, release.manifest.capabilities)
+      const fields = settingsFor(release, publisher)
+      const reason = mode === "pinned" ?
+        "Pinned to the installed version" :
+        !app.healthy || !app.running ?
+        "Start the app first" :
+        !compatible(release) ?
+        "Update EnvoyOS to a compatible version first" :
+        release.schema.min > old.release.schema.max || release.schema.max < old.release.schema.min ?
+        "Incompatible database schema" :
+        added.length || removed.length ?
+        "Review permission changes" :
+        JSON.stringify(fields) !== JSON.stringify(settingsFor(old.release, old.publisher))
+        ? "Review settings"
+        : ""
+      yield* writeText(cache({ digest }), source)
+      items.push({
+        slug,
+        id,
+        current,
+        revision,
+        version: release.version,
+        source: repository,
+        digest,
+        notes: release.notes ?? "",
+        grants: retained,
+        required: added,
+        removed,
+        reason,
+        automatic: !reason && permits(mode, current, release.version),
+        minimum: release.platform?.minimum ?? "",
+        maximum: release.platform?.maximum ?? ""
+      })
+    }).pipe(Effect.result)
+    if (result._tag === "Failure") errors.push(slug + " · Could not verify the release feed")
+  }
+  const at = yield* Clock.currentTimeMillis
+  const approval = sha256Hex(JSON.stringify({ items, at, policy, platformVersion }))
+  yield* write(file, {
+    policy,
+    items,
+    errors,
+    at,
+    approval,
+    scheduled: false,
+    platform: platformVersion,
+    paused: previous.paused.slice(-128)
+  })
+})
+
+const nextPlan = Effect.fnUntraced(function*(host: OperatorHost, state: State, item: Item) {
+  const fs = yield* FileSystem.FileSystem
+  const { slug, id, revision } = item
+  const app = state.managed.find((row) => row.id === id)
+  const row = yield* Schema.decodeUnknownEffect(lock)(yield* host.request({ action: "doctor", slug }))
+  if (
+    !app?.healthy || !app.running || app.version !== item.current || row.status !== "active" ||
+    revision !== row.revision || item.reason
+  ) {
+    return yield* Effect.fail("Installation changed. Check updates again.")
+  }
+  const { release, digest } = yield* readSigned(cache(item))
+  if (
+    digest !== item.digest || release.version !== item.version || release.manifest.id !== slug || !compatible(release)
+  ) return yield* Effect.fail("The verified release changed.")
+  const plan = yield* perform(
+    host,
+    {
+      action: "review",
+      source: yield* fs.readFileString(cache(item)),
+      label: new URL(app.origin).hostname.split(".")[0],
+      grants: release.manifest.capabilities.optional.filter((key) => row.grants.includes(key))
+    },
+    state,
+    false
+  )
+  if (
+    !plan || plan.id !== id || plan.revision !== revision || plan.grants.length !== row.grants.length ||
+    plan.grants.some((key) => !row.grants.includes(key))
+  ) return yield* Effect.fail("Permissions changed. Review the release.")
+  return plan
+})
+
+const applyBatch = Effect.fnUntraced(
+  function*(host: OperatorHost, state: State, updates: typeof Updates.Type, automatic: boolean) {
+    const fs = yield* FileSystem.FileSystem
+    const { approval } = updates
+    const pending = yield* fs.exists(journal)
+    const selected = updates.items.filter((item) =>
+      !item.reason && (!automatic || item.automatic && !updates.paused.includes(item.digest))
+    )
+    if (!pending && !selected.length) {
+      return yield* Effect.fail("No eligible updates. Review permissions and compatibility.")
+    }
+    let work: typeof batch.Type = pending
+      ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(batch))(yield* fs.readFileString(journal))
+      : { approval, items: selected, plan: null }
+    if (work.approval !== approval) return yield* Effect.fail("Finish the interrupted update first.")
+    yield* invalidateKit
+    yield* write(journal, work)
+    while (work.items.length) {
+      const item = work.items[0]
+      const step = yield* Effect.gen(function*() {
+        const plan = work.plan ?? (yield* nextPlan(host, state, item))
+        yield* write(journal, { ...work, plan })
+        yield* perform(
+          host,
+          { action: "apply", approval: plan.approval, publisher: plan.publisher, settings: {} },
+          { ...state, review: plan },
+          true
+        )
+      }).pipe(Effect.result)
+      if (step._tag === "Failure") {
+        yield* write(file, {
+          ...updates,
+          scheduled: false,
+          items: work.items,
+          paused: [...new Set([...updates.paused, item.digest])],
+          errors: [item.slug + " · Update paused. Check health and review before retrying."]
+        })
+        yield* fs.remove(journal)
+        return yield* Effect.fail("Update stopped at " + item.slug + ". Check health before retrying.")
+      }
+      work = { approval, items: work.items.slice(1), plan: null }
+      yield* write(journal, work)
+    }
+    yield* write(file, { ...updates, at: 0, items: [], scheduled: false, errors: [] })
+    yield* fs.remove(journal)
+  }
+)
+
+/** @internal */
+export const update = Effect.fnUntraced(
+  function*(host: OperatorHost, state: State, request: typeof UpdateRequest.Type) {
+    const updates = yield* readUpdates
+    const fs = yield* FileSystem.FileSystem
+    if (yield* fs.exists(journal)) return yield* Effect.fail("An update is still running.")
+    switch (request.action) {
+      case "unschedule":
+        return yield* write(file, { ...updates, scheduled: false })
+      case "policy": {
+        const policy = request.policy
+        if (
+          new Set(policy.overrides.map((item) => item.slug)).size !== policy.overrides.length ||
+          !(yield* Effect.isSuccess(Effect.try(() => inWindow(policy, 0))))
+        ) return yield* Effect.fail("Check the timezone and application overrides.")
+        return yield* write(file, { ...empty, policy, paused: updates.paused })
+      }
+      case "scan":
+        return yield* scan(host, state, updates)
+      case "updates":
+        if (
+          request.approval !== updates.approval || updates.platform !== platformVersion ||
+          !updates.items.some((item) => !item.reason)
+        ) return yield* Effect.fail("Review the latest update plan.")
+        if (request.scheduled) return yield* write(file, { ...updates, scheduled: true })
+        return yield* applyBatch(host, state, updates, false)
+    }
+  }
+)
+
+/** @internal */
+export const maintenance = Effect.fnUntraced(function*(host: OperatorHost, state: State) {
+  const fs = yield* FileSystem.FileSystem
+  const now = yield* Clock.currentTimeMillis
+  const updates = yield* readUpdates
+  if (yield* fs.exists(journal)) {
+    yield* applyBatch(host, state, updates, false)
+    return true
+  }
+  if (
+    updates.platform !== platformVersion ||
+    (!updates.scheduled && now - updates.at >= updates.policy.frequency * 3600000)
+  ) {
+    yield* scan(host, state, updates)
+    return
+  }
+  if (
+    inWindow(updates.policy, now) &&
+    (updates.scheduled || updates.items.some((item) => item.automatic && !updates.paused.includes(item.digest)))
+  ) {
+    yield* applyBatch(host, state, updates, !updates.scheduled)
+    return true
+  }
+})

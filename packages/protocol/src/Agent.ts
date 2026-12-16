@@ -6,6 +6,10 @@
 import { Setting } from "@envoyos/sdk/Application"
 import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
+import { PointRequest, Points } from "./AppPoints.ts"
+import { DiagnosticsHost, ResourceRequest } from "./DiagnosticsHost.ts"
+import { HostProviders, ProviderRequest } from "./HostProviders.ts"
+import { UpdateRequest, Updates } from "./Updates.ts"
 
 const id = Schema.String.check(Schema.isUUID())
 const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
@@ -14,7 +18,7 @@ const target = { id, slug: applicationId, revision: Schema.Int }
 const names = Schema.Array(Schema.String)
 
 /** @internal */
-export const Request = Schema.Union([
+export const DeploymentRequest = Schema.Union([
   Schema.Struct({
     action: Schema.Literal("review"),
     source: Schema.NonEmptyString.check(Schema.isMaxLength(150000)),
@@ -29,6 +33,9 @@ export const Request = Schema.Union([
     ...target
   })
 ])
+
+/** @internal */
+export const Request = Schema.Union([DeploymentRequest, UpdateRequest, PointRequest, ResourceRequest, ProviderRequest])
 
 /** Authenticated host queue entry.
  * @stability unstable
@@ -60,6 +67,7 @@ export const Review = Schema.Struct({
 /** @internal */
 export const Managed = Schema.Struct({
   ...target,
+  healthy: Schema.Boolean,
   running: Schema.Boolean,
   status: Schema.String,
   version: Schema.String,
@@ -86,6 +94,12 @@ export const Receipt = Schema.Struct({
 export const Agent = Schema.Struct({
   at: Schema.Int,
   domain: Schema.String,
+  inspectionErrors: Schema.optionalKey(names),
+  kit: Schema.optionalKey(Schema.Struct({ required: Schema.Boolean, savedAt: Schema.Int })),
+  providers: Schema.optionalKey(HostProviders),
+  diagnostics: Schema.optionalKey(DiagnosticsHost),
+  points: Schema.optionalKey(Points),
+  updates: Schema.optionalKey(Updates),
   capacity: Schema.Int,
   review: Schema.NullOr(Review),
   managed: Schema.Array(Managed),

@@ -6,7 +6,7 @@
 import { Clock, Console, Effect, FileSystem, Path } from "effect"
 import { randomBytes } from "node:crypto"
 
-import { type Host, type Slot, type State, write } from "./Installation.ts"
+import { type Host, type Slot, type State, write, writeText } from "./Installation.ts"
 import { type Runtime, runtime } from "./Runtime.ts"
 
 /** @internal */
@@ -109,5 +109,9 @@ export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: s
   // Reapply volume permissions and verify the logins from the recovered kit before serving requests.
   yield* db.up("postgres")
   yield* db.compose("run", "--rm", "-T", "provision")
-  yield* Console.log("Verified the cluster. Check your provider settings, then run envoyos start.")
+  const fs = yield* FileSystem.FileSystem
+  yield* fs.makeDirectory("state/managed", { recursive: true, mode: 0o700 })
+  yield* writeText("state/managed/recovered", id)
+  yield* fs.remove("state/scheduled-update.json", { force: true })
+  yield* Console.log("Verified the cluster. Confirm the old host and workers are offline before starting services.")
 })

@@ -109,6 +109,8 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
       "-v",
       root + ":/installation:ro",
       "-v",
+      path.join(root, "state", "managed") + ":/managed",
+      "-v",
       path.join(root, "backups") + ":/export",
       release.images.maintenance,
       "portable-kit"
@@ -119,6 +121,20 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   return {
     release,
     kit,
+    checkPlatform: (version: string, freeze = false) =>
+      compose(
+        "run",
+        "--rm",
+        "--no-deps",
+        "-T",
+        "--entrypoint",
+        "node",
+        "agent",
+        "/opt/agent.mjs",
+        "check-platform",
+        version,
+        ...freeze ? ["freeze"] : []
+      ),
     compose,
     up,
     prepare,

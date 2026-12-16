@@ -3,19 +3,21 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Agent, Managed, Request, Review } from "@envoyos/protocol/Agent"
+import type { Agent, DeploymentRequest, Managed, Review } from "@envoyos/protocol/Agent"
 import { Clock, Effect, FileSystem, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { attach, checkOrigin, runCompose } from "./AppCompose.ts"
-import { active, deployApplication, manageApplication, start, summary } from "./AppLifecycle.ts"
+import { deployApplication, manageApplication, start } from "./AppLifecycle.ts"
 import { databaseName, docker, type OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { container, route } from "./AppRoutes.ts"
 import { environment, saved, settingsFor, tidePublisher } from "./AppSettings.ts"
+import { active, recover, summary } from "./AppState.ts"
+import { capacityCheck, restartStopped } from "./DiagnosticsHost.ts"
 import { writeText } from "./Installation.ts"
 
-type Command = typeof Request.Type
+type Command = typeof DeploymentRequest.Type
 const directory = (host: OperatorHost, id: string) => "state/applications/" + host.project + "/" + id
 const defaults = {
   origin: "",
@@ -42,7 +44,9 @@ const review = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
   const fs = yield* FileSystem.FileSystem
   const file = "review.json"
   if (request.source === "tide") yield* fs.copyFile("/opt/tide.json", file)
-  else yield* writeText(file, request.source)
+  else if (/^update:[a-f0-9]{64}$/.test(request.source)) {
+    yield* fs.copyFile("updates/" + request.source.slice(7) + ".json", file)
+  } else yield* writeText(file, request.source)
   const { release, publisher } = yield* readSigned(file)
   const { id: slug, name, version, description, capabilities } = release.manifest
   const fields = settingsFor(release, publisher)
@@ -133,6 +137,13 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
   if (row.id !== id || row.revision !== revision || row.pending) {
     return yield* Effect.fail("Application changed. Refresh and try again.")
   }
+  if (row.status === "active") {
+    const signed = yield* readSigned(dir + "/release.json")
+    if (
+      row.digest !== signed.digest || row.image !== signed.release.image || app.image !== row.image ||
+      app.origin !== row.origin
+    ) return yield* Effect.fail("Restore the matching kit.")
+  }
   const stopped = path + "/stopped"
   if (action === "purge") {
     if (request.confirm !== slug || row.status !== "removed" || row.cleanupPending) {
@@ -169,7 +180,10 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
     )
   } else {
     if (action === "restart") yield* runCompose(dir, app, "restart")
-    if (action === "repair") yield* docker(["pull", app.image])
+    if (action === "repair") {
+      yield* fs.remove(path + "/restarts.json", { force: true })
+      yield* docker(["pull", app.image])
+    }
     yield* start(host, dir, app)
     yield* checkOrigin(app)
   }
@@ -199,6 +213,7 @@ export const perform = Effect.fn("Agent.perform")(
     }
     const current = yield* active(path)
     const values = yield* environment(plan.fields, yield* saved(current?.dir), request.settings)
+    yield* capacityCheck(host, plan.id)
     yield* docker(["pull", plan.image]).pipe(Effect.mapError(() => "Image download failed. Verify registry access."))
     const dir = path + "/" + plan.approval
     yield* fs.makeDirectory(dir, { recursive: true, mode: 0o700 })
@@ -225,15 +240,34 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
   const slots = yield* sql(
     "SELECT current_setting('max_connections')::int-current_setting('reserved_connections')::int-current_setting('superuser_reserved_connections')::int-24-coalesce(sum(rolconnlimit),0) FROM pg_roles WHERE rolname ~ '^app_[0-9a-f]{32}(_m)?$' AND rolconnlimit>0"
   )
+  const inspectionErrors: Array<string> = []
   const managed: Array<typeof Managed.Type> = []
   const rows = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(yield* host.request({ action: "list" }))
+  if (yield* fs.exists("recovered")) {
+    // A kit can outlive its approvals. Resume each worker only after the owner checks its data and external services.
+    for (const row of rows) {
+      const path = directory(host, row.id)
+      if (yield* fs.exists(path)) yield* writeText(path + "/stopped", "recovered")
+    }
+    yield* fs.remove("updates.json", { force: true })
+    yield* fs.remove("updating.json", { force: true })
+    yield* fs.remove("recovered")
+  }
   for (const row of rows) {
     yield* Effect.gen(function*() {
       const path = directory(host, row.id)
+      if (!row.pending) yield* recover(host, row)
       const current = yield* active(path)
       if (!current?.app.managed || current.app.project !== host.project || current.app.id !== row.id) return
       const { app, dir } = current
-      const { release, publisher } = yield* readSigned(dir + "/release.json")
+      const { release, publisher, digest } = yield* readSigned(dir + "/release.json")
+      if (
+        !row.pending && row.status === "active" &&
+        (row.digest !== digest || row.image !== release.image || app.image !== release.image ||
+          app.origin !== row.origin)
+      ) {
+        return yield* Effect.fail("Release mismatch. Restore the matching kit.")
+      }
       const file = "/exchange/out/" + row.id + ".dump"
       let exportUntil = 0
       if (yield* fs.exists(file)) {
@@ -248,7 +282,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
       const stopped = yield* fs.exists(path + "/stopped")
       if (!row.pending && row.status === "active" && !stopped) {
         yield* attach(postgres, app)
-        if (!running) running = yield* Effect.isSuccess(start(host, dir, app))
+        if (!running) running = yield* restartStopped(host, dir, app)
       } else if (!row.pending && running && (row.status === "disabled" || row.status === "removed" || stopped)) {
         yield* route(host, app, false)
         yield* runCompose(dir, app, row.status === "removed" ? "down" : "stop")
@@ -267,8 +301,9 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
         ])
         ;[cpu, memory] = stats.split("|")
       }
+      let healthy = false
       if (!row.pending && row.status === "active") {
-        const healthy = running && !stopped && (yield* Effect.isSuccess(checkOrigin(app)))
+        healthy = running && !stopped && (yield* Effect.isSuccess(checkOrigin(app)))
         if (healthy !== row.healthy) {
           yield* host.request({ action: "health", slug: row.slug, revision: row.revision, healthy })
         }
@@ -278,6 +313,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
         id: row.id,
         slug: row.slug,
         revision: row.revision,
+        healthy,
         running,
         status: row.status,
         version: row.version,
@@ -289,7 +325,12 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
         memory,
         databaseBytes
       })
-    }).pipe(Effect.catch(() => Effect.logWarning("Could not inspect application " + row.slug)))
+    }).pipe(Effect.catch(() => {
+      inspectionErrors.push(
+        row.slug + " · Could not verify the managed app. Check its signed release, recovery kit and database."
+      )
+      return Effect.logWarning("Could not inspect application " + row.slug)
+    }))
   }
-  return { managed, capacity: Math.max(0, Math.floor(Number(slots) / 14)) }
+  return { managed, inspectionErrors, capacity: Math.max(0, Math.floor(Number(slots) / 14)) }
 })

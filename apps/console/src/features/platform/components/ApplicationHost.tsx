@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Agent, Managed, Request, Review } from "@envoyos/protocol/Agent"
+import type { Agent, DeploymentRequest, Managed, Request, Review } from "@envoyos/protocol/Agent"
 import { useMutation } from "@envoyos/react/Requests"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
@@ -13,12 +13,16 @@ import { useEffect, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { hostQuery } from "../atoms/installations.ts"
+import { AppPoints } from "./AppPoints.tsx"
+import { AppUpdates } from "./AppUpdates.tsx"
+import { HostHealth } from "./HostHealth.tsx"
+import { ProviderSettings } from "./ProviderSettings.tsx"
 
 type App = typeof Managed.Type
 type Plan = typeof Review.Type
 type Command = typeof Request.Type
 type Send = (request: Command) => void
-type Operation = Exclude<Command["action"], "apply" | "review">
+type Operation = Exclude<typeof DeploymentRequest.Type["action"], "apply" | "review">
 const labels = {
   start: "Start",
   stop: "Stop",
@@ -259,7 +263,7 @@ function Approval(
   )
 }
 
-function Host({ host, refresh }: { host: typeof Agent.Type; refresh: () => void }) {
+function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: typeof Agent.Type; refresh: () => void }) {
   const { operator, view } = useScreen()
   const { submitExit, result } = useMutation(operator.command("manageHost"))
   const [pending, setPending] = useState("")
@@ -296,46 +300,65 @@ function Host({ host, refresh }: { host: typeof Agent.Type; refresh: () => void 
   return (
     <section className="mx-4 my-4 grid min-w-0 gap-3 rounded-xl border p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Application host</h2>
+        <h2 className="font-semibold">{updatesOnly ? "Application updates" : "Application host"}</h2>
         <span className="text-xs text-fg-muted">
           {host.capacity} additional apps fit the database connection budget
         </span>
       </div>
+      {host.inspectionErrors?.map((message) => <p key={message} role="alert">{message}</p>)}
       {offline && <p role="alert">Host heartbeat overdue. Check the agent.</p>}
-      {host.managed.map((app) => <Controls key={app.id} app={app} send={send} disabled={disabled} />)}
-      <div className="flex flex-wrap items-end gap-3 border-t pt-3">
-        <label className="grid gap-1">
-          Subdomain<Input placeholder="Use app name" value={label} onChange={(event) => setLabel(event.target.value)} />
-        </label>
-        {host.catalog.map((item) => (
-          <Button
-            key={item.slug}
-            disabled={disabled}
-            onClick={() => send({ action: "review", source: item.slug, grants: [], label })}
-          >
-            Review {item.name} {item.version}
-          </Button>
-        ))}
-        <label className="grid gap-1">
-          Import signed release<Input
-            className="max-w-64"
-            type="file"
-            accept=".json"
-            disabled={disabled}
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ""
-              if (!file) {
-                return
-              }
-              if (file.size > 150000) return setError("Choose a signed release under 150 kB.")
-              void file.text().then((source) => send({ action: "review", source, label, grants: [] })).catch(() =>
-                setError("Couldn’t read this release.")
-              )
-            }}
-          />
-        </label>
-      </div>
+      {updatesOnly ? <AppUpdates host={host} send={send} disabled={disabled} /> : (
+        <>
+          {host.kit && (
+            <p role="status">
+              {host.kit.required
+                ? "Save a new encrypted recovery kit and matching database backup."
+                : "Kit generated " + new Date(host.kit.savedAt).toLocaleString() + ". Keep a copy off this server."}
+            </p>
+          )}
+          <HostHealth host={host} send={send} disabled={disabled} />
+          <AppPoints host={host} send={send} disabled={disabled} />
+          <ProviderSettings host={host} send={send} disabled={disabled} />
+          {host.managed.map((app) => <Controls key={app.id} app={app} send={send} disabled={disabled} />)}
+          <div className="flex flex-wrap items-end gap-3 border-t pt-3">
+            <label className="grid gap-1">
+              Subdomain<Input
+                placeholder="Use app name"
+                value={label}
+                onChange={(event) => setLabel(event.target.value)}
+              />
+            </label>
+            {host.catalog.map((item) => (
+              <Button
+                key={item.slug}
+                disabled={disabled}
+                onClick={() => send({ action: "review", source: item.slug, grants: [], label })}
+              >
+                Review {item.name} {item.version}
+              </Button>
+            ))}
+            <label className="grid gap-1">
+              Import signed release<Input
+                className="max-w-64"
+                type="file"
+                accept=".json"
+                disabled={disabled}
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ""
+                  if (!file) {
+                    return
+                  }
+                  if (file.size > 150000) return setError("Choose a signed release under 150 kB.")
+                  void file.text().then((source) => send({ action: "review", source, label, grants: [] })).catch(() =>
+                    setError("Couldn’t read this release.")
+                  )
+                }}
+              />
+            </label>
+          </div>
+        </>
+      )}
       {error && <p role="alert">{error}</p>}
       {latest && <p role="status">{latest.action} · {latest.message}</p>}
       {plan && plan.expires > Date.now() && (
@@ -361,12 +384,12 @@ function Host({ host, refresh }: { host: typeof Agent.Type; refresh: () => void 
 }
 
 /** @internal */
-export function ApplicationHost() {
+export function ApplicationHost({ updatesOnly = false }: { updatesOnly?: boolean } = {}) {
   const result = useAtomValue(hostQuery)
   const refresh = useAtomRefresh(hostQuery)
   if (result._tag === "Failure") {
     return <Button variant="ghost" onClick={() => refresh()}>Retry application host</Button>
   }
   if (result._tag !== "Success" || !result.value) return null
-  return <Host host={result.value} refresh={refresh} />
+  return <Host updatesOnly={updatesOnly} host={result.value} refresh={refresh} />
 }

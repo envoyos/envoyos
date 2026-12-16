@@ -1,0 +1,153 @@
+/**
+ * Owner diagnostics and resource requests based on the last known host state.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { Agent, Managed, Request } from "@envoyos/protocol/Agent"
+import { presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
+import { Button } from "@envoyos/ui/button"
+import { Input } from "@envoyos/ui/input"
+import { Schema } from "effect"
+import { useState } from "react"
+
+type Actions = { send: (request: typeof Request.Type) => void; disabled: boolean }
+type Limits = typeof ResourceLimits.Type
+
+function size(mib: number) {
+  return mib >= 1024 ? (mib / 1024).toFixed(1) + " GiB" : Math.ceil(mib) + " MiB"
+}
+
+const fields = [
+  { key: "cpu", label: "CPU cores", min: 0.25, max: 32, step: 0.25 },
+  { key: "memoryMiB", label: "Memory (MiB)", min: 128, max: 65536, step: 1 },
+  { key: "connections", label: "PostgreSQL connections", min: 1, max: 64, step: 1 }
+] as const
+
+function draft(limits: Limits) {
+  return { cpu: String(limits.cpu), memoryMiB: String(limits.memoryMiB), connections: String(limits.connections) }
+}
+
+function Resources({ app, expected, send, disabled }: Actions & { app: typeof Managed.Type; expected: Limits }) {
+  const [values, setValues] = useState(() => draft(expected))
+  const next = { cpu: Number(values.cpu), memoryMiB: Number(values.memoryMiB), connections: Number(values.connections) }
+  const allowed = Schema.is(ResourceLimits)(next) && fields.some(({ key }) => expected[key] !== next[key])
+  return (
+    <details className="rounded-lg border p-3">
+      <summary className="cursor-pointer">
+        {app.slug} · {expected.cpu} CPU · {size(expected.memoryMiB)} · {expected.connections} connections
+      </summary>
+      <form
+        className="mt-3 grid gap-3"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (allowed && !disabled) {
+            send({ action: "resources", id: app.id, slug: app.slug, revision: app.revision, expected, ...next })
+          }
+        }}
+      >
+        <div className="flex flex-wrap gap-2">
+          {Object.entries(presets).map(([name, preset]) => (
+            <Button key={name} type="button" variant="outline" onClick={() => setValues(draft(preset))}>{name}</Button>
+          ))}
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {fields.map(({ key, label, ...bounds }) => (
+            <label key={key} className="grid gap-1">
+              {label}
+              <Input
+                type="number"
+                {...bounds}
+                required
+                value={values[key]}
+                onChange={(event) => setValues({ ...values, [key]: event.target.value })}
+              />
+            </label>
+          ))}
+        </div>
+        <p>
+          Changing limits restarts a running app and can interrupt requests. A stopped app stays stopped. Lowering the
+          connection limit affects new connections.
+        </p>
+        <div>
+          <Button type="submit" disabled={!allowed || disabled}>
+            {app.running ? "Apply and restart" : "Apply limits"}
+          </Button>
+        </div>
+      </form>
+    </details>
+  )
+}
+
+/** @internal */
+export function HostHealth({ host, send, disabled }: Actions & { host: typeof Agent.Type }) {
+  const snapshot = host.diagnostics
+  if (!snapshot) return <p className="text-sm">Host diagnostics unavailable. Check the host service and PostgreSQL.</p>
+  const { capacity, containers, databases, incidents, apps } = snapshot
+  return (
+    <section className="grid min-w-0 gap-3 text-sm" aria-label="Host health">
+      <h3 className="font-medium">Host health</h3>
+      <p>
+        Sampled {new Date(snapshot.sampledAt).toLocaleString()} · {capacity.cores} cores · one-minute load{" "}
+        {capacity.load} · {size(capacity.availableMiB)} of {size(capacity.memoryMiB)} RAM available ·{" "}
+        {size(capacity.freeDiskMiB)} of {size(capacity.diskMiB)} database storage free
+      </p>
+      {incidents.length === 0 ?
+        <p>No open or recent incidents.</p> :
+        (
+          <details open={incidents.some((item) => item.resolved === null)}>
+            <summary className="cursor-pointer">
+              {incidents.filter((item) => item.resolved === null).length} open incidents · Recent history
+            </summary>
+            <ul className="grid gap-2 py-2">
+              {incidents.map((item) => (
+                <li key={item.key + item.started}>
+                  <strong>{item.resolved === null ? "Open" : "Resolved"}</strong> · {item.summary} {item.count}{" "}
+                  observations from {new Date(item.started).toLocaleString()} to{" "}
+                  {new Date(item.resolved ?? item.latest).toLocaleString()}
+                  {!item.notified ? " · Inbox delivery pending" : ""}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      <details>
+        <summary className="cursor-pointer">CPU and memory by service</summary>
+        <p className="mt-2">100% CPU is one full core.</p>
+        <ul>
+          {containers.map(({ service, status, cpu, memory }) => (
+            <li key={service}>{service} · {status} · {cpu} CPU · {memory}</li>
+          ))}
+          {host.managed.map((app) => (
+            <li key={app.id}>
+              {app.slug} · {app.running ? (app.cpu + " CPU · " + app.memory) : "Stopped"} ·{" "}
+              {apps.find((row) => row.id === app.id)?.attempts ?? 0} automatic restarts
+            </li>
+          ))}
+        </ul>
+      </details>
+      <details>
+        <summary className="cursor-pointer">PostgreSQL databases</summary>
+        <ul className="grid gap-2 py-2">
+          {databases.map((row) => (
+            <li key={row.name}>
+              <strong>{row.name}</strong> · {size(row.bytes / 1048576)} total · {size(row.indexes / 1048576)} indexes ·
+              {" "}
+              {row.deadRows} estimated dead rows
+              <p>
+                {row.sessions}/{row.limit} connections · {row.active} active · {row.longQueries} over 30s ·{" "}
+                {row.idleTransactions} idle in transaction · {row.blocked} waiting on locks · {row.deadlocks}{" "}
+                deadlocks since statistics reset
+              </p>
+            </li>
+          ))}
+        </ul>
+      </details>
+      {apps.map(({ id, limits }) => {
+        const app = host.managed.find((item) => item.id === id)
+        return app?.status === "active"
+          ? <Resources key={id + JSON.stringify(limits)} app={app} expected={limits} send={send} disabled={disabled} />
+          : null
+      })}
+    </section>
+  )
+}

@@ -1,0 +1,132 @@
+#!/bin/sh
+# Rehearse in two disposable projects. Pass the digest-pinned maintenance image built from this branch.
+set -eu
+umask 077
+root=$PWD
+mkdir -p research/scratchpad
+work=$(mktemp -d "$root/research/scratchpad/recover.XXXXXXXX")
+export MAINTENANCE_IMAGE="${1:?Provide the maintenance image by digest}"
+export CLI="$root/apps/cli/src/Main.ts"
+cli() { node --conditions=workspace-source "$CLI" "$@"; }
+tar -czf "$work/installer.tgz" infrastructure/portable
+node --conditions=workspace-source --input-type=module - "$work" <<'JS' &
+import { encodeRelease } from "./scripts/distribution/Manifest.ts"
+import { generateKeyPairSync, createHash } from "node:crypto"
+import { readFileSync, writeFileSync } from "node:fs"
+import { createServer } from "node:http"
+
+const root=process.argv[2]+"/"
+const {privateKey,publicKey}=generateKeyPairSync("ed25519")
+const installer=readFileSync(root+"installer.tgz")
+const hash=createHash("sha256").update(installer).digest("hex")
+const server=createServer((req,res)=>res.end(installer))
+server.listen(0,"127.0.0.1",()=>{
+  const images=Object.fromEntries(["server","web","agent","recovery","collector"].map(role=>[role,"localhost/"+role+"@sha256:"+hash]))
+  images.maintenance=process.env.MAINTENANCE_IMAGE
+  const release={version:"1.0.0",channel:"stable",revision:hash.slice(0,40),migrations:["20261216000000_test:"+hash],images,
+    installer:{url:"http://127.0.0.1:"+server.address().port+"/archive",sha256:hash}}
+  const signed=encodeRelease(release,privateKey.export({type:"pkcs8",format:"pem"}).toString())
+  writeFileSync(root+"key.pem",publicKey.export({type:"spki",format:"pem"}))
+  writeFileSync(root+"manifest",signed)
+})
+JS
+listener=$!
+project=
+source_project=
+cleanup() {
+  kill "$listener" 2>/dev/null || true
+  wait "$listener" 2>/dev/null || true
+  for name in "$project" "$source_project"; do
+    [ -n "$name" ] || continue
+    label="label=com.docker.compose.project=$name"
+    docker ps -aq --filter "$label" | while read -r id; do docker rm -f "$id"; done
+    docker volume ls -q --filter "$label" | while read -r id; do docker volume rm "$id"; done
+    docker network ls -q --filter "$label" | while read -r id; do docker network rm "$id"; done
+  done
+  rm -rf "$work"
+}
+trap cleanup EXIT
+cd "$work"
+for _ in $(seq 1 15); do [ ! -f manifest ] || break; sleep 1; done
+test -s manifest
+mkdir source target archive occupied-host
+cd source
+cli init --domain example.test --non-interactive --key ../key.pem --feed https://example.test/feeds --channel stable
+project=$(jq -er .project state/installation.json)
+source_project="source-$project"
+jq --rawfile env .env '.values=($env|split("\n")|map(select(length>0)|split("=")|{key:.[0],value:.[1]})|from_entries)' state/installation.json >state/new.json
+mv state/new.json state/installation.json
+touch state/scheduled-update.json
+jq -n --rawfile signed ../manifest --arg volume "$project-0000000000000000" '{current:{signed:$signed,volume:$volume},previous:null}' >state.json
+export PG_VOLUME="$source_project" EDGE_PORT=8080 DOMAIN=example.test SERVER_ENV="$PWD/.env" BACKUP_ENV="$PWD/.env" EDGE_ENV="$PWD/.env"
+export AGENT_IMAGE="$MAINTENANCE_IMAGE" SERVER_IMAGE="$MAINTENANCE_IMAGE" WEB_IMAGE="$MAINTENANCE_IMAGE"
+compose() { docker compose --project-directory "$PWD" -p "$source_project" -f "$root/infrastructure/portable/compose.yaml" "$@"; }
+compose up -d --wait postgres
+compose run --rm -T provision
+compose exec -T postgres psql -Xw -U postgres -d workspace -v ON_ERROR_STOP=1 -c "CREATE SCHEMA core; CREATE TABLE core.installations(id uuid, slug text); INSERT INTO core.installations(slug) VALUES('sentinel');"
+compose exec -T postgres psql -Xw -U postgres -d engine -v ON_ERROR_STOP=1 -c 'CREATE TABLE engine.rehearsal(id int)'
+compose run --rm --no-deps -T backup backup now
+export SNAPSHOT
+SNAPSHOT=$(compose run --rm --no-deps -T backup backup list | jq -er '.[0].id')
+test "${#SNAPSHOT}" -eq 64
+compose run --rm --no-deps -T -v "$work/archive:/output" --entrypoint sh provision -ec 'cp -R /archive/repository /output/'
+compose down -v
+cd ../target
+if cli recover --kit missing --snapshot "$SNAPSHOT" >../refusal 2>&1; then exit 1; fi
+grep -q 'fenced' ../refusal
+touch occupied
+if cli recover --kit missing --snapshot "$SNAPSHOT" --fenced >../refusal 2>&1; then exit 1; fi
+grep -q 'empty directory' ../refusal
+rm occupied
+echo '{}' >../tampered
+if cli recover --fenced --kit ../key.pem --snapshot "$SNAPSHOT" --manifest ../tampered --key ../key.pem >../refusal 2>&1; then exit 1; fi
+grep -q 'Invalid recovery release signature' ../refusal
+expect <<'TCL'
+set timeout 120
+set pass [exec openssl rand -hex 24]
+cd ../source
+spawn node --conditions=workspace-source $env(CLI) kit
+expect {
+  -re "Enter passphrase.*:" {send "$pass\r"}
+  timeout {exit 3}
+  eof {exit 4}
+}
+expect -re "Confirm passphrase.*:"
+send "$pass\r"
+expect eof
+if {[lindex [wait] 3] != 0} {exit 5}
+cd ../target
+set kit [lindex [glob ../source/backups/recovery*.age] 0]
+spawn node --conditions=workspace-source $env(CLI) recover --kit $kit --manifest ../manifest --key ../key.pem --snapshot $env(SNAPSHOT) --archive ../archive --fenced
+expect {
+  -re "Enter passphrase.*:" {send "$pass\r"}
+  timeout {exit 6}
+  eof {exit 7}
+}
+expect eof
+if {[lindex [wait] 3] != 0} {exit 8}
+cd ../occupied-host
+spawn node --conditions=workspace-source $env(CLI) recover --kit $kit --manifest ../manifest --key ../key.pem --snapshot $env(SNAPSHOT) --archive ../archive --fenced
+expect {
+  -re "Enter passphrase.*:" {send "$pass\r"}
+  timeout {exit 9}
+  eof {exit 10}
+}
+expect {
+  "already has resources" {expect eof}
+  timeout {exit 11}
+  eof {exit 12}
+}
+if {[lindex [wait] 3] == 0} {exit 13}
+TCL
+test "$(cat state/managed/recovered)" = "$SNAPSHOT"
+test ! -e state/scheduled-update.json
+test -z "$(docker ps -aq --filter "label=com.docker.compose.project=$project")"
+export PG_VOLUME
+PG_VOLUME=$(jq -er .current.volume state.json)
+test "$PG_VOLUME" != "$project-0000000000000000"
+source_project=$project
+compose up -d --wait postgres
+test "$(compose exec -T postgres psql -XwAt -U postgres -d workspace -c 'SELECT slug FROM core.installations')" = sentinel
+compose down -v
+echo "Encrypted kit and cluster recovery passed."

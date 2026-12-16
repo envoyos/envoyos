@@ -7,10 +7,18 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { unseal } from "@envoyos/applications/Envelope"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Agent, type Receipt, Ticket } from "@envoyos/protocol/Agent"
+import { UpdateRequest } from "@envoyos/protocol/Updates"
+import { platformVersion } from "@envoyos/protocol/Version"
 import { Clock, Config, ConfigProvider, Effect, FileSystem, Schedule, Schema } from "effect"
 
 import { operatorHost } from "./AppOperator.ts"
+import { points, runPoint } from "./AppPoints.ts"
+import { diagnostics, setResources } from "./DiagnosticsHost.ts"
+import { providers, recoverProviders, runProvider } from "./HostProviders.ts"
+import { invalidateKit, kitStatus } from "./Kit.ts"
 import { catalog, inspectManaged, perform } from "./ManagedApps.ts"
+import { checkPlatform, withAgentSlot } from "./PlatformGuard.ts"
+import { maintenance, readUpdates, update } from "./Updates.ts"
 
 const inbox = "/exchange/in/request"
 const out = "/exchange/out/"
@@ -22,12 +30,15 @@ const initial = Effect.gen(function*() {
   const domain = yield* Config.NonEmptyString("OS_DOMAIN")
   yield* fs.chmod("/exchange/in", 0o733)
   yield* fs.chmod(".", 0o700)
+  yield* fs.remove("platform-hold", { force: true })
+  yield* fs.remove("agent-busy", { force: true })
   if (!(yield* fs.exists(keyFile))) yield* fs.writeFileString(keyFile, secretHex(), { flag: "wx", mode: 0o644 })
   const key = yield* fs.readFileString(keyFile)
   const apps = yield* catalog
   let state: typeof Agent.Type = (yield* fs.exists(status))
     ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Agent))(yield* fs.readFileString(status))
     : { at: 0, domain, catalog: apps, review: null, managed: [], capacity: 0, history: [] }
+  if (state.updates?.platform && state.updates.platform !== platformVersion) yield* invalidateKit
   if (state.domain !== domain) return yield* Effect.fail("The installation domain changed.")
   const publish = Effect.fnUntraced(function*(receipt?: typeof Receipt.Type) {
     const at = yield* Clock.currentTimeMillis
@@ -39,9 +50,13 @@ const initial = Effect.gen(function*() {
     yield* fs.rename(status + ".tmp", status)
   })
   const refresh = Effect.gen(function*() {
+    yield* recoverProviders(project)
     const host = yield* operatorHost(project, domain, true)
     const info = yield* inspectManaged(host)
-    state = { ...state, ...info }
+    state = { ...state, ...info, kit: yield* kitStatus, updates: yield* readUpdates }
+    state = { ...state, providers: yield* providers(host) }
+    state = { ...state, points: yield* points(host) }
+    state = { ...state, diagnostics: yield* diagnostics(host, info.managed) }
   })
   let next = 0
   const tick = Effect.gen(function*() {
@@ -49,9 +64,24 @@ const initial = Effect.gen(function*() {
     if (!(yield* fs.exists(inbox))) {
       if (now >= next) {
         next = now + 60000
-        yield* refresh.pipe(Effect.catch(() => Effect.logWarning("Waiting for the enrolled installation.")))
+        yield* Effect.gen(function*() {
+          yield* refresh
+          const host = yield* operatorHost(project, domain, true)
+          const outcome = yield* Effect.result(maintenance(host, state))
+          if (outcome._tag === "Failure" || outcome.success) {
+            state = { ...state, review: null }
+            yield* refresh
+          } else state = { ...state, updates: yield* readUpdates }
+          if (outcome._tag === "Failure") {
+            yield* Effect.logWarning("Application maintenance paused. Check the update plan.")
+          }
+        }).pipe(
+          Effect.catch(() =>
+            Effect.logWarning("Could not refresh application host. Check enrollment and maintenance status.")
+          )
+        )
         yield* publish()
-      } else if (now - state.at > 20000) yield* publish()
+      }
       return
     }
     const info = yield* fs.lstat(inbox)
@@ -70,7 +100,13 @@ const initial = Effect.gen(function*() {
     const previous = state.history.find((row) => row.id === id)
     if (previous && previous.phase !== "running") return yield* fs.remove(inbox)
     const action = request.action +
-      ("slug" in request ? " " + request.slug : request.action === "apply" ? " " + (state.review?.slug ?? "") : "")
+      (request.action === "provider"
+        ? " " + request.provider + " " + request.mode
+        : "slug" in request
+        ? " " + request.slug
+        : request.action === "apply"
+        ? " " + (state.review?.slug ?? "")
+        : "")
     const receipt = { id, at, owner, action }
     const progress = (message: string) => publish({ ...receipt, phase: "running", message })
     const result = yield* Effect.gen(function*() {
@@ -80,6 +116,7 @@ const initial = Effect.gen(function*() {
       // Rejecting a replacement descriptor must not leave the previous approval on screen.
       if (request.action === "review") state = { ...state, review: null }
       yield* progress("Checking the installation")
+      yield* recoverProviders(project)
       const host = yield* operatorHost(project, domain, true)
       const instrumented = {
         ...host,
@@ -96,6 +133,19 @@ const initial = Effect.gen(function*() {
           return yield* host.request(body)
         })
       }
+      if (
+        !["scan", "review", "export"].includes(request.action) &&
+        (request.action !== "provider" || request.mode !== "test")
+      ) yield* invalidateKit
+      if (Schema.is(UpdateRequest)(request)) {
+        yield* update(instrumented, state, request)
+        return
+      }
+      if (request.action === "provider") return yield* runProvider(instrumented, request)
+      if (request.action === "resources") return yield* setResources(instrumented, request)
+      if (request.action === "snapshot" || request.action === "restore") {
+        return yield* runPoint(instrumented, request, id)
+      }
       const review = yield* perform(instrumented, request, state, !!previous)
       state = { ...state, review }
     }).pipe(Effect.result)
@@ -110,9 +160,15 @@ const initial = Effect.gen(function*() {
     yield* fs.remove(inbox)
   })
   yield* publish()
-  yield* tick.pipe(
+  yield* Effect.gen(function*() {
+    if ((yield* Clock.currentTimeMillis) >= next || (yield* fs.exists(inbox))) return yield* withAgentSlot(tick)
+    if ((yield* Clock.currentTimeMillis) - state.at > 20000) yield* publish()
+  }).pipe(
     Effect.catch(() => Effect.logWarning("Host operation interrupted. Retrying.")),
     Effect.repeat(Schedule.spaced("2 seconds"))
   )
 })
-initial.pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]), NodeRuntime.runMain)
+const program = process.argv[2] === "check-platform"
+  ? checkPlatform(process.argv[3], process.argv[4] === "freeze")
+  : initial
+program.pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]), NodeRuntime.runMain)

@@ -3,7 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { releaseAction, releaseStatus } from "@envoyos/protocol/Installation"
+import { sha256Hex } from "@envoyos/crypto/Digest"
+import { releaseAction, releaseSchedule, releaseStatus } from "@envoyos/protocol/Installation"
 import { Clock, Console, Effect, FileSystem, Schema } from "effect"
 import { constants, open } from "node:fs/promises"
 import { get } from "node:http"
@@ -11,6 +12,7 @@ import { get } from "node:http"
 import { reconcile, stopApplications } from "./AppLifecycle.ts"
 import { operatorHost } from "./AppOperator.ts"
 import { configure, prepared, saveEnvironment } from "./Configuration.ts"
+import { inWindow } from "./Feed.ts"
 import { candidate, type Host, installation, type Slot, upgradeProblem, write } from "./Installation.ts"
 import { capacity, freshVolume, recoverArchive, restored, restorePoint, snapshot } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
@@ -30,18 +32,27 @@ const reconcileApplications = Effect.fnUntraced(
 
 const failedUpdate = Schema.fromJsonString(Schema.Struct({ version: Schema.String, at: Schema.Number }))
 
+const scheduleFile = "state/scheduled-update.json"
+const approval = Schema.Struct({ ...releaseSchedule.fields, from: Schema.String, digest: Schema.String })
+const scheduled = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* fs.exists(scheduleFile))) return null
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(approval))(yield* fs.readFileString(scheduleFile))
+})
+const lastCheck = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* fs.exists("checked.json"))) return null
+  return yield* Schema.decodeUnknownEffect(
+    Schema.fromJsonString(Schema.Struct({ signed: Schema.String, at: Schema.Number }))
+  )(yield* fs.readFileString("checked.json"))
+})
+
 const publish = Effect.fnUntraced(function*(message: string) {
   const host = yield* installation
   if (!host.active || !host.state) return
-  const fs = yield* FileSystem.FileSystem
   yield* reconcileApplications(host)
-  const last = (yield* fs.exists("checked.json")) ?
-    yield* fs.readFileString("checked.json").pipe(
-      Effect.flatMap(
-        Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({ signed: Schema.String, at: Schema.Number })))
-      )
-    ) :
-    null
+  const last = yield* lastCheck
+  const plan = yield* scheduled
   const next = last ? yield* host.verify(last.signed) : null
   const available = next && next.channel === host.config.channel && next.version !== host.active.version &&
       !upgradeProblem(host.active, next)
@@ -50,6 +61,7 @@ const publish = Effect.fnUntraced(function*(message: string) {
   const status = yield* Schema.decodeUnknownEffect(releaseStatus)({
     channel: host.config.channel,
     mode: host.config.mode,
+    scheduled: plan ? { version: plan.version, zone: plan.zone, hour: plan.hour, paused: plan.paused } : null,
     version: host.active.version,
     available: available?.version ?? null,
     checkedAt: last?.at ?? null,
@@ -80,7 +92,7 @@ const check = Effect.fnUntraced(function*(host: Host) {
 })
 
 const launch = Effect.fnUntraced(function*(original: Host, target: Slot, restoreId?: string) {
-  yield* original.validate(target)
+  const release = yield* original.validate(target)
   const host = original.state ? original : yield* prepared(original)
   if (!host.state) yield* saveEnvironment(host)
 
@@ -104,6 +116,7 @@ const launch = Effect.fnUntraced(function*(original: Host, target: Slot, restore
   const before = yield* runtime(host, state.current)
   const volume = freshVolume(host)
   yield* capacity(before)
+  yield* before.checkPlatform(release.version, true)
   yield* Effect.gen(function*() {
     yield* before.stop
     const backup = yield* snapshot(before, state)
@@ -187,13 +200,38 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
   const state = host.state
   const current = state.current
   switch (request.action) {
+    case "cancel": {
+      const plan = yield* scheduled
+      if (!plan || plan.version !== request.version) return yield* Effect.fail("Schedule changed. Refresh first.")
+      const fs = yield* FileSystem.FileSystem
+      yield* fs.remove(scheduleFile)
+      return yield* publish("Update schedule cancelled. Normal channel policy resumed.")
+    }
+    case "schedule": {
+      if (yield* scheduled) return yield* Effect.fail("Cancel the previous schedule first.")
+      const { version, hour, zone } = request
+      const plan = yield* Schema.decodeUnknownEffect(releaseSchedule)({ version, hour, zone, paused: false })
+      yield* Effect.try({ try: () => inWindow(plan, 0), catch: () => "Unknown maintenance time zone." })
+      const last = yield* lastCheck
+      const release = last ? yield* host.verify(last.signed) : null
+      if (
+        !release || version !== release.version || release.channel !== host.config.channel ||
+        version === host.active.version || upgradeProblem(host.active, release)
+      ) {
+        return yield* Effect.fail("Review the current release before scheduling.")
+      }
+      yield* write(scheduleFile, { ...plan, from: host.active.version, digest: sha256Hex(JSON.stringify(release)) })
+      return yield* publish("Scheduled version " + version + ". Automatic updates are on hold.")
+    }
     case "apply":
+      if (yield* scheduled) return yield* Effect.fail("Cancel the scheduled update first.")
       return yield* deploy(host, request.version)
   }
   const db = yield* runtime(host, current)
   switch (request.action) {
     case "plan": {
-      yield* check(host)
+      const proposed = yield* check(host)
+      yield* db.checkPlatform(proposed.release.version)
       yield* capacity(db)
       return yield* Console.log("Migration history and disk capacity verified.")
     }
@@ -208,12 +246,15 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
         volume: current.volume
       }
       const old = yield* runtime(host, target)
+      yield* db.checkPlatform(prior.version, true)
+      yield* db.compose("stop", "agent")
       yield* old.start.pipe(Effect.onError(() => db.start.pipe(Effect.orDie)))
       yield* write("state.json", { current: target, previous: current })
       return yield* publish("Rolled back to " + prior.version + ".")
     }
     case "backup":
       yield* capacity(db)
+      yield* db.checkPlatform(host.active.version, true)
       yield* db.stop.pipe(Effect.andThen(snapshot(db, state)), Effect.ensuring(db.start.pipe(Effect.orDie)))
       return
     case "stop":
@@ -295,6 +336,34 @@ export const tick = Effect.gen(function*() {
   }
   yield* reconcileApplications(host)
   const now = yield* Clock.currentTimeMillis
+  const plan = yield* scheduled
+  if (plan) {
+    if (host.active?.version === plan.version) {
+      yield* fs.remove(scheduleFile)
+      return yield* publish("Installed " + plan.version + ".")
+    }
+    if (plan.paused || !inWindow(plan, now)) return
+    // Hold the approval before touching the stack. Even a crash must not repeat a migration.
+    yield* write(scheduleFile, { ...plan, paused: true })
+    return yield* Effect.gen(function*() {
+      yield* publish("Rechecking scheduled version " + plan.version + ".")
+      const next = yield* candidate(host)
+      if (
+        host.active?.version !== plan.from || next.release.version !== plan.version ||
+        sha256Hex(JSON.stringify(next.release)) !== plan.digest
+      ) {
+        return yield* publish("Scheduled release changed. Cancel the schedule and review again.")
+      }
+      yield* write("checked.json", { signed: next.signed, at: now })
+      yield* install(host, next)
+      yield* fs.remove(scheduleFile)
+      yield* publish("Installed " + plan.version + ".")
+    }).pipe(
+      Effect.onError(() =>
+        publish("Scheduled installation paused. Check the host logs before trying again.").pipe(Effect.orDie)
+      )
+    )
+  }
   for (const path of ["checked.json", "state/failed-check.json"]) {
     if (!(yield* fs.exists(path))) continue
     const { mtime } = yield* fs.stat(path)

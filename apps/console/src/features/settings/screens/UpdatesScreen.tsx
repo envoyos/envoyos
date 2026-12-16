@@ -24,6 +24,7 @@ import { useEffect, useState } from "react"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { ApplicationHost } from "../../platform/components/ApplicationHost.tsx"
 import { installationQuery } from "../atoms/installation.ts"
 
 type Change = typeof releaseAction.Type
@@ -40,7 +41,10 @@ function Release({ status }: { status: typeof installation.Type }) {
   const command = operator.command("installationChange")
   const { submit, result } = useMutation(command)
   const [review, setReview] = useState<Review>()
-  const { available, version, migrations, pending, checkedAt } = status
+  const { available, version, migrations, pending, checkedAt, scheduled } = status
+  const [hour, setHour] = useState(3)
+  const [zone, setZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const zones = Array.from(new Set(["UTC", zone, ...Intl.supportedValuesOf("timeZone")]))
   const busy = result.waiting || pending
   const failed = result._tag === "Failure" && !result.waiting
   const close = () => {
@@ -55,12 +59,12 @@ function Release({ status }: { status: typeof installation.Type }) {
   )
 
   useEffect(() => {
-    if (!pending || operator.preview) return
+    if ((!pending && !scheduled) || operator.preview) return
 
-    const timer = window.setInterval(() => operator.runtime.registry.refresh(installationQuery), 5000)
+    const timer = window.setInterval(() => operator.runtime.registry.refresh(installationQuery), pending ? 5000 : 60000)
 
     return () => window.clearInterval(timer)
-  }, [operator, pending])
+  }, [operator, pending, scheduled])
 
   const problem = failed && (
     <p role="alert" className="text-xs text-danger">
@@ -98,7 +102,7 @@ function Release({ status }: { status: typeof installation.Type }) {
               </h3>
               <p className="text-xs text-fg-muted">{state}</p>
             </div>
-            {available && (
+            {available && !scheduled && (
               <Button
                 size="sm"
                 disabled={busy}
@@ -122,6 +126,76 @@ function Release({ status }: { status: typeof installation.Type }) {
               )}
             </div>
           )}
+          {scheduled ?
+            (
+              <div className="grid gap-2 border-t border-hairline px-4 py-3 text-sm">
+                <p>
+                  {scheduled.paused ? "Approval on hold" : "Scheduled"} · v{scheduled.version} ·{" "}
+                  {String(scheduled.hour).padStart(2, "0")}:00 {scheduled.zone}
+                </p>
+                <p className="text-xs text-fg-muted">
+                  Automatic updates are paused until this version installs or you cancel the schedule.
+                </p>
+                <div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => setReview({
+                      change: { action: "cancel", version: scheduled.version },
+                      title: "Cancel scheduled version " + scheduled.version + "?",
+                      description: status.mode === "auto"
+                        ? "The automatic policy will resume. It may install a newer release at the next check."
+                        : "The host will resume checking for releases without installing them.",
+                      confirm: "Cancel schedule"
+                    })}
+                  >
+                    Cancel schedule
+                  </Button>
+                </div>
+              </div>
+            ) :
+            available && (
+              <div className="flex flex-wrap items-end gap-3 border-t border-hairline px-4 py-3 text-xs">
+                <label className="grid gap-1">
+                  Maintenance hour<select
+                    className="rounded border p-2"
+                    disabled={busy}
+                    value={hour}
+                    onChange={(event) => setHour(Number(event.target.value))}
+                  >
+                    {Array.from({ length: 24 }, (_, i) => (
+                      <option key={i} value={i}>{String(i).padStart(2, "0")}:00</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid min-w-0 gap-1">
+                  Time zone<select
+                    className="min-w-0 rounded border p-2"
+                    disabled={busy}
+                    value={zone}
+                    onChange={(event) => setZone(event.target.value)}
+                  >
+                    {zones.map((name) => <option key={name}>{name}</option>)}
+                  </select>
+                </label>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setReview({
+                    change: { action: "schedule", version: available, hour, zone },
+                    title: "Schedule version " + available + "?",
+                    description: "The next host check during the " + String(hour).padStart(2, "0") + ":00 hour in " +
+                      zone +
+                      " will recheck this release, back up the installation and update it. This may start immediately if the window is open. Expect brief downtime. A changed release or failure pauses the schedule.",
+                    confirm: "Schedule update"
+                  })}
+                >
+                  Schedule update
+                </Button>
+              </div>
+            )}
           <dl className="grid gap-3 border-t border-hairline bg-panel px-4 py-3 text-xs @min-[480px]:grid-cols-[1fr_1fr_auto] [&_dt]:mb-1 [&_dt]:text-fg-muted">
             <div>
               <dt>Channel</dt>
@@ -173,6 +247,16 @@ function Release({ status }: { status: typeof installation.Type }) {
 
 /** @internal */
 export function UpdatesScreen() {
+  const { operator } = useScreen()
+  return (
+    <>
+      <PlatformUpdates />
+      {!operator.preview && <ApplicationHost updatesOnly />}
+    </>
+  )
+}
+
+function PlatformUpdates() {
   const { rows } = useScreen()
   const status = rows[0]
   if (Schema.is(installation)(status)) return <Release status={status} />

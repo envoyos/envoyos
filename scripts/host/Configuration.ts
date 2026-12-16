@@ -102,6 +102,7 @@ export const configure = Effect.fnUntraced(
     yield* Effect.gen(function*() {
       yield* after.start
       if ((yield* fs.readFileString(".env")) !== input) return yield* Effect.fail(".env changed during apply.")
+      yield* after.compose("exec", "-T", "agent", "touch", "/host/kit-required")
       yield* saveEnvironment(desired)
     }).pipe(Effect.onError(() => before.start.pipe(Effect.orDie)))
   }

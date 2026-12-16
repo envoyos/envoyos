@@ -4,8 +4,14 @@
  * @since 0.0.1
  */
 import { Schema } from "effect"
+import { UpdatePolicy } from "./Updates.ts"
 
 const version = Schema.NonEmptyString.check(Schema.isMaxLength(128))
+
+const window = { version, zone: UpdatePolicy.fields.zone, hour: UpdatePolicy.fields.hour }
+
+/** @internal */
+export const releaseSchedule = Schema.Struct({ ...window, paused: Schema.Boolean })
 
 /**
  * The host publishes a snapshot without credentials or filesystem paths.
@@ -16,6 +22,7 @@ const version = Schema.NonEmptyString.check(Schema.isMaxLength(128))
 export const releaseStatus = Schema.Struct({
   version,
   available: Schema.NullOr(version),
+  scheduled: Schema.optionalKey(Schema.NullOr(releaseSchedule)),
   channel: Schema.Literals(["stable", "beta", "rc"]),
   mode: Schema.Literals(["notify", "auto"]),
   checkedAt: Schema.NullOr(Schema.Int),
@@ -32,6 +39,8 @@ export const releaseStatus = Schema.Struct({
  */
 export const releaseAction = Schema.Union([
   Schema.Struct({ action: Schema.Literal("check") }),
+  Schema.Struct({ action: Schema.Literal("schedule"), ...window }),
+  Schema.Struct({ action: Schema.Literal("cancel"), version }),
   Schema.Struct({ action: Schema.Literal("apply"), version })
 ])
 

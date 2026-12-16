@@ -14,6 +14,7 @@ import { example } from "./Configuration.ts"
 import { initializeCommand } from "./Init.ts"
 import { installation } from "./Installation.ts"
 import { type Action, operate, tick } from "./Lifecycle.ts"
+import { recoverKit } from "./RecoverKit.ts"
 import { runtime } from "./Runtime.ts"
 
 const exclusive = <A, E, R>(job: Effect.Effect<A, E, R>) => Effect.scoped(Effect.gen(function*() {
@@ -52,6 +53,16 @@ const simple = (
 const update = Command.make("update").pipe(Command.withSubcommands([
   Command.make("check", {}, () => execute({ action: "check" })),
   Command.make("plan", {}, () => execute({ action: "plan" })),
+  Command.make(
+    "schedule",
+    { version: Argument.String("version"), hour: Flag.Int("hour"), zone: Flag.String("zone") },
+    (options) => execute({ action: "schedule", ...options })
+  ),
+  Command.make(
+    "cancel",
+    { version: Argument.String("version") },
+    ({ version }) => execute({ action: "cancel", version })
+  ),
   Command.make("apply", { version: Argument.String("version") }, ({ version }) => execute({ action: "apply", version }))
 ]))
 
@@ -100,6 +111,28 @@ export const hostCommands = [
       Command.make(operation, {}, () => execute({ action: "archive", operation }))
     )
   ])),
+  Command.make("recover", {
+    kit: Flag.String("kit"),
+    snapshot: Flag.String("snapshot"),
+    archive: Flag.String("archive").pipe(
+      Flag.withDefault(""),
+      Flag.withDescription("Copy of the local archive volume")
+    ),
+    fenced: Flag.Boolean("fenced").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Confirm the original host and workers are offline")
+    ),
+    manifest: Flag.String("manifest").pipe(
+      Flag.withDefault(""),
+      Flag.withDescription("Path to the signed release manifest")
+    ),
+    key: Flag.String("key").pipe(
+      Flag.withDefault(""),
+      Flag.withDescription("Trusted publisher public key for a private release")
+    )
+  }, (input) => exclusive(recoverKit(input))).pipe(
+    Command.withDescription("Recover a matching encrypted kit and snapshot into an empty directory")
+  ),
   simple("kit", "Encrypt installation secrets and host state for offline recovery"),
   simple("deploy", "Install the signed release on this host"),
   simple("doctor", "Check local services and the sign-in route"),

@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Agent, Request } from "@envoyos/protocol/Agent"
 import { displayName } from "@envoyos/sdk/Application"
 import { capability } from "@envoyos/sdk/Capability"
 import { applicationId } from "@envoyos/sdk/Identifiers"
@@ -127,6 +128,12 @@ export const Invitation = Schema.Struct({
  * @since 0.0.1
  */
 export const installations = HttpApiGroup.make("installations").add(
+  HttpApiEndpoint.get("agent", "/system/application-host", { error, success: Schema.NullOr(Agent) }),
+  HttpApiEndpoint.post("submit", "/system/application-host", {
+    error,
+    payload: Request,
+    success: Schema.Struct({ id: uuid })
+  }),
   HttpApiEndpoint.post("invite", "/system/installations/:id/invite", {
     params,
     error,

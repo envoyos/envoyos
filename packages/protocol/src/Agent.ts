@@ -1,0 +1,98 @@
+/**
+ * Owner requests and public receipts for the application host.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Setting } from "@envoyos/sdk/Application"
+import { applicationId } from "@envoyos/sdk/Identifiers"
+import { Schema } from "effect"
+
+const id = Schema.String.check(Schema.isUUID())
+const digest = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
+const settings = Schema.Record(Schema.String, Schema.String.check(Schema.isMaxLength(4096)))
+const target = { id, slug: applicationId, revision: Schema.Int }
+const names = Schema.Array(Schema.String)
+
+/** @internal */
+export const Request = Schema.Union([
+  Schema.Struct({
+    action: Schema.Literal("review"),
+    source: Schema.NonEmptyString.check(Schema.isMaxLength(150000)),
+    grants: names,
+    label: Schema.String
+  }),
+  Schema.Struct({ action: Schema.Literal("apply"), approval: digest, publisher: digest, settings }),
+  Schema.Struct({ action: Schema.Literal("configure"), ...target, settings }),
+  Schema.Struct({ action: Schema.Literal("purge"), ...target, confirm: applicationId }),
+  Schema.Struct({
+    action: Schema.Literals(["start", "stop", "restart", "repair", "disable", "enable", "remove", "export"]),
+    ...target
+  })
+])
+
+/** Authenticated host queue entry.
+ * @stability unstable
+ * @category contracts
+ * @since 0.0.1
+ */
+export const Ticket = Schema.Struct({ id, owner: id, at: Schema.Int, request: Request })
+
+/** @internal */
+export const Review = Schema.Struct({
+  ...target,
+  approval: digest,
+  publisher: digest,
+  origin: Schema.String,
+  version: Schema.String,
+  image: Schema.String,
+  required: names,
+  optional: names,
+  grants: names,
+  previous: names,
+  fields: Schema.Array(Setting),
+  official: Schema.Boolean,
+  description: Schema.String,
+  name: Schema.String,
+  expires: Schema.Int,
+  update: Schema.Boolean
+})
+
+/** @internal */
+export const Managed = Schema.Struct({
+  ...target,
+  running: Schema.Boolean,
+  fields: Schema.Array(Setting),
+  configured: names,
+  cpu: Schema.String,
+  memory: Schema.String,
+  databaseBytes: Schema.Number
+})
+
+/** @internal */
+export const Receipt = Schema.Struct({
+  id,
+  owner: id,
+  at: Schema.Int,
+  action: Schema.String,
+  message: Schema.String,
+  phase: Schema.Literals(["running", "failed", "complete"])
+})
+
+/** @internal */
+export const Agent = Schema.Struct({
+  at: Schema.Int,
+  domain: Schema.String,
+  capacity: Schema.Int,
+  review: Schema.NullOr(Review),
+  managed: Schema.Array(Managed),
+  history: Schema.Array(Receipt),
+  catalog: Schema.Array(
+    Schema.Struct({
+      slug: applicationId,
+      name: Schema.String,
+      version: Schema.String,
+      description: Schema.String,
+      publisher: digest
+    })
+  )
+})

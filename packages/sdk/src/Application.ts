@@ -101,6 +101,20 @@ export const Desktop = Schema.Struct({
 })
 
 /**
+ * An application-owned environment field shown during installation.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Setting = Schema.Struct({
+  key: Schema.String.check(Schema.isPattern(/^[A-Z][A-Z0-9_]{1,63}$/)),
+  label: displayName,
+  kind: Schema.Literals(["text", "secret", "url", "boolean", "number", "select", "extension-origin", "duration"]),
+  required: Schema.Boolean,
+  choices: Schema.optionalKey(Schema.Array(displayName).check(Schema.isMinLength(1), Schema.isMaxLength(32)))
+})
+
+/**
  * The application version is independent of the manifest wire version.
  * @stability unstable
  * @category schemas
@@ -117,6 +131,7 @@ export const Manifest = Schema.Struct({
   icon: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^\/[a-zA-Z0-9_-]+\.(?:png|svg|webp)$/))),
   surfaces: Schema.optionalKey(Schema.Array(Schema.Literals(["web", "worker", "api"]))),
   desktop: Schema.optionalKey(Desktop),
+  settings: Schema.optionalKey(Schema.Array(Setting).check(Schema.isMaxLength(32))),
   resources: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({ name: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)), label: displayName })
@@ -139,7 +154,31 @@ export const Manifest = Schema.Struct({
   capabilities: Schema.Struct({ required: names, optional: names })
 }).check(
   Schema.makeFilter(
-    ({ capabilities, resources, surfaces, desktop, intelligence, jobs, events, tools, notifications, telegram }) => {
+    (
+      {
+        id,
+        settings,
+        capabilities,
+        resources,
+        surfaces,
+        desktop,
+        intelligence,
+        jobs,
+        events,
+        tools,
+        notifications,
+        telegram
+      }
+    ) => {
+      if (settings) {
+        const prefix = id.toUpperCase().replaceAll("-", "_") + "_"
+        if (new Set(settings.map((field) => field.key)).size !== settings.length) return "Duplicate setting"
+        for (const field of settings) {
+          if (!field.key.startsWith(prefix) || (field.kind === "select") !== !!field.choices) {
+            return "Invalid app setting"
+          }
+        }
+      }
       const all = [...capabilities.required, ...capabilities.optional]
 
       if (new Set(all).size !== all.length) return "Declare each capability once"

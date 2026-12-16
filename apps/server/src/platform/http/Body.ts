@@ -24,6 +24,8 @@ export const acceptsBody = (request: HttpServerRequest.HttpServerRequest, app = 
   // Allow room for the scope, revision and version around the preference values.
   const limit = request.method === "POST" && path.startsWith(prefix) && isPreferenceKey(app, path.slice(prefix.length))
     ? preferenceBytes + 1024
+    : path === "/system/application-host" ?
+    256 * 1024
     : generation.test(path)
     ? 13 * 1024 * 1024
     : path === "/system/telemetry/webhook"

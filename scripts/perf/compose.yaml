@@ -1,0 +1,35 @@
+services:
+  postgres:
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+  migrate:
+    environment:
+      FIXTURES: "true"
+  server:
+    volumes: ["${BENCH_ROOT}/scripts/perf/timing.mjs:/timing.mjs:ro"]
+    cpus: 2
+    mem_limit: 1g
+    environment:
+      FIXTURES: "true"
+      NODE_OPTIONS: ${BENCH_NODE:-}
+      RATE_LIMIT_READ_RPM: "6000"
+      RATE_LIMIT_INSTALLED_RPM: "6000"
+      S3_SECRET: ${SAMPLE_SECRET:?}
+      S3_PUBLIC_ORIGIN: https://storage.example.test
+      STORAGE_PROVIDER: local
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-bucket=workspace", "-admin.ui=false", "-webdav=false"]
+    networks: [private]
+    environment:
+      AWS_ACCESS_KEY_ID: workspace
+      AWS_SECRET_ACCESS_KEY: ${SAMPLE_SECRET}
+  gateway:
+    image: ${WEB_IMAGE}
+    user: "0"
+    entrypoint: [caddy, run, --config, /Caddyfile, --adapter, caddyfile]
+    networks: {default: {}, private: {aliases: [api.example.test]}}
+    ports: ["127.0.0.1:${BENCH_PORT}:443"]
+    volumes:
+      - ${BENCH_DIR}/tls.key:/tls.key:ro
+      - ${BENCH_DIR}/tls.crt:/tls.crt:ro
+      - ${BENCH_ROOT}/scripts/perf/Caddyfile:/Caddyfile:ro

@@ -30,6 +30,8 @@
     "test:database": "vitest run --config vitest.database.config.ts",
     "start": "node apps/server/dist/main.js",
     "build:fixtures": "node --conditions=workspace-source scripts/bin.ts build-fixtures",
+    "perf:launch": "node apps/e2e/perf/run.ts",
+    "perf:idle": "node scripts/perf/report.ts",
     "test:browser": "pnpm --filter @envoyos/e2e test:browser",
     "identity:bootstrap": "node --conditions=workspace-source scripts/bin.ts bootstrap",
     "search": "node --conditions=workspace-source apps/server/src/Search.ts",

@@ -1,0 +1,21 @@
+{
+  auto_https disable_redirects
+}
+https://*.example.test {
+  tls /tls.crt /tls.key
+  @app host tide.example.test
+  handle @app {
+    reverse_proxy tide:4100 {
+      header_down X-Edge-Ms {http.reverse_proxy.upstream.latency_ms}
+    }
+  }
+  @storage host storage.example.test
+  handle @storage {
+    reverse_proxy seaweedfs:8333
+  }
+  handle {
+    reverse_proxy edge:8080 {
+      header_down X-Edge-Ms {http.reverse_proxy.upstream.latency_ms}
+    }
+  }
+}

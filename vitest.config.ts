@@ -18,7 +18,7 @@ export default defineConfig({
   test: {
     exclude: ["**/{node_modules,dist,research,coverage}/**", "**/test/{fixtures,setup}/**"],
     projects: [
-      project("scripts", ["scripts/test/**/*.test.ts"]),
+      project("scripts", ["scripts/test/**/*.test.ts", "apps/e2e/perf/*.test.ts"]),
       ...["unit", "integration", "e2e"].map((lane) =>
         project("server-" + lane, ["apps/server/test/" + lane + "/**/*.test.ts"])
       ),

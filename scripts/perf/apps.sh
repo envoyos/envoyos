@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+source scripts/perf/local.sh
+[[ $1 =~ ^(1|10)$ ]] || exit 2
+test -f "$dir/session.json"
+chmod 644 "$dir/tls.crt"
+catalog=scripts/catalog/tide.json
+image=$(jq -r '.descriptor|fromjson|.image' "$catalog")
+version=$(jq -r '.descriptor|fromjson|.version' "$catalog")
+sql() {
+  docker exec -i "$project-postgres-1" psql -Xq -U postgres -d "$1" -v ON_ERROR_STOP=1
+}
+for ((i=0;i<$1;i++));do
+  slug=worker$i
+  if (( i == 0 ));then slug=tide;fi
+  id=$(uuidgen | tr '[:upper:]' '[:lower:]')
+  credential=$(openssl rand -hex 24)
+  hash=$(printf %s "$credential" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+  release=$(jq -cr --arg slug "$slug" '.descriptor|fromjson|if $slug=="tide" then . else .manifest.id=$slug|.manifest.name=("Worker "+$slug)|.manifest.jobs=[.manifest.jobs[0] | .name="sample.task"|.capabilities=[]] end|@base64' "$catalog")
+  sql workspace <<SQL
+INSERT INTO core.installations(id,slug,origin,publisher,digest,release,credential,revision,status,grants,healthy)
+SELECT '$id','$slug','https://$slug.example.test','sample',r->>'manifestDigest',r,'$hash',1,'active',r->'manifest'->'capabilities'->'required',true
+FROM (SELECT convert_from(decode('$release','base64'),'UTF8')::jsonb r) descriptor;
+SQL
+  args=(--label "envoyos.perf=$project" --name "$project-$slug" --network "${project}_private" --network-alias "$slug" --cpus=1 --memory=512m -v "$dir/tls.crt:/tls.crt:ro" -e NODE_EXTRA_CA_CERTS=/tls.crt -e ENVOYOS_INSTALLATION="$id" -e ENVOYOS_CREDENTIAL="$credential" -e ENVOYOS_ISSUER=https://api.example.test -e ENVOYOS_ORIGIN="https://$slug.example.test")
+  if (( i > 0 ));then
+    docker run -d "${args[@]}" -e SAMPLE_ID="$slug" -e SAMPLE_VERSION="$version" -v "$PWD/scripts/perf/worker.mjs:/app/server/worker.mjs:ro" "$image" node server/worker.mjs
+    continue
+  fi
+  db=app_${id//-/}
+  migration=$(openssl rand -hex 24)
+  password=$(openssl rand -hex 24)
+  sql workspace <<SQL
+CREATE DATABASE $db;
+CREATE ROLE ${db}_m LOGIN CONNECTION LIMIT 2 PASSWORD '$migration';
+CREATE ROLE $db LOGIN CONNECTION LIMIT 12 PASSWORD '$password';
+REVOKE ALL ON DATABASE $db FROM PUBLIC;
+GRANT CONNECT ON DATABASE $db TO $db, ${db}_m;
+SQL
+  sql "$db" <<SQL
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO $db;
+GRANT CREATE,USAGE ON SCHEMA public TO ${db}_m;
+ALTER DEFAULT PRIVILEGES FOR ROLE ${db}_m REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE ${db}_m IN SCHEMA public GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO $db;
+ALTER DEFAULT PRIVILEGES FOR ROLE ${db}_m IN SCHEMA public GRANT USAGE,SELECT ON SEQUENCES TO $db;
+SQL
+  docker run --rm --network "${project}_private" -e DATABASE_URL="postgresql://${db}_m:$migration@postgres/$db" "$image" node dist/server/Migrate.js
+  sql "$db" <<< "REVOKE INSERT,UPDATE,DELETE ON app_migrations FROM $db;"
+  docker run -d "${args[@]}" -v "$PWD/scripts/perf/ready.mjs:/ready.mjs:ro" -v "$PWD/scripts/perf/timing.mjs:/timing.mjs:ro" -e NODE_OPTIONS="$(sed -n 's/^BENCH_NODE=//p' "$dir/env")" -e DATABASE_POOL_MAX=12 -e DATABASE_URL="postgresql://$db:$password@postgres/$db" "$image"
+  docker exec "$project-tide" node /ready.mjs
+done

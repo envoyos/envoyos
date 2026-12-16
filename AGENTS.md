@@ -2,6 +2,20 @@
 
 Read the release version from the CLI package. Use `@envoyos/*` for workspace packages. Keep them private unless the owner requests publication. Check the tree before assuming a service or command exists.
 
+## Product direction and priorities
+
+EnvoyOS is a personal OS for one owner, invited family and occasional testers. Build an opinionated application platform around Effect v4, TypeScript and the EnvoyOS SDK. Every supported app plugs into Core. Keep static tools simple and use the supported SPA or Effect server path for richer apps. Add SSR only for a concrete app need. Leave arbitrary container hosting, framework compatibility and general deployment tooling to existing platforms.
+
+Core owns shared identity, permissions, AI, storage, search, workflows, notifications and telemetry. Apps own their business rules, UI, data and migrations. Keep one PostgreSQL service and isolate app access. Require a real app use case before adding another platform service.
+
+Follow the 20-phase personal OS roadmap in order.
+
+1. Complete and verify all 20 infrastructure phases, including the Tide work and reference fixtures each phase requires. Fix correctness issues as they arise.
+2. Improve Console's UI and fix its remaining bugs. Do the same for Tide.
+3. Then build new daily-use apps such as Notes and Drive.
+
+If a request would take us off this course, say no to the detour. Explain what it would delay and recommend the next step on the roadmap. Treat a deliberate change to the product goal as a separate decision and update this guidance explicitly.
+
 ## Beta reset policy
 
 Until EnvoyOS leaves beta, target fresh installs. Breaking changes are allowed. Squash unpublished schema work and replace earlier beta migrations with a verified baseline when useful. Skip compatibility layers, data backfills for prior betas and upgrade paths that exist only for older beta deployments. Document reset requirements before release. Verify fresh installs, restarts and recovery of the current version.

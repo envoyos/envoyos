@@ -90,3 +90,7 @@ Check `envoyos doctor`, sign in and read representative files. Previous volumes 
 ## Separate landing page
 
 For a new portable or [manual Compose installation](release.md#private-runtime), set `OS_HOME_SUBDOMAIN=home` on both server and edge before enrollment. Keep `OS_DOMAIN=example.org`. Route Home and `/auth` to `home.example.org`. The API, Console and Share stay on sibling hosts. The default remains the apex. Use a runtime that accepts the home subdomain in independent apps. Keep the original host for existing passkeys.
+
+### Beta reset
+
+The new baseline requires an empty PostgreSQL cluster. Beta.2 and earlier installations cannot upgrade in place. Preserve any data you need before starting a fresh installation. Keep the previous deployment and its secrets separate.

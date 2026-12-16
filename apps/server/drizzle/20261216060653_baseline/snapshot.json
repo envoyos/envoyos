@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "1342b084-1236-48e8-a0ac-92a1e13887c7",
+  "id": "aae74400-2ecb-483b-a281-dcffb1ebf8fd",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -829,6 +829,25 @@
       "statementTarget": [
         "table",
         "events",
+        "automations"
+      ],
+      "writes": [
+        "s|tbl|events.automations",
+        "n|tbl|events.automations",
+        "e|tbl|events.automations",
+        "n|rel|events.automations",
+        "n|type|events.automations",
+        "n|rel|events.automations_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
         "outbox"
       ],
       "writes": [
@@ -838,6 +857,25 @@
         "n|rel|events.outbox",
         "n|type|events.outbox",
         "n|rel|events.outbox_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
+        "publications"
+      ],
+      "writes": [
+        "s|tbl|events.publications",
+        "n|tbl|events.publications",
+        "e|tbl|events.publications",
+        "n|rel|events.publications",
+        "n|type|events.publications",
+        "n|rel|events.publications_pkey"
       ],
       "reads": [
         "n|sch|events"
@@ -876,6 +914,25 @@
         "n|rel|events.revisions",
         "n|type|events.revisions",
         "n|rel|events.revisions_pkey"
+      ],
+      "reads": [
+        "n|sch|events"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "events",
+        "rules"
+      ],
+      "writes": [
+        "s|tbl|events.rules",
+        "n|tbl|events.rules",
+        "e|tbl|events.rules",
+        "n|rel|events.rules",
+        "n|type|events.rules",
+        "n|rel|events.rules_pkey"
       ],
       "reads": [
         "n|sch|events"
@@ -933,6 +990,25 @@
         "n|rel|integrations.bindings",
         "n|type|integrations.bindings",
         "n|rel|integrations.bindings_pkey"
+      ],
+      "reads": [
+        "n|sch|integrations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "call_windows"
+      ],
+      "writes": [
+        "s|tbl|integrations.call_windows",
+        "n|tbl|integrations.call_windows",
+        "e|tbl|integrations.call_windows",
+        "n|rel|integrations.call_windows",
+        "n|type|integrations.call_windows",
+        "n|rel|integrations.call_windows_pkey"
       ],
       "reads": [
         "n|sch|integrations"
@@ -1191,6 +1267,25 @@
       "statementTarget": [
         "table",
         "notifications",
+        "telegram_interactions"
+      ],
+      "writes": [
+        "s|tbl|notifications.telegram_interactions",
+        "n|tbl|notifications.telegram_interactions",
+        "e|tbl|notifications.telegram_interactions",
+        "n|rel|notifications.telegram_interactions",
+        "n|type|notifications.telegram_interactions",
+        "n|rel|notifications.telegram_interactions_pkey"
+      ],
+      "reads": [
+        "n|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "notifications",
         "occurrences"
       ],
       "writes": [
@@ -1279,6 +1374,25 @@
         "n|rel|notifications.telegram_links_pkey",
         "n|rel|notifications.telegram_links_owner_key",
         "n|rel|notifications.telegram_links_chat_id_key"
+      ],
+      "reads": [
+        "n|sch|notifications"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "notifications",
+        "telegram_updates"
+      ],
+      "writes": [
+        "s|tbl|notifications.telegram_updates",
+        "n|tbl|notifications.telegram_updates",
+        "e|tbl|notifications.telegram_updates",
+        "n|rel|notifications.telegram_updates",
+        "n|type|notifications.telegram_updates",
+        "n|rel|notifications.telegram_updates_pkey"
       ],
       "reads": [
         "n|sch|notifications"
@@ -1469,6 +1583,25 @@
         "n|rel|agents.definitions",
         "n|type|agents.definitions",
         "n|rel|agents.definitions_pkey"
+      ],
+      "reads": [
+        "n|sch|agents"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "agents",
+        "pending_events"
+      ],
+      "writes": [
+        "s|tbl|agents.pending_events",
+        "n|tbl|agents.pending_events",
+        "e|tbl|agents.pending_events",
+        "n|rel|agents.pending_events",
+        "n|type|agents.pending_events",
+        "n|rel|agents.pending_events_pkey"
       ],
       "reads": [
         "n|sch|agents"
@@ -1796,6 +1929,25 @@
         "n|rel|workflows.history",
         "n|type|workflows.history",
         "n|rel|workflows.history_pkey"
+      ],
+      "reads": [
+        "n|sch|workflows"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "workflows",
+        "worker_policies"
+      ],
+      "writes": [
+        "s|tbl|workflows.worker_policies",
+        "n|tbl|workflows.worker_policies",
+        "e|tbl|workflows.worker_policies",
+        "n|rel|workflows.worker_policies",
+        "n|type|workflows.worker_policies",
+        "n|rel|workflows.worker_policies_pkey"
       ],
       "reads": [
         "n|sch|workflows"
@@ -2216,6 +2368,49 @@
       "statementTarget": [
         "index",
         "core",
+        "identity_audit",
+        "credential_activity"
+      ],
+      "writes": [
+        "s|idx|core.credential_activity",
+        "n|idx|core.credential_activity",
+        "e|idx|core.credential_activity",
+        "n|rel|core.credential_activity"
+      ],
+      "reads": [
+        "n|tbl|core.identity_audit",
+        "n|sch|core",
+        "n|col|core.identity_audit.target",
+        "n|col|core.identity_audit.action",
+        "n|col|core.identity_audit.at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "identity_audit",
+        "identity_audit_page"
+      ],
+      "writes": [
+        "s|idx|core.identity_audit_page",
+        "n|idx|core.identity_audit_page",
+        "e|idx|core.identity_audit_page",
+        "n|rel|core.identity_audit_page"
+      ],
+      "reads": [
+        "n|tbl|core.identity_audit",
+        "n|sch|core",
+        "n|col|core.identity_audit.at",
+        "n|col|core.identity_audit.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
         "app_sessions",
         "session_family"
       ],
@@ -2379,6 +2574,48 @@
       "statementTarget": [
         "index",
         "events",
+        "automations",
+        "automation_once"
+      ],
+      "writes": [
+        "s|idx|events.automation_once",
+        "n|idx|events.automation_once",
+        "e|idx|events.automation_once",
+        "n|rel|events.automation_once"
+      ],
+      "reads": [
+        "n|tbl|events.automations",
+        "n|sch|events",
+        "n|col|events.automations.rule",
+        "n|col|events.automations.event"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "events",
+        "automations",
+        "automation_due"
+      ],
+      "writes": [
+        "s|idx|events.automation_due",
+        "n|idx|events.automation_due",
+        "e|idx|events.automation_due",
+        "n|rel|events.automation_due"
+      ],
+      "reads": [
+        "n|tbl|events.automations",
+        "n|sch|events",
+        "n|col|events.automations.state",
+        "n|col|events.automations.due"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "events",
         "outbox",
         "event_resource"
       ],
@@ -2416,6 +2653,48 @@
         "n|sch|events",
         "n|col|events.outbox.occurred",
         "n|col|events.outbox.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "events",
+        "publications",
+        "publication_event"
+      ],
+      "writes": [
+        "s|idx|events.publication_event",
+        "n|idx|events.publication_event",
+        "e|idx|events.publication_event",
+        "n|rel|events.publication_event"
+      ],
+      "reads": [
+        "n|tbl|events.publications",
+        "n|sch|events",
+        "n|col|events.publications.event"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "events",
+        "rules",
+        "rule_trigger"
+      ],
+      "writes": [
+        "s|idx|events.rule_trigger",
+        "n|idx|events.rule_trigger",
+        "e|idx|events.rule_trigger",
+        "n|rel|events.rule_trigger"
+      ],
+      "reads": [
+        "n|tbl|events.rules",
+        "n|sch|events",
+        "n|col|events.rules.source",
+        "n|col|events.rules.topic",
+        "n|col|events.rules.version"
       ]
     },
     {
@@ -2872,6 +3151,26 @@
       "statementTarget": [
         "index",
         "notifications",
+        "telegram_interactions",
+        "telegram_interaction_expiry"
+      ],
+      "writes": [
+        "s|idx|notifications.telegram_interaction_expiry",
+        "n|idx|notifications.telegram_interaction_expiry",
+        "e|idx|notifications.telegram_interaction_expiry",
+        "n|rel|notifications.telegram_interaction_expiry"
+      ],
+      "reads": [
+        "n|tbl|notifications.telegram_interactions",
+        "n|sch|notifications",
+        "n|col|notifications.telegram_interactions.expires"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
         "occurrences",
         "notification_once"
       ],
@@ -2908,6 +3207,26 @@
         "n|sch|notifications",
         "n|col|notifications.occurrences.item",
         "n|col|notifications.occurrences.at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "notifications",
+        "telegram_updates",
+        "telegram_update_expiry"
+      ],
+      "writes": [
+        "s|idx|notifications.telegram_update_expiry",
+        "n|idx|notifications.telegram_update_expiry",
+        "e|idx|notifications.telegram_update_expiry",
+        "n|rel|notifications.telegram_update_expiry"
+      ],
+      "reads": [
+        "n|tbl|notifications.telegram_updates",
+        "n|sch|notifications",
+        "n|col|notifications.telegram_updates.at"
       ]
     },
     {
@@ -3132,6 +3451,26 @@
         "n|tbl|agents.definitions",
         "n|sch|agents",
         "n|col|agents.definitions.next"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "agents",
+        "pending_events",
+        "agent_pending_event"
+      ],
+      "writes": [
+        "s|idx|agents.agent_pending_event",
+        "n|idx|agents.agent_pending_event",
+        "e|idx|agents.agent_pending_event",
+        "n|rel|agents.agent_pending_event"
+      ],
+      "reads": [
+        "n|tbl|agents.pending_events",
+        "n|sch|agents",
+        "n|col|agents.pending_events.event"
       ]
     },
     {
@@ -4072,6 +4411,29 @@
       "statementTarget": [
         "table",
         "events",
+        "automations"
+      ],
+      "writes": [
+        "s|fk|events.automations.automations_rule_rules_id_fkey",
+        "n|fk|events.automations.automations_rule_rules_id_fkey",
+        "e|fk|events.automations.automations_rule_rules_id_fkey",
+        "n|con|events.automations.automations_rule_rules_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|events.automations",
+        "n|sch|events",
+        "n|tbl|events.rules",
+        "n|sch|events",
+        "n|col|events.automations.rule",
+        "n|col|events.rules.id",
+        "e|uniqueness|events.rules.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "events",
         "receipts"
       ],
       "writes": [
@@ -4157,6 +4519,29 @@
         "n|col|integrations.bindings.connection",
         "n|col|integrations.connections.id",
         "e|uniqueness|integrations.connections.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "integrations",
+        "call_windows"
+      ],
+      "writes": [
+        "s|fk|integrations.call_windows.call_windows_binding_bindings_id_fkey",
+        "n|fk|integrations.call_windows.call_windows_binding_bindings_id_fkey",
+        "e|fk|integrations.call_windows.call_windows_binding_bindings_id_fkey",
+        "n|con|integrations.call_windows.call_windows_binding_bindings_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|integrations.call_windows",
+        "n|sch|integrations",
+        "n|tbl|integrations.bindings",
+        "n|sch|integrations",
+        "n|col|integrations.call_windows.binding",
+        "n|col|integrations.bindings.id",
+        "e|uniqueness|integrations.bindings.id"
       ]
     },
     {
@@ -4486,6 +4871,29 @@
       "statementTarget": [
         "table",
         "notifications",
+        "telegram_interactions"
+      ],
+      "writes": [
+        "s|fk|notifications.telegram_interactions.telegram_interactions_link_telegram_links_id_fkey",
+        "n|fk|notifications.telegram_interactions.telegram_interactions_link_telegram_links_id_fkey",
+        "e|fk|notifications.telegram_interactions.telegram_interactions_link_telegram_links_id_fkey",
+        "n|con|notifications.telegram_interactions.telegram_interactions_link_telegram_links_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|notifications.telegram_interactions",
+        "n|sch|notifications",
+        "n|tbl|notifications.telegram_links",
+        "n|sch|notifications",
+        "n|col|notifications.telegram_interactions.link",
+        "n|col|notifications.telegram_links.id",
+        "e|uniqueness|notifications.telegram_links.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "notifications",
         "occurrences"
       ],
       "writes": [
@@ -4502,6 +4910,29 @@
         "n|col|notifications.occurrences.item",
         "n|col|notifications.inbox.id",
         "e|uniqueness|notifications.inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "agents",
+        "pending_events"
+      ],
+      "writes": [
+        "s|fk|agents.pending_events.pending_events_event_outbox_id_fkey",
+        "n|fk|agents.pending_events.pending_events_event_outbox_id_fkey",
+        "e|fk|agents.pending_events.pending_events_event_outbox_id_fkey",
+        "n|con|agents.pending_events.pending_events_event_outbox_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|agents.pending_events",
+        "n|sch|agents",
+        "n|tbl|events.outbox",
+        "n|sch|events",
+        "n|col|agents.pending_events.event",
+        "n|col|events.outbox.id",
+        "e|uniqueness|events.outbox.id"
       ]
     },
     {
@@ -5134,7 +5565,19 @@
     },
     {
       "schema": "events",
+      "name": "automations",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "events",
       "name": "outbox",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "events",
+      "name": "publications",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -5147,6 +5590,12 @@
     {
       "schema": "events",
       "name": "revisions",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "events",
+      "name": "rules",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -5165,6 +5614,12 @@
     {
       "schema": "integrations",
       "name": "bindings",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "integrations",
+      "name": "call_windows",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -5248,6 +5703,12 @@
     },
     {
       "schema": "notifications",
+      "name": "telegram_interactions",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "notifications",
       "name": "occurrences",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -5273,6 +5734,12 @@
     {
       "schema": "notifications",
       "name": "telegram_links",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "notifications",
+      "name": "telegram_updates",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -5333,6 +5800,12 @@
     {
       "schema": "agents",
       "name": "definitions",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "agents",
+      "name": "pending_events",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -5435,6 +5908,12 @@
     {
       "schema": "workflows",
       "name": "history",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "workflows",
+      "name": "worker_policies",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -6149,6 +6628,19 @@
     {
       "schema": "core",
       "table": "invitations",
+      "name": "created_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "invitations",
       "name": "redeem_until",
       "type": "bigint",
       "typeSchema": null,
@@ -6799,6 +7291,32 @@
     {
       "schema": "core",
       "table": "credentials",
+      "name": "created_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "credentials",
+      "name": "rotated_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "credentials",
       "name": "suspended",
       "type": "boolean",
       "typeSchema": null,
@@ -7113,6 +7631,19 @@
       "table": "shares",
       "name": "limit",
       "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "core",
+      "table": "shares",
+      "name": "created_at",
+      "type": "bigint",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -8449,6 +8980,188 @@
     },
     {
       "schema": "events",
+      "table": "automations",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "rule",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "event",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "state",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'queued'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "step",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "generation",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "created",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "due",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "started",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "approved_until",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "history",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'[]'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "values",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "cost",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
       "table": "outbox",
       "name": "id",
       "type": "uuid",
@@ -8618,6 +9331,71 @@
     },
     {
       "schema": "events",
+      "table": "publications",
+      "name": "app",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "publications",
+      "name": "key",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "publications",
+      "name": "digest",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "publications",
+      "name": "event",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "publications",
+      "name": "fields",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
       "table": "receipts",
       "name": "event",
       "type": "uuid",
@@ -8698,6 +9476,136 @@
       "schema": "events",
       "table": "revisions",
       "name": "revision",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "owner",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "source",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "topic",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "version",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "paused",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "definition",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "pins",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "created",
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -8957,6 +9865,19 @@
     {
       "schema": "integrations",
       "table": "bindings",
+      "name": "policy",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "bindings",
       "name": "kind",
       "type": "text",
       "typeSchema": null,
@@ -9002,6 +9923,45 @@
       "notNull": true,
       "dimensions": 0,
       "default": "true",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "call_windows",
+      "name": "binding",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "call_windows",
+      "name": "day",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "call_windows",
+      "name": "calls",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -9153,6 +10113,19 @@
       "schema": "integrations",
       "table": "connections",
       "name": "expires",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "connections",
+      "name": "refresh_until",
       "type": "bigint",
       "typeSchema": null,
       "notNull": false,
@@ -9782,6 +10755,19 @@
       "notNull": true,
       "dimensions": 0,
       "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "integrations",
+      "table": "targets",
+      "name": "appAuthorized",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -10725,6 +11711,32 @@
     {
       "schema": "notifications",
       "table": "deliveries",
+      "name": "reason",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "deliveries",
+      "name": "sent_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "deliveries",
       "name": "batch",
       "type": "uuid",
       "typeSchema": null,
@@ -10859,6 +11871,97 @@
       "type": "bigint",
       "typeSchema": null,
       "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "link",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "app",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "command",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "dedupe",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "expires",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -11207,6 +12310,32 @@
       "schema": "notifications",
       "table": "telegram_links",
       "name": "linked_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_updates",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_updates",
+      "name": "at",
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -12272,6 +13401,19 @@
     {
       "schema": "agents",
       "table": "controls",
+      "name": "paused_apps",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 1,
+      "default": "'{}'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "agents",
+      "table": "controls",
       "name": "paused",
       "type": "boolean",
       "typeSchema": null,
@@ -12432,6 +13574,58 @@
       "type": "uuid",
       "typeSchema": null,
       "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "agents",
+      "table": "pending_events",
+      "name": "agent",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "agents",
+      "table": "pending_events",
+      "name": "revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "agents",
+      "table": "pending_events",
+      "name": "occurred",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "agents",
+      "table": "pending_events",
+      "name": "event",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
       "dimensions": 0,
       "default": null,
       "generated": null,
@@ -13975,6 +15169,19 @@
     {
       "schema": "workflows",
       "table": "schedules",
+      "name": "installation_revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "schedules",
       "name": "owner",
       "type": "text",
       "typeSchema": null,
@@ -14416,6 +15623,97 @@
     },
     {
       "schema": "workflows",
+      "table": "worker_policies",
+      "name": "app",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "worker_policies",
+      "name": "state",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "worker_policies",
+      "name": "concurrency",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "worker_policies",
+      "name": "capacity",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "worker_policies",
+      "name": "start_minute",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "worker_policies",
+      "name": "end_minute",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "worker_policies",
+      "name": "revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
       "table": "reports",
       "name": "run",
       "type": "uuid",
@@ -14458,6 +15756,19 @@
       "table": "reports",
       "name": "compensated",
       "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "workflows",
+      "table": "runs",
+      "name": "installation_revision",
+      "type": "integer",
       "typeSchema": null,
       "notNull": false,
       "dimensions": 0,
@@ -16351,6 +17662,67 @@
     },
     {
       "schema": "core",
+      "table": "identity_audit",
+      "name": "credential_activity",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "target",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "action",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
+      "table": "identity_audit",
+      "name": "identity_audit_page",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "core",
       "table": "app_sessions",
       "name": "session_family",
       "nameExplicit": true,
@@ -16546,6 +17918,60 @@
     },
     {
       "schema": "events",
+      "table": "automations",
+      "name": "automation_once",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "rule",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "event",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "events",
+      "table": "automations",
+      "name": "automation_due",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "state",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "due",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "events",
       "table": "outbox",
       "name": "event_resource",
       "nameExplicit": true,
@@ -16600,6 +18026,60 @@
         },
         {
           "value": "id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "events",
+      "table": "publications",
+      "name": "publication_event",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "event",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "rule_trigger",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "source",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "topic",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "version",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -17237,6 +18717,26 @@
     },
     {
       "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "telegram_interaction_expiry",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "expires",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "notifications",
       "table": "occurrences",
       "name": "notification_once",
       "nameExplicit": true,
@@ -17282,6 +18782,26 @@
           "nullsFirst": false,
           "opclass": null
         },
+        {
+          "value": "at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_updates",
+      "name": "telegram_update_expiry",
+      "nameExplicit": true,
+      "columns": [
         {
           "value": "at",
           "isExpression": false,
@@ -17652,6 +19172,26 @@
       "columns": [
         {
           "value": "next",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "agents",
+      "table": "pending_events",
+      "name": "agent_pending_event",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "event",
           "isExpression": false,
           "asc": true,
           "nullsFirst": false,
@@ -18725,6 +20265,23 @@
     },
     {
       "schema": "events",
+      "table": "automations",
+      "name": "automations_rule_rules_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "rule"
+      ],
+      "schemaTo": "events",
+      "tableTo": "rules",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "events",
       "table": "receipts",
       "name": "receipts_event_outbox_id_fkey",
       "nameExplicit": false,
@@ -18789,6 +20346,23 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "integrations",
+      "table": "call_windows",
+      "name": "call_windows_binding_bindings_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "binding"
+      ],
+      "schemaTo": "integrations",
+      "tableTo": "bindings",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -19031,6 +20605,23 @@
     },
     {
       "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "telegram_interactions_link_telegram_links_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "link"
+      ],
+      "schemaTo": "notifications",
+      "tableTo": "telegram_links",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "notifications",
       "table": "occurrences",
       "name": "occurrences_item_inbox_id_fkey",
       "nameExplicit": false,
@@ -19044,6 +20635,23 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "agents",
+      "table": "pending_events",
+      "name": "pending_events_event_outbox_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "event"
+      ],
+      "schemaTo": "events",
+      "tableTo": "outbox",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
       "entityType": "fks"
     },
     {
@@ -19427,6 +21035,17 @@
     },
     {
       "schema": "events",
+      "table": "publications",
+      "name": "publications_pkey",
+      "columns": [
+        "app",
+        "key"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "events",
       "table": "receipts",
       "name": "receipts_pkey",
       "columns": [
@@ -19502,6 +21121,19 @@
       "columns": [
         "id",
         "revision"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "agents",
+      "table": "pending_events",
+      "name": "pending_events_pkey",
+      "columns": [
+        "agent",
+        "revision",
+        "occurred",
+        "event"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -19850,8 +21482,28 @@
     },
     {
       "schema": "events",
+      "table": "automations",
+      "name": "automations_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "events",
       "table": "outbox",
       "name": "outbox_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "events",
+      "table": "rules",
+      "name": "rules_pkey",
       "columns": [
         "id"
       ],
@@ -19884,6 +21536,16 @@
       "name": "bindings_pkey",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "integrations",
+      "table": "call_windows",
+      "name": "call_windows_pkey",
+      "columns": [
+        "binding"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -19990,6 +21652,16 @@
     },
     {
       "schema": "notifications",
+      "table": "telegram_interactions",
+      "name": "telegram_interactions_pkey",
+      "columns": [
+        "hash"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "notifications",
       "table": "occurrences",
       "name": "occurrences_pkey",
       "columns": [
@@ -20022,6 +21694,16 @@
       "schema": "notifications",
       "table": "telegram_links",
       "name": "telegram_links_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "notifications",
+      "table": "telegram_updates",
+      "name": "telegram_updates_pkey",
       "columns": [
         "id"
       ],
@@ -20234,6 +21916,16 @@
       "name": "approvals_pkey",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "workflows",
+      "table": "worker_policies",
+      "name": "worker_policies_pkey",
+      "columns": [
+        "app"
       ],
       "nameExplicit": false,
       "entityType": "pks"

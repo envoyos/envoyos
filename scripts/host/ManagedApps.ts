@@ -123,7 +123,9 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
   const { slug, id, revision, action } = request
   const path = directory(host, id)
   const current = yield* active(path)
-  if (!current?.app.managed || current.app.slug !== slug || current.app.id !== id) {
+  if (
+    !current?.app.managed || current.app.project !== host.project || current.app.slug !== slug || current.app.id !== id
+  ) {
     return yield* Effect.fail("This application is not managed here.")
   }
   const { app, dir } = current
@@ -151,7 +153,7 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
   if (action === "stop") {
     yield* writeText(stopped, "stopped")
     yield* route(host, app, false)
-    yield* runCompose(dir, id, "stop")
+    yield* runCompose(dir, app, "stop")
     yield* host.request({ action: "health", slug, revision, healthy: false })
     return
   }
@@ -166,7 +168,7 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
       Effect.tapError(() => writeText(file, prior).pipe(Effect.andThen(start(host, dir, app))))
     )
   } else {
-    if (action === "restart") yield* runCompose(dir, id, "restart")
+    if (action === "restart") yield* runCompose(dir, app, "restart")
     if (action === "repair") yield* docker(["pull", app.image])
     yield* start(host, dir, app)
     yield* checkOrigin(app)
@@ -225,7 +227,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
   for (const row of rows) {
     const path = directory(host, row.id)
     const current = yield* active(path)
-    if (!current?.app.managed) continue
+    if (!current?.app.managed || current.app.project !== host.project || current.app.id !== row.id) continue
     const { app, dir } = current
     const { release, publisher } = yield* readSigned(dir + "/release.json")
     const file = "/exchange/out/" + row.id + ".dump"
@@ -238,14 +240,14 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
         exportUntil = 0
       }
     }
-    let running = yield* Effect.isSuccess(container(row.id))
+    let running = yield* Effect.isSuccess(container(app))
     const stopped = yield* fs.exists(path + "/stopped")
     if (!row.pending && row.status === "active" && !stopped) {
-      yield* attach(postgres, row.id)
+      yield* attach(postgres, app)
       if (!running) running = yield* Effect.isSuccess(start(host, dir, app))
     } else if (!row.pending && running && (row.status === "disabled" || row.status === "removed" || stopped)) {
       yield* route(host, app, false)
-      yield* runCompose(dir, row.id, row.status === "removed" ? "down" : "stop")
+      yield* runCompose(dir, app, row.status === "removed" ? "down" : "stop")
       running = false
     }
     let cpu = ""
@@ -257,7 +259,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
         "--no-stream",
         "--format",
         "{{.CPUPerc}}|{{.MemUsage}}",
-        yield* container(row.id)
+        yield* container(app)
       ])
       ;[cpu, memory] = stats.split("|")
     }

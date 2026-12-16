@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Release } from "@envoyos/applications/Release"
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Effect, FileSystem, Schema } from "effect"
 import { databaseName, docker } from "./AppOperator.ts"
 import { write, writeText } from "./Installation.ts"
@@ -11,6 +12,7 @@ import { write, writeText } from "./Installation.ts"
 /** @internal */
 export const Deployment = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
+  project: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,62}$/)),
   slug: Release.fields.manifest.fields.id,
   version: Release.fields.version,
   origin: Schema.String,
@@ -24,12 +26,18 @@ export const Deployment = Schema.Struct({
 /** @internal */
 export type Deployment = typeof Deployment.Type
 
+// A restored cluster retains installation UUIDs. Never reuse the original host's containers or networks.
+/** @internal */
+export function workload(app: Deployment) {
+  return databaseName(app.id) + "_" + sha256Hex(app.project).slice(0, 16)
+}
+
 /** @internal */
 export function composeFile(app: Deployment) {
   const probe =
     "fetch('http://127.0.0.1:4100/health').then(r=>r.json()).then(v=>{if(!v.ready||v.id!==process.argv[1]||v.version!==process.argv[2])process.exit(1)}).catch(()=>process.exit(1))"
   return {
-    name: databaseName(app.id),
+    name: workload(app),
     services: {
       app: {
         image: app.image,
@@ -75,7 +83,7 @@ export function composeFile(app: Deployment) {
     },
     networks: app.manual
       ? { outbound: {} }
-      : { outbound: {}, local: { external: true, name: databaseName(app.id) + "_private" } }
+      : { outbound: {}, local: { external: true, name: workload(app) + "_private" } }
   }
 }
 
@@ -98,16 +106,23 @@ export const render = Effect.fn("Applications.render")(
 )
 
 /** @internal */
-export const runCompose = (path: string, id: string, ...args: Array<string>) =>
-  docker(["compose", "--env-file", path + "/app.env", "-f", path + "/compose.json", "-p", databaseName(id), ...args])
+export const runCompose = (path: string, app: Deployment, ...args: Array<string>) =>
+  docker(["compose", "--env-file", path + "/app.env", "-f", path + "/compose.json", "-p", workload(app), ...args])
 
 /** @internal */
-export const attach = Effect.fn("Applications.attach")(function*(postgres: string, id: string) {
-  const network = databaseName(id) + "_private"
+export const members = Effect.fnUntraced(function*(network: string, project: string) {
+  const owner = yield* docker(["network", "inspect", network, "--format", "{{index .Labels \"envoyos.project\"}}"])
+  if (owner !== project) return yield* Effect.fail("Another deployment owns this network.")
+  return yield* docker(["network", "inspect", network, "--format", "{{json .Containers}}"])
+})
+
+/** @internal */
+export const attach = Effect.fn("Applications.attach")(function*(postgres: string, app: Deployment) {
+  const network = workload(app) + "_private"
   if (!(yield* docker(["network", "ls", "--filter", "name=^" + network + "$", "-q"]))) {
-    yield* docker(["network", "create", "--internal", network])
+    yield* docker(["network", "create", "--internal", "--label", "envoyos.project=" + app.project, network])
   }
-  const attached = yield* docker(["network", "inspect", network, "--format", "{{json .Containers}}"])
+  const attached = yield* members(network, app.project)
   if (
     !Object.hasOwn(
       yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)))(attached),
@@ -119,10 +134,10 @@ export const attach = Effect.fn("Applications.attach")(function*(postgres: strin
 })
 
 /** @internal */
-export const detach = Effect.fn("Applications.detach")(function*(postgres: string, id: string) {
-  const network = databaseName(id) + "_private"
+export const detach = Effect.fn("Applications.detach")(function*(postgres: string, app: Deployment) {
+  const network = workload(app) + "_private"
   if (!(yield* docker(["network", "ls", "--filter", "name=^" + network + "$", "-q"]))) return
-  const attached = yield* docker(["network", "inspect", network, "--format", "{{json .Containers}}"])
+  const attached = yield* members(network, app.project)
   if (attached.includes(postgres)) yield* docker(["network", "disconnect", network, postgres])
   yield* docker(["network", "rm", network])
 })
@@ -183,7 +198,7 @@ export const migrate = Effect.fn("Applications.migrate")(
       "run",
       "--rm",
       "--network",
-      name + "_private",
+      workload(app) + "_private",
       "--user",
       "1000:1000",
       "--cap-drop=ALL",

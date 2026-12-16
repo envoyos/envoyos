@@ -441,6 +441,7 @@ it.effect("binds application authority and the image to the publisher before ins
 
 it("keeps operator settings outside the release and gives generated credentials precedence", () => {
   const app = {
+    project: "primary",
     id: "f29364ca-1158-4589-973a-027d2486aabb",
     slug: "journal",
     origin: "https://journal.example.org",
@@ -450,6 +451,10 @@ it("keeps operator settings outside the release and gives generated credentials 
     port: 4101,
     manual: false
   }
+  const restored = composeFile({ ...app, project: "restored", managed: true })
+  assert.notStrictEqual(restored.name, composeFile(app).name)
+  assert.notDeepEqual(restored.networks, composeFile(app).networks)
+  assert.isFalse("ports" in restored.services.app)
   assert.deepEqual(composeFile(app).services.app.env_file, [
     { path: "../settings.env", required: false, format: "raw" },
     { path: "./app.env", format: "raw" }

@@ -71,8 +71,8 @@ const recover = Effect.fnUntraced(function*(host: OperatorHost, row: typeof summ
 
 /** @internal */
 export const start = Effect.fnUntraced(function*(host: OperatorHost, dir: string, app: Deployment) {
-  yield* attach(yield* host.postgres, app.id)
-  yield* runCompose(dir, app.id, "up", "-d", "--wait", "--wait-timeout", "120")
+  yield* attach(yield* host.postgres, app)
+  yield* runCompose(dir, app, "up", "-d", "--wait", "--wait-timeout", "120")
   if (app.managed) yield* route(host, app, true)
 })
 
@@ -121,6 +121,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     // The owner's proxy already points at the previous port. Changing it requires an explicit flag.
     const deployment = {
       id,
+      project: host.project,
       slug,
       origin,
       version: release.version,
@@ -179,7 +180,8 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   if (
     sha256Hex(JSON.stringify(approved)) !== input.apply || approved.digest !== digest ||
     approved.publisher !== publisher ||
-    app.issuer !== host.issuer || approved.project !== host.project || slug !== app.slug || app.image !== release.image
+    app.project !== host.project || app.issuer !== host.issuer || approved.project !== host.project ||
+    slug !== app.slug || app.image !== release.image
   ) {
     return yield* Effect.fail("Release or target changed. Review a new plan.")
   }
@@ -221,11 +223,11 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   const rollback = Effect.gen(function*() {
     if (!app.manual) {
       if (app.managed) yield* route(host, app, false)
-      if (yield* fs.exists(dir + "/compose.json")) yield* runCompose(dir, id, "down")
+      if (yield* fs.exists(dir + "/compose.json")) yield* runCompose(dir, app, "down")
       if (previous) yield* start(host, previous.dir, previous.app)
       else {
         const postgres = yield* host.postgres
-        yield* detach(postgres, id)
+        yield* detach(postgres, app)
         yield* cleanupEmpty(postgres, id)
       }
     }
@@ -267,7 +269,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     yield* writeText(path + "/pending", input.apply)
     if (!app.manual) {
       const postgres = yield* host.postgres
-      yield* attach(postgres, id)
+      yield* attach(postgres, app)
       yield* migrate(postgres, dir, app, yield* fs.readFileString(path + "/migrator")).pipe(
         Effect.andThen(start(host, dir, app)),
         Effect.tapError(() => rollback)
@@ -333,9 +335,9 @@ export const manageApplication = Effect.fn("Applications.manage")(
         return yield* Effect.fail("Search deletions are still pending. Check the external index and retry purge.")
       }
       if (yield* fs.exists(path + "/postgres")) {
-        if (current) yield* runCompose(current.dir, id, "down")
+        if (current) yield* runCompose(current.dir, current.app, "down")
         const postgres = yield* host.postgres
-        yield* detach(postgres, id)
+        if (current) yield* detach(postgres, current.app)
         yield* dropDatabase(postgres, id)
       } else yield* Console.log("Delete the external database and application in your own hosting environment.")
     }
@@ -343,7 +345,7 @@ export const manageApplication = Effect.fn("Applications.manage")(
     if (action === "enable" && current) {
       if (!current.app.manual) yield* start(host, current.dir, current.app)
       yield* checkOrigin(current.app).pipe(
-        Effect.tapError(() => current.app.manual ? Effect.void : runCompose(current.dir, id, "stop"))
+        Effect.tapError(() => current.app.manual ? Effect.void : runCompose(current.dir, current.app, "stop"))
       )
       if (!row.healthy) {
         const result = yield* host.request({ action: "health", slug, revision, healthy: true })
@@ -357,7 +359,7 @@ export const manageApplication = Effect.fn("Applications.manage")(
     if (current && (action === "disable" || action === "remove")) {
       if (current.app.manual) {
         yield* Console.log("Access revoked. Stop the manual deployment in your hosting environment.")
-      } else yield* runCompose(current.dir, id, action === "disable" ? "stop" : "down")
+      } else yield* runCompose(current.dir, current.app, action === "disable" ? "stop" : "down")
     }
     yield* Console.log(JSON.stringify(changed, null, 2))
   }
@@ -391,7 +393,7 @@ export const reconcile = Effect.fn("Applications.reconcile")(function*(host: Ope
             }
           }
           if (row.status === "disabled" || row.status === "removed") {
-            yield* runCompose(current.dir, row.id, row.status === "disabled" ? "stop" : "down")
+            yield* runCompose(current.dir, current.app, row.status === "disabled" ? "stop" : "down")
           }
           yield* writeText(marker, state)
         }
@@ -417,7 +419,7 @@ export const stopApplications = Effect.fn("Applications.stop")(function*(project
     const path = directory + "/" + id
     const current = (yield* active(path, "pending")) ?? (yield* active(path))
     if (!current || current.app.manual) continue
-    yield* runCompose(current.dir, id, "stop")
+    yield* runCompose(current.dir, current.app, "stop")
     yield* fs.remove(path + "/observed", { force: true })
   }
 })

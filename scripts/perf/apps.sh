@@ -7,6 +7,9 @@ test -f "$dir/session.json"
 chmod 644 "$dir/tls.crt"
 catalog=scripts/catalog/tide.json
 image=$(jq -r '.descriptor|fromjson|.image' "$catalog")
+image=${PERF_TIDE_IMAGE:-$image}
+limit=${PERF_CONNECTIONS:-12}
+[[ $limit =~ ^([1-9]|[1-5][0-9]|6[0-4])$ ]] || exit 2
 version=$(jq -r '.descriptor|fromjson|.version' "$catalog")
 sql() {
   docker exec -i "$project-postgres-1" psql -Xq -U postgres -d "$1" -v ON_ERROR_STOP=1
@@ -34,7 +37,7 @@ SQL
   sql workspace <<SQL
 CREATE DATABASE $db;
 CREATE ROLE ${db}_m LOGIN CONNECTION LIMIT 2 PASSWORD '$migration';
-CREATE ROLE $db LOGIN CONNECTION LIMIT 12 PASSWORD '$password';
+CREATE ROLE $db LOGIN CONNECTION LIMIT $limit PASSWORD '$password';
 REVOKE ALL ON DATABASE $db FROM PUBLIC;
 GRANT CONNECT ON DATABASE $db TO $db, ${db}_m;
 SQL
@@ -48,6 +51,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE ${db}_m IN SCHEMA public GRANT USAGE,SELECT ON
 SQL
   docker run --rm --network "${project}_private" -e DATABASE_URL="postgresql://${db}_m:$migration@postgres/$db" "$image" node dist/server/Migrate.js
   sql "$db" <<< "REVOKE INSERT,UPDATE,DELETE ON app_migrations FROM $db;"
-  docker run -d "${args[@]}" -v "$PWD/scripts/perf/ready.mjs:/ready.mjs:ro" -v "$PWD/scripts/perf/timing.mjs:/timing.mjs:ro" -e NODE_OPTIONS="$(sed -n 's/^BENCH_NODE=//p' "$dir/env")" -e DATABASE_POOL_MAX=12 -e DATABASE_URL="postgresql://$db:$password@postgres/$db" "$image"
+  docker run -d "${args[@]}" -v "$PWD/scripts/perf/ready.mjs:/ready.mjs:ro" -v "$PWD/scripts/perf/timing.mjs:/timing.mjs:ro" -e NODE_OPTIONS="$(sed -n 's/^BENCH_NODE=//p' "$dir/env")" -e ENVOYOS_PROBE_FILE=true -e DATABASE_POOL_MAX="$limit" -e DATABASE_URL="postgresql://$db:$password@postgres/$db" "$image"
   docker exec "$project-tide" node /ready.mjs
 done

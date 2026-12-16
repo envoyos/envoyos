@@ -119,6 +119,7 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
     Effect.mapError(() => "dist/app.js must export a valid application.")
   )
 
+  if (!manifest.database) return yield* Effect.fail("Declare database reservations and issuer requirements in app.ts.")
   if (manifest.id !== pkg.name || manifest.version !== pkg.version) {
     return yield* Effect.fail("The application ID and version must match package.json.")
   }

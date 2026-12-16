@@ -49,7 +49,7 @@ const program = Effect.gen(function*() {
     yield* Effect.forkChild(worker.pipe(Effect.provide(FetchHttpClient.layer)))
     const browser = application.surfaces.some((surface: string) => surface === "web")
     const app = Layer.mergeAll(
-      health(application),
+      health(application, verifySchema),
       auth.routes,
       routes.pipe(Layer.provide(access)),
       browser ? web(application) : Layer.empty
@@ -60,7 +60,7 @@ const program = Effect.gen(function*() {
   yield* Config.Literals(["127.0.0.1", "localhost", "::1"], "HOST").pipe(Config.withDefault("127.0.0.1"))
   yield* migrations
 
-  return yield* HttpRouter.serve(Layer.mergeAll(routes, health(application), localOnly)).pipe(
+  return yield* HttpRouter.serve(Layer.mergeAll(routes, health(application, verifySchema, {local:true}), localOnly)).pipe(
     Layer.provide(server),
     Layer.launch
   )

@@ -1,0 +1,135 @@
+/**
+ * Test the same restricted pool used for requests. Keep diagnostics inside the container.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import * as PgClient from "@effect/sql-pg/PgClient"
+import type { Manifest } from "@envoyos/sdk/Application"
+import { Clock, Config, Effect, Layer, Option, Schedule } from "effect"
+import { HttpRouter, HttpServerResponse } from "effect/http"
+import { renameSync, writeFileSync } from "node:fs"
+import type { MigrationError } from "./Database.ts"
+
+/** @internal */
+type Capability = "unknown" | "disabled" | "available" | "unavailable"
+
+/** @internal */
+export const workers = new WeakMap<Manifest, { at: number; connected: boolean }>()
+
+const reach = (issuer: string) =>
+  Effect.tryPromise({
+    try: async (signal) => {
+      const response = await fetch(issuer + "/health/ready", { signal, redirect: "error" })
+      await response.body?.cancel()
+      return response.status === 200
+    },
+    catch: () => false
+  }).pipe(Effect.timeout("1500 millis"), Effect.orElseSucceed(() => false))
+
+/** @internal */
+export const probe = Effect.fnUntraced(function*(
+  verify: Effect.Effect<void, MigrationError>,
+  stats: Effect.Effect<{ used: number; max: number }>,
+  minimum: number,
+  issuer: Effect.Effect<boolean> | undefined,
+  required: boolean
+) {
+  let lastSuccess: number | null = null
+  const sample = Effect.gen(function*() {
+    const [result, connected] = yield* Effect.all([
+      verify.pipe(Effect.timeout("1200 millis"), Effect.result),
+      issuer ?? Effect.succeed(null)
+    ], { concurrency: "unbounded" })
+    const { used, max } = yield* stats
+    const database = max < minimum ? "undersized" : result._tag === "Success" ?
+      "ready" :
+      result.failure._tag === "MigrationError" && result.failure.reason !== "Database" ?
+      "migration" :
+      used >= max
+      ? "saturated"
+      : "unavailable"
+    const ready = database === "ready" && (!required || connected === true)
+    const sampledAt = yield* Clock.currentTimeMillis
+    if (ready) lastSuccess = sampledAt
+    return {
+      sampledAt,
+      lastSuccess,
+      database,
+      used,
+      max,
+      ready,
+      issuer: connected === null ? "disabled" : connected ? "available" : "unavailable"
+    }
+  })
+  return yield* Effect.cachedWithTTL(sample, "2 seconds")
+})
+
+/**
+ * Supply the complete journal verification used at startup. Local development can omit the issuer.
+ * @stability unstable
+ * @category routes
+ * @since 0.0.1
+ */
+export function health(
+  app: Manifest,
+  verify: Effect.Effect<void, MigrationError, PgClient.PgClient>,
+  options?: { readonly local?: boolean; readonly capabilities?: () => { ai: Capability; storage: Capability } }
+) {
+  return Layer.unwrap(Effect.gen(function*() {
+    const sql = yield* PgClient.PgClient
+    const issuer = yield* Config.option(Config.NonEmptyString("ENVOYOS_ISSUER"))
+    const managed = yield* Config.Boolean("ENVOYOS_PROBE_FILE").pipe(Config.withDefault(false))
+    const { id, version, format } = app
+    const sample = yield* probe(
+      verify.pipe(Effect.provideService(PgClient.PgClient, sql)),
+      sql.poolStats,
+      app.database?.minimum ?? 1,
+      Option.isSome(issuer) ? reach(issuer.value) : undefined,
+      !options?.local && (app.database?.requiresIssuer ?? true)
+    )
+    const startedAt = yield* Clock.currentTimeMillis
+    let written: number | undefined
+    const check = Effect.gen(function*() {
+      const status = yield* sample
+      if (managed && written !== status.sampledAt) {
+        const last = workers.get(app)
+        const worker = !app.jobs?.length || options?.local ? "disabled" : !last ?
+          status.sampledAt - startedAt > 60000 ? "stopped" : "starting" :
+          status.sampledAt - last.at > 60000
+          ? "stopped"
+          : last.connected
+          ? "available"
+          : "unavailable"
+        const details = { ...options?.capabilities?.(), ...status, worker }
+        yield* Effect.try(() => {
+          const path = "/tmp/envoyos-health"
+          writeFileSync(path + ".new", JSON.stringify(details), { mode: 0o600 })
+          renameSync(path + ".new", path)
+          writeFileSync(path + ".ready", (status.ready ? "1" : "0") + "\n", { mode: 0o600 })
+          written = status.sampledAt
+        }).pipe(Effect.catch(() => Effect.logWarning("Cannot write application diagnostics")))
+      }
+      return status.ready
+    })
+    if (managed) yield* check.pipe(Effect.repeat({ schedule: Schedule.spaced("15 seconds") }), Effect.forkScoped)
+    return Layer.merge(
+      HttpRouter.add(
+        "GET",
+        "/health/live",
+        HttpServerResponse.empty({ status: 204, headers: { "cache-control": "no-store" } })
+      ),
+      HttpRouter.add(
+        "GET",
+        "/health",
+        check.pipe(
+          Effect.map((ready) =>
+            HttpServerResponse.jsonUnsafe(
+              { id, version, format, ready },
+              { status: ready ? 200 : 503, headers: { "cache-control": "no-store" } }
+            )
+          )
+        )
+      )
+    )
+  }))
+}

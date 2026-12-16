@@ -10,6 +10,7 @@ import { Assignment, Command, leaseMs } from "@envoyos/sdk/Jobs"
 import { Cause, Clock, Config, Context, Effect, Exit, Option, Redacted, Schema, Stream, Tracer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { randomUUID } from "node:crypto"
+import { workers } from "./Readiness.ts"
 
 import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
 import { readStream, readValue } from "./ServiceResponse.ts"
@@ -124,6 +125,16 @@ export const run = Effect.fn("Worker.run")(function*<R>(
 
       return response
     },
+    Effect.tap(() =>
+      Effect.sync(() => {
+        workers.set(manifest, { at: Date.now(), connected: true })
+      })
+    ),
+    Effect.tapError(() =>
+      Effect.sync(() => {
+        workers.set(manifest, { at: Date.now(), connected: false })
+      })
+    ),
     Effect.mapError((error) => error instanceof WorkerError ? error : new WorkerError({ reason: "Unavailable" }))
   )
 

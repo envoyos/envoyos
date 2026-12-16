@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { DatabaseProfile } from "@envoyos/sdk/Application"
 import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
@@ -79,6 +80,49 @@ export const DatabaseStatus = Schema.Struct({
   deadRows: Schema.Int
 })
 
+const capability = Schema.Literals(["unknown", "available", "disabled", "unavailable"])
+const timestamp = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 8640000000000000 }))
+
+/** Allowlisted process observations for the installation owner.
+ * @stability unstable
+ * @category diagnostics
+ * @since 0.0.1
+ */
+export const AppSample = Schema.Struct({
+  sampledAt: timestamp,
+  lastSuccess: Schema.NullOr(timestamp),
+  database: Schema.Literals(["ready", "saturated", "undersized", "migration", "unavailable"]),
+  used: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 64 })),
+  max: ResourceLimits.fields.connections,
+  issuer: capability,
+  worker: Schema.Literals(["starting", "available", "disabled", "unavailable", "stopped"]),
+  ai: Schema.optionalKey(capability),
+  storage: Schema.optionalKey(capability),
+  ready: Schema.Boolean
+})
+
+/** Give the owner a corrective action without exposing application errors.
+ * @stability unstable
+ * @category diagnostics
+ * @since 0.0.1
+ */
+export function diagnosis(sample: typeof AppSample.Type | undefined, now: number) {
+  if (!sample || now - sample.sampledAt > 25000 || sample.sampledAt > now + 2000) {
+    return "Diagnostics stale. Check the app process and host clock."
+  }
+  switch (sample.database) {
+    case "migration":
+      return "Migration mismatch. Restore a matching database point or run the signed migrator."
+    case "saturated":
+      return "Pool saturated. Release long transactions or raise the connection limit."
+    case "undersized":
+      return "Pool too small. Raise the limit to the signed minimum."
+    case "unavailable":
+      return "Database unavailable. Check PostgreSQL and the runtime role."
+  }
+  if (!sample.ready) return "Required issuer unavailable. Check Core readiness, DNS and TLS."
+}
+
 /** @internal */
 export const DiagnosticsHost = Schema.Struct({
   sampledAt: Schema.Int,
@@ -93,6 +137,8 @@ export const DiagnosticsHost = Schema.Struct({
   apps: Schema.Array(Schema.Struct({
     id: ResourceRequest.fields.id,
     limits: ResourceLimits,
+    profile: Schema.optionalKey(DatabaseProfile),
+    sample: Schema.optionalKey(AppSample),
     attempts: Schema.Int
   })),
   incidents: Schema.Array(Incident)

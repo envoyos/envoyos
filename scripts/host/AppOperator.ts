@@ -108,24 +108,32 @@ FROM pg_roles WHERE rolname ~ '^app_[a-f0-9]{32}(_m)?$' AND rolconnlimit > 0
 `
 
 /** @internal */
-export const updateConnections = Effect.fnUntraced(function*(postgres: string, id: string, connections: number) {
-  const name = databaseName(id)
-  if (!Schema.is(ResourceLimits.fields.connections)(connections)) return yield* Effect.fail("Invalid connection limit.")
-  const result = yield* docker([
-    "exec",
-    "-i",
-    postgres,
-    "psql",
-    "-XwqAt",
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-U",
-    "postgres",
-    "-d",
-    "postgres"
-  ], connectionGuard(name, connections) + `ALTER ROLE ${name} CONNECTION LIMIT ${connections};\n`)
-  if (result === "exhausted") return yield* Effect.fail("Insufficient PostgreSQL connections. Lower the app limit.")
-})
+export const updateConnections = Effect.fnUntraced(
+  function*(postgres: string, id: string, connections: number, reviewOnly = false) {
+    const name = databaseName(id)
+    if (!Schema.is(ResourceLimits.fields.connections)(connections)) {
+      return yield* Effect.fail("Invalid connection limit.")
+    }
+    const result = yield* docker(
+      [
+        "exec",
+        "-i",
+        postgres,
+        "psql",
+        "-XwqAt",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres"
+      ],
+      connectionGuard(name, connections) +
+        (reviewOnly ? "SELECT 1;\n" : `ALTER ROLE ${name} CONNECTION LIMIT ${connections};\n`)
+    )
+    if (result === "exhausted") return yield* Effect.fail("Insufficient PostgreSQL connections. Lower the app limit.")
+  }
+)
 
 /** @internal */
 export const provision = Effect.fn("Applications.provision")(

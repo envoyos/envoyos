@@ -56,6 +56,7 @@ export const Review = Schema.Struct({
   optional: names,
   grants: names,
   previous: names,
+  connections: Schema.optionalKey(Schema.Int),
   fields: Schema.Array(Setting),
   official: Schema.Boolean,
   description: Schema.String,

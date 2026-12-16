@@ -22,14 +22,7 @@ export const server = Layer.unwrap(Effect.gen(function*() {
   return NodeHttpServer.layer(createServer, { host, port })
 }))
 
-/**
- * Expose application identity only after the router has acquired its dependencies.
- * @stability unstable
- * @category routes
- * @since 0.0.1
- */
-export const health = ({ id, version, format }: Manifest) =>
-  HttpRouter.add("GET", "/health", HttpServerResponse.jsonUnsafe({ id, version, format, ready: true }))
+export { health } from "./Readiness.ts"
 
 /**
  * Serve a built Vite entry and its flat assets directory alongside same-origin API routes.

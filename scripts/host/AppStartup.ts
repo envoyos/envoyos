@@ -1,0 +1,54 @@
+/**
+ * Recheck the recorded policy against the actual container and runtime login before starting a restored app.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Effect, FileSystem, Schema } from "effect"
+import { attach, type Deployment, poolProblem, resourceLimits, runCompose } from "./AppCompose.ts"
+import { databaseName, docker, type OperatorHost } from "./AppOperator.ts"
+import { readSigned } from "./AppRelease.ts"
+import { route } from "./AppRoutes.ts"
+
+const compose = Schema.fromJsonString(Schema.Struct({
+  services: Schema.Struct({ app: Schema.Struct({ environment: Schema.Struct({ DATABASE_POOL_MAX: Schema.String }) }) })
+}))
+
+/** @internal */
+export const verifyPool = Effect.fnUntraced(function*(postgres: string, dir: string, app: Deployment, staged?: number) {
+  const fs = yield* FileSystem.FileSystem
+  const { release } = yield* readSigned(dir + "/release.json")
+  if (release.image !== app.image || release.manifest.id !== app.slug || release.version !== app.version) {
+    return yield* Effect.fail("Restore the deployment kit matching this application.")
+  }
+  const profile = release.manifest.database
+  const expected = staged ?? (yield* resourceLimits(dir + "/..", profile)).connections
+  const issue = poolProblem(profile, expected)
+  if (issue) return yield* Effect.fail(issue)
+  const spec = yield* Schema.decodeUnknownEffect(compose)(yield* fs.readFileString(dir + "/compose.json"))
+  const actual = yield* docker([
+    "exec",
+    postgres,
+    "psql",
+    "-XwqAt",
+    "-U",
+    "postgres",
+    "-d",
+    "postgres",
+    "-c",
+    "SELECT rolconnlimit FROM pg_roles WHERE rolcanlogin AND rolname='" + databaseName(app.id) + "'"
+  ])
+  if (actual !== String(expected) || spec.services.app.environment.DATABASE_POOL_MAX !== actual) {
+    return yield* Effect.fail("Database limit mismatch. Restore the matching kit and PostgreSQL point before starting.")
+  }
+})
+
+/** @internal */
+export const start = Effect.fnUntraced(function*(host: OperatorHost, dir: string, app: Deployment, staged?: number) {
+  const postgres = yield* host.postgres
+  yield* verifyPool(postgres, dir, app, staged)
+  yield* attach(postgres, app)
+  yield* runCompose(dir, app, "up", "-d", "--wait", "--wait-timeout", "60").pipe(
+    Effect.mapError(() => "Startup failed. Check the runtime database, migration journal and issuer.")
+  )
+  if (app.managed) yield* route(host, app, true)
+})

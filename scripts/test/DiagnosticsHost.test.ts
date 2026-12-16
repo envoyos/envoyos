@@ -1,8 +1,8 @@
 import { assert, it } from "@effect/vitest"
-import { presets, ResourceRequest } from "@envoyos/protocol/DiagnosticsHost"
+import { AppSample, diagnosis, presets, ResourceRequest } from "@envoyos/protocol/DiagnosticsHost"
 import { Schema } from "effect"
 
-import { composeFile } from "../host/AppCompose.ts"
+import { composeFile, Deployment, poolProblem } from "../host/AppCompose.ts"
 import { shortage, updateIncidents } from "../host/DiagnosticsHost.ts"
 
 const capacity = { cores: 2, memoryMiB: 2048, availableMiB: 768, freeDiskMiB: 1024, diskMiB: 4096, load: 0 }
@@ -41,6 +41,9 @@ it("enforces approved limits and leaves managed restarts to the host", () => {
     image: "ghcr.io/example/example@sha256:" + "a".repeat(64),
     port: 4201
   }, presets.Small)
+  assert.equal(app.healthcheck.test[0], "CMD-SHELL")
+  assert.equal(app.healthcheck.start_interval, "2s")
+  assert.equal(app.healthcheck.interval, "30s")
   assert.equal(app.restart, "no")
   assert.equal(app.cpus, 0.5)
   assert.equal(app.mem_limit, "256m")
@@ -59,4 +62,35 @@ it("groups repeated failures, queues one recovery and reopens a later incident s
   assert.equal(next.length, 2)
   assert.equal(next[0].started, 4)
   assert.equal(next[1].resolved, 3)
+})
+
+it("rejects unsafe plans and contradictory signed reservations", () => {
+  const profile = { minimum: 5, recommended: 8, listeners: 1, workflows: 1, requiresIssuer: true }
+  assert.isTrue(Schema.is(Deployment.fields.database)(profile))
+  for (const change of [{ minimum: 2 }, { recommended: 4 }, { recommended: 65 }, { listeners: -1 }, { workflows: 4 }]) {
+    assert.isFalse(Schema.is(Deployment.fields.database)({ ...profile, ...change }))
+  }
+  assert.isString(poolProblem(undefined, 12))
+  for (const limit of [1, 2, 3, 4]) assert.isString(poolProblem(profile, limit))
+  for (const limit of [5, 8, 12]) assert.isUndefined(poolProblem(profile, limit))
+})
+
+it("strips private fields and distinguishes stale, saturated and optional failures", () => {
+  const sample = Schema.decodeUnknownSync(AppSample)({
+    sampledAt: 10,
+    lastSuccess: 10,
+    database: "ready",
+    used: 2,
+    max: 5,
+    issuer: "available",
+    worker: "stopped",
+    ai: "disabled",
+    storage: "unavailable",
+    ready: true,
+    sql: "private"
+  })
+  assert.isFalse(Object.hasOwn(sample, "sql"))
+  assert.isUndefined(diagnosis(sample, 12))
+  assert.match(diagnosis(sample, 26000)!, /stale/)
+  assert.match(diagnosis({ ...sample, database: "saturated", ready: false }, 12)!, /raise the connection limit/)
 })

@@ -20,6 +20,7 @@ export const Deployment = Schema.Struct({
   issuer: Schema.String,
   image: Release.fields.image,
   manual: Schema.Boolean,
+  database: Release.fields.manifest.fields.database,
   managed: Schema.optionalKey(Schema.Boolean),
   port: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 }))
 })
@@ -34,17 +35,35 @@ export function workload(app: Deployment) {
 }
 
 /** @internal */
-export const resourceLimits = Effect.fnUntraced(function*(path: string) {
+export const resourceLimits = Effect.fnUntraced(function*(path: string, profile?: Deployment["database"]) {
   const fs = yield* FileSystem.FileSystem
   const file = path + "/resources.json"
-  if (!(yield* fs.exists(file))) return presets.Standard
+  if (!(yield* fs.exists(file))) {
+    return { ...presets.Standard, connections: profile?.recommended ?? presets.Standard.connections }
+  }
   return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ResourceLimits))(yield* fs.readFileString(file))
+})
+
+/** @internal */
+export function poolProblem(profile: Deployment["database"], connections: number) {
+  if (!profile) return "Review rejected. Choose a release with signed database requirements."
+  if (connections < profile.minimum) {
+    return "Plan rejected. Raise the pool to at least " + profile.minimum + " connections before applying this release."
+  }
+}
+
+/** @internal */
+export const admitPool = Effect.fnUntraced(function*(path: string, profile: Deployment["database"]) {
+  const limits = yield* resourceLimits(path, profile)
+  const issue = poolProblem(profile, limits.connections)
+  if (issue) return yield* Effect.fail(issue)
+  return limits
 })
 
 /** @internal */
 export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type = presets.Standard) {
   const probe =
-    "fetch('http://127.0.0.1:4100/health').then(r=>r.json()).then(v=>{if(!v.ready||v.id!==process.argv[1]||v.version!==process.argv[2])process.exit(1)}).catch(()=>process.exit(1))"
+    "file=/tmp/envoyos-health.ready; test -f \"$$file\" && test \"$$(cat \"$$file\")\" = 1 && test \"$$(($$(date +%s)-$$(stat -c %Y \"$$file\")))\" -le 25"
   return {
     name: workload(app),
     services: {
@@ -66,7 +85,8 @@ export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type 
           ]
         },
         environment: {
-          ...app.managed ? { DATABASE_POOL_MAX: String(limits.connections) } : {},
+          DATABASE_POOL_MAX: String(limits.connections),
+          ENVOYOS_PROBE_FILE: "true",
           PORT: "4100",
           HOST: "0.0.0.0",
           ENVOYOS_INSTALLATION: app.id,
@@ -82,11 +102,12 @@ export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type 
         ...app.manual || app.managed ? { expose: ["4100"] } : { ports: ["127.0.0.1:" + app.port + ":4100"] },
         networks: app.manual ? ["outbound"] : ["outbound", "local"],
         healthcheck: {
-          test: ["CMD", "node", "-e", probe, app.slug, app.version],
+          test: ["CMD-SHELL", probe],
           timeout: "4s",
-          interval: "5s",
-          retries: 12,
-          start_period: "10s"
+          interval: "30s",
+          start_interval: "2s",
+          retries: 2,
+          start_period: "30s"
         },
         logging: { options: { "max-size": "10m", "max-file": "3" } }
       }
@@ -107,7 +128,7 @@ export const render = Effect.fn("Applications.render")(
     yield* write(path + "/deployment.json", app)
     yield* write(
       path + "/compose.json",
-      composeFile(app, app.managed ? yield* resourceLimits(path + "/..") : undefined)
+      composeFile(app, yield* resourceLimits(path + "/..", app.database))
     )
     yield* writeText(path + "/app.env", "DATABASE_URL=" + url + "\nENVOYOS_CREDENTIAL=" + credential + "\n")
     yield* writeText(

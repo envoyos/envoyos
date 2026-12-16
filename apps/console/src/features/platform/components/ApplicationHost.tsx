@@ -241,6 +241,7 @@ function Approval(
           {key} (optional)
         </label>
       ))}
+      {plan.connections && <p>Runtime pool · {plan.connections} PostgreSQL connections</p>}
       {plan.update && <p>Current permissions · {plan.previous.join(", ") || "None"}</p>}
       {changed ? !source && <p>Import the release again to change permissions.</p> : (
         <>
@@ -302,7 +303,7 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{updatesOnly ? "Application updates" : "Application host"}</h2>
         <span className="text-xs text-fg-muted">
-          {host.capacity} additional apps fit the database connection budget
+          {host.capacity} PostgreSQL slots available · Each app also needs two migration slots
         </span>
       </div>
       {host.inspectionErrors?.map((message) => <p key={message} role="alert">{message}</p>)}

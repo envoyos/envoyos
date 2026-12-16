@@ -20,7 +20,8 @@ const serve = (test) => Effect.scoped(Effect.gen(function*() {
   const response = yield* client.get(baseUrl + "/health").pipe(
     Effect.retry({ times: 100, schedule: Schedule.spaced("100 millis") })
   )
-  assert.equal((yield* response.json).id, application.id)
+  assert.equal(response.status, 200)
+  assert.deepEqual(yield* response.json, { id: application.id, version: application.version, format: 1, ready: true })
 
   const { entries } = yield* HttpApiClient.make(Api, { baseUrl })
   return yield* test(entries)

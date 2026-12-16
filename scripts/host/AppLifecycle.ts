@@ -7,21 +7,25 @@ import { fingerprint } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken, secretHex } from "@envoyos/crypto/Random"
 import { Console, Effect, FileSystem, Schema } from "effect"
-import { attach, checkOrigin, Deployment, detach, migrate, render, resourceLimits, runCompose } from "./AppCompose.ts"
-import { cleanupEmpty, dropDatabase, type OperatorHost, provision } from "./AppOperator.ts"
+import {
+  admitPool,
+  attach,
+  checkOrigin,
+  Deployment,
+  detach,
+  migrate,
+  render,
+  resourceLimits,
+  runCompose
+} from "./AppCompose.ts"
+import { cleanupEmpty, dropDatabase, type OperatorHost, provision, updateConnections } from "./AppOperator.ts"
 import { beforeUpdate, purgePoints, rollbackUpdate } from "./AppPoints.ts"
 import { readSigned } from "./AppRelease.ts"
 import { route } from "./AppRoutes.ts"
+import { start } from "./AppStartup.ts"
 import { active, plan, recover, root, summary } from "./AppState.ts"
 import { compatible } from "./Feed.ts"
 import { write, writeText } from "./Installation.ts"
-
-/** @internal */
-export const start = Effect.fnUntraced(function*(host: OperatorHost, dir: string, app: Deployment) {
-  yield* attach(yield* host.postgres, app)
-  yield* runCompose(dir, app, "up", "-d", "--wait", "--wait-timeout", "120")
-  if (app.managed) yield* route(host, app, true)
-})
 
 /** @internal */
 export const deployApplication = Effect.fn("Applications.deploy")(function*(host: OperatorHost, input: {
@@ -64,12 +68,14 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
         "Use update for an existing deployment, install for a new one. Check your operator directory."
       )
     }
-    if (previous && previous.app.manual !== input.manual) {
+    if (previous && (previous.app.manual !== input.manual || Boolean(previous.app.managed) !== host.managed)) {
       return yield* Effect.fail("Keep the current database and deployment mode on update.")
     }
 
-    // The owner's proxy already points at the previous port. Changing it requires an explicit flag.
+    const limits = yield* admitPool(root(host) + "/" + id, release.manifest.database)
+    if (!input.manual) yield* updateConnections(yield* host.postgres, id, limits.connections, true)
     const deployment = {
+      ...release.manifest.database ? { database: release.manifest.database } : {},
       id,
       project: host.project,
       slug,
@@ -79,10 +85,12 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       issuer: host.issuer,
       manual: input.manual,
       ...host.managed ? { managed: true } : {},
+      // Existing proxies still target the previous port.
       port: input.port ?? previous?.app.port ?? 4201
     }
     const reviewed = yield* Schema.decodeUnknownEffect(plan)({
       deployment,
+      connections: limits.connections,
       project: host.project,
       revision,
       digest,
@@ -102,7 +110,8 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
           previous: previous?.app,
           deployment,
           resources: {
-            cpu: 1,
+            connections: limits.connections,
+            cpu: limits.cpu,
             memory: "512 MiB",
             processes: 128,
             database: input.manual
@@ -131,12 +140,16 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     sha256Hex(JSON.stringify(approved)) !== input.apply || approved.digest !== digest ||
     approved.publisher !== publisher ||
     app.project !== host.project || app.issuer !== host.issuer || approved.project !== host.project ||
-    slug !== app.slug || app.image !== release.image
+    Boolean(app.managed) !== host.managed || slug !== app.slug || app.image !== release.image
   ) {
     return yield* Effect.fail("Release or target changed. Review a new plan.")
   }
   const { id, origin } = app
   const path = root(host) + "/" + id
+  if (!input.abort) {
+    const limits = yield* admitPool(path, release.manifest.database)
+    if (limits.connections !== approved.connections) return yield* Effect.fail("Pool limit changed. Review a new plan.")
+  }
   const dir = path + "/" + input.apply
   if ((yield* fs.exists(path + "/candidate")) && (yield* fs.readFileString(path + "/candidate")) === input.apply) {
     const result = yield* host.request({ action: "doctor", slug })
@@ -174,9 +187,15 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     if (!app.manual) {
       if (app.managed) yield* route(host, app, false)
       if (yield* fs.exists(dir + "/compose.json")) yield* runCompose(dir, app, "down")
-      if (previous && app.managed) yield* rollbackUpdate(host, previous.app, operation)
-      if (previous) yield* start(host, previous.dir, previous.app)
-      else {
+      if (previous) yield* rollbackUpdate(host, previous.app, operation)
+      if (previous) {
+        yield* updateConnections(
+          yield* host.postgres,
+          id,
+          (yield* resourceLimits(path, previous.app.database)).connections
+        )
+        yield* start(host, previous.dir, previous.app)
+      } else {
         const postgres = yield* host.postgres
         yield* detach(postgres, app)
         yield* cleanupEmpty(postgres, id)
@@ -200,7 +219,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
         id,
         yield* fs.readFileString(path + "/postgres"),
         yield* fs.readFileString(path + "/migrator"),
-        app.managed ? (yield* resourceLimits(path)).connections : undefined
+        approved.connections
       )
     }
     yield* progress(1)
@@ -211,6 +230,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       const { credential } = yield* Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.String }))(result)
       yield* writeText(dir + "/credential", credential)
     }
+    yield* write(dir + "/release.json", signed)
     if (host.managed) yield* writeText(dir + "/settings.env", input.environment ?? "")
     yield* render(
       dir,
@@ -222,7 +242,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     if (!app.manual) {
       const postgres = yield* host.postgres
       yield* attach(postgres, app)
-      if (previous && app.managed) {
+      if (previous) {
         yield* beforeUpdate(host, previous.app, operation).pipe(Effect.tapError(() => rollback))
       }
       yield* migrate(postgres, dir, app, yield* fs.readFileString(path + "/migrator")).pipe(
@@ -289,7 +309,7 @@ export const manageApplication = Effect.fn("Applications.manage")(
       if (row.cleanupPending) {
         return yield* Effect.fail("Search deletions are still pending. Check the external index and retry purge.")
       }
-      if (current?.app.managed) yield* purgePoints(host, current.app)
+      if (current && !current.app.manual) yield* purgePoints(host, current.app)
       if (yield* fs.exists(path + "/postgres")) {
         if (current) yield* runCompose(current.dir, current.app, "down")
         const postgres = yield* host.postgres

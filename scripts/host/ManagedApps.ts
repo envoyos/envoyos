@@ -8,11 +8,12 @@ import { Clock, Effect, FileSystem, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { attach, checkOrigin, runCompose } from "./AppCompose.ts"
-import { deployApplication, manageApplication, start } from "./AppLifecycle.ts"
+import { deployApplication, manageApplication } from "./AppLifecycle.ts"
 import { databaseName, docker, type OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { container, route } from "./AppRoutes.ts"
 import { environment, saved, settingsFor, tidePublisher } from "./AppSettings.ts"
+import { start } from "./AppStartup.ts"
 import { active, recover, summary } from "./AppState.ts"
 import { capacityCheck, restartStopped } from "./DiagnosticsHost.ts"
 import { writeText } from "./Installation.ts"
@@ -65,6 +66,7 @@ const review = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
     onPlan: (plan, approval) => {
       result = {
         id: plan.deployment.id,
+        connections: plan.connections,
         slug,
         name,
         version,
@@ -215,9 +217,6 @@ export const perform = Effect.fn("Agent.perform")(
     const values = yield* environment(plan.fields, yield* saved(current?.dir), request.settings)
     yield* capacityCheck(host, plan.id)
     yield* docker(["pull", plan.image]).pipe(Effect.mapError(() => "Image download failed. Verify registry access."))
-    const dir = path + "/" + plan.approval
-    yield* fs.makeDirectory(dir, { recursive: true, mode: 0o700 })
-    yield* fs.copyFile(file, dir + "/release.json")
     yield* deployApplication(host, {
       ...defaults,
       file,
@@ -332,5 +331,5 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
       return Effect.logWarning("Could not inspect application " + row.slug)
     }))
   }
-  return { managed, inspectionErrors, capacity: Math.max(0, Math.floor(Number(slots) / 14)) }
+  return { managed, inspectionErrors, capacity: Math.max(0, Number(slots)) }
 })

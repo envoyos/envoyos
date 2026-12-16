@@ -114,6 +114,27 @@ export const Setting = Schema.Struct({
   choices: Schema.optionalKey(Schema.Array(displayName).check(Schema.isMinLength(1), Schema.isMaxLength(32)))
 })
 
+const connections = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 64 }))
+const reserved = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 63 }))
+
+/** Signed runtime pool requirements. Leave at least one connection for foreground requests.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const DatabaseProfile = Schema.Struct({
+  minimum: connections,
+  recommended: connections,
+  listeners: reserved,
+  workflows: reserved,
+  requiresIssuer: Schema.Boolean
+}).check(
+  Schema.makeFilter((p) =>
+    p.minimum <= p.recommended && p.listeners + p.workflows < p.minimum ||
+    "Invalid database reservations or recommendation"
+  )
+)
+
 /**
  * The application version is independent of the manifest wire version.
  * @stability unstable
@@ -151,7 +172,8 @@ export const Manifest = Schema.Struct({
       tools: Schema.Boolean
     })).check(Schema.isMaxLength(64))
   ),
-  capabilities: Schema.Struct({ required: names, optional: names })
+  capabilities: Schema.Struct({ required: names, optional: names }),
+  database: Schema.optionalKey(DatabaseProfile)
 }).check(
   Schema.makeFilter(
     (

@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import type { Agent, Managed, Request } from "@envoyos/protocol/Agent"
-import { presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
+import { diagnosis, presets, ResourceLimits } from "@envoyos/protocol/DiagnosticsHost"
 import { Button } from "@envoyos/ui/button"
 import { Input } from "@envoyos/ui/input"
 import { Schema } from "effect"
@@ -27,10 +27,13 @@ function draft(limits: Limits) {
   return { cpu: String(limits.cpu), memoryMiB: String(limits.memoryMiB), connections: String(limits.connections) }
 }
 
-function Resources({ app, expected, send, disabled }: Actions & { app: typeof Managed.Type; expected: Limits }) {
+function Resources(
+  { app, expected, send, disabled, minimum }: Actions & { minimum: number; app: typeof Managed.Type; expected: Limits }
+) {
   const [values, setValues] = useState(() => draft(expected))
   const next = { cpu: Number(values.cpu), memoryMiB: Number(values.memoryMiB), connections: Number(values.connections) }
-  const allowed = Schema.is(ResourceLimits)(next) && fields.some(({ key }) => expected[key] !== next[key])
+  const allowed = next.connections >= minimum && Schema.is(ResourceLimits)(next) &&
+    fields.some(({ key }) => expected[key] !== next[key])
   return (
     <details className="rounded-lg border p-3">
       <summary className="cursor-pointer">
@@ -57,6 +60,7 @@ function Resources({ app, expected, send, disabled }: Actions & { app: typeof Ma
               <Input
                 type="number"
                 {...bounds}
+                min={key === "connections" ? minimum : bounds.min}
                 required
                 value={values[key]}
                 onChange={(event) => setValues({ ...values, [key]: event.target.value })}
@@ -64,6 +68,9 @@ function Resources({ app, expected, send, disabled }: Actions & { app: typeof Ma
             </label>
           ))}
         </div>
+        {next.connections < minimum && (
+          <p role="alert">Plan rejected. This release needs at least {minimum} connections.</p>
+        )}
         <p>
           Changing limits restarts a running app and can interrupt requests. A stopped app stays stopped. Lowering the
           connection limit affects new connections.
@@ -91,6 +98,47 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
         {capacity.load} · {size(capacity.availableMiB)} of {size(capacity.memoryMiB)} RAM available ·{" "}
         {size(capacity.freeDiskMiB)} of {size(capacity.diskMiB)} database storage free
       </p>
+      {Date.now() - snapshot.sampledAt > 180000 && (
+        <p role="status">Host diagnostics stale. Check the host service before changing limits.</p>
+      )}
+      {apps.map(({ id, sample, profile }) => {
+        const app = host.managed.find((row) => row.id === id)
+        if (!app) return null
+        const reason = diagnosis(sample, snapshot.sampledAt)
+        return (
+          <article key={id}>
+            <h4 className="font-medium">{app.slug} · {app.running ? "Process running" : "Process stopped"}</h4>
+            {app.running && (
+              <>
+                <p>{reason ?? (app.healthy ? "Ready for requests" : "Public route failed. Check DNS and TLS.")}</p>
+                {sample && (
+                  <>
+                    <p>
+                      Pool {sample.used}/{sample.max} busy · Database {sample.database} · Issuer {sample.issuer}{" "}
+                      · Worker {sample.worker}
+                    </p>
+                    <p>
+                      Sample age at host check{" "}
+                      {Math.max(0, Math.round((snapshot.sampledAt - sample.sampledAt) / 1000))}s · Last ready{" "}
+                      {sample.lastSuccess ? new Date(sample.lastSuccess).toLocaleString() : "never"}
+                    </p>
+                    {sample.ai && <p>Last observed AI {sample.ai} · Storage {sample.storage}</p>}
+                    {(sample.ai === "unavailable" || sample.storage === "unavailable") && (
+                      <p>Check provider configuration and app grants.</p>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {profile && (
+              <p>
+                Minimum {profile.minimum} · Recommended {profile.recommended} · Reserved for listeners{" "}
+                {profile.listeners} and workflows {profile.workflows}
+              </p>
+            )}
+          </article>
+        )
+      })}
       {incidents.length === 0 ?
         <p>No open or recent incidents.</p> :
         (
@@ -142,10 +190,19 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
           ))}
         </ul>
       </details>
-      {apps.map(({ id, limits }) => {
+      {apps.map(({ id, limits, profile }) => {
         const app = host.managed.find((item) => item.id === id)
         return app?.status === "active"
-          ? <Resources key={id + JSON.stringify(limits)} app={app} expected={limits} send={send} disabled={disabled} />
+          ? (
+            <Resources
+              minimum={profile?.minimum ?? 1}
+              key={id + JSON.stringify(limits)}
+              app={app}
+              expected={limits}
+              send={send}
+              disabled={disabled}
+            />
+          )
           : null
       })}
     </section>

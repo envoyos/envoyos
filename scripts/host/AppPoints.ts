@@ -12,6 +12,7 @@ import type { OperatorHost } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
 import { route } from "./AppRoutes.ts"
 import { environment, saved, settingsFor } from "./AppSettings.ts"
+import { verifyPool } from "./AppStartup.ts"
 import { active, summary } from "./AppState.ts"
 import { write, writeText } from "./Installation.ts"
 import { discard, ownsPoint, replace, snapshot, storedPoints } from "./PointDatabase.ts"
@@ -99,7 +100,8 @@ const capture = Effect.fnUntraced(
 const installed = Effect.fnUntraced(function*(host: OperatorHost, id: string, slug: string) {
   const current = yield* active(directory(host, id))
   if (
-    !host.managed || !current?.app.managed || current.app.id !== id || current.app.slug !== slug ||
+    !current || current.app.manual || Boolean(current.app.managed) !== host.managed || current.app.id !== id ||
+    current.app.slug !== slug ||
     current.app.project !== host.project
   ) {
     return yield* Effect.fail("The application is not managed by this host.")
@@ -140,6 +142,7 @@ export const purgePoints = Effect.fnUntraced(function*(host: OperatorHost, app: 
 export const runPoint = Effect.fn("Agent.runPoint")(
   function*(host: OperatorHost, request: typeof PointRequest.Type, ticket: string) {
     const fs = yield* FileSystem.FileSystem
+    if (!host.managed) return yield* Effect.fail("Restore points require the Console agent.")
     const { id, slug, revision } = request
     const { app, dir } = yield* installed(host, id, slug)
     const root = directory(host, id)
@@ -168,6 +171,7 @@ export const runPoint = Effect.fn("Agent.runPoint")(
     if (request.confirm !== slug || request.point === ticket) {
       return yield* Effect.fail("Type the exact application name.")
     }
+    yield* verifyPool(postgres, dir, app)
     const selected = yield* load(host, id, request.point)
     if (
       selected.publisher !== publisher || selected.point.slug !== slug || selected.schema.max < release.schema.min ||

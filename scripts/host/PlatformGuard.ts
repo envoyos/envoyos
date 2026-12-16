@@ -5,7 +5,7 @@
  */
 import { Clock, Config, Effect, FileSystem, Schema } from "effect"
 import { Version } from "../distribution/Manifest.ts"
-import { Deployment } from "./AppCompose.ts"
+import { admitPool, Deployment } from "./AppCompose.ts"
 import { readSigned } from "./AppRelease.ts"
 import { active } from "./AppState.ts"
 import { compatible } from "./Feed.ts"
@@ -55,6 +55,7 @@ export const checkPlatform = Effect.fnUntraced(function*(version: string, freeze
       const current = yield* active(path)
       if (!current) continue
       const { release } = yield* readSigned(current.dir + "/release.json")
+      yield* admitPool(path, release.manifest.database)
       if (!compatible(release, version)) {
         return yield* Effect.fail(current.app.slug + " does not support EnvoyOS " + version + ".")
       }

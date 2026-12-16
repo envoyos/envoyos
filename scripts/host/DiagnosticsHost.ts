@@ -5,8 +5,10 @@
  */
 import type { Agent } from "@envoyos/protocol/Agent"
 import {
+  AppSample,
   Capacity,
   DatabaseStatus,
+  diagnosis,
   type DiagnosticsHost,
   Incident,
   type ResourceLimits,
@@ -14,10 +16,11 @@ import {
 } from "@envoyos/protocol/DiagnosticsHost"
 import { Clock, Effect, FileSystem, Schema } from "effect"
 
-import { checkOrigin, composeFile, type Deployment, resourceLimits } from "./AppCompose.ts"
-import { start } from "./AppLifecycle.ts"
+import { checkOrigin, composeFile, type Deployment, poolProblem, resourceLimits } from "./AppCompose.ts"
 import { databaseName, docker, type OperatorHost, updateConnections } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
+import { container } from "./AppRoutes.ts"
+import { start } from "./AppStartup.ts"
 import { active, summary } from "./AppState.ts"
 import { write } from "./Installation.ts"
 
@@ -83,11 +86,15 @@ export const setResources = Effect.fn("Agent.setResources")(
       current.app.project !== host.project
     ) return yield* Effect.fail("Wrong host for this application.")
     const { app, dir } = current
+    const signed = yield* readSigned(dir + "/release.json")
     if (
-      row.digest !== (yield* readSigned(dir + "/release.json")).digest || row.image !== app.image ||
+      row.digest !== signed.digest || row.image !== app.image ||
       row.origin !== app.origin
     ) return yield* Effect.fail("Restore the matching deployment kit.")
-    const previous = yield* resourceLimits(path)
+    const profile = signed.release.manifest.database
+    const issue = poolProblem(profile, connections)
+    if (issue) return yield* Effect.fail(issue)
+    const previous = yield* resourceLimits(path, profile)
     if (equalLimits(previous, next)) return
     if (!equalLimits(previous, expected)) {
       return yield* Effect.fail("Resource limits changed. Refresh and review again.")
@@ -102,7 +109,7 @@ export const setResources = Effect.fn("Agent.setResources")(
     const apply = Effect.fnUntraced(function*(limits: Limits) {
       yield* write(dir + "/compose.json", composeFile(app, limits))
       if (!stopped) {
-        yield* start(host, dir, app)
+        yield* start(host, dir, app, limits.connections)
         yield* checkOrigin(app)
       }
     })
@@ -132,6 +139,15 @@ export const restartStopped = Effect.fn("Agent.restartStopped")(
     yield* write(file, { count: prior.count + 1, next: now + 60000 * 2 ** prior.count })
     return yield* Effect.isSuccess(start(host, dir, app))
   }
+)
+
+const readSample = Effect.fnUntraced(
+  function*(app: Deployment) {
+    const raw = yield* docker(["exec", yield* container(app), "head", "-c", "4096", "/tmp/envoyos-health"])
+    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(AppSample))(raw)
+  },
+  Effect.timeout("3 seconds"),
+  Effect.orElseSucceed(() => undefined)
 )
 
 const database = Effect.fnUntraced(function*(postgres: string, name: string, label: string) {
@@ -251,7 +267,6 @@ const alerts = Effect.fnUntraced(function*(host: OperatorHost, issues: ReadonlyM
 export const diagnostics = Effect.fn("Agent.diagnostics")(function*(host: OperatorHost, managed: Managed) {
   const fs = yield* FileSystem.FileSystem
   const postgres = yield* host.postgres
-  const sampledAt = yield* Clock.currentTimeMillis
   const [usage, containers, workspace] = yield* Effect.all([
     capacity(postgres),
     services(host.project),
@@ -278,7 +293,12 @@ export const diagnostics = Effect.fn("Agent.diagnostics")(function*(host: Operat
     const path = directory(host, app.id)
     const file = path + "/restarts.json"
     const retry = yield* attempts(file)
-    const limits = yield* resourceLimits(path)
+    const current = yield* active(path)
+    const profile = current?.app.database
+    const limits = yield* resourceLimits(path, profile)
+    const sample = current && app.running ? yield* readSample(current.app) : undefined
+    const now = yield* Clock.currentTimeMillis
+    const reason = diagnosis(sample, now)
     const db = yield* Effect.result(database(postgres, databaseName(app.id), app.slug))
     if (db._tag === "Success") databases.push(db.success)
     else issues.set("probe." + app.slug, app.slug + " database diagnostics unavailable. Check PostgreSQL.")
@@ -291,26 +311,37 @@ export const diagnostics = Effect.fn("Agent.diagnostics")(function*(host: Operat
               ? " exhausted automatic restarts. Check logs and repair."
               : " stopped unexpectedly. Automatic restart pending.")
         )
+      } else if (reason) {
+        issues.set("app." + app.slug, app.slug + " · " + reason)
       } else if (!app.healthy) {
         issues.set(
           "app." + app.slug,
           app.slug + " is running but its public health check failed. Check routes and logs."
         )
-      } else if (retry.count > 0 && sampledAt >= retry.next) yield* fs.remove(file, { force: true })
+      } else if (retry.count > 0 && now >= retry.next) yield* fs.remove(file, { force: true })
+      if (app.running && sample && !reason) {
+        if (sample.worker === "stopped" || sample.worker === "unavailable") {
+          issues.set("worker." + app.slug, app.slug + " worker unavailable. Check its credential and grants.")
+        }
+        if (sample.issuer === "unavailable") {
+          issues.set("issuer." + app.slug, app.slug + " issuer unavailable. Check Core and DNS.")
+        }
+      }
       if (parseFloat(app.cpu) >= limits.cpu * 90) {
         issues.set("cpu." + app.slug, app.slug + " is near its CPU limit. Inspect jobs and request traces.")
       }
     }
-    apps.push({ id: app.id, limits, attempts: retry.count })
+    apps.push({ id: app.id, limits, attempts: retry.count, ...profile ? { profile } : {}, ...sample ? { sample } : {} })
   }
   for (const row of databases) {
-    if (row.sessions >= row.limit * 0.9) {
+    if (row.active >= row.limit * 0.9) {
       issues.set("sessions." + row.name, row.name + " is near its database connection limit.")
     }
     if (row.blocked || row.longQueries || row.idleTransactions) {
       issues.set("queries." + row.name, row.name + " has slow queries, idle transactions or lock waits.")
     }
   }
+  const sampledAt = yield* Clock.currentTimeMillis
   return {
     sampledAt,
     capacity: usage,

@@ -17,6 +17,7 @@ export const Deployment = Schema.Struct({
   issuer: Schema.String,
   image: Release.fields.image,
   manual: Schema.Boolean,
+  managed: Schema.optionalKey(Schema.Boolean),
   port: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 }))
 })
 
@@ -43,7 +44,7 @@ export function composeFile(app: Deployment) {
         pids_limit: 128,
         ...app.manual ? {} : {
           env_file: [
-            { path: "../settings.env", required: false, format: "raw" },
+            { path: app.managed ? "./settings.env" : "../settings.env", required: false, format: "raw" },
             { path: "./app.env", format: "raw" }
           ]
         },
@@ -60,7 +61,7 @@ export function composeFile(app: Deployment) {
             } :
             {}
         },
-        ...app.manual ? { expose: ["4100"] } : { ports: ["127.0.0.1:" + app.port + ":4100"] },
+        ...app.manual || app.managed ? { expose: ["4100"] } : { ports: ["127.0.0.1:" + app.port + ":4100"] },
         networks: app.manual ? ["outbound"] : ["outbound", "local"],
         healthcheck: {
           test: ["CMD", "node", "-e", probe, app.slug, app.version],

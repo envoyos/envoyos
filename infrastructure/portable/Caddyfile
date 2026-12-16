@@ -1,8 +1,10 @@
 {
-	admin off
+	admin unix//tmp/control.sock
 	persist_config off
 	auto_https off
 }
+
+import /tmp/routes/*.caddy
 
 http://mcp.{$DOMAIN}:8080 {
 	handle /mcp {

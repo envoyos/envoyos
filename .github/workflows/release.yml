@@ -81,11 +81,13 @@ jobs:
       amd64_server: ${{ steps.build.outputs.amd64_server }}
       amd64_web: ${{ steps.build.outputs.amd64_web }}
       amd64_maintenance: ${{ steps.build.outputs.amd64_maintenance }}
+      amd64_agent: ${{ steps.build.outputs.amd64_agent }}
       amd64_collector: ${{ steps.build.outputs.amd64_collector }}
       amd64_recovery: ${{ steps.build.outputs.amd64_recovery }}
       arm64_server: ${{ steps.build.outputs.arm64_server }}
       arm64_web: ${{ steps.build.outputs.arm64_web }}
       arm64_maintenance: ${{ steps.build.outputs.arm64_maintenance }}
+      arm64_agent: ${{ steps.build.outputs.arm64_agent }}
       arm64_collector: ${{ steps.build.outputs.arm64_collector }}
       arm64_recovery: ${{ steps.build.outputs.arm64_recovery }}
     steps:
@@ -119,6 +121,7 @@ jobs:
           build server infrastructure/server.Dockerfile . --build-arg "REVISION=$GITHUB_SHA"
           build recovery infrastructure/backup/Dockerfile infrastructure/backup --build-arg "IMAGE=$root/server@$digest"
           build maintenance infrastructure/maintenance/Dockerfile .
+          build agent infrastructure/agent.Dockerfile .
           build collector infrastructure/maintenance/collector.Dockerfile .
           build web infrastructure/portable/web.Dockerfile . --build-arg "REVISION=$GITHUB_SHA"
       - name: Verify provider-free setup and recovery on the native runner
@@ -164,7 +167,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for role in server web recovery maintenance collector; do
+          for role in server web recovery maintenance agent collector; do
             ref="ghcr.io/${GITHUB_REPOSITORY,,}/$role"
             amd=$(jq -er --arg key "amd64_$role" '.[$key]' <<< "$DIGESTS")
             arm=$(jq -er --arg key "arm64_$role" '.[$key]' <<< "$DIGESTS")
@@ -248,7 +251,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for role in server web recovery maintenance collector; do
+          for role in server web recovery maintenance agent collector; do
             ref="ghcr.io/$GITHUB_REPOSITORY/$role"
             image=$(jq -er --arg role "$role" '.payload | @base64d | fromjson | .images[$role]' "$RELEASE_DIR/$CHANNEL.json")
             [[ "$image" == "$ref@sha256:"* ]]

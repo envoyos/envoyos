@@ -1,5 +1,5 @@
 #!/bin/sh
-# Verify the three images together before promoting a platform build.
+# Verify the installation images together before promoting a platform build.
 set -eu
 export OS_DOMAIN=example.test OS_HOME_SUBDOMAIN=home
 project="envoyos-test-$(openssl rand -hex 10)"
@@ -8,6 +8,7 @@ compose() {
 }
 trap 'compose down -v --timeout 10' EXIT
 compose up -d
+compose exec -T agent test -S /var/run/docker.sock
 for attempt in $(seq 1 90); do
   if compose exec -T server grep -q '"ok":true' /run/backup-reports/core/restore.json; then break; fi
   if [ "$attempt" = 90 ]; then compose logs --tail 30 backup; exit 1; fi

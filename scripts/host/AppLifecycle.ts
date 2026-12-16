@@ -10,6 +10,7 @@ import { Console, Effect, FileSystem, Schema } from "effect"
 import { attach, checkOrigin, Deployment, detach, migrate, render, runCompose } from "./AppCompose.ts"
 import { cleanupEmpty, dropDatabase, type OperatorHost, provision } from "./AppOperator.ts"
 import { readSigned } from "./AppRelease.ts"
+import { route } from "./AppRoutes.ts"
 import { write, writeText } from "./Installation.ts"
 
 const plan = Schema.Struct({
@@ -22,7 +23,8 @@ const plan = Schema.Struct({
   publisher: fingerprint
 })
 
-const summary = Schema.Struct({
+/** @internal */
+export const summary = Schema.Struct({
   id: Deployment.fields.id,
   slug: Deployment.fields.slug,
   status: Schema.String,
@@ -38,7 +40,8 @@ const summary = Schema.Struct({
 
 const root = (host: OperatorHost) => "state/applications/" + host.project
 
-const active = Effect.fnUntraced(function*(path: string, pointer = "active") {
+/** @internal */
+export const active = Effect.fnUntraced(function*(path: string, pointer = "active") {
   const fs = yield* FileSystem.FileSystem
   if (!(yield* fs.exists(path + "/" + pointer))) return
   const digest = yield* Schema.decodeUnknownEffect(fingerprint)(yield* fs.readFileString(path + "/" + pointer))
@@ -66,13 +69,17 @@ const recover = Effect.fnUntraced(function*(host: OperatorHost, row: typeof summ
   return true
 })
 
-const start = Effect.fnUntraced(function*(host: OperatorHost, dir: string, app: Deployment) {
+/** @internal */
+export const start = Effect.fnUntraced(function*(host: OperatorHost, dir: string, app: Deployment) {
   yield* attach(yield* host.postgres, app.id)
   yield* runCompose(dir, app.id, "up", "-d", "--wait", "--wait-timeout", "120")
+  if (app.managed) yield* route(host, app, true)
 })
 
 /** @internal */
 export const deployApplication = Effect.fn("Applications.deploy")(function*(host: OperatorHost, input: {
+  onPlan?: (value: typeof plan.Type, approval: string) => void
+  environment?: string
   file: string
   origin: string
   grant: string
@@ -99,7 +106,10 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       Schema.Struct({ hash: fingerprint, id: Deployment.fields.id, revision: Schema.Int })
     )(result)
     const previous = yield* active(root(host) + "/" + id)
-    if (Boolean(previous) !== input.update) {
+    if (revision > 0 && !previous && !(yield* fs.exists(root(host) + "/" + id + "/postgres"))) {
+      return yield* Effect.fail("This app belongs to another deployment manager.")
+    }
+    if (!input.onPlan && Boolean(previous) !== input.update) {
       return yield* Effect.fail(
         "Use update for an existing deployment, install for a new one. Check your operator directory."
       )
@@ -117,6 +127,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       image: release.image,
       issuer: host.issuer,
       manual: input.manual,
+      ...host.managed ? { managed: true } : {},
       port: input.port ?? previous?.app.port ?? 4201
     }
     const reviewed = yield* Schema.decodeUnknownEffect(plan)({
@@ -131,6 +142,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     const approval = sha256Hex(JSON.stringify(reviewed))
     yield* fs.makeDirectory(plans, { recursive: true, mode: 0o700 })
     yield* write(plans + "/" + approval, reviewed)
+    if (input.onPlan) return input.onPlan(reviewed, approval)
     return yield* Console.log(
       JSON.stringify(
         {
@@ -180,6 +192,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     if (yield* recover(host, row)) return yield* Console.log(JSON.stringify(result, null, 2))
   }
   const previous = yield* active(path)
+  if (host.managed && previous?.dir === dir) return
   if (input.update !== Boolean(previous)) {
     return yield* Effect.fail("The installation state changed. Review a new plan.")
   }
@@ -207,6 +220,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   const progress = (step: number) => host.request({ action: "progress", operation, step })
   const rollback = Effect.gen(function*() {
     if (!app.manual) {
+      if (app.managed) yield* route(host, app, false)
       if (yield* fs.exists(dir + "/compose.json")) yield* runCompose(dir, id, "down")
       if (previous) yield* start(host, previous.dir, previous.app)
       else {
@@ -243,6 +257,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       const { credential } = yield* Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.String }))(result)
       yield* writeText(dir + "/credential", credential)
     }
+    if (host.managed) yield* writeText(dir + "/settings.env", input.environment ?? "")
     yield* render(
       dir,
       app,
@@ -285,12 +300,16 @@ export const manageApplication = Effect.fn("Applications.manage")(
     action: "doctor" | "disable" | "enable" | "remove" | "lock" | "purge",
     slug: string,
     name: string | null = null,
-    confirm = ""
+    confirm = "",
+    expected?: number
   ) {
     const fs = yield* FileSystem.FileSystem
     const result = yield* host.request({ action: "doctor", slug })
     const row = yield* Schema.decodeUnknownEffect(summary)(result)
     const { id, status } = row
+    if (expected !== undefined && row.revision !== expected) {
+      return yield* Effect.fail("The installation changed. Refresh and review again.")
+    }
     let revision = row.revision
     yield* recover(host, row)
     const path = root(host) + "/" + id
@@ -299,6 +318,10 @@ export const manageApplication = Effect.fn("Applications.manage")(
       yield* Console.log(JSON.stringify(result, null, 2))
       if (current && status === "active") yield* checkOrigin(current.app)
       return
+    }
+    if (!current && action !== "lock") return yield* Effect.fail("Use the manager that installed this app.")
+    if (current?.app.managed && (action === "purge" || action === "remove" || action === "disable")) {
+      yield* route(host, current.app, false)
     }
     if (action === "purge") {
       if (!id || id !== confirm || status !== "removed" || !(yield* fs.exists(path))) {

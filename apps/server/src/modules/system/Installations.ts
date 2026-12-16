@@ -13,7 +13,7 @@ import { Effect } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { session } from "../identity/BrowserSession.ts"
-import { queue, readAgent } from "./Agent.ts"
+import { download, queue, readAgent } from "./Agent.ts"
 
 const failure = (error: unknown) =>
   Effect.succeed(
@@ -28,6 +28,7 @@ const failure = (error: unknown) =>
 export const installationRoutes = (apps: ReadonlyArray<string>) => ({
   group,
   layer: HttpApiBuilder.group(HttpApi.make("workspace").add(group), "installations", (handlers) => handlers.handleAll({
+    download: ({ params }) => session(apps, "system", (call) => download(call, params.id)).pipe(Effect.catch(failure)),
     agent: () => session(apps, "system", () => readAgent).pipe(Effect.catch(failure)),
     submit: ({ payload }) => session(apps, "system", (call) => queue(call, payload)).pipe(Effect.catch(failure)),
     list: () => session(apps, "system", inventory).pipe(Effect.catch(failure)),

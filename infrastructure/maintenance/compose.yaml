@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
     depends_on: {migrate: {condition: service_completed_successfully}}
     networks: {private: {}, providers: {}, application: {aliases: [envoyos-private-api]}}
-    volumes: [runtime:/keys/server:ro, reports:/run/backup-reports/core:ro]
+    volumes: [runtime:/keys/server:ro, reports:/run/backup-reports/core:ro, requests:/exchange/in, receipts:/exchange/out:ro]
     environment:
       <<: *site
       ENVIRONMENT: production
@@ -64,6 +64,7 @@ services:
       ENGINE_PASSWORD_FILE: /keys/server/engine_password
       VAULT_FILE: /keys/server/vault
       BACKUP_REPORTS: core
+      OS_AGENT_DIR: /exchange
       STORAGE_PROVIDER:
       STORAGE_ACCESS_KEY_ID:
       STORAGE_SECRET_ACCESS_KEY:
@@ -111,6 +112,21 @@ services:
       AXIOM_TRACES:
       AXIOM_METRICS:
     secrets: [axiom_token]
+  agent:
+    <<: *private
+    image: ${AGENT_IMAGE:?Use the signed release}
+    restart: unless-stopped
+    depends_on: {edge: {condition: service_started}, server: {condition: service_healthy}}
+    networks: [providers]
+    cap_add: [DAC_OVERRIDE]
+    environment:
+      PROJECT: ${COMPOSE_PROJECT_NAME:?Provide a Compose project}
+      OS_DOMAIN: ${OS_DOMAIN}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - agent:/host
+      - requests:/exchange/in
+      - receipts:/exchange/out
   backup:
     <<: *private
     image: *tools
@@ -141,6 +157,9 @@ networks:
   providers: {}
   archive: {}
 volumes:
+  agent: {}
+  requests: {}
+  receipts: {}
   database: {}
   admin: {}
   migrate: {}

@@ -39,6 +39,7 @@ Effect.gen(function*() {
       server: yield* Config.NonEmptyString("SERVER_IMAGE"),
       web: yield* Config.NonEmptyString("WEB_IMAGE"),
       maintenance: yield* Config.NonEmptyString("MAINTENANCE_IMAGE"),
+      agent: yield* Config.NonEmptyString("AGENT_IMAGE"),
       collector: yield* Config.NonEmptyString("COLLECTOR_IMAGE"),
       recovery: yield* Config.NonEmptyString("RECOVERY_IMAGE")
     },
@@ -53,9 +54,9 @@ Effect.gen(function*() {
 
   const template = yield* fs.readFileString("infrastructure/maintenance/compose.yaml")
   const compose = template.replace(
-    /\$\{(SERVER|WEB|MAINTENANCE|COLLECTOR)_IMAGE:[^}]+\}/g,
+    /\$\{(SERVER|WEB|MAINTENANCE|AGENT|COLLECTOR)_IMAGE:[^}]+\}/g,
     (_, role: string) =>
-      role === "COLLECTOR"
+      role === "AGENT" ? release.images.agent : role === "COLLECTOR"
         ? release.images.collector
         : role === "SERVER"
         ? release.images.server

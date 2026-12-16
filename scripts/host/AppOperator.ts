@@ -22,41 +22,51 @@ export const docker = Effect.fnUntraced(function*(args: ReadonlyArray<string>, i
 }, Effect.scoped)
 
 /** @internal */
-export const operatorHost = Effect.fn("Applications.operatorHost")(function*(project: string, domain: string) {
-  if (!project && !domain) {
-    const host = yield* installation
-    if (!host.state) return yield* Effect.fail("Deploy the host before installing applications.")
-    project = host.config.project
-    domain = host.config.domain
+export const operatorHost = Effect.fn("Applications.operatorHost")(
+  function*(project: string, domain: string, managed = false) {
+    if (!project && !domain) {
+      const host = yield* installation
+      if (!host.state) return yield* Effect.fail("Deploy the host before installing applications.")
+      project = host.config.project
+      domain = host.config.domain
+    }
+    if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(project) || !Schema.is(settings.fields.domain)(domain)) {
+      return yield* Effect.fail("Supply both --project and --domain for an external Compose deployment.")
+    }
+    const service = Effect.fnUntraced(function*(name: string) {
+      const id = yield* docker([
+        "ps",
+        "--filter",
+        "label=com.docker.compose.project=" + project,
+        "--filter",
+        "label=com.docker.compose.service=" + name,
+        "--quiet",
+        "--no-trunc"
+      ])
+      if (!/^[a-f0-9]{64}$/.test(id)) return yield* Effect.fail("Expected one running " + name + " in " + project + ".")
+      return id
+    })
+    const server = yield* service("server")
+    const request = Effect.fnUntraced(function*(body: object) {
+      const output = yield* docker(
+        ["exec", "-i", server, "node", "apps/server/dist/Operator.js", "applications"],
+        JSON.stringify(body) + "\n"
+      )
+      return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(output.split("\n").at(-1)).pipe(
+        Effect.mapError(() => "Unexpected application operator response.")
+      )
+    })
+    return {
+      issuer: "https://api." + domain,
+      project,
+      domain,
+      request,
+      managed,
+      edge: service("edge"),
+      postgres: service("postgres")
+    }
   }
-  if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(project) || !Schema.is(settings.fields.domain)(domain)) {
-    return yield* Effect.fail("Supply both --project and --domain for an external Compose deployment.")
-  }
-  const service = Effect.fnUntraced(function*(name: string) {
-    const id = yield* docker([
-      "ps",
-      "--filter",
-      "label=com.docker.compose.project=" + project,
-      "--filter",
-      "label=com.docker.compose.service=" + name,
-      "--quiet",
-      "--no-trunc"
-    ])
-    if (!/^[a-f0-9]{64}$/.test(id)) return yield* Effect.fail("Expected one running " + name + " in " + project + ".")
-    return id
-  })
-  const server = yield* service("server")
-  const request = Effect.fnUntraced(function*(body: object) {
-    const output = yield* docker(
-      ["exec", "-i", server, "node", "apps/server/dist/Operator.js", "applications"],
-      JSON.stringify(body) + "\n"
-    )
-    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(output.split("\n").at(-1)).pipe(
-      Effect.mapError(() => "Unexpected application operator response.")
-    )
-  })
-  return { issuer: "https://api." + domain, project, domain, request, postgres: service("postgres") }
-})
+)
 
 /** @internal */
 export type OperatorHost = Effect.Success<ReturnType<typeof operatorHost>>

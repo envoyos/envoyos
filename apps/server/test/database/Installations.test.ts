@@ -225,11 +225,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
 
         yield* run({ action: "disable", slug: "journal", revision: 4 })
         yield* run({ action: "remove", slug: "journal", revision: 5 })
+        const restored = yield* install(release)
+        assert.strictEqual(restored.id, first.id)
+        assert.notStrictEqual(restored.credential, first.credential)
+        yield* run({ action: "disable", slug: "journal", revision: 7 })
+        yield* run({ action: "remove", slug: "journal", revision: 8 })
         cleanupPending = true
         assert.containsSubset(yield* run({ action: "doctor", slug: "journal" }), { cleanupPending: true })
-        yield* Effect.flip(run({ action: "purge", slug: "journal", revision: 6 }))
+        yield* Effect.flip(run({ action: "purge", slug: "journal", revision: 9 }))
         cleanupPending = false
-        yield* run({ action: "purge", slug: "journal", revision: 6 })
+        yield* run({ action: "purge", slug: "journal", revision: 9 })
         yield* Effect.flip(run(first.apply))
         assert.notStrictEqual((yield* install(release)).id, first.id)
       }).pipe(Effect.provide(runtime))

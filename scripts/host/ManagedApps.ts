@@ -1,0 +1,282 @@
+/**
+ * Apply only plans owned by this agent and settings declared by the verified publisher.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { Agent, Request, Review } from "@envoyos/protocol/Agent"
+import { Clock, Effect, FileSystem, Schema, Stream } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+
+import { attach, checkOrigin, runCompose } from "./AppCompose.ts"
+import { active, deployApplication, manageApplication, start, summary } from "./AppLifecycle.ts"
+import { databaseName, docker, type OperatorHost } from "./AppOperator.ts"
+import { readSigned } from "./AppRelease.ts"
+import { container, route } from "./AppRoutes.ts"
+import { environment, saved, settingsFor, tidePublisher } from "./AppSettings.ts"
+import { writeText } from "./Installation.ts"
+
+type Command = typeof Request.Type
+const directory = (host: OperatorHost, id: string) => "state/applications/" + host.project + "/" + id
+const defaults = {
+  origin: "",
+  grant: "",
+  manual: false,
+  port: undefined,
+  publisher: "",
+  plan: false,
+  apply: "",
+  finish: false,
+  abort: false,
+  update: false
+}
+
+/** @internal */
+export const catalog = Effect.gen(function*() {
+  const { release, publisher } = yield* readSigned("/opt/tide.json")
+  const { id: slug, name, description, version } = release.manifest
+  if (slug !== "tide" || publisher !== tidePublisher) return yield* Effect.fail("Untrusted catalog.")
+  return [{ slug, name, description, version, publisher }]
+})
+
+const review = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<Command, { action: "review" }>) {
+  const fs = yield* FileSystem.FileSystem
+  const file = "review.json"
+  if (request.source === "tide") yield* fs.copyFile("/opt/tide.json", file)
+  else yield* writeText(file, request.source)
+  const { release, publisher } = yield* readSigned(file)
+  const { id: slug, name, version, description, capabilities } = release.manifest
+  const fields = settingsFor(release, publisher)
+  if (request.grants.some((grant) => !capabilities.optional.includes(grant))) {
+    return yield* Effect.fail("Choose declared optional grants only.")
+  }
+  const origin = "https://" + (request.label || slug) + "." + host.domain
+  const expires = (yield* Clock.currentTimeMillis) + 600000
+  let result: typeof Review.Type | undefined
+  yield* deployApplication(host, {
+    ...defaults,
+    file,
+    plan: true,
+    grant: request.grants.join(","),
+    origin,
+    onPlan: (plan, approval) => {
+      result = {
+        id: plan.deployment.id,
+        slug,
+        name,
+        version,
+        description,
+        fields,
+        origin,
+        approval,
+        publisher,
+        expires,
+        revision: plan.revision,
+        update: false,
+        official: slug === "tide" && publisher === tidePublisher,
+        image: release.image,
+        ...capabilities,
+        grants: plan.grants,
+        previous: []
+      }
+    }
+  })
+  if (!result) return yield* Effect.fail("Could not prepare the deployment.")
+  const previous = yield* active(directory(host, result.id))
+  const row = result.revision > 0
+    ? yield* Schema.decodeUnknownEffect(Schema.Struct({ grants: Schema.Array(Schema.String) }))(
+      yield* host.request({ action: "doctor", slug })
+    )
+    : undefined
+  if (previous && previous.app.origin !== origin) {
+    return yield* Effect.fail("Keep the existing origin during an update.")
+  }
+  yield* fs.copyFile(file, result.approval + ".json")
+  return { ...result, update: !!previous, previous: row?.grants ?? [] }
+})
+
+const dump = Effect.fnUntraced(function*(host: OperatorHost, id: string) {
+  const fs = yield* FileSystem.FileSystem
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const file = "/exchange/out/" + id + ".dump"
+  const child = yield* spawner.spawn(
+    ChildProcess.make("docker", [
+      "exec",
+      yield* host.postgres,
+      "pg_dump",
+      "-U",
+      "postgres",
+      "-Fc",
+      "--no-owner",
+      "--no-acl",
+      "-d",
+      databaseName(id)
+    ], { stderr: "ignore" })
+  )
+  yield* Stream.run(child.stdout, fs.sink(file + ".tmp"))
+  if ((yield* child.exitCode) !== 0) return yield* Effect.fail("The database export failed.")
+  yield* fs.chmod(file + ".tmp", 0o644)
+  yield* fs.rename(file + ".tmp", file)
+}, Effect.scoped)
+
+const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<Command, { slug: string }>) {
+  const fs = yield* FileSystem.FileSystem
+  const { slug, id, revision, action } = request
+  const path = directory(host, id)
+  const current = yield* active(path)
+  if (!current?.app.managed || current.app.slug !== slug || current.app.id !== id) {
+    return yield* Effect.fail("This application is not managed here.")
+  }
+  const { app, dir } = current
+  const row = yield* Schema.decodeUnknownEffect(summary)(yield* host.request({ action: "doctor", slug }))
+  if (row.id !== id || row.revision !== revision || row.pending) {
+    return yield* Effect.fail("Application changed. Refresh and try again.")
+  }
+  const stopped = path + "/stopped"
+  if (action === "purge") {
+    if (request.confirm !== slug || row.status !== "removed" || row.cleanupPending) {
+      return yield* Effect.fail("Remove the app, wait for search cleanup and type the exact name.")
+    }
+    yield* fs.remove("/exchange/out/" + id + ".dump", { force: true })
+    return yield* manageApplication(host, "purge", slug, null, id, revision)
+  }
+  if (action === "export") return yield* dump(host, id)
+  if (action === "remove" || action === "disable" || action === "enable") {
+    const expected = action === "disable" ? "active" : "disabled"
+    if (row.status !== expected) return yield* Effect.fail("Refresh the app and check its current state.")
+    yield* manageApplication(host, action, slug, null, "", revision)
+    yield* fs.remove(stopped, { force: true })
+    return
+  }
+  if (row.status !== "active") return yield* Effect.fail("Enable this application first.")
+  if (action === "stop") {
+    yield* writeText(stopped, "stopped")
+    yield* route(host, app, false)
+    yield* runCompose(dir, id, "stop")
+    yield* host.request({ action: "health", slug, revision, healthy: false })
+    return
+  }
+  if (action === "configure") {
+    const { release, publisher } = yield* readSigned(dir + "/release.json")
+    const file = dir + "/settings.env"
+    const prior = yield* fs.readFileString(file)
+    const next = yield* environment(settingsFor(release, publisher), yield* saved(dir), request.settings)
+    yield* writeText(file, next)
+    yield* start(host, dir, app).pipe(
+      Effect.andThen(checkOrigin(app)),
+      Effect.tapError(() => writeText(file, prior).pipe(Effect.andThen(start(host, dir, app))))
+    )
+  } else {
+    if (action === "restart") yield* runCompose(dir, id, "restart")
+    if (action === "repair") yield* docker(["pull", app.image])
+    yield* start(host, dir, app)
+    yield* checkOrigin(app)
+  }
+  yield* fs.remove(stopped, { force: true })
+  yield* host.request({ action: "health", slug, revision, healthy: true })
+})
+
+/** @internal */
+export const perform = Effect.fn("Agent.perform")(
+  function*(host: OperatorHost, request: Command, state: typeof Agent.Type, resume: boolean) {
+    if (request.action === "review") return yield* review(host, request)
+    if (request.action !== "apply") {
+      yield* manage(host, request)
+      return null
+    }
+    const plan = state.review
+    if (
+      !plan || plan.approval !== request.approval || plan.publisher !== request.publisher ||
+      (!resume && plan.expires < (yield* Clock.currentTimeMillis))
+    ) return yield* Effect.fail("Approval expired or changed. Review again.")
+    if (!plan.update && state.capacity === 0) return yield* Effect.fail("Insufficient PostgreSQL connection slots.")
+    const fs = yield* FileSystem.FileSystem
+    const file = plan.approval + ".json"
+    const path = directory(host, plan.id)
+    const current = yield* active(path)
+    const values = yield* environment(plan.fields, yield* saved(current?.dir), request.settings)
+    yield* docker(["pull", plan.image]).pipe(Effect.mapError(() => "Image download failed. Verify registry access."))
+    const dir = path + "/" + plan.approval
+    yield* fs.makeDirectory(dir, { recursive: true, mode: 0o700 })
+    yield* fs.copyFile(file, dir + "/release.json")
+    yield* deployApplication(host, {
+      ...defaults,
+      file,
+      apply: plan.approval,
+      publisher: plan.publisher,
+      update: plan.update,
+      environment: values
+    })
+    yield* fs.remove(path + "/stopped", { force: true })
+    return null
+  }
+)
+
+/** @internal */
+export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
+  const fs = yield* FileSystem.FileSystem
+  const postgres = yield* host.postgres
+  const sql = (query: string) =>
+    docker(["exec", postgres, "psql", "-XwAt", "-U", "postgres", "-d", "postgres", "-c", query])
+  const slots = yield* sql(
+    "SELECT current_setting('max_connections')::int-current_setting('reserved_connections')::int-current_setting('superuser_reserved_connections')::int-24-coalesce(sum(rolconnlimit),0) FROM pg_roles WHERE rolname ~ '^app_[0-9a-f]{32}(_m)?$' AND rolconnlimit>0"
+  )
+  const managed = []
+  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(yield* host.request({ action: "list" }))
+  for (const row of rows) {
+    const path = directory(host, row.id)
+    const current = yield* active(path)
+    if (!current?.app.managed) continue
+    const { app, dir } = current
+    const { release, publisher } = yield* readSigned(dir + "/release.json")
+    const file = "/exchange/out/" + row.id + ".dump"
+    let exportUntil = 0
+    if (yield* fs.exists(file)) {
+      const info = yield* fs.stat(file)
+      if (info.mtime._tag === "Some") exportUntil = info.mtime.value.getTime() + 900000
+      if (exportUntil <= (yield* Clock.currentTimeMillis)) {
+        yield* fs.remove(file)
+        exportUntil = 0
+      }
+    }
+    let running = yield* Effect.isSuccess(container(row.id))
+    const stopped = yield* fs.exists(path + "/stopped")
+    if (!row.pending && row.status === "active" && !stopped) {
+      yield* attach(postgres, row.id)
+      if (!running) running = yield* Effect.isSuccess(start(host, dir, app))
+    } else if (!row.pending && running && (row.status === "disabled" || row.status === "removed" || stopped)) {
+      yield* route(host, app, false)
+      yield* runCompose(dir, row.id, row.status === "removed" ? "down" : "stop")
+      running = false
+    }
+    let cpu = ""
+    let memory = ""
+    if (running && row.status === "active" && !row.pending && !stopped) {
+      yield* route(host, app, true)
+      const stats = yield* docker([
+        "stats",
+        "--no-stream",
+        "--format",
+        "{{.CPUPerc}}|{{.MemUsage}}",
+        yield* container(row.id)
+      ])
+      ;[cpu, memory] = stats.split("|")
+    }
+    const databaseBytes = Number(yield* sql("SELECT pg_database_size('" + databaseName(row.id) + "')"))
+    managed.push({
+      id: row.id,
+      slug: row.slug,
+      revision: row.revision,
+      running,
+      status: row.status,
+      version: row.version,
+      origin: row.origin,
+      exportUntil,
+      fields: settingsFor(release, publisher),
+      configured: Object.keys(yield* saved(dir)),
+      cpu,
+      memory,
+      databaseBytes
+    })
+  }
+  return { managed, capacity: Math.max(0, Math.floor(Number(slots) / 14)) }
+})

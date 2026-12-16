@@ -10,7 +10,8 @@ import process from "node:process"
 import { compareVersions, decodeRelease, encodeRelease, type Release } from "../distribution/Manifest.ts"
 import { planRelease } from "../distribution/ReleasePlan.ts"
 import { composeFile } from "../host/AppCompose.ts"
-import { signRelease } from "../host/AppRelease.ts"
+import { readSigned, signRelease } from "../host/AppRelease.ts"
+import { environment, settingsFor, tidePublisher } from "../host/AppSettings.ts"
 import { composeEnvironment, readEnvironment, resolveEnvironment, validateEnvironment } from "../host/Environment.ts"
 import { upgradeProblem } from "../host/Installation.ts"
 import { activate, stage } from "../release/Site.ts"
@@ -83,6 +84,7 @@ function signedFixture() {
       server: "ghcr.io/example/os/server@sha256:" + digest,
       web: "ghcr.io/example/os/web@sha256:" + digest,
       maintenance: "ghcr.io/example/os/maintenance@sha256:" + digest,
+      agent: "ghcr.io/example/os/agent@sha256:" + digest,
       collector: "ghcr.io/example/os/collector@sha256:" + digest,
       recovery: "ghcr.io/example/os/recovery@sha256:" + digest
     },
@@ -454,3 +456,18 @@ it("keeps operator settings outside the release and gives generated credentials 
   ])
   assert.isUndefined(composeFile({ ...app, manual: true }).services.app.env_file)
 })
+
+it.effect("pins the Tide publisher and restricts settings to the approved app", () =>
+  Effect.gen(function*() {
+    const { release, publisher } = yield* readSigned("scripts/catalog/tide.json")
+    assert.strictEqual(publisher, tidePublisher)
+    assert.strictEqual(release.manifest.id, "tide")
+    const fields = settingsFor(release, publisher)
+    const origin = "chrome-extension://" + "b".repeat(32)
+    const values = { TIDE_EXTENSION_ORIGIN: origin }
+    assert.strictEqual(yield* environment(fields, values, {}), "TIDE_EXTENSION_ORIGIN=" + origin + "\n")
+    assert.strictEqual(yield* environment(fields, values, { TIDE_EXTENSION_ORIGIN: "" }), "")
+    yield* Effect.flip(environment(fields, {}, { NODE_OPTIONS: "bad" }))
+    yield* Effect.flip(environment(fields, {}, { TIDE_EXTENSION_ORIGIN: origin + "\nPORT=80" }))
+    yield* Effect.flip(environment(fields, {}, { TIDE_EXTENSION_ORIGIN: "https://example.org" }))
+  }).pipe(Effect.provide(NodeServices.layer)))

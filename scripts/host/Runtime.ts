@@ -67,6 +67,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     EDGE_PORT: String(config.port),
     PG_VOLUME: target.volume,
     VALKEY_SECRET_FILE: path.join(root, "secrets", "valkey_password"),
+    AGENT_IMAGE: release.images.agent,
     MAINTENANCE_IMAGE: release.images.maintenance
   }
   const compose = (...args: Array<string>) =>
@@ -87,10 +88,10 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const prepare = Effect.gen(function*() {
     yield* compose("config", "--quiet")
     yield* run("docker", ["pull", release.images.recovery])
-    yield* compose("pull", "provision", "server", "edge", "postgres", ...config.valkey ? ["valkey"] : [])
+    yield* compose("pull", "agent", "provision", "server", "edge", "postgres", ...config.valkey ? ["valkey"] : [])
   })
   const start = Effect.gen(function*() {
-    yield* up("server", "edge")
+    yield* up("server", "edge", "agent")
     yield* compose("up", "-d", "--no-deps", "backup")
     yield* Console.log("Ready on 127.0.0.1:" + config.port + " for " + host.home)
   })
@@ -122,7 +123,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     up,
     prepare,
     start,
-    stop: compose("stop", "backup", "edge", "server", "postgres"),
+    stop: compose("stop", "agent", "backup", "edge", "server", "postgres"),
     migrate: compose("run", "--rm", "-T", "migrate")
   }
 })

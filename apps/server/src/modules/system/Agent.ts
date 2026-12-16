@@ -8,6 +8,7 @@ import { Conflict } from "@envoyos/applications/Registry"
 import type { Call } from "@envoyos/identity/Contract"
 import { Agent, type Request, Ticket } from "@envoyos/protocol/Agent"
 import { Clock, Config, Effect, FileSystem, Option, Schema } from "effect"
+import { HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 
 const directory = Config.option(Config.NonEmptyString("OS_AGENT_DIR"))
@@ -40,3 +41,21 @@ export const queue = Effect.fnUntraced(function*(call: Pick<Call, "actor">, requ
   yield* fs.link(file, path + "/request").pipe(Effect.mapError(() => new Conflict()))
   return { id }
 }, Effect.scoped)
+
+/** @internal */
+export const download = Effect.fnUntraced(function*(call: Pick<Call, "actor">, id: string) {
+  const root = yield* directory
+  const status = yield* readAgent
+  const row = status?.managed.find((item) => item.id === id)
+  if (
+    Option.isNone(root) || !call.actor?.fresh || call.actor.kind !== "owner" || !row ||
+    row.exportUntil <= (yield* Clock.currentTimeMillis)
+  ) return yield* new Conflict()
+  return yield* HttpServerResponse.file(root.value + "/out/" + id + ".dump", {
+    headers: {
+      "content-disposition": "attachment; filename=\"" + row.slug + ".dump\"",
+      "cache-control": "no-store",
+      "content-type": "application/octet-stream"
+    }
+  })
+})

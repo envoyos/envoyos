@@ -76,8 +76,8 @@ const propose = Effect.fn("Deployment.plan")(
     const [pending] = yield* call.tx.select().from(operations).where(eq(operations.installation, installation))
     if (
       previous &&
-      (previous.publisher !== publisher || previous.status === "removed" || previous.status === "disabled" ||
-        (previous.status === "active" &&
+      (previous.publisher !== publisher || previous.status === "disabled" ||
+        ((previous.status === "active" || previous.status === "removed") &&
           (release.schema.min > previous.release.schema.max || release.schema.max < previous.release.schema.min)))
     ) return yield* new Conflict()
     for (const table of [installations, operations] as const) {

@@ -17,7 +17,7 @@ export const Version = Schema.String.check(
 )
 const image = Schema.String.check(
   Schema.isPattern(
-    /^(?:ghcr\.io|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)\/(?:[a-z0-9][a-z0-9._-]*\/)*(?:web|server|recovery|maintenance|collector)@sha256:[a-f0-9]{64}$/
+    /^(?:ghcr\.io|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)\/(?:[a-z0-9][a-z0-9._-]*\/)*(?:web|server|recovery|maintenance|agent|collector)@sha256:[a-f0-9]{64}$/
   )
 )
 const migration = Schema.String.check(Schema.isPattern(/^\d{14}(?:\d{3})?_[a-zA-Z0-9_-]+:[a-f0-9]{64}$/))
@@ -34,7 +34,14 @@ const manifest = Schema.Struct({
   version: Version,
   revision: Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/)),
   channel: Schema.Literals(["stable", "beta", "rc"]),
-  images: Schema.Struct({ server: image, web: image, recovery: image, maintenance: image, collector: image }),
+  images: Schema.Struct({
+    server: image,
+    web: image,
+    recovery: image,
+    maintenance: image,
+    agent: image,
+    collector: image
+  }),
   installer: Schema.Struct({ url, sha256: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)) }),
   migrations: Schema.Array(migration)
 }).check(

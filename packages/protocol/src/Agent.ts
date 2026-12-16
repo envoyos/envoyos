@@ -61,6 +61,10 @@ export const Review = Schema.Struct({
 export const Managed = Schema.Struct({
   ...target,
   running: Schema.Boolean,
+  status: Schema.String,
+  version: Schema.String,
+  origin: Schema.String,
+  exportUntil: Schema.Int,
   fields: Schema.Array(Setting),
   configured: names,
   cpu: Schema.String,

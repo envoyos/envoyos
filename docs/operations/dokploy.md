@@ -59,4 +59,4 @@ docker compose run --rm -T --no-deps -v "${project}_database:/restore" backup ba
 docker compose up -d --wait
 ```
 
-Set `SNAPSHOT` to the full 64-character ID from the snapshot list (the `id` field) before recovery. A short ID is refused. Verify sign-in, app records, external files and backup health before routing traffic. Keep the original project name. Restore externally managed apps and workers separately. An interrupted restore needs a fresh empty target.
+Set `SNAPSHOT` to the full 64-character ID from the snapshot list (the `id` field) before recovery. A short ID is refused. Verify sign-in, app records, external files and backup health before routing traffic. Keep the original project name. The agent clears old update approvals and holds managed apps stopped. [Verify external files](managed-providers.md#verify-restored-files), then choose **Start** for each app in Console. Confirm the public route and a completed worker job. Restore externally managed apps and workers separately. An interrupted restore needs a fresh empty target.

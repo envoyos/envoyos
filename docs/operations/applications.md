@@ -1,5 +1,7 @@
 # Install an independent app
 
+See [application updates](application-updates.md), [recovery points](application-recovery.md), [resource limits and alerts](host-health.md) and [provider credentials](managed-providers.md).
+
 ## Install from Console
 
 Use a fresh EnvoyOS installation with its application agent running. Sign in as the owner and open **Console → Applications**.
@@ -16,7 +18,7 @@ The app has no public port. Each app has a private database network and a separa
 
 **Remove an app.** Export creates a PostgreSQL custom archive available for 15 minutes. Save external files separately. Disable and uninstall to remove the container while retaining the database. Reinstall with the same publisher and a compatible schema to reuse it. Permanent deletion requires typing the app name and drops its database and host deployment files. It does not erase earlier backups or external storage.
 
-**Host access.** The agent is a trusted administrator with Docker socket access. Keep the host dedicated to trusted workloads. The API can submit constrained, authenticated operations and read receipts. Only the agent runs Docker. Keep the Compose project name and domain stable across recovery. The encrypted kit includes managed state under `state/managed` on CLI hosts or the `agent` volume on Dokploy. Take the kit when no operation is in progress. After restoring a matching cluster and kit, allow a minute for routing to return. Check app health and external files.
+**Host access.** The agent is a trusted administrator with Docker socket access. Keep the host dedicated to trusted workloads. The API can submit constrained, authenticated operations and read receipts. Only the agent runs Docker. Keep the Compose project name and domain stable across recovery. The encrypted kit includes managed state under `state/managed` on CLI hosts or the `agent` volume on Dokploy. Take the kit when no operation is in progress. After restoring a matching cluster and kit, check external files and start each managed app explicitly. The agent rebuilds its route on startup.
 
 ## Command-line ownership
 

@@ -59,19 +59,23 @@ Keep the cold backup procedure below for CLI rollback. Its local tar archive is 
 
 ### Recover an encrypted CLI archive
 
-Use a separate blank host with the same architecture, CLI and release. Keep public traffic disconnected. Decrypt the matching kit with age in a new private directory. Protect the extracted files as you would production credentials.
+Use [application recovery points](application-recovery.md) for one managed app. For a complete replacement host, keep the encrypted kit, its matching **full** snapshot ID from `envoyos archive list` and the signed CLI version together. A local archive also needs an off-host copy of the Docker volume named after the project in `state/installation.json` with the suffix `_archive`. Copy it between backup jobs. The copy must contain `repository/config` and the rest of that repository.
+
+1. Stop the original installation, its scheduled service, independent apps and remote workers. If it cannot be reached, isolate it from clients and providers so it cannot resume work. Keep public routes disconnected. Pass `--fenced` to confirm this. It cannot shut down another host.
+2. Use a blank host of the same architecture and the verified CLI matching the kit. Run the following in a new empty directory. Enter the kit passphrase at the prompt. For S3 or R2, omit `--archive`. The kit must contain working backup credentials.
 
 ```sh
-umask 077
-age -d ../kit.age | tar -xf -
-mkdir -p releases backups control
-chmod 733 control
-envoyos archive list
+envoyos recover --kit ../kit.age --snapshot "$SNAPSHOT" --archive ../archive --fenced
 ```
 
-For local backups, copy the original archive volume into the same named volume before listing. Its name is the project from `state/installation.json` followed by `_archive`. For remote backups, the kit must contain working bucket credentials. Keep a copy of the matching signed release directory if the download is unavailable.
+The CLI verifies the versioned release signature before using its maintenance image to decrypt the kit offline. For a private release, pass `--manifest ../beta.json --key ../publisher.pem` using a trusted public key. The CLI downloads and verifies the installer. Keep its URL and the pinned images available.
 
-Choose the full snapshot `id` matching the kit. Run `envoyos archive recover "$SNAPSHOT"`. Recovery requires an empty database volume and starts PostgreSQL to verify logins. If interrupted, retry on a fresh target. Run `envoyos start`, then `envoyos doctor`. Verify backup health and critical records before restoring traffic. Reconnect external storage, apps and workers separately.
+Recovery refuses an existing installation or matching Docker project. It restores into a fresh volume, verifies the PostgreSQL backup manifest, tests the logins and leaves the stack stopped. If it fails, keep the reported volume for review and retry on a clean target. The earlier installation and its rollback volumes stay separate.
+
+3. Restore external object versions independently. Check credentials, storage paths and any actions that might already have reached providers. Starting the server resumes platform jobs. A rehearsal needs isolated test destinations or blocked outbound traffic.
+4. Run `envoyos start`, then `envoyos doctor`. Verify sign-in, app versions, records, file reads and backup health. Managed apps stay stopped until you start them individually in Console. Recovery clears pending update schedules. Reconnect workers and routes only once you have confirmed there is a single writer. Review update policies and re-enable scheduled checks last.
+
+To rehearse locally from the source tree, use `sh scripts/test/RecoverKit.sh "$MAINTENANCE_IMAGE"` with a digest-pinned maintenance image, Docker Compose, Node, jq, OpenSSL and Expect. The test uses two temporary projects and a local archive.
 
 ## Configure the installation
 

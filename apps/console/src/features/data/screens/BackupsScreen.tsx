@@ -62,7 +62,7 @@ export function BackupsScreen() {
   return (
     <ResourceList rows={points}>
       <section className="grid gap-3 px-3 py-4 @min-[720px]:px-[22px]">
-        {external.map(({ name, checks }) => (
+        {external.map(({ name, checks, databases, inventory, remote, size }) => (
           <section key={name} className="grid gap-3 rounded-lg border border-hairline p-4">
             <h3 className="font-medium">{name} · PostgreSQL</h3>
             <dl className="grid gap-3 @min-[610px]:grid-cols-3">
@@ -77,6 +77,23 @@ export function BackupsScreen() {
                 </div>
               ))}
             </dl>
+            {inventory > 0 && (
+              <div className="grid gap-2 border-t border-hairline pt-3 text-sm">
+                <p>{remote ? "S3-compatible storage" : "Local storage"} · {bytes(size)} in encrypted backups</p>
+                {!remote && (
+                  <p className="text-warning-fg">
+                    A lost server can take its backups with it. Keep a copy off this host.
+                  </p>
+                )}
+                <p className="text-xs text-fg-muted">Database usage at {display("started", inventory)}</p>
+                {databases.map((db) => (
+                  <div key={db.database} className="flex flex-wrap justify-between gap-2 tabular-nums">
+                    <span>{db.database}</span>
+                    <span>{bytes(db.bytes)} · {db.connections} connections</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         ))}
         {external.length > 0 && (

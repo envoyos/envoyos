@@ -82,6 +82,8 @@ function signedFixture() {
     images: {
       server: "ghcr.io/example/os/server@sha256:" + digest,
       web: "ghcr.io/example/os/web@sha256:" + digest,
+      maintenance: "ghcr.io/example/os/maintenance@sha256:" + digest,
+      collector: "ghcr.io/example/os/collector@sha256:" + digest,
       recovery: "ghcr.io/example/os/recovery@sha256:" + digest
     },
     installer: { url: "https://example.org/os.tar.gz", sha256: digest },
@@ -335,6 +337,10 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
       OS_LOG_MAX_SIZE_MB: "25",
       OS_LOG_MAX_FILES: "5",
       OS_VALKEY_MEMORY_MB: "512",
+      BACKUP_BUCKET: "private-archive",
+      BACKUP_ENDPOINT: "https://objects.example.org",
+      BACKUP_ACCESS_KEY_ID: "test",
+      BACKUP_SECRET_ACCESS_KEY: "archive-only",
       HTTP_LOG_MODE: "failures"
     }))
     const next = yield* resolveEnvironment(project, custom)
@@ -343,6 +349,14 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     assert.deepStrictEqual(next.limits, { OS_LOG_MAX_SIZE_MB: 25, OS_LOG_MAX_FILES: 5, OS_VALKEY_MEMORY_MB: 512 })
     assert.include(Redacted.value(output.server), "HTTP_LOG_MODE=failures")
     assert.notInclude(output.edge, "HTTP_LOG_MODE")
+    assert.include(Redacted.value(output.backup), "BACKUP_SECRET_ACCESS_KEY=archive-only")
+    assert.notInclude(Redacted.value(output.server), "archive-only")
+    assert.notInclude(output.edge, "archive-only")
+    assert.isTrue(
+      yield* Effect.isFailure(
+        validateEnvironment(Redacted.make({ ...Redacted.value(custom), STORAGE_BUCKET: "private-archive" }))
+      )
+    )
     for (const key of Object.keys(next.limits)) {
       assert.notInclude(output.edge, key)
       assert.notInclude(Redacted.value(output.server), key)
@@ -375,7 +389,8 @@ it.effect("rejects obsolete app selection and preserves a configured installatio
       "--feed",
       "https://example.org/channels",
       "--domain",
-      "home.example.org",
+      "example.org",
+      "--home-subdomain",
       "--name",
       "Studio #1",
       ...(apps ? ["--apps", apps] : [])
@@ -389,6 +404,7 @@ it.effect("rejects obsolete app selection and preserves a configured installatio
     assert.strictEqual(values.OS_UPDATE_CHANNEL, "rc")
     assert.isUndefined(values.OS_APPS)
     assert.strictEqual(values.OS_NAME, "Studio #1")
+    assert.strictEqual(values.OS_HOME_SUBDOMAIN, "home")
     assert.strictEqual(yield* fs.readFileString(path.join(cwd, "publisher.pem")), pem)
     assert.notStrictEqual(yield* init(), 0)
     assert.deepStrictEqual(Redacted.value(yield* readEnvironment(cwd)), values)

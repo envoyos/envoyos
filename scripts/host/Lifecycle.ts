@@ -12,7 +12,7 @@ import { reconcile, stopApplications } from "./AppLifecycle.ts"
 import { operatorHost } from "./AppOperator.ts"
 import { configure, prepared, saveEnvironment } from "./Configuration.ts"
 import { candidate, type Host, installation, type Slot, upgradeProblem, write } from "./Installation.ts"
-import { capacity, freshVolume, restored, restorePoint, snapshot } from "./Recovery.ts"
+import { capacity, freshVolume, recoverArchive, restored, restorePoint, snapshot } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
 
 type Request = typeof releaseAction.Type
@@ -160,8 +160,10 @@ export type Action =
   Request |
   { action: "config"; mode: "validate" | "plan" | "apply" } |
   {
-    action: "plan" | "deploy" | "doctor" | "backup" | "rollback" | "restart" | "stop" | "start" | "bootstrap"
+    action: "plan" | "deploy" | "doctor" | "backup" | "rollback" | "restart" | "stop" | "start" | "bootstrap" | "kit"
   } |
+  { action: "recover"; id: string } |
+  { action: "archive"; operation: "now" | "list" | "check" | "drill" } |
   { action: "restore"; id: string }
 
 /** @internal */
@@ -225,6 +227,12 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
     case "start":
       yield* db.start
       return yield* publish("Started.")
+    case "recover":
+      return yield* recoverArchive(db, current.volume, request.id)
+    case "archive":
+      return yield* db.compose("run", "--rm", "-T", "--no-deps", "backup", "backup", request.operation)
+    case "kit":
+      return yield* db.kit
     case "bootstrap":
       return yield* db.compose("exec", "-T", "server", "node", "apps/server/dist/Bootstrap.js")
     case "doctor": {

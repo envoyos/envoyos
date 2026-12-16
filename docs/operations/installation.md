@@ -1,8 +1,21 @@
 # Install and update EnvoyOS
 
+**Beta reset.** The new baseline requires an empty PostgreSQL cluster. Beta.2 and earlier installations cannot upgrade in place. Preserve any data you need before starting a fresh installation. Keep the previous deployment and its secrets separate.
+
 Use a Linux AMD64 or ARM64 host with Docker Engine, Compose v2 and tar. Run host commands under one private account with Docker access. Keep PostgreSQL, Valkey and the Docker daemon private. For existing installations, skip initialization and go to [configuration](#configure-the-installation) or [updates](#updates-and-apps).
 
 ## First install
+
+For Dokploy, use the [signed Compose template](dokploy.md). For a standalone VPS, verify the CLI below and run these commands in an empty private directory. Replace the example domain with yours. Omit `--home-subdomain` to use the apex.
+
+```sh
+envoyos install --domain example.org --home-subdomain
+envoyos bootstrap
+```
+
+Route HTTPS as described below. Enroll your passkey at Home, then run `envoyos kit`. Copy the encrypted file from `backups/` to another device. Keep the passphrase separately. The kit includes host configuration, credentials, state and branding. Preserve signed release files, database archives and external objects separately. Make a fresh kit after installation or app changes.
+
+### Review settings before deployment
 
 [Verify the download](publishing.md#verify-the-first-download) with curl and OpenSSL 3. Add `$HOME/.local/bin` to your PATH. The CLI runs without Node or Bun. From an empty private directory, run the setup wizard.
 
@@ -24,6 +37,41 @@ envoyos app list
 ```
 
 Deploy installs the current signed release for the selected channel. Route Home, api, console, share and mcp through your TLS proxy to the host loopback port. Give each [independent application](applications.md) its own upstream and loopback port. Preserve the Host header and streaming. Run `envoyos bootstrap` privately and [enroll the owner](../../SKILLS.md#enroll-and-verify).
+
+## Automatic backups
+
+Both installation paths back up the whole PostgreSQL cluster online at first start and daily at 21:00 UTC. This includes managed apps. Restic encrypts snapshots in a local Docker volume by default. A local copy shares the host's failure risk. Copy the archive off-host or configure a dedicated S3-compatible bucket before relying on it.
+
+Set `BACKUP_ENDPOINT` to an HTTPS origin and supply `BACKUP_BUCKET`, `BACKUP_ACCESS_KEY_ID` and `BACKUP_SECRET_ACCESS_KEY` together. Use separate credentials with read, write, list and delete access to the backup bucket. The repository uses the `postgres` prefix. Changing destinations starts a separate history. Keep old kits and archives together.
+
+Allow space for a full staging copy plus the archive and WAL growth. The job estimates free space before copying, archiving locally and testing restores. `BACKUP_RESERVE_MB` defaults to 1024 MiB. This check cannot prevent concurrent writes from using the remaining space. Retention keeps the last two snapshots plus 14 daily, eight weekly and six monthly points.
+
+```sh
+envoyos archive now
+envoyos archive list
+envoyos archive check
+envoyos archive drill
+```
+
+Each backup verifies the PostgreSQL manifest and checks the repository. The check command reads all archived data. The first successful backup and weekly drills restore a temporary copy, start PostgreSQL with a private socket and check Core, engine and managed app tables. Console → Backups shows reports and database size and connection counts at backup time. Failed scheduled jobs retry hourly. A drill does not test external objects, passkeys or app workers.
+
+Keep the cold backup procedure below for CLI rollback. Its local tar archive is unencrypted. Protect it separately. The restore command takes a cold backup ID, not a Restic snapshot ID.
+
+### Recover an encrypted CLI archive
+
+Use a separate blank host with the same architecture, CLI and release. Keep public traffic disconnected. Decrypt the matching kit with age in a new private directory. Protect the extracted files as you would production credentials.
+
+```sh
+umask 077
+age -d ../kit.age | tar -xf -
+mkdir -p releases backups control
+chmod 733 control
+envoyos archive list
+```
+
+For local backups, copy the original archive volume into the same named volume before listing. Its name is the project from `state/installation.json` followed by `_archive`. For remote backups, the kit must contain working bucket credentials. Keep a copy of the matching signed release directory if the download is unavailable.
+
+Choose the full snapshot `id` matching the kit. Run `envoyos archive recover "$SNAPSHOT"`. Recovery requires an empty database volume and starts PostgreSQL to verify logins. If interrupted, retry on a fresh target. Run `envoyos start`, then `envoyos doctor`. Verify backup health and critical records before restoring traffic. Reconnect external storage, apps and workers separately.
 
 ## Configure the installation
 
@@ -90,7 +138,3 @@ Check `envoyos doctor`, sign in and read representative files. Previous volumes 
 ## Separate landing page
 
 For a new portable or [manual Compose installation](release.md#private-runtime), set `OS_HOME_SUBDOMAIN=home` on both server and edge before enrollment. Keep `OS_DOMAIN=example.org`. Route Home and `/auth` to `home.example.org`. The API, Console and Share stay on sibling hosts. The default remains the apex. Use a runtime that accepts the home subdomain in independent apps. Keep the original host for existing passkeys.
-
-### Beta reset
-
-The new baseline requires an empty PostgreSQL cluster. Beta.2 and earlier installations cannot upgrade in place. Preserve any data you need before starting a fresh installation. Keep the previous deployment and its secrets separate.

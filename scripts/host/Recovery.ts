@@ -90,3 +90,24 @@ export const restorePoint = Effect.fnUntraced(function*(host: Host, id: string) 
   const point = yield* host.read("backups/" + id + "/state.json")
   return point.current
 })
+
+/** Recover only on a blank host using the volume name from the matching encrypted kit. @internal */
+export const recoverArchive = Effect.fnUntraced(function*(db: Runtime, volume: string, id: string) {
+  if (!/^[a-f0-9]{64}$/.test(id)) return yield* Effect.fail("Supply a full snapshot ID from archive list.")
+  yield* db.compose(
+    "run",
+    "--rm",
+    "-T",
+    "--no-deps",
+    "--entrypoint",
+    "sh",
+    "postgres",
+    "-ec",
+    "cd /var/lib/postgresql; test -z \"$(ls -A)\" || { echo \"Recovery needs an empty database volume.\" >&2; exit 1; }; mkdir 19; chown postgres:postgres 19"
+  )
+  yield* db.compose("run", "--rm", "-T", "--no-deps", "-v", volume + ":/restore", "backup", "backup", "recover", id)
+  // Reapply volume permissions and verify the logins from the recovered kit before serving requests.
+  yield* db.up("postgres")
+  yield* db.compose("run", "--rm", "-T", "provision")
+  yield* Console.log("Verified the cluster. Check your provider settings, then run envoyos start.")
+})

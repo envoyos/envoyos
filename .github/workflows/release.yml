@@ -80,9 +80,13 @@ jobs:
     outputs:
       amd64_server: ${{ steps.build.outputs.amd64_server }}
       amd64_web: ${{ steps.build.outputs.amd64_web }}
+      amd64_maintenance: ${{ steps.build.outputs.amd64_maintenance }}
+      amd64_collector: ${{ steps.build.outputs.amd64_collector }}
       amd64_recovery: ${{ steps.build.outputs.amd64_recovery }}
       arm64_server: ${{ steps.build.outputs.arm64_server }}
       arm64_web: ${{ steps.build.outputs.arm64_web }}
+      arm64_maintenance: ${{ steps.build.outputs.arm64_maintenance }}
+      arm64_collector: ${{ steps.build.outputs.arm64_collector }}
       arm64_recovery: ${{ steps.build.outputs.arm64_recovery }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -110,10 +114,15 @@ jobs:
               -f "$file" "$@" "$context"
             digest=$(jq -er '."containerimage.digest"' "$metadata")
             echo "${ARCH}_$role=$digest" >> "$GITHUB_OUTPUT"
+            echo "${role^^}_IMAGE=$root/$role@$digest" >> "$GITHUB_ENV"
           }
           build server infrastructure/server.Dockerfile . --build-arg "REVISION=$GITHUB_SHA"
           build recovery infrastructure/backup/Dockerfile infrastructure/backup --build-arg "IMAGE=$root/server@$digest"
+          build maintenance infrastructure/maintenance/Dockerfile .
+          build collector infrastructure/maintenance/collector.Dockerfile .
           build web infrastructure/portable/web.Dockerfile . --build-arg "REVISION=$GITHUB_SHA"
+      - name: Verify provider-free setup and recovery on the native runner
+        run: sh scripts/test/Installation.sh
 
   publish:
     needs: images
@@ -155,7 +164,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for role in server web recovery; do
+          for role in server web recovery maintenance collector; do
             ref="ghcr.io/${GITHUB_REPOSITORY,,}/$role"
             amd=$(jq -er --arg key "amd64_$role" '.[$key]' <<< "$DIGESTS")
             arm=$(jq -er --arg key "arm64_$role" '.[$key]' <<< "$DIGESTS")
@@ -201,7 +210,7 @@ jobs:
             flags=(--prerelease --latest=false)
           fi
           gh release create "v$VERSION" --target "$GITHUB_SHA" --title "EnvoyOS $VERSION" \
-            --notes-file notes.md "${flags[@]}" envoyos.tar.gz release.pub "$CHANNEL.json" \
+            --notes-file notes.md "${flags[@]}" envoyos.tar.gz dokploy.yaml release.pub "$CHANNEL.json" \
             envoyos-{linux,darwin}-{amd64,arm64}.tar.gz checksums.txt checksums.sig install.sh envoyos.rb CHANGELOG.md npm-integrity.txt envoyos-*.tgz
 
   promote:
@@ -239,7 +248,7 @@ jobs:
         run: |
           set -euo pipefail
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for role in server web recovery; do
+          for role in server web recovery maintenance collector; do
             ref="ghcr.io/$GITHUB_REPOSITORY/$role"
             image=$(jq -er --arg role "$role" '.payload | @base64d | fromjson | .images[$role]' "$RELEASE_DIR/$CHANNEL.json")
             [[ "$image" == "$ref@sha256:"* ]]

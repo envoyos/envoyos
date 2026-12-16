@@ -43,7 +43,7 @@ Effect.gen(function*() {
     }
     sections.push([...block, "    end", "  end"].join("\n"))
   }
-  for (const file of ["install.sh", "envoyos.tar.gz", "npm-integrity.txt"]) {
+  for (const file of ["install.sh", "dokploy.yaml", "envoyos.tar.gz", "npm-integrity.txt"]) {
     const bytes = yield* fs.readFile(join(dir, file))
     checksums.push(sha256Hex(bytes) + "  " + file)
   }

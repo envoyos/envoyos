@@ -29,6 +29,24 @@ export function backupReports(rows: ReadonlyArray<Entry>) {
         earlier: kind === "restore" && status === 1 && values.get(prefix + "restore_latest") === 0
       }
     })
-    return [{ name: name.charAt(0).toUpperCase() + name.slice(1), checks }]
+    const inventory = Number(values.get(prefix + "inventory_ms"))
+    const databases = Array.from(values.keys()).flatMap((key) => {
+      const field = String(key)
+      if (!field.startsWith(prefix + "database_") || !field.endsWith("_bytes")) return []
+      const database = field.slice((prefix + "database_").length, -6)
+      return [{
+        database,
+        bytes: Number(values.get(key)),
+        connections: Number(values.get(field.slice(0, -6) + "_connections"))
+      }]
+    })
+    return [{
+      name: name.charAt(0).toUpperCase() + name.slice(1),
+      checks,
+      inventory,
+      databases,
+      size: Number(values.get(prefix + "repository_bytes")),
+      remote: values.get(prefix + "remote") === 1
+    }]
   })
 }

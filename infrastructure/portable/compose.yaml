@@ -22,6 +22,7 @@ services:
     secrets: [postgres_password]
     volumes:
       - pgdata:/var/lib/postgresql
+      - socket:/var/run/postgresql
     shm_size: 256m
     stop_grace_period: 60s
     healthcheck:
@@ -32,23 +33,18 @@ services:
 
   provision:
     <<: *app
-    image: *database
+    image: ${MAINTENANCE_IMAGE:?provide verified maintenance image}
     profiles: [provision]
     depends_on:
       postgres:
         condition: service_healthy
     networks: [database]
-    entrypoint: ["sh", "/provision/provision.sh"]
+    command: [portable]
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
     environment:
       PGUSER: postgres
     secrets: [postgres_password, runtime_password, migrator_password, engine_password]
-    volumes:
-      - type: bind
-        source: ${PROVISION_DIR:?provide the absolute release postgres directory}
-        target: /provision
-        read_only: true
-        bind:
-          create_host_path: false
+    volumes: [archive:/archive, reports:/reports]
 
   migrate:
     <<: *app
@@ -84,7 +80,9 @@ services:
       ENGINE_PASSWORD_FILE: /run/secrets/engine_password
       VAULT_FILE: /run/secrets/vault
       OS_CONTROL_DIR: /run/control
+      BACKUP_REPORTS: core
     volumes:
+      - reports:/run/backup-reports/core:ro
       - type: bind
         source: ./branding
         target: /branding
@@ -131,7 +129,32 @@ services:
       timeout: 3s
       retries: 6
 
+  backup:
+    <<: *app
+    image: ${MAINTENANCE_IMAGE:?provide verified maintenance image}
+    command: [backup]
+    healthcheck:
+      test: ["CMD", "sh", "/maintenance/backup.sh", "health"]
+      interval: 1m
+      start_period: 15m
+    user: postgres
+    restart: unless-stopped
+    networks: [providers]
+    env_file:
+      - path: ${BACKUP_ENV:?provide backup environment}
+        format: raw
+    volumes:
+      - socket:/var/run/postgresql:ro
+      - ./secrets/backup_password:/keys/backup/backup_password:ro
+      - staging:/var/lib/postgresql
+      - archive:/archive
+      - reports:/reports
+
 volumes:
+  staging: {}
+  socket: {}
+  reports: {}
+  archive: {}
   pgdata:
     name: ${PG_VOLUME:?provide the installation database volume}
 

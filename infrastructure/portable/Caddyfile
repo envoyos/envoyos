@@ -6,7 +6,7 @@
 
 http://mcp.{$DOMAIN}:8080 {
 	handle /mcp {
-		reverse_proxy server:8080
+		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
 	handle {
 		respond 404
@@ -18,14 +18,14 @@ http://api.{$DOMAIN}:8080 {
 		not path /*/live
 	}
 	encode @buffered gzip
-	reverse_proxy server:8080
+	reverse_proxy {$API_UPSTREAM:server:8080}
 }
 
 (site) {
 	root * /srv/{args[0]}
 	header X-Content-Type-Options nosniff
 	handle /public/branding/* {
-		reverse_proxy server:8080
+		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
 	@manifest path /assets/app.webmanifest /assets/auth.webmanifest /assets/share.webmanifest
 	handle @manifest {
@@ -85,7 +85,7 @@ http://{$HOME_HOST}:8080 {
 	}
 	@account path /auth/authorize /identity/* /public/owner.png /public/owner.json
 	handle @account {
-		reverse_proxy server:8080
+		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
 	import site sites/home
 }
@@ -93,7 +93,7 @@ http://{$HOME_HOST}:8080 {
 http://console.{$DOMAIN}:8080 {
 	@profile path /public/owner.png /public/owner.json
 	handle @profile {
-		reverse_proxy server:8080
+		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
 	import site sites/console
 }
@@ -105,7 +105,7 @@ http://:8080 {
 http://share.{$DOMAIN}:8080 {
 	@services path /identity/* /login /callback /storage/* /search
 	handle @services {
-		reverse_proxy server:8080
+		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
 	header Referrer-Policy no-referrer
 	header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self' {$SHARE_STORAGE_ORIGIN}; manifest-src 'self'; media-src 'self'; img-src 'self' https: data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'"

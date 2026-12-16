@@ -17,7 +17,7 @@ export const Version = Schema.String.check(
 )
 const image = Schema.String.check(
   Schema.isPattern(
-    /^(?:ghcr\.io|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)\/(?:[a-z0-9][a-z0-9._-]*\/)*(?:web|server|recovery)@sha256:[a-f0-9]{64}$/
+    /^(?:ghcr\.io|(?:localhost|127\.0\.0\.1)(?::\d{1,5})?)\/(?:[a-z0-9][a-z0-9._-]*\/)*(?:web|server|recovery|maintenance|collector)@sha256:[a-f0-9]{64}$/
   )
 )
 const migration = Schema.String.check(Schema.isPattern(/^\d{14}(?:\d{3})?_[a-zA-Z0-9_-]+:[a-f0-9]{64}$/))
@@ -34,7 +34,7 @@ const manifest = Schema.Struct({
   version: Version,
   revision: Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/)),
   channel: Schema.Literals(["stable", "beta", "rc"]),
-  images: Schema.Struct({ server: image, web: image, recovery: image }),
+  images: Schema.Struct({ server: image, web: image, recovery: image, maintenance: image, collector: image }),
   installer: Schema.Struct({ url, sha256: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)) }),
   migrations: Schema.Array(migration)
 }).check(
@@ -98,6 +98,19 @@ export function encodeRelease(release: Release, privateKey: string): string {
  * @since 0.0.1
  */
 export function decodeRelease(raw: string, publicKey: string): Release {
+  return readPayload(verifiedPayload(raw, publicKey))
+}
+
+/** @internal Historical release proofs need no current installer or image layout. */
+export function releaseHistory(raw: string, publicKey: string) {
+  return Schema.decodeSync(Schema.fromJsonString(Schema.Struct({
+    version: Version,
+    channel: Schema.Literals(["stable", "beta", "rc"]),
+    migrations: Schema.NonEmptyArray(migration)
+  })))(verifiedPayload(raw, publicKey))
+}
+
+function verifiedPayload(raw: string, publicKey: string) {
   const key = createPublicKey(publicKey)
   const { payload, signature } = readEnvelope(raw)
   const bytes = Buffer.from(payload, "base64")
@@ -108,5 +121,5 @@ export function decodeRelease(raw: string, publicKey: string): Release {
     bytes.toString("base64") !== payload || !verify(null, bytes, key, proof)
   ) throw new Error("Invalid release signature")
 
-  return readPayload(bytes.toString("utf8"))
+  return bytes.toString("utf8")
 }

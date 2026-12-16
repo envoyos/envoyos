@@ -70,7 +70,7 @@ runs:
         pnpm test:consumer --output "$RELEASE_DIR"
         bash scripts/distribution/Npm.sh prepare
         sh scripts/distribution/Binaries.sh "$VERSION" "$RELEASE_DIR"
-        tar -czf "$RELEASE_DIR/envoyos.tar.gz" LICENSE release.json infrastructure/portable/{compose,valkey}.yaml infrastructure/postgres
+        tar -czf "$RELEASE_DIR/envoyos.tar.gz" LICENSE release.json infrastructure/portable/{compose,valkey}.yaml
     - name: Verify a signed CLI install and reject tampered archives
       shell: bash
       run: sh scripts/test/Installer.sh

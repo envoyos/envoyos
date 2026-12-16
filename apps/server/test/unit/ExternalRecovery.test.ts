@@ -28,7 +28,19 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
 
     yield* fs.writeFileString(root + "/core/check.json", receipt)
     yield* fs.writeFileString(root + "/core/restore.json", receipt)
+    yield* fs.writeFileString(
+      root + "/core/inventory.json",
+      JSON.stringify({
+        at: now,
+        bytes: 256,
+        remote: 0,
+        databases: [{ name: "workspace", bytes: 1024, connections: 3 }]
+      })
+    )
     const verified = yield* status
+    assert.strictEqual(verified.external_core_database_workspace_bytes, 1024)
+    assert.strictEqual(verified.external_core_database_workspace_connections, 3)
+    assert.strictEqual(verified.external_core_remote, 0)
     assert.strictEqual(verified.external_core_check_status, 1)
     assert.strictEqual(verified.external_core_restore_status, 1)
     assert.strictEqual(verified.external_core_restore_latest, 1)

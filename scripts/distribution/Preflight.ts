@@ -7,7 +7,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Config, Effect, FileSystem, Path } from "effect"
 
-import { compareVersions, decodeRelease } from "./Manifest.ts"
+import { compareVersions, releaseHistory } from "./Manifest.ts"
 import { publisher } from "./Publisher.ts"
 
 Effect.gen(function*() {
@@ -31,11 +31,17 @@ Effect.gen(function*() {
     const path = join(output, "previous", name + ".json")
 
     const raw = yield* fs.readFileString(path)
-    const previous = yield* Effect.try(() => decodeRelease(raw, publicKey))
+    const previous = yield* Effect.try(() => releaseHistory(raw, publicKey))
 
     if (previous.channel !== name || previous.version !== expected || compareVersions(version, previous.version) <= 0) {
       return yield* Effect.fail("Release must advance " + name)
     }
+
+    // Beta resets change the baseline. The installed CLI still rejects divergent upgrade histories.
+    if (
+      name === "beta" && version.includes("-beta.") && migrations.length === 1 &&
+      migrations[0].includes("_baseline:")
+    ) continue
 
     if (!previous.migrations.every((entry, index) => migrations[index] === entry)) {
       return yield* Effect.fail("Cannot rewrite published " + name + " migrations")

@@ -38,6 +38,8 @@ Effect.gen(function*() {
     images: {
       server: yield* Config.NonEmptyString("SERVER_IMAGE"),
       web: yield* Config.NonEmptyString("WEB_IMAGE"),
+      maintenance: yield* Config.NonEmptyString("MAINTENANCE_IMAGE"),
+      collector: yield* Config.NonEmptyString("COLLECTOR_IMAGE"),
       recovery: yield* Config.NonEmptyString("RECOVERY_IMAGE")
     },
     installer: {
@@ -49,6 +51,19 @@ Effect.gen(function*() {
 
   const signed = yield* Effect.try(() => encodeRelease(release, Redacted.value(key)))
 
+  const template = yield* fs.readFileString("infrastructure/maintenance/compose.yaml")
+  const compose = template.replace(
+    /\$\{(SERVER|WEB|MAINTENANCE|COLLECTOR)_IMAGE:[^}]+\}/g,
+    (_, role: string) =>
+      role === "COLLECTOR"
+        ? release.images.collector
+        : role === "SERVER"
+        ? release.images.server
+        : role === "WEB"
+        ? release.images.web
+        : release.images.maintenance
+  )
+  yield* fs.writeFileString(join(output, "dokploy.yaml"), compose)
   yield* fs.writeFileString(join(output, channel + ".json"), signed)
   yield* fs.writeFileString(join(output, "release.pub"), publicKey)
 }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain)

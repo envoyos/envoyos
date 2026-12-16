@@ -50,9 +50,16 @@ export const write = (file: string, value: unknown, mode = 0o600) =>
 
 /** @internal */
 export const initialize = Effect.fnUntraced(
-  function*(input: Omit<Settings, "project"> & { pem: string; name: string }) {
+  function*(
+    input: Omit<Settings, "project"> & {
+      pem: string
+      name: string
+      homeSubdomain?: boolean
+      backup?: Redacted.Redacted<string>
+    }
+  ) {
     const fs = yield* FileSystem.FileSystem
-    const { pem, name, ...choices } = input
+    const { pem, name, homeSubdomain, backup, ...choices } = input
     const config = yield* Schema.decodeUnknownEffect(settings)({
       ...choices,
       project: "os-" + randomBytes(8).toString("hex")
@@ -70,7 +77,8 @@ export const initialize = Effect.fnUntraced(
     if (/["\\\r\n\0]/.test(name)) {
       return yield* Effect.fail("Choose a single-line name without double quotes or backslashes.")
     }
-    const environment = initialEnvironment(config, name)
+    const environment = initialEnvironment(config, name) + (homeSubdomain ? "OS_HOME_SUBDOMAIN=home\n" : "") +
+      (backup ? Redacted.value(backup) : "")
     yield* validateEnvironment(yield* readEnvironment(".", environment))
 
     yield* fs.chmod(".", 0o700)
@@ -80,7 +88,7 @@ export const initialize = Effect.fnUntraced(
     yield* fs.chmod("control", 0o733)
     yield* fs.makeDirectory("releases")
     yield* fs.makeDirectory("backups", { mode: 0o700 })
-    for (const name of ["postgres", "runtime", "engine", "migrator", "valkey"]) {
+    for (const name of ["postgres", "runtime", "engine", "migrator", "valkey", "backup"]) {
       const file = "secrets/" + name + "_password"
       yield* fs.writeFileString(file, secretHex(), { flag: "wx" })
       yield* fs.chmod(file, 0o444)

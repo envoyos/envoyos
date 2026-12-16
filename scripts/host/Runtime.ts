@@ -46,12 +46,16 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const files = yield* fs.makeTempDirectoryScoped({ directory: path.join(root, "state") })
   const server = path.join(files, "server.env")
   const edge = path.join(files, "edge.env")
+  const backup = path.join(files, "backup.env")
   const values = composeEnvironment(host.source)
 
   yield* fs.writeFileString(server, Redacted.value(values.server), { mode: 0o600 })
   yield* fs.writeFileString(edge, values.edge, { mode: 0o600 })
 
+  yield* fs.writeFileString(backup, Redacted.value(values.backup), { mode: 0o600 })
+
   const env = {
+    BACKUP_ENV: backup,
     OS_LOG_MAX_SIZE_MB: String(host.limits.OS_LOG_MAX_SIZE_MB),
     OS_LOG_MAX_FILES: String(host.limits.OS_LOG_MAX_FILES),
     OS_VALKEY_MEMORY_MB: String(host.limits.OS_VALKEY_MEMORY_MB),
@@ -63,7 +67,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     EDGE_PORT: String(config.port),
     PG_VOLUME: target.volume,
     VALKEY_SECRET_FILE: path.join(root, "secrets", "valkey_password"),
-    PROVISION_DIR: path.join(infra, "postgres")
+    MAINTENANCE_IMAGE: release.images.maintenance
   }
   const compose = (...args: Array<string>) =>
     run("docker", [
@@ -83,19 +87,42 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const prepare = Effect.gen(function*() {
     yield* compose("config", "--quiet")
     yield* run("docker", ["pull", release.images.recovery])
-    yield* compose("pull", "server", "edge", "postgres", ...config.valkey ? ["valkey"] : [])
+    yield* compose("pull", "provision", "server", "edge", "postgres", ...config.valkey ? ["valkey"] : [])
   })
   const start = Effect.gen(function*() {
     yield* up("server", "edge")
+    yield* compose("up", "-d", "--no-deps", "backup")
     yield* Console.log("Ready on 127.0.0.1:" + config.port + " for " + host.home)
   })
+  const kit = Effect.gen(function*() {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const code = yield* spawner.exitCode(ChildProcess.make("docker", [
+      "run",
+      "--rm",
+      "-it",
+      "--network",
+      "none",
+      "--read-only",
+      "--tmpfs",
+      "/tmp:size=64m",
+      "-v",
+      root + ":/installation:ro",
+      "-v",
+      path.join(root, "backups") + ":/export",
+      release.images.maintenance,
+      "portable-kit"
+    ], { stdin: "inherit", stdout: "inherit", stderr: "inherit" }))
+    if (code !== 0) return yield* Effect.fail("Could not encrypt the recovery kit.")
+  })
+
   return {
     release,
+    kit,
     compose,
     up,
     prepare,
     start,
-    stop: compose("stop", "edge", "server", "postgres"),
+    stop: compose("stop", "backup", "edge", "server", "postgres"),
     migrate: compose("run", "--rm", "-T", "migrate")
   }
 })

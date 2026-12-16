@@ -5,6 +5,7 @@ umask 077
 output=$(mktemp -d "$RELEASE_DIR/smoke.XXXXXXXX")
 trap 'rm -rf "$output"' EXIT
 cp "$RELEASE_DIR"/envoyos*.tar.gz "$RELEASE_DIR/npm-integrity.txt" "$output"
+cp infrastructure/maintenance/compose.yaml "$output/dokploy.yaml"
 export RELEASE_DIR="$output"
 openssl genpkey -algorithm Ed25519 -out "$output/test.key"
 RELEASE_PUBLIC_KEY="$(openssl pkey -in "$output/test.key" -pubout)" \

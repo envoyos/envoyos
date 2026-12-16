@@ -13,6 +13,25 @@ const receipt = Schema.fromJsonString(Schema.Struct({
   snapshot: Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{64})?$/))
 }))
 
+const inventory = Schema.fromJsonString(Schema.Struct({
+  at: Schema.Int,
+  bytes: Schema.Int,
+  remote: Schema.Literals([0, 1]),
+  databases: Schema.Array(Schema.Struct({
+    name: Schema.String.check(Schema.isPattern(/^[a-z0-9_-]{1,64}$/)),
+    bytes: Schema.Int,
+    connections: Schema.Int
+  }))
+}))
+
+const readInventory = Effect.fnUntraced(function*(path: string) {
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* fs.exists(path))) return
+  const info = yield* fs.lstat(path)
+  if (info.type !== "File" || info.size > 65536) return
+  return yield* Schema.decodeUnknownEffect(inventory)(yield* fs.readFileString(path))
+})
+
 const read = Effect.fnUntraced(function*(path: string, now: number, maximumAge: number) {
   const fs = yield* FileSystem.FileSystem
   if (!(yield* fs.exists(path))) return { at: -1, status: -1 }
@@ -49,6 +68,17 @@ export const externalReports = Effect.gen(function*() {
 
   for (const name of new Set(repositories.split(","))) {
     const prefix = "external_" + name + "_"
+    const details = yield* readInventory(join(root, name, "inventory.json")).pipe(Effect.result)
+    if (details._tag === "Success" && details.success && details.success.at <= now) {
+      const { at, bytes, remote, databases } = details.success
+      values[prefix + "inventory_ms"] = at
+      values[prefix + "repository_bytes"] = bytes
+      values[prefix + "remote"] = remote
+      for (const db of databases) {
+        values[prefix + "database_" + db.name + "_bytes"] = db.bytes
+        values[prefix + "database_" + db.name + "_connections"] = db.connections
+      }
+    }
     let current: string | undefined
     for (const kind of ["snapshot", "check", "restore"]) {
       const limit = kind === "restore" ? 8 * 86400000 : 26 * 3600000

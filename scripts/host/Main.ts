@@ -11,7 +11,7 @@ import { operatorHost } from "./AppOperator.ts"
 import { recoverApplication } from "./AppRecovery.ts"
 import { authorCommands } from "./AppRelease.ts"
 import { example } from "./Configuration.ts"
-import { init } from "./Init.ts"
+import { initializeCommand } from "./Init.ts"
 import { installation } from "./Installation.ts"
 import { type Action, operate, tick } from "./Lifecycle.ts"
 import { runtime } from "./Runtime.ts"
@@ -45,7 +45,7 @@ export const operator = (args: ReadonlyArray<string>) => exclusive(Effect.gen(fu
 const execute = (action: Action) => exclusive(installation.pipe(Effect.flatMap((host) => operate(host, action))))
 
 const simple = (
-  action: "deploy" | "doctor" | "backup" | "rollback" | "stop" | "start" | "restart" | "bootstrap",
+  action: "deploy" | "doctor" | "backup" | "rollback" | "stop" | "start" | "restart" | "bootstrap" | "kit",
   description: string
 ) => Command.make(action, {}, () => execute({ action })).pipe(Command.withDescription(description))
 
@@ -91,8 +91,16 @@ const service = Command.make(
  * @since 0.0.1
  */
 export const hostCommands = [
-  init,
+  initializeCommand(),
+  initializeCommand(execute({ action: "deploy" })),
   config.pipe(Command.withDescription("Validate, review or apply local settings")),
+  Command.make("archive").pipe(Command.withSubcommands([
+    Command.make("recover", { id: Argument.String("snapshot") }, ({ id }) => execute({ action: "recover", id })),
+    ...(["now", "list", "check", "drill"] as const).map((operation) =>
+      Command.make(operation, {}, () => execute({ action: "archive", operation }))
+    )
+  ])),
+  simple("kit", "Encrypt installation secrets and host state for offline recovery"),
   simple("deploy", "Install the signed release on this host"),
   simple("doctor", "Check local services and the sign-in route"),
   simple("start", "Start the installation"),

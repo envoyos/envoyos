@@ -13,6 +13,7 @@ Home serves sign-in at `/auth`. Console and Share run on separate hosts. Start w
 ## Install
 
 - **With an agent** — Give your agent [SKILLS.md](SKILLS.md) and this checkout. Keep passkeys, enrollment secrets and recovery codes private.
+- **On Dokploy** — Use the [Compose template](docs/operations/dokploy.md) from a release that includes it.
 - **On a VPS** — Follow the [installation guide](docs/operations/installation.md) if a signed release is available. Verify the publisher key independently.
 - **From source** — Follow the [source build](SKILLS.md#build-from-source) for an unpublished revision or a custom host.
 

@@ -1,0 +1,152 @@
+# Dokploy routes the public hosts to edge:8080. Only edge joins the proxy network.
+x-site: &site
+  DOMAIN: ${OS_DOMAIN:?Set OS_DOMAIN}
+  OS_DOMAIN: ${OS_DOMAIN}
+  OS_HOME_SUBDOMAIN: ${OS_HOME_SUBDOMAIN:-}
+  OS_NAME: ${OS_NAME:-Workspace}
+x-private: &private
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:nosuid,nodev,noexec,size=128m"]
+  logging: {options: {max-size: 10m, max-file: "3"}}
+
+services:
+  keys:
+    image: &tools ${MAINTENANCE_IMAGE:?Use the signed release template}
+    network_mode: none
+    command: [keys]
+    read_only: true
+    tmpfs: ["/tmp:nosuid,nodev,noexec,size=1m"]
+    volumes: [admin:/keys/admin, migrate:/keys/migrate, runtime:/keys/server, encryption:/keys/backup, database:/database, archive:/archive, reports:/reports]
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
+    depends_on: {keys: {condition: service_completed_successfully}}
+    restart: unless-stopped
+    networks: [private]
+    environment: {POSTGRES_PASSWORD_FILE: /keys/admin/postgres_password, POSTGRES_DB: workspace}
+    volumes: [database:/var/lib/postgresql, admin:/keys/admin:ro, socket:/var/run/postgresql]
+    stop_grace_period: 60s
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "workspace"]
+      interval: 3s
+      retries: 30
+  provision:
+    <<: *private
+    image: *tools
+    command: [provision]
+    environment: {PGUSER: postgres}
+    networks: [private]
+    depends_on: {postgres: {condition: service_healthy}}
+    volumes: [admin:/keys/admin:ro, migrate:/keys/migrate:ro, runtime:/keys/server:ro]
+  migrate:
+    <<: *private
+    image: &server ${SERVER_IMAGE:?Use the signed release template}
+    command: [node, apps/server/dist/Migrate.js]
+    networks: [private]
+    depends_on: {provision: {condition: service_completed_successfully}}
+    environment: {MIGRATOR_PASSWORD_FILE: /keys/migrate/migrator_password}
+    volumes: [migrate:/keys/migrate:ro]
+  server:
+    <<: *private
+    image: *server
+    restart: unless-stopped
+    depends_on: {migrate: {condition: service_completed_successfully}}
+    networks: {private: {}, providers: {}, application: {aliases: [envoyos-private-api]}}
+    volumes: [runtime:/keys/server:ro, reports:/run/backup-reports/core:ro]
+    environment:
+      <<: *site
+      ENVIRONMENT: production
+      ROLE: all
+      FIXTURES: "false"
+      RUNTIME_PASSWORD_FILE: /keys/server/runtime_password
+      ENGINE_PASSWORD_FILE: /keys/server/engine_password
+      VAULT_FILE: /keys/server/vault
+      BACKUP_REPORTS: core
+      STORAGE_PROVIDER:
+      STORAGE_ACCESS_KEY_ID:
+      STORAGE_SECRET_ACCESS_KEY:
+      STORAGE_BUCKET:
+      STORAGE_ENDPOINT:
+      STORAGE_REGION:
+      TELEGRAM_BOT_TOKEN:
+      TELEGRAM_BOT_USERNAME:
+      TELEGRAM_WEBHOOK_SECRET:
+      TELEMETRY_PROVIDER:
+      TELEMETRY_ENDPOINT:
+      AXIOM_READ_TOKEN:
+      AXIOM_DOMAIN:
+      AXIOM_LOGS:
+      AXIOM_TRACES:
+      AXIOM_METRICS:
+    healthcheck:
+      test: ["CMD", "node", "apps/server/dist/Healthcheck.js"]
+      interval: 5s
+      retries: 18
+  edge:
+    <<: *private
+    image: ${WEB_IMAGE:?Use the signed release template}
+    restart: unless-stopped
+    depends_on: {server: {condition: service_healthy}}
+    networks: [application, default]
+    expose: ["8080"]
+    environment:
+      <<: *site
+      API_UPSTREAM: envoyos-private-api:8080
+      SHARE_STORAGE_ORIGIN:
+  collector:
+    <<: *private
+    profiles: [axiom]
+    image: ${COLLECTOR_IMAGE:-envoyos-collector:local}
+    restart: unless-stopped
+    networks: [providers]
+    mem_limit: 160m
+    cpus: 0.35
+    environment:
+      GOMEMLIMIT: 100MiB
+      GOMAXPROCS: "1"
+      AXIOM_DOMAIN:
+      AXIOM_LOGS:
+      AXIOM_TRACES:
+      AXIOM_METRICS:
+    secrets: [axiom_token]
+  backup:
+    <<: *private
+    image: *tools
+    command: [backup]
+    user: postgres
+    restart: unless-stopped
+    depends_on: {server: {condition: service_healthy}}
+    networks: [archive]
+    volumes: [socket:/var/run/postgresql:ro, encryption:/keys/backup:ro, staging:/var/lib/postgresql, archive:/archive, reports:/reports]
+    environment:
+      STORAGE_BUCKET:
+      BACKUP_RESERVE_MB:
+      BACKUP_ENDPOINT:
+      BACKUP_BUCKET:
+      BACKUP_ACCESS_KEY_ID:
+      BACKUP_SECRET_ACCESS_KEY:
+    healthcheck:
+      test: ["CMD", "sh", "/maintenance/backup.sh", "health"]
+      interval: 1m
+      start_period: 15m
+
+secrets:
+  axiom_token: {environment: AXIOM_TOKEN}
+
+networks:
+  private: {internal: true}
+  application: {internal: true}
+  providers: {}
+  archive: {}
+volumes:
+  database: {}
+  admin: {}
+  migrate: {}
+  runtime: {}
+  encryption: {}
+  socket: {}
+  staging: {}
+  archive: {}
+  reports: {}

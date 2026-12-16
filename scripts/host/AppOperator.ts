@@ -89,20 +89,38 @@ export const provision = Effect.fn("Applications.provision")(
     const psql = ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"]
 
     // CREATE DATABASE cannot run in a transaction. Keep new databases closed until PUBLIC has no rights.
-    yield* docker(
+    const result = yield* docker(
       psql,
-      `SELECT 'CREATE DATABASE ${name} ALLOW_CONNECTIONS false' WHERE NOT EXISTS
+      `SELECT pg_advisory_lock(hashtext('envoyos.app.provision'));
+SELECT coalesce(sum(rolconnlimit), 0) + 14 + 24
+  + current_setting('superuser_reserved_connections')::int + current_setting('reserved_connections')::int
+  > current_setting('max_connections')::int AS exhausted
+FROM pg_roles WHERE rolname ~ '^app_[a-f0-9]{32}(_m)?$' AND rolconnlimit > 0
+  AND rolname NOT IN ('${name}', '${name}_m')
+\\gset
+\\if :exhausted
+\\echo exhausted
+\\quit
+\\endif
+SELECT 'CREATE DATABASE ${name} ALLOW_CONNECTIONS false' WHERE NOT EXISTS
     (SELECT FROM pg_database WHERE datname='${name}')\n\\gexec
 SELECT 'CREATE ROLE ${name} NOLOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='${name}')\n\\gexec
 SELECT 'CREATE ROLE ${name}_m NOLOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname='${name}_m')\n\\gexec
 REVOKE ALL ON DATABASE ${name} FROM PUBLIC;
 GRANT CONNECT ON DATABASE ${name} TO ${name}, ${name}_m;
+ALTER ROLE ${name} CONNECTION LIMIT 12;
+ALTER ROLE ${name}_m CONNECTION LIMIT 2;
 ALTER DATABASE ${name} ALLOW_CONNECTIONS true;
 \\connect ${name}
 ${applicationPrivileges(id)}
 ALTER ROLE ${name} IN DATABASE ${name} SET search_path = public;
 `
     )
+    if (result === "exhausted") {
+      return yield* Effect.fail(
+        "PostgreSQL has too few free connection slots. Review max_connections before adding another app."
+      )
+    }
     const accessible = yield* docker(
       psql,
       `SELECT 1 FROM pg_database WHERE datallowconn AND datname <> '${name}' AND (has_database_privilege('${name}',oid,'CONNECT') OR has_database_privilege('${name}_m',oid,'CONNECT')) LIMIT 1;

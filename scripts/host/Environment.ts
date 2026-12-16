@@ -131,6 +131,20 @@ export const validateEnvironment = Effect.fnUntraced(function*(source: Redacted.
   const values = Redacted.value(source)
   const keys = new Set(brandingKeys())
   const assets = createHash("sha256")
+  const destination = ["BACKUP_BUCKET", "BACKUP_ENDPOINT", "BACKUP_ACCESS_KEY_ID", "BACKUP_SECRET_ACCESS_KEY"]
+  if (values.BACKUP_RESERVE_MB && !/^(?:0|[1-9][0-9]{0,8}|1000000000)$/.test(values.BACKUP_RESERVE_MB)) {
+    return yield* Effect.fail("BACKUP_RESERVE_MB must be an integer from 0 to 1000000000.")
+  }
+  if (destination.some((key) => values[key])) {
+    const url = URL.parse(values.BACKUP_ENDPOINT ?? "")
+    if (
+      destination.some((key) => !values[key]) || !url || url.protocol !== "https:" ||
+      url.origin !== values.BACKUP_ENDPOINT || !/^[a-z0-9.-]+$/.test(values.BACKUP_BUCKET ?? "") ||
+      values.BACKUP_BUCKET === values.STORAGE_BUCKET
+    ) {
+      return yield* Effect.fail("Supply an HTTPS origin, separate backup bucket and both backup credentials.")
+    }
+  }
 
   for (const key of Object.keys(values)) {
     if (key.startsWith("OS_") && !keys.has(key) && !hostKeys.includes(key)) {
@@ -165,6 +179,7 @@ export function composeEnvironment(source: Redacted.Redacted<Values>) {
   keys.add("OS_ASSET_REVISION")
   const server = []
   const edge = []
+  const backup = []
   const storage = Redacted.value(source)
   const region = storage.STORAGE_REGION ?? "us-east-1"
   const endpoint = storage.STORAGE_ENDPOINT ??
@@ -180,8 +195,16 @@ export function composeEnvironment(source: Redacted.Redacted<Values>) {
   for (const [key, value] of Object.entries(Redacted.value(source))) {
     if (hostKeys.includes(key)) continue
     const line = key + "=" + value + "\n"
+    if (key === "STORAGE_BUCKET") backup.push(line)
+    if (
+      ["BACKUP_RESERVE_MB", "BACKUP_BUCKET", "BACKUP_ENDPOINT", "BACKUP_ACCESS_KEY_ID", "BACKUP_SECRET_ACCESS_KEY"]
+        .includes(key)
+    ) {
+      backup.push(line)
+      continue
+    }
     server.push(line)
     if (keys.has(key)) edge.push(line)
   }
-  return { server: Redacted.make(server.join("")), edge: edge.join("") }
+  return { server: Redacted.make(server.join("")), edge: edge.join(""), backup: Redacted.make(backup.join("")) }
 }

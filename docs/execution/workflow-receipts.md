@@ -73,3 +73,7 @@ FROM public.documents WHERE send_id IS NOT NULL AND file_id IS NOT NULL;
 - Limit the view and pending outbox to 512 rows each, 140,000 bytes per JSON result and 145,000 bytes combined. Larger inventories fail recovery. Above 128 distinct file IDs, all file-dependent work needs review.
 
 See [Recover one managed app](../operations/application-recovery.md) for the operator procedure.
+
+## Device uploads
+
+A background session has no browser revision. Before opening the application transaction, call `session.invoke("services.background", "revision", null)` for the authenticated owner. Use the returned positive integer for the outbox intent. Core checks it again at delivery. Never substitute a newer revision on a refused intent.

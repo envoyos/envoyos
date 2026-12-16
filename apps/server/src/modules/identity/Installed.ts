@@ -60,7 +60,8 @@ const authorize = Effect.fnUntraced(
           request._tag !== "Data" || typeof request.token === "string" ||
           request.token.release !== client.release.manifest.version ||
           !client.grants.includes("services.background") ||
-          ![
+          !(request.operation === "services.background" && request.resource === "revision" &&
+            request.payload === null) && ![
             "storage.objects.reserve",
             "storage.objects.write",
             "storage.objects.publish",
@@ -105,6 +106,10 @@ const authorize = Effect.fnUntraced(
         Schema.is(Schema.Struct({ action: Schema.Literal("stream") }))(request.payload)
       ) return yield* denied
       if (decision !== "allow") return { ...binding, _tag: request._tag, allowed: false, value: null }
+      if (request.operation === "services.background") {
+        if (typeof request.token === "string") return yield* denied
+        return { ...binding, _tag: request._tag, allowed: true, value: client.revision }
+      }
       if (
         [
           "events.publish",

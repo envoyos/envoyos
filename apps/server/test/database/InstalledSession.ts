@@ -97,6 +97,10 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
 
   const token = { backend: actor.id, release: "1.0.0" }
   const background = { ...generate, token }
+  const revision = { ...background, operation: "services.background", resource: "revision", payload: null }
+  assert.containsSubset(yield* post(revision), { allowed: true, value: session.revision })
+  assert.strictEqual((yield* send({ ...revision, resource: "other" })).status, 401)
+  assert.strictEqual((yield* send({ ...revision, token: { ...token, backend: randomUUID() } })).status, 401)
   assert.containsSubset(yield* post(background), { allowed: true, value: { failure: "NotConfigured" } })
   assert.strictEqual((yield* send({ ...background, token: { ...token, backend: randomUUID() } })).status, 401)
   assert.strictEqual((yield* send({ ...background, token: { ...token, release: "1.1.0" } })).status, 401)

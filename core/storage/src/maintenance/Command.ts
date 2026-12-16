@@ -5,12 +5,13 @@
  * @since 0.0.1
  */
 import { Database } from "@envoyos/database/Database"
-import { Console, Effect, Layer, Schema } from "effect"
+import { Console, Effect, Layer, Option, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { StorageProvider } from "../provider/StorageProvider.ts"
 import { history, migrate, switchLocation } from "./Migration.ts"
 import { reconcile } from "./Reconciliation.ts"
+import { verifyFiles } from "./Verification.ts"
 
 const app = Flag.String("app").pipe(
   Flag.withSchema(
@@ -48,6 +49,7 @@ const show = <A, E>(task: Effect.Effect<A, E, Database | StorageProvider>) =>
  * @since 0.0.1
  */
 export const storage = Command.make("storage").pipe(Command.withSubcommands([
+  Command.make("verify", { app: Flag.optional(app) }, ({ app }) => show(verifyFiles(Option.getOrUndefined(app)))),
   Command.make("history", { app }, (input) => show(history(input.app))),
   Command.make("reconcile", { app, apply }, (input) => show(reconcile(input.app, input.apply))),
   Command.make(

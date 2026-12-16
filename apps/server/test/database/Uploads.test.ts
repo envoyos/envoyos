@@ -7,6 +7,7 @@ import type { Access } from "@envoyos/storage/Contract"
 import { migrate, switchLocation } from "@envoyos/storage/maintenance/Migration"
 import { reconcile } from "@envoyos/storage/maintenance/Reconciliation"
 import { events, moves } from "@envoyos/storage/maintenance/Schema"
+import { verifyFiles } from "@envoyos/storage/maintenance/Verification"
 import { catalog, lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { ProviderError, StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { usage } from "@envoyos/storage/uploads/Quota"
@@ -248,7 +249,22 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
         assert.strictEqual(again.missing, 0)
         assert.strictEqual((yield* provider.head(source.location, actor.app + "/unmanaged")).size, body.length)
         assert.strictEqual((yield* provider.verify(source.location, source.key)).sha256, source.sha256)
+        const verify = verifyFiles(actor.app)
+        assert.deepStrictEqual(yield* verify, { verified: 1, bytes: body.length })
+        yield* provider.put(source.location, source.key, new Uint8Array([3, 2, 1]))
+        const corrupt = yield* Effect.flip(verify)
+        assert.strictEqual(corrupt._tag, "VerificationError")
+        if (corrupt._tag === "VerificationError") {
+          assert.strictEqual(corrupt.reason, "Checksum")
+          assert.strictEqual(corrupt.blob, result.blob)
+          assert.isFalse(JSON.stringify(corrupt).includes(source.key))
+        }
+        yield* provider.put(source.location, source.key, new Uint8Array([1]))
+        const short = yield* Effect.flip(verify)
+        assert.isTrue(short._tag === "VerificationError" && short.reason === "Length")
         yield* provider.remove(source.location, source.key)
+        const missing = yield* Effect.flip(verify)
+        assert.isTrue(missing._tag === "VerificationError" && missing.reason === "Missing")
         assert.deepStrictEqual((yield* sweep()).missingIds, [result.blob])
       }).pipe(Effect.provide(runtime))
     }))

@@ -101,11 +101,15 @@ export function resolveBranding(values: Values, suffix = ""): Branding {
     share: origin("share"),
     mcp: origin("mcp")
   }
+  const revisions = values.OS_ASSET_REVISION ?? ""
   const url = (key: string, asset = false) => {
     const value = text(key)
     if (!value) return undefined
     if (asset && /^\/branding\/(?:[a-zA-Z0-9_-]+\/)*[\w-]+\.(png|webp|jpe?g|svg)$/.test(value)) {
-      return "/public" + value + (values.OS_ASSET_REVISION ? "?v=" + encodeURIComponent(values.OS_ASSET_REVISION) : "")
+      const revision = revisions.startsWith("/branding/") ?
+        revisions.split(",").find((entry) => entry.startsWith(value + ":"))?.split(":")[1] :
+        revisions
+      return "/public" + value + (revision ? "?v=" + encodeURIComponent(revision) : "")
     }
     const parsed = URL.parse(value)
     if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash) {

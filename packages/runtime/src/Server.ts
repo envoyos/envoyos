@@ -9,6 +9,9 @@ import { Config, Effect, Layer } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { createServer } from "node:http"
 
+import { verifiedAssets } from "./Assets.ts"
+export { assetDelivery, verifiedAssets } from "./Assets.ts"
+
 /**
  * Bind to loopback until HOST is set. Closing the scope drains in-flight requests.
  * @stability unstable
@@ -30,68 +33,61 @@ export { health } from "./Readiness.ts"
  * @category routes
  * @since 0.0.1
  */
-export const web = ({ icon }: Manifest, options?: { readonly history?: ReadonlyArray<string> }) => {
-  const index = HttpServerResponse.file("dist/web/index.html", {
-    contentType: "text/html; charset=utf-8",
-    headers: {
-      "x-robots-tag": "noindex, nofollow",
-      "cache-control": "no-cache",
-      "content-security-policy": "frame-ancestors 'none'; base-uri 'none'"
+export const web = ({ icon }: Manifest, options?: { readonly history?: ReadonlyArray<string> }) => Layer.suspend(() => {
+  const { files, release } = verifiedAssets("dist/web")
+  const serve = Effect.gen(function*() {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const path = new URL(request.url, "https://local").pathname
+    const navigation = path === "/" ||
+      (!path.includes(".") && options?.history?.some((root) => path === root || path.startsWith(root + "/")))
+    const target = navigation ? "/index.html" : path
+    const file = files.get(target)
+    if (!file || (!navigation && path !== icon && !/^\/assets\/[\w.-]+$/.test(path))) {
+      return HttpServerResponse.empty({ status: 404, headers: { "cache-control": "no-store" } })
     }
-  }).pipe(Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 503 }))))
 
-  return Layer.mergeAll(
-    icon ?
-      HttpRouter.add(
-        "GET",
-        `/${icon.slice(1)}`,
-        HttpServerResponse.file("dist/web" + icon, {
-          contentType: icon.endsWith(".svg") ? "image/svg+xml" : icon.endsWith(".webp") ? "image/webp" : "image/png",
-          headers: {
-            "x-content-type-options": "nosniff",
-            "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"
-          }
-        }).pipe(Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 404 }))))
-      ) :
-      Layer.empty,
-    HttpRouter.add("GET", "/", index),
-    options?.history?.length ?
-      HttpRouter.add(
-        "GET",
-        "/*",
-        Effect.gen(function*() {
-          const request = yield* HttpServerRequest.HttpServerRequest
-          const path = new URL(request.url, "https://local").pathname
+    const etag = "\"" + file.sha256 + "\""
+    const headers = {
+      etag,
+      "accept-ranges": "bytes",
+      "x-asset-release": release,
+      "x-content-type-options": "nosniff",
+      "cache-control": file.immutable ? "public, max-age=31536000, immutable" : "no-cache",
+      ...navigation ?
+        { "x-robots-tag": "noindex, nofollow", "content-security-policy": "frame-ancestors 'none'; base-uri 'none'" } :
+        path === icon
+        ? { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" }
+        : {}
+    }
+    if (
+      request.headers["if-none-match"]?.split(",").some((value) =>
+        ["*", etag].includes(value.trim().replace(/^W\//, ""))
+      )
+    ) {
+      return HttpServerResponse.empty({ status: 304, headers })
+    }
 
-          if (!options.history?.some((root) => path === root || path.startsWith(root + "/"))) {
-            return HttpServerResponse.empty({ status: 404 })
-          }
+    const range = request.headers.range?.match(/^bytes=(\d*)-(\d*)$/)
+    const partial = range && (range[1] || range[2]) &&
+      (!request.headers["if-range"] || request.headers["if-range"] === etag)
+    const start = partial ? range[1] ? Number(range[1]) : Math.max(file.bytes - Number(range[2]), 0) : 0
+    const end = partial && range[1] && range[2] ? Math.min(Number(range[2]) + 1, file.bytes) : file.bytes
+    if (partial && start >= end) {
+      return HttpServerResponse.empty({ status: 416, headers: { "content-range": "bytes */" + file.bytes } })
+    }
 
-          return yield* index
-        })
-      ) :
-      Layer.empty,
-    HttpRouter.add(
-      "GET",
-      "/assets/:file",
-      Effect.gen(function*() {
-        const { file } = yield* HttpRouter.params
-        const types: Record<string, string> = {
-          js: "text/javascript",
-          css: "text/css",
-          svg: "image/svg+xml",
-          png: "image/png",
-          woff2: "font/woff2",
-          webp: "image/webp",
-          webmanifest: "application/manifest+json"
-        }
-        const ext = file && /^[a-zA-Z0-9_.-]+\.(js|css|svg|png|woff2|webp|webmanifest)$/.exec(file)?.[1]
-        if (!ext) return HttpServerResponse.empty({ status: 404 })
-        return yield* HttpServerResponse.file("dist/web/assets/" + file, {
-          contentType: types[ext],
-          headers: { "x-content-type-options": "nosniff" }
-        }).pipe(Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 404 }))))
-      })
+    return yield* HttpServerResponse.file("dist/web" + target, {
+      contentType: file.type,
+      ...partial ? { status: 206, offset: start, bytesToRead: end - start } : {}
+    }).pipe(
+      Effect.map((response) => HttpServerResponse.setHeaders(response, {
+        ...headers,
+        ...partial ? { "content-range": "bytes " + start + "-" + (end - 1) + "/" + file.bytes } : {}
+      })),
+      Effect.catch(() =>
+        Effect.succeed(HttpServerResponse.empty({ status: 503, headers: { "cache-control": "no-store" } }))
+      )
     )
-  )
-}
+  })
+  return Layer.mergeAll(HttpRouter.add("GET", "/", serve), HttpRouter.add("GET", "/*", serve))
+})

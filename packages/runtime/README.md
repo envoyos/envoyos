@@ -58,3 +58,11 @@ Use `submit({ job, version, key, input })`, `inspect(id)` and `cancel(id)` from 
 A handler may receive the same assignment ID with a later generation. Commit its receipt alongside the mutation. For approved notifications and events use `service(assignment, capability, resource, payload)` with a stable deduplication key. The issuer rechecks the current lease and grant before accepting the operation. See [worker controls](../../docs/execution/workers.md#run-an-installed-application-worker).
 
 Every job runs with its own `InstalledSession`. Provide `services` inside the handler to use an assigned model. Declare `intelligence.use` on the app and the job. Streaming requires a role with streaming enabled. Wait for the completed frame before acting on a tool proposal. Losing the lease interrupts the handler. An unhandled service denial ends the current job without retrying. The worker continues claiming jobs. A refused renewal ends only that job. Output that breaks the declared output schema fails the run without a retry and is logged as an error. Only a refused claim stops the worker. Preserve the request key across retries.
+
+## Browser builds
+
+Import `assetDelivery` from `@envoyos/runtime/Server` in the Vite config and add `assetDelivery()` to its plugins. Use the default hashed output names and a flat `assets/` directory. The plugin adds a small same-origin recovery script and writes `dist/web/asset-manifest.json`. Ship the entire directory read-only. The server checks sizes and SHA-256 hashes at startup. A missing or mixed build stops startup. Roll back the whole directory with the server image.
+
+Only emitted versioned assets get a year of immutable caching. Public files copied into the build revalidate, even if their names look hashed. A missing asset returns 404. History routes serve HTML only for extensionless paths. Keep API responses private and set `Cache-Control: no-store` on session and personal data.
+
+A failed lazy import probes the current release. A clean tab can reload once per minute when the release changed. After an input or change event, offline or with storage disabled, the tab offers a manual refresh. Save edits before refreshing. The runtime stores only a reload timestamp.

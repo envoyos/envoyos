@@ -6,6 +6,7 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
+import { verifiedAssets } from "@envoyos/runtime/Server"
 import { ConfigProvider, Effect, FileSystem } from "effect"
 
 Effect.gen(function*() {
@@ -27,6 +28,10 @@ Effect.gen(function*() {
     const dir = "sites/" + id
     const manifestPath = "/assets/" + (id === "share" ? id : "app") + ".webmanifest"
     const root = "/srv/" + dir
+    const { release, files } = verifiedAssets(root)
+    const immutable = [...files.values()].filter((file) => file.immutable).map((file) => "/" + file.path)
+    const site = "import site " + dir
+    routes[0] = routes[0]!.replace(site, [site, release, ...immutable].join(" "))
     const html = yield* fs.readFileString(root + "/index.html")
     const manifest = yield* fs.readFileString(root + manifestPath)
     yield* fs.makeDirectory("/tmp/" + dir + "/assets", { recursive: true })

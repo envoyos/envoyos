@@ -17,6 +17,7 @@
     "@envoyos/database": "workspace:*",
     "@envoyos/identity": "workspace:*",
     "@envoyos/protocol": "workspace:*",
+    "@envoyos/runtime": "workspace:*",
     "@envoyos/storage": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:",

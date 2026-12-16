@@ -38,6 +38,16 @@ export function record(response: Response, start: number) {
     at: Math.round(time.startTime - start),
     ttfb: Math.round(time.responseStart)
   }
+  const release = h["x-asset-release"]
+  if (release && /^[a-f0-9]{24}$/.test(release)) {
+    row.release = release
+    row.encoding = h["content-encoding"] === "gzip" ? "gzip" : "identity"
+    row.cache = h["cache-control"]?.includes("immutable") ?
+      "immutable" :
+      h["cache-control"]?.includes("no-store")
+      ? "private"
+      : "validate"
+  }
   const edge = Number(h["x-edge-ms"])
   if (Number.isFinite(edge)) row.edge = edge
   for (const [, key, ms] of (h["server-timing"] ?? "").matchAll(

@@ -31,12 +31,14 @@ export function webFiles(id: string, name: string, system: boolean): Record<stri
     <title>${title}</title>
   </head>
   <body>
+    <style>#root:empty{display:grid;place-content:center;min-height:100dvh;color-scheme:light dark;background:light-dark(#fafafa,#101012)}#root:empty:after{content:"";width:40px;height:40px;border:8px double currentColor;border-radius:14px}</style>
     <div id="root"></div>
     <script type="module" src="/src/client.tsx"></script>
   </body>
 </html>
 `,
-    "web/vite.config.ts": `import tailwindcss from "@tailwindcss/vite"
+    "web/vite.config.ts": `import { assetDelivery } from "@envoyos/runtime/Server"
+import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
@@ -44,6 +46,7 @@ import { defineConfig } from "vite"
 export default defineConfig(({ mode }) => ({
   envDir: false,
   plugins: [
+    assetDelivery(),
     tailwindcss(),
     tanstackRouter({ target: "react", autoCodeSplitting: true, quoteStyle: "double", semicolons: false }),
     react()

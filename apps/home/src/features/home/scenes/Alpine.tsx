@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react"
+
 import alpine from "../../../wallpapers/alpine-full.webp"
+import preview from "../../../wallpapers/alpine.webp"
 import { Sunset, Trout } from "./AlpineLight.tsx"
 import { Motion } from "./Motion.tsx"
 
@@ -264,9 +267,35 @@ function Pines() {
 
 /** @internal */
 export function Alpine() {
+  const [source, setSource] = useState(preview)
+
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    if (connection?.saveData || matchMedia("(prefers-reduced-data: reduce)").matches) return
+
+    let active = true
+    const load = () => {
+      const image = new Image()
+      image.fetchPriority = "low"
+      image.src = alpine
+      void image.decode().then(() => {
+        if (active) setSource(alpine)
+      }, () => {
+        if (active) setSource(preview)
+      })
+    }
+    const idle = window.requestIdleCallback?.(load)
+    const timer = idle === undefined ? window.setTimeout(load, 300) : undefined
+    return () => {
+      active = false
+      if (idle !== undefined) window.cancelIdleCallback(idle)
+      window.clearTimeout(timer)
+    }
+  }, [])
+
   return (
     <g transform={`scale(${1600 / 1672} ${900 / 941})`}>
-      <image href={alpine} width="1672" height="941" />
+      <image href={source} width="1672" height="941" />
       <g shapeRendering="crispEdges">
         <Sunset />
         <Birds />

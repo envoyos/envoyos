@@ -15,7 +15,9 @@ function startup(app: Brand, theme: Branding["theme"]) {
   const mark = src?.startsWith("/public/branding/")
     ? `<img src="${escape(brandImageAt(src, 180))}" alt="" width="64" height="64" fetchpriority="high">`
     : ""
-  return `<div data-launch role="status">${mark}<span>Opening ${escape(app.name)}…</span></div>`
+  const fallback =
+    "<svg aria-hidden=\"true\" viewBox=\"0 0 64 64\" width=\"64\" height=\"64\"><rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#202129\"/><path fill=\"#f4f4f6\" d=\"M13 13h15v38H13zM33 34h18v17H33z\"/><path fill=\"#a7b1ff\" d=\"M33 13h18v17H33z\"/></svg>"
+  return `<div data-launch role="status">${fallback}${mark}<span>Opening ${escape(app.name)}…</span></div>`
 }
 
 /**
@@ -87,6 +89,10 @@ export function documentFor(source: string, installation: Branding, id: string) 
   const scheme = installation.theme === "system" ? "light dark" : installation.theme
   const paint = `<style>
     [data-launch]{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;color-scheme:${scheme};background:light-dark(#fafafa,#101012);color:light-dark(#53535a,#b1b1b7);font:500 13px system-ui,sans-serif}
+    [data-launch] svg,[data-launch] img{grid-area:1/1}
+    [data-launch] img{opacity:0}
+    [data-launch] img[data-ready]{opacity:1}
+    [data-launch]:has(img[data-ready]) svg{visibility:hidden}
     #root:not(:empty)+[data-launch]{display:none}
   </style>`
   return source

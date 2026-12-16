@@ -4,10 +4,33 @@
 	auto_https off
 }
 
+(compression) {
+  @buffered {
+    not header Range *
+    not header Accept *text/event-stream*
+    not path */live
+  }
+  encode @buffered gzip {
+    match {
+      header Content-Type text/html*
+      header Content-Type text/css*
+      header Content-Type text/javascript*
+      header Content-Type text/plain*
+      header Content-Type application/javascript*
+      header Content-Type application/json*
+      header Content-Type application/manifest+json*
+      header Content-Type image/svg+xml*
+    }
+  }
+}
+
 import /tmp/routes/*.caddy
 
 http://mcp.{$DOMAIN}:8080 {
 	handle /mcp {
+		header Cache-Control "private, no-store" {
+			defer
+		}
 		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
 	handle {
@@ -16,15 +39,15 @@ http://mcp.{$DOMAIN}:8080 {
 }
 
 http://api.{$DOMAIN}:8080 {
-	@buffered {
-		not path /*/live
-	}
-	encode @buffered gzip
+	header ?Cache-Control "private, no-store"
+	import compression
 	reverse_proxy {$API_UPSTREAM:server:8080}
 }
 
 (site) {
 	root * /srv/{args[0]}
+	import compression
+	header X-Asset-Release {args[1]}
 	header X-Content-Type-Options nosniff
 	handle /public/branding/* {
 		reverse_proxy {$API_UPSTREAM:server:8080}
@@ -38,7 +61,7 @@ http://api.{$DOMAIN}:8080 {
 		}
 	}
 	@fingerprinted {
-		path_regexp ^/assets/[^/]+-[a-zA-Z0-9_-]{8}[.][a-zA-Z0-9]+$
+		path {args[2:]}
 		file {path}
 	}
 	handle @fingerprinted {
@@ -69,6 +92,7 @@ http://api.{$DOMAIN}:8080 {
 		}
 	}
 	handle {
+		header Cache-Control "no-cache"
 		file_server
 	}
 }
@@ -87,6 +111,9 @@ http://{$HOME_HOST}:8080 {
 	}
 	@account path /auth/authorize /identity/* /public/owner.png /public/owner.json
 	handle @account {
+		header Cache-Control "private, no-store" {
+			defer
+		}
 		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
 	import site sites/home
@@ -95,6 +122,9 @@ http://{$HOME_HOST}:8080 {
 http://console.{$DOMAIN}:8080 {
 	@profile path /public/owner.png /public/owner.json
 	handle @profile {
+		header Cache-Control "private, no-store" {
+			defer
+		}
 		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
 	import site sites/console
@@ -107,6 +137,9 @@ http://:8080 {
 http://share.{$DOMAIN}:8080 {
 	@services path /identity/* /login /callback /storage/* /search
 	handle @services {
+		header Cache-Control "private, no-store" {
+			defer
+		}
 		reverse_proxy {$API_UPSTREAM:server:8080}
 	}
 	header Referrer-Policy no-referrer

@@ -1504,6 +1504,9 @@ importers:
       '@envoyos/protocol':
         specifier: workspace:*
         version: link:../packages/protocol
+      '@envoyos/runtime':
+        specifier: workspace:*
+        version: link:../packages/runtime
       '@envoyos/storage':
         specifier: workspace:*
         version: link:../core/storage

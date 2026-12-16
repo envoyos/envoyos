@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import { fixtureApplications } from "@envoyos/protocol/Application"
+import { verifiedAssets } from "@envoyos/runtime/Server"
 import { Config, Effect, FileSystem } from "effect"
 import { createHash } from "node:crypto"
 
@@ -33,12 +34,26 @@ export const edgeConfig = Effect.gen(function*() {
 }`
   })
 
+  for (const id of ["home", "console", "share"]) {
+    const { release, files } = verifiedAssets("apps/" + id + "/dist/web")
+    const paths = [...files.values()].filter((file) => file.immutable).map((file) => "/" + file.path)
+    sites.unshift(`(${id}-assets) {
+  header X-Asset-Release ${release}
+  @verified {
+    path ${paths.join(" ")}
+    file {path}
+  }
+  header @verified Cache-Control "public, max-age=31536000, immutable"
+}`)
+  }
+
   sites.push(
     `console.os.localhost {
   @profile path /public/owner.png /public/owner.json
   handle @profile {
     reverse_proxy server:8080
   }
+  import console-assets
   import static console
 }`,
     `os.localhost {
@@ -55,6 +70,7 @@ export const edgeConfig = Effect.gen(function*() {
   handle @account {
     reverse_proxy server:8080
   }
+  import home-assets
   import static home
 }`,
     "ui.os.localhost {\n  import static uikit\n}"

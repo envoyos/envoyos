@@ -11,6 +11,30 @@ import { databaseName, docker } from "./AppOperator.ts"
 import { write, writeText } from "./Installation.ts"
 
 /** @internal */
+export const applicationProxy = (origin: string, upstream: string) => `${origin} {
+  @buffered {
+    not header Range *
+    not header Accept *text/event-stream*
+    not path */live
+  }
+  encode @buffered gzip {
+    match {
+      header Content-Type text/html*
+      header Content-Type text/css*
+      header Content-Type text/javascript*
+      header Content-Type text/plain*
+      header Content-Type application/javascript*
+      header Content-Type application/json*
+      header Content-Type application/manifest+json*
+      header Content-Type image/svg+xml*
+    }
+  }
+  header ?Cache-Control "private, no-store"
+  reverse_proxy ${upstream}
+}
+`
+
+/** @internal */
 export const Deployment = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
   project: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9_-]{0,62}$/)),
@@ -133,8 +157,7 @@ export const render = Effect.fn("Applications.render")(
     yield* writeText(path + "/app.env", "DATABASE_URL=" + url + "\nENVOYOS_CREDENTIAL=" + credential + "\n")
     yield* writeText(
       path + "/Caddyfile",
-      app.origin + " {\n  reverse_proxy " + (app.manual ? "app" : "127.0.0.1") + ":" + (app.manual ? 4100 : app.port) +
-        "\n}\n"
+      applicationProxy(app.origin, app.manual ? "app:4100" : "127.0.0.1:" + app.port)
     )
   }
 )

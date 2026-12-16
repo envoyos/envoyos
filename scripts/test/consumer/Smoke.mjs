@@ -1,8 +1,9 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { database, migrate, verify } from "@envoyos/runtime/Database"
+import { server, web } from "@envoyos/runtime/Server"
 import * as Sync from "@envoyos/runtime/Sync"
-import { Effect, Schedule } from "effect"
-import { FetchHttpClient, HttpClient } from "effect/http"
+import { Effect, Layer, Schedule } from "effect"
+import { FetchHttpClient, HttpClient, HttpRouter } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import assert from "node:assert/strict"
@@ -28,6 +29,30 @@ const serve = (test) => Effect.scoped(Effect.gen(function*() {
 }))
 
 const program = Effect.gen(function*() {
+  yield* Effect.scoped(Effect.gen(function*() {
+    const client = yield* HttpClient.HttpClient
+    yield* HttpRouter.serve(web(application), { disableLogger: true }).pipe(
+      Layer.provide(server),
+      Layer.launch,
+      Effect.forkScoped
+    )
+    const index = yield* client.get(baseUrl + "/").pipe(
+      Effect.retry({ times: 50, schedule: Schedule.spaced("100 millis") })
+    )
+    assert.equal(index.headers["cache-control"], "no-cache")
+    const script = (yield* index.text).match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
+    assert.ok(script)
+    const asset = yield* client.get(baseUrl + script)
+    assert.match(asset.headers["cache-control"], /immutable/)
+    assert.equal(asset.headers["x-asset-release"], index.headers["x-asset-release"])
+    const unchanged = yield* client.get(baseUrl + script, { headers: { "if-none-match": asset.headers.etag } })
+    assert.equal(unchanged.status, 304)
+    const part = yield* client.get(baseUrl + script, { headers: { range: "bytes=2-9" } })
+    assert.equal(part.status, 206)
+    assert.equal(yield* part.text, (yield* asset.text).slice(2, 10))
+    assert.equal((yield* client.get(baseUrl + "/assets/missing.js")).status, 404)
+  }))
+
   const step = { version: 1, sql: "CREATE TABLE rollback_probe (id integer)" }
   const failure = yield* Effect.flip(migrate(application.id, [step, { version: 2, sql: "SELECT 1/0" }]))
   assert.equal(failure.reason, "Database")

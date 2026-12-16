@@ -130,7 +130,7 @@ export const validateEnvironment = Effect.fnUntraced(function*(source: Redacted.
   const path = yield* Path.Path
   const values = Redacted.value(source)
   const keys = new Set(brandingKeys())
-  const assets = createHash("sha256")
+  const assets = new Map<string, string>()
   const destination = ["BACKUP_BUCKET", "BACKUP_ENDPOINT", "BACKUP_ACCESS_KEY_ID", "BACKUP_SECRET_ACCESS_KEY"]
   if (values.BACKUP_RESERVE_MB && !/^(?:0|[1-9][0-9]{0,8}|1000000000)$/.test(values.BACKUP_RESERVE_MB)) {
     return yield* Effect.fail("BACKUP_RESERVE_MB must be an integer from 0 to 1000000000.")
@@ -167,10 +167,10 @@ export const validateEnvironment = Effect.fnUntraced(function*(source: Redacted.
       (yield* fs.stat(file)).type === "File"
     if (!valid) return yield* Effect.fail(key + " must reference a regular file under branding/.")
 
-    assets.update(key).update(yield* fs.readFile(file))
+    assets.set(value, createHash("sha256").update(yield* fs.readFile(file)).digest("hex"))
   }
 
-  return Redacted.make({ ...values, OS_ASSET_REVISION: assets.digest("hex") })
+  return Redacted.make({ ...values, OS_ASSET_REVISION: [...assets].map(([path, hash]) => path + ":" + hash).join(",") })
 })
 
 /** @internal */

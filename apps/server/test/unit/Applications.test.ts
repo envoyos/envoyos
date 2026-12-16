@@ -53,6 +53,14 @@ it("keeps public documents and manifests scoped to enabled applications", () => 
     installation,
     "auth"
   )
+  const icons = resolveBranding({
+    OS_ICON: "/branding/a.png",
+    HOME_LOGO: "/branding/b.png",
+    OS_ASSET_REVISION: "/branding/a.png:first,/branding/b.png:second"
+  })
+  assert.strictEqual(icons.apps.home!.icon, "/public/branding/a.png?v=first")
+  assert.strictEqual(icons.apps.home!.logo, "/public/branding/b.png?v=second")
+  assert.include(html, "<svg aria-hidden")
   assert.include(html, "data-launch role=\"status\"")
   assert.include(html, "src=\"/public/branding/logo.png?v=first&amp;size=180\"")
   assert.include(html, "https://example.org/auth")

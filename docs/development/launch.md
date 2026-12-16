@@ -86,3 +86,19 @@ CPU is a percentage of one logical CPU from cgroup counters. RSS and schedule co
 Look in `research/scratchpad/115/$PERF_PROJECT/` for manifests, response observations and sample summaries. Keep the directory private. Only share the sanitized run manifest and JSONL or the aggregate resource report. Never share the entire folder. The env file, key, browser state and seed contain disposable credentials.
 
 After a failed run, use the same project ID and run `bash scripts/perf/stack.sh clean`. This removes that project's containers, volumes and credentials while preserving measurements. Use a new name for the next run. No benchmark changes the shipped server or Tide image.
+
+## Asset delivery
+
+Build Core and the Tide candidate with matching runtime support. Set `PERF_TIDE_IMAGE` to the local image before setup. After setup with one app, run `node apps/e2e/perf/assets.ts`. It opens Home and Tide Calendar twice with normal Chromium caching in light desktop and dark phone contexts. Each JSON line contains the release, public file paths, start times and transfer bytes. Repeated code, fonts and images must have zero transfer. A first visit to another route can still fetch new chunks.
+
+The benchmark gateway logs status, encoded body size, cache policy, encoding and build ID for static requests. It drops request and response headers, paths and cookies. Browser transfer size includes HTTP overhead. Use the browser waterfall for cache hits because the edge never sees them.
+
+| Route                                            | Policy                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------- |
+| HTML, web manifests and unversioned icons        | Revalidate with an ETag                                        |
+| Verified Vite output                             | Public, immutable for one year                                 |
+| Configured local artwork                         | One day for its current content revision, otherwise revalidate |
+| Sign-in, session, redemption and private objects | No shared reuse                                                |
+| Missing asset                                    | 404, never the document                                        |
+
+Caddy negotiates gzip for buffered text and SVG. It passes ranges, live streams, fonts and compressed images through. The release ID identifies the static build. Changing an installation icon changes its URL independently.

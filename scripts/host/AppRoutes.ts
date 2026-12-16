@@ -6,7 +6,7 @@
 import { Release } from "@envoyos/applications/Release"
 import { Effect, Schema } from "effect"
 
-import { type Deployment, members, workload } from "./AppCompose.ts"
+import { applicationProxy, type Deployment, members, workload } from "./AppCompose.ts"
 import { docker, type OperatorHost } from "./AppOperator.ts"
 
 /** @internal */
@@ -67,7 +67,7 @@ export const route = Effect.fn("Host.route")(function*(host: OperatorHost, app: 
   const api = yield* container(app)
   if (!attached.includes(api)) yield* docker(["network", "connect", "--alias", name, network, api])
   if (!attached.includes(edge)) yield* docker(["network", "connect", network, edge])
-  const config = "http://" + label + "." + host.domain + ":8080 {\n reverse_proxy " + name + ":4100\n}\n"
+  const config = applicationProxy("http://" + label + "." + host.domain + ":8080", name + ":4100")
   yield* docker([
     "exec",
     "-i",

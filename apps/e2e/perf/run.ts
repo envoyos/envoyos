@@ -91,8 +91,19 @@ async function trial(scenario: string, state: State, share: string, round: numbe
   p.setDefaultTimeout(6000)
   p.on("response", (r) => {
     if (!start) return
-    if (row.trace.length < 256) row.trace.push(record(r, start))
-    else row.overflow++
+    if (row.trace.length >= 256) {
+      row.overflow++
+      return
+    }
+    const entry = record(r, start)
+    row.trace.push(entry)
+    if (entry.release) {
+      void r.request().sizes().then((size) => {
+        entry.bodyBytes = Math.max(0, size.responseBodySize)
+      }, () => {
+        entry.bodyBytes = -1
+      })
+    }
   })
   try {
     const cdp = await ctx.newCDPSession(p)

@@ -29,7 +29,14 @@ export const readSigned = Effect.fn("Applications.readSigned")(function*(path: s
 
 /** @internal */
 export const signRelease = Effect.fn("Applications.sign")(
-  function*(manifest: typeof Release.Type["manifest"], image: string, min: number, max: number, pem: string) {
+  function*(
+    manifest: typeof Release.Type["manifest"],
+    image: string,
+    min: number,
+    max: number,
+    pem: string,
+    metadata?: Pick<Release, "platform" | "notes">
+  ) {
     const descriptor = JSON.stringify({
       manifest,
       manifestDigest: sha256Hex(JSON.stringify(manifest)),
@@ -37,7 +44,8 @@ export const signRelease = Effect.fn("Applications.sign")(
       apiMajor: 1,
       schema: { min, max },
       features: ["postgres", "http", "sessions"],
-      version: manifest.version
+      version: manifest.version,
+      ...metadata
     })
     const signed = yield* Effect.try({
       try: () => {
@@ -81,9 +89,12 @@ export const authorCommands = [
       image: Flag.String("image"),
       output: Flag.String("output").pipe(Flag.withDefault("release.json")),
       minimum: Flag.Int("minimum").pipe(Flag.withDefault(1)),
+      platform: Flag.String("platform").pipe(Flag.withDefault("")),
+      through: Flag.String("through").pipe(Flag.withDefault("")),
+      notes: Flag.String("notes").pipe(Flag.withDefault("")),
       maximum: Flag.Int("maximum").pipe(Flag.withDefault(1))
     },
-    Effect.fnUntraced(function*({ key, image, minimum, maximum, output }) {
+    Effect.fnUntraced(function*({ key, image, minimum, maximum, output, platform, through, notes }) {
       const fs = yield* FileSystem.FileSystem
       const manifest = yield* fs.readFileString("dist/manifest.json").pipe(
         Effect.flatMap(
@@ -91,12 +102,17 @@ export const authorCommands = [
         ),
         Effect.mapError(() => "Run envoyos app build in the author checkout first.")
       )
+      if (through && !platform) return yield* Effect.fail("Supply --platform with --through.")
       const { signed, publisher, digest } = yield* signRelease(
         manifest,
         image,
         minimum,
         maximum,
-        yield* fs.readFileString(key)
+        yield* fs.readFileString(key),
+        {
+          ...platform ? { platform: { minimum: platform, ...through ? { maximum: through } : {} } } : {},
+          ...notes ? { notes } : {}
+        }
       )
       yield* fs.writeFileString(output, JSON.stringify(signed) + "\n", { flag: "wx" })
       yield* Console.log(JSON.stringify({ output, publisher, digest }, null, 2))

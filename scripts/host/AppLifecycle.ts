@@ -7,67 +7,14 @@ import { fingerprint } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken, secretHex } from "@envoyos/crypto/Random"
 import { Console, Effect, FileSystem, Schema } from "effect"
-import { attach, checkOrigin, Deployment, detach, migrate, render, runCompose } from "./AppCompose.ts"
+import { attach, checkOrigin, Deployment, detach, migrate, render, resourceLimits, runCompose } from "./AppCompose.ts"
 import { cleanupEmpty, dropDatabase, type OperatorHost, provision } from "./AppOperator.ts"
+import { beforeUpdate, purgePoints, rollbackUpdate } from "./AppPoints.ts"
 import { readSigned } from "./AppRelease.ts"
 import { route } from "./AppRoutes.ts"
+import { active, plan, recover, root, summary } from "./AppState.ts"
+import { compatible } from "./Feed.ts"
 import { write, writeText } from "./Installation.ts"
-
-const plan = Schema.Struct({
-  deployment: Deployment,
-  project: Schema.String,
-  revision: Schema.Int,
-  digest: fingerprint,
-  hash: fingerprint,
-  grants: Schema.Array(Schema.String),
-  publisher: fingerprint
-})
-
-/** @internal */
-export const summary = Schema.Struct({
-  id: Deployment.fields.id,
-  slug: Deployment.fields.slug,
-  status: Schema.String,
-  healthy: Schema.Boolean,
-  pending: Schema.optionalKey(Schema.Boolean),
-  cleanupPending: Schema.optionalKey(Schema.Boolean),
-  digest: fingerprint,
-  revision: Schema.Int,
-  version: Schema.String,
-  image: Schema.String,
-  origin: Schema.String
-})
-
-const root = (host: OperatorHost) => "state/applications/" + host.project
-
-/** @internal */
-export const active = Effect.fnUntraced(function*(path: string, pointer = "active") {
-  const fs = yield* FileSystem.FileSystem
-  if (!(yield* fs.exists(path + "/" + pointer))) return
-  const digest = yield* Schema.decodeUnknownEffect(fingerprint)(yield* fs.readFileString(path + "/" + pointer))
-  const dir = path + "/" + digest
-  const app = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Deployment))(
-    yield* fs.readFileString(dir + "/deployment.json")
-  )
-  return { app, dir }
-})
-
-// An interrupted final response may leave an already active revision under the candidate pointer.
-const recover = Effect.fnUntraced(function*(host: OperatorHost, row: typeof summary.Type) {
-  const fs = yield* FileSystem.FileSystem
-  const path = root(host) + "/" + row.id
-  if (!(yield* fs.exists(path + "/candidate"))) return false
-  const hash = yield* Schema.decodeUnknownEffect(fingerprint)(yield* fs.readFileString(path + "/candidate"))
-  const approved = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(plan))(
-    yield* fs.readFileString(root(host) + "/plans/" + hash)
-  )
-  if (
-    row.revision !== approved.revision + 1 || row.status !== "active" || row.digest !== approved.digest ||
-    row.origin !== approved.deployment.origin
-  ) return false
-  yield* fs.rename(path + "/candidate", path + "/active")
-  return true
-})
 
 /** @internal */
 export const start = Effect.fnUntraced(function*(host: OperatorHost, dir: string, app: Deployment) {
@@ -95,6 +42,9 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
 }) {
   const fs = yield* FileSystem.FileSystem
   const { release, signed, publisher, digest } = yield* readSigned(input.file)
+  if (!compatible(release)) {
+    return yield* Effect.fail("Incompatible EnvoyOS version. Check the app platform requirements.")
+  }
   const slug = release.manifest.id
   const plans = root(host) + "/plans"
   if (input.plan) {
@@ -224,6 +174,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     if (!app.manual) {
       if (app.managed) yield* route(host, app, false)
       if (yield* fs.exists(dir + "/compose.json")) yield* runCompose(dir, app, "down")
+      if (previous && app.managed) yield* rollbackUpdate(host, previous.app, operation)
       if (previous) yield* start(host, previous.dir, previous.app)
       else {
         const postgres = yield* host.postgres
@@ -248,7 +199,8 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
         yield* host.postgres,
         id,
         yield* fs.readFileString(path + "/postgres"),
-        yield* fs.readFileString(path + "/migrator")
+        yield* fs.readFileString(path + "/migrator"),
+        app.managed ? (yield* resourceLimits(path)).connections : undefined
       )
     }
     yield* progress(1)
@@ -270,6 +222,9 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     if (!app.manual) {
       const postgres = yield* host.postgres
       yield* attach(postgres, app)
+      if (previous && app.managed) {
+        yield* beforeUpdate(host, previous.app, operation).pipe(Effect.tapError(() => rollback))
+      }
       yield* migrate(postgres, dir, app, yield* fs.readFileString(path + "/migrator")).pipe(
         Effect.andThen(start(host, dir, app)),
         Effect.tapError(() => rollback)
@@ -290,8 +245,8 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   if (step < 3) yield* progress(3)
   yield* writeText(path + "/candidate", input.apply)
   const result = yield* host.request({ action: "activate", operation })
-  yield* fs.rename(path + "/candidate", path + "/active")
   yield* fs.remove(path + "/pending", { force: true })
+  yield* fs.rename(path + "/candidate", path + "/active")
   yield* Console.log(JSON.stringify(result, null, 2))
 })
 
@@ -334,6 +289,7 @@ export const manageApplication = Effect.fn("Applications.manage")(
       if (row.cleanupPending) {
         return yield* Effect.fail("Search deletions are still pending. Check the external index and retry purge.")
       }
+      if (current?.app.managed) yield* purgePoints(host, current.app)
       if (yield* fs.exists(path + "/postgres")) {
         if (current) yield* runCompose(current.dir, current.app, "down")
         const postgres = yield* host.postgres

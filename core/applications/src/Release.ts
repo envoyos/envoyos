@@ -26,7 +26,11 @@ export const Release = Schema.Struct({
   apiMajor: Schema.Literal(1),
   schema: Schema.Struct({ min: version, max: version }),
   features: Schema.Array(Schema.Literals(["postgres", "http", "sessions"])),
-  version: Manifest.fields.version
+  version: Manifest.fields.version,
+  platform: Schema.optionalKey(
+    Schema.Struct({ minimum: Manifest.fields.version, maximum: Schema.optionalKey(Manifest.fields.version) })
+  ),
+  notes: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2000)))
 }).check(
   Schema.makeFilter(({ manifest, manifestDigest, schema, version, features }) =>
     manifest.version === version && sha256Hex(JSON.stringify(manifest)) === manifestDigest &&

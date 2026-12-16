@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Agent, Request, Review } from "@envoyos/protocol/Agent"
+import type { Agent, Managed, Request, Review } from "@envoyos/protocol/Agent"
 import { Clock, Effect, FileSystem, Schema, Stream } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
@@ -190,10 +190,13 @@ export const perform = Effect.fn("Agent.perform")(
       !plan || plan.approval !== request.approval || plan.publisher !== request.publisher ||
       (!resume && plan.expires < (yield* Clock.currentTimeMillis))
     ) return yield* Effect.fail("Approval expired or changed. Review again.")
-    if (!plan.update && state.capacity === 0) return yield* Effect.fail("Insufficient PostgreSQL connection slots.")
     const fs = yield* FileSystem.FileSystem
     const file = plan.approval + ".json"
     const path = directory(host, plan.id)
+    // A retry may already own the last available slots. Provision checks the live budget under a lock.
+    if (!resume && !plan.update && state.capacity === 0 && !(yield* fs.exists(path + "/postgres"))) {
+      return yield* Effect.fail("Insufficient PostgreSQL connection slots.")
+    }
     const current = yield* active(path)
     const values = yield* environment(plan.fields, yield* saved(current?.dir), request.settings)
     yield* docker(["pull", plan.image]).pipe(Effect.mapError(() => "Image download failed. Verify registry access."))
@@ -222,63 +225,71 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
   const slots = yield* sql(
     "SELECT current_setting('max_connections')::int-current_setting('reserved_connections')::int-current_setting('superuser_reserved_connections')::int-24-coalesce(sum(rolconnlimit),0) FROM pg_roles WHERE rolname ~ '^app_[0-9a-f]{32}(_m)?$' AND rolconnlimit>0"
   )
-  const managed = []
+  const managed: Array<typeof Managed.Type> = []
   const rows = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(yield* host.request({ action: "list" }))
   for (const row of rows) {
-    const path = directory(host, row.id)
-    const current = yield* active(path)
-    if (!current?.app.managed || current.app.project !== host.project || current.app.id !== row.id) continue
-    const { app, dir } = current
-    const { release, publisher } = yield* readSigned(dir + "/release.json")
-    const file = "/exchange/out/" + row.id + ".dump"
-    let exportUntil = 0
-    if (yield* fs.exists(file)) {
-      const info = yield* fs.stat(file)
-      if (info.mtime._tag === "Some") exportUntil = info.mtime.value.getTime() + 900000
-      if (exportUntil <= (yield* Clock.currentTimeMillis)) {
-        yield* fs.remove(file)
-        exportUntil = 0
+    yield* Effect.gen(function*() {
+      const path = directory(host, row.id)
+      const current = yield* active(path)
+      if (!current?.app.managed || current.app.project !== host.project || current.app.id !== row.id) return
+      const { app, dir } = current
+      const { release, publisher } = yield* readSigned(dir + "/release.json")
+      const file = "/exchange/out/" + row.id + ".dump"
+      let exportUntil = 0
+      if (yield* fs.exists(file)) {
+        const info = yield* fs.stat(file)
+        if (info.mtime._tag === "Some") exportUntil = info.mtime.value.getTime() + 900000
+        if (exportUntil <= (yield* Clock.currentTimeMillis)) {
+          yield* fs.remove(file)
+          exportUntil = 0
+        }
       }
-    }
-    let running = yield* Effect.isSuccess(container(app))
-    const stopped = yield* fs.exists(path + "/stopped")
-    if (!row.pending && row.status === "active" && !stopped) {
-      yield* attach(postgres, app)
-      if (!running) running = yield* Effect.isSuccess(start(host, dir, app))
-    } else if (!row.pending && running && (row.status === "disabled" || row.status === "removed" || stopped)) {
-      yield* route(host, app, false)
-      yield* runCompose(dir, app, row.status === "removed" ? "down" : "stop")
-      running = false
-    }
-    let cpu = ""
-    let memory = ""
-    if (running && row.status === "active" && !row.pending && !stopped) {
-      yield* route(host, app, true)
-      const stats = yield* docker([
-        "stats",
-        "--no-stream",
-        "--format",
-        "{{.CPUPerc}}|{{.MemUsage}}",
-        yield* container(app)
-      ])
-      ;[cpu, memory] = stats.split("|")
-    }
-    const databaseBytes = Number(yield* sql("SELECT pg_database_size('" + databaseName(row.id) + "')"))
-    managed.push({
-      id: row.id,
-      slug: row.slug,
-      revision: row.revision,
-      running,
-      status: row.status,
-      version: row.version,
-      origin: row.origin,
-      exportUntil,
-      fields: settingsFor(release, publisher),
-      configured: Object.keys(yield* saved(dir)),
-      cpu,
-      memory,
-      databaseBytes
-    })
+      let running = yield* Effect.isSuccess(container(app))
+      const stopped = yield* fs.exists(path + "/stopped")
+      if (!row.pending && row.status === "active" && !stopped) {
+        yield* attach(postgres, app)
+        if (!running) running = yield* Effect.isSuccess(start(host, dir, app))
+      } else if (!row.pending && running && (row.status === "disabled" || row.status === "removed" || stopped)) {
+        yield* route(host, app, false)
+        yield* runCompose(dir, app, row.status === "removed" ? "down" : "stop")
+        running = false
+      }
+      let cpu = ""
+      let memory = ""
+      if (running && row.status === "active" && !row.pending && !stopped) {
+        yield* route(host, app, true)
+        const stats = yield* docker([
+          "stats",
+          "--no-stream",
+          "--format",
+          "{{.CPUPerc}}|{{.MemUsage}}",
+          yield* container(app)
+        ])
+        ;[cpu, memory] = stats.split("|")
+      }
+      if (!row.pending && row.status === "active") {
+        const healthy = running && !stopped && (yield* Effect.isSuccess(checkOrigin(app)))
+        if (healthy !== row.healthy) {
+          yield* host.request({ action: "health", slug: row.slug, revision: row.revision, healthy })
+        }
+      }
+      const databaseBytes = Number(yield* sql("SELECT pg_database_size('" + databaseName(row.id) + "')"))
+      managed.push({
+        id: row.id,
+        slug: row.slug,
+        revision: row.revision,
+        running,
+        status: row.status,
+        version: row.version,
+        origin: row.origin,
+        exportUntil,
+        fields: settingsFor(release, publisher),
+        configured: Object.keys(yield* saved(dir)),
+        cpu,
+        memory,
+        databaseBytes
+      })
+    }).pipe(Effect.catch(() => Effect.logWarning("Could not inspect application " + row.slug)))
   }
   return { managed, capacity: Math.max(0, Math.floor(Number(slots) / 14)) }
 })

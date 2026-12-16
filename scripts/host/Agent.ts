@@ -77,6 +77,8 @@ const initial = Effect.gen(function*() {
       if (!previous && (now - at > 90000 || at > now + 5000)) {
         return yield* Effect.fail("Request expired. Review again.")
       }
+      // Rejecting a replacement descriptor must not leave the previous approval on screen.
+      if (request.action === "review") state = { ...state, review: null }
       yield* progress("Checking the installation")
       const host = yield* operatorHost(project, domain, true)
       const instrumented = {

@@ -29,6 +29,7 @@ import { installationRoutes } from "../modules/system/Installations.ts"
 import { browserTelemetry } from "../modules/telemetry/Browser.ts"
 import { telemetryRoutes } from "../modules/telemetry/Http.ts"
 import { webhookRoutes } from "../modules/webhooks/Http.ts"
+import type { workerDispatch } from "../modules/workflows/Availability.ts"
 import { management, runRoutes, submissionRoutes } from "../modules/workflows/Http.ts"
 import { workerRoutes } from "../modules/workflows/Installed.ts"
 import { machines } from "../modules/workflows/Machines.ts"
@@ -42,7 +43,7 @@ import { directory, operations, workspace } from "../modules/workspace/http.ts"
  * @category layers
  * @since 0.0.1
  */
-export const apiRoutes = (config: ServerConfig) => {
+export const apiRoutes = (config: ServerConfig, workers: ReturnType<typeof workerDispatch>) => {
   const { apps, revision } = config
   const ids = apps.map((a) => a.id)
   const fixtures = apps.filter((app) => config.fixtures && (app.id === "alpha" || app.id === "beta"))
@@ -94,7 +95,7 @@ export const apiRoutes = (config: ServerConfig) => {
       Layer.provide(HttpApiMiddleware.layerProblemDetails())
     ),
     installedRoutes(config),
-    workerRoutes(config),
+    workerRoutes(config, workers),
     ...fixtures.map((a) => reads(a.id)),
     HttpApiScalar.layer(api, { path: "/docs", scalar: { withDefaultFonts: false, agent: { disabled: true } } })
   )

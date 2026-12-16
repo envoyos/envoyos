@@ -6,8 +6,22 @@
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
-import { Assignment, Command, leaseMs } from "@envoyos/sdk/Jobs"
-import { Cause, Clock, Config, Context, Effect, Exit, Option, Redacted, Schema, Stream, Tracer } from "effect"
+import { type Assignment, Batch, Command, leaseMs } from "@envoyos/sdk/Jobs"
+import {
+  Cause,
+  Clock,
+  Config,
+  Context,
+  Effect,
+  Exit,
+  Option,
+  Queue,
+  Random,
+  Redacted,
+  Schema,
+  Stream,
+  Tracer
+} from "effect"
 import { randomUUID } from "node:crypto"
 import { issuerClient } from "./IssuerTransport.ts"
 import { workers } from "./Readiness.ts"
@@ -69,7 +83,7 @@ export const service = Effect.fn("Worker.service")(
 export type Work<R = never> = (assignment: typeof Assignment.Type) => Effect.Effect<Schema.Json, unknown, R>
 
 /**
- * Claim jobs over outbound HTTPS with one long poll per slot. Interrupt the effect to shut down. A refused claim stops
+ * Claim jobs over outbound HTTPS with one cancellable wait per worker. Interrupt the effect to shut down. A refused claim stops
  * every slot with `Denied`. A refusal for one run ends only that run's lease.
  * @stability unstable
  * @category operations
@@ -143,16 +157,8 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     Effect.mapError((error) => error instanceof WorkerError ? error : new WorkerError({ reason: "Unavailable" }))
   )
 
-  const step = Effect.gen(function*() {
-    let confirmedAt = yield* Clock.currentTimeMillis
-    const reply = yield* send({ _tag: "Claim" })
-    if (reply === null) return
-
-    const assignment = yield* Schema.decodeUnknownEffect(Assignment)(reply)
-    const { id, generation, job, version, deadline, traceId, parentSpanId } = assignment
-    if (!manifest.jobs?.some((item) => item.name === job && item.version === version)) {
-      return yield* new WorkerError({ reason: "Configuration" })
-    }
+  const execute = Effect.fnUntraced(function*(assignment: typeof Assignment.Type, confirmedAt: number) {
+    const { id, generation, job, deadline, traceId, parentSpanId } = assignment
 
     const remaining = deadline - (yield* Clock.currentTimeMillis)
     if (remaining <= 0) return
@@ -259,16 +265,48 @@ export const run = Effect.fn("Worker.run")(function*<R>(
     }
 
     yield* settle({ _tag: "Complete", id, generation, output: result.value })
+  })
+
+  const completed = yield* Queue.unbounded<void>()
+  let free = capacity
+  let observed = 0
+
+  const dispatch = Effect.gen(function*() {
+    free += (yield* Queue.takeBetween(completed, free === 0 ? 1 : 0, capacity)).length
+
+    const sent = yield* Clock.currentTimeMillis
+    const reply = yield* send({ _tag: "Claim", availability: { capacity: free, observed } })
+    const batch = yield* Schema.decodeUnknownEffect(Batch)(reply)
+
+    if (
+      batch.assignments.length > free ||
+      batch.assignments.some(({ job, version }) =>
+        !manifest.jobs?.some((item) => item.name === job && item.version === version)
+      )
+    ) return yield* new WorkerError({ reason: "Configuration" })
+
+    observed = batch.generation
+    free -= batch.assignments.length
+
+    for (const assignment of batch.assignments) {
+      yield* execute(assignment, sent).pipe(
+        Effect.catch((error) =>
+          error.reason === "LeaseLost" ? Effect.void : Effect.logWarning("Worker settlement unavailable")
+        ),
+        Effect.ensuring(Queue.offer(completed, undefined)),
+        Effect.forkScoped
+      )
+    }
   }).pipe(
-    Effect.catch((error) => {
-      if (error instanceof WorkerError && error.reason === "LeaseLost") return Effect.void
-      if (error instanceof WorkerError && error.reason === "Unavailable") {
-        return Effect.logWarning("Worker transport unavailable").pipe(Effect.andThen(Effect.sleep("5 seconds")))
-      }
-      return Effect.fail(error)
-    }),
+    Effect.catchIf(
+      (error) => error instanceof WorkerError && error.reason === "Unavailable",
+      () => Effect.gen(function*() {
+        yield* Effect.logWarning("Worker transport unavailable")
+        yield* Effect.sleep(yield* Random.nextIntBetween(2000, 5001))
+      })
+    ),
     Effect.forever
   )
 
-  yield* Effect.forEach(Array.from({ length: capacity }), () => step, { concurrency: capacity, discard: true })
+  return yield* Effect.scoped(dispatch)
 })

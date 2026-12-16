@@ -1,4 +1,5 @@
 import { installation, releaseAction } from "@envoyos/protocol/Installation"
+import { workerStatus } from "@envoyos/protocol/Workflows"
 import { Effect, Schema } from "effect"
 import { samePolicy } from "../features/intelligence/model/spend.ts"
 import type { Change } from "../lib/actions.ts"
@@ -180,7 +181,23 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
     }
     if (action === "workerPolicy") {
       const policy = fixtures.queues.find((item) => item.app === row.id)
-      if (policy) Object.assign(policy, row, { revision: Number(row.revision) + 1 })
+      if (policy) {
+        Object.assign(policy, row, { revision: Number(row.revision) + 1 })
+        const current = policy.dispatch
+        if (Schema.is(workerStatus)(current)) {
+          const reason = policy.state === "active"
+            ? current.active >= Number(policy.concurrency)
+              ? "capacity"
+              : current.queued
+              ? "queued"
+              : current.active
+              ? "running"
+              : "idle"
+            : policy.state
+
+          Object.assign(policy, { dispatch: { ...current, reason } })
+        }
+      }
 
       return policy
     }

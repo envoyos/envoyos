@@ -104,3 +104,29 @@ export const workerPolicy = {
   startMinute: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1439 })),
   endMinute: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 }))
 }
+
+/**
+ * Owner-visible worker counters. No arguments, principals or job results.
+ * @stability unstable
+ * @category schemas
+ * @since 0.1.0
+ */
+export const workerStatus = Schema.Struct({
+  active: Schema.Int,
+  queued: Schema.Int,
+  oldestSeconds: Schema.Int,
+  reason: Schema.Literals([
+    "idle",
+    "running",
+    "permission",
+    "approval",
+    "retry",
+    "window",
+    "capacity",
+    "queued",
+    "unhealthy",
+    "paused",
+    "draining",
+    "stopped"
+  ])
+})

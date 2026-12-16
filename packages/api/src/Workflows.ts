@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { runStatus, workerPolicy } from "@envoyos/protocol/Workflows"
+import { runStatus, workerPolicy, workerStatus } from "@envoyos/protocol/Workflows"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 import { uuid, workflowErrors } from "./Contract.ts"
@@ -123,7 +123,7 @@ export const applicationRuns = (group: string) =>
 export const operations = HttpApiGroup.make("execution").add(
   HttpApiEndpoint.get("policies", "/system/worker-policies", {
     error: workflowErrors,
-    success: Schema.Array(Schema.Struct({ ...workerPolicy, app: uuid, name: Schema.String }))
+    success: Schema.Array(Schema.Struct({ ...workerPolicy, app: uuid, name: Schema.String, dispatch: workerStatus }))
   }),
   HttpApiEndpoint.post("policy", "/system/worker-policies/:id", {
     params,

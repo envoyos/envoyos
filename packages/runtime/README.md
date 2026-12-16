@@ -15,6 +15,8 @@ Declare `database` in the signed manifest. Set `minimum` and `recommended` betwe
 
 Managed containers set `ENVOYOS_PROBE_FILE=true`. Keep a writable private /tmp, a POSIX shell, cat, date and stat in the image. The runtime samples every 15 seconds. Docker checks the local ready flag every two seconds during startup and every 30 seconds thereafter. A flag older than 25 seconds fails. Public checks can detect failure within 3.5 seconds of a previously successful sample. Host inventory normally refreshes once a minute.
 
+A single coordinator waits for all free slots. Each assignment renews independently. Use the default capacity of two unless the handler can safely run more work concurrently. Update Core before rebuilding the worker with this SDK.
+
 Pass the same manifest object to the worker and HTTP layers. The worker reports its last exchange with Core. After a minute without contact the host reports it stopped. The optional `capabilities` callback reports observed AI and storage availability without sending test requests or spending credits.
 
 ## Installed applications

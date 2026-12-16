@@ -137,6 +137,7 @@ export function createWorld(scenario: string) {
       {
         app: "journal",
         name: "Journal",
+        dispatch: { active: 3, queued: 2, oldestSeconds: 8, reason: "capacity" },
         concurrency: 3,
         capacity: 1000,
         startMinute: 0,
@@ -147,6 +148,7 @@ export function createWorld(scenario: string) {
       {
         app: "photos",
         name: "Photos",
+        dispatch: { active: 1, queued: 0, oldestSeconds: 0, reason: "draining" },
         concurrency: 2,
         capacity: 500,
         startMinute: 180,

@@ -48,16 +48,20 @@ it.effect("interrupts a lost lease and continues its trace on a new generation",
           operations.push(operation._tag)
           if (operation._tag === "Claim") {
             if (generation === 2) return HttpServerResponse.empty({ status: 403 })
+            assert.equal(operation.availability?.capacity, 1)
             return HttpServerResponse.jsonUnsafe({
-              id,
-              owner: randomUUID(),
-              traceId,
-              parentSpanId,
-              job: job.name,
-              version: 1,
-              generation: ++generation,
-              input: "Notes",
-              deadline: 60000
+              generation: 1,
+              assignments: [{
+                id,
+                owner: randomUUID(),
+                traceId,
+                parentSpanId,
+                job: job.name,
+                version: 1,
+                generation: ++generation,
+                input: "Notes",
+                deadline: 60000
+              }]
             })
           }
           if (operation._tag === "Service") {
@@ -182,16 +186,20 @@ it.effect("isolates handler denials and defects while bounding renewal retries b
           if (operation._tag === "Claim") {
             if (generation === 4) return HttpServerResponse.empty({ status: 403 })
 
+            assert.equal(operation.availability?.capacity, 1)
             return HttpServerResponse.jsonUnsafe({
-              id,
-              owner: randomUUID(),
-              traceId: null,
-              parentSpanId: null,
-              job: job.name,
-              version: 1,
-              generation: ++generation,
-              input: "Notes",
-              deadline: 600000
+              generation: 1,
+              assignments: [{
+                id,
+                owner: randomUUID(),
+                traceId: null,
+                parentSpanId: null,
+                job: job.name,
+                version: 1,
+                generation: ++generation,
+                input: "Notes",
+                deadline: 600000
+              }]
             })
           }
           if (operation._tag === "Renew") {
@@ -297,21 +305,26 @@ it.effect("ends only the refused run and reports rejected output without stoppin
           )
 
           if (operation._tag === "Claim") {
-            if (claims === 2) {
+            if (claims++ > 0) {
+              assert.strictEqual(operation.availability?.observed, 1)
               yield* Deferred.await(completed)
               return HttpServerResponse.empty({ status: 403 })
             }
 
+            assert.equal(operation.availability?.capacity, 2)
             return HttpServerResponse.jsonUnsafe({
-              id: claims++ === 0 ? paused : active,
-              owner: randomUUID(),
-              traceId: null,
-              parentSpanId: null,
-              job: job.name,
-              version: 1,
               generation: 1,
-              input: "Notes",
-              deadline: 600000
+              assignments: [paused, active].map((id) => ({
+                id,
+                owner: randomUUID(),
+                traceId: null,
+                parentSpanId: null,
+                job: job.name,
+                version: 1,
+                generation: 1,
+                input: "Notes",
+                deadline: 600000
+              }))
             })
           }
           if (operation._tag === "Renew" && operation.id === paused) return HttpServerResponse.empty({ status: 403 })

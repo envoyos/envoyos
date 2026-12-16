@@ -129,6 +129,28 @@ export const Assignment = Schema.Struct({
   parentSpanId: Schema.NullOr(Schema.String)
 })
 
+/**
+ * One worker advertises its free slots. The availability cursor never authorizes a run.
+ * @stability unstable
+ * @category schemas
+ * @since 0.1.0
+ */
+export const Availability = Schema.Struct({
+  capacity: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 32 })),
+  observed: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+})
+
+/**
+ * A wake with no assignments asks the coordinator to check again.
+ * @stability unstable
+ * @category schemas
+ * @since 0.1.0
+ */
+export const Batch = Schema.Struct({
+  generation: Availability.fields.observed,
+  assignments: Schema.Array(Assignment).check(Schema.isMaxLength(8))
+})
+
 const lease = { id, generation: version }
 
 /**
@@ -143,7 +165,7 @@ export const Command = Schema.Struct({
   release: Schema.String,
   worker: id,
   operation: Schema.Union([
-    Schema.TaggedStruct("Claim", {}),
+    Schema.TaggedStruct("Claim", { availability: Schema.optionalKey(Availability) }),
     Schema.TaggedStruct("Renew", lease),
     Schema.TaggedStruct("Service", {
       ...lease,

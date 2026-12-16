@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { workerPolicy } from "@envoyos/protocol/Workflows"
+import { workerPolicy, workerStatus } from "@envoyos/protocol/Workflows"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
 import {
@@ -24,8 +24,28 @@ import { useState } from "react"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 
-const policy = Schema.Struct({ ...workerPolicy, app: Schema.String, name: Schema.String })
+const policy = Schema.Struct({
+  ...workerPolicy,
+  app: Schema.String,
+  name: Schema.String,
+  dispatch: Schema.optionalKey(workerStatus)
+})
 type Policy = typeof policy.Type
+
+const reasons = {
+  idle: "No pending jobs",
+  running: "Running",
+  approval: "Waiting for approval",
+  permission: "Required grant unavailable",
+  window: "Outside dispatch hours",
+  retry: "Waiting for retry time",
+  capacity: "All eligible slots busy",
+  queued: "Waiting for a worker",
+  unhealthy: "Application unavailable",
+  paused: "Paused by policy",
+  draining: "Finishing active work",
+  stopped: "Stopped by policy"
+} satisfies Record<typeof workerStatus.Type["reason"], string>
 
 const states = {
   active: ["Active", "Accept and start jobs during the dispatch window."],
@@ -214,6 +234,12 @@ export function WorkerPolicies() {
           >
             Edit
           </Button>
+          {item.dispatch && (
+            <span className="col-start-1 text-fg-muted tabular-nums @min-[680px]:col-span-4">
+              {reasons[item.dispatch.reason]} · {item.dispatch.active} active leases · {item.dispatch.queued} queued
+              {item.dispatch.oldestSeconds > 0 && " · oldest " + item.dispatch.oldestSeconds + "s"}
+            </span>
+          )}
         </div>
       ))}
       {editing && <Editor row={editing} close={() => setEditing(undefined)} />}

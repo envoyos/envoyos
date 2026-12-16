@@ -1765,6 +1765,21 @@ FOR EACH ROW EXECUTE FUNCTION events.wake_scheduler('events');
 CREATE TRIGGER wake_scheduler AFTER INSERT ON events.automations
 FOR EACH ROW EXECUTE FUNCTION events.wake_scheduler('automations');
 --> statement-breakpoint
+CREATE FUNCTION workflows.wake_worker() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM pg_notify('envoyos_work', 'worker:' || NEW.app::text);
+  RETURN NULL;
+END
+$$;
+--> statement-breakpoint
+CREATE TRIGGER wake_worker AFTER INSERT OR UPDATE OF status, due ON workflows.runs
+FOR EACH ROW WHEN (NEW.installation_revision IS NOT NULL AND NEW.status IN ('waiting_capacity','retrying','completed','failed','cancelled','timed_out'))
+EXECUTE FUNCTION workflows.wake_worker();
+--> statement-breakpoint
+CREATE TRIGGER wake_worker AFTER INSERT OR UPDATE ON workflows.worker_policies
+FOR EACH ROW EXECUTE FUNCTION workflows.wake_worker();
+--> statement-breakpoint
 CREATE TRIGGER wake_scheduler AFTER INSERT ON workflows.runs
 FOR EACH ROW EXECUTE FUNCTION events.wake_scheduler('workflows');
 --> statement-breakpoint

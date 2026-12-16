@@ -9,6 +9,8 @@ catalog=scripts/catalog/tide.json
 image=$(jq -r '.descriptor|fromjson|.image' "$catalog")
 image=${PERF_TIDE_IMAGE:-$image}
 limit=${PERF_CONNECTIONS:-12}
+capacity=${PERF_CAPACITY:-2}
+[[ $capacity =~ ^([1-9]|[12][0-9]|3[0-2])$ ]] || exit 2
 [[ $limit =~ ^([1-9]|[1-5][0-9]|6[0-4])$ ]] || exit 2
 version=$(jq -r '.descriptor|fromjson|.version' "$catalog")
 sql() {
@@ -28,7 +30,7 @@ FROM (SELECT convert_from(decode('$release','base64'),'UTF8')::jsonb r) descript
 SQL
   args=(--label "envoyos.perf=$project" --name "$project-$slug" --network "${project}_private" --network-alias "$slug" --cpus=1 --memory=512m -v "$dir/tls.crt:/tls.crt:ro" -e NODE_EXTRA_CA_CERTS=/tls.crt -e ENVOYOS_INSTALLATION="$id" -e ENVOYOS_CREDENTIAL="$credential" -e ENVOYOS_ISSUER=https://api.example.test -e ENVOYOS_ORIGIN="https://$slug.example.test")
   if (( i > 0 ));then
-    docker run -d "${args[@]}" -e SAMPLE_ID="$slug" -e SAMPLE_VERSION="$version" -v "$PWD/scripts/perf/worker.mjs:/app/server/worker.mjs:ro" "$image" node server/worker.mjs
+    docker run -d "${args[@]}" -e SAMPLE_CAPACITY="$capacity" -e SAMPLE_ID="$slug" -e SAMPLE_VERSION="$version" -v "$PWD/scripts/perf/worker.mjs:/app/server/worker.mjs:ro" "$image" node server/worker.mjs
     continue
   fi
   db=app_${id//-/}

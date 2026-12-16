@@ -5,7 +5,7 @@ import { Database } from "@envoyos/database/Database"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { allowedTool } from "@envoyos/mcp/Installed"
 import { clients } from "@envoyos/mcp/Schema"
-import { type Command, make } from "@envoyos/sdk/Jobs"
+import { Batch, type Command, make } from "@envoyos/sdk/Jobs"
 import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import * as Approvals from "@envoyos/workflows/Approvals"
 import { cancel, inspect, submit } from "@envoyos/workflows/Installed"
@@ -13,7 +13,7 @@ import { exchange, recoverInstalled } from "@envoyos/workflows/Leases"
 import { submitScheduled } from "@envoyos/workflows/Runs"
 import { change as revise, create, history, list, tick, trigger } from "@envoyos/workflows/Schedules"
 import { schedules } from "@envoyos/workflows/scheduling/Schema"
-import { change } from "@envoyos/workflows/WorkerPolicies"
+import { change, inspect as workerStatus } from "@envoyos/workflows/WorkerPolicies"
 import { eq } from "drizzle-orm"
 import { Clock, Deferred, Effect, Fiber, FileSystem, Layer, Schema } from "effect"
 import { HttpRouter } from "effect/http"
@@ -64,7 +64,11 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
         version: "1.0.0",
         format: 1,
         capabilities: { required: grants, optional: [] },
-        jobs: [contract, { ...contract, name: "document.tool", capabilities: ["mcp.tools"] }],
+        jobs: [
+          contract,
+          { ...contract, name: "document.export" },
+          { ...contract, name: "document.tool", capabilities: ["mcp.tools"] }
+        ],
         tools: [{ name: "create", job: "document.tool", description: "Create", risk: "write" }]
       }
     }
@@ -93,6 +97,8 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
 
   const policy = { capacity: 2, state: "paused" as const, revision: 0, startMinute: 0, endMinute: 1440, concurrency: 2 }
   yield* change(account, app, policy)
+  const status = Effect.map(workerStatus(), (rows) => rows.find((item) => item.app === app)?.dispatch)
+  assert.containsSubset(yield* status, { reason: "paused", queued: 1, active: 0 })
   assert.isNull(yield* claim)
   yield* change(account, app, { ...policy, state: "active", revision: 1 })
 
@@ -168,6 +174,37 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   assert.containsSubset(yield* claim, { id: rejected.id })
   assert.strictEqual((yield* post({ ...complete, id: rejected.id, generation: 1, output: { id: 0 } })).status, 422)
   assert.containsSubset(yield* inspect(app, account, rejected.id), { status: "failed", failure: "WorkerFailed" })
+
+  // A batch cannot take two slots for one job. Another eligible job can still fill the second slot.
+  const firstDraft = yield* submit(app, account, { ...request, key: randomUUID() })
+  const secondDraft = yield* submit(app, account, { ...request, key: randomUUID() })
+  const batchRequest = { _tag: "Claim" as const, availability: { capacity: 4, observed: 0 } }
+  const takeBatch = Effect.gen(function*() {
+    const response = yield* post(batchRequest)
+    assert.strictEqual(response.status, 200)
+
+    return yield* Schema.decodeUnknownEffect(Batch)(yield* Effect.promise(() => response.json()))
+  })
+  const one = yield* takeBatch
+  assert.lengthOf(one.assignments, 1)
+  assert.containsSubset(yield* status, { active: 1, queued: 1, reason: "capacity" })
+
+  const firstId = one.assignments[0].id
+  assert.include([firstDraft.id, secondDraft.id], firstId)
+  yield* poll({ ...complete, id: firstId, generation: 1 })
+
+  const exported = yield* submit(app, account, { ...request, job: "document.export", key: randomUUID() })
+  const pair = yield* takeBatch
+  assert.sameMembers(pair.assignments.map((a) => a.id), [
+    exported.id,
+    firstId === firstDraft.id ? secondDraft.id : firstDraft.id
+  ])
+  assert.containsSubset(yield* status, { active: 2, queued: 0, reason: "running" })
+
+  for (const assignment of pair.assignments) {
+    yield* poll({ ...complete, id: assignment.id, generation: assignment.generation })
+  }
+  assert.containsSubset(yield* status, { active: 0, queued: 0, reason: "idle" })
 
   const scheduled = yield* create(account, {
     app,

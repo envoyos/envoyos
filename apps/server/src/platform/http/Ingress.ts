@@ -36,6 +36,8 @@ export const ingress = (config: ServerConfig) =>
         Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4096 })),
         "HTTP_MAX_CONCURRENCY"
       ).pipe(Config.withDefault(64))
+      // Parked installed workers cannot consume the owner's interactive admission budget.
+      const workers = yield* Semaphore.make(128)
       const permits = yield* Semaphore.make(concurrency)
       const identify = yield* clientKey
       const admit = yield* admissionLayer
@@ -139,7 +141,10 @@ export const ingress = (config: ServerConfig) =>
                 Effect.provideService(RequestId, requestId),
                 Effect.provideService(RateClient, client)
               )
-            }).pipe(permits.withPermitsIfAvailable(1), Effect.map(Option.getOrElse(() => reject(503, "Unavailable"))))
+            }).pipe(
+              (path === "/installed/worker" ? workers : permits).withPermitsIfAvailable(1),
+              Effect.map(Option.getOrElse(() => reject(503, "Unavailable")))
+            )
           })
 
           const response = yield* dispatch.pipe(

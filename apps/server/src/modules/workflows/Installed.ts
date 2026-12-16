@@ -13,7 +13,7 @@ import { Command } from "@envoyos/sdk/Jobs"
 import { readPhoto } from "@envoyos/telegram/Photo"
 import { TelegramProof } from "@envoyos/workflows/Installed"
 import { denied as jobDenied, JobError } from "@envoyos/workflows/Jobs"
-import { exchange } from "@envoyos/workflows/Leases"
+import { dispatch, exchange } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { ByteSize, Effect, Schema } from "effect"
@@ -25,6 +25,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { publishInstalled } from "../events/Publish.ts"
 import { context } from "../identity/BrowserSession.ts"
 import { notify } from "../notifications/Installed.ts"
+import { workerDispatch } from "./Availability.ts"
 
 /**
  * Reauthorize on every poll and release the SQL transaction between polls. Responds 401 for a bad credential, 403 for a
@@ -34,7 +35,7 @@ import { notify } from "../notifications/Installed.ts"
  * @category layers
  * @since 0.0.1
  */
-export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">) =>
+export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, workers = workerDispatch()) =>
   HttpRouter.add(
     "POST",
     "/installed/worker",
@@ -56,8 +57,22 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">) =>
       const db = yield* Database
       const headers = { "cache-control": "no-store" }
 
-      // Output that breaks the job schema fails the run without a retry instead of waiting for the lease to expire.
       const operation = command.operation
+      if (operation._tag === "Claim") {
+        const check = db.transaction((tx) => Effect.gen(function*() {
+          const call = yield* context(tx, request, [])
+          const reply = yield* dispatch(call, token, command, allowedTool, linkStatus)
+
+          if (reply === true) return yield* denied
+          return reply
+        }))
+        const batch = yield* workers.poll(command.installation, command.worker, operation.availability, check)
+        if (!batch) return HttpServerResponse.empty({ status: 503, headers })
+
+        return HttpServerResponse.jsonUnsafe(operation.availability ? batch : batch.assignments[0] ?? null, { headers })
+      }
+
+      // Invalid output ends the run immediately, without consuming another attempt.
       const rejectOutput = operation._tag === "Complete"
         ? {
           ...command,
@@ -65,102 +80,97 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">) =>
         }
         : undefined
 
-      for (let attempt = 0; attempt < 10; attempt++) {
-        const result = yield* db.transaction((tx) => Effect.gen(function*() {
-          const call = yield* context(tx, request, [])
-          const reply = yield* exchange(call, token, command, allowedTool, linkStatus)
-          const op = command.operation
-          if (op._tag !== "Service") return reply
-          if (reply !== true) return yield* denied
-          const installation = yield* active(call, command.installation)
-          const [{ owner, checkpoint }] = yield* tx.select({ owner: runs.principal, checkpoint: runs.checkpoint }).from(
-            runs
-          ).where(eq(runs.id, op.id))
-          const current = { ...call, actor: { kind: "owner" as const, id: owner, fresh: false } }
-          const authorization = yield* decide(current, installation, {
-            operation: op.capability,
-            resource: op.resource
+      const result = yield* db.transaction((tx) => Effect.gen(function*() {
+        const call = yield* context(tx, request, [])
+        const reply = yield* exchange(call, token, command, allowedTool, linkStatus)
+        const op = command.operation
+        if (op._tag !== "Service") return reply
+        if (reply !== true) return yield* denied
+        const installation = yield* active(call, command.installation)
+        const [{ owner, checkpoint }] = yield* tx.select({ owner: runs.principal, checkpoint: runs.checkpoint }).from(
+          runs
+        ).where(eq(runs.id, op.id))
+        const current = { ...call, actor: { kind: "owner" as const, id: owner, fresh: false } }
+        const authorization = yield* decide(current, installation, {
+          operation: op.capability,
+          resource: op.resource
+        })
+        if (authorization.decision !== "allow") return yield* denied
+        if (op.capability === "telegram.commands") {
+          if (op.payload !== null) return yield* denied
+          if (op.resource === "link") return { value: yield* linkStatus(tx, owner) }
+          if (op.resource !== "photo" || !Schema.is(TelegramProof)(checkpoint) || !checkpoint.photo) {
+            return yield* denied
+          }
+          // Release SQL locks before the network call, then recheck the lease and link before disclosing bytes.
+          const photo = checkpoint.photo
+          return Effect.gen(function*() {
+            const value = yield* readPhoto(photo)
+            yield* db.transaction((check) => Effect.gen(function*() {
+              const current = yield* context(check, request, [])
+              if ((yield* exchange(current, token, command, allowedTool, linkStatus)) !== true) return yield* denied
+            }))
+            return HttpServerResponse.jsonUnsafe({ value }, { headers })
           })
-          if (authorization.decision !== "allow") return yield* denied
-          if (op.capability === "telegram.commands") {
-            if (op.payload !== null) return yield* denied
-            if (op.resource === "link") return { value: yield* linkStatus(tx, owner) }
-            if (op.resource !== "photo" || !Schema.is(TelegramProof)(checkpoint) || !checkpoint.photo) {
-              return yield* denied
-            }
-            // Release SQL locks before the network call, then recheck the lease and link before disclosing bytes.
-            const photo = checkpoint.photo
-            return Effect.gen(function*() {
-              const value = yield* readPhoto(photo)
-              yield* db.transaction((check) => Effect.gen(function*() {
-                const current = yield* context(check, request, [])
-                if ((yield* exchange(current, token, command, allowedTool, linkStatus)) !== true) return yield* denied
-              }))
-              return HttpServerResponse.jsonUnsafe({ value }, { headers })
-            })
-          }
-          if (op.capability === "intelligence.use") {
-            return serve(
-              { owner, apps: [installation.id], trace: call.traceId, fresh: false },
-              installation,
-              "https://api." + config.domain + config.suffix,
-              op.capability,
-              op.resource,
-              op.payload
-            )
-          }
-          if (op.capability.startsWith("storage.")) {
-            const value = yield* storageOperation(current, installation, op.capability, op.resource, op.payload)
-            if (Effect.isEffect(value)) {
-              return Effect.map(value, (receipt) => HttpServerResponse.jsonUnsafe({ value: receipt }, { headers }))
-            }
-            return { value }
-          }
-          if (op.capability === "notifications.send") {
-            return (yield* notify(
-              owner,
-              installation,
-              op.resource,
-              op.payload,
-              tx,
-              Schema.is(TelegramProof)(checkpoint) ? checkpoint.link : undefined
-            )).id
-          }
-          return yield* publishInstalled(
+        }
+        if (op.capability === "intelligence.use") {
+          return serve(
             { owner, apps: [installation.id], trace: call.traceId, fresh: false },
+            installation,
+            "https://api." + config.domain + config.suffix,
+            op.capability,
+            op.resource,
+            op.payload
+          )
+        }
+        if (op.capability.startsWith("storage.")) {
+          const value = yield* storageOperation(current, installation, op.capability, op.resource, op.payload)
+          if (Effect.isEffect(value)) {
+            return Effect.map(value, (receipt) => HttpServerResponse.jsonUnsafe({ value: receipt }, { headers }))
+          }
+          return { value }
+        }
+        if (op.capability === "notifications.send") {
+          return (yield* notify(
+            owner,
             installation,
             op.resource,
             op.payload,
-            tx
-          )
-        })).pipe(
-          // A rejected service payload does not invalidate the lease.
-          Effect.catchIf(
-            (error) =>
-              command.operation._tag === "Service" && (
-                Schema.isSchemaError(error) ||
-                error instanceof ServiceError && ["Denied", "Invalid", "Conflict"].includes(error.reason)
-              ),
-            () => jobDenied
-          ),
-          Effect.catch((error) =>
-            rejectOutput && error instanceof JobError && error.reason === "Invalid"
-              ? db.transaction((tx) => Effect.gen(function*() {
-                const call = yield* context(tx, request, [])
-                yield* exchange(call, token, rejectOutput, allowedTool, linkStatus)
-
-                return Effect.succeed(HttpServerResponse.empty({ status: 422, headers }))
-              }))
-              : Effect.fail(error)
-          )
+            tx,
+            Schema.is(TelegramProof)(checkpoint) ? checkpoint.link : undefined
+          )).id
+        }
+        return yield* publishInstalled(
+          { owner, apps: [installation.id], trace: call.traceId, fresh: false },
+          installation,
+          op.resource,
+          op.payload,
+          tx
         )
+      })).pipe(
+        // A rejected service payload does not invalidate the lease.
+        Effect.catchIf(
+          (error) =>
+            command.operation._tag === "Service" && (
+              Schema.isSchemaError(error) ||
+              error instanceof ServiceError && ["Denied", "Invalid", "Conflict"].includes(error.reason)
+            ),
+          () => jobDenied
+        ),
+        Effect.catch((error) =>
+          rejectOutput && error instanceof JobError && error.reason === "Invalid"
+            ? db.transaction((tx) => Effect.gen(function*() {
+              const call = yield* context(tx, request, [])
+              yield* exchange(call, token, rejectOutput, allowedTool, linkStatus)
 
-        if (Effect.isEffect(result)) return yield* result
-        if (result !== null) return HttpServerResponse.jsonUnsafe(result, { headers })
-        yield* Effect.sleep("1 second")
-      }
+              return Effect.succeed(HttpServerResponse.empty({ status: 422, headers }))
+            }))
+            : Effect.fail(error)
+        )
+      )
 
-      return HttpServerResponse.jsonUnsafe(null, { headers })
+      if (Effect.isEffect(result)) return yield* result
+      return HttpServerResponse.jsonUnsafe(result, { headers })
     }).pipe(Effect.catch((error) => Effect.succeed(HttpServerResponse.empty({
       status: error instanceof Unauthorized
         ? 401

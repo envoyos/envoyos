@@ -9,9 +9,9 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { executions, rules } from "@envoyos/events/Schema"
 import type { Call } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import type { Command } from "@envoyos/sdk/Jobs"
+import type { Assignment, Command } from "@envoyos/sdk/Jobs"
 import { and, eq, gt, inArray, isNotNull, isNull, lte, ne, notInArray, or, sql } from "drizzle-orm"
-import { Clock, Effect, Random, Schema } from "effect"
+import { Clock, Effect, Metric, Random, Schema } from "effect"
 
 import { approved } from "./Approvals.ts"
 import { dispatchOrder } from "./DispatchPolicy.ts"
@@ -20,7 +20,7 @@ import { conflict, denied } from "./Jobs.ts"
 import { leaseMs } from "./machines/Access.ts"
 import { attempts, type Run, runs } from "./Schema.ts"
 import { locked, terminal, transition } from "./Transitions.ts"
-import { policy } from "./WorkerPolicies.ts"
+import { openAt, policy } from "./WorkerPolicies.ts"
 
 const finish = Effect.fnUntraced(
   function*(tx: Transaction, row: Run, now: number, reason: string, attemptLimit: number, output?: Schema.Json) {
@@ -56,7 +56,7 @@ const finish = Effect.fnUntraced(
  * @category operations
  * @since 0.0.1
  */
-export const exchange = Effect.fn("Workers.exchange")(function*<E>(
+export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   call: Call,
   token: string,
   command: typeof Command.Type,
@@ -119,11 +119,7 @@ export const exchange = Effect.fn("Workers.exchange")(function*<E>(
   })
 
   if (operation._tag === "Claim") {
-    const minute = Math.floor(now / 60000) % 1440
-    const open = limits.startMinute < limits.endMinute ?
-      minute >= limits.startMinute && minute < limits.endMinute :
-      minute >= limits.startMinute || minute < limits.endMinute
-    if (limits.state !== "active" || !open) return null
+    if (limits.state !== "active" || !openAt(limits, now)) return null
 
     const busy = yield* tx.select({ job: runs.job }).from(runs).where(and(
       eq(runs.app, app),
@@ -159,45 +155,66 @@ export const exchange = Effect.fn("Workers.exchange")(function*<E>(
       ).pipe(Effect.catchTag("JobError", (error) => error.reason === "Busy" ? Effect.void : Effect.fail(error)))
     }
 
-    const [row] = yield* tx.select().from(runs).where(and(
-      eq(runs.app, app),
-      eq(runs.installationRevision, installation.revision),
-      inArray(runs.job, names),
-      inArray(runs.status, ["waiting_capacity", "retrying"]),
-      lte(runs.due, now),
-      gt(runs.deadline, now)
-    )).orderBy(...dispatchOrder).limit(1).for("update", { skipLocked: true })
-    if (!row) return null
+    const assignments: Array<typeof Assignment.Type> = []
+    const capacity = Math.min(8, operation.availability?.capacity ?? 1, limits.concurrency - busy.length)
+    let next = definitions.some((job) => job.intervalMinutes) ? now + (60000 - now % 60000) : undefined
 
-    if (!(yield* permitted(row))) {
-      yield* transition(tx, row, "worker", "permission changed", { status: "failed", failure: "Denied" })
-      return null
+    // The policy lock serializes competing workers for this app. Recompute eligible names after each grant
+    // so a full job cannot hide runnable work of a different kind at the head of the queue.
+    for (let checked = 0; checked < 8 && assignments.length < capacity && names.length; checked++) {
+      const [row] = yield* tx.select().from(runs).where(and(
+        eq(runs.app, app),
+        eq(runs.installationRevision, installation.revision),
+        inArray(runs.job, names),
+        inArray(runs.status, ["waiting_capacity", "retrying"]),
+        gt(runs.deadline, now)
+      )).orderBy(sql`case when ${runs.due} <= ${now} then 0 else ${runs.due} end`, ...dispatchOrder)
+        .limit(1).for("update", { skipLocked: true })
+
+      if (!row) break
+      if (row.due > now) {
+        next = Math.min(next ?? row.due, row.due)
+        break
+      }
+
+      const definition = definitions.find((job) => job.name === row.job && job.version === row.version)
+      if (!definition || !Schema.is(Schema.Json)(row.input) || !(yield* permitted(row))) {
+        yield* transition(tx, row, "worker", "permission changed", { status: "failed", failure: "Denied" })
+        continue
+      }
+
+      busy.push({ job: row.job })
+      if (busy.filter(({ job }) => job === row.job).length >= definition.concurrency) {
+        names.splice(names.indexOf(row.job), 1)
+      }
+
+      yield* tx.insert(attempts).values({
+        run: row.id,
+        generation: row.generation,
+        machine: worker,
+        started: now,
+        lease: Math.min(now + leaseMs, row.deadline)
+      })
+      yield* transition(tx, row, worker, "claimed", { status: "running" })
+
+      const [traceId, parentSpanId] = row.originatingSpan?.split(":") ?? []
+      assignments.push({
+        id: row.id,
+        owner: row.principal,
+        ...(Schema.is(ToolProof)(row.checkpoint) && { tool: row.checkpoint }),
+        ...(Schema.is(TelegramProof)(row.checkpoint) &&
+          { telegram: { link: row.checkpoint.link, ...(row.checkpoint.photo && { photo: true as const }) } }),
+        job: row.job,
+        version: row.version,
+        input: row.input,
+        generation: row.generation,
+        deadline: row.deadline,
+        traceId: traceId ?? null,
+        parentSpanId: parentSpanId ?? null
+      })
     }
 
-    yield* tx.insert(attempts).values({
-      run: row.id,
-      generation: row.generation,
-      machine: worker,
-      started: now,
-      lease: Math.min(now + leaseMs, row.deadline)
-    })
-    yield* transition(tx, row, worker, "claimed", { status: "running" })
-
-    const [traceId, parentSpanId] = row.originatingSpan?.split(":") ?? []
-    return {
-      id: row.id,
-      owner: row.principal,
-      ...(Schema.is(ToolProof)(row.checkpoint) && { tool: row.checkpoint }),
-      ...(Schema.is(TelegramProof)(row.checkpoint) &&
-        { telegram: { link: row.checkpoint.link, ...(row.checkpoint.photo && { photo: true as const }) } }),
-      job: row.job,
-      version: row.version,
-      input: row.input,
-      generation: row.generation,
-      deadline: row.deadline,
-      traceId: traceId ?? null,
-      parentSpanId: parentSpanId ?? null
-    }
+    return { assignments, next }
   }
 
   const row = yield* locked(tx, operation.id)
@@ -229,6 +246,10 @@ export const exchange = Effect.fn("Workers.exchange")(function*<E>(
   }
 
   if (operation._tag === "Renew") {
+    if (attempt.lease !== null && attempt.lease - now < leaseMs / 3) {
+      yield* Metric.update(Metric.counter("platform_worker_late_renewals_total"), 1)
+    }
+
     yield* tx.update(attempts).set({ lease: Math.min(row.deadline, now + leaseMs) }).where(lease)
   } else if (operation._tag === "Complete") {
     yield* validatePayload(definition.output, operation.output)
@@ -239,6 +260,16 @@ export const exchange = Effect.fn("Workers.exchange")(function*<E>(
 
   return true
 })
+
+/** @internal Single assignment callers use the same admission checks as the dispatcher. */
+export const exchange = <E>(...args: Parameters<typeof dispatch<E>>) => {
+  const [call, token, command, allowed, link] = args
+  const single = command.operation._tag === "Claim" ? { ...command, operation: { _tag: "Claim" as const } } : command
+
+  return dispatch(call, token, single, allowed, link).pipe(
+    Effect.map((reply) => reply === true ? true as const : reply?.assignments[0] ?? null)
+  )
+}
 
 /**
  * Recover expired leases, close revoked generations and release abandoned capacity.

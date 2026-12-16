@@ -33,7 +33,8 @@ import type { ServerConfig } from "./config/ServerConfig.ts"
 import { tick as automations } from "./modules/events/Automations.ts"
 import { pump } from "./modules/events/Dispatch.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
-import { platform } from "./Platform.ts"
+import { workerDispatch } from "./modules/workflows/Availability.ts"
+import { idleTimeout, platform } from "./Platform.ts"
 import { schedulerHints } from "./platform/Polling.ts"
 
 const samplePool = Effect.gen(function*() {
@@ -76,13 +77,17 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
     const webhook = platformWebhook("https://api." + config.domain + config.suffix).pipe(
       Layer.provide(FetchHttpClient.layer)
     )
-    if (config.role === "api") return platform(config, webhook)
 
     const settings = yield* executionSettings
 
+    // Leave time for request handling and reconnect before either the socket or SDK timeout.
+    const workers = workerDispatch(Math.min(12000, Math.floor((yield* idleTimeout) * 0.8)))
+
     const hints = config.role === "worker"
       ? undefined
-      : yield* schedulerHints(settings.idlePollMaxMs, settings.schedulerNotifications)
+      : yield* schedulerHints(settings.idlePollMaxMs, settings.schedulerNotifications, workers)
+
+    if (config.role === "api") return platform(config, webhook, workers)
 
     if (hints) {
       const delivery = yield* pendingBatch
@@ -138,7 +143,7 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
       ? Layer.empty
       : platformBot.pipe(Layer.provide(FetchHttpClient.layer))
 
-    return Layer.merge(bot, config.role === "all" ? platform(config, webhook) : Layer.empty).pipe(
+    return Layer.merge(bot, config.role === "all" ? platform(config, webhook, workers) : Layer.empty).pipe(
       Layer.provide(execution)
     )
   }))

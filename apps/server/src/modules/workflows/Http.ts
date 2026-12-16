@@ -65,7 +65,7 @@ export const runRoutes = (apps: ReadonlyArray<string>, app: string) => {
 export const management = (apps: ReadonlyArray<string>) => {
   const authorized = owner(apps)
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(operations), "execution", (h) => h.handleAll({
-    policies: () => authorized(() => Policies.list()),
+    policies: () => authorized(() => Policies.inspect()),
     policy: ({ params, payload }) => authorized((id) => Policies.change(id, params.id, payload)),
     jobs: () => authorized(() => Effect.succeed(jobs)),
     job: ({ params }) => authorized(() => found(jobs.find((job) => job.name === params.name))),

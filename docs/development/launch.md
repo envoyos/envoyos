@@ -67,6 +67,8 @@ pnpm perf:idle "$PERF_PROJECT" idle
 bash scripts/perf/stack.sh clean
 ```
 
+To compare worker capacity, repeat setup with `PERF_CAPACITY=4` for the nine sample workers. Tide sets its own capacity in its application entry point. Use a Tide image built with the matching runtime and SDK. Compare the extra SQL calls over the one-app control and confirm every worker stays connected throughout. The sample task completes in about 20 ms. A synthetic weekly trigger holds it for 60 seconds to exercise recovery.
+
 For the load run, set up one Tide with an unavailable sink. This runs a direct signed 16 MiB upload to the private object store alongside the browser workload. It measures shared resource contention without the upload UI.
 
 ```sh

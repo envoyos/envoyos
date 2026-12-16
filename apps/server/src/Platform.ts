@@ -17,8 +17,15 @@ import { Items } from "./modules/fixtures/Items.ts"
 import { identityRoutes } from "./modules/identity/http.ts"
 import { endpoint } from "./modules/mcp/Http.ts"
 import { applicationStorage } from "./modules/processing/Uploads.ts"
+import { workerDispatch } from "./modules/workflows/Availability.ts"
 import { ingress } from "./platform/http/Ingress.ts"
 import { apiRoutes } from "./roles/Api.ts"
+
+/** @internal */
+export const idleTimeout = Config.schema(
+  Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 600000 })),
+  "HTTP_IDLE_TIMEOUT_MS"
+).pipe(Config.withDefault(30000))
 
 const healthy = HttpServerResponse.jsonUnsafe({ ok: true }, { headers: { "cache-control": "no-store" } })
 
@@ -29,9 +36,9 @@ const healthy = HttpServerResponse.jsonUnsafe({ ok: true }, { headers: { "cache-
  * @category layers
  * @since 0.0.1
  */
-export const routes = (config: ServerConfig, readiness: Effect.Effect<boolean>) =>
+export const routes = (config: ServerConfig, readiness: Effect.Effect<boolean>, workers = workerDispatch()) =>
   Layer.mergeAll(
-    apiRoutes(config),
+    apiRoutes(config, workers),
     endpoint(config),
     identityRoutes(config),
     HttpRouter.add("GET", "/health/live", healthy),
@@ -56,7 +63,11 @@ export const routes = (config: ServerConfig, readiness: Effect.Effect<boolean>) 
  * @category layers
  * @since 0.0.1
  */
-export const platform = <E = never, R = never>(config: ServerConfig, product: Layer.Layer<never, E, R> = Layer.empty) =>
+export const platform = <E = never, R = never>(
+  config: ServerConfig,
+  product: Layer.Layer<never, E, R> = Layer.empty,
+  workers = workerDispatch()
+) =>
   Layer.unwrap(Effect.gen(function*() {
     const db = yield* Database
     const ready = yield* Ref.make(false)
@@ -66,7 +77,7 @@ export const platform = <E = never, R = never>(config: ServerConfig, product: La
       Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: requestTimeout })),
       "HTTP_HEADERS_TIMEOUT_MS"
     ).pipe(Config.withDefault(Math.min(10000, requestTimeout)))
-    const idle = yield* Config.schema(timeout, "HTTP_IDLE_TIMEOUT_MS").pipe(Config.withDefault(30000))
+    const idle = yield* idleTimeout
     const drain = yield* Config.schema(timeout, "HTTP_DRAIN_TIMEOUT_MS").pipe(Config.withDefault(5000))
     const probe = yield* Config.schema(timeout, "HTTP_READY_TIMEOUT_MS").pipe(Config.withDefault(1000))
 
@@ -79,7 +90,7 @@ export const platform = <E = never, R = never>(config: ServerConfig, product: La
       )
     })
 
-    return HttpRouter.serve(Layer.merge(routes(config, readiness), product), {
+    return HttpRouter.serve(Layer.merge(routes(config, readiness, workers), product), {
       disableLogger: true,
       disableListenLog: true
     }).pipe(
@@ -92,6 +103,7 @@ export const platform = <E = never, R = never>(config: ServerConfig, product: La
       Layer.tap(() => Effect.gen(function*() {
         yield* Effect.addFinalizer(() =>
           Ref.set(ready, false).pipe(
+            Effect.andThen(workers.close),
             Effect.andThen(Effect.logInfo("draining").pipe(Effect.annotateLogs({ ready: false })))
           )
         )

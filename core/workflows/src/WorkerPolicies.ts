@@ -5,11 +5,12 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { Database, type Transaction } from "@envoyos/database/Database"
-import { and, eq, inArray, sql } from "drizzle-orm"
-import { Effect } from "effect"
+import type { workerStatus } from "@envoyos/protocol/Workflows"
+import { and, count, eq, gt, inArray, min, sql } from "drizzle-orm"
+import { Clock, Effect } from "effect"
 
 import { conflict, denied, invalid } from "./Jobs.ts"
-import { policies, runs } from "./Schema.ts"
+import { attempts, policies, runs } from "./Schema.ts"
 import { transition } from "./Transitions.ts"
 
 type Policy = typeof policies.$inferSelect
@@ -52,6 +53,82 @@ export const list = Effect.fn("Workers.policies")(function*() {
     .orderBy(installations.slug)
 
   return rows.map(({ id, name, slug, policy }) => ({ ...defaults, app: id, ...policy, name: name ?? slug }))
+})
+
+/** @internal */
+export function openAt(limits: Pick<Policy, "startMinute" | "endMinute">, now: number) {
+  const minute = Math.floor(now / 60000) % 1440
+  return limits.startMinute < limits.endMinute
+    ? minute >= limits.startMinute && minute < limits.endMinute
+    : minute >= limits.startMinute || minute < limits.endMinute
+}
+
+/** @internal Compute dispatch reasons only when an owner inspects the queue. */
+export const inspect = Effect.fn("Workers.inspect")(function*() {
+  const db = yield* Database
+  const limits = yield* list()
+  const now = yield* Clock.currentTimeMillis
+  const ids = limits.map((item) => item.app)
+  const apps = yield* db.select({
+    id: installations.id,
+    healthy: installations.healthy,
+    grants: installations.grants,
+    release: installations.release
+  }).from(installations).where(inArray(installations.id, ids))
+  const pending = yield* db.select({
+    app: runs.app,
+    job: runs.job,
+    status: runs.status,
+    due: min(runs.due),
+    total: count(),
+    leases: sql<number>`count(*) filter (where ${attempts.lease} > ${now} and ${attempts.finished} is null)`.mapWith(
+      Number
+    )
+  }).from(runs).leftJoin(attempts, and(eq(attempts.run, runs.id), eq(attempts.generation, runs.generation)))
+    .where(
+      and(
+        inArray(runs.app, ids),
+        gt(runs.deadline, now),
+        inArray(runs.status, ["running", "cancelling", "waiting_approval", "waiting_capacity", "retrying"])
+      )
+    )
+    .groupBy(runs.app, runs.job, runs.status)
+
+  return limits.map((item) => {
+    const app = apps.find((row) => row.id === item.app)
+    const rows = pending.filter((row) => row.app === item.app)
+    const busy = rows.filter((row) => row.status === "running" || row.status === "cancelling")
+    const queue = rows.filter((row) => row.status === "waiting_capacity" || row.status === "retrying")
+    const active = busy.reduce((sum, row) => sum + row.leases, 0)
+    const queued = queue.reduce((sum, row) => sum + row.total, 0)
+    const oldest = queue.reduce((at, row) => Math.min(at, row.due ?? now), now)
+    const ready = queue.filter((row) => row.due !== null && row.due <= now)
+
+    function reason(): typeof workerStatus.Type["reason"] {
+      if (item.state !== "active") return item.state
+      if (!app?.healthy) return "unhealthy"
+      if (!app.grants.includes("jobs.run")) return "permission"
+      if (!queue.length) {
+        if (rows.some((row) => row.status === "waiting_approval")) return "approval"
+        return active ? "running" : "idle"
+      }
+      if (!openAt(item, now)) return "window"
+      if (!ready.length) return "retry"
+      if (busy.reduce((n, row) => n + row.total, 0) >= item.concurrency) return "capacity"
+
+      const allowed = app.release.manifest.jobs?.filter((job) =>
+        ready.some((row) => row.job === job.name) &&
+        job.capabilities?.every((key) => app.grants.includes(key)) !== false
+      )
+      if (!allowed?.length) return "permission"
+      const free = allowed.some((job) =>
+        busy.reduce((n, row) => n + (row.job === job.name ? row.total : 0), 0) < job.concurrency
+      )
+      return free ? "queued" : "capacity"
+    }
+
+    return { ...item, dispatch: { active, queued, oldestSeconds: Math.floor((now - oldest) / 1000), reason: reason() } }
+  })
 })
 
 /**

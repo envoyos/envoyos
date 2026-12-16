@@ -858,3 +858,94 @@ test("Home clears verified shortcuts on a guest switch and keeps them out of sig
   await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible()
   await expect(folder).toHaveCount(0)
 })
+
+test("Console repairs the exact blocked restore even when the app inventory is missing", async ({ page }) => {
+  const origin = origins.api.replace("api.", "console.")
+  const headers = { "access-control-allow-origin": origin, "access-control-allow-credentials": "true" }
+  const owner = crypto.randomUUID()
+  const target = { id: crypto.randomUUID(), slug: "tide", revision: 3, ticket: crypto.randomUUID() }
+  const at = Date.now()
+  const restore = {
+    ...target,
+    at,
+    point: crypto.randomUUID(),
+    generation: 1,
+    candidate: 2,
+    requiredBytes: 0,
+    stage: "blocked",
+    scheduled: 0,
+    removed: 0,
+    suppressed: 0,
+    uncertain: 1,
+    quarantined: 0
+  }
+  const requests: Array<unknown> = []
+  const id = crypto.randomUUID()
+
+  await page.route(origins.api + "/**", (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (request.method() === "OPTIONS") {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          ...headers,
+          "access-control-allow-methods": "GET, POST",
+          "access-control-allow-headers": request.headers()["access-control-request-headers"] ?? ""
+        }
+      })
+    }
+    if (path === "/system/bootstrap/console") {
+      return route.fulfill({
+        headers,
+        json: {
+          version: 1,
+          installation: origins.api,
+          revision: "test",
+          grants: ["console"],
+          csrf: "fixture",
+          actor: { id: owner, kind: "owner", fresh: true },
+          display: { revision: 1, values: {} }
+        }
+      })
+    }
+    if (path === "/system/installations" || path === "/system/applications") return route.fulfill({ headers, json: [] })
+    if (path !== "/system/application-host") return route.fulfill({ status: 503, headers })
+
+    if (request.method() === "POST") {
+      requests.push(request.postDataJSON())
+      restore.stage = "recovered"
+      return route.fulfill({ headers, json: { id } })
+    }
+
+    const history = requests.length
+      ? [{ id, at, owner, action: "repairRestore tide", phase: "complete", message: "Recovered" }]
+      : []
+    return route.fulfill({
+      headers,
+      json: {
+        at,
+        history,
+        domain: "os.localhost",
+        capacity: 5,
+        catalog: [],
+        review: null,
+        managed: [],
+        restores: [restore]
+      }
+    })
+  })
+
+  await page.goto(origin + "/applications?preview=off")
+  await page.getByRole("button", { name: "Repair recovery" }).click()
+  const dialog = page.getByRole("dialog")
+  const repair = dialog.getByRole("button", { name: "Retry recovery" })
+  await dialog.getByRole("textbox").fill("wrong")
+  await repair.click()
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole("textbox").fill("tide")
+  await repair.click()
+
+  await expect(page.getByText(/Recovered from the safety copy/)).toBeVisible()
+  expect(requests).toEqual([{ ...target, action: "repairRestore", confirm: "tide" }])
+})

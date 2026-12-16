@@ -287,6 +287,7 @@ export const manageApplication = Effect.fn("Applications.manage")(
     if (expected !== undefined && row.revision !== expected) {
       return yield* Effect.fail("The installation changed. Refresh and review again.")
     }
+    if (row.restoring && action !== "doctor") return yield* Effect.fail("Finish recovery first.")
     let revision = row.revision
     yield* recover(host, row)
     const path = root(host) + "/" + id

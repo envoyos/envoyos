@@ -7,6 +7,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { unseal } from "@envoyos/applications/Envelope"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Agent, type Receipt, Ticket } from "@envoyos/protocol/Agent"
+import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { UpdateRequest } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Clock, Config, ConfigProvider, Effect, FileSystem, Schedule, Schema } from "effect"
@@ -18,6 +19,7 @@ import { providers, recoverProviders, runProvider } from "./HostProviders.ts"
 import { invalidateKit, kitStatus } from "./Kit.ts"
 import { catalog, inspectManaged, perform } from "./ManagedApps.ts"
 import { checkPlatform, withAgentSlot } from "./PlatformGuard.ts"
+import { blockRestore, restoreReceipts } from "./RestoreState.ts"
 import { maintenance, readUpdates, update } from "./Updates.ts"
 
 const inbox = "/exchange/in/request"
@@ -55,7 +57,7 @@ const initial = Effect.gen(function*() {
     const info = yield* inspectManaged(host)
     state = { ...state, ...info, kit: yield* kitStatus, updates: yield* readUpdates }
     state = { ...state, providers: yield* providers(host) }
-    state = { ...state, points: yield* points(host) }
+    state = { ...state, points: yield* points(host), restores: yield* restoreReceipts(project) }
     state = { ...state, diagnostics: yield* diagnostics(host, info.managed) }
   })
   let next = 0
@@ -116,6 +118,13 @@ const initial = Effect.gen(function*() {
       // Rejecting a replacement descriptor must not leave the previous approval on screen.
       if (request.action === "review") state = { ...state, review: null }
       yield* progress("Checking the installation")
+      const slug = request.action === "apply" ? state.review?.slug : "slug" in request ? request.slug : undefined
+      if (
+        slug && request.action !== "repairRestore" && request.action !== "restore" && request.action !== "export" &&
+        (yield* restoreReceipts(project)).some((item) => item.slug === slug && restoreActive(item.stage))
+      ) {
+        return yield* Effect.fail("Finish the existing restore first.")
+      }
       yield* recoverProviders(project)
       const host = yield* operatorHost(project, domain, true)
       const instrumented = {
@@ -143,13 +152,20 @@ const initial = Effect.gen(function*() {
       }
       if (request.action === "provider") return yield* runProvider(instrumented, request)
       if (request.action === "resources") return yield* setResources(instrumented, request)
-      if (request.action === "snapshot" || request.action === "restore") {
-        return yield* runPoint(instrumented, request, id)
+      if (request.action === "snapshot" || request.action === "restore" || request.action === "repairRestore") {
+        return yield* runPoint(instrumented, request, id, (current) => {
+          state = { ...state, restores: [current, ...(state.restores ?? []).filter((item) => item.id !== current.id)] }
+          return progress("Application recovery · " + current.stage)
+        })
       }
       const review = yield* perform(instrumented, request, state, !!previous)
       state = { ...state, review }
     }).pipe(Effect.result)
     const failed = result._tag === "Failure"
+    if (failed && (request.action === "restore" || request.action === "repairRestore")) {
+      yield* blockRestore(project, request.id, request.action === "restore" ? id : request.ticket, now)
+      state = { ...state, restores: yield* restoreReceipts(project) }
+    }
     const message = failed
       ? typeof result.failure === "string"
         ? result.failure

@@ -29,6 +29,8 @@ export const installedContext = Effect.gen(function*() {
     credential: randomUUID(),
     digest: "test",
     revision: 1,
+    restoring: null,
+    restoreReceipt: null,
     restoreGeneration: 1,
     healthy: true,
     status: "active",

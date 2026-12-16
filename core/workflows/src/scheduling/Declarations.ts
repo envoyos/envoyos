@@ -6,7 +6,7 @@
 import { installations } from "@envoyos/applications/Schema"
 import { Database } from "@envoyos/database/Database"
 import { owner } from "@envoyos/identity/passkeys/Schema"
-import { and, eq, isNotNull } from "drizzle-orm"
+import { and, eq, isNotNull, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 import { isDeepStrictEqual } from "node:util"
@@ -19,10 +19,13 @@ import { scheduleChanges, schedules } from "./Schema.ts"
 /** @internal */
 export const reconcileSchedules = Effect.fn("Schedules.reconcile")(function*() {
   const db = yield* Database
-  const changes = yield* db.select().from(scheduleChanges).limit(32)
+  const changes = yield* db.select({ app: scheduleChanges.app }).from(scheduleChanges)
+    .leftJoin(installations, eq(scheduleChanges.app, installations.id)).where(isNull(installations.restoring)).limit(32)
   for (const { app } of changes) {
     yield* db.transaction((tx) => Effect.gen(function*() {
       const [installation] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
+      if (installation?.restoring) return
+
       const [pending] = yield* tx.delete(scheduleChanges).where(eq(scheduleChanges.app, app)).returning()
       if (!pending) return
       const now = yield* Clock.currentTimeMillis

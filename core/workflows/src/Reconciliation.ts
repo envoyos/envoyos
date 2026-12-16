@@ -22,7 +22,7 @@ const current = Effect.fnUntraced(function*(tx: Transaction, row: Run) {
 
   const job = item?.release.manifest.jobs?.find((job) => job.name === row.job && job.version === row.version)
 
-  return !!job && item.status === "active" && !!item.credential && item.healthy &&
+  return !!job && !item.restoring && item.status === "active" && !!item.credential && item.healthy &&
     item.revision === row.installationRevision && item.restoreGeneration === row.restoreGeneration &&
     item.grants.includes("jobs.run") && !job.capabilities?.some((name) => !item.grants.includes(name))
 })

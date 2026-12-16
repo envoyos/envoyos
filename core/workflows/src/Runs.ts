@@ -225,8 +225,10 @@ export const retry = Effect.fn("Runs.retry")(function*(id: string, key: string) 
     const run = yield* locked(tx, id)
     if (run.journaled || !["failed", "cancelled", "timed_out"].includes(run.status)) return yield* conflict
     if (run.installationRevision !== null) {
-      const { revision } = yield* workload(tx, run.app, run.job)
-      if (revision !== run.installationRevision || run.checkpoint !== null) return yield* denied
+      const { revision, restoreGeneration } = yield* workload(tx, run.app, run.job)
+      if (
+        revision !== run.installationRevision || restoreGeneration !== run.restoreGeneration || run.checkpoint !== null
+      ) return yield* denied
 
       return yield* submitIn(tx, run.app, run.principal, {
         job: run.job,

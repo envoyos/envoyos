@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import type { Agent, DeploymentRequest, Managed, Request, Review } from "@envoyos/protocol/Agent"
+import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { useMutation } from "@envoyos/react/Requests"
 import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
@@ -13,6 +14,7 @@ import { useEffect, useState } from "react"
 
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { hostQuery } from "../atoms/installations.ts"
+import { restoring } from "../model/installation.ts"
 import { AppPoints } from "./AppPoints.tsx"
 import { AppUpdates } from "./AppUpdates.tsx"
 import { HostHealth } from "./HostHealth.tsx"
@@ -141,6 +143,8 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
             <form
               onSubmit={(event) => {
                 event.preventDefault()
+                if (disabled) return
+
                 const form = new FormData(event.currentTarget)
                 const target = { id, slug, revision }
                 if (action === "purge") {
@@ -204,6 +208,8 @@ function Approval(
       className="grid min-w-0 gap-3 border-t pt-3 wrap-anywhere"
       onSubmit={(event) => {
         event.preventDefault()
+        if (disabled) return
+
         if (changed) {
           if (source) send({ action: "review", source, grants, label: new URL(plan.origin).hostname.split(".")[0] })
           return
@@ -320,7 +326,9 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
           <HostHealth host={host} send={send} disabled={disabled} />
           <AppPoints host={host} send={send} disabled={disabled} />
           <ProviderSettings host={host} send={send} disabled={disabled} />
-          {host.managed.map((app) => <Controls key={app.id} app={app} send={send} disabled={disabled} />)}
+          {host.managed.map((app) => (
+            <Controls key={app.id} app={app} send={send} disabled={disabled || restoring(host, app.id)} />
+          ))}
           <div className="flex flex-wrap items-end gap-3 border-t pt-3">
             <label className="grid gap-1">
               Subdomain<Input
@@ -332,7 +340,8 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
             {host.catalog.map((item) => (
               <Button
                 key={item.slug}
-                disabled={disabled}
+                disabled={disabled ||
+                  !!host.restores?.some((row) => row.slug === item.slug && restoreActive(row.stage))}
                 onClick={() => send({ action: "review", source: item.slug, grants: [], label })}
               >
                 Review {item.name} {item.version}
@@ -367,7 +376,7 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
           key={plan.approval}
           plan={plan}
           send={send}
-          disabled={disabled}
+          disabled={disabled || restoring(host, plan.id)}
           source={source || (plan.official ? "tide" : "")}
           configured={host.managed.find((item) => item.id === plan.id)?.configured ?? []}
         />

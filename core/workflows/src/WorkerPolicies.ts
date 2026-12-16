@@ -142,10 +142,10 @@ export const change = Effect.fn("Workers.change")(function*(actor: string, app: 
 
   const db = yield* Database
   return yield* db.transaction((tx) => Effect.gen(function*() {
-    const [row] = yield* tx.select({ id: installations.id }).from(installations).where(eq(installations.id, app)).for(
-      "share"
-    )
-    if (!row) return yield* denied
+    const [row] = yield* tx.select({ restoring: installations.restoring }).from(installations)
+      .where(eq(installations.id, app)).for("share")
+
+    if (!row || row.restoring) return yield* denied
 
     const current = yield* policy(tx, app)
     if (current.revision !== input.revision) return yield* conflict

@@ -51,7 +51,13 @@ const command = Schema.Union([
   })
 ])
 
-const describe = (row: Installation) => ({ ...visible(row), digest: row.digest, image: row.release.image })
+const describe = (row: Installation) => ({
+  ...visible(row),
+  restoreGeneration: row.restoreGeneration,
+  restoring: row.restoring,
+  digest: row.digest,
+  image: row.release.image
+})
 
 const propose = Effect.fn("Deployment.plan")(
   function*(call: Call, domain: string, input: Extract<typeof command.Type, { signed: unknown }>) {
@@ -65,6 +71,7 @@ const propose = Effect.fn("Deployment.plan")(
       !validGrants(capabilities, grants)
     ) return yield* denied
     const [previous] = yield* call.tx.select().from(installations).where(eq(installations.slug, slug)).for("update")
+    if (previous?.restoring) return yield* new Conflict()
     const applying = input.action === "apply"
     const installation = previous?.id ?? (applying ? input.id : randomUUID())
     if (!previous && applying) {
@@ -159,19 +166,20 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   if (input.action === "list") {
     const rows = yield* call.tx.select({ row: installations, operation: operations.operation }).from(installations)
       .leftJoin(operations, eq(operations.installation, installations.id)).orderBy(installations.slug)
-    return rows.map(({ row, operation }) => ({ ...describe(row), pending: operation !== null }))
+    return rows.map(({ row, operation }) => ({ ...describe(row), pending: operation !== null || !!row.restoring }))
   }
   if ("signed" in input) return yield* propose(call, domain, input)
   if ("slug" in input) {
     const [row] = yield* call.tx.select().from(installations).where(eq(installations.slug, input.slug)).for("update")
     if (!row || (input.revision !== undefined && input.revision !== row.revision)) return yield* new Conflict()
+    if (row.restoring && input.action !== "doctor") return yield* new Conflict()
     if (input.action === "doctor" || input.action === "health") {
       const [pending] = yield* call.tx.select({ id: operations.operation }).from(operations).where(
         eq(operations.installation, row.id)
       )
       if (!("healthy" in input)) {
         const cleanupPending = row.status === "removed" && (yield* pendingRemoval(call.tx, row.id))
-        return { ...describe(row), pending: !!pending, cleanupPending }
+        return { ...describe(row), pending: !!pending || !!row.restoring, cleanupPending }
       }
       if (pending || (row.status !== "active" && row.status !== "disabled")) return yield* new Conflict()
       if (row.healthy === input.healthy) return describe(row)

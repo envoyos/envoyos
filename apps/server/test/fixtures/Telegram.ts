@@ -22,6 +22,8 @@ export function botApp(slug: string): Installation {
     credential: randomUUID(),
     digest: "test",
     revision: 1,
+    restoring: null,
+    restoreReceipt: null,
     restoreGeneration: 1,
     healthy: true,
     status: "active",

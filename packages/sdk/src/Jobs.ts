@@ -338,3 +338,15 @@ export const TimerStatus = Schema.Struct({
   lastSkippedAt: Schema.NullOr(Schema.Int),
   skipReason: Schema.NullOr(Schema.String)
 })
+
+/**
+ * Each row of the app-owned public.envoyos_restore view supplies one future timer
+ * or identifies one pending outbox row. File IDs refer to this installation's objects.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const RestoreWork = Schema.Union([
+  Schema.TaggedStruct("Timer", { timer: Timer, files: Schema.Array(id) }),
+  Schema.TaggedStruct("Intent", { id, files: Schema.Array(id) })
+])

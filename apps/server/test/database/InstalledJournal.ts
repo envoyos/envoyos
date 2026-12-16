@@ -96,4 +96,5 @@ export const exerciseJournal = Effect.fnUntraced(function*<E, R, F, S>(
   yield* TestClock.adjust("6 seconds")
   assert.containsSubset(yield* claim, { id: delayed, generation: 3 })
   assert.deepEqual(yield* json(timer(3)), { _tag: "Recorded", result: null })
+  yield* poll({ _tag: "Complete", id: delayed, generation: 3, output: { id: delayed } })
 })

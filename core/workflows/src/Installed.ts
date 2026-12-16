@@ -56,7 +56,7 @@ export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string
 
   const [installation] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
   if (
-    !installation?.credential || installation.status !== "active" || !installation.healthy ||
+    !installation?.credential || installation.restoring || installation.status !== "active" || !installation.healthy ||
     !installation.grants.includes("jobs.run")
   ) return yield* denied
 
@@ -65,6 +65,9 @@ export const workload = Effect.fnUntraced(function*(tx: Transaction, app: string
 
   return { definition, revision: installation.revision, restoreGeneration: installation.restoreGeneration }
 })
+
+/** @internal Derive the same receipt key when comparing a restored outbox against Core. */
+export const installedKey = (key: string) => sha256Base64Url("installed:" + key)
 
 /**
  * Enqueue work in the transaction that records a subscription, interaction or schedule.
@@ -96,7 +99,7 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
 
   yield* validatePayload(definition.input, input)
 
-  const key = sha256Base64Url((Schema.is(ScheduleProof)(proof) ? "scheduled:" : "installed:") + request.key)
+  const key = Schema.is(ScheduleProof)(proof) ? sha256Base64Url("scheduled:" + request.key) : installedKey(request.key)
   const digest = sha256Base64Url(JSON.stringify([version, input, parent, proof]))
   const limits = yield* policy(tx, app)
   const [prior] = yield* tx.select().from(runs).where(and(
@@ -108,7 +111,9 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
 
   if (prior) {
     if (
-      prior.restoreGeneration !== restoreGeneration || prior.installationRevision !== revision ||
+      // A signed interval already issued in this UTC window stays consumed across an app restore.
+      (prior.restoreGeneration !== restoreGeneration && source !== "interval") ||
+      prior.installationRevision !== revision ||
       prior.version !== version || prior.parent !== (parent ?? null)
       || !isDeepStrictEqual(prior.checkpoint, proof ?? null) || !isDeepStrictEqual(prior.input, input)
     ) return yield* conflict

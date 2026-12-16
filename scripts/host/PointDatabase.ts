@@ -1,11 +1,11 @@
 /**
  * Closed PostgreSQL copies owned by a single installation. The application never gets
- * CONNECT on a point. Switch names in one transaction after checking the copy.
+ * CONNECT on a point. Switch names and record the operation in one transaction.
  * @stability unstable
  * @since 0.0.1
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
-import { Point } from "@envoyos/protocol/AppPoints"
+import { Point, restoreBytes } from "@envoyos/protocol/AppPoints"
 import { Effect, Schema } from "effect"
 
 import { databaseName, docker } from "./AppOperator.ts"
@@ -23,13 +23,17 @@ export const storedPoints = Effect.fnUntraced(function*(postgres: string) {
   const records = yield* sql(
     postgres,
     `SELECT datname, shobj_description(oid,'pg_database') FROM pg_database
-WHERE datname ~ '^app_[0-9a-f]{32}_p[0-9a-f]{24}$' AND NOT datallowconn AND datdba='postgres'::regrole;`
+WHERE datname ~ '^app_[0-9a-f]{32}_p[0-9a-f]{24}$' AND NOT datallowconn AND datdba='postgres'::regrole
+  AND shobj_description(oid,'pg_database') ~ '^[0-9A-Fa-f-]{36}:[0-9a-f]{64}$';`
   )
   const stored = []
   for (const record of records.split("\n")) {
-    const [name, point] = record.split("|")
-    if (name && Schema.is(Point.fields.point)(point)) stored.push({ name, point })
+    const [name, seal] = record.split("|")
+    const [point, digest] = seal?.split(":") ?? []
+
+    if (name && Schema.is(Point.fields.point)(point)) stored.push({ name, point, digest })
   }
+
   return stored
 })
 
@@ -38,40 +42,90 @@ export function ownsPoint(id: string, row: { name: string; point: string }) {
   return copy(id, row.point) === row.name
 }
 
-const reserve = Effect.fnUntraced(function*(postgres: string, source: string) {
+const selected = Effect.fnUntraced(function*(postgres: string, id: string, point: string) {
+  const row = (yield* storedPoints(postgres)).find((item) => item.point === point && ownsPoint(id, item))
+  if (!row) return yield* Effect.fail("Recovery point is not owned by this application.")
+
+  return row
+})
+
+const size = Effect.fnUntraced(function*(postgres: string, source: string) {
   const bytes = Number(yield* sql(postgres, "SELECT pg_database_size('" + source + "');"))
-  const free = Number(yield* docker(["exec", postgres, "sh", "-ec", "df -Pk \"$PGDATA\" | awk 'END {print $4}'"])) *
-    1024
-  if (!Number.isSafeInteger(bytes) || bytes <= 0 || !Number.isSafeInteger(free) || free < bytes * 2 + 67108864) {
-    return yield* Effect.fail("Not enough disk space to copy the application database safely.")
-  }
+  if (!Number.isSafeInteger(bytes) || bytes <= 0) return yield* Effect.fail("Cannot measure application database.")
+
   return bytes
 })
 
-const verify = Effect.fnUntraced(function*(postgres: string, db: string, runtime: string) {
+const reserve = Effect.fnUntraced(function*(postgres: string, required: number) {
+  const free = Number(yield* docker(["exec", postgres, "sh", "-ec", "df -Pk \"$PGDATA\" | awk 'END {print $4}'"])) *
+    1024
+
+  if (!Number.isSafeInteger(required) || !Number.isSafeInteger(free) || free < required) {
+    return yield* Effect.fail("Not enough disk space to copy the application database safely.")
+  }
+
+  return required
+})
+
+/** @internal Check the safety copy and reserve room to restore either database, including WAL headroom. */
+export const previewSpace = Effect.fnUntraced(function*(postgres: string, id: string, point: string) {
+  const row = yield* selected(postgres, id, point)
+  const current = yield* size(postgres, databaseName(id))
+  const backup = yield* size(postgres, row.name)
+
+  return yield* reserve(postgres, restoreBytes(current, backup))
+})
+
+// Only an unsealed copy in this installation's staging namespace can be abandoned.
+// CREATE DATABASE runs outside a transaction, so death before the first COMMENT is possible.
+// A verifier can outlive the agent. Disconnect it only on this private staging copy.
+const prepare = Effect.fnUntraced(function*(postgres: string, source: string, target: string, runtime: string) {
   yield* sql(
     postgres,
-    `BEGIN;
-REVOKE ALL ON DATABASE ${db} FROM PUBLIC;
-GRANT CONNECT ON DATABASE ${db} TO ${runtime}_m;
-ALTER DATABASE ${db} ALLOW_CONNECTIONS true;
-COMMIT;`
+    `SELECT 'DROP DATABASE ${target} WITH (FORCE)' FROM pg_database
+WHERE datname='${target}' AND datdba='postgres'::regrole AND
+  (shobj_description(oid,'pg_database')='envoyos verifying ${target}' OR
+   (NOT datallowconn AND datacl IS NULL AND shobj_description(oid,'pg_database') IS NULL))
+\\gexec`
   )
-  // Read every table under the owning migration role, without writing another copy to disk.
-  yield* docker([
-    "exec",
-    postgres,
-    "pg_dump",
-    "-w",
-    "-U",
-    runtime + "_m",
-    "-d",
-    db,
-    "--no-sync",
-    "--format=custom",
-    "--file=/dev/null"
-  ])
-  yield* sql(postgres, `ALTER DATABASE ${db} ALLOW_CONNECTIONS false;`)
+
+  const bytes = yield* size(postgres, source)
+  yield* reserve(postgres, 2 * bytes + 67108864)
+  yield* sql(postgres, `CREATE DATABASE ${target} TEMPLATE ${source} ALLOW_CONNECTIONS false;`)
+
+  const digest = yield* Effect.gen(function*() {
+    yield* sql(
+      postgres,
+      `BEGIN;
+COMMENT ON DATABASE ${target} IS 'envoyos verifying ${target}';
+REVOKE ALL ON DATABASE ${target} FROM PUBLIC;
+GRANT CONNECT ON DATABASE ${target} TO ${runtime}_m;
+ALTER DATABASE ${target} ALLOW_CONNECTIONS true;
+COMMIT;`
+    )
+
+    // Hash the logical dump inside PostgreSQL's container. Fix the random psql delimiter
+    // for comparison only. The host never receives or executes the dumped SQL.
+    const checksum = yield* docker([
+      "exec",
+      postgres,
+      "bash",
+      "-eo",
+      "pipefail",
+      "-c",
+      "pg_dump -w -U \"$1\" -d \"$2\" --restrict-key=EnvoyOSPoint | sha256sum",
+      "seal",
+      runtime + "_m",
+      target
+    ])
+    yield* sql(postgres, `ALTER DATABASE ${target} ALLOW_CONNECTIONS false;`)
+
+    if (!/^[a-f0-9]{64}  -$/.test(checksum)) return yield* Effect.fail("Failed to verify the application copy.")
+
+    return checksum.slice(0, 64)
+  }).pipe(Effect.tapError(() => sql(postgres, `DROP DATABASE ${target};`)))
+
+  return { bytes, digest }
 })
 
 /** @internal */
@@ -79,53 +133,64 @@ export const snapshot = Effect.fnUntraced(function*(postgres: string, id: string
   const key = yield* Schema.decodeUnknownEffect(Point.fields.point)(point)
   const runtime = databaseName(id)
   const db = copy(id, key)
-  const size = yield* reserve(postgres, runtime)
 
-  yield* sql(postgres, `CREATE DATABASE ${db} TEMPLATE ${runtime} ALLOW_CONNECTIONS false;`)
-  yield* Effect.gen(function*() {
-    yield* verify(postgres, db, runtime)
-    yield* sql(postgres, `COMMENT ON DATABASE ${db} IS '${key}';`)
-  }).pipe(Effect.tapError(() => sql(postgres, `DROP DATABASE ${db};`)))
+  if ((yield* storedPoints(postgres)).some((row) => row.name === db && row.point === key)) {
+    return yield* size(postgres, db)
+  }
 
-  return size
+  const { bytes, digest } = yield* prepare(postgres, runtime, db, runtime)
+  yield* sql(postgres, `COMMENT ON DATABASE ${db} IS '${key}:${digest}';`)
+
+  return bytes
 })
 
 /** @internal */
 export const discard = Effect.fnUntraced(function*(postgres: string, id: string, point: string) {
-  const db = copy(id, point)
-  if (!(yield* storedPoints(postgres)).some((row) => row.name === db && row.point === point)) {
-    return yield* Effect.fail("Recovery point is not owned by this application.")
-  }
-  yield* sql(postgres, `DROP DATABASE ${db};`)
+  const row = yield* selected(postgres, id, point)
+  yield* sql(postgres, `DROP DATABASE ${row.name};`)
 })
 
-/** @internal */
-export const replace = Effect.fnUntraced(function*(postgres: string, id: string, point: string) {
-  const db = copy(id, point)
-  if (!(yield* storedPoints(postgres)).some((row) => row.name === db && row.point === point)) {
-    return yield* Effect.fail("Recovery point is not owned by this application.")
-  }
-
+/** @internal The operation and point make a replay distinct from a later restore of the same point. */
+export const replace = Effect.fnUntraced(function*(postgres: string, id: string, point: string, operation = point) {
+  const row = yield* selected(postgres, id, point)
   const runtime = databaseName(id)
-  const candidate = runtime + "_t" + sha256Hex(point).slice(0, 24)
-  const previous = runtime + "_o" + sha256Hex(point).slice(0, 24)
-  yield* reserve(postgres, db)
-  yield* sql(postgres, `CREATE DATABASE ${candidate} TEMPLATE ${db} ALLOW_CONNECTIONS false;`)
-  yield* Effect.gen(function*() {
-    yield* verify(postgres, candidate, runtime)
-    // ALTER DATABASE RENAME refuses connected clients. Never terminate unrelated sessions.
+  const marker = sha256Hex(JSON.stringify([id, operation, point]))
+  const candidate = runtime + "_t" + marker.slice(0, 24)
+  const previous = runtime + "_o" + marker.slice(0, 24)
+  const applied = yield* sql(
+    postgres,
+    `SELECT 1 FROM pg_database WHERE datname='${runtime}'
+    AND datdba='postgres'::regrole AND shobj_description(oid,'pg_database')='envoyos restored ${marker}';`
+  )
+
+  if (!applied) {
+    const { digest } = yield* prepare(postgres, row.name, candidate, runtime)
+    if (digest !== row.digest) {
+      yield* sql(postgres, `DROP DATABASE ${candidate};`)
+      return yield* Effect.fail("Application copy failed its content check.")
+    }
+
+    // A lost COMMIT response must not rewind migrations or writes on the next attempt.
     yield* sql(
       postgres,
       `BEGIN;
 ALTER DATABASE ${runtime} ALLOW_CONNECTIONS false;
 ALTER DATABASE ${runtime} RENAME TO ${previous};
+COMMENT ON DATABASE ${previous} IS 'envoyos previous ${marker}';
 ALTER DATABASE ${candidate} RENAME TO ${runtime};
+COMMENT ON DATABASE ${runtime} IS 'envoyos restored ${marker}';
 GRANT CONNECT ON DATABASE ${runtime} TO ${runtime}, ${runtime}_m;
 ALTER ROLE ${runtime} IN DATABASE ${runtime} SET search_path = public;
 ALTER DATABASE ${runtime} ALLOW_CONNECTIONS true;
 COMMIT;`
-    )
-  }).pipe(Effect.tapError(() => sql(postgres, `DROP DATABASE IF EXISTS ${candidate};`)))
+    ).pipe(Effect.tapError(() => sql(postgres, `DROP DATABASE IF EXISTS ${candidate};`)))
+  }
 
-  yield* sql(postgres, `DROP DATABASE ${previous};`)
+  yield* sql(
+    postgres,
+    `SELECT 'DROP DATABASE ${previous}' FROM pg_database
+WHERE datname='${previous}' AND NOT datallowconn AND datdba='postgres'::regrole
+  AND shobj_description(oid,'pg_database')='envoyos previous ${marker}'
+\\gexec`
+  )
 })

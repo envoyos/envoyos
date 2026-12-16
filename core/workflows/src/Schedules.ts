@@ -40,7 +40,7 @@ interface Definition {
 
 const active = (owner: string, id: string) => and(visible(owner), eq(schedules.id, id), eq(schedules.deleted, false))
 
-const prepare = Effect.fnUntraced(function*(definition: Definition) {
+const prepare = Effect.fnUntraced(function*(tx: Transaction, definition: Definition) {
   const { job, app, rule, misfire = "catch_up_once", catchUpLimit = 10, allowOverlap = false } = definition
   if (!Number.isInteger(catchUpLimit) || catchUpLimit < 1 || catchUpLimit > 50) {
     return yield* new ScheduleError({ reason: "Invalid" })
@@ -50,23 +50,18 @@ const prepare = Effect.fnUntraced(function*(definition: Definition) {
   const [nextAt] = yield* preview(rule, yield* Clock.currentTimeMillis)
 
   if (Schema.is(Schema.String.check(Schema.isUUID()))(app)) {
-    const db = yield* Database
-    const installation = yield* db.transaction((tx) => Effect.gen(function*() {
-      const current = yield* workload(tx, app, job)
-      if (current.definition.intervalMinutes !== undefined || current.definition.recurring) {
-        return yield* new ScheduleError({ reason: "Invalid" })
-      }
+    const installation = yield* workload(tx, app, job)
+    if (installation.definition.intervalMinutes !== undefined || installation.definition.recurring) {
+      return yield* new ScheduleError({ reason: "Invalid" })
+    }
 
-      if (
-        current.definition.capabilities?.includes("notifications.send") &&
-        (!definition.expiresAfterMs || !definition.misfire)
-      ) {
-        return yield* new ScheduleError({ reason: "Invalid" })
-      }
-      yield* validatePayload(current.definition.input, definition.input)
-
-      return current
-    }))
+    if (
+      installation.definition.capabilities?.includes("notifications.send") &&
+      (!definition.expiresAfterMs || !definition.misfire)
+    ) {
+      return yield* new ScheduleError({ reason: "Invalid" })
+    }
+    yield* validatePayload(installation.definition.input, definition.input)
 
     return {
       job,
@@ -110,9 +105,12 @@ const prepare = Effect.fnUntraced(function*(definition: Definition) {
  */
 export const create = Effect.fn("Schedules.create")(function*(owner: string, definition: Definition) {
   const db = yield* Database
-  const fields = yield* prepare(definition)
-  const [added] = yield* db.insert(schedules).values({ id: randomUUID(), owner, ...fields }).returning()
-  return added
+
+  return yield* db.transaction((tx) => Effect.gen(function*() {
+    const fields = yield* prepare(tx, definition)
+    const [added] = yield* tx.insert(schedules).values({ id: randomUUID(), owner, ...fields }).returning()
+    return added
+  }))
 })
 
 // A deleted row preserves the owner's choice across restarts.
@@ -127,13 +125,16 @@ const repairId = "e3225afb-fb6a-45f2-b70c-d634eee3cb01"
  */
 export const installRepair = Effect.fn("Schedules.installRepair")(function*() {
   const db = yield* Database
-  const fields = yield* prepare({
-    app: "system",
-    job: "search.repair",
-    input: {},
-    rule: { kind: "cron", expression: "0 3 * * *", timezone: "UTC" }
-  })
-  yield* db.insert(schedules).values({ id: repairId, owner: "system", ...fields }).onConflictDoNothing()
+
+  yield* db.transaction((tx) => Effect.gen(function*() {
+    const fields = yield* prepare(tx, {
+      app: "system",
+      job: "search.repair",
+      input: {},
+      rule: { kind: "cron", expression: "0 3 * * *", timezone: "UTC" }
+    })
+    yield* tx.insert(schedules).values({ id: repairId, owner: "system", ...fields }).onConflictDoNothing()
+  }))
 })
 
 export { history, list } from "./scheduling/History.ts"
@@ -152,11 +153,6 @@ export const change = Effect.fn("Schedules.change")(function*(
   action: "pause" | "resume" | "delete" | Definition
 ) {
   const db = yield* Database
-  const patch = typeof action === "object" ?
-    yield* prepare(action)
-    : action === "delete"
-    ? { deleted: true, paused: true }
-    : { paused: action === "pause" }
   if (id === repairId && typeof action === "object" && (action.job !== "search.repair" || action.app !== "system")) {
     return yield* new ScheduleError({ reason: "Invalid" })
   }
@@ -167,7 +163,19 @@ export const change = Effect.fn("Schedules.change")(function*(
     if (typeof action === "object" && (current.declared || current.stableKey !== null && current.app !== action.app)) {
       return yield* new ScheduleError({ reason: "Invalid" })
     }
-    if (current.installationRevision !== null) yield* policy(tx, current.app)
+    if (current.installationRevision !== null) {
+      const [app] = yield* tx.select({ restoring: installations.restoring }).from(installations)
+        .where(eq(installations.id, current.app)).for("share")
+      if (app?.restoring) return yield* new ScheduleError({ reason: "Conflict" })
+
+      yield* policy(tx, current.app)
+    }
+
+    const patch = typeof action === "object" ?
+      yield* prepare(tx, action)
+      : action === "delete"
+      ? { deleted: true, paused: true }
+      : { paused: action === "pause" }
     if (action === "resume") {
       const job = yield* target(tx, current)
       if (current.declared && (!job?.recurring || current.nextAt === null)) {
@@ -282,7 +290,7 @@ const enabled = (apps: ReadonlyArray<string> | undefined) =>
     sql`exists (
       select 1 from ${installations} where ${installations.id}::text = ${schedules.app}
         and ${installations.revision}=${schedules.installationRevision}
-        and ${installations.status}='active' and ${installations.healthy}
+        and ${installations.status}='active' and ${installations.healthy} and ${installations.restoring} is null
     )`
   )
 

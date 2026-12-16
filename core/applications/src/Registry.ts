@@ -68,7 +68,7 @@ export const listActive = (call: Call) =>
 export const active = Effect.fn("Registry.active")(function*(call: Call, id: string) {
   if (!Schema.is(Schema.String.check(Schema.isUUID()))(id)) return yield* denied
   const [row] = yield* call.tx.select().from(installations).where(eq(installations.id, id)).for("share")
-  if (!row || row.status !== "active" || !row.healthy || !row.credential) return yield* denied
+  if (!row || row.restoring || row.status !== "active" || !row.healthy || !row.credential) return yield* denied
   return { ...row, credential: row.credential }
 })
 
@@ -102,7 +102,7 @@ const invitation = Effect.fnUntraced(function*(call: Call, row: Installation, op
 
 /** @internal */
 export const allowsLogin = Effect.fnUntraced(function*(call: Call, row: Installation) {
-  return row.status === "active" && row.healthy &&
+  return !row.restoring && row.status === "active" && row.healthy &&
     (call.actor?.kind === "owner" || Boolean(yield* invitation(call, row)))
 })
 
@@ -152,7 +152,7 @@ export const decide = Effect.fn("Registry.decide")(
       subject: actor?.kind ?? "installation",
       principal: actor?.id ?? "",
       now: call.now,
-      active: row.status === "active" && row.healthy,
+      active: !row.restoring && row.status === "active" && row.healthy,
       ...input,
       declared: [...required, ...optional],
       granted: row.grants,
@@ -200,7 +200,7 @@ export const change = Effect.fn("Registry.change")(function*(call: Call, id: str
     return yield* denied
   }
   const [row] = yield* call.tx.select().from(installations).where(eq(installations.id, id)).for("update")
-  if (!row || row.revision !== input.revision || row.status === "removed") return yield* new Conflict()
+  if (!row || row.restoring || row.revision !== input.revision || row.status === "removed") return yield* new Conflict()
   const patch: Partial<Installation> = { revision: row.revision + 1 }
   switch (input.action) {
     case "enable":

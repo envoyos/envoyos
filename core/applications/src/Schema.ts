@@ -22,6 +22,8 @@ export const installations = core.table("installations", {
   revision: integer().notNull(),
   status: text({ enum: ["provisioning", "active", "disabled", "removed", "failed"] }).notNull(),
   grants: jsonb().$type<ReadonlyArray<string>>().notNull(),
+  restoring: uuid(),
+  restoreReceipt: jsonb("restore_receipt"),
   restoreGeneration: integer("restore_generation").notNull().default(1),
   healthy: boolean().notNull().default(false)
 })

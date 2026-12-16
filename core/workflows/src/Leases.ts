@@ -5,6 +5,7 @@
  */
 import { requireCredential } from "@envoyos/applications/Registry"
 import { installations } from "@envoyos/applications/Schema"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { executions, rules } from "@envoyos/events/Schema"
 import type { Call } from "@envoyos/identity/Contract"
@@ -69,6 +70,23 @@ const finish = Effect.fnUntraced(
   }
 )
 
+class Restoring extends Schema.TaggedError<Restoring>()("Restoring", {}) {}
+
+/** @internal A valid worker starting under the candidate credentials must wait for activation. */
+export const workerCredential = Effect.fnUntraced(function*(call: Call, id: string, token: string) {
+  return yield* requireCredential(call, id, token).pipe(
+    Effect.catchTag("Unauthorized", (error) => Effect.gen(function*() {
+      const [row] = yield* call.tx.select({ id: installations.id }).from(installations).where(and(
+        eq(installations.id, id),
+        isNotNull(installations.restoring),
+        eq(installations.credential, sha256Base64Url(token))
+      ))
+      if (row) return yield* new Restoring()
+      return yield* error
+    }))
+  )
+})
+
 /**
  * Authenticate and process one poll or renewal in a short transaction. Recheck the tool grant on every handoff.
  * @stability unstable
@@ -84,7 +102,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
 ) {
   const { tx } = call
   const { worker, operation, installation: app } = command
-  const installation = yield* requireCredential(call, app, token)
+  const installation = yield* workerCredential(call, app, token)
 
   if (
     installation.slug !== command.application || installation.release.manifest.version !== command.release ||
@@ -201,6 +219,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
       const [row] = yield* tx.select().from(runs).where(and(
         eq(runs.app, app),
         eq(runs.installationRevision, installation.revision),
+        eq(runs.restoreGeneration, installation.restoreGeneration),
         inArray(runs.job, names),
         inArray(runs.status, ["waiting_capacity", "retrying"]),
         gt(runs.deadline, now)
@@ -336,7 +355,12 @@ export const recoverInstalled = Effect.fn("Workers.recover")(function*() {
   const db = yield* Database
 
   yield* db.transaction((tx) => Effect.gen(function*() {
-    const rows = yield* tx.select({ row: runs, revision: installations.revision, release: installations.release })
+    const rows = yield* tx.select({
+      row: runs,
+      revision: installations.revision,
+      restoreGeneration: installations.restoreGeneration,
+      release: installations.release
+    })
       .from(runs).leftJoin(installations, eq(runs.app, sql<string>`${installations.id}::text`))
       .leftJoin(attempts, and(eq(attempts.run, runs.id), eq(attempts.generation, runs.generation)))
       .where(
@@ -346,6 +370,7 @@ export const recoverInstalled = Effect.fn("Workers.recover")(function*() {
           or(
             isNull(installations.id),
             ne(runs.installationRevision, installations.revision),
+            ne(runs.restoreGeneration, installations.restoreGeneration),
             lte(attempts.lease, now),
             lte(runs.deadline, now),
             eq(runs.status, "cancelling")
@@ -354,9 +379,9 @@ export const recoverInstalled = Effect.fn("Workers.recover")(function*() {
       )
       .limit(100).for("update", { of: runs, skipLocked: true })
 
-    for (const { row, revision, release } of rows) {
+    for (const { row, revision, restoreGeneration, release } of rows) {
       const job = release?.manifest.jobs?.find((item) => item.name === row.job)
-      const revoked = revision !== row.installationRevision
+      const revoked = revision !== row.installationRevision || restoreGeneration !== row.restoreGeneration
       yield* finish(
         tx,
         row,

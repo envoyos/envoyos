@@ -4,22 +4,42 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { Release } from "@envoyos/applications/Release"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
-import { Console, Effect, FileSystem } from "effect"
+import { Config, Console, Effect, FileSystem, Schema } from "effect"
 import assert from "node:assert/strict"
-import { randomUUID } from "node:crypto"
+import { generateKeyPairSync, randomUUID } from "node:crypto"
 import { attach, detach, migrate, render } from "../host/AppCompose.ts"
 import { databaseName, docker, dropDatabase, type OperatorHost, provision } from "../host/AppOperator.ts"
 import { beforeUpdate, points, purgePoints, rollbackUpdate, runPoint } from "../host/AppPoints.ts"
-import { readSigned } from "../host/AppRelease.ts"
+import { readSigned, signRelease } from "../host/AppRelease.ts"
 import { recover } from "../host/AppState.ts"
 import { write, writeText } from "../host/Installation.ts"
 import { replace, storedPoints } from "../host/PointDatabase.ts"
+import { readRestore } from "../host/RestoreState.ts"
+import { releaseWork, settleWork } from "../host/RestoreWork.ts"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  const { signed, release, digest, publisher } = yield* readSigned("scripts/catalog/tide.json")
+  // The published catalog predates signed pool sizes. Keep its immutable image and use a disposable publisher.
+  const { release: catalog } = yield* readSigned("scripts/catalog/tide.json")
+  const database = { minimum: 5, recommended: 12, listeners: 0, workflows: 0, requiresIssuer: true }
+  const manifest = yield* Schema.decodeUnknownEffect(Release.fields.manifest)({
+    ...catalog.manifest,
+    database,
+    settings: [{ key: "TIDE_EXTENSION_ORIGIN", kind: "extension-origin", label: "Extension", required: false }]
+  })
+  const { signed, release, digest, publisher } = yield* signRelease(
+    manifest,
+    catalog.image,
+    catalog.schema.min,
+    catalog.schema.max,
+    generateKeyPairSync("ed25519").privateKey.export({ format: "pem", type: "pkcs8" }).toString()
+  )
   const cwd = process.cwd()
+  const serverImage = yield* Config.NonEmptyString("POINT_SERVER_IMAGE")
+  const provisionSql = yield* fs.readFileString("infrastructure/postgres/provision.sql")
   yield* fs.makeDirectory("research/scratchpad", { recursive: true })
   const work = yield* fs.makeTempDirectoryScoped({ directory: "research/scratchpad" })
   yield* Effect.acquireRelease(Effect.sync(() => process.chdir(work)), () => Effect.sync(() => process.chdir(cwd)))
@@ -35,8 +55,10 @@ Effect.gen(function*() {
       "-d",
       "--network",
       network,
+      "--network-alias",
+      "postgres",
       "--tmpfs",
-      "/var/lib/postgresql:rw,size=512m",
+      "/var/lib/postgresql:rw,size=1024m",
       "-e",
       "POSTGRES_HOST_AUTH_METHOD=trust",
       "pgvector/pgvector:1.0.0-pg19-trixie"
@@ -56,6 +78,29 @@ Effect.gen(function*() {
     "postgres",
     "REVOKE CONNECT ON DATABASE postgres FROM PUBLIC; REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;"
   )
+  yield* query("postgres", "CREATE DATABASE workspace;")
+  yield* query("workspace", provisionSql)
+  const server = yield* Effect.acquireRelease(
+    docker([
+      "run",
+      "--rm",
+      "-d",
+      "--network",
+      network,
+      "-e",
+      "DATABASE_URL=postgresql://runtime@postgres/workspace",
+      "-e",
+      "DATABASE_MIGRATION_URL=postgresql://migrator@postgres/workspace",
+      "-e",
+      "OS_DOMAIN=example.org",
+      serverImage,
+      "sleep",
+      "infinity"
+    ]),
+    (key) => docker(["rm", "-f", key]).pipe(Effect.orDie)
+  )
+  yield* docker(["exec", server, "node", "apps/server/dist/Migrate.js"])
+  const owner = randomUUID()
   const id = randomUUID()
   const other = randomUUID()
   const db = databaseName(id)
@@ -74,19 +119,41 @@ Effect.gen(function*() {
     issuer,
     image: release.image,
     version: release.version,
+    database,
     manual: false,
     managed: true,
     port: 4201
   }
+  const descriptor = Buffer.from(JSON.stringify(release)).toString("base64")
+  yield* query(
+    "workspace",
+    `INSERT INTO core.owner(id) VALUES ('${owner}');
+    INSERT INTO core.installations(id,slug,origin,publisher,digest,release,credential,revision,status,grants,healthy)
+    SELECT '${id}','${slug}','${app.origin}','${publisher}','${digest}',convert_from(decode('${descriptor}','base64'),'UTF8')::jsonb,
+      '${sha256Base64Url(secretHex())}',1,'active','[]',false;`
+  )
+  let loseActivation = true
   const host: OperatorHost = {
     issuer,
     project,
     domain: "example.org",
     managed: true,
-    server: "",
+    server,
     edge: Effect.fail("No edge in this rehearsal"),
     postgres: Effect.succeed(pg),
-    request: () => Effect.succeed({ ...app, status: "active", healthy: false, digest, revision: 1 })
+    request: Effect.fnUntraced(function*(body: object) {
+      const output = yield* docker(
+        ["exec", "-i", server, "node", "apps/server/dist/Operator.js", "applications"],
+        JSON.stringify(body) + "\n"
+      )
+      if ("action" in body && body.action === "activateRestore" && loseActivation) {
+        loseActivation = false
+        return yield* Effect.fail("Simulated lost activation response.")
+      }
+      return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(output.split("\n").at(-1)).pipe(
+        Effect.mapError(() => "Invalid operator response.")
+      )
+    })
   }
   const root = "state/applications/" + project + "/" + id
   const dir = root + "/" + digest
@@ -98,6 +165,7 @@ Effect.gen(function*() {
   yield* fs.makeDirectory("state/applications/" + project + "/plans", { recursive: true })
   yield* write("state/applications/" + project + "/plans/" + digest, {
     deployment: app,
+    connections: database.recommended,
     project,
     revision: 0,
     digest,
@@ -112,6 +180,7 @@ Effect.gen(function*() {
   assert.equal(yield* recover(host, row), true)
   assert.equal(yield* fs.exists(root + "/pending"), false)
   assert.equal(yield* fs.readFileString(root + "/active"), digest)
+  yield* writeText(root + "/postgres", password)
   yield* writeText(root + "/migrator", migrator)
   yield* writeText(root + "/stopped", "")
   yield* Effect.acquireRelease(attach(pg, app), () => detach(pg, app).pipe(Effect.orDie))
@@ -119,6 +188,22 @@ Effect.gen(function*() {
   yield* query(db, "CREATE TABLE rehearsal (i int); INSERT INTO rehearsal VALUES(1);", db + "_m")
   yield* query(peer, "CREATE TABLE rehearsal (i int); INSERT INTO rehearsal VALUES(10);", peer + "_m")
 
+  const intent = randomUUID()
+  const run = randomUUID()
+  yield* query(
+    db,
+    `CREATE TABLE job_outbox(id uuid PRIMARY KEY,installation uuid,owner_id uuid,revision int,request jsonb,run_id uuid,lease uuid,due bigint,reason text,acknowledged bigint);
+    INSERT INTO job_outbox(id,installation,owner_id,revision,request,due) VALUES('${intent}','${id}','${owner}',1,'{"job":"sample.send","version":1,"key":"once","input":{}}',1);
+    CREATE VIEW envoyos_restore AS SELECT jsonb_build_object('_tag','Intent','id',id,'files','[]'::jsonb) work FROM job_outbox WHERE run_id IS NULL;`,
+    db + "_m"
+  )
+  yield* settleWork(pg, id, {
+    ids: [intent],
+    plan: { pending: [intent], acknowledged: [], blocked: [], timers: [], quarantined: 0 }
+  })
+  assert.equal(yield* query(db, "SELECT due > extract(epoch from now())*1000 FROM job_outbox;"), "t")
+  yield* releaseWork(pg, id, [intent])
+  assert.equal(yield* query(db, "SELECT due FROM job_outbox;"), "0")
   const point = randomUUID()
   yield* runPoint(host, { action: "snapshot", slug, id, revision: 1 }, point)
   const restore = { action: "restore", slug, id, revision: 1, point, confirm: slug } as const
@@ -138,7 +223,34 @@ Effect.gen(function*() {
   assert.equal(yield* query(db, "SELECT count(*) FROM rehearsal;", db), "2")
 
   yield* query(peer, "INSERT INTO rehearsal VALUES (11);", peer)
-  yield* runPoint(host, restore, randomUUID())
+  yield* query(
+    "workspace",
+    `INSERT INTO workflows.runs(id,app,principal,job,key,digest,input,status,created,updated,due,deadline)
+    VALUES ('${run}','${id}','${owner}','sample.send','${
+      sha256Base64Url("installed:once")
+    }','digest','{}','completed',1,2,1,9);`
+  )
+  const ticket = randomUUID()
+  const remaining = ["checking", "frozen", "copying", "swapping", "migrating", "reconciling", "verifying", "activating"]
+  while (remaining.length) {
+    const stage = remaining.shift()
+    const interrupted = yield* Effect.exit(
+      runPoint(host, restore, ticket, (receipt) => receipt.stage === stage ? Effect.interrupt : Effect.void)
+    )
+    assert.equal(interrupted._tag, "Failure")
+    assert.equal((yield* readRestore(root))?.receipt.stage, stage)
+  }
+  yield* Effect.flip(runPoint(host, restore, ticket))
+  assert.equal((yield* readRestore(root))?.receipt.stage, "blocked")
+  yield* runPoint(host, { ...restore, action: "repairRestore", ticket }, randomUUID())
+  yield* runPoint(host, restore, ticket)
+  assert.equal((yield* readRestore(root))?.token, null)
+  assert.equal((yield* readRestore(root))?.receipt.suppressed, 1)
+  assert.equal(yield* query(db, "SELECT run_id FROM job_outbox;"), run)
+  assert.equal(
+    yield* query("workspace", "SELECT restore_generation,restoring,grants FROM core.installations;"),
+    "2||[]"
+  )
   assert.equal(yield* query(db, "SELECT * FROM rehearsal;", db), "1")
   assert.equal(yield* fs.readFileString(dir + "/settings.env"), settings)
   const safety = (yield* points(host)).find((row) => row.reason === "safety")
@@ -156,6 +268,7 @@ Effect.gen(function*() {
   yield* Effect.flip(runPoint(host, { ...restore, point: divergent }, randomUUID()))
   assert.equal(yield* query(db, "SELECT * FROM rehearsal;", db), "1")
   assert.equal(yield* fs.readFileString(dir + "/settings.env"), settings)
+  assert.equal((yield* readRestore(root))?.receipt.stage, "recovered")
   yield* migrate(pg, dir, app, migrator)
   assert.deepEqual((yield* points(host)).map((row) => row.reason).sort(), ["manual", "manual", "safety", "update"])
   yield* purgePoints(host, app)

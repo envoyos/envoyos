@@ -12,6 +12,7 @@ const target = { id: uuid, slug: applicationId, revision: Schema.Int }
 /** @internal */
 export const PointRequest = Schema.Union([
   Schema.Struct({ ...target, action: Schema.Literal("snapshot") }),
+  Schema.Struct({ ...target, action: Schema.Literal("repairRestore"), ticket: uuid, confirm: applicationId }),
   Schema.Struct({ ...target, action: Schema.Literal("restore"), point: uuid, confirm: applicationId })
 ])
 
@@ -28,3 +29,58 @@ export const Point = Schema.Struct({
 
 /** @internal */
 export const Points = Schema.Array(Point)
+
+/**
+ * Estimate free bytes needed for a safety copy, replacement and rollback.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export function restoreBytes(currentBytes: number, pointBytes: number) {
+  return currentBytes + 2 * Math.max(currentBytes, pointBytes) + 67108864
+}
+
+/**
+ * Public recovery progress for one installation. Never includes settings or payloads.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const RestoreReceipt = Schema.Struct({
+  ...target,
+  ticket: uuid,
+  point: uuid,
+  at: Schema.Int,
+  generation: Schema.Int,
+  candidate: Schema.Int,
+  requiredBytes: Schema.Int,
+  stage: Schema.Literals([
+    "checking",
+    "frozen",
+    "copying",
+    "swapping",
+    "migrating",
+    "reconciling",
+    "verifying",
+    "activating",
+    "complete",
+    "recovering",
+    "recovered",
+    "blocked"
+  ]),
+  scheduled: Schema.Int,
+  removed: Schema.Int,
+  suppressed: Schema.Int,
+  uncertain: Schema.Int,
+  quarantined: Schema.Int
+})
+
+/**
+ * Report whether the application must stay locked for recovery.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export function restoreActive(stage: typeof RestoreReceipt.Type["stage"]) {
+  return stage !== "complete" && stage !== "recovered"
+}

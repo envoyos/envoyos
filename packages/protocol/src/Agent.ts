@@ -6,7 +6,7 @@
 import { Setting } from "@envoyos/sdk/Application"
 import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
-import { PointRequest, Points } from "./AppPoints.ts"
+import { PointRequest, Points, RestoreReceipt } from "./AppPoints.ts"
 import { DiagnosticsHost, ResourceRequest } from "./DiagnosticsHost.ts"
 import { HostProviders, ProviderRequest } from "./HostProviders.ts"
 import { UpdateRequest, Updates } from "./Updates.ts"
@@ -100,6 +100,7 @@ export const Agent = Schema.Struct({
   providers: Schema.optionalKey(HostProviders),
   diagnostics: Schema.optionalKey(DiagnosticsHost),
   points: Schema.optionalKey(Points),
+  restores: Schema.optionalKey(Schema.Array(RestoreReceipt)),
   updates: Schema.optionalKey(Updates),
   capacity: Schema.Int,
   review: Schema.NullOr(Review),

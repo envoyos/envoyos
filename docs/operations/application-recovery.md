@@ -1,18 +1,31 @@
 # Recover one managed app
 
-In Console, open Applications → Application recovery points. **Create point** pauses the selected app while PostgreSQL makes a copy and checks that the app’s migration role can read it. A running app restarts after the check. A stopped app stays stopped.
+In Console, open Applications → Application recovery points. **Create point** stops just that app while PostgreSQL copies its database. The host checks the copy with the migration login and records a checksum. A running app restarts. A stopped app stays stopped.
 
-**Restore** shows the app name, version, time and database size. Type the app name to confirm. The host checks the active installation, publisher and schema range. It saves a safety copy before replacing the database and settings. It keeps the current signed image and grants, runs that image’s migrations and checks the running app at its public address. If migration or startup fails, the host tries to put the safety copy back. Check the operation receipt and app health before resuming work.
+A point contains the database and private settings. It cannot recover deleted storage objects, reverse a vendor charge or recall a message. Take an [encrypted kit and cluster backup](installation.md#recover-an-encrypted-cli-archive) off the host. Create fresh points after a beta reset. Copies without checksums cannot be verified.
 
-Managed updates take a point before running migrations. If the new release fails migration, startup or the public health check, the host uses that operation’s point to roll back the database before restarting the previous app.
+## Restore
 
-## Limits
+1. Select **Restore**. Check the name, version, time and free space. Allow the size of the current database plus twice the larger database and 64 MiB, with extra space for writes and WAL. Type the exact app name to confirm.
+2. The host checks the installation, publisher, schema range, settings and pool limit. Core freezes work for this app and rotates its credential. The host allows up to 30 seconds for shutdown and saves a safety copy before replacing anything.
+3. The host restores the data and settings under the current signed image, runs migrations and [checks restored work](../execution/workflow-receipts.md#restore-inventory). Current grants and resource limits stay in force. For a running app the host checks its public address. A stopped app stays stopped.
+4. Core activates the next generation and commits the schedule changes together. Old leases cannot finish work. The host then releases approved pending jobs. Check the generation and counts in the receipt.
 
-- Each point uses a full database copy in the same PostgreSQL cluster. The host checks for twice the source database size plus 64 MiB free before each copy. Allow extra room for writes and WAL.
-- Each app keeps two manual points, two pre-update points and the latest safety copy. Restoring a safety copy also keeps the selected copy until the next restore. Purging the app removes its points.
-- Settings stay in the private installation directory. Console receives metadata only. Protect the directory and take an [encrypted kit and cluster backup](installation.md#recover-an-encrypted-cli-archive) off the host.
-- A restore does not rewind external objects, sent messages, scheduled jobs in the platform database or third-party actions. Check those separately. Restore any missing object versions from your storage provider.
+## If recovery stops
+
+- **Safety copy active** means the selected point failed. The host restored the pre-operation copy and used a fresh generation two above the original. Check app health and the host logs before choosing another point.
+- **Blocked** means the host cannot confirm a safe result. Keep the databases, safety copy and private host state intact. Check disk space, PostgreSQL, the current image, the operator and public routing. Restart the host agent if needed. Choose **Repair recovery** and confirm the name. Repair uses the original operation ID and checks whether the swap or activation already committed. A lost reply can leave the app running. Never repeat the swap by hand.
+- **Unconfirmed deliveries** need a provider check. Compare the record in Runs with the provider before authorising another send. For held items, check Schedules, app permissions and missing files. The app may need to submit fresh work.
+- Recovery details contain the point and operation IDs. Share those IDs when reporting trouble. Never share the private `restore.json`, credentials or settings.
+
+Each app keeps two manual points, two pre-update points and the latest safety copy in the same cluster. Restoring a safety copy also keeps the selected copy until the next restore. Purging the app removes its points. Managed updates take a point before migrations and use it to roll back a failed deployment.
 
 ## Test recovery
 
-From the repository root, run `node --conditions=workspace-source scripts/test/AppPoints.ts`. Docker runs the catalog Tide migration and a temporary PostgreSQL cluster. The check restores rows and settings, exercises a failed migration and verifies a second app’s writes survive.
+Run both disposable Docker rehearsals from the repository root. The app rehearsal uses the catalog Tide image with a temporary local signing key and database profile. It exercises a lost activation reply, migration failure and concurrent writes to another app. The database rehearsal kills the host during copies and replacement.
+
+```sh
+docker build -t envoyos-restore-test -f infrastructure/server.Dockerfile .
+POINT_SERVER_IMAGE=envoyos-restore-test node --conditions=workspace-source scripts/test/AppPoints.ts
+node --conditions=workspace-source scripts/test/PointDatabase.ts
+```

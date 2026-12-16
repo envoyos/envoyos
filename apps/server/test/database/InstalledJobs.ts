@@ -23,12 +23,12 @@ import { randomUUID } from "node:crypto"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
 import { workerRoutes } from "../../src/modules/workflows/Installed.ts"
 import { exerciseJournal } from "./InstalledJournal.ts"
-import { exerciseTimers } from "./InstalledTimers.ts"
+import { exerciseRestore, exerciseTimers } from "./InstalledTimers.ts"
 
 export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   const db = yield* Database
   const app = randomUUID()
-  const token = randomUUID()
+  let token: string = randomUUID()
   const contract = make({
     name: "document.create",
     version: 1,
@@ -39,7 +39,7 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
     input: Schema.Struct({ title: Schema.String }),
     output: Schema.Struct({ id: Schema.String })
   })
-  const grants = ["jobs.run", "mcp.tools", "notifications.send", "events.publish"]
+  const grants = ["jobs.run", "mcp.tools", "notifications.send", "events.publish", "storage.objects.read"]
 
   yield* db.insert(installations).values({
     id: app,
@@ -65,10 +65,11 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
         description: "Notes",
         version: "1.0.0",
         format: 1,
-        capabilities: { required: grants, optional: [] },
+        capabilities: { required: grants, optional: ["telegram.commands"] },
         jobs: [
           contract,
           { ...contract, name: "document.export", outbox: true },
+          { ...contract, name: "document.restricted", outbox: true, capabilities: ["telegram.commands"] },
           { ...contract, name: "document.tool", capabilities: ["mcp.tools"] }
         ],
         tools: [{ name: "create", job: "document.tool", description: "Create", risk: "write" }]
@@ -229,6 +230,9 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
 
   yield* exerciseJournal(account, app, request, poll, post)
   yield* exerciseTimers(account, app, request, poll, post)
+  yield* exerciseRestore(account, app, request, poll, post, (credential) => {
+    token = credential
+  })
 
   const proof = { client: randomUUID(), tool: "notes.create", write: true }
   yield* db.insert(clients).values({
@@ -324,6 +328,10 @@ export const exerciseWorker = Effect.fnUntraced(function*(account: string) {
   assert.strictEqual(yield* poll(use), true)
   yield* Effect.flip(poll({ ...use, capability: "telegram.commands", resource: "link", payload: null }))
   assert.strictEqual(yield* poll({ _tag: "Complete", id: first.id, generation: first.generation, output: true }), true)
+  // A new recovery generation must not reissue this interval or stall the next claim.
+  yield* db.update(installations).set({ restoreGeneration: first.restoreGeneration + 1 }).where(
+    eq(installations.id, app)
+  )
   assert.isNull(yield* claim)
   yield* TestClock.adjust("1 minute")
   const next = yield* claim

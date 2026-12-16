@@ -10,6 +10,8 @@ import { Input } from "@envoyos/ui/input"
 import { Schema } from "effect"
 import { useState } from "react"
 
+import { restoring } from "../model/installation.ts"
+
 type Props = { host: typeof Agent.Type; send: (request: typeof Request.Type) => void; disabled: boolean }
 
 function Mode({ name, value }: { name: string; value: string }) {
@@ -31,7 +33,9 @@ export function AppUpdates({ host, send, disabled }: Props) {
   const updates = host.updates
   if (!updates) return <p>Waiting for the first host inventory.</p>
   const { policy, scheduled, items, approval } = updates
-  const count = items.filter((item) => !item.reason).length
+  const eligible = items.filter((item) => !item.reason)
+  const count = eligible.length
+  const held = eligible.some((item) => restoring(host, item.id))
   return (
     <>
       <p>
@@ -140,7 +144,7 @@ export function AppUpdates({ host, send, disabled }: Props) {
               <Button
                 className="justify-self-start"
                 variant="ghost"
-                disabled={disabled || scheduled}
+                disabled={disabled || scheduled || restoring(host, item.id)}
                 onClick={() =>
                   send({
                     action: "review",
@@ -155,16 +159,23 @@ export function AppUpdates({ host, send, disabled }: Props) {
           </div>
         )
       })}
+      {held && <p role="status">Finish application recovery in Applications before updating these apps.</p>}
       <div className="flex flex-wrap gap-2">
         <Button disabled={disabled || scheduled} onClick={() => send({ action: "scan" })}>Check app updates</Button>
         {scheduled ?
           <Button disabled={disabled} onClick={() => send({ action: "unschedule" })}>Cancel scheduled updates</Button> :
           count > 0 && (
             <>
-              <Button disabled={disabled} onClick={() => send({ action: "updates", approval, scheduled: false })}>
+              <Button
+                disabled={disabled || held}
+                onClick={() => send({ action: "updates", approval, scheduled: false })}
+              >
                 Install {count} eligible now
               </Button>
-              <Button disabled={disabled} onClick={() => send({ action: "updates", approval, scheduled: true })}>
+              <Button
+                disabled={disabled || held}
+                onClick={() => send({ action: "updates", approval, scheduled: true })}
+              >
                 Schedule {count} for maintenance
               </Button>
             </>

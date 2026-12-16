@@ -10,6 +10,8 @@ import { Input } from "@envoyos/ui/input"
 import { Schema } from "effect"
 import { useState } from "react"
 
+import { restoring } from "../model/installation.ts"
+
 type Actions = { send: (request: typeof Request.Type) => void; disabled: boolean }
 type Limits = typeof ResourceLimits.Type
 
@@ -201,7 +203,7 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
               app={app}
               expected={limits}
               send={send}
-              disabled={disabled}
+              disabled={disabled || restoring(host, id)}
             />
           )
           : null

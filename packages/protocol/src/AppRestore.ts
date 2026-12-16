@@ -1,0 +1,66 @@
+/**
+ * Private host-to-operator requests. Only the redacted receipt goes to Console.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { RestoreWork, Submission, Timer } from "@envoyos/sdk/Jobs"
+import { Schema } from "effect"
+
+import { RestoreReceipt } from "./AppPoints.ts"
+
+const uuid = Schema.String.check(Schema.isUUID())
+
+/** @internal */
+export const PendingIntent = Schema.Struct({
+  id: uuid,
+  installation: uuid,
+  owner: uuid,
+  revision: Schema.Int,
+  request: Submission
+})
+
+/**
+ * Describe permitted work and held references without disclosing user records to Console.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const RestorePlan = Schema.Struct({
+  timers: Schema.Array(Timer),
+  blocked: Schema.Array(Schema.String),
+  acknowledged: Schema.Array(Schema.Struct({ id: uuid, run: uuid })),
+  pending: Schema.Array(uuid),
+  quarantined: Schema.Int
+})
+
+const target = {
+  receipt: RestoreReceipt,
+  digest: Schema.NonEmptyString,
+  credential: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/))
+}
+
+/**
+ * Fence, inspect and activate a restore from the private host operator.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const RestoreCommand = Schema.Union([
+  Schema.Struct({ ...target, action: Schema.Literal("freezeRestore") }),
+  Schema.Struct({
+    ...target,
+    action: Schema.Literal("reviewRestore"),
+    work: Schema.Array(RestoreWork).check(Schema.isMaxLength(512)),
+    intents: Schema.Array(PendingIntent).check(Schema.isMaxLength(512))
+  }),
+  Schema.Struct({
+    ...target,
+    action: Schema.Literal("activateRestore"),
+    blocked: Schema.Array(Schema.String),
+    stopped: Schema.Boolean,
+    timers: Schema.Array(Timer)
+  })
+])
+
+/** @internal */
+export { RestoreWork }

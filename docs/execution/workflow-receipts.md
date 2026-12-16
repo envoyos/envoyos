@@ -51,3 +51,25 @@ Open **Console → Runs** and select the run. Check its last completed step, att
 - Leave the run paused if the outcome is unknown. Another owner's decision or a newer generation invalidates a stale action.
 
 Before replacing a release, pause dispatch, drain active leases and resolve uncertain sends. Keep both databases intact. The [local crash drill](../development/launch.md#workflow-crash-drill) exercises these boundaries with a simulated receiver.
+
+## Restore inventory
+
+Apps with dynamic timers or pending outbox jobs should expose a read-only view named `public.envoyos_restore`. Return one JSONB column named `work` matching `RestoreWork` from `@envoyos/sdk/Jobs`. The host reads it with the app login after migrations, before startup. Derive the rows from restored domain records. Keep keys stable and exclude secrets.
+
+For example, a documents app can store the original timer definition and the outbox UUID with each active reminder. Replace the example table and fields with your own.
+
+```sql
+CREATE VIEW public.envoyos_restore AS
+SELECT jsonb_build_object('_tag', 'Timer', 'timer', reminder, 'files', jsonb_build_array(file_id)) AS work
+FROM public.documents WHERE reminder IS NOT NULL AND file_id IS NOT NULL
+UNION ALL
+SELECT jsonb_build_object('_tag', 'Intent', 'id', send_id, 'files', jsonb_build_array(file_id))
+FROM public.documents WHERE send_id IS NOT NULL AND file_id IS NOT NULL;
+```
+
+- Supply the full SDK timer and one Intent per desired pending `job_outbox.id`. Use an empty files array for work without objects. Core checks object ownership, read permission and provider metadata. Missing or unverifiable references hold dependent work.
+- An absent view declares no desired work. Core removes orphaned future dynamic timers. Signed schedules and owner schedules remain subject to current grants. Core preserves pauses, deletions and delivered occurrences. A conflicting edit requires review.
+- A matching completed run acknowledges an intent without sending again. New work needs the current revision, owner, job version, outbox opt-in and grants. Other intents are held. Check `Outbox.inspect`, the provider and current permissions before an explicit retry.
+- Limit the view and pending outbox to 512 rows each, 140,000 bytes per JSON result and 145,000 bytes combined. Larger inventories fail recovery. Above 128 distinct file IDs, all file-dependent work needs review.
+
+See [Recover one managed app](../operations/application-recovery.md) for the operator procedure.

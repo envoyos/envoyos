@@ -15,6 +15,8 @@ export const summary = Schema.Struct({
   status: Schema.String,
   healthy: Schema.Boolean,
   pending: Schema.optionalKey(Schema.Boolean),
+  restoring: Schema.optionalKey(Schema.NullOr(Schema.String.check(Schema.isUUID()))),
+  restoreGeneration: Schema.optionalKey(Schema.Int),
   cleanupPending: Schema.optionalKey(Schema.Boolean),
   digest: fingerprint,
   revision: Schema.Int,

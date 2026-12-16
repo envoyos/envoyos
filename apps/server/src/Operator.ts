@@ -50,9 +50,11 @@ import { Clock, Config, Console, Effect, Option, Schema, Stdio, Stream } from "e
 import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
 
+import { RestoreCommand } from "@envoyos/protocol/AppRestore"
 import { providerConfig } from "./config/ProviderOverlay.ts"
 import { serverConfig } from "./config/ServerConfig.ts"
 import { processing } from "./modules/processing/Command.ts"
+import { restore } from "./modules/system/Restore.ts"
 import { telemetryCommands } from "./TelemetryOperator.ts"
 
 const id = Argument.String("id").pipe(Argument.withSchema(uuid))
@@ -358,6 +360,9 @@ Command.make("operator").pipe(
       const request = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text).pipe(
         Effect.mapError(() => "Invalid application request")
       )
+      if (Schema.is(RestoreCommand)(request)) {
+        return yield* withCall((call) => restore(call, request).pipe(Effect.provide(NodeServices.layer)))
+      }
       if (Schema.is(HostAlert)(request)) {
         return yield* withCall((call) => Effect.gen(function*() {
           if (!call.actor) return yield* denied

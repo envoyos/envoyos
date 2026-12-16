@@ -3,106 +3,219 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Installed } from "@envoyos/api/Installations"
 import type { Agent, Managed, Request } from "@envoyos/protocol/Agent"
-import type { Point } from "@envoyos/protocol/AppPoints"
+import { type Point, restoreBytes, type RestoreReceipt } from "@envoyos/protocol/AppPoints"
 import { Button } from "@envoyos/ui/button"
-import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
+import { Schema } from "effect"
 import { useState } from "react"
 
+import { useScreen } from "../../../hooks/useScreen.ts"
+import { bytes } from "../../../lib/collection.ts"
+import { restoring } from "../model/installation.ts"
+import { RestoreStatus } from "./RestoreStatus.tsx"
+
 type Props = { host: typeof Agent.Type; disabled: boolean; send: (request: typeof Request.Type) => void }
-type Selection = { app: typeof Managed.Type; point?: typeof Point.Type }
+type Selection =
+  | { action: "snapshot"; app: typeof Managed.Type }
+  | { action: "restore"; app: typeof Managed.Type; point: typeof Point.Type }
+  | { action: "repairRestore"; app: typeof RestoreReceipt.Type }
 
 const reasons = { manual: "Manual", update: "Before update", safety: "Before restore" }
 
 function describe(point: typeof Point.Type) {
   return reasons[point.reason] + " · " + new Date(point.at).toLocaleString() + " · " + point.version + " · " +
-    (point.bytes / 1048576).toFixed(1) + " MiB"
+    bytes(point.bytes)
+}
+
+function Preview({ host, app, point }: Pick<Props, "host"> & Extract<Selection, { action: "restore" }>) {
+  const { rows } = useScreen()
+  const installed = rows.find((row) => row.id === app.slug)?.installation
+  const limits = host.diagnostics?.apps.find((item) => item.id === app.id)?.limits
+  const required = restoreBytes(app.databaseBytes, point.bytes)
+  const free = host.diagnostics && host.diagnostics.capacity.freeDiskMiB * 1048576
+
+  return (
+    <>
+      <strong>{describe(point)}</strong>
+      <p>
+        EnvoyOS saves a safety copy, then replaces this app’s database and settings. Later changes will disappear.
+        External files and delivered messages stay unchanged.
+      </p>
+      <div className="grid gap-1 rounded-lg border border-hairline p-3">
+        <p>Estimated free space needed · {bytes(required)}</p>
+        {free !== undefined && (
+          <p className={free < required ? "text-warning-fg" : "text-fg-muted"}>
+            {bytes(free)} free at the last host check.
+            {free < required && " Free more space before restoring."}
+          </p>
+        )}
+        <p>Keeping version {app.version}, current permissions and limits.</p>
+        {Schema.is(Installed)(installed) && installed.id === app.id && installed.revision === app.revision && (
+          <p className="break-words">Permissions · {installed.grants.join(", ") || "None"}</p>
+        )}
+        {limits && <p>{limits.cpu} CPU · {limits.memoryMiB} MiB RAM · {limits.connections} connections</p>}
+      </div>
+      <p>
+        EnvoyOS checks timers and previous deliveries before resuming jobs. You may need to review uncertain sends or
+        missing files.
+      </p>
+    </>
+  )
+}
+
+function PointDialog({ host, disabled, send, selection, close }: Props & { selection: Selection; close: () => void }) {
+  const { id, revision, slug } = selection.app
+  const repair = selection.action === "repairRestore"
+  const snapshot = selection.action === "snapshot"
+  const current = repair
+    ? host.restores?.some((row) => row.ticket === selection.app.ticket && row.stage === "blocked")
+    : !restoring(host, id) &&
+      host.managed.some((row) => row.id === id && row.revision === revision && row.status === "active") &&
+      (snapshot || host.points?.some((row) => row.id === id && row.point === selection.point.point))
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close()
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {repair ? "Repair recovery for" : snapshot ? "Create recovery point for" : "Restore"} {slug}
+          </DialogTitle>
+          <DialogDescription>
+            {repair
+              ? "Resume the interrupted restore. The host checks whether the selected point or the safety copy can be activated."
+              : "This pauses only " + slug + " while PostgreSQL copies and checks its database."}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex min-h-0 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (disabled || !current) return
+            if (!snapshot && new FormData(event.currentTarget).get("confirm") !== slug) return
+
+            const target = { slug, id, revision }
+            if (repair) send({ action: "repairRestore", ...target, ticket: selection.app.ticket, confirm: slug })
+            else if (snapshot) send({ action: "snapshot", ...target })
+            else send({ action: "restore", ...target, point: selection.point.point, confirm: slug })
+            close()
+          }}
+        >
+          <DialogBody className="grid grid-cols-1 gap-3 text-sm">
+            {!current ?
+              <p role="alert">Recovery information changed. Close this window and review the latest status.</p> :
+              (
+                <>
+                  {selection.action === "restore" && <Preview host={host} {...selection} />}
+                  {repair && <p className="break-all">Operation · {selection.app.ticket}</p>}
+                  {!snapshot && (
+                    <label className="grid gap-1">
+                      Type {slug} to confirm
+                      <Input
+                        name="confirm"
+                        required
+                        pattern={slug}
+                        autoComplete="off"
+                        spellCheck={false}
+                        autoCapitalize="none"
+                      />
+                    </label>
+                  )}
+                </>
+              )}
+          </DialogBody>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
+            <Button type="submit" disabled={disabled || !current}>
+              {repair ? "Retry recovery" : snapshot ? "Create point" : "Restore application"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
 }
 
 /** @internal */
 export function AppPoints({ host, send, disabled }: Props) {
   const [selection, choose] = useState<Selection>()
   const active = host.managed.filter((app) => app.status === "active")
-  if (!active.length || !host.points) return null
 
   return (
-    <details className="border-t pt-3">
-      <summary>Application recovery points</summary>
-      <p className="my-2 text-xs text-fg-muted">
-        This server keeps two manual points, two pre-update points and a safety copy per app. Back up external files
-        separately.
-      </p>
-      {active.map((app) => (
-        <section key={app.id} className="grid gap-2 py-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <strong>{app.slug}</strong>
-            <Button size="sm" disabled={disabled} variant="secondary" onClick={() => choose({ app })}>
-              Create point
-            </Button>
-          </div>
-          {host.points?.filter((point) => point.id === app.id).map((point) => (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs" key={point.point}>
-              <span>{describe(point)}</span>
-              <Button size="sm" variant="ghost" disabled={disabled} onClick={() => choose({ app, point })}>
-                Restore
-              </Button>
-            </div>
-          ))}
-        </section>
+    <>
+      {host.restores?.map((receipt) => (
+        <RestoreStatus
+          key={receipt.ticket}
+          receipt={receipt}
+          disabled={disabled}
+          repair={() => choose({ action: "repairRestore", app: receipt })}
+        />
       ))}
-      <Dialog
-        open={!!selection}
-        onOpenChange={(open) => {
-          if (!open) choose(undefined)
-        }}
-      >
-        {selection && (
-          <DialogContent>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
-                const { app: { slug, id, revision }, point } = selection
-                if (point) {
-                  if (new FormData(event.currentTarget).get("confirm") !== slug) return
-                  send({ action: "restore", slug, id, revision, point: point.point, confirm: slug })
-                } else send({ action: "snapshot", slug, id, revision })
-                choose(undefined)
-              }}
-            >
-              <DialogHeader>
-                <DialogTitle>
-                  {selection.point ? "Restore" : "Create recovery point for"} {selection.app.slug}
-                </DialogTitle>
-              </DialogHeader>
-              <DialogBody>
-                <div className="grid gap-3 text-sm">
-                  <p>This pauses only {selection.app.slug} while PostgreSQL copies and checks its database.</p>
-                  {selection.point && (
-                    <>
-                      <strong>{describe(selection.point)}</strong>
-                      <p>
-                        After taking a safety copy, EnvoyOS replaces this app’s database and settings. Later changes
-                        will disappear. The current image and permissions stay in place. External files stay unchanged.
-                      </p>
-                      <label>
-                        Type {selection.app.slug}{" "}
-                        to restore<Input name="confirm" required pattern={selection.app.slug} autoComplete="off" />
-                      </label>
-                    </>
-                  )}
+      {active.length > 0 && host.points && (
+        <details className="border-t pt-3">
+          <summary>Application recovery points</summary>
+          <p className="my-2 text-xs text-fg-muted">
+            This server keeps two manual points, two pre-update points and a safety copy per app. Back up external files
+            separately.
+          </p>
+          {active.map((app) => {
+            const locked = disabled || restoring(host, app.id)
+
+            return (
+              <section key={app.id} className="grid gap-2 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>{app.slug}</strong>
+                  <Button
+                    size="sm"
+                    disabled={locked}
+                    variant="secondary"
+                    onClick={() => choose({ action: "snapshot", app })}
+                  >
+                    Create point
+                  </Button>
                 </div>
-              </DialogBody>
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => choose(undefined)}>Cancel</Button>
-                <Button type="submit" disabled={disabled}>
-                  {selection.point ? "Restore application" : "Create point"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        )}
-      </Dialog>
-    </details>
+                {host.points?.filter((point) => point.id === app.id).map((point) => (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs" key={point.point}>
+                    <span>{describe(point)}</span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={locked}
+                      onClick={() => choose({ action: "restore", app, point })}
+                    >
+                      Restore
+                    </Button>
+                  </div>
+                ))}
+              </section>
+            )
+          })}
+        </details>
+      )}
+      {selection && (
+        <PointDialog
+          host={host}
+          send={send}
+          disabled={disabled}
+          selection={selection}
+          close={() => choose(undefined)}
+        />
+      )}
+    </>
   )
 }

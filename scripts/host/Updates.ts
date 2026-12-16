@@ -5,6 +5,7 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { type Agent, Review } from "@envoyos/protocol/Agent"
+import { restoreActive } from "@envoyos/protocol/AppPoints"
 import { type Candidate, type UpdatePolicy, type UpdateRequest, Updates } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Clock, Effect, FileSystem, Schema } from "effect"
@@ -17,6 +18,7 @@ import { compatible, inWindow, latest, permits } from "./Feed.ts"
 import { write, writeText } from "./Installation.ts"
 import { invalidateKit } from "./Kit.ts"
 import { perform } from "./ManagedApps.ts"
+import { readRestore } from "./RestoreState.ts"
 
 type State = typeof Agent.Type
 type Policy = typeof UpdatePolicy.Type
@@ -188,6 +190,8 @@ const applyBatch = Effect.fnUntraced(
     while (work.items.length) {
       const item = work.items[0]
       const step = yield* Effect.gen(function*() {
+        const restore = yield* readRestore("state/applications/" + host.project + "/" + item.id)
+        if (restore && restoreActive(restore.receipt.stage)) return yield* Effect.fail("Finish recovery first.")
         const plan = work.plan ?? (yield* nextPlan(host, state, item))
         yield* write(journal, { ...work, plan })
         yield* perform(

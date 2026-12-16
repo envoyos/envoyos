@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { active, decide, requireCredential } from "@envoyos/applications/Registry"
+import { active, decide } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
 import { denied, Unauthorized } from "@envoyos/identity/Contract"
 import { allowedTool } from "@envoyos/mcp/Installed"
@@ -14,7 +14,7 @@ import { readPhoto } from "@envoyos/telegram/Photo"
 import { submitIn, TelegramProof } from "@envoyos/workflows/Installed"
 import { denied as jobDenied, JobError } from "@envoyos/workflows/Jobs"
 import { advance } from "@envoyos/workflows/Journal"
-import { dispatch, exchange } from "@envoyos/workflows/Leases"
+import { dispatch, exchange, workerCredential } from "@envoyos/workflows/Leases"
 import { runs } from "@envoyos/workflows/Schema"
 import { eq } from "drizzle-orm"
 import { ByteSize, Effect, Schema } from "effect"
@@ -32,7 +32,7 @@ import { jobsIn } from "./Jobs.ts"
 /**
  * Reauthorize on every poll and release the SQL transaction between polls. Responds 401 for a bad credential, 403 for a
  * refused installation or run, 409 for a lost lease and 422 when the job output breaks its schema. A rejected output
- * closes the run without a retry.
+ * closes the run without a retry. A worker waiting for restore activation receives 503.
  * @stability unstable
  * @category layers
  * @since 0.0.1
@@ -86,7 +86,7 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
         const call = yield* context(tx, request, [])
         const op = command.operation
         if (op._tag === "Deliver") {
-          const app = yield* requireCredential(call, command.installation, token)
+          const app = yield* workerCredential(call, command.installation, token)
           const definition = app.release.manifest.jobs?.find((item) => item.name === op.request.job)
           if (
             app.slug !== command.application || app.release.manifest.version !== command.release ||

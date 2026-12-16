@@ -1449,6 +1449,8 @@ CREATE TABLE "workflows"."steps" (
 	CONSTRAINT "steps_pkey" PRIMARY KEY("run","name")
 );
 --> statement-breakpoint
+ALTER TABLE "core"."installations" ADD COLUMN "restoring" uuid;--> statement-breakpoint
+ALTER TABLE "core"."installations" ADD COLUMN "restore_receipt" jsonb;--> statement-breakpoint
 ALTER TABLE "core"."installations" ADD COLUMN "restore_generation" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "workflows"."runs" ADD COLUMN "restore_generation" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "workflows"."runs" ADD COLUMN "journaled" boolean DEFAULT false NOT NULL;--> statement-breakpoint

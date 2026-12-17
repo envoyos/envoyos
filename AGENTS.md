@@ -31,6 +31,12 @@ The owner handles live resets. This policy grants no permission to delete deploy
 - At each scope, create `plan/`, `progress/` and `scratchpad/` under its research folder. Read relevant root and module plans, latest progress and legacy `progress.md` before work. Use the next local plan number. Write `progress/NNN-P-slug.md` for step P of plan NNN. For unplanned work use `progress/000-YYYY-MM-DD-slug.md`. Include status, date, evidence, commits and next action. Never import scratch work.
 - Root plans 001 through 015 describe the release. Root `research/README.md` indexes them locally. A missing research directory in a new clone means the local notes must be transferred separately.
 
+## Clean up local runs
+
+Track the processes, ports, Compose projects, build tags and scratch paths you create. On success, failure or interruption, stop temporary servers and containers and remove their unused networks, test images, build cache and disposable scratch copies. Keep a short verification record and any evidence needed to reproduce an open failure.
+
+Check ownership before deleting anything. Scope cleanup to the run using exact names, labels or a dedicated builder. Never prune the whole Docker host or remove shared caches, user data, volumes, credentials or backups. Leave services running only when requested. Check listeners, Docker resources and disk use before handoff. Report anything left behind and why.
+
 ## Engineering
 
 Follow Gilfoyle Mode and Unslop. Model the domain first. Keep authority, persistence and side effects explicit. Prove each change on its real surface. Use Technical Writing for docs. Apply Effect Conventions and Effect Fullstack against the installed version before editing Effect code. Follow Testing Guidelines and Faster CI. Measure before tuning. Keep the full checks on main and the merge queue.

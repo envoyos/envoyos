@@ -56,7 +56,7 @@ The client reads `GET /:app/notifications/push-key` and posts the subscription t
 
 ## Routing
 
-In Console, open **Delivery rules** to choose destinations, quiet hours, digest frequency and a limit per 24 hours. Expand an Inbox row to see individual delivery decisions. Each destination counts each app and category separately. Unknown sends count toward the limit. Retrying a rate-limited occurrence uses its original slot.
+In Console, open **Settings → Delivery rules** to choose destinations, quiet hours, digest frequency and a limit per 24 hours. Expand an Inbox row to see individual delivery decisions. Each destination counts each app and category separately. Unknown sends count toward the limit. Retrying a rate-limited occurrence uses its original slot.
 
 Save a complete rule with `POST /system/notifications/preferences`. Read overrides with GET on the same path. Routing checks the app and category together, then app, then category, then the global rule. External delivery defaults to off. An empty channel list mutes delivery. A null rule removes the override.
 

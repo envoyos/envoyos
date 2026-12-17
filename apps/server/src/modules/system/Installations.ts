@@ -7,13 +7,13 @@ import { installations as group } from "@envoyos/api/Installations"
 import { active, change, Conflict, decide, inventory, record, visible } from "@envoyos/applications/Registry"
 import { history, installations } from "@envoyos/applications/Schema"
 import { invite } from "@envoyos/identity/access/Invitations"
-import { denied, Unauthorized } from "@envoyos/identity/Contract"
+import { audit, denied, Unauthorized } from "@envoyos/identity/Contract"
 import { desc, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { session } from "../identity/BrowserSession.ts"
-import { download, queue, readAgent } from "./Agent.ts"
+import { download, queue, readAgent, reviewConfiguration } from "./Agent.ts"
 
 const failure = (error: unknown) =>
   Effect.succeed(
@@ -30,7 +30,19 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
   layer: HttpApiBuilder.group(HttpApi.make("workspace").add(group), "installations", (handlers) => handlers.handleAll({
     download: ({ params }) => session(apps, "system", (call) => download(call, params.id)).pipe(Effect.catch(failure)),
     agent: () => session(apps, "system", () => readAgent).pipe(Effect.catch(failure)),
-    submit: ({ payload }) => session(apps, "system", (call) => queue(call, payload)).pipe(Effect.catch(failure)),
+    planConfiguration: ({ payload }) =>
+      session(apps, "system", (call) => Effect.gen(function*() {
+        if (!call.actor?.fresh) return HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 })
+        return yield* reviewConfiguration(payload)
+      })).pipe(Effect.catch(failure)),
+    submit: ({ payload }) =>
+      session(apps, "system", (call) => Effect.gen(function*() {
+        if (payload.action === "configuration") {
+          if (!call.actor?.fresh) return HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 })
+          yield* audit(call, "configuration." + payload.edit.action, payload.operation)
+        }
+        return yield* queue(call, payload)
+      })).pipe(Effect.catch(failure)),
     list: () => session(apps, "system", inventory).pipe(Effect.catch(failure)),
     invite: ({ params, payload }) =>
       session(apps, "system", (call) => Effect.gen(function*() {

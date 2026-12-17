@@ -87,7 +87,7 @@ To rehearse locally from the source tree, use `sh scripts/test/RecoverKit.sh "$M
 
 ## Configure the installation
 
-Use one setting per line. Quote values containing `#`. Keys must be unique across loaded files. Keep host settings in `.env`. Add [provider variables](../platform/infrastructure.md) there or in `env/infrastructure.env`. The host reads these files without shell expansion.
+For normal changes, use [Settings in Console](managed-providers.md). The host refuses deployment edits that would be hidden by Console overrides. For advanced deployment inputs, use one setting per line. Quote values containing `#`. Keys must be unique across loaded files. Keep host settings in `.env`. Add [provider variables](../platform/infrastructure.md) there or in `env/infrastructure.env`. The host reads these files without shell expansion.
 
 ```dotenv
 # .env

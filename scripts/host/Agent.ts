@@ -15,7 +15,7 @@ import { Clock, Config, ConfigProvider, Effect, FileSystem, Schedule, Schema } f
 import { operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
 import { diagnostics, setResources } from "./DiagnosticsHost.ts"
-import { providers, recoverProviders, runProvider } from "./HostProviders.ts"
+import { providers, recoverProviders, runConfiguration } from "./HostProviders.ts"
 import { invalidateKit, kitStatus } from "./Kit.ts"
 import { catalog, inspectManaged, perform } from "./ManagedApps.ts"
 import { checkPlatform, withAgentSlot } from "./PlatformGuard.ts"
@@ -59,9 +59,9 @@ const initial = Effect.gen(function*() {
   const refresh = Effect.gen(function*() {
     yield* recoverProviders(project)
     const host = yield* operatorHost(project, domain, true)
+    state = { ...state, providers: yield* providers(host) }
     const info = yield* inspectManaged(host)
     state = { ...state, ...info, kit: yield* kitStatus, updates: yield* readUpdates }
-    state = { ...state, providers: yield* providers(host) }
     state = { ...state, points: yield* points(host), restores: yield* restoreReceipts(project) }
     state = { ...state, diagnostics: yield* diagnostics(host, info.managed) }
   })
@@ -71,7 +71,7 @@ const initial = Effect.gen(function*() {
     const now = yield* Clock.currentTimeMillis
     if (!(yield* fs.exists(inbox))) {
       if (now >= next) {
-        next = now + 60000
+        next = now + (state.providers?.runtime?.refreshSeconds ?? 60) * 1000
         yield* Effect.gen(function*() {
           yield* refresh
           const host = yield* operatorHost(project, domain, true)
@@ -109,8 +109,9 @@ const initial = Effect.gen(function*() {
     const previous = state.history.find((row) => row.id === id)
     if (previous && previous.phase !== "running") return yield* fs.remove(inbox)
     const action = request.action +
-      (request.action === "provider"
-        ? " " + request.provider + " " + request.mode
+      (request.action === "configuration"
+        ? " " +
+          (request.edit.action === "provider" ? request.edit.provider + " " + request.edit.mode : request.edit.action)
         : "slug" in request
         ? " " + request.slug
         : request.action === "apply"
@@ -151,13 +152,18 @@ const initial = Effect.gen(function*() {
       }
       if (
         !["scan", "review", "decline", "export"].includes(request.action) &&
-        (request.action !== "provider" || request.mode !== "test")
+        (request.action !== "configuration" || request.edit.action !== "provider" || request.edit.mode !== "test")
       ) yield* invalidateKit
       if (Schema.is(UpdateRequest)(request)) {
         yield* update(instrumented, state, request)
         return
       }
-      if (request.action === "provider") return yield* runProvider(instrumented, request)
+      if (request.action === "configuration") {
+        yield* runConfiguration(instrumented, request, progress, !!previous)
+        state = { ...state, providers: yield* providers(host) }
+        next = now + (state.providers?.runtime?.refreshSeconds ?? 60) * 1000
+        return
+      }
       if (request.action === "resources") return yield* setResources(instrumented, request)
       if (request.action === "snapshot" || request.action === "restore" || request.action === "repairRestore") {
         return yield* runPoint(instrumented, request, id, (current) => {

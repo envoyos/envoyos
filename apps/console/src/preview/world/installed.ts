@@ -1,7 +1,17 @@
 import { Change, History, Installed, Invite, Simulation } from "@envoyos/api/Installations"
+import { type HostProviders, runtimeDefaults } from "@envoyos/protocol/HostProviders"
 import { Schema } from "effect"
 import { installationRow } from "../../features/platform/model/installation.ts"
 import type { Entry } from "../../lib/records.ts"
+
+/** @internal */
+export const hostDefaults: typeof HostProviders.Type = {
+  revision: 0,
+  r2: "environment",
+  telegram: "environment",
+  axiom: "environment",
+  runtime: runtimeDefaults
+}
 
 /** @internal */
 export function previewInstallations(now: number) {

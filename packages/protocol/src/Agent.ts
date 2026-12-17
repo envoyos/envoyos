@@ -8,7 +8,7 @@ import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { PointRequest, Points, RestoreReceipt } from "./AppPoints.ts"
 import { DiagnosticsHost, ResourceRequest } from "./DiagnosticsHost.ts"
-import { HostProviders, ProviderRequest } from "./HostProviders.ts"
+import { ConfigurationRequest, HostProviders } from "./HostProviders.ts"
 import { UpdateRequest, Updates } from "./Updates.ts"
 
 const id = Schema.String.check(Schema.isUUID())
@@ -36,7 +36,13 @@ export const DeploymentRequest = Schema.Union([
 ])
 
 /** @internal */
-export const Request = Schema.Union([DeploymentRequest, UpdateRequest, PointRequest, ResourceRequest, ProviderRequest])
+export const Request = Schema.Union([
+  DeploymentRequest,
+  UpdateRequest,
+  PointRequest,
+  ResourceRequest,
+  ConfigurationRequest
+])
 
 /** Authenticated host queue entry.
  * @stability unstable

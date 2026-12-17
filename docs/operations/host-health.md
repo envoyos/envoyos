@@ -1,6 +1,6 @@
 # Host health and app limits
 
-In Console, open the application host and check the sample time. The host agent normally samples every minute and after requests. If a sample is old, check the host agent and PostgreSQL before relying on it.
+In Console, open the application host and check the sample time. The host agent samples every minute by default and after requests. Change the interval under **Settings → Host settings**. The sample becomes stale after three intervals. If a sample is old, check the host agent and PostgreSQL before relying on it.
 
 ## Read a sample
 

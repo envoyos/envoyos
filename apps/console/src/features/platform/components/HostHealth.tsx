@@ -112,7 +112,7 @@ export function HostHealth({ host, send, disabled }: Actions & { host: typeof Ag
         {capacity.load} · {size(capacity.availableMiB)} of {size(capacity.memoryMiB)} RAM available ·{" "}
         {size(capacity.freeDiskMiB)} of {size(capacity.diskMiB)} database storage free
       </p>
-      {Date.now() - snapshot.sampledAt > 180000 && (
+      {Date.now() - snapshot.sampledAt > (host.providers?.runtime?.refreshSeconds ?? 60) * 3000 && (
         <p role="status">Host diagnostics stale. Check the host service before changing limits.</p>
       )}
       <div>

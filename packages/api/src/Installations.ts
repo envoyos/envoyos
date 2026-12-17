@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Agent, Request } from "@envoyos/protocol/Agent"
+import { ConfigurationEdit, ConfigurationPlan } from "@envoyos/protocol/HostProviders"
 import { displayName } from "@envoyos/sdk/Application"
 import { capability } from "@envoyos/sdk/Capability"
 import { applicationId } from "@envoyos/sdk/Identifiers"
@@ -13,6 +14,7 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { conflict, invalid, unauthorized, unavailable, uuid } from "./Contract.ts"
 
 const error = [invalid, unauthorized, conflict, unavailable]
+const configurationErrors = [...error, Schema.TaggedStruct("FreshSignInRequired", {}).annotate({ httpApiStatus: 403 })]
 const params = { id: uuid }
 const scope = Schema.Array(capability)
 const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
@@ -139,8 +141,13 @@ export const Invitation = Schema.Struct({
 export const installations = HttpApiGroup.make("installations").add(
   HttpApiEndpoint.get("download", "/system/installations/:id/export", { params, error }),
   HttpApiEndpoint.get("agent", "/system/application-host", { error, success: Schema.NullOr(Agent) }),
+  HttpApiEndpoint.post("planConfiguration", "/system/application-host/plan", {
+    error: configurationErrors,
+    payload: ConfigurationEdit,
+    success: ConfigurationPlan
+  }),
   HttpApiEndpoint.post("submit", "/system/application-host", {
-    error,
+    error: configurationErrors,
     payload: Request,
     success: Schema.Struct({ id: uuid })
   }),

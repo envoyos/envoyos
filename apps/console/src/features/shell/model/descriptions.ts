@@ -82,5 +82,5 @@ export const descriptions = {
   audit: "Review administrative actions, check when access changed and inspect security events recorded by workspace.",
   updates: "Check for releases, review migrations and manage the apps available on this installation.",
   services: "Check configured providers and service availability.",
-  settings: "Choose delivery channels, quiet hours and digest schedules for each application and category."
+  settings: "Manage host settings, provider credentials and notification delivery."
 } satisfies Record<Page, string>

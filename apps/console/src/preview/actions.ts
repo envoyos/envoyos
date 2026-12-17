@@ -1,3 +1,4 @@
+import { configurationPlan, type ConfigurationRequest, runtimeDefaults } from "@envoyos/protocol/HostProviders"
 import { installation, releaseAction } from "@envoyos/protocol/Installation"
 import { workerStatus } from "@envoyos/protocol/Workflows"
 import { Effect, Schema } from "effect"
@@ -6,7 +7,7 @@ import type { Change } from "../lib/actions.ts"
 import type { Entry } from "../lib/records.ts"
 import { rehearse } from "./world/automations.ts"
 import type { createWorld } from "./world/console.ts"
-import { previewInstallationAction } from "./world/installed.ts"
+import { hostDefaults, previewInstallationAction } from "./world/installed.ts"
 
 /**
  * Simulate mutations against this tab’s records.
@@ -357,4 +358,27 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       if (worker) Object.assign(worker, { revoked: true, online: false })
     }
   })
+}
+
+/** @internal */
+export function previewHostSettings() {
+  let previous = runtimeDefaults
+  return {
+    current: hostDefaults,
+    apply({ edit, operation }: typeof ConfigurationRequest.Type) {
+      const proposal = configurationPlan(this.current, edit)
+      if (!proposal || edit.action === "provider" || edit.action === "reconcile") return
+
+      const runtime = edit.action === "rollback" ? previous : edit.settings
+      previous = this.current.runtime ?? runtimeDefaults
+      this.current = {
+        ...this.current,
+        revision: proposal.revision,
+        runtime,
+        history: [{ ...proposal, operation, at: Date.now() }, ...this.current.history ?? []].slice(0, 30)
+      }
+
+      return this.current
+    }
+  }
 }

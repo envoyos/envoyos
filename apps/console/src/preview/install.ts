@@ -7,7 +7,7 @@ import { Effect } from "effect"
 
 import { metricCharts } from "../features/observability/model/metrics.ts"
 import { bind } from "../lib/atomRegistry.ts"
-import { previewActions } from "./actions.ts"
+import { previewActions, previewHostSettings } from "./actions.ts"
 import { createWorld } from "./world/console.ts"
 
 /**
@@ -180,6 +180,7 @@ export function preview(scenario: string) {
       }
       return []
     }),
+    settingsPreview: previewHostSettings(),
     write: previewActions(world)
   })
 }

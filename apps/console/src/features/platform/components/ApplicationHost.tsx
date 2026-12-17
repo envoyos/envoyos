@@ -19,7 +19,6 @@ import { Settings, settings } from "./ApplicationSettings.tsx"
 import { AppPoints } from "./AppPoints.tsx"
 import { AppUpdates } from "./AppUpdates.tsx"
 import { HostHealth } from "./HostHealth.tsx"
-import { ProviderSettings } from "./ProviderSettings.tsx"
 import { TrustReview } from "./TrustReview.tsx"
 
 type App = typeof Managed.Type
@@ -241,7 +240,7 @@ function Approval(
 }
 
 function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: typeof Agent.Type; refresh: () => void }) {
-  const { operator, view } = useScreen()
+  const { operator, view, href } = useScreen()
   const { submitExit, result } = useMutation(operator.command("manageHost"))
   const [pending, setPending] = useState("")
   const [error, setError] = useState("")
@@ -295,7 +294,7 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
           )}
           {host.diagnostics && <HostHealth host={host} send={send} disabled={disabled} />}
           <AppPoints host={host} send={send} disabled={disabled} />
-          <ProviderSettings host={host} send={send} disabled={disabled} />
+          <a className="underline" href={href("settings")}>Manage host settings and provider credentials</a>
           {host.managed.map((app) => (
             <Controls key={app.id} app={app} send={send} disabled={disabled || restoring(host, app.id)} />
           ))}

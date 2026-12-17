@@ -1,9 +1,15 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { secretHex } from "@envoyos/crypto/Random"
+import { type ConfigurationEdit, configurationPlan, runtimeDefaults } from "@envoyos/protocol/HostProviders"
 import { Config, ConfigProvider, Effect, FileSystem, Option } from "effect"
-import { changeProvider } from "../../src/config/ProviderChanges.ts"
+import { randomUUID } from "node:crypto"
+
+import { changeProvider as change } from "../../src/config/ProviderChanges.ts"
 import { encryptOverlay, providerConfig, readOverlay } from "../../src/config/ProviderOverlay.ts"
+
+const changeProvider = (edit: typeof ConfigurationEdit.Type, approveRestart = true) =>
+  change({ action: "configuration", operation: randomUUID(), edit, approveRestart })
 
 it.effect("seals credentials, rejects stale changes and masks inherited settings until defaults are restored", () =>
   Effect.gen(function*() {
@@ -29,12 +35,35 @@ it.effect("seals credentials, rejects stale changes and masks inherited settings
       yield* fs.writeFileString(active, JSON.stringify(next))
       assert.deepStrictEqual(yield* configured, Option.some(token))
       yield* Effect.flip(changeProvider(request))
+      const keep = { ...request, mode: "apply", revision: 1, keep: ["token"] } as const
+      assert.isTrue(configurationPlan(next.status, keep)?.restart)
+      assert.isUndefined(configurationPlan(next.status, { ...keep, fields: { token } }))
+      yield* Effect.flip(changeProvider({ ...request, revision: 1 }, false))
       const disabled = yield* changeProvider({ ...request, revision: 1 })
       yield* fs.writeFileString(active, JSON.stringify(disabled))
       assert.deepStrictEqual(yield* configured, Option.none())
-      const reset = yield* changeProvider({ ...request, revision: 2, mode: "environment" })
+      assert.isFalse(disabled.status.credentials?.telegram.configured)
+      assert.notInclude(JSON.stringify(disabled), token)
+      const restore = yield* changeProvider({ action: "rollback", revision: 2 })
+      assert.isTrue(restore.status.credentials?.telegram.configured)
+      assert.strictEqual(restore.status.revision, 3)
+      yield* fs.writeFileString(active, JSON.stringify(restore))
+      assert.deepStrictEqual(yield* configured, Option.some(token))
+      const reset = yield* changeProvider({ ...request, revision: 3, mode: "environment" })
       yield* fs.writeFileString(active, JSON.stringify(reset))
       assert.deepStrictEqual(yield* configured, Option.some(inherited))
+      const settings = { ...runtimeDefaults, refreshSeconds: 90 }
+      const live = yield* changeProvider({ action: "runtime", revision: 4, settings }, false)
+      assert.isFalse(live.status.history?.[0]?.restart)
+      yield* fs.writeFileString(active, JSON.stringify(live))
+      const edit = { action: "runtime", revision: 5, settings: { ...settings, mcp: 241 } } as const
+      yield* Effect.flip(changeProvider(edit, false))
+      const applied = yield* changeProvider(edit)
+      assert.isTrue(applied.status.history?.[0]?.restart)
+      yield* fs.writeFileString(active, JSON.stringify(applied))
+      assert.strictEqual(yield* Config.Int("RATE_LIMIT_MCP_RPM").pipe(Effect.provide(providerConfig)), 241)
+      yield* fs.writeFileString(active, JSON.stringify({ ...applied, status: { ...applied.status, revision: 7 } }))
+      yield* Effect.flip(readOverlay)
       yield* fs.writeFileString(active, JSON.stringify({ ...next, encrypted: "invalid" }))
       yield* Effect.flip(readOverlay)
     }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env))

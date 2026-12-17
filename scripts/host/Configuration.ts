@@ -4,7 +4,8 @@
  * @since 0.0.1
  */
 import { brandingKeys } from "@envoyos/protocol/Branding"
-import { Console, Effect, FileSystem, Redacted } from "effect"
+import { ProviderFile } from "@envoyos/protocol/HostProviders"
+import { Console, Effect, FileSystem, Redacted, Schema } from "effect"
 
 import {
   composeSettings,
@@ -94,6 +95,21 @@ export const configure = Effect.fnUntraced(
     const desired = yield* prepared(host, input)
     const changed = changes(host, desired)
 
+    const active = "state/providers/settings.json"
+    if (host.state && (yield* fs.exists(active))) {
+      const { status } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ProviderFile))(
+        yield* fs.readFileString(active)
+      )
+      const shadowed = changed.filter((key) =>
+        /^RATE_LIMIT_(WEBHOOKS|INSTALLED|MCP)_RPM$/.test(key) ||
+        (status.r2 !== "environment" &&
+          /^(STORAGE_(ACCESS_KEY_ID|SECRET_ACCESS_KEY|ENDPOINT|PROVIDER|FILE|BUCKET)|S3_SECRET)$/.test(key)) ||
+        (status.telegram !== "environment" && key.startsWith("TELEGRAM_")) ||
+        (status.axiom !== "environment" &&
+          /^(AXIOM_(DOMAIN|READ_TOKEN|LOGS|TRACES|METRICS|DIRECT_TOKEN)|TELEMETRY_(ENDPOINT|PROVIDER))$/.test(key))
+      )
+      if (shadowed.length) return yield* Effect.fail("Managed in Console Settings: " + shadowed.join(", "))
+    }
     if (mode === "validate") return yield* Console.log("Valid host settings and branding.")
     if (mode === "plan") {
       if (changed.length === 0) return yield* Console.log("No changes.")

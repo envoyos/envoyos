@@ -6,6 +6,7 @@
 import { apiConnectionAtom, EnvoyosApiClient } from "@envoyos/client/Atoms"
 import type { SystemBootstrap } from "@envoyos/client/Client"
 import { queryKeys } from "@envoyos/client/QueryKeys"
+import type { ConfigurationRequest, HostProviders } from "@envoyos/protocol/HostProviders"
 import { createRuntime } from "@envoyos/react/Runtime"
 import { Data, Effect, Predicate } from "effect"
 import { Atom, Reactivity } from "effect/reactivity"
@@ -20,6 +21,10 @@ import type { Entry, View } from "./records.ts"
 class RouteKey extends Data.Class<View> {}
 
 interface Source {
+  settingsPreview?: {
+    current: typeof HostProviders.Type
+    apply: (request: typeof ConfigurationRequest.Type) => typeof HostProviders.Type | undefined
+  }
   list: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
   detail: (view: View, get: Atom.AtomContext) => Effect.Effect<ReadonlyArray<Entry>, unknown>
   write: (action: Change["action"]) => Operation
@@ -87,6 +92,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
     readReceipt: (id: string) => ({ registry, atom: readReceipt(id) }),
     origin: source.connection?.origin,
     preview: !source.connection,
+    settingsPreview: source.settingsPreview,
     list: collection("pages", source.list),
     detail: collection("details", source.detail)
   }

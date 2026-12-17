@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
 import { verify } from "@envoyos/applications/Release"
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Effect, FileSystem, Path, PlatformError, Redacted } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 import { createHash, generateKeyPairSync } from "node:crypto"
@@ -13,6 +14,7 @@ import { composeFile } from "../host/AppCompose.ts"
 import { readSigned, signRelease } from "../host/AppRelease.ts"
 import { environment, settingsFor, tidePublisher } from "../host/AppSettings.ts"
 import { composeEnvironment, readEnvironment, resolveEnvironment, validateEnvironment } from "../host/Environment.ts"
+import { recoverProviders } from "../host/HostProviders.ts"
 import { upgradeProblem } from "../host/Installation.ts"
 import { managedLabel } from "../host/RouteProof.ts"
 import { addresses } from "../host/Setup.ts"
@@ -656,4 +658,44 @@ it.effect("pins the Tide publisher and restricts settings to the approved app", 
     yield* Effect.flip(environment(fields, {}, { NODE_OPTIONS: "bad" }))
     yield* Effect.flip(environment(fields, {}, { TIDE_EXTENSION_ORIGIN: origin + "\nPORT=80" }))
     yield* Effect.flip(environment(fields, {}, { TIDE_EXTENSION_ORIGIN: "https://example.org" }))
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("recovers an interrupted first configuration only until the host commits it", () =>
+  Effect.gen(function*() {
+    const files = new Map<string, string>()
+    const candidate = "encrypted settings"
+    const project = "os-recovery"
+    const active = "/providers/settings.json"
+    const pending = "configuration.pending"
+    const journal = JSON.stringify({
+      project,
+      prior: null,
+      reconcile: false,
+      restart: false,
+      edge: false,
+      digest: sha256Hex(candidate)
+    })
+    const disk = FileSystem.layerNoop({
+      exists: (path) => Effect.succeed(files.has(path)),
+      readFileString: (path) => Effect.succeed(files.get(path)!),
+      remove: (path) =>
+        Effect.sync(() => {
+          files.delete(path)
+        })
+    })
+
+    files.set(pending, journal)
+    files.set(active, candidate)
+    yield* Effect.flip(recoverProviders("os-other").pipe(Effect.provide(disk)))
+    assert.isTrue(files.has(pending))
+    yield* recoverProviders(project).pipe(Effect.provide(disk))
+    assert.isFalse(files.has(active))
+    assert.isFalse(files.has(pending))
+
+    files.set(pending, journal)
+    files.set(active, candidate)
+    files.set("configuration.applied", candidate)
+    yield* recoverProviders(project).pipe(Effect.provide(disk))
+    assert.strictEqual(files.get(active), candidate)
+    assert.isFalse(files.has(pending))
   }).pipe(Effect.provide(NodeServices.layer)))

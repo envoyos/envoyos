@@ -6,7 +6,7 @@ import { Ticket } from "@envoyos/protocol/Agent"
 import { Clock, ConfigProvider, Effect, FileSystem, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { queue } from "../../src/modules/system/Agent.ts"
+import { queue, reviewConfiguration } from "../../src/modules/system/Agent.ts"
 
 it.effect("queues only a fresh owner's request and refuses replacement or tampering", () =>
   Effect.gen(function*() {
@@ -26,6 +26,7 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
         catalog: [],
         capacity: 1,
         review: null,
+        providers: { revision: 2, telegram: "environment", axiom: "environment", r2: "environment" },
         history: []
       })
     )
@@ -49,5 +50,34 @@ it.effect("queues only a fresh owner's request and refuses replacement or tamper
     const ticket = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Ticket))(unseal(key, envelope))
     assert.strictEqual(ticket.id, id)
     assert.deepStrictEqual(ticket.request, request)
+
+    yield* fs.remove(root + "/in/request")
+    yield* Effect.gen(function*() {
+      const ownerCall = { actor: { kind: "owner", id: owner, fresh: true } } as const
+      const marker = secretHex()
+      const edit = {
+        action: "provider",
+        revision: 2,
+        provider: "telegram",
+        mode: "apply",
+        fields: { token: marker }
+      } as const
+
+      const proposal = yield* reviewConfiguration(edit)
+      assert.notInclude(JSON.stringify(proposal), marker)
+
+      const change = { action: "configuration", edit, operation: randomUUID(), approveRestart: true } as const
+      yield* Effect.flip(queue(ownerCall, { ...change, approveRestart: false }))
+      yield* Effect.flip(queue(ownerCall, { ...change, edit: { ...edit, revision: 1 } }))
+      yield* Effect.flip(queue({ actor: { ...ownerCall.actor, fresh: false } }, change))
+      yield* Effect.flip(queue({ actor: { ...ownerCall.actor, kind: "guest" } }, change))
+      yield* Effect.flip(queue({ actor: undefined }, change))
+      assert.strictEqual((yield* queue(ownerCall, change)).id, change.operation)
+      assert.notInclude(yield* fs.readFileString(root + "/in/request"), marker)
+
+      const status = JSON.parse(yield* fs.readFileString(root + "/out/status.json"))
+      yield* fs.writeFileString(root + "/out/status.json", JSON.stringify({ ...status, at: status.at - 91000 }))
+      yield* Effect.flip(reviewConfiguration(edit))
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ OS_AGENT_DIR: root }))))
     assert.throws(() => unseal(key, envelope.slice(0, 30) + (envelope[30] === "a" ? "b" : "a") + envelope.slice(31)))
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)))

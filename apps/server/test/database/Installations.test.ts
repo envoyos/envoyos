@@ -11,6 +11,7 @@ import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
 
 import { homeApps } from "../../src/modules/system/Dashboard.ts"
 import { Postgres } from "../setup/Postgres.ts"
+import { exerciseConfiguration } from "./HostConfiguration.ts"
 import { exerciseSession } from "./InstalledSession.ts"
 
 const desktop = {
@@ -113,6 +114,9 @@ const operationId = Schema.decodeUnknownEffect(Schema.Struct({ operation: Schema
 const secret = Schema.decodeUnknownEffect(Schema.Struct({ credential: Schema.String }))
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) => {
+  it.effect("keeps host secrets out of owner responses and audit rows and rejects revoked sessions", () =>
+    exerciseConfiguration)
+
   it.effect("isolates releases and preserves the running version through a failed update", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres

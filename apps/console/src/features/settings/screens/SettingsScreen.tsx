@@ -7,6 +7,7 @@ import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
 import { serviceApp } from "../../../lib/serviceApp.ts"
 import { DeliveryRule, time } from "../components/DeliveryRule.tsx"
+import { HostSettings } from "../components/HostSettings.tsx"
 
 /** @stability unstable */
 export function SettingsScreen() {
@@ -23,6 +24,7 @@ export function SettingsScreen() {
   const defaults = rows.find((row) => row.app === "*" && row.category === "*")
   return (
     <section className="mx-auto grid max-w-3xl gap-4 p-4 @min-[720px]:p-6">
+      <HostSettings />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-1">
           <h2 className="font-medium text-ink">Delivery rules</h2>

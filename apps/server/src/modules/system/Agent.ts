@@ -7,6 +7,7 @@ import { seal } from "@envoyos/applications/Envelope"
 import { Conflict } from "@envoyos/applications/Registry"
 import type { Call } from "@envoyos/identity/Contract"
 import { Agent, type Request, Ticket } from "@envoyos/protocol/Agent"
+import { type ConfigurationEdit, configurationPlan } from "@envoyos/protocol/HostProviders"
 import { Clock, Config, Effect, FileSystem, Option, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
@@ -24,6 +25,17 @@ export const readAgent = Effect.gen(function*() {
 })
 
 /** @internal */
+export const reviewConfiguration = Effect.fnUntraced(function*(edit: typeof ConfigurationEdit.Type) {
+  const state = yield* readAgent
+  if (!state?.providers || (yield* Clock.currentTimeMillis) - state.at > 90000) return yield* new Conflict()
+
+  const plan = configurationPlan(state.providers, edit)
+  if (!plan) return yield* new Conflict()
+
+  return plan
+})
+
+/** @internal */
 export const queue = Effect.fnUntraced(function*(call: Pick<Call, "actor">, request: typeof Request.Type) {
   const root = yield* directory
   const at = yield* Clock.currentTimeMillis
@@ -33,7 +45,14 @@ export const queue = Effect.fnUntraced(function*(call: Pick<Call, "actor">, requ
   }
   const fs = yield* FileSystem.FileSystem
   const key = yield* fs.readFileString(root.value + "/out/key")
-  const id = randomUUID()
+  const id = request.action === "configuration" ? request.operation : randomUUID()
+
+  if (request.action === "configuration") {
+    if (status.history.some((entry) => entry.id === id && entry.owner === call.actor?.id)) return { id }
+    const plan = status.providers && configurationPlan(status.providers, request.edit)
+    if (!plan || (plan.restart && !request.approveRestart)) return yield* new Conflict()
+  }
+
   const path = root.value + "/in"
   const file = yield* fs.makeTempFileScoped({ directory: path })
   const body = yield* Schema.encodeEffect(Schema.fromJsonString(Ticket))({ id, owner: call.actor.id, at, request })

@@ -3,15 +3,18 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { Agent, Request } from "@envoyos/protocol/Agent"
-import type { ProviderRequest } from "@envoyos/protocol/HostProviders"
+import type { HostProviders, ProviderRequest } from "@envoyos/protocol/HostProviders"
 import { Button } from "@envoyos/ui/button"
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Input } from "@envoyos/ui/input"
 import { useState } from "react"
 
 type Provider = typeof ProviderRequest.Type["provider"]
-type Props = { host: typeof Agent.Type; disabled: boolean; send: (request: typeof Request.Type) => void }
+type Props = {
+  status: typeof HostProviders.Type
+  disabled: boolean
+  send: (request: typeof ProviderRequest.Type) => void
+}
 const choices: ReadonlyArray<
   { id: Provider; name: string; hint: string; inputs: ReadonlyArray<readonly [string, string, boolean]> }
 > = [
@@ -51,12 +54,10 @@ const choices: ReadonlyArray<
 const modes = { environment: "Deployment defaults", managed: "Managed in Console", disabled: "Off" }
 
 /** @internal */
-export function ProviderSettings({ host, send, disabled }: Props) {
+export function ProviderSettings({ status, send, disabled }: Props) {
   const [edit, select] = useState<
     { choice: typeof choices[number]; mode: "apply" | "disable" | "environment"; revision: number }
   >()
-  const status = host.providers
-  if (!status) return null
   return (
     <details className="border-t pt-3">
       <summary>Provider credentials</summary>
@@ -66,7 +67,16 @@ export function ProviderSettings({ host, send, disabled }: Props) {
       </p>
       {choices.map((choice) => (
         <div key={choice.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-          <span>{choice.name} · {modes[status[choice.id]]}</span>
+          <div>
+            {choice.name} · {modes[status[choice.id]]}
+            {status.credentials && (
+              <p className="text-xs text-fg-muted">
+                {status.credentials[choice.id].configured ? "Configured" : "No saved credentials"}
+                {!!status.credentials[choice.id].changedAt &&
+                  " · Changed " + new Date(status.credentials[choice.id].changedAt).toLocaleString()}
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2">
             {status[choice.id] !== "environment" && (
               <Button
@@ -119,7 +129,14 @@ export function ProviderSettings({ host, send, disabled }: Props) {
                 }
                 const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null
                 const mode = edit.mode === "apply" && submitter?.getAttribute("value") !== "apply" ? "test" : edit.mode
-                send({ action: "provider", provider: edit.choice.id, mode, fields, revision: edit.revision })
+                const keep: Array<string> = []
+                for (const [name, , secret] of edit.choice.inputs) {
+                  if (secret && fields[name] === "" && status[edit.choice.id] === "managed") {
+                    delete fields[name]
+                    keep.push(name)
+                  }
+                }
+                send({ action: "provider", provider: edit.choice.id, mode, fields, keep, revision: edit.revision })
                 event.currentTarget.reset()
                 select(undefined)
               }}
@@ -144,7 +161,10 @@ export function ProviderSettings({ host, send, disabled }: Props) {
                         <label key={name} className="grid gap-1">
                           {label}
                           <Input
-                            required
+                            required={!secret || status[edit.choice.id] !== "managed"}
+                            placeholder={secret && status[edit.choice.id] === "managed"
+                              ? "Leave blank to keep"
+                              : undefined}
                             maxLength={4096}
                             type={secret ? "password" : "text"}
                             autoComplete="off"
@@ -161,7 +181,18 @@ export function ProviderSettings({ host, send, disabled }: Props) {
                         : "Remove the saved override and use the deployment settings?"} The server will briefly restart.
                     </p>
                   )}
-                {edit.revision !== status.revision && <p>Settings changed. Close and reopen this dialog.</p>}
+                {edit.revision !== status.revision && (
+                  <p role="alert">
+                    Settings changed. Check which credentials you want to keep.
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => select({ ...edit, revision: status.revision })}
+                    >
+                      Use revision {status.revision}
+                    </Button>
+                  </p>
+                )}
               </DialogBody>
               <DialogFooter>
                 <Button type="button" variant="ghost" onClick={() => select(undefined)}>Cancel</Button>
@@ -176,7 +207,7 @@ export function ProviderSettings({ host, send, disabled }: Props) {
                   </Button>
                 )}
                 <Button type="submit" value="apply" disabled={disabled || edit.revision !== status.revision}>
-                  {edit.mode === "apply" ? "Test and save" : edit.mode === "disable" ? "Disable" : "Use defaults"}
+                  Review change
                 </Button>
               </DialogFooter>
             </form>

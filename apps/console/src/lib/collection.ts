@@ -58,6 +58,7 @@ const fields = [
   ["group", "Group"],
   ["period", "Period"],
   ["audience", "Audience"],
+  ["guestId", "Guest ID"],
   ["purpose", "Purpose"],
   ["access", "Access"],
   ["clientName", "Client"],

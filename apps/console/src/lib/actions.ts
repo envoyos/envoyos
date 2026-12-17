@@ -149,7 +149,7 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
     case "devices":
       return row.revoked ? [] : ["revoke"]
     case "shares":
-      return row.revoked ? [] : ["unpublish"]
+      return row.revoked || state(row) === "Expired" ? [] : ["unpublish"]
     case "alerts":
     case "incidents":
       return row.resolved ? [] : [...(row.acknowledged ? [] : ["acknowledge" as const]), "resolve", "silence"]

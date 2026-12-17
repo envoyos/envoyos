@@ -36,7 +36,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
           yield* tx.insert(events).values(rows.map(({ id, createdAt }) => ({
             id,
             actor: owner,
-            action: "test",
+            action: "share.create",
             target: id,
             decision: "allow",
             trace: call.traceId,
@@ -81,9 +81,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
             ...row,
             app: "alpha",
             resourceId: row.id,
-            version: "1",
+            version: "private",
             audience: "link" as const,
-            actions: [],
+            actions: ["preview" as const, "comment" as const],
+            resourceType: "document" as const,
+            resourceName: "notes",
+            revision: "a".repeat(64),
+            snapshot: "private",
+            passwordHash: "private",
+            passphraseRequired: true,
+            tokenDigest: "private",
+            installationRevision: 1,
             expiresAt: 200
           })))
 
@@ -94,6 +102,17 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Access inventory", (it) => {
 
             assert.deepStrictEqual([first.length, second.length, last.length], [50, 50, 1], section)
             assert.deepStrictEqual([...first, ...second, ...last].map((item) => item.id), expected, section)
+
+            if (section === "shares" || section === "audit") {
+              assert.include(first[0], {
+                resourceId: expected[0],
+                publishedRevision: "aaaaaaaaaaaa",
+                passphraseRequired: true
+              })
+              assert.notInclude(JSON.stringify(first), "private")
+              if (section === "shares") assert.include(first[0], { status: "Unavailable" })
+              else assert.include(first[0], { target: expected[0], actor: owner })
+            }
           }
         }))
       }).pipe(Effect.provide(runtime))

@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { installations } from "@envoyos/applications/Schema"
-import { devices, invitations } from "@envoyos/identity/access/Schema"
+import { devices, guests, invitations } from "@envoyos/identity/access/Schema"
 import { type Call, denied } from "@envoyos/identity/Contract"
 import { events, families, vault } from "@envoyos/identity/Schema"
 import { shares } from "@envoyos/sharing/Schema"
@@ -12,6 +12,24 @@ import { and, desc, eq, gt, type SQL, sql, type SQLWrapper, type Table } from "d
 import { Effect } from "effect"
 
 import { credentialFields } from "../identity/CredentialInventory.ts"
+
+// Show the original grant scope in inventory and audit without exposing
+// link secrets, stored previews, comments or the full document fingerprint.
+const shareTerms = {
+  audience: shares.audience,
+  guest: shares.guestId,
+  resource: shares.resourceType,
+  resourceName: shares.resourceName,
+  resourceId: shares.resourceId,
+  actions: shares.actions,
+  live: shares.live,
+  publishedRevision: sql<string | null>`left(${shares.revision}, 12)`,
+  indexed: shares.indexPublic,
+  passphraseRequired: shares.passphraseRequired,
+  limit: shares.limit,
+  maxFiles: sql<number | null>`case when ${shares.resourceType} = 'drop' then ${shares.maxFiles} end`,
+  maxBytes: sql<number | null>`case when ${shares.resourceType} = 'drop' then ${shares.maxBytes} end`.mapWith(Number)
+}
 
 /** @internal */
 export const accessInventory = Effect.fn("Access.inventory")(function*(
@@ -97,28 +115,65 @@ export const accessInventory = Effect.fn("Access.inventory")(function*(
     case "shares": {
       const { where, order } = page(shares, sql`coalesce(${shares.createdAt}, 0)`)
 
-      return yield* tx.select({
+      const grants = yield* tx.select({
         id: shares.id,
+        ...shareTerms,
         app: shares.app,
-        audience: shares.audience,
-        resource: shares.resourceType,
-        actions: shares.actions,
+        slug: installations.slug,
+        installationRevision: shares.installationRevision,
+        createdAt: shares.createdAt,
         uses: shares.uses,
         expires: shares.expiresAt,
-        revoked: shares.revokedAt
+        revoked: shares.revokedAt,
+        unavailable: sql<boolean>`
+          (${shares.guestId} is not null and ${guests.disabled} is distinct from false)
+          or (${shares.installationRevision} is not null and (
+            ${installations.revision} is distinct from ${shares.installationRevision}
+            or ${installations.status} <> 'active' or not ${installations.healthy}
+            or ${installations.restoring} is not null or ${installations.credential} is null
+            or not (${installations.grants} ? (case when ${shares.resourceType} = 'document'
+              then 'sharing.documents' else 'storage.objects.share' end))
+          ))`
       })
-        .from(shares).where(where).orderBy(...order).limit(50)
+        .from(shares)
+        .leftJoin(installations, sql`${installations.id}::text = ${shares.app}`)
+        .leftJoin(guests, eq(guests.id, shares.guestId))
+        .where(where).orderBy(...order).limit(50)
+
+      return grants.map(({ unavailable, slug, ...grant }) => {
+        const app = slug ?? grant.app
+        const name = (grant.resourceName ?? grant.resource) + " · " + grant.resourceId.slice(0, 8)
+        const row = { ...grant, app, name }
+
+        if (grant.revoked !== null) return { ...row, status: "Revoked" }
+        if (grant.expires <= call.now) return { ...row, status: "Expired" }
+        if (unavailable || (grant.installationRevision === null && !call.apps.includes(grant.app))) {
+          return { ...row, status: "Unavailable" }
+        }
+        if (grant.limit !== null && grant.uses >= grant.limit) return { ...row, status: "Limit reached" }
+
+        return { ...row, status: "Active" }
+      })
     }
     case "audit": {
       const { where, order } = page(events, events.at)
 
-      return yield* tx.select({
+      const records = yield* tx.select({
         id: events.id,
         action: events.action,
         decision: events.decision,
         at: events.at,
-        trace: events.trace
-      }).from(events).where(where).orderBy(...order).limit(50)
+        trace: events.trace,
+        actor: events.actor,
+        target: events.target,
+        grant: { ...shareTerms, applicationId: shares.app, grantExpires: shares.expiresAt }
+      }).from(events)
+        .leftJoin(shares, sql`${events.action} like 'share.%' and ${events.target} = ${shares.id}::text`)
+        .where(where).orderBy(...order).limit(50)
+
+      return records.map(({ actor, target, grant, ...record }) =>
+        record.action.startsWith("share.") ? { ...record, actor, target, ...grant } : record
+      )
     }
   }
 })

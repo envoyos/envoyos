@@ -123,7 +123,7 @@ export function display(key: string, value: unknown): string {
     if (key === "expires" && value === 253402300799999) return "Ongoing"
     if (
       value > 1e11 && value <= 8.64e15 &&
-      /at$|redeemUntil|created|updated|started|finished|deadline|heartbeat|expires|checked|verified|due|lastuse|occurred|detected|acknowledged|resolved|^target$|^to$|^from$/i
+      /at$|redeemUntil|created|updated|started|finished|deadline|heartbeat|expires|checked|verified|due|lastuse|revoked|occurred|detected|acknowledged|resolved|^target$|^to$|^from$/i
         .test(key)
     ) return readableTime(value)
     if (key === "bytes") return value.toLocaleString() + " B"

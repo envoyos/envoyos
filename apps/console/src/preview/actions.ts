@@ -342,6 +342,7 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       confirm: { confirmed: true },
       narrow: { actions: row.actions, revision: Number(row.revision) + 1 },
       reset: { status: "Reset" },
+      unpublish: { revoked: Date.now(), status: "Revoked" },
       disable: { disabled: true, status: "Disabled" },
       stop: { status: "Cancelled" },
       close: { closed: true, status: "Closed" },

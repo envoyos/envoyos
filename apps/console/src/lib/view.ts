@@ -30,7 +30,6 @@ export const collectionOnly = new Set<Page>([
   "cache",
   "search",
   "guests",
-  "shares",
   "sessions",
   "credentials",
   "notifications",

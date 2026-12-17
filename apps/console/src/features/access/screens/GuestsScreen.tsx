@@ -21,10 +21,12 @@ export function GuestsScreen() {
 
   return (
     <ResourceList
+      rows={rows.map((row) => state(row) === "Active" ? { ...row, guestId: row.guest } : row)}
       header={
         <div className="px-5 pt-4 text-sm text-fg-muted">
           <a className="text-fg underline" href={href("applications")}>Open an application</a>{" "}
-          to invite a guest. Confirm their ID here after they claim the link.
+          to invite a guest. Confirm their ID here after they claim the link. Copy an active guest’s ID to share an
+          individual item with them.
           {review.length > 0 && (
             <p role="status" className="mt-2 text-warning-fg">
               Check whether {review.map((row) => String(row.name) + " in " + String(row.app)).join(", ")}{" "}

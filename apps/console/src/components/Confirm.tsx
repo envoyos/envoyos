@@ -14,6 +14,7 @@ import { Schema } from "effect"
 import { useEffect, useState } from "react"
 
 import { GuestActions } from "../features/access/components/GuestActions.tsx"
+import { shareTerms } from "../features/access/model/shares.ts"
 import { accessFailure, failureTag } from "../lib/accessFailure.ts"
 import { type Change, labels } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
@@ -40,6 +41,7 @@ export function Confirm(
 ) {
   const [started, setStarted] = useState(false)
   const { action, row } = change
+  const grant = action === "unpublish" ? shareTerms(row) : undefined
   const available = Schema.is(Schema.Array(Schema.String))(row.actions) ? row.actions : []
   const [permissions, setPermissions] = useState<ReadonlyArray<string>>(available)
   const [recipient, setRecipient] = useState("")
@@ -148,6 +150,16 @@ export function Confirm(
             <>
               <p>Clear the permissions to remove. To expand access, revoke this grant and invite the person again.</p>
               <GuestActions available={available} selected={permissions} update={setPermissions} />
+            </>
+          )}
+          {grant && (
+            <>
+              <p>{String(row.app)} · {grant.recipient} · {grant.scope}</p>
+              <p>{grant.access} · Expires {display("expires", row.expires)}</p>
+              <p>
+                This stops new requests and ends viewer sessions. Downloaded copies remain with recipients. Direct
+                download URLs can still work until they expire.
+              </p>
             </>
           )}
           {action === "disableGuest" && (

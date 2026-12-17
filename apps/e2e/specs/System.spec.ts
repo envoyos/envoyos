@@ -774,6 +774,26 @@ test("Console applies reviewed permissions immediately and respects operator loc
   await expect(page.getByRole("link", { name: "library.example.com" })).toHaveCount(0)
 })
 
+test("Console reviews the recipient and revokes a share after its last opening", async ({ page }) => {
+  await page.goto(origins.api.replace("api.", "console.") + "/shares?preview=workspace")
+  await page.getByRole("link", { name: "Project notes" }).click()
+
+  const review = page.getByRole("complementary", { name: "Properties" })
+  await expect(review).toContainText("Link with passphrase · Fixed revision")
+  await expect(review).toContainText("Limit reached")
+  await expect(review.getByRole("link", { name: "share.create" })).toBeVisible()
+
+  await review.getByRole("button", { name: "Revoke share" }).click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toContainText("preview, comment")
+  await expect(dialog).toContainText("ends viewer sessions")
+  await dialog.getByRole("button", { name: "Revoke share" }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await expect(review).toContainText("Revoked")
+  await expect(review.getByRole("button", { name: "Revoke share" })).toHaveCount(0)
+})
+
 test("Console reviews guest access, checks the recipient and reduces an active grant", async ({ page }) => {
   const consoleOrigin = origins.api.replace("api.", "console.")
   const dialog = page.getByRole("dialog")

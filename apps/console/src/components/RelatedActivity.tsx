@@ -14,6 +14,7 @@ import { display, type Entry, keyOf, state, title, type View } from "../lib/reco
 import { Status } from "./Status.tsx"
 
 const sections = {
+  audit: ["Recent share activity", CalendarIcon, "at"],
   "agent-runs": ["Recent agent runs", PlayIcon, "updated"],
   machines: ["Machines", MonitorIcon, "heartbeat"],
   executions: ["Recent requests", ZapIcon, "started"],

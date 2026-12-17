@@ -15,7 +15,7 @@ export function Breakdown({ label, groups }: { label: string; groups: ReadonlyAr
 
   if (!total || groups.some(([, count]) => !Number.isFinite(count) || count < 0)) return null
 
-  const colors = ["bg-accent-solid", "bg-teal-500", "bg-icon-muted", "bg-amber-500"]
+  const colors = ["bg-accent-solid", "bg-teal-500", "bg-icon-muted", "bg-amber-500", "bg-rose-500"]
 
   return (
     <section data-surface="card" className="mx-3 mt-4 mb-2 rounded-xl bg-panel p-4 @min-[720px]:mx-[22px]">
@@ -34,7 +34,7 @@ export function Breakdown({ label, groups }: { label: string; groups: ReadonlyAr
         {groups.map(([name, count], index) => (
           <div key={name} className="flex items-center gap-2">
             <dt className="flex items-center gap-1.5 text-fg-muted">
-              <span className={"size-2 rounded-sm " + colors[index]} />
+              <span className={"size-2 rounded-sm " + colors[index % colors.length]} />
               {name}
             </dt>
             <dd className="tabular-nums font-medium">

@@ -618,7 +618,48 @@ export function createWorld(scenario: string) {
       expires: 253402300799999,
       actions: ["notes.read", "notes.write"]
     }],
-    shares: [{ name: "Project notes", id: "share-1", app: "drive", audience: "link", uses: 3, actions: ["preview"] }],
+    shares: [{
+      name: "Project notes",
+      resource: "document",
+      resourceId: "note-1",
+      publishedRevision: "7d361c290cb3",
+      live: false,
+      id: "share-1",
+      app: "journal",
+      audience: "link",
+      passphraseRequired: true,
+      status: "Limit reached",
+      expires: now + 86400000,
+      limit: 3,
+      uses: 3,
+      actions: ["preview", "comment"]
+    }, {
+      name: "Family album",
+      resource: "file",
+      resourceId: "album-1",
+      live: true,
+      id: "share-2",
+      app: "drive",
+      guest: "family-1",
+      audience: "guest",
+      status: "Active",
+      expires: now + 86400000,
+      uses: 1,
+      actions: ["preview", "download"]
+    }, {
+      name: "Collect photos",
+      resource: "drop",
+      resourceId: "drop-1",
+      maxFiles: 12,
+      maxBytes: 52428800,
+      id: "share-3",
+      app: "drive",
+      audience: "link",
+      status: "Unavailable",
+      expires: now + 86400000,
+      uses: 0,
+      actions: ["upload"]
+    }],
     sessions: [{ name: "Owner", kind: "owner", verified: now - minute, expires: now + 86400000 }],
     devices: [
       { name: "vps-primary", id: "worker-1", kind: "worker", app: "drive", lastUse: now - minute },
@@ -633,7 +674,22 @@ export function createWorld(scenario: string) {
       lastUsedAt: now - 8 * minute,
       dependents: ["Tide inbox", "Personal mail"]
     }],
-    audit: [{ action: "device.approve", decision: "Allowed", at: now - 33 * minute, trace }],
+    audit: [
+      { action: "device.approve", decision: "Allowed", at: now - 33 * minute, trace },
+      {
+        id: "entry-1",
+        action: "share.create",
+        decision: "allow",
+        target: "share-1",
+        actor: "owner",
+        resourceId: "note-1",
+        audience: "link",
+        actions: ["preview", "comment"],
+        grantExpires: now + 86400000,
+        at: now - 40 * minute,
+        trace
+      }
+    ],
     updates: [{
       version: "0.2.0",
       available: "0.3.0",

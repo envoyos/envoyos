@@ -99,7 +99,7 @@ function Property({ row, column }: { row: Entry; column: Column }) {
   if (column.field === "trace" && typeof row.trace === "string" && row.trace) {
     return <Identifier value={row.trace} href={href("traces", row.trace.split(":")[0])} />
   }
-  if (["resourceId", "correlation", "causation"].includes(column.field) && value !== "—") {
+  if (["guestId", "resourceId", "correlation", "causation"].includes(column.field) && value !== "—") {
     return <Identifier value={value} />
   }
   if (column.field === "progress" && typeof row.progress === "number") {

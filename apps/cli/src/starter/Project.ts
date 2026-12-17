@@ -7,88 +7,74 @@ import { platformVersion } from "@envoyos/protocol/Version"
 import { Manifest } from "@envoyos/sdk/Application"
 import { Schema } from "effect"
 
-import { assistantFiles, assistantWeb } from "./Assistant.ts"
 import { automationFiles, automationManifest } from "./Automation.ts"
 import { development, developmentFiles } from "./Development.ts"
-import { documentFiles } from "./Documents.ts"
 import { serverFiles } from "./Server.ts"
 import { webDependencies, webFiles } from "./Web.ts"
 
 const json = (value: object) => JSON.stringify(value, null, 2) + "\n"
 
 /** @internal */
-export function project(id: string, name: string, mode: "system" | "custom" | "headless") {
+export function project(
+  id: string,
+  name: string,
+  mode: "system" | "custom" | "headless",
+  profile: "data" | "background" | "static" = "data"
+) {
   const browser = mode !== "headless"
   const system = mode === "system"
-  const manifest = {
-    id,
-    name,
-    description: "A private collection of journal entries.",
-    version: "0.0.1",
-    surfaces: browser ? ["api", "web", "worker"] as const : ["api", "worker"] as const,
-    database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
-    ...automationManifest,
-    resources: [{ name: "entry", label: "Entry" }],
-    intelligence: [
-      { role: "summarization", title: "Summarize drafts", modes: ["text"], streaming: false, tools: false },
-      { role: "classification", title: "Suggest tags", modes: ["structured"], streaming: false, tools: false },
-      { role: "rewriting", title: "Rewrite drafts", modes: ["text"], streaming: false, tools: false },
-      { role: "embeddings", title: "Related entries", modes: ["embedding"], streaming: false, tools: false }
-    ] as const,
-    capabilities: {
-      required: ["entries.read", "entries.write"],
-      optional: [
-        "jobs.run",
-        "events.publish",
-        "events.receive",
-        "notifications.send",
-        "telegram.commands",
-        "mcp.tools",
-        "telemetry.emit",
-        "intelligence.use",
-        "connections.list",
-        "connections.execute",
-        "search.index",
-        "search.content",
-        "search.semantic",
-        "storage.objects.reserve",
-        "storage.objects.write",
-        "storage.objects.publish",
-        "storage.objects.read",
-        "storage.objects.share"
-      ]
-    }
-  }
-  const decoded = Schema.decodeUnknownSync(Manifest)({ format: 1, ...manifest }, { onExcessProperty: "error" })
+  const tool = profile === "static"
+  const jobs = profile === "background"
+  const decoded = Schema.decodeUnknownSync(Manifest)(
+    {
+      format: 1,
+      id,
+      name,
+      profile,
+      version: "0.0.1",
+      description: tool ? "Count words locally." : "A private notebook.",
+      surfaces: [...browser ? ["web"] : [], ...tool ? [] : ["api"], ...jobs ? ["worker"] : []],
+      capabilities: {
+        required: tool ? [] : ["notes.read", "notes.write", ...jobs ? ["jobs.run"] : []],
+        optional: tool ? [] : ["telemetry.emit"]
+      },
+      ...tool ? {} : {
+        database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
+        resources: [{ name: "note", label: "Note" }]
+      },
+      ...jobs ? automationManifest : {}
+    },
+    { onExcessProperty: "error" }
+  )
 
   const packageJson = {
     name: id,
-    version: manifest.version,
+    version: decoded.version,
     private: true,
     type: "module",
     packageManager: "pnpm@12.29.0",
     engines: { node: ">=26.15.0 <27" },
     scripts: {
-      dev: "node Dev.ts",
-      "dev:logs": "docker compose --env-file .env.dev.local logs postgres",
-      "dev:stop": "docker compose --env-file .env.dev.local down",
-      "dev:reset": "docker compose --env-file .env.dev.local down --volumes",
-      ...(browser ? { preview: "vite web --mode preview --host 127.0.0.1" } : {}),
-      migrate: "node server/Migrate.ts",
+      ...tool ? { dev: "vite web --host 127.0.0.1" } : {
+        dev: "node Dev.ts",
+        "dev:logs": "docker compose --env-file .env.dev.local logs postgres",
+        "dev:stop": "docker compose --env-file .env.dev.local down",
+        "dev:reset": "docker compose --env-file .env.dev.local down --volumes",
+
+        migrate: "node server/Migrate.ts",
+        start: "node dist/server/Main.js"
+      },
       test: "vitest run",
       check: (browser ? "vite build web && " : "") + "tsc --noEmit && vitest run",
-      build: (browser ? "vite build web && " : "") + "tsc -p tsconfig.server.json",
-      start: "node dist/server/Main.js"
+      build: (browser ? "vite build web && " : "") + "tsc -p tsconfig.server.json"
     },
     dependencies: {
-      "@effect/platform-node": "4.2.1",
-      "@envoyos/runtime": platformVersion,
+      ...tool ? {} : { "@effect/platform-node": "4.2.1", "@envoyos/runtime": platformVersion },
       "@envoyos/sdk": platformVersion,
       effect: "4.2.1",
       ...(browser ?
         {
-          "@effect/atom-react": "4.2.1",
-          "@envoyos/react": platformVersion,
+          ...tool ? {} : { "@effect/atom-react": "4.2.1", "@envoyos/react": platformVersion },
           ...(system ? { "@envoyos/ui": platformVersion } : {}),
           react: "19.3.1",
           "react-dom": "19.3.1",
@@ -98,7 +84,7 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
     },
     devDependencies: {
       "@effect/vitest": "4.2.1",
-      "@envoyos/testing": platformVersion,
+      ...tool ? {} : { "@envoyos/testing": platformVersion },
       "@types/node": "26.6.12",
       typescript: "7.0.2",
       vitest: "5.1.2",
@@ -108,15 +94,17 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
   const server = ["app.ts", "server/**/*.ts", "shared/**/*.ts"]
 
   return {
-    ...assistantFiles,
-    ...automationFiles,
-    ...serverFiles,
-    ...documentFiles,
-    ...developmentFiles,
+    ...tool ?
+      {
+        ".gitignore": developmentFiles[".gitignore"],
+        ".dockerignore": "*\n!dist/\ndist/*\n!dist/web/\n",
+        Dockerfile: "FROM scratch\nCOPY dist/web/ /public/\n",
+        "pnpm-workspace.yaml": developmentFiles["pnpm-workspace.yaml"],
+        ".github/workflows/release.yml": developmentFiles[".github/workflows/release.yml"]
+      } :
+      { ...developmentFiles, ...serverFiles(jobs), "Dev.ts": development(!browser) },
+    ...jobs ? automationFiles : {},
     ".node-version": "26.15.0\n",
-    ".gitignore": developmentFiles[".gitignore"] + (browser ? "web/src/routeTree.gen.ts\n" : ""),
-    ".env.example": developmentFiles[".env.example"] + (browser ? "WEB_PORT=5173\n" : ""),
-    "Dev.ts": development(!browser),
     "package.json": json(packageJson),
     "tsconfig.json": json({
       compilerOptions: {
@@ -157,91 +145,34 @@ export function project(id: string, name: string, mode: "system" | "custom" | "h
 
 export const application = Application.make(${json(decoded).trim()})
 `,
-    "README.md": `# ${id}
+    "README.md": `# ${name}
 
-Use Node 26.15.0, pnpm 12.29.0 and Docker Compose v2. Run \`pnpm install\` and commit pnpm-lock.yaml.
-Run \`pnpm dev\` and open ${browser ? "http://127.0.0.1:5173" : "http://127.0.0.1:4100/openapi.json"}.
-${browser ? "Run `pnpm preview` separately for the in-memory UI fixture. Reloading clears its edits.\n" : ""}
-The API at http://127.0.0.1:4100 serves one local developer. Anyone who can reach it can change entries.
-Keep it on loopback. Never publish it or put it behind a public proxy. Local development skips host authentication.
-No provider keys are required. Optional storage and search declarations require explicit grants when installed.
-
-### Save an entry
-
-\`\`\`sh
-curl -f http://127.0.0.1:4100/health
-curl -f http://127.0.0.1:4100/api/entries --json '{"title":"First day","content":"A new journal."}'
-curl -f http://127.0.0.1:4100/api/entries
-\`\`\`
-
-Use PUT with both fields or DELETE at /api/entries/{id}. Read /openapi.json for the full schema.
-Restart the app to confirm the entry persists. Development creates a local PostgreSQL volume.
-Ctrl+C stops the application. Use \`pnpm dev:logs\` for diagnostics and \`pnpm dev:stop\` to stop PostgreSQL.
-Only \`pnpm dev:reset\` removes this project's local database volume. Keep .env.dev.local private.
-
-To use your own **dedicated** database, export DATABASE_URL before starting. See .env.example for port overrides.
-Only development runs migrations at startup. Before starting an installed server, run
-\`node dist/server/Migrate.js\` with the migration role. Use a separate runtime role for the API.
-
-### Sync and move data
-
+Use Node 26.15.0 and pnpm 12.29.0${tool ? "" : " with Docker Compose v2"}.
+Run pnpm install, commit the lockfile and run pnpm dev.
+Open http://127.0.0.1:${browser ? "5173" : "4100/openapi.json"}.
 ${
-  browser
-    ? "Save while disconnected in a signed-in tab. Use Sync now after reconnecting. Resolve conflicting edits by choosing a version. Devices & export lets you stop a device, download a JSON archive and check an import before applying it.\n"
+  tool ?
+    "Text stays in your browser. Only dist/web is public. Use a data app for private data or privileged services." :
+    `
+The loopback API trusts local callers. Never expose this development server to the network.
+Save a note with the command below. Reuse the same operation UUID only for identical retries.
+
+    curl http://127.0.0.1:4100/api/notes --json '{"operation":"79e26fb2-7236-4581-80b5-41cb6536ce31","title":"First","content":"Hello"}'
+
+Restart pnpm dev and read /api/notes. Download /api/archive before removal.
+Stop the database with pnpm dev:stop. Only pnpm dev:reset deletes the development volume.
+For schema changes append version 2 in server/Migrations.ts and restart twice.
+Production runs migrations separately with node dist/server/Migrate.js. Sign in via /auth/login.
+${
+  jobs
+    ? "Installed deletes enqueue note.cleanup in the same transaction. Check Console → Runs for execution history. Local deletes clean up immediately."
     : ""
 }
-POST /api/sync/pull with a device UUID and null cursor for the first snapshot. Persist changes and the cursor together.
-POST /api/sync/push with the device, operation UUID, entry ID, base revision and value. Use null to delete.
-Reuse the operation UUID and exact payload on retry. Keep both versions until the owner resolves a conflict.
-Stopping a device blocks its sync ID. It cannot erase local copies or revoke login credentials.
-Installed attachments require object grants. Local files live in PostgreSQL. The inline limit is 1 MiB per file.
-A shared link gives anyone with the URL access to the attached version for 24 hours. Revoke it from Devices & export.
-Detaching the file does not revoke a link or erase earlier downloads.
-Writing tools are optional. Grant intelligence.use and assign roles in Console. Private requests need a local model. Related entries compares up to five recent entries. Grant connections.list and connections.execute for GitHub. Bind github.issues.list to the journal slot. The app never sends a draft to GitHub.
-
-Use GET /api/archive for synced entries and attachments. Store it privately.
-POST /api/archive with the archive and a null review. Send the returned review with the same archive to import.
-The archive excludes login, device and sharing state. A duplicate import reports conflicts.
-
-### Automate entries
-
-Grant jobs.run to enable the outbound worker. POST to /system/schedules with the installation UUID as app,
-digest.weekly as job, {} as input, a weekly rule, catch_up_once as misfire and 3600000 as expiresAfterMs. Grant notifications.send for the summary.ready category.
-It reports the number of entries updated in the last seven days. It never sends their contents.
-Grant telegram.commands and link your private chat to capture text with the capture command.
-Grant mcp.tools and authorize the append tool on an MCP client to request a new entry with title and content.
-Approve each write in Console. For automations grant events.receive and map title and content to entry.create.
-Retries use one receipt per run. A manual rerun creates another entry.
-
-Grant events.publish for entry.created. The outbox sends the entry ID and revision on an owner request.
-Automation writes do not emit this event. Grant telemetry.emit for request timings.
-All of these grants are optional. Local editing works without a worker.
-
-### Add a second feature
-
-1. Add a tags table in server/Migrations.ts as version 4. Leave existing steps unchanged.
-2. Define a tag schema and a tags group with GET /api/tags in shared/Api.ts.
-3. Implement the group in server/Tags.ts using SqlClient. Provide both groups to the API layer in server/Entries.ts.
-4. Test empty and populated results. Restart twice to check migration replay.${
-  browser ? " Add a tags route under web/src/routes." : ""
+`
 }
-
-### Verify a release
-
-Run \`pnpm check\`, \`envoyos app build\` and \`envoyos app release --dry-run\`.
-Keep the version in app.ts and package.json identical. The workflow verifies the build and Docker image without publishing.
-A private registry must be reachable inside the builder. Use \`docker build --secret id=npmrc,src=.npmrc .\` to supply its settings.
-For an installed app, set ENVOYOS_ISSUER to the HTTPS API origin, ENVOYOS_ORIGIN to this app’s HTTPS origin,
-ENVOYOS_INSTALLATION to its UUID and ENVOYOS_CREDENTIAL to its enrolled secret. Keep the secret on the server.
-Preserve the public Host header. Start sign-in at /auth/login. The server checks entries.read or entries.write on each request.
-A confirmed reader invitation grants read access to the entire journal. Only the owner may write.
-
-Run \`pnpm start\` with DATABASE_URL for the compiled API. Without installation settings the server accepts only loopback traffic.
-${browser ? "Installed servers serve the browser from dist/web.\n" : ""}`,
-    "AGENTS.md": `Keep app.ts and shared/Api.ts browser-safe. Derive clients and routes from the same contract.
-Use Effect Layers for services, tagged errors for domain failures and numbered, append-only migrations.
-Run pnpm check and pnpm build before handing off a change. Never commit secrets or expose the development API.
+Verify with pnpm check, envoyos app build and envoyos app release --dry-run.
+Build the image with docker build -t ${id}:local . after verification.
 `,
-    ...(browser ? { ...webFiles(id, name, system), ...assistantWeb } : {})
+    ...browser ? webFiles(name, system, tool, jobs) : {}
   } satisfies Record<string, string>
 }

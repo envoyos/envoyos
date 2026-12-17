@@ -11,10 +11,13 @@ it.effect("binds the release feed to the installed publisher, app, tag and signe
     const manifest = {
       format: 1,
       id: "journal",
+      profile: "data",
       name: "Journal",
       description: "Private notes",
       version: "1.2.0",
-      capabilities: { required: ["entries.read"], optional: [] }
+      surfaces: ["web", "api"],
+      capabilities: { required: ["entries.read"], optional: [] },
+      database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
     } as const
     const { signed, publisher } = yield* signRelease(
       manifest,

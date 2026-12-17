@@ -45,6 +45,7 @@ export const Deployment = Schema.Struct({
   issuer: Schema.String,
   image: Release.fields.image,
   manual: Schema.Boolean,
+  static: Schema.optionalKey(Schema.Literal(true)),
   database: Release.fields.manifest.fields.database,
   managed: Schema.optionalKey(Schema.Boolean),
   port: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 }))

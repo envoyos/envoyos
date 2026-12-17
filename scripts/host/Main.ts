@@ -6,8 +6,9 @@
 import { Console, Effect, FileSystem, Option, Schedule } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
-import { deployApplication, manageApplication, reconcile } from "./AppLifecycle.ts"
+import { deployApplication, manageApplication } from "./AppLifecycle.ts"
 import { operatorHost } from "./AppOperator.ts"
+import { reconcile } from "./AppReconcile.ts"
 import { recoverApplication } from "./AppRecovery.ts"
 import { authorCommands } from "./AppRelease.ts"
 import { example } from "./Configuration.ts"
@@ -16,6 +17,8 @@ import { installation } from "./Installation.ts"
 import { type Action, operate, tick } from "./Lifecycle.ts"
 import { recoverKit } from "./RecoverKit.ts"
 import { runtime } from "./Runtime.ts"
+
+export { staticFiles } from "./StaticBundle.ts"
 
 const exclusive = <A, E, R>(job: Effect.Effect<A, E, R>) => Effect.scoped(Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem

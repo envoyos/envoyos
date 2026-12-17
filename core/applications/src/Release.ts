@@ -32,8 +32,17 @@ export const Release = Schema.Struct({
   ),
   notes: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2000)))
 }).check(
+  // A release without a profile can only describe a server, never a static utility.
+  Schema.makeFilter(({ manifest }) =>
+    !!manifest.profile || (
+      manifest.surfaces?.includes("api") && manifest.surfaces.includes("worker") === !!manifest.jobs?.length
+    ) || "Expected a server API and a worker for declared jobs"
+  ),
   Schema.makeFilter(({ manifest, manifestDigest, schema, version, features }) =>
     manifest.version === version && sha256Hex(JSON.stringify(manifest)) === manifestDigest &&
+    (manifest.profile === "static"
+      ? features.length === 1 && features[0] === "http" && schema.min === 1 && schema.max === 1
+      : features.length === 3) &&
     schema.min <= schema.max && new Set(features).size === features.length &&
     !["alpha", "beta", "uikit", "favicon"].includes(manifest.id)
   )

@@ -8,6 +8,7 @@ import { Effect, Schema } from "effect"
 
 import { applicationProxy, type Deployment, members, workload } from "./AppCompose.ts"
 import { docker, type OperatorHost } from "./AppOperator.ts"
+import { removeStatic, stageStatic, staticReady } from "./StaticApp.ts"
 
 /** @internal */
 export const reload =
@@ -86,6 +87,23 @@ export const route = Effect.fn("Host.route")(
     const name = workload(app)
     const network = name + "_front"
     const path = "/tmp/routes/" + name + ".caddy"
+    if (app.static) {
+      if (!enabled) {
+        yield* docker([
+          "exec",
+          edge,
+          "sh",
+          "-ec",
+          "if test -f \"$1\"; then rm -f \"$1\"; " + reload + "; fi",
+          "sh",
+          path
+        ])
+        yield* removeStatic(edge, app)
+      } else if (!(yield* staticReady(edge, app))) {
+        yield* publish(edge, path, yield* stageStatic(edge, app))
+      }
+      return
+    }
     const internal = "/tmp/routes/" + name + "-issuer.caddy"
     const exists = yield* docker(["network", "ls", "--filter", "name=^" + network + "$", "-q"])
     const attached = exists ? yield* members(network, host.project) : ""

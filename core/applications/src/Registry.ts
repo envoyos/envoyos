@@ -20,6 +20,9 @@ export type Installation = typeof installations.$inferSelect
 /** @internal */
 export class Conflict extends Schema.TaggedError<Conflict>()("Conflict", {}) {}
 
+const canEnable = (row: Installation) =>
+  row.status === "disabled" && row.healthy && (row.release.manifest.profile === "static" || !!row.credential)
+
 /** @internal */
 export const visible = (row: Installation & { lastUsed?: number | null }) => ({
   id: row.id,
@@ -40,7 +43,7 @@ export const visible = (row: Installation & { lastUsed?: number | null }) => ({
     : row.name !== null
     ? "owner" as const
     : "publisher" as const,
-  canEnable: row.status === "disabled" && row.healthy && !!row.credential,
+  canEnable: canEnable(row),
   nameLocked: row.lockedName !== null,
   lastUsed: row.lastUsed ?? null,
   ...row.release.manifest.capabilities
@@ -68,7 +71,10 @@ export const listActive = (call: Call) =>
 export const active = Effect.fn("Registry.active")(function*(call: Call, id: string) {
   if (!Schema.is(Schema.String.check(Schema.isUUID()))(id)) return yield* denied
   const [row] = yield* call.tx.select().from(installations).where(eq(installations.id, id)).for("share")
-  if (!row || row.restoring || row.status !== "active" || !row.healthy || !row.credential) return yield* denied
+  if (
+    !row || row.restoring || row.status !== "active" || !row.healthy || row.release.manifest.profile === "static" ||
+    !row.credential
+  ) return yield* denied
   return { ...row, credential: row.credential }
 })
 
@@ -204,7 +210,7 @@ export const change = Effect.fn("Registry.change")(function*(call: Call, id: str
   const patch: Partial<Installation> = { revision: row.revision + 1 }
   switch (input.action) {
     case "enable":
-      if (row.status !== "disabled" || !row.credential || !row.healthy) return yield* new Conflict()
+      if (!canEnable(row)) return yield* new Conflict()
       patch.status = "active"
       break
     case "disable":

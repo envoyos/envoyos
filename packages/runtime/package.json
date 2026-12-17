@@ -16,101 +16,121 @@
   "type": "module",
   "exports": {
     "./Access": {
+      "browser": null,
       "workspace-source": "./src/Access.ts",
       "types": "./dist/Access.d.ts",
       "default": "./dist/Access.js"
     },
     "./Database": {
+      "browser": null,
       "workspace-source": "./src/Database.ts",
       "types": "./dist/Database.d.ts",
       "default": "./dist/Database.js"
     },
     "./Server": {
+      "browser": null,
       "workspace-source": "./src/Server.ts",
       "types": "./dist/Server.d.ts",
       "default": "./dist/Server.js"
     },
     "./Session": {
+      "browser": null,
       "workspace-source": "./src/Session.ts",
       "types": "./dist/Session.d.ts",
       "default": "./dist/Session.js"
     },
     "./Installed": {
+      "browser": null,
       "workspace-source": "./src/Installed.ts",
       "types": "./dist/Installed.d.ts",
       "default": "./dist/Installed.js"
     },
     "./Sync": {
+      "browser": null,
       "workspace-source": "./src/Sync.ts",
       "types": "./dist/Sync.d.ts",
       "default": "./dist/Sync.js"
     },
     "./Portability": {
+      "browser": null,
       "workspace-source": "./src/Portability.ts",
       "types": "./dist/Portability.d.ts",
       "default": "./dist/Portability.js"
     },
     "./Storage": {
+      "browser": null,
       "workspace-source": "./src/Storage.ts",
       "types": "./dist/Storage.d.ts",
       "default": "./dist/Storage.js"
     },
     "./Sharing": {
+      "browser": null,
       "workspace-source": "./src/Sharing.ts",
       "types": "./dist/Sharing.d.ts",
       "default": "./dist/Sharing.js"
     },
     "./Processing": {
+      "browser": null,
       "workspace-source": "./src/Processing.ts",
       "types": "./dist/Processing.d.ts",
       "default": "./dist/Processing.js"
     },
     "./Search": {
+      "browser": null,
       "workspace-source": "./src/Search.ts",
       "types": "./dist/Search.d.ts",
       "default": "./dist/Search.js"
     },
     "./Cache": {
+      "browser": null,
       "workspace-source": "./src/Cache.ts",
       "types": "./dist/Cache.d.ts",
       "default": "./dist/Cache.js"
     },
     "./Services": {
+      "browser": null,
       "workspace-source": "./src/Services.ts",
       "types": "./dist/Services.d.ts",
       "default": "./dist/Services.js"
     },
     "./Workflow": {
+      "browser": null,
       "workspace-source": "./src/Workflow.ts",
       "types": "./dist/Workflow.d.ts",
       "default": "./dist/Workflow.js"
     },
     "./Outbox": {
+      "browser": null,
       "workspace-source": "./src/Outbox.ts",
       "types": "./dist/Outbox.d.ts",
       "default": "./dist/Outbox.js"
     },
     "./Jobs": {
+      "browser": null,
       "workspace-source": "./src/Jobs.ts",
       "types": "./dist/Jobs.d.ts",
       "default": "./dist/Jobs.js"
     },
     "./Events": {
+      "browser": null,
       "workspace-source": "./src/Events.ts",
       "types": "./dist/Events.d.ts",
       "default": "./dist/Events.js"
     },
     "./Worker": {
+      "browser": null,
       "workspace-source": "./src/Worker.ts",
       "types": "./dist/Worker.d.ts",
       "default": "./dist/Worker.js"
     },
     "./Notifications": {
+      "browser": null,
       "workspace-source": "./src/Notifications.ts",
       "types": "./dist/Notifications.d.ts",
       "default": "./dist/Notifications.js"
     },
     "./Telemetry": {
+      "browser": null,
       "workspace-source": "./src/Telemetry.ts",
       "types": "./dist/Telemetry.d.ts",
       "default": "./dist/Telemetry.js"

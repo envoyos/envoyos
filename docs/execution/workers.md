@@ -38,7 +38,7 @@ The equivalent owner routes live under `/system/machines`. Use a fresh owner ses
 
 ## Run an installed application worker
 
-Declare jobs in the signed manifest and grant `jobs.run`. Each job may require additional grants. Run `run(manifest, handlers, capacity)` from `@envoyos/runtime/Worker` with `FetchHttpClient.layer`. Set `ENVOYOS_ISSUER` to the API HTTPS origin, `ENVOYOS_INSTALLATION` to the installation UUID and `ENVOYOS_CREDENTIAL` to the backend credential. Keep it off the browser. Journal starts this worker with the installed API. The default is two slots.
+Declare jobs in the signed manifest and grant `jobs.run`. Each job may require additional grants. Run `run(manifest, handlers, capacity)` from `@envoyos/runtime/Worker` with `FetchHttpClient.layer`. Set `ENVOYOS_ISSUER` to the API HTTPS origin, `ENVOYOS_INSTALLATION` to the installation UUID and `ENVOYOS_CREDENTIAL` to the backend credential. Keep it off the browser. The background Notes starter starts this worker with the installed API. The default is two slots.
 
 List required operations in the job’s `capabilities` and additional operations in `optionalCapabilities`. An optional operation still needs an active grant when called. The runtime provides an `InstalledSession` scoped to the current assignment and its owner. For MCP, check `assignment.tool` against the selected tool and its write risk before changing data.
 

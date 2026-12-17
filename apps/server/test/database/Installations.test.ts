@@ -33,42 +33,55 @@ const desktop = {
 
 function publisher(slug: string, background = false) {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519")
-  return (version: string) => {
-    const manifest = {
-      format: 1,
-      id: slug,
-      name: slug,
-      description: "Test application",
-      version,
-      surfaces: ["web", "api"],
-      desktop,
-      resources: [{ name: "entry", label: "Entry" }],
-      intelligence: [{
-        role: "summary",
-        title: "Summarize",
-        modes: ["text", "structured"],
-        streaming: true,
-        tools: false
-      }],
-      capabilities: {
-        required: ["entries.read"],
-        optional: [
-          "services.background",
-          "entries.write",
-          "search.index",
-          "intelligence.use",
-          "connections.list",
-          "agents.run"
-        ]
+  return (version: string, utility = false) => {
+    const manifest = utility ?
+      {
+        format: 1,
+        id: slug,
+        profile: "static",
+        name: slug,
+        description: "Test utility",
+        version,
+        surfaces: ["web"],
+        capabilities: { required: [], optional: [] }
+      } :
+      {
+        format: 1,
+        id: slug,
+        profile: "data",
+        name: slug,
+        description: "Test application",
+        version,
+        surfaces: ["web", "api"],
+        desktop,
+        resources: [{ name: "entry", label: "Entry" }],
+        intelligence: [{
+          role: "summary",
+          title: "Summarize",
+          modes: ["text", "structured"],
+          streaming: true,
+          tools: false
+        }],
+        capabilities: {
+          required: ["entries.read"],
+          optional: [
+            "services.background",
+            "entries.write",
+            "search.index",
+            "intelligence.use",
+            "connections.list",
+            "agents.run"
+          ]
+        },
+        database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
       }
-    }
     const descriptor = JSON.stringify({
       manifest,
       manifestDigest: sha256Hex(JSON.stringify(manifest)),
       image: "ghcr.io/demo/" + slug + "@sha256:" + "a".repeat(64),
       apiMajor: 1,
       schema: { min: 1, max: 1 },
-      features: ["http", "postgres", "sessions"],
+      features: utility ? ["http"] : ["http", "postgres", "sessions"],
       version
     })
     return {
@@ -78,7 +91,7 @@ function publisher(slug: string, background = false) {
         signature: sign(null, signingBytes(descriptor), privateKey).toString("base64url")
       },
       origin: "https://" + slug + ".os.localhost",
-      grants: [
+      grants: utility ? [] : [
         "entries.read",
         "search.index",
         "intelligence.use",
@@ -122,6 +135,35 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
           yield* Effect.flip(run(apply))
           return { id: plan.id, credential, apply }
         })
+        const utility = publisher("utility")
+        const tool = utility("1.0.0", true)
+        const { id, hash, publisher: fingerprint } = yield* run({ action: "plan", ...tool }).pipe(
+          Effect.flatMap(approval)
+        )
+        const token = randomUUID()
+        const { operation: staticOperation } = yield* run({
+          action: "apply",
+          ...tool,
+          id,
+          hash,
+          publisher: fingerprint,
+          credential: token
+        })
+          .pipe(Effect.flatMap(operationId))
+        yield* Effect.flip(run({ action: "enroll", id, token }))
+        for (const step of [1, 2, 3]) yield* run({ action: "progress", operation: staticOperation, step })
+        yield* run({ action: "activate", operation: staticOperation })
+
+        assert.deepStrictEqual((yield* transaction(homeApps)).map((app) => app.origin), [tool.origin])
+        yield* Effect.flip(transaction((call) => requireCredential(call, id, token)))
+        yield* Effect.flip(run({ action: "plan", ...utility("2.0.0") }))
+        yield* run({ action: "disable", slug: "utility", revision: 1 })
+        assert.deepStrictEqual(yield* transaction(homeApps), [])
+        yield* run({ action: "enable", slug: "utility", revision: 2 })
+        yield* run({ action: "disable", slug: "utility", revision: 3 })
+        yield* run({ action: "remove", slug: "utility", revision: 4 })
+        yield* run({ action: "purge", slug: "utility", revision: 5 })
+
         const journal = publisher("journal", true)
         const release = journal("1.0.0")
         yield* Effect.flip(run({ action: "plan", ...release, origin: "https://api.os.localhost" }))

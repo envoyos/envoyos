@@ -77,14 +77,14 @@ CMD ["node", "dist/server/Main.js"]
     ports:
       - "127.0.0.1::5432"
     volumes:
-      - journal:/var/lib/postgresql
+      - notes:/var/lib/postgresql
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "app", "-d", "app"]
       interval: 2s
       timeout: 3s
       retries: 30
 volumes:
-  journal:
+  notes:
 `,
   "pnpm-workspace.yaml": `savePrefix: ""
 verifyDepsBeforeRun: error

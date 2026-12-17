@@ -143,7 +143,8 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
   if (row.status === "active") {
     const signed = yield* readSigned(dir + "/release.json")
     if (
-      row.digest !== signed.digest || row.image !== signed.release.image || app.image !== row.image ||
+      Boolean(app.static) !== (signed.release.manifest.profile === "static") || row.digest !== signed.digest ||
+      row.image !== signed.release.image || app.image !== row.image ||
       app.origin !== row.origin
     ) return yield* Effect.fail("Restore the matching kit.")
   }
@@ -154,6 +155,9 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
     }
     yield* fs.remove("/exchange/out/" + id + ".dump", { force: true })
     return yield* manageApplication(host, "purge", slug, null, id, revision)
+  }
+  if (app.static && (action === "export" || action === "configure")) {
+    return yield* Effect.fail("Static tools have no server data or settings.")
   }
   if (action === "export") return yield* dump(host, id)
   if (action === "remove" || action === "disable" || action === "enable") {
@@ -167,7 +171,7 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
   if (action === "stop") {
     yield* writeText(stopped, "stopped")
     yield* route(host, app, false)
-    yield* runCompose(dir, app, "stop")
+    if (!app.static) yield* runCompose(dir, app, "stop")
     yield* host.request({ action: "health", slug, revision, healthy: false })
     return
   }
@@ -210,11 +214,11 @@ export const perform = Effect.fn("Agent.perform")(
     const file = plan.approval + ".json"
     const path = directory(host, plan.id)
     // A retry may own the last slots already. Recheck the live role before pulling the image.
-    if (plan.connections !== undefined) yield* updateConnections(yield* host.postgres, plan.id, plan.connections, true)
+    if (plan.connections) yield* updateConnections(yield* host.postgres, plan.id, plan.connections, true)
 
     const current = yield* active(path)
     const values = yield* environment(plan.fields, yield* saved(current?.dir), request.settings)
-    yield* capacityCheck(host, plan.id)
+    if (plan.connections) yield* capacityCheck(host, plan.id)
     yield* docker(["pull", plan.image]).pipe(Effect.mapError(() => "Image download failed. Verify registry access."))
     yield* deployApplication(host, {
       ...defaults,
@@ -259,7 +263,8 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
       const { release, publisher, digest } = yield* readSigned(dir + "/release.json")
       if (
         !row.pending && row.status === "active" &&
-        (row.digest !== digest || row.image !== release.image || app.image !== release.image ||
+        (Boolean(app.static) !== (release.manifest.profile === "static") || row.digest !== digest ||
+          row.image !== release.image || app.image !== release.image ||
           app.origin !== row.origin)
       ) {
         return yield* Effect.fail("Release mismatch. Restore the matching kit.")
@@ -274,9 +279,14 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
           exportUntil = 0
         }
       }
-      let running = yield* Effect.isSuccess(container(app))
+      let running = !app.static && (yield* Effect.isSuccess(container(app)))
       const stopped = yield* fs.exists(path + "/stopped")
-      if (!row.pending && row.status === "active" && !stopped) {
+      if (app.static) {
+        if (!row.pending) {
+          running = row.status === "active" && !stopped
+          yield* route(host, app, running)
+        }
+      } else if (!row.pending && row.status === "active" && !stopped) {
         yield* attach(postgres, app)
         if (!running) running = yield* restartStopped(host, dir, app)
       } else if (!row.pending && running && (row.status === "disabled" || row.status === "removed" || stopped)) {
@@ -286,7 +296,7 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
       }
       let cpu = ""
       let memory = ""
-      if (running && row.status === "active" && !row.pending && !stopped) {
+      if (!app.static && running && row.status === "active" && !row.pending && !stopped) {
         yield* route(host, app, true)
         const stats = yield* docker([
           "stats",
@@ -304,8 +314,11 @@ export const inspectManaged = Effect.fnUntraced(function*(host: OperatorHost) {
           yield* host.request({ action: "health", slug: row.slug, revision: row.revision, healthy })
         }
       }
-      const databaseBytes = Number(yield* sql("SELECT pg_database_size('" + databaseName(row.id) + "')"))
+      const databaseBytes = app.static
+        ? 0
+        : Number(yield* sql("SELECT pg_database_size('" + databaseName(row.id) + "')"))
       managed.push({
+        ...app.static ? { static: true as const } : {},
         id: row.id,
         slug: row.slug,
         revision: row.revision,

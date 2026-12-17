@@ -136,6 +136,14 @@ export const DatabaseProfile = Schema.Struct({
 )
 
 /**
+ * Infrastructure required by an installation, independent of its user interface.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Profile = Schema.Literals(["static", "data", "background"])
+
+/**
  * The application version is independent of the manifest wire version.
  * @stability unstable
  * @category schemas
@@ -144,6 +152,7 @@ export const DatabaseProfile = Schema.Struct({
 export const Manifest = Schema.Struct({
   format: Schema.Literal(1),
   id: applicationId,
+  profile: Schema.optionalKey(Profile),
   name: displayName,
   description: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
   version: Schema.String.check(
@@ -179,6 +188,8 @@ export const Manifest = Schema.Struct({
     (
       {
         id,
+        profile,
+        database,
         settings,
         capabilities,
         resources,
@@ -196,12 +207,29 @@ export const Manifest = Schema.Struct({
         const prefix = id.toUpperCase().replaceAll("-", "_") + "_"
         if (new Set(settings.map((field) => field.key)).size !== settings.length) return "Duplicate setting"
         for (const field of settings) {
+          if (field.choices && new Set(field.choices).size !== field.choices.length) return "Duplicate setting choice"
           if (!field.key.startsWith(prefix) || (field.kind === "select") !== !!field.choices) {
             return "Invalid app setting"
           }
         }
       }
       const all = [...capabilities.required, ...capabilities.optional]
+
+      if (profile === "static") {
+        if (surfaces?.length !== 1 || surfaces[0] !== "web") return "Static apps require only the web surface"
+        if (
+          database || settings || jobs || events || tools || notifications || telegram || intelligence ||
+          resources || all.length
+        ) return "Static apps cannot declare server resources or grants"
+      } else if (profile) {
+        if (!database || !surfaces?.includes("api")) return "Server apps require an API and a database profile"
+        if (profile === "data" && (surfaces.includes("worker") || jobs || all.includes("jobs.run"))) {
+          return "Choose the background profile to run jobs"
+        }
+        if (profile === "background" && (!surfaces.includes("worker") || !jobs?.length)) {
+          return "Background apps require a worker and declared jobs"
+        }
+      }
 
       if (new Set(all).size !== all.length) return "Declare each capability once"
       for (

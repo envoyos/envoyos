@@ -15,6 +15,10 @@ export const workspaceCommands = [
     "create",
     {
       kind: Argument.String("kind"),
+      profile: Flag.Literals("profile", ["static", "data", "background"]).pipe(
+        Flag.withDefault("data" as const),
+        Flag.withDescription("Static utility, Notes API (default), or Notes with jobs.")
+      ),
       app: Argument.String("app"),
       name: Argument.String("name").pipe(Argument.withDefault("")),
       lockfile: Flag.Boolean("lockfile").pipe(

@@ -92,7 +92,7 @@ Set [request and logging](../operations/request-settings.md) and [execution](../
 
 ## Application development
 
-For a standalone PostgreSQL app, follow the [Journal guide](standalone.md).
+For a standalone PostgreSQL app, follow the [Notes guide](standalone.md).
 
 Read the [application guide](applications.md) for ownership, capability declarations and runtime boundaries. Host releases and application releases are independent.
 

@@ -10,11 +10,21 @@ Use a fresh EnvoyOS installation with its application agent running. Sign in as 
 2. Use the app name as the subdomain or enter another available label before review. Route that exact hostname over HTTPS to the existing EnvoyOS edge. With Dokploy select service `edge`, port 8080. With a tunnel or standalone reverse proxy, target the same upstream as Home and preserve the Host header. A wildcard route works if you own all its subdomains. Keep unrelated routes separate.
 3. Check the publisher, image digest, permissions and resource limits. For private releases, enter the publisher fingerprint obtained independently. Choose optional permissions and review the resulting plan. An approval expires after ten minutes. Host changes and database downloads require a recent owner sign-in.
 4. Enter app settings. For Tide, copy the ID from Chrome's extensions page and enter `chrome-extension://` followed by the ID. Leave it unset if you do not use the extension.
-5. Approve installation. The agent provisions a database and restricted logins on the shared PostgreSQL server, migrates, starts the container and checks the public health endpoint. Watch operation history, then choose **Open app**. Save a new encrypted kit and matching snapshot after changes.
+5. Approve installation. For a server app, the agent provisions a database and restricted logins on the shared PostgreSQL server, migrates, starts the container and checks the public health endpoint. Watch operation history, then choose **Open app**. Save a new encrypted kit and matching snapshot after changes.
+
+## Public static tools
+
+Install a signed static release through Console on a managed edge. The manual server CLI cannot host static tools. Anyone with the URL can read the files. Home lists the tool, but opening it grants no session or private API access. Use a data app for private content.
+
+The agent copies the pinned image’s `/public` directory without running its program. Supply `index.html` and hashed Vite files in `assets/` only. The limit is 128 regular files and 16 MiB per tool. Links, source maps and nested directories are refused. Use local scripts, styles, fonts and images. The edge blocks inline scripts, external requests, framing and form submissions.
+
+The edge serves the site from temporary storage and the agent restores it after edge recreation. Stop or disable removes the route. There is no app container left running, database, app credential, export or database recovery point. Browser storage stays on the device. Keep the signed image available for recovery.
+
+## Server apps
 
 The app has no public port. Each app has a private database network and a separate connection to the edge. Console shows remaining PostgreSQL slots. Each app reserves its approved runtime pool. Two migration connections are shared across the host. The signed recommendation is the default. Review, apply, resource edits and recovery enforce the signed minimum. Choose a new release if one lacks a database profile. Check available host memory and CPU too.
 
-**Check readiness.** Host health distinguishes the process, database, issuer and worker. A saturated pool can leave HTTP responsive. Close long transactions or raise the pool after checking free slots. Restore matching migrations when the journal differs. For a private issuer failure check Core, the edge and the app network. For a public issuer check Core, TLS and DNS. Check worker permissions separately. Optional AI or file failures leave the app available. Unknown means the app has no observation yet. Stale diagnostics require a fresh host check. The agent restarts stopped processes with backoff and leaves a running process alone during a dependency outage.
+**Check readiness.** Host health distinguishes the process, database, issuer and worker. A saturated pool can leave HTTP responsive. Close long transactions or raise the pool after checking free slots. Restore matching migrations when the notes differs. For a private issuer failure check Core, the edge and the app network. For a public issuer check Core, TLS and DNS. Check worker permissions separately. Optional AI or file failures leave the app available. Unknown means the app has no observation yet. Stale diagnostics require a fresh host check. The agent restarts stopped processes with backoff and leaves a running process alone during a dependency outage.
 
 **Manage an app.** Stop pauses the container and removes its route. Disable also revokes access. Enable a disabled app before an update. To update, review the same subdomain and publisher, then check the entire grant list again. Unchecked optional permissions are removed. Repair pulls the approved image and checks the app. In Settings, leave a saved value blank to keep it. Clear it explicitly to remove it.
 
@@ -28,10 +38,10 @@ Use a separate CLI-managed installation only when you intend to operate that app
 
 ## Declare application settings
 
-App authors can include a `settings` array in the signed manifest. Start keys with the uppercase app ID followed by an underscore, replacing hyphens with underscores. For example, a Journal release can declare the following field.
+App authors can include a `settings` array in the signed manifest. Start keys with the uppercase app ID followed by an underscore, replacing hyphens with underscores. For example, a Notes release can declare the following field.
 
 ```json
-{ "key": "JOURNAL_TITLE", "label": "Notebook title", "kind": "text", "required": false }
+{ "key": "NOTES_TITLE", "label": "Notebook title", "kind": "text", "required": false }
 ```
 
 Supported kinds are `text`, `secret`, `url` (HTTPS), `boolean`, `number`, `duration`, `extension-origin` and `select`. Only selects take a `choices` list. Values are single-line environment variables. Console displays which keys are configured and never reads back their values. Operators with Docker access can inspect the container environment.
@@ -43,9 +53,9 @@ Generate an Ed25519 key once. Keep it outside the application checkout and back 
 ```sh
 envoyos app keygen ../publisher.pem
 envoyos app release --dry-run
-docker buildx build --push --metadata-file ../journal-build.json -t ghcr.io/author/journal:0.0.1 .
-DIGEST=$(node -p "require('../journal-build.json')['containerimage.digest'].split(':')[1]")
-envoyos app sign --key ../publisher.pem --image "ghcr.io/author/journal@sha256:$DIGEST"
+docker buildx build --push --metadata-file ../notes-build.json -t ghcr.io/author/notes:0.0.1 .
+DIGEST=$(node -p "require('../notes-build.json')['containerimage.digest'].split(':')[1]")
+envoyos app sign --key ../publisher.pem --image "ghcr.io/author/notes@sha256:$DIGEST"
 ```
 
 Run these commands in the application directory after signing in to your registry. Replace `author` with your namespace and match the image tag to the application version. The command reads the registry digest from Buildx metadata. For private dependencies use the [registry secret](../development/standalone.md#build-for-a-second-machine). Distribute `release.json`. Sign each version with the same key. The CLI accepts immutable images on GHCR, Docker Hub and GitLab's registry. The signer binds the built manifest, version, permissions, API and image. Use `--minimum` and `--maximum` for the supported database schema range. Both default to 1. Updates require overlapping ranges. Preserve the previous version's ability to read the database during rollback.
@@ -58,12 +68,12 @@ Check the fingerprint independently. A signature proves the publisher signed the
 envoyos app inspect release.json
 envoyos app install release.json --plan --port 4201
 envoyos app install release.json --apply "$APPROVAL" --publisher "$FINGERPRINT"
-envoyos app doctor journal
+envoyos app doctor notes
 ```
 
 Review the required grants, previous grants, database, image and route. Optional capabilities require an explicit comma-separated `--grant` during planning. Copy `approval` from the plan into `APPROVAL`. Set `FINGERPRINT` to the verified publisher fingerprint. Changing the release or registry revision requires a fresh plan.
 
-Before applying, route HTTPS for the printed origin to the selected loopback port. Use a different port per application. The default hostname is the app ID under the installation domain. To change it, supply `--origin https://journal.example.org` during planning. Use a single unused subdomain. The host verifies the public health response before activation.
+Before applying, route HTTPS for the printed origin to the selected loopback port. Use a different port per application. The default hostname is the app ID under the installation domain. To change it, supply `--origin https://notes.example.org` during planning. Use a single unused subdomain. The host verifies the public health response before activation.
 
 Managed Compose creates a private network and two logins for a dedicated database. It starts the pinned image once with only the migration URL on that network, then launches the API with a separate runtime URL. Only one managed migration runs per PostgreSQL container. If another app is migrating, let it finish before retrying. Each app keeps its own migrator credentials. Tide’s shared-execution manifest requires two runtime connections and recommends four. See [personal host sizing](personal-sizing.md) for limits and measured demand. The generated API checks every migration checksum before reporting ready. Keep the cluster dedicated to EnvoyOS. The host refuses to provision roles that could connect to another database. Back up before updates.
 
@@ -84,20 +94,20 @@ Use the following procedure only if you operate the app container and database y
 Use `envoyos app list` to check revision and status. For updates, replace `install` with `update` in both commands and review the origin, mode and optional grants again. An update keeps the current port unless you pass `--port`. Repeat an interrupted apply to resume. A managed startup or public health failure cancels the operation and restores the previous deployment. Review a fresh plan before retrying. Append `--abort` to cancel a pending deployment. Managed deployments restart the previous version on abort. For manual deployments restore the previous image and private environment yourself. The Console agent and CLI restore a pre-update database point on a failed candidate. With an external database in manual mode, restore a matching backup if migrations committed.
 
 ```sh
-envoyos app lock journal --name "My journal"
-envoyos app lock journal
-envoyos app disable journal
-envoyos app enable journal
-envoyos app disable journal
-envoyos app remove journal
-envoyos app purge journal --confirm "$INSTALLATION_UUID"
+envoyos app lock notes --name "My notes"
+envoyos app lock notes
+envoyos app disable notes
+envoyos app enable notes
+envoyos app disable notes
+envoyos app remove notes
+envoyos app purge notes --confirm "$INSTALLATION_UUID"
 ```
 
 Omit the name to unlock editing. Disable revokes access. The managed host service checks active origins, reports availability and stops disabled workloads. It skips pending deployments. Run `envoyos app sync` to reconcile immediately. Stop and start manual deployments in their own environment. Remove retains the data. Purge permanently deletes the managed database and local state. Delete external databases and services separately.
 
 ## Review access
 
-Open **Console → Applications**. Select the app to review grants, simulate access or invite a reader. Confirm a claimed invitation in Guests. Only invite a reader to an app that implements guest access. Journal readers can see the whole collection.
+Open **Console → Applications**. Select the app to review grants, simulate access or invite a reader. Confirm a claimed invitation in Guests. Only invite a reader to an app that implements guest access. The generated Notes app allows only the owner.
 
 Each confirmed invitation for an installed app expires independently. If a guest has several invitations, the host checks for one that covers the requested operation. Revoking a temporary grant leaves any other active grants in place.
 

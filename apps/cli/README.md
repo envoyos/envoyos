@@ -4,19 +4,19 @@ Use `envoyos` to manage a host, inspect a remote workspace or pair a worker. Fro
 
 ## Create an independent application
 
-Use Node 26.15.0, pnpm 12.29.0 and Docker Compose v2. Until the public packages ship, point the @envoyos scope at a registry containing the five matching archives. The CLI embeds the starter files.
+Use Node 26.15.0, pnpm 12.29.0 and, for server apps, Docker Compose v2. Until the public packages ship, point the @envoyos scope at a registry containing the five matching archives. The CLI embeds the starter files.
 
 ```sh
-envoyos create app journal --preview
-envoyos create app journal "My journal"
-cd journal
+envoyos create app notes --preview
+envoyos create app notes "My notes"
+cd notes
 pnpm install
 pnpm dev
 ```
 
 Open http://127.0.0.1:5173. The API runs at http://127.0.0.1:4100 and applies migrations on startup. The unauthenticated starter is for local development only. Keep it on loopback. Use a dedicated development database if you export DATABASE_URL. Otherwise Compose starts PostgreSQL with its own password, port and volume. Run `pnpm dev:stop` to stop PostgreSQL. Only use `pnpm dev:reset` to delete this application's local volume.
 
-Choose `--interactive` for prompts. The default `--system` includes the shared UI kit. Use `--custom` for plain React controls or `--headless` for just the API. Browser projects include `pnpm preview` for a separate in-memory demo. The generator refuses occupied directories.
+Choose `--interactive` for prompts. The default `--system` includes the shared UI kit. Use `--custom` for plain React controls or `--headless` for just the API. Choose `--profile data` (the default) for Notes or `--profile background` to add a cleanup job and outbox. Use `--profile static` for a public word counter with no server or database. Static tools require a browser UI. The generator refuses occupied directories.
 
 Use `--lockfile` to resolve dependencies during generation with your configured registry. Commit the lockfile with your application. Run `pnpm check` to validate the source and tests, then `envoyos app build` to compile and inspect the output. Run `envoyos app release --dry-run` in a trusted application directory. It executes the project's check and build scripts and loads its compiled manifest. It never uploads artifacts.
 

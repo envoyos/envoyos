@@ -115,13 +115,13 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
         <strong>{slug} · {app.version}</strong>
         <span>{status === "active" ? (app.running ? "Running" : "Stopped") : status}</span>
         <span className="text-fg-muted">
-          {(app.databaseBytes / 1048576).toFixed(1)} MiB database{" "}
+          {app.static ? "Public static files" : (app.databaseBytes / 1048576).toFixed(1) + " MiB database"}
           {app.cpu && " · " + app.cpu + " CPU · " + app.memory + " RAM"}
         </span>
         {app.running && <a className="underline" href={app.origin} target="_blank" rel="noreferrer">Open app</a>}
       </div>
       <div className="flex flex-wrap gap-2">
-        {actions.map((item) => (
+        {actions.filter((item) => !app.static || item !== "export").map((item) => (
           <Button key={item} size="sm" variant="secondary" disabled={disabled} onClick={() => choose(item)}>
             {item === "configure" ? "Settings" : labels[item]}
           </Button>
@@ -163,16 +163,21 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
                   {action === "purge" ?
                     (
                       <label>
-                        This permanently deletes the app database and host files. Type {slug}{" "}
+                        {"This permanently deletes " +
+                          (app.static ? "the host files." : "the app database and host files.")} Type {slug}{" "}
                         to confirm.<Input name="confirm" required pattern={slug} />
                       </label>
                     ) :
                     action === "configure" ?
                     <Settings fields={app.fields} configured={app.configured} /> :
                     action === "remove" ?
-                    "Remove the container and keep its database for reinstall or export." :
+                    app.static
+                      ? "Remove the static site from the edge."
+                      : "Remove the container and keep its database for reinstall or export." :
                     action === "disable" ?
-                    "Revoke access, stop the app and remove its route. The database stays in place." :
+                    app.static
+                      ? "Stop serving the static site."
+                      : "Revoke access, stop the app and remove its route. The database stays in place." :
                     action === "export" ?
                     "Create a private database download for 15 minutes. Stored files are separate." :
                     action === "repair"
@@ -228,7 +233,11 @@ function Approval(
         {plan.name} · {plan.version} · {plan.official ? "Verified catalog publisher" : "Private publisher"}
       </strong>
       <p>{plan.description}</p>
-      <p>{plan.origin} · 1 CPU · 512 MiB RAM · Isolated database on shared PostgreSQL</p>
+      <p>
+        {plan.origin} · {plan.connections === 0
+          ? "Public static site. Anyone with the URL can access it. No app server or database."
+          : "1 CPU · 512 MiB RAM · Isolated database on shared PostgreSQL"}
+      </p>
       <p>Route this hostname to the EnvoyOS edge before applying. The host checks HTTPS before activation.</p>
       <div className="font-mono text-xs text-fg-muted">
         Publisher {plan.publisher}
@@ -247,7 +256,7 @@ function Approval(
           {key} (optional)
         </label>
       ))}
-      {plan.connections && <p>Runtime pool · {plan.connections} PostgreSQL connections</p>}
+      {!!plan.connections && <p>Runtime pool · {plan.connections} PostgreSQL connections</p>}
       {plan.update && <p>Current permissions · {plan.previous.join(", ") || "None"}</p>}
       {changed ? !source && <p>Import the release again to change permissions.</p> : (
         <>

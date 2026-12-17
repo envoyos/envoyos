@@ -64,13 +64,43 @@ it.effect("revocation stops a previously constructed operation and capability di
     assert.strictEqual((yield* status)._tag, "QuotaExceeded")
     assert.strictEqual(yield* write, 1)
 
+    yield* fixture.replaceGrants([])
+    assert.strictEqual((yield* Effect.flip(write))._tag, "AccessDenied")
+    yield* fixture.replaceGrants([grant])
+    yield* fixture.advance(1000)
+    assert.strictEqual((yield* Effect.flip(write))._tag, "AccessDenied")
+    yield* fixture.replaceGrants([{ ...grant, expiresAt: 2000 }])
+    assert.strictEqual(yield* write, 2)
+
     yield* fixture.revoke
 
     assert.strictEqual((yield* Effect.flip(write))._tag, "AccessDenied")
     assert.strictEqual((yield* status)._tag, "Denied")
-    assert.strictEqual(writes, 1)
+    assert.strictEqual(writes, 2)
   }).pipe(Effect.provide(fixture.layer))
 }))
+
+it("rejects infrastructure and grants outside the selected profile", () => {
+  const utility = {
+    id: "utility",
+    name: "Utility",
+    version: "1.0.0",
+    description: "Utility",
+    profile: "static",
+    surfaces: ["web"],
+    capabilities: { required: [], optional: [] }
+  } as const
+  const database = { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
+  const data = { ...utility, profile: "data", database, surfaces: ["api"] } as const
+
+  Application.make(utility)
+  Application.make(data)
+  assert.throws(() => Application.make({ ...utility, database }))
+  assert.throws(() => Application.make({ ...utility, capabilities: { required: [], optional: ["jobs.run"] } }))
+  assert.throws(() => Application.make({ ...utility, callback: "https://other.test/callback" }))
+  assert.throws(() => Application.make({ ...data, surfaces: ["api", "worker"] }))
+  assert.throws(() => Application.make({ ...data, profile: "background", surfaces: ["api", "worker"] }))
+})
 
 it("keeps desktop entries bound to a web app and rejects ambiguous shortcuts", () => {
   const base = {

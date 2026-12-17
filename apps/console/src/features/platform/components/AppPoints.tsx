@@ -81,7 +81,9 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
   const current = repair
     ? host.restores?.some((row) => row.ticket === selection.app.ticket && row.stage === "blocked")
     : !restoring(host, id) &&
-      host.managed.some((row) => row.id === id && row.revision === revision && row.status === "active") &&
+      host.managed.some((row) =>
+        !row.static && row.id === id && row.revision === revision && row.status === "active"
+      ) &&
       (snapshot || host.points?.some((row) => row.id === id && row.point === selection.point.point))
 
   return (
@@ -154,7 +156,7 @@ function PointDialog({ host, disabled, send, selection, close }: Props & { selec
 /** @internal */
 export function AppPoints({ host, send, disabled }: Props) {
   const [selection, choose] = useState<Selection>()
-  const active = host.managed.filter((app) => app.status === "active")
+  const active = host.managed.filter((app) => !app.static && app.status === "active")
 
   return (
     <>

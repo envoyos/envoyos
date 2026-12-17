@@ -8,6 +8,7 @@ import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Console, Effect, FileSystem, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto"
+import { staticFiles } from "./StaticBundle.ts"
 
 /** @internal */
 export const readSigned = Effect.fn("Applications.readSigned")(function*(path: string) {
@@ -43,10 +44,14 @@ export const signRelease = Effect.fn("Applications.sign")(
       image,
       apiMajor: 1,
       schema: { min, max },
-      features: ["postgres", "http", "sessions"],
+      features: manifest.profile === "static" ? ["http"] : ["postgres", "http", "sessions"],
       version: manifest.version,
       ...metadata
     })
+    // Signing only accepts supported manifest fields. The issuer derives /auth/callback from the approved origin.
+    yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Release), { onExcessProperty: "error" })(descriptor)
+      .pipe(Effect.mapError(() => "Invalid application manifest, image digest or schema range."))
+
     const signed = yield* Effect.try({
       try: () => {
         const privateKey = createPrivateKey(pem)
@@ -102,6 +107,16 @@ export const authorCommands = [
         ),
         Effect.mapError(() => "Run envoyos app build in the author checkout first.")
       )
+      if (!manifest.profile) return yield* Effect.fail("Declare the application profile before signing.")
+      if (manifest.profile === "static") yield* staticFiles("dist/web")
+      const files = manifest.profile === "static" ? [] : ["dist/server/Main.js", "dist/server/Migrate.js"]
+      if (manifest.surfaces?.includes("web")) files.push("dist/web/index.html")
+      for (const file of files) {
+        const entry = yield* fs.stat(file).pipe(Effect.option)
+        if (entry._tag === "None" || entry.value.type !== "File" || !entry.value.size) {
+          return yield* Effect.fail("Missing or empty " + file + ". Run envoyos app build before signing.")
+        }
+      }
       if (through && !platform) return yield* Effect.fail("Supply --platform with --through.")
       const { signed, publisher, digest } = yield* signRelease(
         manifest,

@@ -5,10 +5,11 @@
  */
 import { AccessDenied, Authority, Grant } from "@envoyos/sdk/Access"
 import { type Availability, Discovery } from "@envoyos/sdk/Capability"
-import { Effect, Layer, Ref, Schema } from "effect"
+import { Clock, Effect, Layer, Ref, Schema } from "effect"
+import { TestClock } from "effect/testing"
 
 /**
- * Make a fresh principal and mutable capability states. Reuse the Layer across requests to test revocation.
+ * Simulate an issuer with a clock starting at zero and mutable grants and capability states. Reuse the Layer across requests to test revocation.
  * @stability unstable
  * @category fixtures
  * @since 0.0.1
@@ -24,13 +25,16 @@ export const fixtures = Effect.fnUntraced(function*(
 ) {
   const revoked = yield* Ref.make(false)
   const states = yield* Ref.make(new Map(Object.entries(availability)))
-  const checked = yield* Schema.decodeUnknownEffect(Schema.Array(Grant))(grants)
-  const layer = Layer.merge(
+  const decode = Schema.decodeUnknownEffect(Schema.Array(Grant))
+  const checked = yield* Ref.make(yield* decode(grants))
+  const clock = yield* TestClock.make()
+  const layer = Layer.mergeAll(
+    Layer.succeed(Clock.Clock, clock),
     Layer.succeed(Authority, {
       current: Effect.gen(function*() {
         if (yield* Ref.get(revoked)) return yield* new AccessDenied()
 
-        return { ...principal, grants: checked }
+        return { ...principal, grants: yield* Ref.get(checked) }
       })
     }),
     Layer.succeed(Discovery, {
@@ -44,6 +48,9 @@ export const fixtures = Effect.fnUntraced(function*(
 
   return {
     layer,
+    advance: (milliseconds: number) => clock.adjust(milliseconds),
+    replaceGrants: (next: ReadonlyArray<typeof Grant.Type>) =>
+      decode(next).pipe(Effect.flatMap((valid) => Ref.set(checked, valid))),
     revoke: Ref.set(revoked, true),
     set: (name: string, state: Availability) => Ref.update(states, (previous) => new Map(previous).set(name, state))
   }

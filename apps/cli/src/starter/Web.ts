@@ -1,24 +1,17 @@
 /**
- * Standalone Journal browser entry points. Preview loads only in-memory records.
+ * Browser-only utility and Notes pages.
  * @stability unstable
  * @since 0.0.1
  */
-import { entryFiles } from "./EntryEditor.ts"
-import { replicaFiles } from "./Replica.ts"
-import { sharingFiles } from "./Sharing.ts"
-
 /** @internal */
 export const webDependencies: Record<string, string> = {
   "@tailwindcss/vite": "4.3.5",
-  "@tanstack/react-form": "1.33.6",
-  "@tanstack/react-router": "1.171.0",
-  "@tanstack/router-plugin": "1.170.1",
   "@vitejs/plugin-react": "6.3.1",
   "tailwindcss": "4.3.5"
 }
 
 /** @internal */
-export function webFiles(id: string, name: string, system: boolean): Record<string, string> {
+export function webFiles(name: string, system: boolean, tool: boolean, jobs: boolean): Record<string, string> {
   const title = name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
 
   return {
@@ -31,212 +24,193 @@ export function webFiles(id: string, name: string, system: boolean): Record<stri
     <title>${title}</title>
   </head>
   <body>
-    <style>#root:empty{display:grid;place-content:center;min-height:100dvh;color-scheme:light dark;background:light-dark(#fafafa,#101012)}#root:empty:after{content:"";width:40px;height:40px;border:8px double currentColor;border-radius:14px}</style>
     <div id="root"></div>
     <script type="module" src="/src/client.tsx"></script>
   </body>
 </html>
 `,
-    "web/vite.config.ts": `import { assetDelivery } from "@envoyos/runtime/Server"
+    "web/vite.config.ts": `${tool ? "" : "import { assetDelivery } from \"@envoyos/runtime/Server\""}
 import tailwindcss from "@tailwindcss/vite"
-import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   envDir: false,
+  publicDir: false,
   plugins: [
-    assetDelivery(),
+    ${tool ? "" : "assetDelivery(),"}
     tailwindcss(),
-    tanstackRouter({ target: "react", autoCodeSplitting: true, quoteStyle: "double", semicolons: false }),
-    react()
+    react(),
+    {
+      name: "browser-boundary",
+      generateBundle(_, bundle) {
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type !== "chunk") continue
+          for (const file of Object.keys(chunk.modules)) {
+            if (file.includes("/@envoyos/runtime/") || file.includes("/@effect/platform-node/") ||
+              file.includes("/server/") || file.startsWith("node:") || file.includes("__vite-browser-external")) {
+              this.error("Server import in browser bundle: " + file)
+            }
+          }
+        }
+      }
+    }
   ],
   server: {
     host: "127.0.0.1",
-    strictPort: true,
-    ...(mode === "preview" ? {} : { proxy: { "/api": "http://127.0.0.1:" + (process.env.API_PORT ?? "4100") } })
+    strictPort: true,${
+      tool
+        ? ""
+        : "\n    proxy: { \"/api\": { target: \"http://127.0.0.1:\" + (process.env.API_PORT ?? \"4100\"), changeOrigin: false } }"
+    }
   },
   build: { outDir: "../dist/web", emptyOutDir: true }
-}))
-`,
-    "web/src/client.tsx": `import { RouterProvider } from "@tanstack/react-router"
-import { createRoot } from "react-dom/client"
-import { router } from "./router.tsx"
-import "./style.css"
-${
-  system ?
-    `
-const scheme = window.matchMedia("(prefers-color-scheme: dark)")
-const update = () => document.documentElement.classList.toggle("dark", scheme.matches)
-scheme.addEventListener("change", update)
-update()
-` :
-    ""
-}
-const root = document.getElementById("root")
-if (!root) throw new Error("Missing root element")
-
-createRoot(root).render(<RouterProvider router={router} />)
-`,
-    "web/src/router.tsx": `import { createRouter } from "@tanstack/react-router"
-import { routeTree } from "./routeTree.gen.ts"
-
-export const router = createRouter({ routeTree })
-
-declare module "@tanstack/react-router" {
-  interface Register {
-    router: typeof router
-  }
-}
-`,
-    "web/src/routes/__root.tsx": `import { createRootRoute, Outlet } from "@tanstack/react-router"
-
-export const Route = createRootRoute({ component: Outlet })
-`,
-    "web/src/routes/_app.tsx": `import { createFileRoute, Outlet } from "@tanstack/react-router"
-import { runtime } from "../providers/runtime.ts"
-
-export const Route = createFileRoute("/_app")({
-  component: () => <runtime.Boundary><Outlet /></runtime.Boundary>
 })
-`,
-    "web/src/routes/_app/index.tsx": `import { createFileRoute } from "@tanstack/react-router"
-import { Journal } from "../../features/entries/screens/Journal.tsx"
-
-export const Route = createFileRoute("/_app/")({ component: Journal })
-`,
-    "web/src/providers/runtime.ts": `import { createRuntime } from "@envoyos/react/Runtime"
-import { BrowserSession } from "@envoyos/sdk/Installation"
-import { Effect, Schema } from "effect"
-import { FetchHttpClient, HttpClient } from "effect/http"
-import { preview } from "../preview/install.ts"
-
-const read = Effect.gen(function*() {
-  const response = yield* HttpClient.get(location.origin + "/auth/session")
-  if (response.status !== 200) return yield* Effect.fail(response.status)
-  return yield* Schema.decodeUnknownEffect(BrowserSession)(yield* response.json)
-}).pipe(Effect.provide(FetchHttpClient.layer), Effect.result)
-
-const initial = import.meta.env.PROD && !preview ? await Effect.runPromise(read) : undefined
-if (initial?._tag === "Failure") {
-  if (initial.failure === 401) location.replace("/auth/login")
-  document.body.textContent = initial.failure === 403 ? "This journal is private." :
-    initial.failure === 401 ? "Signing in…" : "Unable to verify your session. Reload to retry."
-  throw new Error("Session unavailable")
-}
-export const session = initial?.success
-export const runtime = createRuntime({
-  app: ${JSON.stringify(id)},
-  principal: session?.actor.id ?? (preview ? "preview" : "local"),
-  grantRevision: String(session?.revision ?? 1),
-  session
-})
-
-if (session) {
-  document.title = session.name
-  if (session.icon) {
-    const icon = document.createElement("link")
-    icon.rel = "icon"
-    icon.href = session.icon
-    document.head.append(icon)
-  }
-  const verify = () => Effect.runFork(Effect.gen(function*() {
-    const result = yield* read
-    if (result._tag === "Failure" && typeof result.failure !== "number" && result.failure._tag === "HttpClientError" && result.failure.reason._tag === "TransportError") return
-    if (result._tag === "Failure" || result.success.csrf !== session.csrf || result.success.revision !== session.revision) {
-      runtime.revoke()
-      location.reload()
-    }
-  }))
-  window.addEventListener("focus", verify)
-  window.addEventListener("online", verify)
-}
 `,
     "web/src/style.css": `@import "${system ? "@envoyos/ui/system.css" : "tailwindcss"}";
 @source "./";
-
-@layer base {
-  body {
-    min-height: 100dvh;
-    background: #faf9f6;
-    color: #292823;
-    font: 15px/1.55 system-ui, sans-serif;
-  }
-  button:enabled { cursor: pointer; }
-  :focus-visible { outline: 2px solid #8574c6; outline-offset: 3px; }
-  @media (prefers-color-scheme: dark) {
-    body { background: #191918; color: #eeede8; color-scheme: dark; }
-  }
-}
+body { color-scheme: light dark; color: CanvasText; background: Canvas; }
+main { max-width: 42rem; margin: 3rem auto; padding: 1rem }
+h1 { font-size: 2rem; font-weight: 600 }
+input, textarea { width: 100%; padding: .75rem; border: 1px solid; border-radius: .5rem; margin: .5rem 0 }
+button, a { cursor: pointer; text-decoration: underline; margin-right: 1rem }
+article { border-top: 1px solid; padding: 1rem 0 }
+p { white-space: pre-wrap; overflow-wrap:anywhere }
 `,
-    "web/src/components/Button.tsx": system
-      ? `export { Button } from "@envoyos/ui/button"
+    "web/src/client.tsx": `import { createRoot } from "react-dom/client"
+import { App } from "./App.tsx"
+import "./style.css"
+
+createRoot(document.getElementById("root")!).render(<main><h1>{${JSON.stringify(name)}}</h1><App /></main>)
+`,
+    ...tool ?
+      {
+        "web/src/count.ts": `export const count = (text: string) => text.match(/\\S+/gu)?.length ?? 0
+`,
+        "test/Count.test.ts": `import { expect, it } from "vitest"
+import { count } from "../web/src/count.ts"
+
+it("ignores repeated whitespace", () => {
+  expect(count("   ")).toBe(0)
+  expect(count("one  two")).toBe(2)
+})
+`,
+        "web/src/App.tsx": `import { useState } from "react"
+import { count } from "./count.ts"
+
+export function App() {
+  const [text, setText] = useState("")
+  return <>
+    <label>Text<textarea rows={10} value={text} onChange={event => setText(event.target.value)}/></label>
+    <output>{count(text)} words</output>
+  </>
+}
 `
-      : `import type { ComponentProps } from "react"
-
-export function Button({ variant = "primary", ...props }: ComponentProps<"button"> & {
-  variant?: "primary" | "ghost" | "danger"
-}) {
-  const colors = {
-    primary: "bg-stone-800 text-white dark:bg-stone-100 dark:text-stone-900",
-    ghost: "hover:bg-stone-500/10",
-    danger: "bg-red-700 text-white"
+      } :
+      { "web/src/App.tsx": notes(jobs) }
   }
-  return (
-    <button className={"rounded-full px-4 py-2 text-sm font-medium disabled:opacity-45 " + colors[variant]} {...props} />
-  )
 }
-`,
-    "web/src/preview/install.ts": `export const preview = import.meta.env.MODE === "preview"
-  ? (await import("./actions.ts")).preview
-  : undefined
-`,
-    "web/src/preview/world/entries.ts": `import type { Entry } from "../../../../shared/Api.ts"
 
-export const entries: Array<typeof Entry.Type> = [
-  {
-    id: "a17fea74-46ad-4731-9161-f929236b011b",
-    title: "The walk home",
-    content: "Took the long way back through the market. The book stall is open again on Sundays.",
-    revision: 1,
-    attachment: null,
-    updatedAt: Date.now() - 3600000
-  },
-  {
-    id: "707cff9e-3992-43c8-9288-2d65c3b5519c",
-    title: "Saturday morning",
-    content: "Pick up the film rolls, return the atlas, and stop at the bakery before ten.",
-    revision: 1,
-    attachment: null,
-    updatedAt: Date.now() - 86400000
-  }
-]
-`,
-    "web/src/preview/actions.ts": `import { Clock, Effect } from "effect"
-import { EntryMissing, type Draft } from "../../../shared/Api.ts"
-import { entries } from "./world/entries.ts"
+const notes = (jobs: boolean) => `import { BrowserSession } from "@envoyos/sdk/Installation"
+import { Effect, Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { HttpApiClient } from "effect/http-api"
+import { useEffect, useState } from "react"
+import { Api, type Note, type Page } from "../../shared/Api.ts"
 
-export const preview = {
-  list: () => Effect.sync(() => [...entries]),
-  save: Effect.fn("Preview.save")(function*(draft: typeof Draft.Type, id?: string) {
-    const index = entries.findIndex((entry) => entry.id === id)
-    if (id && index === -1) return yield* new EntryMissing({ id })
-
-    const entry = { ...draft, revision: 1, attachment: null, id: id ?? crypto.randomUUID(), updatedAt: yield* Clock.currentTimeMillis }
-    if (index >= 0) entries.splice(index, 1)
-    entries.unshift(entry)
-    return entry
-  }),
-  remove: Effect.fn("Preview.remove")(function*(id: string) {
-    const index = entries.findIndex((entry) => entry.id === id)
-    if (index === -1) return yield* new EntryMissing({ id })
-    entries.splice(index, 1)
-    return { id }
+const connect = Effect.gen(function*(){
+  const baseUrl = location.origin
+  const csrf = import.meta.env.PROD ? yield* Effect.gen(function*(){
+    const response = yield* HttpClient.get(baseUrl + "/auth/session")
+    if (response.status === 401) location.replace("/auth/login")
+    return (yield* Schema.decodeUnknownEffect(BrowserSession)(yield* response.json)).csrf
+  }) : null
+  const { notes } = yield* HttpApiClient.make(Api, {
+    baseUrl,
+    transformClient: client => HttpClient.transformResponse(
+      csrf ? HttpClient.mapRequest(client, req => HttpClientRequest.setHeader(req, "x-csrf", csrf)) : client,
+      response => Effect.tap(response, res => Effect.sync(() => {
+        if (res.status === 401) location.replace("/auth/login")
+      }))
+    )
   })
-}
-`,
-    ...replicaFiles,
-    ...sharingFiles,
-    ...entryFiles
+  return notes
+}).pipe(Effect.provide(FetchHttpClient.layer))
+
+const blank = () => ({title:"",content:"",operation:crypto.randomUUID()})
+
+export function App() {
+  const [page,setPage] = useState<typeof Page.Type>()
+  const [compact,setCompact] = useState(false)
+  const [draft,setDraft] = useState(blank)
+  const [editing,setEditing] = useState<string>()
+  const [busy,setBusy] = useState(false)
+  const [message,setMessage] = useState("")
+  const [client,setClient] = useState<Effect.Success<typeof connect>>()
+  const run = <A,E,>(task: Effect.Effect<A,E>, success:(value:A)=>void) => {
+    setBusy(true)
+    setMessage("")
+    Effect.runFork(task.pipe(Effect.matchCause({
+      onFailure:()=>setMessage("Request failed. Check your access and try again."),
+      onSuccess:success
+    }),Effect.ensuring(Effect.sync(()=>setBusy(false)))))
   }
+
+  useEffect(()=>{
+    run(Effect.gen(function*(){
+      const api = yield* connect
+      return {api,initial:yield* api.bootstrap()}
+    }),({api,initial})=>{
+      setClient(api)
+      setPage(initial.notes)
+      setCompact(initial.compact)
+    })
+  },[])
+
+  if (!page || !client) return <p role="status">{message || "Opening notes…"} {message && <button onClick={()=>location.reload()}>Retry</button>}</p>
+  const edit = (note?:Note) => {
+    setEditing(note?.id)
+    setDraft({...blank(),title:note?.title ?? "",content:note?.content ?? ""})
+  }
+  return <>
+    <p role="status">{message}</p>
+    <fieldset disabled={busy}>
+      <form onSubmit={event=>{
+        event.preventDefault()
+        const task = editing ? client.update({params:{id:editing},payload:draft}) : client.create({payload:draft})
+        run(task, saved=>{
+          setPage({...page,items:[saved,...page.items.filter(note=>note.id!==saved.id)]})
+          edit()
+        })
+      }}>
+        <label>Title<input required maxLength={200} value={draft.title} onChange={event=>setDraft({...draft,title:event.target.value,operation:crypto.randomUUID()})}/></label>
+        <label>Note<textarea maxLength={100000} value={draft.content} onChange={event=>setDraft({...draft,content:event.target.value,operation:crypto.randomUUID()})}/></label>
+        <button disabled={!draft.title.trim()}>Save</button>
+        {editing && <button type="button" onClick={()=>edit()}>Cancel</button>}
+      </form>
+      <button aria-pressed={compact} onClick={()=>run(client.preferences({payload:{compact:!compact}}),value=>setCompact(value.compact))}>Compact view</button>
+      <a download="notes.json" href="/api/archive">Export notes</a>
+      ${
+        jobs
+          ? "{import.meta.env.PROD && <a href={\"https://console.\" + location.hostname.split(\".\").slice(1).join(\".\") + \"/runs\"}>Inspect jobs</a>}"
+          : ""
+      }
+      {page.items.map(note=><article key={note.id}>
+        <strong>{note.title}</strong>
+        {!compact && <p>{note.content}</p>}
+        <div>
+          <button onClick={()=>edit(note)}>Edit</button>
+          <button onClick={()=>{
+            if (!confirm("Delete this note?")) return
+            run(client.remove({params:{id:note.id}}),()=>{
+              setPage({...page,items:page.items.filter(item=>item.id!==note.id)})
+              if(editing===note.id) edit()
+            })
+          }}>Delete</button>
+        </div>
+      </article>)}
+      {page.next && <button onClick={()=>run(client.list({query:{before:page.next!}}),next=>setPage({...next,items:[...page.items,...next.items]}))}>Load more</button>}
+    </fieldset>
+  </>
 }
+`

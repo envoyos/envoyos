@@ -66,7 +66,7 @@ Use the installation UUID as `app` and the signed job name as `job`. The server 
 
 Jobs that declare `intervalMinutes` run when [the worker polls](workers.md#run-an-installed-application-worker). You cannot schedule or trigger them separately. The scheduler pauses any existing schedule for these jobs when it becomes due. Edit it to target a different job before resuming, or delete it.
 
-For Journal, grant `jobs.run` and `notifications.send`. Choose the `summary.ready` category in notification preferences. This payload sends a count of entries updated in the last seven days each Monday. Replace the example UUID.
+For a journal app that declares the example job, grant `jobs.run` and `notifications.send`. Choose the `summary.ready` category in notification preferences. This payload sends a count of entries updated in the last seven days each Monday. Replace the example UUID.
 
 ```json
 {

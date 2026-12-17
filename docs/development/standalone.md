@@ -1,80 +1,93 @@
 # Build an independent application
 
-Journal owns its PostgreSQL database. Local development runs on loopback without an EnvoyOS account, AI key or platform checkout. An installed Journal uses Home for sign-in and requires the entries.read and entries.write grants. Only the owner can write. A confirmed reader invitation shares the entire journal.
+Start with Notes. It runs on loopback with its own development database. An installed copy uses Home for sign-in and the host’s PostgreSQL service. You need no platform checkout, provider key or account for local development.
 
-## Try the current build
+## Choose a profile
 
-The five libraries are private during development. From the platform checkout, run `pnpm build` and `pnpm test:consumer`. Docker receives the CLI, five archives and test scripts. A temporary registry serves the archives inside that container. Public dependencies still need network access. The check generates all three variants, installs from frozen locks and runs a release dry run. It also checks Journal against a disposable PostgreSQL instance.
+| Profile          | System UI | Custom UI | Headless | What runs after installation                             |
+| ---------------- | --------- | --------- | -------- | -------------------------------------------------------- |
+| `static`         | Yes       | Yes       | No       | The edge serves hashed files on the app’s origin         |
+| `data` (default) | Yes       | Yes       | Yes      | Notes API and an app database                            |
+| `background`     | Yes       | Yes       | Yes      | Notes API and database, plus a worker in the API process |
 
-For an interactive trial, run `bash scripts/test/Consumer.sh --registry` after the build. Leave it open. In a second terminal outside the workspace, use the printed Node command in place of `envoyos` below. After generation, put the printed registry line in the project’s local `.npmrc` before installing. Remove that line when the registry stops.
+Use `--custom` for React with your own styles or `--headless` for the API alone. The default is `--system`. A static utility runs entirely in the browser. Its files are public. It has no backend credential, app role, private API or worker. Move to a data app when you need secrets, access checks, server storage or shared records. Choose background when work must survive the request.
 
 ## Create a project
 
-With the matching CLI and a registry serving its libraries, use Node 26.15.0, pnpm 12.29.0 and Docker Compose v2.
+Use Node 26.15.0, pnpm 12.29.0 and a matching CLI and package registry. Data and background development also require Docker Compose v2.
+
+The first save takes four shell commands and one form submission, with no file edits.
 
 ```sh
-envoyos create app journal --preview
-envoyos create app journal
-cd journal
+envoyos create app notes
+cd notes
 pnpm install
 pnpm dev
 ```
 
-Commit the generated lockfile. The default includes the system UI. Use `--custom` for React with your own styles, `--headless` for the API alone or `--interactive` for prompts. The CLI refuses existing destinations.
+Open the printed web address. Save a note, press Ctrl+C in the terminal and run `pnpm dev` again. Reload and check the note. Commit the lockfile. `pnpm dev:logs` shows database logs. `pnpm dev:stop` stops the database. Only use `pnpm dev:reset` to delete this project’s local database volume.
 
-Follow the printed local URL. Create an entry, stop the process, run `pnpm dev` again and check the entry. Use `pnpm dev:stop` to stop the database. `pnpm dev:reset` deletes the local Compose volume. The web variants also provide `pnpm preview` with in-memory records.
+To compare the other profiles, run these from the parent directory. Add `--preview` to inspect the file list without writing. The CLI refuses existing destinations.
+
+```sh
+envoyos create app counter --profile static --custom
+envoyos create app inbox --profile background --headless
+```
+
+## Exercise the Notes API
+
+While `pnpm dev` is running, use a second terminal. Repeat the POST with the same body. You should receive the same note ID. Changing the text while reusing the operation ID returns 409. Generate a fresh UUID for each new edit.
+
+```sh
+api=http://127.0.0.1:4100/api
+curl -fsS "$api/notes" -H 'Content-Type: application/json' \
+  -d '{"operation":"c07b34cb-50a6-41e5-9807-a62fff6b04df","title":"First","content":"Hello"}'
+curl -fsS "$api/bootstrap"
+curl -fsS "$api/archive" -o notes.json
+```
+
+`shared/Api.ts` defines the requests and errors. Bootstrap combines the first 20 notes with the current actor’s compact-view preference. Pass the returned `next` value as `before` to `GET /api/notes` until it returns null. The archive contains all live notes. Keep the file private.
+
+## Change the schema
+
+Make one edit in `server/Migrations.ts`. Keep step 1 unchanged. Append a second object to `steps`.
+
+```ts
+{ version: 2, sql: "CREATE INDEX notes_title ON notes (title)" }
+```
+
+Restart twice. Local startup applies pending steps. Check the existing note after both starts. On the host, the migration command runs separately before activation. The API verifies the schema at startup. Change a shipped schema by adding another step.
+
+## Run cleanup in the background
+
+The background profile adds `server/Automation.ts`. Local deletes clean up immediately. Installed deletes mark a note as trashed and write a `note.cleanup` request in the same transaction. The worker uses the note ID as its retry key and removes only trashed notes. Delete a note, check it disappears from the archive and inspect the cleanup run in Console under Runs. The data profile deletes directly and runs no worker.
 
 ## Build for a second machine
 
-From the generated Journal directory, run the checks with the same CLI you used to create the project.
+Run these in the generated Notes project.
 
 ```sh
 pnpm check
 envoyos app build
 envoyos app release --dry-run
-docker build -t journal:local .
+docker build -t notes:local .
 ```
 
-For a private package registry, replace the last command with `docker build --secret id=npmrc,src=.npmrc -t journal:local .`. Give the builder a read-only registry credential. The generated Dockerfile mounts it during dependency installation, build and pruning. A loopback registry on the developer machine is unreachable inside a normal Docker build. Use a registry hostname reachable by both machines when generating the lockfile. The temporary registry above is only for local development.
-
-To distribute the image, follow [signing and publisher verification](../operations/applications.md#publish-a-signed-release). Send the signed descriptor to the operator. Keep the private key with the author. The operator should [review and install](../operations/applications.md#review-and-install), then open Journal from Home. Save a test entry, reload it and verify a fresh browser session redirects to sign-in. Review the [backup and removal steps](../operations/applications.md#operate-and-recover) before storing real entries.
+The dry run checks local release inputs. It neither signs nor publishes. For a private registry, build with `docker build --secret id=npmrc,src=.npmrc -t notes:local .`. Give the builder read-only registry access. Choose a registry hostname reachable by the builder when generating the lockfile.
 
 ## Run as an installed app
 
-Build the app and supply its dedicated DATABASE_URL and the four [installation settings](../../packages/runtime/README.md#installed-applications) to the server at runtime. Keep the credential out of browser builds and source control. The server rejects partial settings. Without them it accepts only loopback traffic.
+Follow [signing and publisher verification](../operations/applications.md#publish-a-signed-release). Keep the private key with the author. Send the signed descriptor to the operator to [review and install in Console](../operations/applications.md#install-from-console). Static tools require the [managed edge](../operations/applications.md#public-static-tools).
 
-Use the registered HTTPS origin for the browser and API. The web starter signs in through Home. For a headless app open `/auth/login` to start sign-in. Keep `/health` available for the deployment probe.
+Grant `notes.read` and `notes.write`, plus `jobs.run` for background. Leave optional `telemetry.emit` off to check that saving still works. Installed Notes allows only the owner. Open it from Home, save a note and reload. Check that a fresh browser session requires sign-in. For headless apps, use `/auth/login`. The managed host supplies the database and [installation settings](../../packages/runtime/README.md#installed-applications) at runtime. Keep credentials out of browser builds and source control.
 
-## Choose what Journal shares with the host
+Before removing the app, download `/api/archive` from a signed-in browser and verify its contents. It exports notes only. Follow [backup and removal](../operations/applications.md#operate-and-recover) for full recovery or permanent deletion.
 
-Use `--grant` on the installation plan or edit the app grants in Console. The app needs only `entries.read` and `entries.write` for its own records.
+## Try the current build
 
-| Owner search           | Grants                     |
-| ---------------------- | -------------------------- |
-| Off                    | Omit `search.index`        |
-| Titles                 | `search.index`             |
-| Full text              | Add `search.content`       |
-| Local concept matching | Also add `search.semantic` |
+From a platform checkout, run `pnpm build` and `pnpm test:consumer`. The rehearsal copies the CLI, five candidate archives and checks into a clean Docker container. A temporary registry serves those archives. Public dependencies still need network access. The rehearsal installs all eight combinations from frozen locks, checks browser bundles, exercises Notes against disposable PostgreSQL and runs the release dry run.
 
-Journal submits up to 16 pending revisions on a list or write. Changing grants retires affected projections. Sign in again and open the app to repopulate them. Installed documents stay in PostgreSQL. The semantic models are local fixtures. Remote embedding and external search delivery are disabled for installed projections.
-
-For attachments, grant `storage.objects.reserve`, `storage.objects.write`, `storage.objects.publish` and `storage.objects.read`. Grant `storage.objects.share` separately for links. Test a link in another browser and revoke it. A recipient can keep a downloaded copy.
-
-Edit the same entry on two devices while one is offline. Reconnect, compare both versions and choose the one to keep. Revoking a device stops its future sync requests. It cannot erase local copies. Treat exported archives as private. Review the import plan before applying it to a new installation. Recreate grants and links separately.
-
-## Add tags
-
-1. Append migration 4 in `server/Migrations.ts`. Create a tags table with a unique name. Keep migrations 1 through 3 unchanged.
-2. Add a Tag schema and a tags group for GET /api/tags in `shared/Api.ts`. Reuse the storage failure contract.
-3. Implement the group in `server/Tags.ts`. Provide it alongside the entries group. Test the empty result and duplicate-name behavior.
-4. Use the generated client for a tags query. Invalidate that query on successful writes. Add the screen under `web/src/routes` if the project has a browser.
-5. Restart twice and run `pnpm check`, `envoyos app build` and `envoyos app release --dry-run`. The last command verifies artifacts locally. It never uploads them.
-
-## Enable Journal writing tools
-
-Journal can save entries without a model or a connected account. For an installed Journal, grant `intelligence.use` in Console, then assign profiles to its roles under Model access. Use a local profile for related entries. Journal compares the draft with up to five recent entries. Summaries, tags and rewrites default to private processing. Approval for an external request applies to one draft submission.
-
-To list GitHub issues, grant `connections.list` and `connections.execute`. Bind the `journal` slot to a GitHub account and repository with `github.issues.list`. That operation sends no draft text to GitHub.
+For an interactive trial run `bash scripts/test/Consumer.sh --registry` after the build. Leave it open. In a second terminal outside the workspace use the printed Node command in place of `envoyos`. Put the printed registry line in the project’s local `.npmrc` before installing. Remove that line when the registry stops. This loopback registry is for local development only.
 
 ## Installed workers and app settings
 

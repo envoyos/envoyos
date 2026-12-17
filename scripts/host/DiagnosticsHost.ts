@@ -333,6 +333,7 @@ export const diagnostics = Effect.fn("Agent.diagnostics")(function*(host: Operat
     }
   }
   for (const app of managed) {
+    if (app.static) continue
     const path = directory(host, app.id)
     const file = path + "/restarts.json"
     const retry = yield* attempts(file)

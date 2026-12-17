@@ -8,7 +8,7 @@ Home serves sign-in at `/auth`. Console and Share run on separate hosts. Start w
 
 1. [Open the previews](#preview-the-apps) to explore the launcher, owner enrollment and a sample share. Preview changes stay local.
 2. [Start a disposable workspace](docs/development/README.md) to try passkeys, storage and recovery over local HTTPS. In Console, open **Overview → Setup checklist** to check providers and backups.
-3. [Build Journal](docs/development/standalone.md) to try the application SDK. You can run the editor locally before granting it access to an installation.
+3. [Build Notes](docs/development/standalone.md) to try the application SDK. You can run the editor locally before granting it access to an installation.
 
 ## Install
 

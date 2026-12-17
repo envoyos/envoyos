@@ -74,4 +74,4 @@ client or session, 409 when a binding target changed and 429 for rate limits. A 
 
 Declare a job with object input and output schemas and the `mcp.tools` capability. Add a tool with its local name, job, description and `read` or `write` risk to the manifest. Enable `jobs.run`, `mcp.tools` and the job's other grants. Start the [application worker](../execution/workers.md#run-an-installed-application-worker).
 
-For Journal, select `journal.append` when creating the client. A write waits for owner approval. The issuer records the installation revision on the scope and checks it again on each worker handoff. Issue a new token after changing that installation. Cancelling a request cannot undo a write the app has already committed.
+For a journal app that declares this tool, select `journal.append` when creating the client. A write waits for owner approval. The issuer records the installation revision on the scope and checks it again on each worker handoff. Issue a new token after changing that installation. Cancelling a request cannot undo a write the app has already committed.

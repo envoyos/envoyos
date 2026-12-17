@@ -28,7 +28,7 @@ for id in sdk runtime testing react ui; do
   cp "$stage/package/package.json" "$stage/input/$id.json"
   rm -rf "$stage/package"
 done
-cp scripts/dist/envoyos.mjs scripts/test/consumer/{Registry.mjs,Exports.mjs,Install.sh,Smoke.mjs,Boundary.txt} "$stage/input/"
+cp scripts/dist/envoyos.mjs scripts/test/consumer/{Registry.mjs,Exports.mjs,Install.sh,Smoke.mjs,Artifacts.mjs,Boundary.txt} "$stage/input/"
 if test "${1:-}" = "--registry"; then
   (cd "$stage/input" && node Registry.mjs)
   exit
@@ -37,6 +37,12 @@ docker network create "$name" >/dev/null
 password=$(openssl rand -hex 24)
 docker run -d --rm --name "$name-pg" --network "$name" --network-alias pg \
   -e POSTGRES_PASSWORD="$password" pgvector/pgvector:1.0.0-pg19-trixie >/dev/null
+docker exec "$name-pg" sh -ec '
+  for i in $(seq 1 40); do
+    if pg_isready -h 127.0.0.1 -U postgres; then exec createdb -U postgres background; fi
+    sleep 1
+  done
+  exit 1'
 docker create --name "$name-app" --network "$name" -w /consumer \
   -e DATABASE_URL="postgresql://postgres:$password@pg:5432/postgres" \
   node:26.15.0-bookworm-slim bash Install.sh >/dev/null

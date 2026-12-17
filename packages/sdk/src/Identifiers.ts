@@ -60,3 +60,11 @@ export const applicationId = Schema.String.check(
  * @since 0.0.1
  */
 export const modelName = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/))
+
+/**
+ * Generate one UUID per logical mutation. Persist it with the request and reuse it on retry.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const OperationId = Schema.String.check(Schema.isUUID())

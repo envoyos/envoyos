@@ -498,12 +498,17 @@ it.effect("binds application authority and the image to the publisher before ins
     const manifest = {
       format: 1,
       id: "journal",
+      profile: "data",
       name: "Journal",
       description: "Private notes",
       version: "1.0.0",
-      capabilities: { required: ["entries.read"], optional: ["entries.write"] }
+      surfaces: ["web", "api"],
+      capabilities: { required: ["entries.read"], optional: ["entries.write"] },
+      database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
     } as const
     const image = "ghcr.io/author/journal@sha256:" + "f".repeat(64)
+    const { profile: _profile, ...missing } = manifest
+    assert.isTrue(yield* Effect.isFailure(signRelease({ ...missing, surfaces: ["web"] }, image, 1, 2, key)))
     const { signed, publisher } = yield* signRelease(manifest, image, 1, 2, key)
     const verified = yield* verify(signed)
     assert.strictEqual(verified.publisher, publisher)

@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { applicationCommands } from "@envoyos/scripts/host"
+import { applicationCommands, staticFiles } from "@envoyos/scripts/host"
 import { Manifest } from "@envoyos/sdk/Application"
 import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Console, Effect, FileSystem, Path, Schema } from "effect"
@@ -14,6 +14,7 @@ import { project } from "./Project.ts"
 
 /** @internal */
 export const create = Effect.fn("Starter.create")(function*(options: {
+  profile: "data" | "static" | "background"
   app: string
   name: string
   interactive: boolean
@@ -59,7 +60,10 @@ export const create = Effect.fn("Starter.create")(function*(options: {
       ]
     })
     : "system"
-  const files = Object.entries(project(app, name, mode))
+  if (mode === "headless" && options.profile === "static") {
+    return yield* Effect.fail("Static tools require a browser interface.")
+  }
+  const files = Object.entries(project(app, name, mode, options.profile))
 
   if (preview || interactive) yield* Console.log(files.map(([file]) => path.join(app, file)).join("\n"))
   if (preview || (interactive && !(yield* Prompt.Confirm({ message: "Create these files?", initial: true })))) return
@@ -80,13 +84,16 @@ export const create = Effect.fn("Starter.create")(function*(options: {
     }))
     if (code !== 0) return yield* Effect.fail("Files created. Check registry access and run pnpm install inside " + app)
   }
-  yield* Console.log(`Created ${app} (${mode}).\n  cd ${app}\n  pnpm install\n  pnpm dev`)
+  yield* Console.log(`Created ${app} (${options.profile}, ${mode}).\n  cd ${app}\n  pnpm install\n  pnpm dev`)
 })
 
 const metadata = Schema.fromJsonString(Schema.Struct({
   name: applicationId,
   version: Manifest.fields.version,
-  dependencies: Schema.Struct({ "@envoyos/sdk": Schema.NonEmptyString, "@envoyos/runtime": Schema.NonEmptyString }),
+  dependencies: Schema.Struct({
+    "@envoyos/sdk": Schema.NonEmptyString,
+    "@envoyos/runtime": Schema.optionalKey(Schema.NonEmptyString)
+  }),
   scripts: Schema.Struct({ build: Schema.NonEmptyString, check: Schema.NonEmptyString })
 }))
 
@@ -119,22 +126,29 @@ const build = Effect.fn("Starter.build")(function*(release: boolean) {
     Effect.mapError(() => "dist/app.js must export a valid application.")
   )
 
-  if (!manifest.database) return yield* Effect.fail("Declare database reservations and issuer requirements in app.ts.")
+  if (!manifest.profile) return yield* Effect.fail("Declare the application profile in app.ts.")
+  if (manifest.profile === "static") yield* staticFiles("dist/web")
+  if (manifest.profile !== "static" && (!manifest.database || !pkg.dependencies["@envoyos/runtime"])) {
+    return yield* Effect.fail("Declare database reservations and issuer requirements in app.ts.")
+  }
   if (manifest.id !== pkg.name || manifest.version !== pkg.version) {
     return yield* Effect.fail("The application ID and version must match package.json.")
   }
 
-  yield* fs.writeFileString("dist/manifest.json", JSON.stringify(manifest) + "\n")
-  const files = ["dist/app.js", "dist/server/Main.js", "dist/server/Migrate.js", "dist/manifest.json"]
+  const files = ["dist/app.js"]
+  if (manifest.profile !== "static") files.push("dist/server/Main.js", "dist/server/Migrate.js")
   if (manifest.surfaces?.includes("web")) files.push("dist/web/index.html")
   if (release) files.push("Dockerfile", "pnpm-lock.yaml")
 
   for (const file of files) {
-    if (!(yield* fs.exists(file)) || (yield* fs.stat(file)).type !== "File") {
+    const info = (yield* fs.exists(file)) ? yield* fs.stat(file) : undefined
+    if (info?.type !== "File" || !info.size) {
       return yield* Effect.fail("Missing application artifact: " + file)
     }
   }
 
+  yield* fs.writeFileString("dist/manifest.json", JSON.stringify(manifest) + "\n")
+  files.push("dist/manifest.json")
   yield* Console.log(JSON.stringify({ dryRun: release, manifest, files }, null, 2))
 })
 

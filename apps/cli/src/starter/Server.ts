@@ -1,11 +1,11 @@
 /**
- * Journal API and schema for the standalone CLI.
+ * Notes API and schema for the standalone CLI.
  * @stability unstable
  * @since 0.0.1
  */
 
 /** @internal */
-export const serverFiles = {
+export const serverFiles = (jobs: boolean) => ({
   "server/Main.ts": `import { NodeRuntime } from "@effect/platform-node"
 import { database } from "@envoyos/runtime/Database"
 import { installed } from "@envoyos/runtime/Installed"
@@ -14,8 +14,8 @@ import { Config, Effect, Layer, Option } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import { application } from "../app.ts"
-import { routes } from "./Entries.ts"
-import { worker } from "./Automation.ts"
+import { routes } from "./Notes.ts"
+${jobs ? "import { worker } from \"./Automation.ts\"" : ""}
 import { migrations, verifySchema } from "./Migrations.ts"
 
 // A browser outside this origin must not be able to write to the local database.
@@ -36,17 +36,17 @@ const program = Effect.gen(function*() {
     (key) => Config.option(Config.Redacted(key))
   )
   if (settings.some(Option.isSome)) {
-    const auth = yield* installed(application, { allowGuests: true }).pipe(Effect.provide(FetchHttpClient.layer))
+    const auth = yield* installed(application).pipe(Effect.provide(FetchHttpClient.layer))
     const access = auth.protectWith((request, actor) => {
       const read = request.method === "GET" || request.method === "HEAD"
-      if (actor.kind === "guest" && (!read || request.url.split("?")[0] !== "/api/entries")) return
+      if (actor.kind !== "owner") return
       return {
-        operation: read ? "entries.read" : "entries.write",
+        operation: read ? "notes.read" : "notes.write",
         resource: request.url.split("?")[0]
       }
     })
     yield* verifySchema
-    yield* Effect.forkChild(worker.pipe(Effect.provide(FetchHttpClient.layer)))
+    ${jobs ? "yield* Effect.forkChild(worker.pipe(Effect.provide(FetchHttpClient.layer), Effect.orDie))" : ""}
     const browser = application.surfaces.some((surface: string) => surface === "web")
     const app = Layer.mergeAll(
       health(application, verifySchema),
@@ -77,256 +77,161 @@ import { migrations } from "./Migrations.ts"
 migrations.pipe(Effect.provide(database), NodeRuntime.runMain)
 `,
   "server/Migrations.ts": `import { migrate, verify } from "@envoyos/runtime/Database"
-import { migration as receipts } from "@envoyos/runtime/Outbox"
-import { migration } from "@envoyos/runtime/Sync"
-
+${jobs ? "import { migration as outbox } from \"@envoyos/runtime/Outbox\"" : ""}
 import { application } from "../app.ts"
 
-const steps = [
-  { version: 1, sql: migration },
-  {
-    version: 2,
-    sql: \`
-    DO $$ BEGIN
-    CREATE TABLE journal_identity (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      server_device uuid NOT NULL DEFAULT gen_random_uuid()
-    );
-    INSERT INTO journal_identity DEFAULT VALUES;
-    CREATE TABLE attachments (
-      id uuid PRIMARY KEY,
-      retry_key uuid NOT NULL UNIQUE,
-      metadata jsonb NOT NULL,
-      local_bytes bytea
-    );
-    CREATE TABLE attachment_links (
-      id uuid PRIMARY KEY,
-      attachment uuid NOT NULL REFERENCES attachments,
-      expires_at bigint NOT NULL
-    );
-    CREATE VIEW entries WITH (security_invoker = true) AS
-      SELECT id, revision::float8 AS revision, value->>'title' AS title, value->>'content' AS content,
-             (value->>'updatedAt')::float8 AS "updatedAt", value->'attachment' AS attachment
-      FROM sync_heads WHERE stream='entry' AND value <> 'null'::jsonb;
-    END $$
-  \`
-  },
-  {
-    version: 3,
-    sql: \`
-    \${receipts}
+export const steps = [
+  { version: 1, sql: \`
+    CREATE TABLE notes (id uuid PRIMARY KEY DEFAULT uuidv7(), title text NOT NULL, content text NOT NULL${
+      jobs ? ", trashed boolean NOT NULL DEFAULT false" : ""
+    });
     --> statement-breakpoint
-    DO $$ BEGIN
-    CREATE TABLE entry_events (
-      id uuid PRIMARY KEY,
-      revision bigint NOT NULL,
-      installation uuid NOT NULL,
-      authority integer NOT NULL,
-      published boolean NOT NULL DEFAULT false
-    );
-    CREATE INDEX pending_entry_events ON entry_events(installation, authority, revision) WHERE NOT published;
-    END $$
-    \`
-  }
+    CREATE TABLE saves (operation uuid PRIMARY KEY, digest text NOT NULL, note uuid NOT NULL);
+    --> statement-breakpoint
+    CREATE TABLE preferences (principal text PRIMARY KEY, compact boolean NOT NULL);${
+      jobs ? "\n    --> statement-breakpoint\n    ${outbox}" : ""
+    }
+  \` }
 ]
 
 export const migrations = migrate(application.id, steps)
 export const verifySchema = verify(application.id, steps)
 `,
-  "server/Entries.ts": `import { observe } from "@envoyos/runtime/Telemetry"
-import * as Sync from "@envoyos/runtime/Sync"
-import { ImportRejected } from "@envoyos/sdk/Portability"
-import { SyncRejected } from "@envoyos/sdk/Sync"
-import { Clock, Effect, Layer } from "effect"
-import { HttpApiBuilder } from "effect/http-api"
-import { SqlClient } from "effect/sql"
-import { randomUUID } from "node:crypto"
-
-import { Api, type Entry, EntryMissing } from "../shared/Api.ts"
-import { assist } from "./Assistant.ts"
-import { backup, transfer } from "./Archive.ts"
-import { download, links, share, unshare, upload } from "./Attachments.ts"
-import { entries, flush, identity, push, unavailable, write } from "./Journal.ts"
-
-const failure = (error: unknown) =>
-  error instanceof SyncRejected || error instanceof ImportRejected || error instanceof EntryMissing
-    ? error :
-    unavailable()
-
-const group = HttpApiBuilder.group(
-  Api,
-  "entries",
-  Effect.fn(function*(api) {
-    const sql = yield* SqlClient.SqlClient
-    const find = Effect.fnUntraced(function*(id: string) {
-      const [entry] = yield* sql<Entry>\`SELECT * FROM entries WHERE id=\${id}\`
-      if (!entry) return yield* new EntryMissing({ id })
-      return entry
-    })
-
-    return api.handleAll({
-      assist: ({payload})=>assist(payload),
-      list: () => entries.pipe(observe("document.read"), Effect.tap(() => flush), Effect.mapError(unavailable)),
-      create: ({ payload }) =>
-        Effect.gen(function*() {
-          const id = randomUUID()
-          const value = { ...payload, attachment: null, updatedAt: yield* Clock.currentTimeMillis }
-          const revision = yield* write(id, 0, value)
-          return { ...value, id, revision }
-        }).pipe(Effect.tap(() => flush), Effect.mapError(failure)),
-      update: ({ params, payload }) =>
-        Effect.gen(function*() {
-          const entry = yield* find(params.id)
-          const value = { ...payload, attachment: entry.attachment, updatedAt: yield* Clock.currentTimeMillis }
-          const revision = yield* write(params.id, entry.revision, value)
-          return { ...params, ...value, revision }
-        }).pipe(Effect.tap(() => flush), Effect.mapError(failure)),
-      remove: ({ params }) =>
-        Effect.gen(function*() {
-          const entry = yield* find(params.id)
-          yield* write(params.id, entry.revision, null)
-          return params
-        }).pipe(Effect.tap(() => flush), Effect.mapError(failure)),
-      pull: ({ payload }) =>
-        identity.pipe(
-          observe("document.read"),
-          Effect.flatMap(({ principal }) => Sync.pull("entry", principal, payload)),
-          Effect.tap(() => flush),
-          Effect.mapError(failure)
-        ),
-      push: ({ payload }) =>
-        identity.pipe(
-          Effect.flatMap(({ principal }) => push(principal, payload)),
-          Effect.tap(() => flush),
-          Effect.mapError(failure)
-        ),
-      devices: () =>
-        identity.pipe(Effect.flatMap(({ principal }) => Sync.devices("entry", principal)), Effect.mapError(failure)),
-      revoke: ({ params }) =>
-        identity.pipe(
-          Effect.flatMap(({ principal }) => Sync.revoke("entry", principal, params.id)),
-          Effect.mapError(failure)
-        ),
-      upload: ({ payload }) => upload(payload).pipe(Effect.mapError(failure)),
-      download: ({ params }) => download(params.id).pipe(Effect.mapError(failure)),
-      links: () => links.pipe(Effect.mapError(failure)),
-      share: ({ params }) => share(params.id).pipe(Effect.mapError(failure)),
-      unshare: ({ params }) => unshare(params.id).pipe(Effect.mapError(failure)),
-      backup: () => backup.pipe(Effect.mapError(failure)),
-      restore: ({ payload }) =>
-        transfer(payload).pipe(Effect.tap(() => payload.review ? flush : Effect.void), Effect.mapError(failure))
-    })
-  })
-)
-
-export const routes = HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json" }).pipe(Layer.provide(group))
-`,
-  "shared/Api.ts": `import { Archive, ImportRejected, ObjectFile, Report } from "@envoyos/sdk/Portability"
-import { StoredFile } from "@envoyos/sdk/Storage"
-import { Changes, Device, Mutation, Outcome, Pull, SyncRejected } from "@envoyos/sdk/Sync"
+  "shared/Api.ts": `import { OperationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
-
 import { application } from "../app.ts"
 
-export const AssistantInput = Schema.Struct({
-  key:Schema.String.check(Schema.isUUID()),
-  id:Schema.NullOr(Schema.String.check(Schema.isUUID())),
-  content:Schema.String.check(Schema.isMaxLength(100000)),
-  action:Schema.Literals(["summarization","rewriting","classification","embeddings","issues"]),
-  privacy:Schema.Literals(["private","confidential"])
-})
-
-export const Draft = Schema.Struct({
-  title: Schema.String.check(Schema.isPattern(/\\S/), Schema.isMaxLength(200)),
-  content: Schema.String.check(Schema.isMaxLength(100_000))
-})
-
 const params = { id: Schema.String.check(Schema.isUUID()) }
-export const Body = Schema.Struct({
-  ...Draft.fields,
-  updatedAt: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 8_640_000_000_000_000 })),
-  attachment: Schema.NullOr(StoredFile)
-})
-export const Entry = Schema.Struct({ ...params, ...Body.fields, revision: Schema.Int })
-export const Upload = Schema.Struct({
-  key: params.id,
-  name: StoredFile.fields.name,
-  mediaType: StoredFile.fields.mediaType,
-  base64: ObjectFile.fields.base64
-})
-export const Grant = Schema.Struct({ ...params, name: Schema.String, expiresAt: Schema.Int })
-export const Transfer = Schema.Struct({ archive: Archive, review: Schema.NullOr(Report.fields.review) })
-
-export class EntryMissing extends Schema.TaggedError<EntryMissing>()("EntryMissing", params) {}
-export class StorageUnavailable extends Schema.TaggedError<StorageUnavailable>()("StorageUnavailable", {}) {}
-
-const unavailable = StorageUnavailable.annotate({ httpApiStatus: 503 })
-const errors = [
-  EntryMissing.annotate({ httpApiStatus: 404 }),
-  unavailable,
-  SyncRejected.annotate({ httpApiStatus: 409 }),
-  ImportRejected.annotate({ httpApiStatus: 422 })
+const fields = {
+  title: Schema.NonEmptyString.check(Schema.isMaxLength(200), Schema.isPattern(/\\S/)),
+  content: Schema.String.check(Schema.isMaxLength(100000))
+}
+export const Save = Schema.Struct({ ...fields, operation:OperationId })
+export const Note = Schema.Struct({ ...params, ...fields })
+export type Note = typeof Note.Type
+export const Page = Schema.Struct({items:Schema.Array(Note),next:Schema.NullOr(params.id)})
+const Preferences = Schema.Struct({compact:Schema.Boolean})
+export const Bootstrap = Schema.Struct({notes:Page,...Preferences.fields})
+export class Missing extends Schema.TaggedError<Missing>()("Missing",{}) {}
+export class Conflict extends Schema.TaggedError<Conflict>()("Conflict",{}) {}
+export class Unavailable extends Schema.TaggedError<Unavailable>()("Unavailable",{}) {}
+const error = [
+  Missing.annotate({httpApiStatus:404}),
+  Conflict.annotate({httpApiStatus:409}),
+  Unavailable.annotate({httpApiStatus:503})
 ]
 
 export const Api = HttpApi.make(application.id).add(
-  HttpApiGroup.make("entries").add(
-    HttpApiEndpoint.post("assist","/assist",{payload:AssistantInput,success:Schema.Union([
-      Schema.Struct({text:Schema.String}),Schema.Struct({failure:Schema.String})
-    ])}),
-    HttpApiEndpoint.get("list", "/entries", { success: Schema.Array(Entry), error: unavailable }),
-    HttpApiEndpoint.post("create", "/entries", { payload: Draft, success: Entry, error: errors }),
-    HttpApiEndpoint.put("update", "/entries/:id", { params, payload: Draft, success: Entry, error: errors }),
-    HttpApiEndpoint.delete("remove", "/entries/:id", { params, success: Schema.Struct(params), error: errors }),
-    HttpApiEndpoint.post("pull", "/sync/pull", { payload: Pull, success: Changes, error: errors }),
-    HttpApiEndpoint.post("push", "/sync/push", { payload: Mutation, success: Outcome, error: errors }),
-    HttpApiEndpoint.get("devices", "/sync/devices", { success: Schema.Array(Device), error: errors }),
-    HttpApiEndpoint.delete("revoke", "/sync/devices/:id", { params, error: errors }),
-    HttpApiEndpoint.post("upload", "/attachments", { payload: Upload, success: StoredFile, error: errors }),
-    HttpApiEndpoint.get("download", "/attachments/:id", { params, success: ObjectFile, error: errors }),
-    HttpApiEndpoint.get("links", "/links", { success: Schema.Array(Grant), error: errors }),
-    HttpApiEndpoint.post("share", "/attachments/:id/share", {
-      params,
-      success: Schema.Struct({ url: Schema.String }),
-      error: errors
-    }),
-    HttpApiEndpoint.delete("unshare", "/links/:id", { params, error: errors }),
-    HttpApiEndpoint.get("backup", "/archive", { success: Archive, error: errors }),
-    HttpApiEndpoint.post("restore", "/archive", { payload: Transfer, success: Report, error: errors })
+  HttpApiGroup.make("notes").add(
+    HttpApiEndpoint.get("bootstrap","/bootstrap",{success:Bootstrap,error}),
+    HttpApiEndpoint.get("list","/notes",{query:{before:Schema.optionalKey(params.id)},success:Page,error}),
+    HttpApiEndpoint.post("create","/notes",{payload:Save,success:Note,error}),
+    HttpApiEndpoint.put("update","/notes/:id",{params,payload:Save,success:Note,error}),
+    HttpApiEndpoint.delete("remove","/notes/:id",{params,success:Schema.Struct(params),error}),
+    HttpApiEndpoint.put("preferences","/preferences",{payload:Preferences,success:Preferences,error}),
+    HttpApiEndpoint.get("archive","/archive",{success:Schema.Array(Note),error})
   ).prefix("/api")
 )
-
-export type Draft = typeof Draft.Type
-export type Entry = typeof Entry.Type
 `,
-  "test/Api.test.ts": `import { assert, it } from "@effect/vitest"
-import { authorize } from "@envoyos/runtime/Access"
-import { grantUntil } from "@envoyos/testing/Access"
-import { Clock, Effect, Schema } from "effect"
-
-import { application } from "../app.ts"
-import { Draft } from "../shared/Api.ts"
-
-it("accepts an empty body but requires a visible title", () => {
-  assert.isTrue(Schema.is(Draft)({ title: "Today", content: "" }))
-  assert.isFalse(Schema.is(Draft)({ title: "  ", content: "Private notes" }))
-})
-
-it.effect("a read grant for one entry cannot open another", () => Effect.gen(function*() {
-  const operation = {
-    app: application.id,
-    installation: "local",
-    actor: "writer",
-    capability: "entries.read",
-    resource: "first"
-  }
-  const grant = grantUntil(operation, (yield* Clock.currentTimeMillis) + 1_000)
-
-  yield* authorize(operation, [grant])
-
-  const denied = yield* Effect.flip(authorize({ ...operation, resource: "second" }, [grant]))
-
-  assert.strictEqual(denied._tag, "AccessDenied")
-}))
-`
+  "server/Notes.ts": `import { InstalledSession } from "@envoyos/runtime/Installed"
+import { observe } from "@envoyos/runtime/Telemetry"
+${
+  jobs
+    ? "import { enqueue } from \"@envoyos/runtime/Outbox\"\nimport { cleanup, intent } from \"./Automation.ts\""
+    : ""
 }
+import { Effect, Layer, Option } from "effect"
+import { HttpApiBuilder } from "effect/http-api"
+import { SqlClient } from "effect/sql"
+import { createHash } from "node:crypto"
+import { Api, Conflict, Missing, Unavailable, type Note, type Save } from "../shared/Api.ts"
+
+const failure = (error:unknown) => error instanceof Missing || error instanceof Conflict ? error : new Unavailable()
+const principal = Effect.serviceOption(InstalledSession).pipe(Effect.map(session =>
+  Option.isSome(session) ? session.value.actor.id : "local"
+))
+
+const group = HttpApiBuilder.group(Api,"notes",Effect.fn(function*(api){
+  const sql = yield* SqlClient.SqlClient
+  const list = (before?:string) => sql<Note>\`
+    SELECT id,title,content FROM notes
+    WHERE ${jobs ? "NOT trashed AND " : ""}(\${before ?? null}::uuid IS NULL OR id < \${before ?? null})
+    ORDER BY id DESC LIMIT 21
+  \`.pipe(Effect.map(rows=>({items:rows.slice(0,20),next:rows.length>20 ? rows[19].id : null})))
+
+  const save = (draft:typeof Save.Type, target?:string) => sql.withTransaction(Effect.gen(function*(){
+    const {title,content,operation} = draft
+    const digest = createHash("sha256").update(JSON.stringify([target,title,content])).digest("hex")
+    const [claim] = yield* sql<{note:string}>\`
+      INSERT INTO saves(operation,digest,note) VALUES(\${operation},\${digest},coalesce(\${target ?? null}::uuid,uuidv7()))
+      ON CONFLICT DO NOTHING RETURNING note
+    \`
+    if (!claim) {
+      const [prior] = yield* sql<{digest:string;note:string}>\`SELECT digest,note FROM saves WHERE operation=\${operation}\`
+      if (prior.digest !== digest) return yield* new Conflict()
+      return {id:prior.note,title,content}
+    }
+    const id = claim.note
+    if (target) {
+      const rows = yield* sql\`UPDATE notes SET title=\${title},content=\${content} WHERE id=\${id}${
+        jobs ? " AND NOT trashed" : ""
+      } RETURNING id\`
+      if (!rows.length) return yield* new Missing()
+    } else {
+      yield* sql\`INSERT INTO notes(id,title,content) VALUES(\${id},\${title},\${content})\`
+    }
+    return {id,title,content}
+  })).pipe(Effect.mapError(failure))
+
+  return api.handleAll({
+    list: ({query}) => list(query.before).pipe(observe("document.read"),Effect.mapError(failure)),
+    create: ({payload}) => save(payload),
+    update: ({params,payload}) => save(payload,params.id),
+    remove: ({params}) => sql.withTransaction(Effect.gen(function*(){
+      const {id} = params
+      const rows = yield* sql\`${jobs ? "UPDATE notes SET trashed=true" : "DELETE FROM notes"} WHERE id=\${id}${
+        jobs ? " AND NOT trashed" : ""
+      } RETURNING id\`
+      if (!rows.length) return yield* new Missing()
+      ${
+        jobs ?
+          `const session = yield* Effect.serviceOption(InstalledSession)
+      if (Option.isSome(session)) {
+        const { installation,actor,revision } = session.value
+        yield* enqueue(intent(installation,actor.id,revision,id))
+      } else yield* cleanup(id)` :
+          ""
+      }
+      return params
+    })).pipe(Effect.mapError(failure)),
+    preferences: ({payload}) => Effect.gen(function*(){
+      const actor = yield* principal
+      yield* sql\`INSERT INTO preferences VALUES(\${actor},\${payload.compact})
+        ON CONFLICT(principal) DO UPDATE SET compact=excluded.compact\`
+      return payload
+    }).pipe(Effect.mapError(failure)),
+    bootstrap: () => Effect.gen(function*(){
+      const actor = yield* principal
+      const [row] = yield* sql<{compact:boolean}>\`SELECT compact FROM preferences WHERE principal=\${actor}\`
+      return {notes:yield* list(),compact:row?.compact ?? false}
+    }).pipe(Effect.mapError(failure)),
+    archive: () => sql<Note>\`SELECT id,title,content FROM notes${
+      jobs ? " WHERE NOT trashed" : ""
+    } ORDER BY id\`.pipe(Effect.mapError(failure))
+  })
+}))
+export const routes = HttpApiBuilder.layer(Api,{openapiPath:"/openapi.json"}).pipe(Layer.provide(group))
+`,
+  "test/Api.test.ts": `import { Schema } from "effect"
+import { expect, it } from "vitest"
+import { Save } from "../shared/Api.ts"
+
+it("requires a title and a stable operation identifier", () => {
+  const note = {title:"First",content:"",operation:crypto.randomUUID()}
+  expect(Schema.is(Save)(note)).toBe(true)
+  expect(Schema.is(Save)({...note,title:" "})).toBe(false)
+  expect(Schema.is(Save)({...note,operation:""})).toBe(false)
+})
+`
+})

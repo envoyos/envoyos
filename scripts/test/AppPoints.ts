@@ -34,6 +34,7 @@ Effect.gen(function*() {
   const database = { minimum: 5, recommended: 12, listeners: 0, workflows: 0, requiresIssuer: true }
   const manifest = yield* Schema.decodeUnknownEffect(Release.fields.manifest)({
     ...catalog.manifest,
+    profile: "background",
     database,
     settings: [{ key: "TIDE_EXTENSION_ORIGIN", kind: "extension-origin", label: "Extension", required: false }]
   })

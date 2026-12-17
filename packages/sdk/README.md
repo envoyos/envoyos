@@ -7,6 +7,8 @@ import { Application, discover } from "@envoyos/sdk/Application"
 
 const app = Application.make({
   id: "journal",
+  profile: "data",
+  database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
   name: "Journal",
   version: "1.0.0",
   description: "Private notes",
@@ -29,6 +31,16 @@ Use `Client.session(baseUrl)` from `@envoyos/sdk/Client` with FetchHttpClient.la
 These contracts are experimental. The workspace tests local archives before publication.
 
 Use `@envoyos/sdk/Sync` for cursors, mutations, tombstones and conflicts. `@envoyos/sdk/Portability` defines the versioned archive, checksummed objects and import report. Use immutable resource references for relationships. A reference conveys identity only. Apps must independently authorize each operation.
+
+## Signed profiles
+
+Choose an explicit profile for new releases independently of styling. Older releases without one require an API and always run as servers. The manifest and release bind the profile to the image digest.
+
+- `static` serves only the web surface. Leave both capability lists empty. Omit the database, settings and server declarations. Static tools have no issuer session.
+- `data` requires an API and signed database reservations. Add the web surface for a browser UI. Set the minimum above the total listener and workflow reservations.
+- `background` adds the worker surface, at least one job and the `jobs.run` grant. Declare the capabilities each job uses.
+
+An installation cannot switch between static and server profiles. The issuer derives the login callback from the approved origin and `/auth/callback`. The manifest accepts no callback override. Keep server runtime imports out of browser code. Use `OperationId` from `@envoyos/sdk/Identifiers` to validate a UUID created once per mutation. Save the ID with its payload and retry the pair unchanged.
 
 ## Desktop links and widgets
 

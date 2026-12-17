@@ -18,7 +18,11 @@ assert.equal(manifest.devDependencies, undefined)
 
 for (const entry of Object.values(manifest.exports)) {
   assert.equal(entry["workspace-source"], undefined)
-  for (const target of Object.values(entry)) assert.ok(existsSync(target), target)
+  if (manifest.name === "@envoyos/runtime") assert.equal(entry.browser, null)
+  for (const [condition, target] of Object.entries(entry)) {
+    if (condition === "browser" && target === null) continue
+    assert.ok(existsSync(target), target)
+  }
 }
 
 assert.doesNotMatch(JSON.stringify(manifest), /workspace:|catalog:|file:|link:/)

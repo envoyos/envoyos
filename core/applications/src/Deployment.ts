@@ -84,6 +84,7 @@ const propose = Effect.fn("Deployment.plan")(
     if (
       previous &&
       (previous.publisher !== publisher || previous.status === "disabled" ||
+        (previous.release.manifest.profile === "static") !== (release.manifest.profile === "static") ||
         ((previous.status === "active" || previous.status === "removed") &&
           (release.schema.min > previous.release.schema.max || release.schema.max < previous.release.schema.min)))
     ) return yield* new Conflict()
@@ -218,8 +219,9 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
   )
   if (!row || row.revision !== pending.revision) return yield* new Conflict()
   const where = eq(operations.operation, pending.operation)
+  const isStatic = pending.release.manifest.profile === "static"
   if (input.action === "enroll") {
-    if (pending.credential || sha256Base64Url(input.token) !== pending.token) return yield* denied
+    if (isStatic || pending.credential || sha256Base64Url(input.token) !== pending.token) return yield* denied
     const credential = opaqueToken()
     yield* call.tx.update(operations).set({ credential: sha256Base64Url(credential) }).where(where)
     yield* record(call, row, "enroll", row.revision)
@@ -236,7 +238,9 @@ export const execute = Effect.fn("Deployment.execute")(function*<E>(
     return { step: input.step }
   }
   const success = input.action === "activate"
-  if (success && (pending.step !== 3 || !pending.credential)) return yield* new Conflict()
+  if (success && (pending.step !== 3 || (isStatic ? pending.credential !== null : !pending.credential))) {
+    return yield* new Conflict()
+  }
   yield* call.tx.delete(operations).where(where)
   if (!success && row.status === "active") {
     yield* record(call, row, "update", row.revision, "Deployment failed", "deny")

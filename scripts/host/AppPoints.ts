@@ -28,6 +28,7 @@ export const runPoint = Effect.fn("Agent.runPoint")(
     if (!host.managed) return yield* Effect.fail("Restore points require the Console agent.")
     const { id, slug, revision } = request
     const { app, dir } = yield* installed(host, id, slug)
+    if (app.static) return yield* Effect.fail("Static tools have no database recovery points.")
     const root = directory(host, id)
     const row = yield* Schema.decodeUnknownEffect(summary)(yield* host.request({ action: "doctor", slug }))
     const { release, digest } = yield* readSigned(dir + "/release.json")

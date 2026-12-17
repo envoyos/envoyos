@@ -98,11 +98,11 @@ Inspect metrics prefixed with `platform_events_` and `platform_live_` for backlo
 
 Open **Execution → Automations**. The owner can select an installed event, filter one field by exact value and map strings into later steps. **Dry run** checks the current grants, schemas and field references. It sends nothing to apps or providers. Saving pins the participating releases. Review and save again after a grant or release changes.
 
-For example, to record scanned receipts in Journal, follow these steps.
+For example, to record scanned receipts in a journal app that declares an entry creation job, follow these steps.
 
 1. Select the source app’s `storage.object.created` event. Filter `event.mediaType` to `image/jpeg`.
 2. Add **Scan file**, **Request approval** and **Extract text**. Use the same collection for both processors. OCR needs read, reserve, write, publish and processing grants. Allow external processing only if intended.
-3. Grant Journal `jobs.run`, `events.receive` and `entries.write`. Add `entry.create`. Map the file name to `title` and the extracted text to `content`.
+3. Grant the journal app `jobs.run`, `events.receive` and `entries.write`. Add `entry.create`. Map the file name to `title` and the extracted text to `content`.
 4. Add **Notify owner**, set the daily start limit, dry run and save. Approve the matching run before its deadline. Approval must still be valid when the worker claims the job.
 
 Daily limits reset at midnight UTC. AI generation also requires a role, a positive per-run USD limit and the app's normal AI budget. Connection steps use a granted operation at a specific binding revision. Review uncertain provider outcomes in Connections before retrying.
@@ -113,4 +113,4 @@ Pause blocks new starts and stops further steps. It cannot reverse a committed w
 
 Declare an event such as `entry.created` with its version, resource type and allowed field names. Request `events.publish`. Write a UUID and the event details in your app transaction. After commit, call `publish` from `@envoyos/runtime/Events` under the installed owner session. Keep that UUID on retries. The issuer prefixes the topic with the installation slug. A reused key with a different payload fails.
 
-Send references whenever possible. Declared event fields are stored in PostgreSQL. Never publish secrets or document bodies. Generated Journal sends only the entry ID and revision. Worker writes do not enqueue another Journal event. The issuer also excludes derived files and rejects event publication through an automation lease.
+Send references whenever possible. Declared event fields are stored in PostgreSQL. Never publish secrets or document bodies. Send only the entry ID and revision. Avoid publishing another event from the worker write. The issuer also excludes derived files and rejects event publication through an automation lease.

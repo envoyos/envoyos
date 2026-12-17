@@ -67,6 +67,7 @@ export const Review = Schema.Struct({
 
 /** @internal */
 export const Managed = Schema.Struct({
+  static: Schema.optionalKey(Schema.Literal(true)),
   ...target,
   healthy: Schema.Boolean,
   running: Schema.Boolean,

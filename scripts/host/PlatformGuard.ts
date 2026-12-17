@@ -55,7 +55,10 @@ export const checkPlatform = Effect.fnUntraced(function*(version: string, freeze
       const current = yield* active(path)
       if (!current) continue
       const { release } = yield* readSigned(current.dir + "/release.json")
-      yield* admitPool(path, release.manifest.database)
+      if (Boolean(current.app.static) !== (release.manifest.profile === "static")) {
+        return yield* Effect.fail("Restore the deployment kit matching this application.")
+      }
+      if (release.manifest.profile !== "static") yield* admitPool(path, release.manifest.database)
       if (!compatible(release, version)) {
         return yield* Effect.fail(current.app.slug + " does not support EnvoyOS " + version + ".")
       }

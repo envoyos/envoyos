@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Schema } from "effect"
+import { OperationId } from "./Identifiers.ts"
 
 const uuid = Schema.String.check(Schema.isUUID())
 const offset = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
@@ -32,7 +33,7 @@ export const Pull = Schema.Struct({ device: uuid, cursor: Schema.NullOr(Cursor) 
  */
 export const Mutation = Schema.Struct({
   device: uuid,
-  operation: uuid,
+  operation: OperationId,
   id: uuid,
   base: offset,
   value: Schema.Json
@@ -65,7 +66,7 @@ export const Changes = Schema.Struct({
  * @since 0.0.1
  */
 export const Outcome = Schema.Union([
-  Schema.TaggedStruct("Accepted", { operation: uuid, revision: offset }),
+  Schema.TaggedStruct("Accepted", { operation: OperationId, revision: offset }),
   Schema.TaggedStruct("Conflict", { attempted: Mutation, current: Schema.NullOr(Document) })
 ])
 

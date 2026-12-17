@@ -182,7 +182,8 @@ export const Manifest = Schema.Struct({
     })).check(Schema.isMaxLength(64))
   ),
   capabilities: Schema.Struct({ required: names, optional: names }),
-  database: Schema.optionalKey(DatabaseProfile)
+  database: Schema.optionalKey(DatabaseProfile),
+  access: Schema.optionalKey(Schema.Struct({ actions: names, tester: Schema.Boolean }))
 }).check(
   Schema.makeFilter(
     (
@@ -190,6 +191,7 @@ export const Manifest = Schema.Struct({
         id,
         profile,
         database,
+        access,
         settings,
         capabilities,
         resources,
@@ -215,6 +217,23 @@ export const Manifest = Schema.Struct({
       }
       const all = [...capabilities.required, ...capabilities.optional]
 
+      if (access) {
+        if (
+          !database || !surfaces?.includes("api") || !access.actions.some((action) => /\.(read|list)$/.test(action))
+        ) {
+          return "Workspace access requires an API, database and read action"
+        }
+        if (
+          new Set(access.actions).size !== access.actions.length ||
+          access.actions.some((action) =>
+            !all.includes(action) ||
+            /^(storage|intelligence|connections|agents|notifications|services|jobs|telemetry|events|search|mcp|telegram)\./
+              .test(action)
+          )
+        ) {
+          return "Workspace actions must be distinct app operations"
+        }
+      }
       if (profile === "static") {
         if (surfaces?.length !== 1 || surfaces[0] !== "web") return "Static apps require only the web surface"
         if (

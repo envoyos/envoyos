@@ -206,7 +206,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     const safe = req.method === "GET" || req.method === "HEAD"
     const result = yield* (safe ? sessionRead(token) : request({ ...binding, _tag: "Session", token }))
     if (result._tag !== "Session") return yield* new IssuerUnavailable()
-    const { actor, csrf, revision, name, icon } = result
+    const { actor, csrf, revision, name, icon, grant } = result
     if (
       !safe && (req.headers.origin !== origin || req.headers["x-csrf"] !== csrf)
     ) {
@@ -233,6 +233,11 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     })
     const { invoke, stream } = operations(token)
     const revoked = request({ ...binding, _tag: "Session", token }).pipe(
+      Effect.filterOrFail(
+        (reply) =>
+          reply._tag === "Session" && reply.grant?.id === grant?.id && reply.grant?.revision === grant?.revision,
+        () => new AccessDenied()
+      ),
       Effect.delay("5 seconds"),
       Effect.forever,
       Effect.flip,
@@ -240,6 +245,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     )
     return {
       actor,
+      ...(grant ? { grant } : {}),
       csrf,
       revision,
       name,
@@ -253,7 +259,8 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     }
   })
 
-  const protectWith = (
+  const middleware = (
+    sessionRoute: boolean,
     scope?: (
       request: HttpServerRequest.HttpServerRequest,
       actor: typeof BrowserSession.Type.actor
@@ -262,12 +269,21 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
     HttpRouter.middleware<{ provides: InstalledSession | Discovery }>()((route) => Effect.gen(function*() {
       const current = yield* Effect.result(authenticate)
       if (current._tag === "Failure") return failure(current.failure)
-      if (!options?.allowGuests && current.success.actor.kind === "guest") {
+      const { actor, grant } = current.success
+      if (
+        actor.kind === "guest" && (!options?.allowGuests || !manifest.access || !grant || (!sessionRoute && !scope) ||
+          grant.expires <= (yield* Clock.currentTimeMillis) ||
+          (grant.tester && !manifest.access.tester) || grant.tester !== grant.workspace.startsWith("test-") ||
+          (grant.tester && grant.workspace !== "test-" + grant.id) ||
+          !grant.actions.length || grant.actions.some((action) => !manifest.access?.actions.includes(action)))
+      ) {
         return HttpServerResponse.empty({ status: 403 }).pipe(privateResponse)
       }
       if (scope) {
         const action = scope(yield* HttpServerRequest.HttpServerRequest, current.success.actor)
-        if (!action) return HttpServerResponse.empty({ status: 403 }).pipe(privateResponse)
+        if (!action || (actor.kind === "guest" && !grant?.actions.includes(action.operation))) {
+          return HttpServerResponse.empty({ status: 403 }).pipe(privateResponse)
+        }
         const result = yield* Effect.result(current.success.check(action.operation, action.resource))
         if (result._tag === "Failure") return failure(result.failure)
         if (result.success.decision !== "allow") return HttpServerResponse.empty({ status: 403 }).pipe(privateResponse)
@@ -283,15 +299,24 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       return HttpServerResponse.setBody(response, HttpBody.stream(stream, body.contentType, body.contentLength))
     })).layer
 
-  const protect = protectWith()
+  const protectWith = (scope: NonNullable<Parameters<typeof middleware>[1]>) => middleware(false, scope)
+  const protect = middleware(false)
   const session = HttpRouter.add(
     "GET",
     "/auth/session",
     Effect.gen(function*() {
-      const { actor, csrf, revision, name, icon } = yield* InstalledSession
-      return HttpServerResponse.jsonUnsafe({ actor, csrf, revision, name, icon, installation })
+      const { actor, csrf, revision, name, icon, grant } = yield* InstalledSession
+      return HttpServerResponse.jsonUnsafe({
+        actor,
+        csrf,
+        revision,
+        name,
+        icon,
+        installation,
+        ...(grant ? { grant } : {})
+      })
     })
-  ).pipe(Layer.provide(protect))
+  ).pipe(Layer.provide(middleware(true)))
 
   const routes = Layer.mergeAll(
     HttpRouter.add(

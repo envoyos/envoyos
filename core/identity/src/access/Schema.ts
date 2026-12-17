@@ -59,6 +59,9 @@ export const invitations = core.table("invitations", {
   label: text().notNull(),
   app: text().notNull(),
   role: text().notNull(),
+  workspace: text().notNull().default("demo"),
+  actions: text().array().notNull().default([]),
+  revision: integer().notNull().default(1),
   digest: text().unique(),
   guestId: text("guest_id").references(() => guests.id),
   createdAt: epochMillis("created_at"),
@@ -67,6 +70,25 @@ export const invitations = core.table("invitations", {
   confirmed: boolean().default(false).notNull(),
   revoked: boolean().default(false).notNull()
 }, (row) => [index("invitations_recipient").on(row.guestId, row.app)])
+
+/**
+ * Only owner-confirmed installed workspaces have authority. Keep the invitation ID for audit.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const workspaceGrants = core.table("workspace_grants", {
+  id: uuid().primaryKey().references(() => invitations.id),
+  issuer: text().notNull(),
+  guest: text().notNull().references(() => guests.id),
+  installation: uuid().notNull(),
+  workspace: text().notNull(),
+  actions: text().array().notNull(),
+  tester: boolean().notNull(),
+  expires: epochMillis().notNull(),
+  revision: integer().notNull(),
+  revoked: boolean().notNull().default(false)
+}, (row) => [index("workspace_recipient").on(row.guest, row.installation, row.expires)])
 
 /**
  * Guest records attached to a single invitation.

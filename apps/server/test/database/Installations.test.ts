@@ -1,6 +1,6 @@
 import { assert, layer } from "@effect/vitest"
 import { execute } from "@envoyos/applications/Deployment"
-import { change, decide, inventory, listActive, requireCredential } from "@envoyos/applications/Registry"
+import { change, decide, guestGrant, inventory, listActive, requireCredential } from "@envoyos/applications/Registry"
 import { signingBytes } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
@@ -75,7 +75,8 @@ function publisher(slug: string, background = false) {
             "agents.run"
           ]
         },
-        database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
+        database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
+        access: { actions: ["entries.read", "entries.write"], tester: true }
       }
     const descriptor = JSON.stringify({
       manifest,
@@ -245,27 +246,45 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         yield* transaction((call) => Effect.gen(function*() {
           const owner = { ...call, installed: [edited] }
           const guest = { ...owner, actor: { kind: "guest" as const, id: randomUUID(), fresh: true } }
-          const grant = Effect.fnUntraced(function*(role: string, days: number) {
-            const issued = yield* invite(owner, { app: "tasks", role, days, redeemHours: 1, label: "Guest" })
-
-            yield* invitationAccess(guest, "claim", { invitation: issued.invitation })
-            yield* invitationAccess(owner, "confirm", { id: issued.id })
-
-            return issued
-          })
           const read = { operation: "entries.read", resource: "entry" }
           const write = { operation: "entries.write", resource: "entry" }
-
-          yield* grant("reader", 7)
-          const temporary = yield* grant("entries.write", 1)
-
+          const input = {
+            app: "tasks",
+            role: "contributor",
+            days: 0,
+            workspace: "family",
+            actions: [read.operation, write.operation],
+            redeemHours: 1,
+            label: "Guest"
+          }
+          const issue = Effect.fnUntraced(function*(role: string, days: number) {
+            const issued = yield* invite(owner, { ...input, role, days })
+            yield* invitationAccess(guest, "claim", { invitation: issued.invitation })
+            yield* Effect.flip(invitationAccess(owner, "confirm", { id: issued.id, guestId: randomUUID() }))
+            yield* invitationAccess(owner, "confirm", { id: issued.id, guestId: guest.actor.id })
+            return issued
+          })
+          yield* Effect.flip(invite(owner, { ...input, role: "tester" }))
+          yield* Effect.flip(invite(owner, { ...input, role: "reader" }))
+          yield* Effect.flip(invite(owner, { ...input, actions: [read.operation, "intelligence.use"] }))
+          yield* Effect.flip(invite(owner, { ...input, workspace: "test-private" }))
+          const shared = yield* issue("contributor", 0)
           assert.strictEqual((yield* decide(guest, edited, write)).decision, "allow")
-          assert.strictEqual((yield* decide({ ...guest, now: temporary.expires }, edited, write)).decision, "deny")
-
-          yield* invitationAccess(owner, "cancel", { id: temporary.id })
-
+          const change = { id: shared.id, actions: [read.operation], revision: 1 }
+          yield* invitationAccess(owner, "narrow", change)
+          yield* Effect.flip(invitationAccess(owner, "narrow", change))
           assert.strictEqual((yield* decide(guest, edited, write)).decision, "deny")
           assert.strictEqual((yield* decide(guest, edited, read)).decision, "allow")
+          yield* invitationAccess(owner, "cancel", { id: shared.id })
+          assert.strictEqual((yield* decide(guest, edited, read)).decision, "deny")
+
+          const temporary = yield* issue("tester", 7)
+          const sandbox = yield* guestGrant(guest, edited)
+          assert.strictEqual(sandbox?.workspace, "test-" + temporary.id)
+          assert.strictEqual((yield* decide(guest, edited, write)).decision, "allow")
+          assert.strictEqual((yield* decide({ ...guest, now: temporary.expires }, edited, read)).decision, "deny")
+          yield* invitationAccess(owner, "disable", { guestId: guest.actor.id })
+          assert.isUndefined(yield* guestGrant(guest, edited))
         }))
 
         yield* run({ action: "disable", slug: "journal", revision: 4 })

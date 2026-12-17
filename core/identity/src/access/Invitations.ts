@@ -13,11 +13,15 @@ import { randomUUID } from "node:crypto"
 import { audit, type Call, denied } from "../Contract.ts"
 import { demoItems, guests, invitations } from "./Schema.ts"
 
+import { activate, narrow, permits, revokeWorkspaces } from "./Workspaces.ts"
+
 const Invite = Schema.Struct({
   label: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(100)),
   app: Schema.NonEmptyString,
   role: Schema.NonEmptyString.check(Schema.isMaxLength(128)),
-  days: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 30 })),
+  days: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 365 })),
+  workspace: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,47}$/))),
+  actions: Schema.optionalKey(Schema.Array(Schema.NonEmptyString).check(Schema.isMaxLength(64))),
   redeemHours: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 168 }))
 })
 
@@ -160,13 +164,20 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
   const owner = call.actor.id
   if (!Schema.is(Invite)(input) || "email" in input) return yield* denied
   const installed = call.installed?.find((app) => app.slug === input.app)
-  if (installed) {
-    if (!["reader", "viewer"].includes(input.role) && !installed.grants.includes(input.role)) return yield* denied
-  } else if (!demoRegistered(call, input.app) || !["reader", "tester"].includes(input.role)) return yield* denied
-
   const id = randomUUID()
+  const tester = input.role === "tester"
+  if (installed) {
+    if (!input.actions || !permits(installed, input.role, input.actions)) return yield* denied
+    if (tester ? !input.days || input.days > 30 : !input.workspace || input.workspace.startsWith("test-")) {
+      return yield* denied
+    }
+  } else if (
+    !demoRegistered(call, input.app) || !["reader", "tester"].includes(input.role) ||
+    !input.days || input.days > 30 || input.actions || input.workspace
+  ) return yield* denied
+
   const invitation = opaqueToken()
-  const expires = call.now + input.days * 86_400_000
+  const expires = input.days ? call.now + input.days * 86_400_000 : 253402300799999
   const redeemUntil = Math.min(expires, call.now + input.redeemHours * 3_600_000)
 
   yield* call.tx.insert(invitations).values({
@@ -176,6 +187,8 @@ export const invite = Effect.fn("Invitations.create")(function*(call: Call, inpu
     // Reinstalling at the same slug must never inherit a previous invitation.
     app: installed?.id ?? input.app,
     role: input.role,
+    workspace: installed ? tester ? "test-" + id : input.workspace : "demo",
+    actions: [...input.actions ?? []],
     digest: sha256Base64Url(invitation),
     createdAt: call.now,
     redeemUntil,
@@ -208,6 +221,9 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
         id: invitations.id,
         app: invitations.app,
         role: invitations.role,
+        workspace: invitations.workspace,
+        actions: invitations.actions,
+        revision: invitations.revision,
         label: invitations.label,
         guestId: invitations.guestId,
         confirmed: invitations.confirmed,
@@ -223,6 +239,7 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
   if (!call.actor.fresh) return yield* denied
   if (op === "invite") return yield* invite(call, input)
 
+  if (op === "narrow") return yield* narrow(call, call.actor.id, input)
   if (op === "disable") {
     if (!Schema.is(Disable)(input)) return yield* denied
     const [guest] = yield* call.tx.update(guests).set({ disabled: true }).where(eq(guests.id, input.guestId)).returning(
@@ -231,6 +248,7 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
     if (!guest) return yield* denied
 
     yield* call.tx.update(invitations).set({ revoked: true }).where(eq(invitations.guestId, input.guestId))
+    yield* revokeWorkspaces(call, { guest: guest.id })
     yield* audit(call, "guest.disable", guest.id)
     return guest
   }
@@ -254,13 +272,15 @@ export const invitationAccess = Effect.fnUntraced(function*(call: Call, op: stri
     eq(invitations.confirmed, false),
     gt(invitations.expires, call.now)
   )
-  const [grant] = yield* call.tx.update(invitations).set(
-    op === "confirm" ? { confirmed: true } : { revoked: true, digest: null }
-  )
-    .where(and(match, eq(invitations.revoked, false), op === "confirm" ? unconfirmed : undefined))
-    .returning({ id: invitations.id })
+  const [grant] = yield* call.tx.select().from(invitations)
+    .where(and(match, eq(invitations.revoked, false), op === "confirm" ? unconfirmed : undefined)).for("update")
   if (!grant) return yield* denied
 
+  if (op === "confirm" && !demoRegistered(call, grant.app)) yield* activate(call, grant, input)
+  if (op === "cancel") yield* revokeWorkspaces(call, { id: grant.id })
+  yield* call.tx.update(invitations).set(
+    op === "confirm" ? { confirmed: true } : { revoked: true, digest: null, revision: grant.revision + 1 }
+  ).where(match)
   yield* audit(call, "invitation." + op, grant.id)
-  return grant
+  return { id: grant.id }
 })

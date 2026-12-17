@@ -10,6 +10,7 @@ import type { Call } from "../Contract.ts"
 import { deviceAccess } from "./Devices.ts"
 import { invitationAccess } from "./Invitations.ts"
 import { devices, guests, invitations } from "./Schema.ts"
+import { revokeWorkspaces } from "./Workspaces.ts"
 
 /**
  * Checks app and resource access for an owner or paired client.
@@ -51,6 +52,7 @@ export const access = (call: Call, op: string, input: unknown) =>
  * @since 0.0.1
  */
 export const suspendAccess = Effect.fnUntraced(function*(call: Call) {
+  yield* revokeWorkspaces(call)
   yield* call.tx.update(devices).set({ revoked: true, tokenDigest: null, codeDigest: null, pollDigest: null })
   yield* call.tx.update(guests).set({ disabled: true })
   yield* call.tx.update(invitations).set({ revoked: true, digest: null })

@@ -35,6 +35,7 @@ export const sessions = core.table("app_sessions", {
   digest: text().primaryKey(),
   family: uuid().notNull().references(() => families.id, { onDelete: "cascade" }),
   host: text().notNull(),
+  workspaceGrant: uuid("workspace_grant"),
   app: text().notNull()
 }, (t) => [index("session_family").on(t.family)])
 

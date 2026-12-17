@@ -107,8 +107,10 @@ export const commands = (config: ServerConfig) =>
 
             const session = share ? yield* resolve(base, previous, "share", host) : yield* resolve(base, previous)
             const installed =
-              ["begin", "finish", "invite", "claim", "email-invite", "invitations", "share-redeem"].includes(op)
-                ? (yield* listActive(base)).map(({ id, slug, grants }) => ({ id, slug, grants }))
+              ["begin", "finish", "confirm", "invite", "claim", "email-invite", "invitations", "share-redeem"].includes(
+                  op
+                )
+                ? yield* listActive(base)
                 : []
             const call = { ...base, actor: session?.actor, installed }
 

@@ -61,6 +61,14 @@ export const Exchange = Schema.Union([
 export const BrowserSession = Schema.Struct({
   installation: binding.installation,
   ...Session.fields,
+  grant: Schema.optionalKey(Schema.Struct({
+    id: binding.installation,
+    workspace: Schema.NonEmptyString.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,47}$/)),
+    actions: Schema.Array(capability),
+    tester: Schema.Boolean,
+    expires: Schema.Int,
+    revision: Schema.Int
+  })),
   revision: Schema.Int,
   name: displayName,
   icon: Manifest.fields.icon

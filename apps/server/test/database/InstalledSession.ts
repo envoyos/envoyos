@@ -4,7 +4,7 @@ import { tick, worker } from "@envoyos/agents/Runner"
 import * as Budgets from "@envoyos/ai/Budgets"
 import { configure } from "@envoyos/ai/Models"
 import { Reply } from "@envoyos/api/Installed"
-import { allowsLogin, decide, listActive, requireCredential } from "@envoyos/applications/Registry"
+import { allowsLogin, decide, guestLauncher, listActive, requireCredential } from "@envoyos/applications/Registry"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
@@ -270,7 +270,9 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     )).status,
     401
   )
-  yield* db.transaction((tx) => Effect.gen(function*() {
+  const pending = yield* post(begin)
+  if (pending._tag !== "Begin") return assert.fail("Expected a guest login")
+  const claimed = yield* db.transaction((tx) => Effect.gen(function*() {
     const base = {
       tx,
       now: yield* TestClock.withLive(Clock.currentTimeMillis),
@@ -282,18 +284,65 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     const owner = { ...base, installed: yield* listActive(base) }
     const row = yield* requireCredential(owner, journal.id, journal.credential)
     const guest = { ...owner, actor: { kind: "guest" as const, id: randomUUID(), fresh: true } }
-    const invitation = yield* invite(owner, { app: "journal", role: "reader", days: 1, redeemHours: 1, label: "Guest" })
+    const invitation = yield* invite(owner, {
+      app: "journal",
+      role: "reader",
+      workspace: "family",
+      actions: ["entries.read"],
+      days: 1,
+      redeemHours: 1,
+      label: "Guest"
+    })
     yield* invitationAccess(guest, "claim", { invitation: invitation.invitation })
     assert.isFalse(yield* allowsLogin(guest, row))
-    yield* invitationAccess(owner, "confirm", { id: invitation.id })
+    assert.deepStrictEqual(yield* guestLauncher(guest), [])
+    yield* invitationAccess(owner, "confirm", { id: invitation.id, guestId: guest.actor.id })
     const list = yield* invitationAccess(owner, "invitations", {})
     assert.containsSubset(list, { invitations: [{ app: "journal", label: "Guest", confirmed: true }] })
     assert.isTrue(yield* allowsLogin(guest, row))
+    assert.deepStrictEqual((yield* guestLauncher(guest)).map((app) => app.id), [journal.id])
     assert.strictEqual((yield* decide(guest, row, read)).decision, "allow")
     assert.strictEqual((yield* decide(guest, row, { ...read, operation: "entries.write" })).decision, "deny")
-    yield* invitationAccess(owner, "cancel", { id: invitation.id })
-    assert.isFalse(yield* allowsLogin(guest, row))
+    const family = yield* resolve(guest, yield* login(guest, guest.actor, undefined))
+    assert.isDefined(family)
+    const url = new URL((yield* issueCode(guest, pending.state, family.id)).location)
+    return { code: url.searchParams.get("code"), now: base.now, actor: guest.actor, id: invitation.id }
   }))
+  const opened = yield* post({ ...exchange, state: pending.state, code: claimed.code })
+  if (opened._tag !== "Exchange") return assert.fail("Expected guest token")
+  const guestToken = { _tag: "Session", token: opened.token }
+  assert.containsSubset(yield* post(guestToken), {
+    grant: { workspace: "family", actions: ["entries.read"], tester: false }
+  })
+  assert.containsSubset(yield* post({ ...read, token: opened.token }), { decision: "allow" })
+  for (const operation of [
+    "entries.write",
+    "intelligence.use",
+    "storage.objects.read",
+    "jobs.run",
+    "notifications.send",
+    "connections.list"
+  ]) {
+    assert.containsSubset(yield* post({ ...read, operation, token: opened.token }), { decision: "deny" })
+  }
+  yield* db.transaction((tx) => Effect.gen(function*() {
+    const current = { tx, now: claimed.now, actor, traceId: randomUUID(), origin: flow.home, apps: [] }
+    const owner = { ...current, installed: yield* listActive(current) }
+    yield* invitationAccess(owner, "cancel", { id: claimed.id })
+    const next = yield* invite(owner, {
+      app: "journal",
+      role: "tester",
+      days: 7,
+      redeemHours: 1,
+      label: "Sandbox",
+      actions: ["entries.read"]
+    })
+    yield* invitationAccess({ ...owner, actor: claimed.actor }, "claim", { invitation: next.invitation })
+    yield* invitationAccess(owner, "confirm", { id: next.id, guestId: claimed.actor.id })
+  }))
+  assert.strictEqual((yield* send(guestToken)).status, 401)
+  assert.strictEqual((yield* send({ ...read, token: opened.token })).status, 401)
+  assert.strictEqual((yield* send({ _tag: "Session", token: result.token })).status, 200)
   return {
     disabled: Effect.gen(function*() {
       assert.strictEqual((yield* send(background)).status, 401)

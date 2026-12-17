@@ -4,10 +4,12 @@
  * @since 0.0.1
  */
 import { Exchange, Reply } from "@envoyos/api/Installed"
-import { allowsLogin, decide, record, requireCredential, visible } from "@envoyos/applications/Registry"
+import { decide, guestGrant, record, requireCredential, visible } from "@envoyos/applications/Registry"
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
+import { sessions } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -49,7 +51,13 @@ const authorize = Effect.fnUntraced(
         request.verifier
       )
       const current = { ...call, actor }
-      if (!(yield* allowsLogin(current, client))) return yield* denied
+      if (actor.kind === "guest") {
+        const grant = yield* guestGrant(current, client)
+        if (!grant) return yield* denied
+        yield* call.tx.update(sessions).set({ workspaceGrant: grant.id }).where(
+          eq(sessions.digest, sha256Base64Url(token))
+        )
+      }
       yield* record(current, client, "login", client.revision)
       return { ...binding, _tag: request._tag, token }
     }
@@ -84,12 +92,17 @@ const authorize = Effect.fnUntraced(
       })
     if (!session) return yield* denied
     const current = { ...call, actor: session.actor }
-    if (!(yield* allowsLogin(current, client))) return yield* denied
+    const grant = yield* guestGrant(current, client)
+    if (
+      session.actor.kind === "guest" &&
+      (!grant || !("workspaceGrant" in session) || grant.id !== session.workspaceGrant)
+    ) return yield* denied
     if (request._tag === "Session") {
       return {
         ...binding,
         _tag: request._tag,
         actor: session.actor,
+        ...(grant ? { grant } : {}),
         csrf: proof(request.token, key),
         name: visible(client).name,
         ...(client.release.manifest.icon ? { icon: client.release.manifest.icon } : {}),

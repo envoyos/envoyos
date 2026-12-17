@@ -3,6 +3,7 @@ import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
+import { guests, invitations, workspaceGrants } from "@envoyos/identity/access/Schema"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { login, resolve } from "@envoyos/identity/Sessions"
@@ -55,6 +56,33 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
           counter: 0
         })
 
+        const guest = randomUUID()
+        const id = randomUUID()
+        const app = randomUUID()
+        const expires = now + 60_000
+        yield* db.insert(guests).values({ id: guest })
+        yield* db.insert(invitations).values({
+          id,
+          app,
+          owner: account,
+          label: "Family",
+          role: "reader",
+          guestId: guest,
+          redeemUntil: expires,
+          expires,
+          confirmed: true
+        })
+        yield* db.insert(workspaceGrants).values({
+          id,
+          installation: app,
+          guest,
+          issuer: account,
+          workspace: "family",
+          actions: ["notes.read"],
+          tester: false,
+          expires,
+          revision: 1
+        })
         const cookie = yield* db.transaction((tx) => login(call(tx), actor, undefined))
         const link = randomUUID()
         const token = opaqueToken()
@@ -201,6 +229,8 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
 
         assert.deepStrictEqual(yield* quarantine(), result)
         assert.isUndefined(yield* db.transaction((tx) => resolve(call(tx), cookie)))
+        assert.isTrue((yield* db.select().from(workspaceGrants).where(eq(workspaceGrants.id, id)))[0]?.revoked)
+        assert.isTrue((yield* db.select().from(guests).where(eq(guests.id, guest)))[0]?.disabled)
         assert.isTrue(yield* Effect.isFailure(redeem))
         assert.isTrue(yield* Effect.isFailure(reviewConnection(work.id)))
         assert.isFalse((yield* inspect()).ownerEnrolled)

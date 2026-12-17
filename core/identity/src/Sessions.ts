@@ -76,17 +76,20 @@ export const resolve = Effect.fnUntraced(function*(call: Call, token: string | u
   if (app !== undefined && (!app || !host)) return undefined
   const tx = call.tx
   let family: Family | undefined
+  let workspaceGrant: string | undefined
   if (app && host) {
-    const [row] = yield* tx.select({ family: families }).from(sessions).innerJoin(
-      families,
-      eq(sessions.family, families.id)
-    ).where(and(
-      eq(sessions.digest, sha256Base64Url(token)),
-      eq(sessions.host, host),
-      eq(sessions.app, app),
-      gt(families.expires, call.now)
-    )).for("share")
+    const [row] = yield* tx.select({ family: families, workspaceGrant: sessions.workspaceGrant }).from(sessions)
+      .innerJoin(
+        families,
+        eq(sessions.family, families.id)
+      ).where(and(
+        eq(sessions.digest, sha256Base64Url(token)),
+        eq(sessions.host, host),
+        eq(sessions.app, app),
+        gt(families.expires, call.now)
+      )).for("share")
     family = row?.family
+    workspaceGrant = row?.workspaceGrant ?? undefined
   } else {
     const [row] = yield* tx.select().from(families).where(
       and(eq(families.digest, sha256Base64Url(token)), gt(families.expires, call.now))
@@ -94,7 +97,11 @@ export const resolve = Effect.fnUntraced(function*(call: Call, token: string | u
     family = row
   }
   if (!family || (family.kind === "guest" && !(yield* guestActive(call, family.subject)))) return undefined
-  return { id: family.id, actor: { kind: family.kind, id: family.subject, fresh: family.verified + 300000 > call.now } }
+  return {
+    id: family.id,
+    ...(workspaceGrant ? { workspaceGrant } : {}),
+    actor: { kind: family.kind, id: family.subject, fresh: family.verified + 300000 > call.now }
+  }
 })
 
 /**

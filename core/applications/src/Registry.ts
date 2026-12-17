@@ -4,12 +4,11 @@
  * @since 0.0.1
  */
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
-import { guestActive } from "@envoyos/identity/access/Invitations"
-import { invitations } from "@envoyos/identity/access/Schema"
+import { guests, workspaceGrants } from "@envoyos/identity/access/Schema"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { evaluate } from "@envoyos/policy/Decision"
 import { displayName } from "@envoyos/sdk/Application"
-import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm"
+import { and, asc, eq, gt, sql } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { timingSafeEqual } from "node:crypto"
 import { history, installations, operations } from "./Schema.ts"
@@ -38,6 +37,14 @@ export const visible = (row: Installation & { lastUsed?: number | null }) => ({
   defaultName: row.release.manifest.name,
   web: row.release.manifest.surfaces?.includes("web") ?? false,
   ...(row.release.manifest.icon ? { icon: row.release.manifest.icon } : {}),
+  ...(row.release.manifest.access ?
+    {
+      guestAccess: {
+        tester: row.release.manifest.access.tester,
+        actions: row.release.manifest.access.actions.filter((action) => row.grants.includes(action))
+      }
+    } :
+    {}),
   nameSource: row.lockedName !== null
     ? "operator" as const
     : row.name !== null
@@ -85,31 +92,61 @@ export const requireCredential = Effect.fn("Registry.authenticate")(function*(ca
   return row
 })
 
-const invitation = Effect.fnUntraced(function*(call: Call, row: Installation, operation?: string) {
-  if (call.actor?.kind !== "guest" || !(yield* guestActive(call, call.actor.id))) return
+const eligible = (actor: string, now: number) =>
+  and(
+    eq(workspaceGrants.guest, actor),
+    eq(guests.disabled, false),
+    eq(workspaceGrants.revoked, false),
+    gt(workspaceGrants.expires, now)
+  )
 
-  // A longer invitation for another operation must not hide a shorter matching grant.
-  const roles = operation === undefined
-    ? undefined
-    : /\.(read|list)$/.test(operation)
-    ? [operation, "reader", "viewer"]
-    : [operation]
+const effective = (row: Installation, grant: typeof workspaceGrants.$inferSelect) => {
+  const access = row.release.manifest.access
+  if (!access || (grant.tester && !access.tester)) return
+  const actions = grant.actions.filter((action) => access.actions.includes(action) && row.grants.includes(action))
+  if (!actions.some((action) => /\.(read|list)$/.test(action))) return
 
-  const [grant] = yield* call.tx.select().from(invitations).where(and(
-    eq(invitations.app, row.id),
-    eq(invitations.guestId, call.actor.id),
-    eq(invitations.confirmed, true),
-    eq(invitations.revoked, false),
-    gt(invitations.expires, call.now),
-    roles && inArray(invitations.role, roles)
-  )).orderBy(desc(invitations.expires)).limit(1).for("share")
-  return grant
+  const { id, workspace, revision, expires, tester } = grant
+  return { id, workspace, actions, revision, expires, tester }
+}
+
+/** @internal */
+export const guestGrant = Effect.fnUntraced(function*(call: Call, row: Installation) {
+  if (call.actor?.kind !== "guest" || !row.release.manifest.access) return
+  const [match] = yield* call.tx.select({ grant: workspaceGrants }).from(workspaceGrants)
+    .innerJoin(guests, eq(guests.id, workspaceGrants.guest))
+    .where(and(eligible(call.actor.id, call.now), eq(workspaceGrants.installation, row.id))).limit(1).for("share")
+  return match && effective(row, match.grant)
+})
+
+/** @internal */
+export const guestLauncher = Effect.fnUntraced(function*(call: Call) {
+  if (call.actor?.kind !== "guest") return yield* denied
+  const rows = yield* call.tx.select({ app: installations, grant: workspaceGrants }).from(workspaceGrants)
+    .innerJoin(guests, eq(guests.id, workspaceGrants.guest))
+    .innerJoin(installations, eq(installations.id, workspaceGrants.installation))
+    .where(and(eligible(call.actor.id, call.now), eq(installations.status, "active"), eq(installations.healthy, true)))
+    .orderBy(asc(installations.slug))
+
+  return rows.flatMap(({ app, grant }) => {
+    if (app.restoring || !app.credential || !app.release.manifest.surfaces?.includes("web") || !effective(app, grant)) {
+      return []
+    }
+    return [{
+      id: app.id,
+      name: visible(app).name,
+      href: app.origin,
+      tester: grant.tester,
+      expires: grant.expires,
+      version: [app.revision, grant.id, grant.revision].join("/")
+    }]
+  })
 })
 
 /** @internal */
 export const allowsLogin = Effect.fnUntraced(function*(call: Call, row: Installation) {
   return !row.restoring && row.status === "active" && row.healthy &&
-    (call.actor?.kind === "owner" || Boolean(yield* invitation(call, row)))
+    (call.actor?.kind === "owner" || Boolean(yield* guestGrant(call, row)))
 })
 
 /** @internal */
@@ -150,7 +187,7 @@ export const record = Effect.fnUntraced(
 export const decide = Effect.fn("Registry.decide")(
   function*(call: Call, row: Installation, input: { operation: string; resource: string }, simulation = false) {
     const actor = call.actor
-    const guest = yield* invitation(call, row, input.operation)
+    const guest = yield* guestGrant(call, row)
     const { required, optional } = row.release.manifest.capabilities
 
     const decision = evaluate({
@@ -162,7 +199,7 @@ export const decide = Effect.fn("Registry.decide")(
       ...input,
       declared: [...required, ...optional],
       granted: row.grants,
-      accessible: actor?.kind === "owner" || Boolean(guest),
+      accessible: actor?.kind === "owner" || Boolean(guest?.actions.includes(input.operation)),
       ...(guest && actor
         ? {
           delegation: {
@@ -171,7 +208,7 @@ export const decide = Effect.fn("Registry.decide")(
             principal: actor.id,
             ...input,
             expires: guest.expires,
-            revoked: guest.revoked
+            revoked: false
           }
         }
         : {})

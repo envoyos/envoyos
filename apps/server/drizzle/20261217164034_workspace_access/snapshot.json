@@ -1,0 +1,495 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1106b226-13c1-4e2c-97b0-995ae363905e",
+  "prevIds": [
+    "e25a1c50-b9c8-4f51-9c71-32ecddc049df"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "core",
+        "workspace_grants"
+      ],
+      "writes": [
+        "s|tbl|core.workspace_grants",
+        "n|tbl|core.workspace_grants",
+        "e|tbl|core.workspace_grants",
+        "n|rel|core.workspace_grants",
+        "n|type|core.workspace_grants",
+        "n|rel|core.workspace_grants_pkey"
+      ],
+      "reads": [
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "invitations",
+        "workspace"
+      ],
+      "writes": [
+        "s|col|core.invitations.workspace",
+        "n|col|core.invitations.workspace",
+        "e|col|core.invitations.workspace"
+      ],
+      "reads": [
+        "n|tbl|core.invitations",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "invitations",
+        "actions"
+      ],
+      "writes": [
+        "s|col|core.invitations.actions",
+        "n|col|core.invitations.actions",
+        "e|col|core.invitations.actions"
+      ],
+      "reads": [
+        "n|tbl|core.invitations",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "invitations",
+        "revision"
+      ],
+      "writes": [
+        "s|col|core.invitations.revision",
+        "n|col|core.invitations.revision",
+        "e|col|core.invitations.revision"
+      ],
+      "reads": [
+        "n|tbl|core.invitations",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "app_sessions",
+        "workspace_grant"
+      ],
+      "writes": [
+        "s|col|core.app_sessions.workspace_grant",
+        "n|col|core.app_sessions.workspace_grant",
+        "e|col|core.app_sessions.workspace_grant"
+      ],
+      "reads": [
+        "n|tbl|core.app_sessions",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "workspace_grants",
+        "workspace_recipient"
+      ],
+      "writes": [
+        "s|idx|core.workspace_recipient",
+        "n|idx|core.workspace_recipient",
+        "e|idx|core.workspace_recipient",
+        "n|rel|core.workspace_recipient"
+      ],
+      "reads": [
+        "n|tbl|core.workspace_grants",
+        "n|sch|core",
+        "n|col|core.workspace_grants.guest",
+        "n|col|core.workspace_grants.installation",
+        "n|col|core.workspace_grants.expires"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "core",
+        "workspace_grants"
+      ],
+      "writes": [
+        "s|fk|core.workspace_grants.workspace_grants_id_invitations_id_fkey",
+        "n|fk|core.workspace_grants.workspace_grants_id_invitations_id_fkey",
+        "e|fk|core.workspace_grants.workspace_grants_id_invitations_id_fkey",
+        "n|con|core.workspace_grants.workspace_grants_id_invitations_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|core.workspace_grants",
+        "n|sch|core",
+        "n|tbl|core.invitations",
+        "n|sch|core",
+        "n|col|core.workspace_grants.id",
+        "n|col|core.invitations.id",
+        "e|uniqueness|core.invitations.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "core",
+        "workspace_grants"
+      ],
+      "writes": [
+        "s|fk|core.workspace_grants.workspace_grants_guest_guests_id_fkey",
+        "n|fk|core.workspace_grants.workspace_grants_guest_guests_id_fkey",
+        "e|fk|core.workspace_grants.workspace_grants_guest_guests_id_fkey",
+        "n|con|core.workspace_grants.workspace_grants_guest_guests_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|core.workspace_grants",
+        "n|sch|core",
+        "n|tbl|core.guests",
+        "n|sch|core",
+        "n|col|core.workspace_grants.guest",
+        "n|col|core.guests.id",
+        "e|uniqueness|core.guests.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "name": "workspace_grants",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "invitations",
+        "name": "workspace",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'demo'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "invitations",
+        "name": "actions",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "invitations",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "issuer",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "guest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "installation",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "workspace",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "actions",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "tester",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "expires",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "revoked",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "app_sessions",
+        "name": "workspace_grant",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "workspace_recipient",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "guest",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "installation",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "expires",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "workspace_grants_id_invitations_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "id"
+        ],
+        "schemaTo": "core",
+        "tableTo": "invitations",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "workspace_grants_guest_guests_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "guest"
+        ],
+        "schemaTo": "core",
+        "tableTo": "guests",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "workspace_grants",
+        "name": "workspace_grants_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

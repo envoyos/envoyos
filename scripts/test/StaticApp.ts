@@ -35,6 +35,9 @@ cat > /tmp/edge.caddy <<'END'
  persist_config off
  auto_https off
 }
+(ownership) {
+ header X-Static-Test yes
+}
 import /tmp/routes/*.caddy
 END
 exec caddy run --config /tmp/edge.caddy --adapter caddyfile`
@@ -97,7 +100,9 @@ exec caddy run --config /tmp/edge.caddy --adapter caddyfile`
     assert.equal(JSON.parse((await read("/health")).text).id,"counter")
   `
   ])
-  yield* start(host, "", app)
+  yield* start(host, "", app, undefined, true)
+  assert.ok(yield* Effect.isFailure(verify))
+  yield* route(host, app, true)
   yield* verify
   yield* route(host, app, false)
   assert.ok(yield* Effect.isFailure(verify))

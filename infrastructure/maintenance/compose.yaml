@@ -123,6 +123,9 @@ services:
     cap_add: [DAC_OVERRIDE]
     environment:
       PROJECT: ${COMPOSE_PROJECT_NAME:?Provide a Compose project}
+      OS_INSTALL_METHOD: dokploy
+      OS_ROUTING: ${OS_ROUTING:-explicit}
+      OS_HOME_SUBDOMAIN: ${OS_HOME_SUBDOMAIN:-}
       OS_DOMAIN: ${OS_DOMAIN}
     volumes:
       - provider_origin:/provider-origin

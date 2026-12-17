@@ -19,6 +19,7 @@ const names = Schema.Array(Schema.String)
 
 /** @internal */
 export const DeploymentRequest = Schema.Union([
+  Schema.Struct({ action: Schema.Literal("decline"), approval: digest }),
   Schema.Struct({
     action: Schema.Literal("review"),
     source: Schema.NonEmptyString.check(Schema.isMaxLength(150000)),
@@ -56,6 +57,15 @@ export const Review = Schema.Struct({
   optional: names,
   grants: names,
   previous: names,
+  digest,
+  cpu: Schema.Finite,
+  memoryMiB: Schema.Int,
+  outbound: Schema.optionalKey(names),
+  previousOutbound: Schema.optionalKey(names),
+  minimumPool: Schema.Int,
+  recommendedPool: Schema.Int,
+  resources: names,
+  reinstall: Schema.Boolean,
   connections: Schema.optionalKey(Schema.Int),
   fields: Schema.Array(Setting),
   official: Schema.Boolean,
@@ -93,7 +103,15 @@ export const Receipt = Schema.Struct({
 })
 
 /** @internal */
+export const Setup = Schema.Struct({
+  method: Schema.Literals(["portable", "dokploy"]),
+  routing: Schema.Literals(["explicit", "wildcard"]),
+  hosts: names
+})
+
+/** @internal */
 export const Agent = Schema.Struct({
+  setup: Schema.optionalKey(Setup),
   at: Schema.Int,
   domain: Schema.String,
   inspectionErrors: Schema.optionalKey(names),
@@ -113,7 +131,8 @@ export const Agent = Schema.Struct({
       name: Schema.String,
       version: Schema.String,
       description: Schema.String,
-      publisher: digest
+      publisher: digest,
+      refresh: Schema.optionalKey(Schema.Boolean)
     })
   )
 })

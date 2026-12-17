@@ -173,7 +173,18 @@ export type Action =
   Request |
   { action: "config"; mode: "validate" | "plan" | "apply" } |
   {
-    action: "plan" | "deploy" | "doctor" | "backup" | "rollback" | "restart" | "stop" | "start" | "bootstrap" | "kit"
+    action:
+      | "plan"
+      | "deploy"
+      | "setup"
+      | "doctor"
+      | "backup"
+      | "rollback"
+      | "restart"
+      | "stop"
+      | "start"
+      | "bootstrap"
+      | "kit"
   } |
   { action: "recover"; id: string } |
   { action: "archive"; operation: "now" | "list" | "check" | "drill" } |
@@ -274,8 +285,13 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       return yield* db.compose("run", "--rm", "-T", "--no-deps", "backup", "backup", request.operation)
     case "kit":
       return yield* db.kit
+    case "setup":
     case "bootstrap":
-      return yield* db.compose("exec", "-T", "server", "node", "apps/server/dist/Bootstrap.js")
+      // An older agent treats unknown arguments as a request to start another queue consumer.
+      yield* db.compose("exec", "-T", "agent", "sh", "-ec", "test \"$OS_INSTALL_METHOD\" = portable").pipe(
+        Effect.mapError(() => "Use a running agent and Compose template from the matching EnvoyOS release.")
+      )
+      return yield* db.compose("exec", "-T", "agent", "node", "/opt/agent.mjs", request.action)
     case "doctor": {
       yield* db.compose("config", "--quiet")
       yield* db.compose("ps")

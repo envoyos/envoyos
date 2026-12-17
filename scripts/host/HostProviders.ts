@@ -5,8 +5,10 @@
  */
 import { type HostProviders, ProviderFile, type ProviderRequest } from "@envoyos/protocol/HostProviders"
 import { Effect, FileSystem, Schedule, Schema } from "effect"
+
 import { docker, type OperatorHost } from "./AppOperator.ts"
 import { reload } from "./AppRoutes.ts"
+import { proveRoutes } from "./RouteProof.ts"
 
 const active = "/providers/settings.json"
 const pending = "/providers/rollback.json"
@@ -101,6 +103,11 @@ export const runProvider = Effect.fnUntraced(function*(host: OperatorHost, reque
   if ((yield* fs.exists(pending)) || request.revision !== (prior?.status.revision ?? 0)) {
     return yield* Effect.fail("Provider settings changed. Refresh and try again.")
   }
+
+  if (request.provider === "telegram" && (request.mode === "apply" || request.mode === "environment")) {
+    yield* proveRoutes(host, ["api." + host.domain])
+  }
+
   const ciphertext = yield* docker(
     ["exec", "-i", host.server, "node", "apps/server/dist/ProviderProbe.js"],
     JSON.stringify(request)

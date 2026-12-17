@@ -55,11 +55,13 @@ export const initialize = Effect.fnUntraced(
       pem: string
       name: string
       homeSubdomain?: boolean
+      routing?: "explicit" | "wildcard"
+      storage?: Redacted.Redacted<string>
       backup?: Redacted.Redacted<string>
     }
   ) {
     const fs = yield* FileSystem.FileSystem
-    const { pem, name, homeSubdomain, backup, ...choices } = input
+    const { pem, name, homeSubdomain, routing, storage, backup, ...choices } = input
     const config = yield* Schema.decodeUnknownEffect(settings)({
       ...choices,
       project: "os-" + randomBytes(8).toString("hex")
@@ -78,7 +80,8 @@ export const initialize = Effect.fnUntraced(
       return yield* Effect.fail("Choose a single-line name without double quotes or backslashes.")
     }
     const environment = initialEnvironment(config, name) + (homeSubdomain ? "OS_HOME_SUBDOMAIN=home\n" : "") +
-      (backup ? Redacted.value(backup) : "")
+      "OS_ROUTING=" + (routing ?? "explicit") + "\n" +
+      (storage ? Redacted.value(storage) : "") + (backup ? Redacted.value(backup) : "")
     yield* validateEnvironment(yield* readEnvironment(".", environment))
 
     yield* fs.chmod(".", 0o700)

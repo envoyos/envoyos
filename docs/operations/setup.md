@@ -1,0 +1,34 @@
+# First installation checklist
+
+Use the [portable CLI](installation.md#first-install) or the [Dokploy template](dokploy.md) from the same signed release as your images. Start with a private directory or a new Compose project. Both methods generate credentials, initialize one PostgreSQL cluster and run migrations. The host agent has Docker administrator access. Keep the socket and database private.
+
+## Choose the addresses
+
+Use a permanent domain. Passkeys depend on it. For `example.org`, reserve these names.
+
+- Home uses `example.org` by default. Use `--home-subdomain` or `OS_HOME_SUBDOMAIN=home` for `home.example.org` if the bare domain already serves another site.
+- Core uses `api.example.org`, `console.example.org`, `share.example.org` and `mcp.example.org`.
+- Give each app one unused name such as `tide.example.org`.
+
+Choose **explicit** on a shared domain. Add each name to DNS, TLS and your proxy individually. Choose **wildcard** only when you control every matching subdomain. Route `*.example.org` and cover it with a certificate. The bare domain still needs its own record, certificate coverage and route if used.
+
+Run `envoyos install` for the guided CLI or set `OS_DOMAIN` and `OS_ROUTING=explicit` or `wildcard` in Dokploy. The CLI equivalent is `--routing explicit` or `--routing wildcard`. Leave app storage unset until needed or use a private R2 bucket. Database backups use an encrypted local archive by default. Choose a separate [backup bucket](installation.md#automatic-backups) for off-host copies. Keep its credentials separate from app storage.
+
+## Verify and enroll
+
+Point the HTTPS proxy at the CLI loopback port (default `127.0.0.1:8080`) or Dokploy service `edge` on port 8080. Keep the original Host header and allow streaming. Run each command in the project directory from a private terminal. Use the deployed project's environment and project name.
+
+| Step                      | Portable CLI            | Dokploy                                                      |
+| ------------------------- | ----------------------- | ------------------------------------------------------------ |
+| Check HTTPS               | `envoyos setup`         | `docker compose exec -T agent node /opt/agent.mjs setup`     |
+| Get the enrollment secret | `envoyos bootstrap`     | `docker compose exec -T agent node /opt/agent.mjs bootstrap` |
+| Save an encrypted kit     | `envoyos kit`           | `docker compose run --rm --no-deps keys kit`                 |
+| Back up now               | `envoyos archive now`   | `docker compose run --rm -T --no-deps backup backup now`     |
+| Test a restore            | `envoyos archive drill` | `docker compose run --rm -T --no-deps backup backup drill`   |
+
+1. Run the HTTPS check. It reads a temporary challenge from this project's edge at each Core hostname. Wildcard mode also tests a random subdomain. A redirect, wrong host, wrong project or invalid certificate fails the check. Check DNS from the host and allow `/.well-known/envoyos/*` through the proxy without redirects. Rerun setup as often as needed.
+2. Bootstrap repeats the check before printing a secret. Enter it at Home under `/auth` and enroll the owner. Store recovery codes offline. Sign in from a second browser before closing the first session.
+3. Open **Console → Overview → Review setup → Setup checklist → Open setup guide**. Save the kit off-host and keep the passphrase separately. Dokploy prints the encrypted block. Save it in full. A kit cannot replace the database archive or copies of your files.
+4. Check **Backups** for a successful snapshot and isolated restore. The first runs automatically. Use the last two commands if needed. A local archive needs an off-host copy. The drill checks database recovery only.
+5. Cache, AI, Telegram, external search and monitoring can stay off. A failed provider check needs attention if you rely on that feature. Console rechecks the API callback address before enabling Telegram. Configure file storage before using app uploads.
+6. [Review an app](applications.md#install-from-console) and check its hostname. The agent verifies the exact HTTPS route even with wildcard routing. After the app opens, save a fresh kit and matching backup.

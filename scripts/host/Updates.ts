@@ -97,6 +97,8 @@ const scan = Effect.fnUntraced(function*(host: OperatorHost, state: State, previ
         "Update EnvoyOS to a compatible version first" :
         release.schema.min > old.release.schema.max || release.schema.max < old.release.schema.min ?
         "Incompatible database schema" :
+        JSON.stringify(release.manifest.outbound) !== JSON.stringify(old.release.manifest.outbound) ?
+        "Review network access" :
         added.length || removed.length ?
         "Review permission changes" :
         JSON.stringify(fields) !== JSON.stringify(settingsFor(old.release, old.publisher))

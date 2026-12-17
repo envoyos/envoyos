@@ -12,7 +12,8 @@ import { budgetSql, migrationConnections } from "./ConnectionBudget.ts"
 import { write, writeText } from "./Installation.ts"
 
 /** @internal */
-export const applicationProxy = (origin: string, upstream: string) => `${origin} {
+export const applicationProxy = (origin: string, upstream: string, managed = false) => `${origin} {
+  ${managed ? "import ownership" : ""}
   @buffered {
     not header Range *
     not header Accept *text/event-stream*
@@ -47,6 +48,7 @@ export const Deployment = Schema.Struct({
   manual: Schema.Boolean,
   static: Schema.optionalKey(Schema.Literal(true)),
   database: Release.fields.manifest.fields.database,
+  outbound: Release.fields.manifest.fields.outbound,
   managed: Schema.optionalKey(Schema.Boolean),
   port: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 }))
 })
@@ -88,6 +90,7 @@ export const admitPool = Effect.fnUntraced(function*(path: string, profile: Depl
 
 /** @internal */
 export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type = presets.Standard) {
+  const outbound = app.managed && app.outbound?.length === 0 ? {} : { outbound: {} }
   const probe =
     "file=/tmp/envoyos-health.ready; test -f \"$$file\" && test \"$$(cat \"$$file\")\" = 1 && test \"$$(($$(date +%s)-$$(stat -c %Y \"$$file\")))\" -le 25"
   return {
@@ -128,7 +131,7 @@ export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type 
         },
         ...app.manual || app.managed ? { expose: ["4100"] } : { ports: ["127.0.0.1:" + app.port + ":4100"] },
         networks: app.managed
-          ? { outbound: {}, local: {}, front: { aliases: [workload(app)] } }
+          ? { ...outbound, local: {}, front: { aliases: [workload(app)] } }
           : app.manual
           ? ["outbound"]
           : ["outbound", "local"],
@@ -146,7 +149,7 @@ export function composeFile(app: Deployment, limits: typeof ResourceLimits.Type 
     networks: app.manual
       ? { outbound: {} }
       : {
-        outbound: {},
+        ...outbound,
         local: { external: true, name: workload(app) + "_private" },
         ...app.managed ? { front: { external: true, name: workload(app) + "_front" } } : {}
       }
@@ -181,6 +184,8 @@ export const runCompose = (path: string, app: Deployment, ...args: Array<string>
 export const members = Effect.fnUntraced(function*(network: string, project: string) {
   const owner = yield* docker(["network", "inspect", network, "--format", "{{index .Labels \"envoyos.project\"}}"])
   if (owner !== project) return yield* Effect.fail("Another deployment owns this network.")
+  const internal = yield* docker(["network", "inspect", network, "--format", "{{.Internal}}"])
+  if (internal !== "true") return yield* Effect.fail("Expected an isolated application network.")
   return yield* docker(["network", "inspect", network, "--format", "{{json .Containers}}"])
 })
 

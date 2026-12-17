@@ -17,6 +17,7 @@ import { start } from "./AppStartup.ts"
 import { active, recover, summary } from "./AppState.ts"
 import { budgetSql } from "./ConnectionBudget.ts"
 import { capacityCheck, restartStopped } from "./DiagnosticsHost.ts"
+import { latest } from "./Feed.ts"
 import { writeText } from "./Installation.ts"
 
 type Command = typeof DeploymentRequest.Type
@@ -39,17 +40,34 @@ export const catalog = Effect.gen(function*() {
   const { release, publisher } = yield* readSigned("/opt/tide.json")
   const { id: slug, name, description, version } = release.manifest
   if (slug !== "tide" || publisher !== tidePublisher) return yield* Effect.fail("Untrusted catalog.")
-  return [{ slug, name, description, version, publisher }]
+  return [{ slug, name, description, version, publisher, refresh: !release.manifest.database }]
 })
 
 const review = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<Command, { action: "review" }>) {
   const fs = yield* FileSystem.FileSystem
   const file = "review.json"
-  if (request.source === "tide") yield* fs.copyFile("/opt/tide.json", file)
-  else if (/^update:[a-f0-9]{64}$/.test(request.source)) {
+  if (request.source === "tide") {
+    const [item] = yield* catalog
+    if (!item.refresh) yield* fs.copyFile("/opt/tide.json", file)
+    else {
+      const next = yield* latest("envoyos/tide", "tide", tidePublisher, item.version, "manual").pipe(
+        Effect.mapError(() =>
+          "Could not verify a newer Tide release. Import a signed release.json with a database profile."
+        )
+      )
+      if (!next?.release.manifest.database) {
+        return yield* Effect.fail(
+          "The bundled Tide version lacks database requirements. Import a newer signed release.json."
+        )
+      }
+      yield* writeText(file, next.source)
+    }
+  } else if (/^review:[a-f0-9]{64}$/.test(request.source)) {
+    yield* fs.copyFile(request.source.slice(7) + ".json", file)
+  } else if (/^update:[a-f0-9]{64}$/.test(request.source)) {
     yield* fs.copyFile("updates/" + request.source.slice(7) + ".json", file)
   } else yield* writeText(file, request.source)
-  const { release, publisher } = yield* readSigned(file)
+  const { release, publisher, digest } = yield* readSigned(file)
   const { id: slug, name, version, description, capabilities } = release.manifest
   const fields = settingsFor(release, publisher)
   if (request.grants.some((grant) => !capabilities.optional.includes(grant))) {
@@ -68,6 +86,14 @@ const review = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
       result = {
         id: plan.deployment.id,
         connections: plan.connections,
+        digest,
+        cpu: plan.cpu,
+        memoryMiB: plan.memoryMiB,
+        ...release.manifest.outbound ? { outbound: release.manifest.outbound } : {},
+        minimumPool: release.manifest.database?.minimum ?? 0,
+        recommendedPool: release.manifest.database?.recommended ?? 0,
+        resources: (release.manifest.resources ?? []).map((resource) => resource.label),
+        reinstall: false,
         slug,
         name,
         version,
@@ -90,7 +116,7 @@ const review = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
   if (!result) return yield* Effect.fail("Could not prepare the deployment.")
   const previous = yield* active(directory(host, result.id))
   const row = result.revision > 0
-    ? yield* Schema.decodeUnknownEffect(Schema.Struct({ grants: Schema.Array(Schema.String) }))(
+    ? yield* Schema.decodeUnknownEffect(Schema.Struct({ grants: Schema.Array(Schema.String), status: Schema.String }))(
       yield* host.request({ action: "doctor", slug })
     )
     : undefined
@@ -98,7 +124,13 @@ const review = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
     return yield* Effect.fail("Keep the existing origin during an update.")
   }
   yield* fs.copyFile(file, result.approval + ".json")
-  return { ...result, update: !!previous, previous: row?.grants ?? [] }
+  return {
+    ...result,
+    update: !!previous,
+    previous: row?.grants ?? [],
+    reinstall: row?.status === "removed",
+    ...previous?.app.outbound ? { previousOutbound: previous.app.outbound } : {}
+  }
 })
 
 const dump = Effect.fnUntraced(function*(host: OperatorHost, id: string) {
@@ -178,13 +210,22 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
   if (action === "configure") {
     const { release, publisher } = yield* readSigned(dir + "/release.json")
     const file = dir + "/settings.env"
-    const prior = yield* fs.readFileString(file)
+    const backup = dir + "/settings.previous"
+    const prior = yield* fs.readFileString((yield* fs.exists(backup)) ? backup : file)
     const next = yield* environment(settingsFor(release, publisher), yield* saved(dir), request.settings)
+    if (!(yield* fs.exists(backup))) yield* writeText(backup, prior)
     yield* writeText(file, next)
-    yield* start(host, dir, app).pipe(
+    yield* start(host, dir, app, undefined, true).pipe(
       Effect.andThen(checkOrigin(app)),
-      Effect.tapError(() => writeText(file, prior).pipe(Effect.andThen(start(host, dir, app))))
+      Effect.andThen(route(host, app, true)),
+      Effect.tapError(() => Effect.gen(function*() {
+        yield* writeText(file, prior)
+        yield* start(host, dir, app)
+        yield* checkOrigin(app)
+        yield* fs.remove(backup)
+      }))
     )
+    yield* fs.remove(backup)
   } else {
     if (action === "repair") {
       yield* fs.remove(path + "/restarts.json", { force: true })
@@ -200,6 +241,12 @@ const manage = Effect.fnUntraced(function*(host: OperatorHost, request: Extract<
 /** @internal */
 export const perform = Effect.fn("Agent.perform")(
   function*(host: OperatorHost, request: Command, state: typeof Agent.Type, resume: boolean) {
+    if (request.action === "decline") {
+      if (state.review?.approval !== request.approval) {
+        return yield* Effect.fail("This review has changed. Refresh first.")
+      }
+      return null
+    }
     if (request.action === "review") return yield* review(host, request)
     if (request.action !== "apply") {
       yield* manage(host, request)
@@ -212,6 +259,10 @@ export const perform = Effect.fn("Agent.perform")(
     ) return yield* Effect.fail("Approval expired or changed. Review again.")
     const fs = yield* FileSystem.FileSystem
     const file = plan.approval + ".json"
+    const signed = yield* readSigned(file)
+    if (signed.digest !== plan.digest || signed.publisher !== plan.publisher || signed.release.image !== plan.image) {
+      return yield* Effect.fail("The reviewed release changed. Review again.")
+    }
     const path = directory(host, plan.id)
     // A retry may own the last slots already. Recheck the live role before pulling the image.
     if (plan.connections) yield* updateConnections(yield* host.postgres, plan.id, plan.connections, true)

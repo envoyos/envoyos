@@ -68,7 +68,7 @@ Use `config example --app home` or substitute `auth`, `console` or `share` to li
 ## Enroll and verify
 
 1. Check `https://api.<domain>/health/ready` and open `https://<domain>/auth`. Verify the certificate and permanent hostname. Home and Auth use one router. Keep `/auth/authorize` and `/identity/*` on the API.
-2. Have the owner run `envoyos bootstrap` privately, or `node apps/server/dist/Bootstrap.js` inside the manual server container. The owner enters the secret under **More options → Set up or recover access**, chooses an optional public name and image, then selects **Enroll owner**. Have them store recovery codes offline and add a second passkey.
+2. Use the [first installation checklist](docs/operations/setup.md) for portable CLI and Dokploy. Have the owner run the HTTPS check and bootstrap privately. For a manual server use `node apps/server/dist/Bootstrap.js` inside the manual server container. The owner enters the secret under **More options → Set up or recover access**, chooses an optional public name and image, then selects **Enroll owner**. Have them store recovery codes offline and add a second passkey.
 3. Test a fresh sign-in, Console, enabled apps and a denied request without a session. Verify disabled hosts stay unavailable. Exercise a sample share and revoke it. Check branding, selected providers and persistence across an approved restart.
 4. Verify an isolated restore of the database and files. Report any untested provider or recovery step. Leave the owner a secret-free record of URLs, versions, health results, backup location, restore evidence and routine commands.
 

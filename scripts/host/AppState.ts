@@ -41,6 +41,8 @@ export const active = Effect.fnUntraced(function*(path: string, pointer = "activ
 export const plan = Schema.Struct({
   deployment: Deployment,
   connections: Schema.Int,
+  cpu: Schema.Finite,
+  memoryMiB: Schema.Int,
   project: Schema.String,
   revision: Schema.Int,
   digest: fingerprint,

@@ -28,6 +28,7 @@ const hostKeys = [
   "OS_UPDATE_MODE",
   "OS_UPDATE_FEED",
   "OS_PORT",
+  "OS_ROUTING",
   "OS_VALKEY",
   ...Object.keys(composeSettings)
 ]
@@ -105,6 +106,9 @@ export const readEnvironment = Effect.fnUntraced(function*(root: string, replace
 /** @internal */
 export const resolveEnvironment = Effect.fnUntraced(function*(project: string, source: Redacted.Redacted<Values>) {
   const values = Redacted.value(source)
+  if (values.OS_ROUTING !== undefined && !["explicit", "wildcard"].includes(values.OS_ROUTING)) {
+    return yield* Effect.fail("OS_ROUTING must be explicit or wildcard.")
+  }
   if (values.OS_VALKEY !== undefined && !["true", "false"].includes(values.OS_VALKEY)) {
     return yield* Effect.fail("OS_VALKEY must be true or false.")
   }

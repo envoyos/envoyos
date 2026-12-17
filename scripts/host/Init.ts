@@ -9,6 +9,7 @@ import { stdin } from "node:process"
 
 import { settings } from "./Environment.ts"
 import { initialize } from "./Installation.ts"
+import { addresses } from "./Setup.ts"
 
 declare const __CLI_VERSION__: string
 declare const __PUBLISHER_PEM__: string
@@ -28,6 +29,10 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
       homeSubdomain: Flag.Boolean("home-subdomain").pipe(
         Flag.withDefault(false),
         Flag.withDescription("Keep the apex free and serve Home on home.<domain>")
+      ),
+      routing: Flag.Literals("routing", ["explicit", "wildcard"]).pipe(
+        Flag.optional,
+        Flag.withDescription("Verify exact HTTPS routes or also check a wildcard you control")
       ),
       name: Flag.String("name").pipe(Flag.withDescription("Workspace display name"), Flag.optional),
       port: Flag.Int("port").pipe(Flag.withDescription("Loopback HTTP port (default 8080)"), Flag.optional),
@@ -61,6 +66,8 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
       let valkey = options.valkey
       let port = Option.getOrElse(options.port, () => 8080)
 
+      let routing = Option.getOrElse(options.routing, () => "explicit" as const)
+      let storage = Redacted.make("")
       let backup = Redacted.make("")
       let homeSubdomain = options.homeSubdomain
 
@@ -78,6 +85,39 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
             message: "Use home." + domain + " and leave the apex free?",
             initial: false
           })
+        }
+        if (
+          Option.isNone(options.routing) && (yield* Prompt.Confirm({
+            message: "Route every subdomain to EnvoyOS? Choose No for individual hostnames on a shared domain.",
+            initial: false
+          }))
+        ) routing = "wildcard"
+
+        if (
+          yield* Prompt.Confirm({
+            message: "Set up an R2 bucket for app files now? Choose No to configure storage later in Console.",
+            initial: false
+          })
+        ) {
+          const endpoint = yield* Prompt.String({ message: "R2 origin (https://<account>.r2.cloudflarestorage.com)" })
+          const bucket = yield* Prompt.String({ message: "Private application bucket" })
+          const access = yield* Prompt.Hidden({ message: "R2 access key ID" })
+          const secret = yield* Prompt.Hidden({ message: "R2 secret access key" })
+          if (
+            !/^https:\/\/[a-f0-9]{32}\.r2\.cloudflarestorage\.com$/.test(endpoint) ||
+            !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket) ||
+            ![access, secret].every((value) => /^[a-zA-Z0-9+/=._~-]+$/.test(Redacted.value(value)))
+          ) {
+            return yield* Effect.fail("Check the R2 origin, private bucket and credentials.")
+          }
+          storage = Redacted.make([
+            "STORAGE_PROVIDER=r2",
+            "STORAGE_ENDPOINT=" + endpoint,
+            "STORAGE_BUCKET=" + bucket,
+            "STORAGE_ACCESS_KEY_ID=" + Redacted.value(access),
+            "STORAGE_SECRET_ACCESS_KEY=" + Redacted.value(secret),
+            ""
+          ].join("\n"))
         }
         if (
           yield* Prompt.Confirm({
@@ -124,6 +164,8 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
 
       yield* initialize({
         homeSubdomain,
+        routing,
+        storage,
         backup,
         domain,
         name: name.trim(),
@@ -134,10 +176,16 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
         mode: options.mode,
         channel: options.channel
       })
+      yield* Console.log(
+        "Route HTTPS for " + addresses(domain, homeSubdomain).join(", ") +
+          " to 127.0.0.1:" + port + ". " + (routing === "wildcard"
+            ? "Also route *." + domain + ". An apex needs its own record."
+            : "Add each app hostname separately.")
+      )
       if (after) {
         yield* after
         return yield* Console.log(
-          "Route HTTPS to 127.0.0.1:" + port + ". Run envoyos bootstrap privately, then open https://" +
+          "Run envoyos setup to verify DNS and HTTPS. Run envoyos bootstrap privately, then open https://" +
             (homeSubdomain ? "home." : "") + domain +
             "/auth and register a passkey. Save a recovery kit with envoyos kit. Review Backups in Console."
         )

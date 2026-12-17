@@ -14,6 +14,8 @@ import { readSigned, signRelease } from "../host/AppRelease.ts"
 import { environment, settingsFor, tidePublisher } from "../host/AppSettings.ts"
 import { composeEnvironment, readEnvironment, resolveEnvironment, validateEnvironment } from "../host/Environment.ts"
 import { upgradeProblem } from "../host/Installation.ts"
+import { managedLabel } from "../host/RouteProof.ts"
+import { addresses } from "../host/Setup.ts"
 import { activate, stage } from "../release/Site.ts"
 
 it.effect("preserves old lazy assets and leaves the active release unchanged on incomplete rollback", () =>
@@ -242,6 +244,22 @@ const serviceFixture = Effect.fnUntraced(function*(failMigration = true) {
   }
   return { fs, path, cwd, cli, run: cli("service", "--once"), calls, status, checked, review, request, replace }
 })
+
+it.effect("requires an installation-aware agent before requesting an enrollment secret", () =>
+  Effect.gen(function*() {
+    const { fs, path, cli, calls } = yield* serviceFixture()
+    const docker = path.join(path.dirname(calls), "docker")
+    const script = yield* fs.readFileString(docker)
+
+    yield* fs.writeFileString(docker, script + "case \"$*\" in *OS_INSTALL_METHOD*) exit 1 ;; esac\n")
+    assert.notStrictEqual(yield* cli("bootstrap"), 0)
+    assert.notInclude(yield* fs.readFileString(calls), "/opt/agent.mjs bootstrap")
+    assert.notInclude(yield* fs.readFileString(calls), "Bootstrap.js")
+
+    yield* fs.writeFileString(docker, script)
+    assert.strictEqual(yield* cli("bootstrap"), 0)
+    assert.include(yield* fs.readFileString(calls), "/opt/agent.mjs bootstrap")
+  }).pipe(Effect.provide(NodeServices.layer)))
 
 it.effect("tries a failing automatic update once and keeps checking while the server is stopped", () =>
   Effect.gen(function*() {
@@ -473,6 +491,8 @@ it.effect("rejects obsolete app selection and preserves a configured installatio
       "--domain",
       "example.org",
       "--home-subdomain",
+      "--routing",
+      "wildcard",
       "--name",
       "Studio #1",
       ...(apps ? ["--apps", apps] : [])
@@ -487,10 +507,28 @@ it.effect("rejects obsolete app selection and preserves a configured installatio
     assert.isUndefined(values.OS_APPS)
     assert.strictEqual(values.OS_NAME, "Studio #1")
     assert.strictEqual(values.OS_HOME_SUBDOMAIN, "home")
+    assert.strictEqual(values.OS_ROUTING, "wildcard")
     assert.strictEqual(yield* fs.readFileString(path.join(cwd, "publisher.pem")), pem)
     assert.notStrictEqual(yield* init(), 0)
     assert.deepStrictEqual(Redacted.value(yield* readEnvironment(cwd)), values)
   }).pipe(Effect.provide(NodeServices.layer)))
+
+it("keeps managed app addresses separate from setup routes and other sites", () => {
+  const domain = "example.org"
+  assert.strictEqual(managedLabel(domain, "https://notes.example.org"), "notes")
+  for (const hostname of [
+    ...addresses(domain, false),
+    ...addresses(domain, true),
+    "a.b.example.org",
+    "notes.example.org.other",
+    "uikit.example.org",
+    "notes.example.org:443",
+    "notes.example.org/wrong"
+  ]) {
+    assert.isUndefined(managedLabel(domain, "https://" + hostname))
+  }
+  assert.isUndefined(managedLabel(domain, "http://notes.example.org"))
+})
 
 it.effect("binds application authority and the image to the publisher before installation", () =>
   Effect.gen(function*() {
@@ -513,6 +551,16 @@ it.effect("binds application authority and the image to the publisher before ins
     const verified = yield* verify(signed)
     assert.strictEqual(verified.publisher, publisher)
     assert.deepStrictEqual(verified.release.manifest, manifest)
+
+    const origin = "https://media.example.org"
+    const declared = yield* signRelease({ ...manifest, outbound: [origin] }, image, 1, 2, key)
+    assert.deepStrictEqual((yield* verify(declared.signed)).release.manifest.outbound, [origin])
+    for (
+      const outbound of [[origin, origin], ["http://example.org"], [origin + "/path"], ["https://user@example.org"]]
+    ) {
+      assert.isTrue(yield* Effect.isFailure(signRelease({ ...manifest, outbound }, image, 1, 2, key)))
+    }
+
     for (const descriptor of [
       signed.descriptor.replace("entries.read", "entries.delete"),
       signed.descriptor.replace("author", "other")
@@ -539,6 +587,10 @@ it("keeps operator settings outside the release and gives generated credentials 
   const restored = composeFile({ ...app, project: "restored", managed: true })
   assert.notStrictEqual(restored.name, composeFile(app).name)
   assert.notDeepEqual(restored.networks, composeFile(app).networks)
+  const isolated = composeFile({ ...app, managed: true, outbound: [] })
+  assert.isFalse("outbound" in isolated.networks)
+  assert.isFalse("outbound" in isolated.services.app.networks)
+  assert.isTrue("outbound" in restored.networks)
   assert.isFalse("ports" in restored.services.app)
   assert.equal(restored.services.app.environment.ENVOYOS_TRANSPORT, "private")
   assert.equal(restored.services.app.environment.ENVOYOS_ISSUER, app.issuer)

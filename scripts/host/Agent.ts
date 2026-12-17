@@ -20,6 +20,7 @@ import { invalidateKit, kitStatus } from "./Kit.ts"
 import { catalog, inspectManaged, perform } from "./ManagedApps.ts"
 import { checkPlatform, withAgentSlot } from "./PlatformGuard.ts"
 import { blockRestore, restoreReceipts } from "./RestoreState.ts"
+import { setup, verifySetup } from "./Setup.ts"
 import { maintenance, readUpdates, update } from "./Updates.ts"
 
 const inbox = "/exchange/in/request"
@@ -40,6 +41,7 @@ const initial = Effect.gen(function*() {
   let state: typeof Agent.Type = (yield* fs.exists(status))
     ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Agent))(yield* fs.readFileString(status))
     : { at: 0, domain, catalog: apps, review: null, managed: [], capacity: 0, history: [] }
+  state = { ...state, setup: yield* setup }
   if (state.updates?.platform && state.updates.platform !== platformVersion) yield* invalidateKit
   if (state.domain !== domain) return yield* Effect.fail("The installation domain changed.")
   const publish = Effect.fnUntraced(function*(receipt?: typeof Receipt.Type) {
@@ -61,6 +63,7 @@ const initial = Effect.gen(function*() {
     state = { ...state, diagnostics: yield* diagnostics(host, info.managed) }
   })
   let next = 0
+  let coldRetries = 0
   const tick = Effect.gen(function*() {
     const now = yield* Clock.currentTimeMillis
     if (!(yield* fs.exists(inbox))) {
@@ -78,9 +81,10 @@ const initial = Effect.gen(function*() {
             yield* Effect.logWarning("Application maintenance paused. Check the update plan.")
           }
         }).pipe(
-          Effect.catch(() =>
-            Effect.logWarning("Could not refresh application host. Check enrollment and maintenance status.")
-          )
+          Effect.catch(() => {
+            if (!state.diagnostics && coldRetries++ < 4) next = now + 5000
+            return Effect.logWarning("Could not refresh application host. Check enrollment and maintenance status.")
+          })
         )
         yield* publish()
       }
@@ -143,7 +147,7 @@ const initial = Effect.gen(function*() {
         })
       }
       if (
-        !["scan", "review", "export"].includes(request.action) &&
+        !["scan", "review", "decline", "export"].includes(request.action) &&
         (request.action !== "provider" || request.mode !== "test")
       ) yield* invalidateKit
       if (Schema.is(UpdateRequest)(request)) {
@@ -184,7 +188,18 @@ const initial = Effect.gen(function*() {
     Effect.repeat(Schedule.spaced("2 seconds"))
   )
 })
-const program = process.argv[2] === "check-platform"
+
+const program = process.argv[2] === "setup" || process.argv[2] === "bootstrap" ?
+  verifySetup(process.argv[2] === "bootstrap").pipe(
+    Effect.catch((error) => Effect.sync(() => {
+      process.exitCode = 1
+      console.error(typeof error === "string" ? error : "Check project configuration and the running edge and server.")
+    }))
+  ) :
+  process.argv[2] === "check-platform"
   ? checkPlatform(process.argv[3], process.argv[4] === "freeze")
-  : initial
+  : process.argv[2] === undefined
+  ? initial
+  : Effect.fail("Unknown host agent command.")
+
 program.pipe(Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]), NodeRuntime.runMain)

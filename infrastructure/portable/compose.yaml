@@ -145,6 +145,9 @@ services:
     cap_add: [DAC_OVERRIDE]
     environment:
       PROJECT: ${COMPOSE_PROJECT_NAME:?Provide a Compose project}
+      OS_INSTALL_METHOD: portable
+      OS_ROUTING: ${OS_ROUTING:-explicit}
+      OS_HOME_SUBDOMAIN: ${OS_HOME_SUBDOMAIN:-}
       OS_DOMAIN: ${DOMAIN}
     volumes:
       - ./state/provider-origin:/provider-origin

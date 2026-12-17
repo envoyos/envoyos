@@ -64,6 +64,8 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     EDGE_ENV: edge,
     WEB_IMAGE: release.images.web,
     DOMAIN: config.domain,
+    OS_HOME_SUBDOMAIN: host.home === config.domain ? "" : "home",
+    OS_ROUTING: Redacted.value(host.source).OS_ROUTING ?? "explicit",
     EDGE_PORT: String(config.port),
     PG_VOLUME: target.volume,
     PLATFORM_CONNECTIONS: String(host.platformConnections),

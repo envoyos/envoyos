@@ -3,11 +3,11 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Release } from "@envoyos/applications/Release"
 import { Effect, Schema } from "effect"
 
 import { applicationProxy, type Deployment, members, workload } from "./AppCompose.ts"
 import { docker, type OperatorHost } from "./AppOperator.ts"
+import { managedLabel } from "./RouteProof.ts"
 import { removeStatic, stageStatic, staticReady } from "./StaticApp.ts"
 
 /** @internal */
@@ -37,8 +37,9 @@ const publish = Effect.fnUntraced(function*(edge: string, path: string, config: 
     edge,
     "sh",
     "-ec",
-    "cat > \"$1.tmp\"; if cmp -s \"$1.tmp\" \"$1\"; then rm \"$1.tmp\"; exit; fi; mv \"$1.tmp\" \"$1\"; " + reload +
-    " || { rm -f \"$1\"; exit 1; }",
+    "cat > \"$1.tmp\"; if cmp -s \"$1.tmp\" \"$1\"; then rm \"$1.tmp\"; exit; fi; " +
+    "if test -f \"$1\"; then cp \"$1\" \"$1.previous\"; fi; mv \"$1.tmp\" \"$1\"; " + reload +
+    " || { if test -f \"$1.previous\"; then mv \"$1.previous\" \"$1\"; else rm -f \"$1\"; fi; exit 1; }; rm -f \"$1.previous\"",
     "sh",
     path
   ], config)
@@ -76,13 +77,11 @@ function gateway(address: string, subnet: string, domain: string) {
 
 /** @internal */
 export const route = Effect.fn("Host.route")(
-  function*(host: OperatorHost, app: Deployment, enabled: boolean | "prepare") {
-    const label = app.origin.slice(8).split(".")[0]
-    if (
-      app.project !== host.project || !host.managed || !app.managed ||
-      !Schema.is(Release.fields.manifest.fields.id)(label) ||
-      app.issuer !== host.issuer || app.origin !== "https://" + label + "." + host.domain
-    ) return yield* Effect.fail("Invalid managed origin.")
+  function*(host: OperatorHost, app: Deployment, enabled: boolean | "prepare" | "probe") {
+    const label = managedLabel(host.domain, app.origin)
+    if (!label || app.project !== host.project || !host.managed || !app.managed || app.issuer !== host.issuer) {
+      return yield* Effect.fail("Invalid managed origin.")
+    }
     const edge = yield* host.edge
     const name = workload(app)
     const network = name + "_front"
@@ -99,30 +98,29 @@ export const route = Effect.fn("Host.route")(
           path
         ])
         yield* removeStatic(edge, app)
-      } else if (!(yield* staticReady(edge, app))) {
-        yield* publish(edge, path, yield* stageStatic(edge, app))
+      } else if (enabled === "probe" || !(yield* staticReady(edge, app))) {
+        yield* publish(edge, path, yield* stageStatic(edge, app, enabled === "probe"))
       }
       return
     }
     const internal = "/tmp/routes/" + name + "-issuer.caddy"
     const exists = yield* docker(["network", "ls", "--filter", "name=^" + network + "$", "-q"])
     const attached = exists ? yield* members(network, host.project) : ""
+    const ids = exists ?
+      Object.keys(
+        yield* Schema.decodeUnknownEffect(
+          Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json))
+        )(attached)
+      ) :
+      []
+    const others = ids.filter((id) => id !== edge)
+    if (others.length > 1 || (others.length === 1 && others[0] !== (yield* container(app, true)))) {
+      return yield* Effect.fail("Unexpected routing network member.")
+    }
     if (!enabled) {
       yield* docker(["exec", edge, "sh", "-ec", "rm -f \"$1\" \"$2\"; " + reload, "sh", path, internal])
       if (exists) {
-        const ids = yield* docker([
-          "network",
-          "inspect",
-          network,
-          "--format",
-          "{{range $id, $_ := .Containers}}{{$id}} {{end}}"
-        ])
-        for (const id of ids.split(" ").filter(Boolean)) {
-          if (id !== edge && id !== (yield* container(app, true))) {
-            return yield* Effect.fail("Unexpected routing network member.")
-          }
-          yield* docker(["network", "disconnect", network, id])
-        }
+        for (const id of ids) yield* docker(["network", "disconnect", network, id])
         yield* docker(["network", "rm", network])
       }
       return
@@ -145,10 +143,27 @@ export const route = Effect.fn("Host.route")(
       yield* docker(["network", "connect", "--alias", address, network, edge])
     }
     yield* publish(edge, internal, gateway(address, subnet, host.domain))
-    if (enabled === "prepare") return
+    // The old and new containers share a Compose alias. Close it before replacing the process.
+    if (enabled === "prepare" || enabled === "probe") {
+      yield* publish(
+        edge,
+        path,
+        `http://${label}.${host.domain}:8080 {
+  import ownership
+  handle /health {
+    reverse_proxy ${name}:4100
+  }
+  handle {
+    respond "Waiting for activation" 503
+  }
+}
+`
+      )
+      return
+    }
 
     const api = yield* container(app)
     if (!attached.includes(api)) yield* docker(["network", "connect", "--alias", name, network, api])
-    yield* publish(edge, path, applicationProxy("http://" + label + "." + host.domain + ":8080", name + ":4100"))
+    yield* publish(edge, path, applicationProxy("http://" + label + "." + host.domain + ":8080", name + ":4100", true))
   }
 )

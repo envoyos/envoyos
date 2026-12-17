@@ -43,22 +43,26 @@ export const verifyPool = Effect.fnUntraced(function*(postgres: string, dir: str
 })
 
 /** @internal */
-export const activate = Effect.fnUntraced(function*(host: OperatorHost, dir: string, app: Deployment, seconds: number) {
-  if (app.managed) yield* route(host, app, "prepare")
+export const activate = Effect.fnUntraced(
+  function*(host: OperatorHost, dir: string, app: Deployment, seconds: number, pending = false) {
+    if (app.managed) yield* route(host, app, "prepare")
 
-  // Stop and disable remove the bridge. Compose can reuse a detached container with the same config.
-  const recreate = app.managed ? ["--force-recreate"] : []
-  yield* runCompose(dir, app, "up", "-d", ...recreate, "--wait", "--wait-timeout", String(seconds)).pipe(
-    Effect.mapError(() => "Startup failed. Check the runtime database, migration journal and issuer.")
-  )
-  if (app.managed) yield* route(host, app, true)
-})
+    // Stop and disable remove the bridge. Compose can reuse a detached container with the same config.
+    const recreate = app.managed ? ["--force-recreate"] : []
+    yield* runCompose(dir, app, "up", "-d", ...recreate, "--wait", "--wait-timeout", String(seconds)).pipe(
+      Effect.mapError(() => "Startup failed. Check the runtime database, migration journal and issuer.")
+    )
+    if (app.managed) yield* route(host, app, pending ? "probe" : true)
+  }
+)
 
 /** @internal */
-export const start = Effect.fnUntraced(function*(host: OperatorHost, dir: string, app: Deployment, staged?: number) {
-  if (app.static) return yield* route(host, app, true)
-  const postgres = yield* host.postgres
-  yield* verifyPool(postgres, dir, app, staged)
-  yield* attach(postgres, app)
-  yield* activate(host, dir, app, 60)
-})
+export const start = Effect.fnUntraced(
+  function*(host: OperatorHost, dir: string, app: Deployment, staged?: number, pending = false) {
+    if (app.static) return yield* route(host, app, pending ? "probe" : true)
+    const postgres = yield* host.postgres
+    yield* verifyPool(postgres, dir, app, staged)
+    yield* attach(postgres, app)
+    yield* activate(host, dir, app, 60, pending)
+  }
+)

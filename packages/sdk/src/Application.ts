@@ -153,6 +153,15 @@ export const Manifest = Schema.Struct({
   format: Schema.Literal(1),
   id: applicationId,
   profile: Schema.optionalKey(Profile),
+  outbound: Schema.optionalKey(
+    Schema.Array(Schema.String.check(
+      Schema.isMaxLength(255),
+      Schema.makeFilter((value) => {
+        const url = URL.parse(value)
+        return url?.protocol === "https:" && url.origin === value
+      })
+    )).check(Schema.isMaxLength(32))
+  ),
   name: displayName,
   description: Schema.NonEmptyString.check(Schema.isMaxLength(512)),
   version: Schema.String.check(
@@ -190,6 +199,7 @@ export const Manifest = Schema.Struct({
       {
         id,
         profile,
+        outbound,
         database,
         access,
         settings,
@@ -205,6 +215,9 @@ export const Manifest = Schema.Struct({
         telegram
       }
     ) => {
+      if (outbound && (new Set(outbound).size !== outbound.length || (profile === "static" && outbound.length))) {
+        return "Declare each destination once. Static sites cannot request outbound access."
+      }
       if (settings) {
         const prefix = id.toUpperCase().replaceAll("-", "_") + "_"
         if (new Set(settings.map((field) => field.key)).size !== settings.length) return "Duplicate setting"

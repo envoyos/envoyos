@@ -26,6 +26,7 @@ import { start } from "./AppStartup.ts"
 import { active, plan, recover, root, summary } from "./AppState.ts"
 import { compatible } from "./Feed.ts"
 import { write, writeText } from "./Installation.ts"
+import { managedLabel, proveApp } from "./RouteProof.ts"
 import { removeStatic } from "./StaticApp.ts"
 
 /** @internal */
@@ -59,8 +60,18 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   if (input.plan) {
     if (input.apply || input.finish || input.abort) return yield* Effect.fail("Review a plan before applying it.")
     const origin = input.origin || "https://" + slug + "." + host.domain
+    if (host.managed && !managedLabel(host.domain, origin)) return yield* Effect.fail("Choose an unused app subdomain.")
+    if (host.managed) {
+      const installed = yield* Schema.decodeUnknownEffect(Schema.Array(summary))(
+        yield* host.request({ action: "list" })
+      )
+      const other = installed.find((row) => row.origin === origin && row.slug !== slug)
+      if (other) return yield* Effect.fail(origin + " belongs to " + other.slug + ". Choose another hostname.")
+    }
     const grants = [...release.manifest.capabilities.required, ...input.grant.split(",").filter(Boolean)]
-    const result = yield* host.request({ action: "plan", signed, origin, grants })
+    const result = yield* host.request({ action: "plan", signed, origin, grants }).pipe(
+      Effect.mapError(() => "Cannot reserve " + origin + ". Check duplicate hosts, publisher, schema and app status.")
+    )
     const { hash, id, revision } = yield* Schema.decodeUnknownEffect(
       Schema.Struct({ hash: fingerprint, id: Deployment.fields.id, revision: Schema.Int })
     )(result)
@@ -81,11 +92,12 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
       return yield* Effect.fail("Remove the existing app before switching between static and server profiles.")
     }
     const limits = webOnly
-      ? { connections: 0, cpu: 0 }
+      ? { connections: 0, cpu: 0, memoryMiB: 0 }
       : yield* admitPool(root(host) + "/" + id, release.manifest.database)
     if (!input.manual && !webOnly) yield* updateConnections(yield* host.postgres, id, limits.connections, true)
     const deployment = {
       ...webOnly ? { static: true } : {},
+      ...release.manifest.outbound ? { outbound: release.manifest.outbound } : {},
       ...release.manifest.database ? { database: release.manifest.database } : {},
       id,
       project: host.project,
@@ -102,6 +114,8 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     const reviewed = yield* Schema.decodeUnknownEffect(plan)({
       deployment,
       connections: limits.connections,
+      cpu: limits.cpu,
+      memoryMiB: limits.memoryMiB,
       project: host.project,
       revision,
       digest,
@@ -123,7 +137,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
           resources: webOnly ? { hosting: "Public static files on the managed edge" } : {
             connections: limits.connections,
             cpu: limits.cpu,
-            memory: "512 MiB",
+            memory: limits.memoryMiB + " MiB",
             processes: 128,
             database: input.manual
               ? "Operator supplied"
@@ -160,7 +174,12 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   const path = root(host) + "/" + id
   if (!input.abort && !webOnly) {
     const limits = yield* admitPool(path, release.manifest.database)
-    if (limits.connections !== approved.connections) return yield* Effect.fail("Pool limit changed. Review a new plan.")
+    if (
+      limits.connections !== approved.connections || limits.cpu !== approved.cpu ||
+      limits.memoryMiB !== approved.memoryMiB
+    ) {
+      return yield* Effect.fail("Resource limits changed. Review a new plan.")
+    }
   }
   const dir = path + "/" + input.apply
   if ((yield* fs.exists(path + "/candidate")) && (yield* fs.readFileString(path + "/candidate")) === input.apply) {
@@ -173,6 +192,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   if (input.update !== Boolean(previous)) {
     return yield* Effect.fail("The installation state changed. Review a new plan.")
   }
+  if (host.managed && !input.abort) yield* proveApp(host, origin)
   yield* fs.makeDirectory(dir, { recursive: true, mode: 0o700 })
   const enrolled = yield* fs.exists(dir + (webOnly ? "/token" : "/credential"))
   if ((input.finish || input.abort) && !(yield* fs.exists(dir + "/token"))) {
@@ -243,7 +263,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
     yield* write(dir + "/deployment.json", app)
     yield* write(dir + "/release.json", signed)
     yield* writeText(path + "/pending", input.apply)
-    yield* start(host, dir, app).pipe(Effect.tapError(() => rollback))
+    yield* start(host, dir, app, undefined, true).pipe(Effect.tapError(() => rollback))
     yield* progress(2)
   } else if (step < 2) {
     if (!enrolled) {
@@ -267,7 +287,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
         yield* beforeUpdate(host, previous.app, operation).pipe(Effect.tapError(() => rollback))
       }
       yield* migrate(postgres, dir, app, yield* fs.readFileString(path + "/migrator")).pipe(
-        Effect.andThen(start(host, dir, app)),
+        Effect.andThen(start(host, dir, app, undefined, true)),
         Effect.tapError(() => rollback)
       )
     }
@@ -288,6 +308,7 @@ export const deployApplication = Effect.fn("Applications.deploy")(function*(host
   const result = yield* host.request({ action: "activate", operation })
   yield* fs.remove(path + "/pending", { force: true })
   yield* fs.rename(path + "/candidate", path + "/active")
+  if (host.managed) yield* route(host, app, true)
   if (webOnly && previous && (previous.app.image !== app.image || previous.app.version !== app.version)) {
     yield* removeStatic(yield* host.edge, previous.app)
   }
@@ -322,7 +343,10 @@ export const manageApplication = Effect.fn("Applications.manage")(
       return
     }
     if (!current && action !== "lock") return yield* Effect.fail("Use the manager that installed this app.")
-    if (current?.app.managed && (action === "purge" || action === "remove" || action === "disable")) {
+    if (action === "remove" && status !== "disabled" && status !== "removed") {
+      return yield* Effect.fail("Disable the application before removing it.")
+    }
+    if (current?.app.managed && (action === "remove" || action === "disable")) {
       yield* route(host, current.app, false)
     }
     if (action === "purge") {
@@ -334,6 +358,7 @@ export const manageApplication = Effect.fn("Applications.manage")(
       if (row.cleanupPending) {
         return yield* Effect.fail("Search deletions are still pending. Check the external index and retry purge.")
       }
+      if (current?.app.managed) yield* route(host, current.app, false)
       if (current && !current.app.manual && !current.app.static) yield* purgePoints(host, current.app)
       if (yield* fs.exists(path + "/postgres")) {
         if (current) yield* runCompose(current.dir, current.app, "down")

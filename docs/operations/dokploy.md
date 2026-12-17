@@ -5,7 +5,7 @@ Use a release that includes `dokploy.yaml`. This beta starts with an empty datab
 ## Start a workspace
 
 1. Download `dokploy.yaml`, `checksums.txt` and `checksums.sig` from the same release. [Verify the publisher key](publishing.md#verify-the-first-download) independently. With that public key in `publisher.pem`, run the checks below.
-2. Create a Compose project with the verified YAML. Set `OS_DOMAIN=example.org` to your permanent domain. Add `OS_HOME_SUBDOMAIN=home` to leave the apex free. Set `OS_NAME` to change the workspace name. Leave optional providers unset.
+2. Create a Compose project with the verified YAML. Set `OS_DOMAIN=example.org` to your permanent domain. Add `OS_HOME_SUBDOMAIN=home` to leave the apex free. Set `OS_NAME` to change the workspace name. Choose the [routing method](setup.md#choose-the-addresses) with `OS_ROUTING=explicit` (default) or `wildcard`. Leave optional providers unset.
 3. Route HTTPS for Home (the apex or `home`), `api`, `console`, `share` and `mcp` to **edge on port 8080**. Preserve the Host header and streaming. Only edge needs the proxy network. Keep database ports private.
 4. Deploy. The keys, provision and migrate jobs exit successfully. PostgreSQL, server, edge, agent and backup stay running. The agent requires the local Docker socket and has administrative access to this host. The first backup and restore drill can take several minutes.
 
@@ -14,14 +14,15 @@ openssl pkeyutl -verify -pubin -inkey publisher.pem -rawin -in checksums.txt -si
 grep -E '^[a-f0-9]{64}  dokploy\.yaml$' checksums.txt | sha256sum -c -
 ```
 
-Run these commands in a private terminal in the deployed Compose directory with the same project name, configuration and environment. Check `docker compose ps` before continuing. Run the first command privately, open Home at `/auth` and enroll a passkey. Save the second command's entire encrypted block as `kit.age` offline. Store its passphrase separately.
+Run these commands in a private terminal in the deployed Compose directory with the same project name, configuration and environment. Check `docker compose ps` before continuing. Use the [first installation checklist](setup.md). Check the HTTPS routes, then run bootstrap privately. Open Home at `/auth` and enroll a passkey. Save the kit command's entire encrypted block as `kit.age` offline. Store its passphrase separately.
 
 ```sh
-docker compose exec -T server node apps/server/dist/Bootstrap.js
+docker compose exec -T agent node /opt/agent.mjs setup
+docker compose exec -T agent node /opt/agent.mjs bootstrap
 docker compose run --rm --no-deps keys kit
 ```
 
-Open Console → Overview → Setup checklist. Check the address and the restore result. The kit holds database, vault and backup keys plus application agent state. Save a fresh kit after [managing apps in Console](applications.md#install-from-console). Keep the matching Compose release, environment, app directories, provider settings and external files separately. A missing key stops startup. Never delete volumes to fix a failed start.
+Open Console → Overview → Review setup → Setup checklist → Open setup guide. Check the address and the restore result. The kit holds database, vault and backup keys plus application agent state. Save a fresh kit after [managing apps in Console](applications.md#install-from-console). Keep the matching Compose release, environment, app directories, provider settings and external files separately. A missing key stops startup. Never delete volumes to fix a failed start.
 
 ## Backups and optional providers
 

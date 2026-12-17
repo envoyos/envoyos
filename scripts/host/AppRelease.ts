@@ -38,9 +38,14 @@ export const signRelease = Effect.fn("Applications.sign")(
     pem: string,
     metadata?: Pick<Release, "platform" | "notes">
   ) {
+    const canonical = yield* Schema.decodeUnknownEffect(Release.fields.manifest)(manifest, {
+      onExcessProperty: "error"
+    }).pipe(
+      Effect.mapError(() => "Invalid application manifest.")
+    )
     const descriptor = JSON.stringify({
-      manifest,
-      manifestDigest: sha256Hex(JSON.stringify(manifest)),
+      manifest: canonical,
+      manifestDigest: sha256Hex(JSON.stringify(canonical)),
       image,
       apiMajor: 1,
       schema: { min, max },

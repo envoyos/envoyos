@@ -18,6 +18,7 @@ export const scenarios = {
   share: "Passphrase",
   file: "Download",
   text: "Text preview",
+  document: "Document review",
   drop: "Upload file",
   uploading: "Upload progress",
   upload: "Send text",
@@ -70,6 +71,13 @@ function bindExample(root: HTMLElement, state: string) {
     visible("save")
     target("save").setAttribute("href", "data:text/plain,Review%20the%20release%20checklist%20before%20Friday.")
     target("save").setAttribute("download", "Project notes.txt")
+  }
+  if (state === "document") {
+    target("shared-title").textContent = "Trip itinerary"
+    visible("version")
+    target("version").textContent = "Published copy"
+    target("preview").textContent = "Meet at the station at 10. We’ll take the train to the coast."
+    visible("comment")
   }
   if (state === "text") {
     target("preview").textContent = "Meet at the north entrance at 10."

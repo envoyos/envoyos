@@ -23,7 +23,7 @@ export function ShareScreen() {
   return (
     <AccessPanel app="share">
       <fieldset id="controls" aria-label="Shared item">
-        <h1 id="shared-title">{brand?.title ?? "Shared item"}</h1>
+        <h1 id="shared-title" tabIndex={-1}>{brand?.title ?? "Shared item"}</h1>
         <form id="redeem">
           <Link2 />
           <h1>{brand?.title ?? "Shared with you"}</h1>
@@ -35,7 +35,7 @@ export function ShareScreen() {
           <Button type="submit" variant="primary">Open shared item</Button>
           {identity?.defaults?.invitationHint !== false && (
             <p>
-              Invited by email?{" "}
+              Invited as a guest?{" "}
               <a href="/login?app=share" target="_blank" rel="noopener noreferrer">
                 Sign in <ArrowUpRight size={14} />
               </a>{" "}
@@ -43,10 +43,11 @@ export function ShareScreen() {
             </p>
           )}
         </form>
+        <p id="version" className="text-xs" hidden></p>
         <div id="file" hidden>
           <header>
             <FileText size={20} />
-            <h1 id="name"></h1>
+            <h1 id="name" tabIndex={-1}></h1>
             <a id="save" hidden>
               <Download size={16} />Download file
             </a>
@@ -55,9 +56,18 @@ export function ShareScreen() {
           <p>Access can end at any time. Files you download stay on your device.</p>
         </div>
         <pre id="preview"></pre>
+        <form id="comment" hidden>
+          <label>
+            Comment for the owner
+            <Textarea id="feedback" autoComplete="off" maxLength={4096} required />
+          </label>
+          <Button type="submit">
+            <Send />Send comment
+          </Button>
+        </form>
         <form id="drop" hidden>
           <CloudUpload />
-          <h1>Send a file</h1>
+          <h1 tabIndex={-1}>Send a file</h1>
           <label>
             File to send<Input id="source" type="file" required />
           </label>
@@ -82,9 +92,10 @@ export function ShareScreen() {
         <Button type="button" variant="secondary" id="retry" hidden>Retry preview</Button>
       </fieldset>
       <Button type="button" variant="secondary" id="pause" className="mt-3 w-full" hidden>Pause upload</Button>
+      <Button id="verify" type="button" variant="secondary" className="mt-3 w-full" hidden>Retry access check</Button>
       <section id="unavailable">
         <Link2Off />
-        <h1>Link unavailable</h1>
+        <h1 tabIndex={-1}>Link unavailable</h1>
       </section>
       <p role="status" id="message"></p>
     </AccessPanel>

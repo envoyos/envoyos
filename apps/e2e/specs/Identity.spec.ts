@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto"
 
 import { kitJourney } from "../fixtures/Kit.ts"
 import { origins } from "../fixtures/Origins.ts"
+import { recipientJourney } from "../fixtures/Sharing.ts"
 import { storageJourney } from "../fixtures/Storage.ts"
 import { workspaceJourney } from "../fixtures/Workspace.ts"
 
@@ -354,21 +355,9 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   expect((await guest.request.get(api + "/demo")).status()).toBe(401)
   const revokedHome = await guest.request.get(system + "/bootstrap/home")
   expect(await revokedHome.json()).toMatchObject({ guestApps: [] })
-  await guestContext.close()
-
-  const link = await request.post(auth + "/identity/share-create", {
-    headers: { origin: auth },
-    data: { app: "alpha", resourceId: id, audience: "link", actions: ["preview"], expiresAt: Date.now() + 60000 }
-  })
-  expect(link.status()).toBe(200)
-  fragment = (await link.json()).fragment
-  const visitor = await browser.newPage({ ignoreHTTPSErrors: true })
-  await visitor.goto(share + "/#" + fragment)
-  await visitor.getByText("Open shared item").click()
-  await expect(visitor.locator("#preview")).toHaveText(data.message)
-  await expect(visitor).toHaveURL(share + "/")
-
-  await visitor.close()
+  const { invitations } = await command("invitations", {})
+  const { guestId } = invitations.find((row: { id: string }) => row.id === invite.id)
+  fragment = await recipientJourney(guest, share, command, guestId, data)
 })
 
 test("owner storage and recovery invalidate previous sessions, grants and links", async ({ browser }) => {

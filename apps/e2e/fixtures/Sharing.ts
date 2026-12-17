@@ -1,0 +1,106 @@
+import { expect, type Page } from "@playwright/test"
+import { randomUUID } from "node:crypto"
+
+/** Verify recipient access and leave one active link for the recovery journey. */
+export async function recipientJourney(
+  guest: Page,
+  share: string,
+  command: (operation: string, payload: object) => Promise<unknown>,
+  guestId: string,
+  data: { id: string; message: string }
+) {
+  const guestContext = guest.context()
+  const browser = guestContext.browser()!
+  const preview = { app: "alpha", resourceId: data.id, actions: ["preview"] }
+  const publish = async (payload: object) => {
+    const result = await command("share-create", { ...preview, expiresAt: Date.now() + 60000, ...payload })
+    return (result as { fragment: string }).fragment
+  }
+  const expiresAt = Date.now() + 2000
+  const short = await publish({ audience: "link", expiresAt })
+  const named = await publish({ audience: "guest", guestId })
+
+  await guest.goto(share + "/#" + named)
+  const open = guest.getByRole("button", { name: "Open shared item" })
+  await open.click()
+  await expect(guest.getByRole("status")).toContainText("Access failed")
+  await expect(guest.locator("#preview")).toBeEmpty()
+
+  const tab = guestContext.waitForEvent("page")
+  await guest.getByRole("link", { name: "Sign in" }).click()
+  const login = await tab
+  await expect(login).toHaveURL(share + "/")
+  await login.close()
+  await guest.bringToFront()
+  await open.press("Enter")
+  await expect(guest.locator("#preview")).toHaveText(data.message)
+
+  await command("disable", { guestId })
+  await guest.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await expect(guest.getByRole("heading", { name: "Link unavailable" })).toBeVisible()
+  await expect(guest.getByText(data.message)).toHaveCount(0)
+  await guestContext.close()
+
+  const fragment = await publish({ audience: "link" })
+  const visitor = await browser.newPage({ ignoreHTTPSErrors: true })
+  await expect.poll(() => Date.now()).toBeGreaterThan(expiresAt)
+  await visitor.goto(share + "/#" + short)
+  await visitor.getByText("Open shared item").click()
+  await expect(visitor.getByRole("status")).toContainText("Access failed")
+  await expect(visitor.locator("#preview")).toBeEmpty()
+  await visitor.goto("about:blank")
+
+  await visitor.goto(share + "/#" + fragment)
+  const previewResponse = visitor.waitForResponse(share + "/identity/share-access")
+  await visitor.getByText("Open shared item").click()
+  const response = await previewResponse
+  expect(response.headers()["cache-control"]).toContain("no-store")
+  expect(response.request().headers()["referer"] ?? "").toBe("")
+  await expect(visitor.locator("#preview")).toHaveText(data.message)
+  await expect(visitor).toHaveURL(share + "/")
+
+  await visitor.goto("about:blank")
+  await documentReview(visitor, share)
+  await visitor.close()
+  return fragment
+}
+
+// The disposable stack has no installed Notes server. Exercise its recipient contract at the network boundary.
+async function documentReview(visitor: Page, share: string) {
+  const session = randomUUID()
+  let revision = "a".repeat(64)
+  let comment: unknown
+  await visitor.route(share + "/identity/share-redeem", (route) => route.fulfill({
+    json: { session, document: true, live: true, actions: ["preview", "comment"] }
+  }))
+  await visitor.route(share + "/identity/share-access", (route) => {
+    const payload = route.request().postDataJSON()
+    if (payload.check) return route.fulfill({ json: { valid: true, revision } })
+    if (payload.action === "preview") {
+      return route.fulfill({
+        json: { title: "Trip plan", content: "<strong>Meet at the station</strong>", revision }
+      })
+    }
+    if (payload.revision !== revision) return route.fulfill({ status: 401 })
+
+    comment = payload
+    return route.fulfill({ json: { id: randomUUID() } })
+  })
+
+  await visitor.setViewportSize({ width: 360, height: 720 })
+  await visitor.goto(share + "/#" + randomUUID())
+  await expect(visitor.getByText("Trip plan")).toHaveCount(0)
+  await visitor.getByRole("button", { name: "Open shared item" }).press("Enter")
+  await expect(visitor.locator("#preview")).toHaveText("<strong>Meet at the station</strong>")
+  await expect(visitor.getByRole("button", { name: "Download text" })).toHaveCount(0)
+
+  const feedback = visitor.getByLabel("Comment for the owner")
+  await feedback.fill("Which station?")
+  revision = "b".repeat(64)
+  await visitor.getByText("Send comment").click()
+  await expect(visitor.getByRole("status")).toContainText("The owner updated")
+  await expect(feedback).toHaveValue("Which station?")
+  await visitor.getByText("Send comment").click()
+  await expect(visitor.getByRole("status")).toHaveText("Comment sent.")
+  expect(comment).toEqual({ session, action: "comment", content: "Which station?", revision })
+}

@@ -6,8 +6,9 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { ShareGrant } from "@envoyos/protocol/Sharing"
+import { DocumentView, SharedFile, ShareGrant } from "@envoyos/protocol/Sharing"
 import { identity } from "@envoyos/react-host/IdentityMark"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as FiberSet from "effect/FiberSet"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -19,12 +20,18 @@ import * as Schema from "effect/Schema"
 import { bindFileDrop } from "./fileDrop.ts"
 import { mount } from "./mount.tsx"
 
+let fragment = location.hash.slice(1)
+history.replaceState(null, "", "/")
+window.addEventListener("hashchange", () => location.reload())
 mount()
 
-const fragment = location.hash.slice(1)
-history.replaceState(null, "", "/")
-
 const granted = Schema.decodeUnknownEffect(ShareGrant)
+const checked = Schema.decodeUnknownEffect(Schema.Struct({
+  valid: Schema.Literal(true),
+  file: Schema.optionalKey(SharedFile),
+  revision: Schema.optionalKey(DocumentView.fields.revision)
+}))
+const readDocument = Schema.decodeUnknownEffect(DocumentView)
 const opened = Schema.decodeUnknownEffect(Schema.Struct({ content: Schema.String }))
 const uploaded = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))
 
@@ -40,27 +47,58 @@ const main = Effect.gen(function*() {
   const upload = document.querySelector<HTMLFormElement>("#upload")!
   const preview = document.querySelector<HTMLPreElement>("#preview")!
 
+  const title = document.querySelector<HTMLElement>("#shared-title")!
+  const version = document.querySelector<HTMLElement>("#version")!
+  const comment = document.querySelector<HTMLFormElement>("#comment")!
+  const feedback = document.querySelector<HTMLTextAreaElement>("#feedback")!
+  const verify = document.querySelector<HTMLButtonElement>("#verify")!
+
   if (!fragment) {
     controls.hidden = true
     message.textContent = "Open your original share link. If you just signed in, return to the original tab."
     return
   }
 
-  const post = (operation: string, input: unknown) =>
+  const lifetime = new AbortController()
+  const { signal } = lifetime
+  const discard = () => {
+    if (signal.aborted) return
+    lifetime.abort()
+    fragment = ""
+    controls.hidden = true
+    for (const player of controls.querySelectorAll<HTMLMediaElement>("video, audio")) {
+      player.removeAttribute("src")
+      player.load()
+    }
+    controls.replaceChildren()
+    verify.hidden = true
+    document.querySelector<HTMLButtonElement>("#pause")!.hidden = true
+    message.textContent = "Access ended. Ask the owner for a new link."
+    document.querySelector<HTMLElement>("#unavailable h1")!.focus()
+  }
+
+  const authorized = (response: HttpClientResponse.HttpClientResponse) => {
+    if (response.status === 401 || response.status === 403) discard()
+    return HttpClientResponse.filterStatusOk(response)
+  }
+
+  const post = (operation: "access" | "redeem", input: unknown, validate = authorized) =>
     client.post(new URL("/identity/share-" + operation, location.origin), {
       body: HttpBody.jsonUnsafe(input)
     }).pipe(
-      Effect.flatMap(HttpClientResponse.filterStatusOk),
+      Effect.flatMap(validate),
       Effect.flatMap((response) => response.json),
+      Effect.provideService(FetchHttpClient.RequestInit, { cache: "no-store", redirect: "error" }),
       Effect.timeout(identity?.defaults?.shareRequestTimeoutMs ?? 15000)
     )
 
   const submit = (request: Effect.Effect<void, unknown>) => {
-    if (controls.disabled) return
+    if (signal.aborted || controls.disabled) return
     controls.disabled = true
     message.textContent = "Please wait…"
     run(request.pipe(
       Effect.catch(() => Effect.sync(() => {
+        if (signal.aborted) return
         message.textContent = "Access failed. Check your link, sign-in and passphrase."
       })),
       Effect.ensuring(Effect.sync(() => {
@@ -70,6 +108,10 @@ const main = Effect.gen(function*() {
   }
 
   const retry = document.querySelector<HTMLButtonElement>("#retry")!
+  let retryPreview: Effect.Effect<void, unknown> | undefined
+  retry.addEventListener("click", () => {
+    if (retryPreview) submit(retryPreview)
+  }, { signal })
   const loadPreview = (read: Effect.Effect<void, unknown>) => {
     const attempt = Effect.andThen(
       Effect.sync(() => {
@@ -80,49 +122,112 @@ const main = Effect.gen(function*() {
       Effect.timeout(identity?.defaults?.sharePreviewTimeoutMs ?? 20000),
       Effect.match({
         onSuccess: () => {
+          retryPreview = undefined
           retry.hidden = true
         },
         onFailure: () => {
+          if (signal.aborted) return
           message.textContent = "Couldn’t load this preview. Check your connection or ask for a new link."
           retry.hidden = false
           // A second redemption could consume another use of a limited link.
-          retry.addEventListener("click", () => submit(attempt), { once: true })
+          retryPreview = attempt
         }
       })
     )
     return attempt
   }
 
+  // Only recheck an existing session. Reopening a link can spend its final use.
+  const watch = (
+    session: string,
+    refresh: (result: { revision?: string; file?: typeof SharedFile.Type }) => Effect.Effect<void, unknown>
+  ) => {
+    let checking = false
+    const check = () => {
+      if (checking || document.hidden || signal.aborted) return
+      checking = true
+      run(
+        post("access", { session, check: true }).pipe(
+          Effect.flatMap(checked),
+          Effect.flatMap(refresh),
+          Effect.match({
+            onSuccess: () => {
+              if (signal.aborted || document.hidden) return
+              controls.classList.remove("hidden!")
+              if (!verify.hidden) message.textContent = ""
+              verify.hidden = true
+            },
+            onFailure: () => {
+              if (signal.aborted) return
+              controls.classList.add("hidden!")
+              verify.hidden = false
+              message.textContent = "Couldn't verify access. Check your connection and try again."
+            }
+          }),
+          Effect.ensuring(Effect.sync(() => {
+            checking = false
+          }))
+        )
+      )
+    }
+
+    const timer = window.setInterval(check, 30_000)
+    signal.addEventListener("abort", () => window.clearInterval(timer))
+    window.addEventListener("focus", check, { signal })
+    verify.addEventListener("click", check, { signal })
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        controls.classList.add("hidden!")
+        for (const player of controls.querySelectorAll<HTMLMediaElement>("video, audio")) player.pause()
+        return
+      }
+      check()
+    }, { signal })
+    return check
+  }
+
   const open = Effect.gen(function*() {
     const input = { fragment, passphrase: passphrase.value || undefined }
-    const { session, actions, file, drop, dropId, collectionId } = yield* post("redeem", input).pipe(
-      Effect.flatMap(granted)
-    )
+    const grant = yield* post("redeem", input, HttpClientResponse.filterStatusOk).pipe(Effect.flatMap(granted))
+    const { session, actions, file, drop, dropId, collectionId, document: note, live, expiresAt } = grant
+
+    fragment = ""
     passphrase.value = ""
     redeem.hidden = true
     message.textContent = ""
-    if (collectionId) {
-      return yield* loadPreview(Effect.gen(function*() {
-        const response = yield* client.get(new URL("/storage/collections/" + collectionId, location.origin)).pipe(
-          Effect.flatMap(HttpClientResponse.filterStatusOk)
-        )
-        const entries = yield* Schema.decodeUnknownEffect(
-          Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String }))
-        )(yield* response.json)
-        const list = document.createElement("ul")
-        for (const entry of entries) {
-          const item = document.createElement("li")
-          const link = document.createElement("a")
-          link.href = "/storage/objects/" + entry.id + "/content" + (actions.includes("download") ? "?download=1" : "")
-          link.textContent = entry.name
-          item.append(link)
-          list.append(item)
-        }
-        controls.append(list)
-        if (!entries.length) message.textContent = "This collection is empty."
-      }))
+
+    if (expiresAt !== undefined) {
+      const delay = expiresAt - (yield* Clock.currentTimeMillis)
+      if (delay <= 0) return discard()
+      const timer = window.setTimeout(discard, delay)
+      signal.addEventListener("abort", () => window.clearTimeout(timer))
     }
-    if (file) {
+
+    if (!drop && !collectionId) {
+      version.hidden = false
+      version.textContent = live ? "Live · Follows the owner’s edits" : "Fixed version"
+    }
+
+    let revision: string | undefined
+    const showDocument = Effect.gen(function*() {
+      const view = yield* post("access", { session, action: "preview" }).pipe(Effect.flatMap(readDocument))
+      if (revision && revision !== view.revision) {
+        message.textContent = feedback.value
+          ? "The owner updated the document. Check your comment before sending."
+          : "The owner updated the document."
+      }
+      title.textContent = view.title
+      preview.textContent = view.content
+      revision = view.revision
+      comment.hidden = !actions.includes("comment")
+    })
+
+    let currentFile: string | undefined
+    const showFile = Effect.fnUntraced(function*(file: typeof SharedFile.Type) {
+      currentFile = file.id
+      preview.textContent = ""
+      retry.hidden = true
+      retryPreview = undefined
       document.querySelector<HTMLElement>("#file")!.hidden = false
       document.querySelector<HTMLElement>("#name")!.textContent = file.name
       const url = "/storage/objects/" + encodeURIComponent(file.id) + "/content"
@@ -138,30 +243,66 @@ const main = Effect.gen(function*() {
 
       const textLimit = identity?.defaults?.textPreviewBytes ?? 65536
       const media = document.querySelector<HTMLElement>("#media")!
+      media.replaceChildren()
+      const unavailable = () => {
+        if (currentFile !== file.id) return
+        media.textContent = "Preview unavailable for this file."
+      }
       if (/^image\/(png|jpeg|gif|webp|avif)$/.test(file.mediaType)) {
         const image = document.createElement("img")
         image.alt = file.name
+        image.addEventListener("error", unavailable, { signal })
         image.src = url
         media.append(image)
       } else if (/^(audio|video)\//.test(file.mediaType)) {
         const player = document.createElement(file.mediaType.startsWith("audio/") ? "audio" : "video")
         player.controls = true
+        player.addEventListener("error", unavailable, { signal })
         player.src = url
         media.append(player)
       } else if (
         file.mediaType === "text/plain" && textLimit > 0 && file.bytes <= textLimit
       ) {
         yield* loadPreview(Effect.gen(function*() {
-          preview.textContent = yield* client.get(new URL(url, location.origin)).pipe(
-            Effect.flatMap(HttpClientResponse.filterStatusOk),
+          const text = yield* client.get(new URL(url, location.origin)).pipe(
+            Effect.flatMap(authorized),
             Effect.flatMap((response) => response.text)
           )
+          if (currentFile === file.id) preview.textContent = text
         }))
       } else {
-        media.textContent = "Preview unavailable for this file."
+        unavailable()
       }
-      return
+    })
+
+    const check = watch(session, (next) => {
+      if (!live) return Effect.void
+      if (file && next.file && currentFile !== next.file.id) return showFile(next.file)
+      return note && revision && next.revision !== revision ? showDocument : Effect.void
+    })
+
+    if (collectionId) {
+      return yield* loadPreview(Effect.gen(function*() {
+        const response = yield* client.get(new URL("/storage/collections/" + collectionId, location.origin)).pipe(
+          Effect.flatMap(authorized)
+        )
+        const entries = yield* Schema.decodeUnknownEffect(
+          Schema.Array(Schema.Struct({ id: Schema.String.check(Schema.isUUID()), name: Schema.String }))
+        )(yield* response.json)
+        const list = document.createElement("ul")
+        for (const entry of entries) {
+          const item = document.createElement("li")
+          const link = document.createElement("a")
+          link.href = "/storage/objects/" + entry.id + "/content" + (actions.includes("download") ? "?download=1" : "")
+          link.textContent = entry.name
+          item.append(link)
+          list.append(item)
+        }
+        controls.append(list)
+        if (!entries.length) message.textContent = "This collection is empty."
+      }))
     }
+    if (file) return yield* showFile(file)
 
     if (drop && dropId && actions.includes("upload")) {
       bindFileDrop(session, dropId, message, submit)
@@ -172,14 +313,49 @@ const main = Effect.gen(function*() {
     upload.hidden = !actions.includes("upload")
 
     download.addEventListener("click", () => submit(Effect.gen(function*() {
-      const result = yield* post("access", { session, action: "download" }).pipe(Effect.flatMap(opened))
+      const response = yield* post("access", { session, action: "download" })
+      const result = note ? yield* readDocument(response) : yield* opened(response)
+      const text = "title" in result ? result.title + "\n\n" + result.content : result.content
+
       const anchor = document.createElement("a")
-      anchor.href = URL.createObjectURL(new Blob([result.content], { type: "text/plain" }))
+      anchor.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }))
       anchor.download = "shared.txt"
       anchor.click()
       message.textContent = ""
       yield* Effect.sleep("1 second").pipe(Effect.ensuring(Effect.sync(() => URL.revokeObjectURL(anchor.href))))
     })))
+
+    if (note) {
+      comment.onsubmit = (event) => {
+        event.preventDefault()
+        if (!feedback.value.trim()) {
+          message.textContent = "Write a comment before sending."
+          feedback.focus()
+          return
+        }
+
+        const body = { session, action: "comment", content: feedback.value, revision }
+        submit(
+          post("access", body, HttpClientResponse.filterStatusOk).pipe(
+            Effect.flatMap(uploaded),
+            Effect.match({
+              onSuccess: () => {
+                feedback.value = ""
+                message.textContent = "Comment sent."
+              },
+              onFailure: () => {
+                // A revision conflict can refuse a comment while access remains valid.
+                message.textContent = "Couldn't send your comment. Check the document before trying again."
+                controls.classList.add("hidden!")
+                check()
+              }
+            })
+          )
+        )
+      }
+      if (actions.includes("preview")) yield* loadPreview(showDocument)
+      return
+    }
 
     upload.onsubmit = (event) => {
       event.preventDefault()
@@ -200,13 +376,16 @@ const main = Effect.gen(function*() {
 
   redeem.onsubmit = (event) => {
     event.preventDefault()
-    submit(open)
+    submit(open.pipe(Effect.tap(() => Effect.sync(() => {
+      const heading = controls.querySelector<HTMLElement>("#file:not([hidden]) h1, #drop:not([hidden]) h1")
+      if (!signal.aborted) (heading ?? title).focus()
+    }))))
   }
 
   yield* Effect.callback<void>((resume) => {
-    window.addEventListener("pagehide", (event) => {
-      if (!event.persisted) resume(Effect.void)
-    })
+    // A history restoration must never repaint a private preview.
+    window.addEventListener("pagehide", discard, { signal })
+    signal.addEventListener("abort", () => resume(Effect.void))
   })
 })
 

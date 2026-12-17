@@ -92,6 +92,27 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
 
   const grantId = await open("file", id!)
   await expect(visitor.locator("#name")).toHaveText(source.name)
+  const network = await visitor.context().newCDPSession(visitor)
+  await network.send("Network.enable")
+  await network.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 0,
+    downloadThroughput: 1024 * 1024,
+    uploadThroughput: -1
+  })
+  const firstDownload = visitor.waitForEvent("download")
+  await visitor.getByText("Download file").click()
+  const canceled = await firstDownload
+  await canceled.cancel()
+  expect(await canceled.failure()).toBe("canceled")
+  await network.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 0,
+    downloadThroughput: -1,
+    uploadThroughput: -1
+  })
+  await network.detach()
+
   const pending = visitor.waitForEvent("download")
   await visitor.getByText("Download file").click()
   const download = await pending
@@ -111,6 +132,9 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
       .status()
   ).toBe(200)
   expect((await visitor.request.get(share + content)).status()).toBe(401)
+  await visitor.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await expect(visitor.getByRole("heading", { name: "Link unavailable" })).toBeVisible()
+  await expect(visitor.getByText(source.name)).toHaveCount(0)
 
   const { csrf } = await (await page.request.get(api + "/session")).json()
   const headers = { origin: origins.alpha, "x-csrf": csrf }
@@ -130,10 +154,14 @@ export async function storageJourney(page: Page, api: string, auth: string, shar
   expect((await visitor.request.get(share + content, { headers: { range: "bytes=0-0" } })).status()).toBe(206)
   await move(null)
   expect((await visitor.request.get(share + content)).status()).toBe(401)
-
   await visitor.goto("about:blank")
+  await visitor.context().clearCookies()
+  const redemption = visitor.waitForResponse(share + "/identity/share-redeem")
   const drop = await open("drop", randomUUID())
+  const recipient = { headers: { "x-share": (await (await redemption).json()).session } }
   await expect(visitor.getByText("Download file")).toBeHidden()
+  expect((await visitor.request.get(share + "/storage/collections/" + collection, recipient)).status()).toBe(401)
+  expect((await visitor.request.get(share + content, recipient)).status()).toBe(401)
   const guestFile = {
     name: "hello.txt",
     mimeType: "text/plain",

@@ -9,14 +9,31 @@ import { state } from "../../../lib/records.ts"
  * @since 0.0.1
  */
 export function GuestsScreen() {
-  const { rows } = useScreen()
+  const { rows, href } = useScreen()
+  const review = rows.filter((row) =>
+    state(row) === "Active" && row.expires === 253402300799999 && typeof row.createdAt === "number" &&
+    row.createdAt <= Date.now() - 90 * 86400000
+  )
   const statuses = rows.map(state)
   const revoked = statuses.filter((status) => status === "Revoked").length
   const expired = statuses.filter((status) => status === "Expired").length
   const confirmed = statuses.filter((status) => status === "Active").length
 
   return (
-    <ResourceList>
+    <ResourceList
+      header={
+        <div className="px-5 pt-4 text-sm text-fg-muted">
+          <a className="text-fg underline" href={href("applications")}>Open an application</a>{" "}
+          to invite a guest. Confirm their ID here after they claim the link.
+          {review.length > 0 && (
+            <p role="status" className="mt-2 text-warning-fg">
+              Check whether {review.map((row) => String(row.name) + " in " + String(row.app)).join(", ")}{" "}
+              still need access. These ongoing grants are over 90 days old.
+            </p>
+          )}
+        </div>
+      }
+    >
       <Breakdown
         label="Listed invitations"
         groups={[

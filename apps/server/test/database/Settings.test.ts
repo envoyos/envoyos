@@ -3,6 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { ReadCache } from "@envoyos/cache/ReadCache"
 import { Database, type Transaction } from "@envoyos/database/Database"
 import { outbox } from "@envoyos/events/Schema"
+import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { events, vault } from "@envoyos/identity/Schema"
 import { overrides } from "@envoyos/settings/Schema"
@@ -79,6 +80,19 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Settings", (it) => {
         )
         assert.deepStrictEqual((yield* get(user, "system", "ui.home")).value, home)
         assert.deepStrictEqual((yield* get(owner(), "system", "ui.home")).value, { version: 1, values: {} })
+
+        const guest = { id: randomUUID(), kind: "guest", fresh: false } as const
+        yield* db.insert(guests).values({ id: guest.id })
+        assert.deepStrictEqual((yield* get(guest, "system", "ui.home")).value, { version: 1, values: {} })
+        const layout = { version: 1, values: { "home.guest.layout": "List" } }
+        yield* db.transaction((tx) =>
+          write(call(tx, guest), "system", "mobile", "ui.home", { scope: "owner", revision: 0, value: layout })
+        )
+        assert.deepStrictEqual((yield* get(guest, "system", "ui.home")).value, layout)
+        assert.deepStrictEqual((yield* get(user, "system", "ui.home")).value, home)
+        assert.strictEqual((yield* Effect.flip(get(guest, "system", "ui.console")))._tag, "Unauthorized")
+        yield* db.update(guests).set({ disabled: true }).where(eq(guests.id, guest.id))
+        assert.strictEqual((yield* Effect.flip(get(guest, "system", "ui.home")))._tag, "Unauthorized")
         assert.deepStrictEqual((yield* get(user, "system", "ui.console")).value, value)
       }).pipe(Effect.provide([runtime, local]))
     }))

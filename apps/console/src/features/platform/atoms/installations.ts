@@ -31,7 +31,7 @@ export const simulateAccess: Operation = ({ row, params }, get) =>
 const invite = EnvoyosApiClient.mutation("installations", "invite")
 
 /** @internal */
-export const inviteReader: Operation = ({ row, params }, get) =>
+export const inviteGuest: Operation = ({ row, params }, get) =>
   Schema.decodeUnknownEffect(Invite)(row).pipe(
     Effect.flatMap((payload) =>
       get.setResult(invite, { params, payload, reactivityKeys: queryKeys.inventory.invalidate })

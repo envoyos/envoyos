@@ -11,6 +11,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { useEffect, useState } from "react"
 
+import { GuestHome } from "../features/home/screens/GuestHome.tsx"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
 import { homeRuntime } from "../lib/atomRegistry.ts"
 
@@ -37,7 +38,7 @@ function Desktop({ scenario }: { scenario: string | null }) {
   return (
     <runtime.Boundary>
       <Preferences surface="home" preview={!!scenario} theme={bindTheme}>
-        <Home scenario={scenario} />
+        {launch?.session.actor.kind === "guest" ? <GuestHome /> : <Home scenario={scenario} />}
       </Preferences>
     </runtime.Boundary>
   )

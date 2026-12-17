@@ -19,7 +19,7 @@ import { Effect } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
-import { context, cookie, deviceCookie, session } from "../identity/BrowserSession.ts"
+import { context, cookie, deviceCookie, session, verifiedSession } from "../identity/BrowserSession.ts"
 import { infrastructure } from "./Infrastructure.ts"
 import { InstallationConflict, installationStatus, requestInstallationChange } from "./Installation.ts"
 import { installedProviders, rebuildSources, searchGrants } from "./InstalledSearch.ts"
@@ -102,7 +102,14 @@ export const workspace = (apps: ReadonlyArray<string>, app: string) => {
     function*<A, E, R>(work: (call: Call, device: string) => Effect.Effect<A, E, R>, mutation = false) {
       const request = yield* HttpServerRequest.HttpServerRequest
       const device = request.cookies[deviceCookie] ?? opaqueToken()
-      const result = yield* session(apps, app, (call) => work(call, device))
+      // Settings permits only the actor's own ui.home key for a guest. Other system routes remain owner-only.
+      const result = app === "system" ?
+        yield* (yield* Database).transaction((tx) => Effect.gen(function*() {
+          const call = yield* context(tx, request, apps)
+          const { actor } = yield* verifiedSession(call, request, app)
+          return yield* work({ ...call, actor }, device)
+        })) :
+        yield* session(apps, app, (call) => work(call, device))
       if (mutation) yield* Settings.invalidate(app)
       const response = HttpServerResponse.jsonUnsafe(result)
       return request.cookies[deviceCookie] ? response : response.pipe(cookie(deviceCookie, device, "365 days"))

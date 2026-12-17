@@ -107,9 +107,7 @@ Omit the name to unlock editing. Disable revokes access. The managed host servic
 
 ## Review access
 
-Open **Console → Applications**. Select the app to review grants, simulate access or invite a reader. Confirm a claimed invitation in Guests. Only invite a reader to an app that implements guest access. The generated Notes app allows only the owner.
-
-Each confirmed invitation for an installed app expires independently. If a guest has several invitations, the host checks for one that covers the requested operation. Revoking a temporary grant leaves any other active grants in place.
+Open **Console → Applications**. Select the app to review grants, simulate access or [invite a guest](../platform/identity.md#invite-a-family-member-or-tester). Only apps with a signed workspace declaration offer invitations. Confirm the intended recipient in **Guests**. Each guest can have one active workspace per installation. Reduce actions in place or revoke before changing workspaces. A previous app session cannot open a replacement workspace.
 
 Health checks suspend access while the app is unavailable and preserve the installation revision. A change to the installation revision ends existing app sessions. Sign in again through Home. Protected streams recheck their session every five seconds. For sensitive downloads, serve the bytes through a protected route and check access on each read. A recipient can keep downloaded copies. Previously issued storage links remain usable until their own expiry.
 

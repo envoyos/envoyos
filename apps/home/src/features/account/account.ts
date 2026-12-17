@@ -31,6 +31,8 @@ export function bindAccount(root: HTMLElement) {
   const buttons = root.querySelectorAll("button")
   const state = new URLSearchParams(location.search).get("continue")
 
+  const guestHome = root.querySelector<HTMLButtonElement>("#guest-home")!
+  click(guestHome, () => location.replace(origins("home").api + "/system/login?destination=home"))
   let openHome = false
   const enrollment = Schema.Struct({
     kind: Schema.optionalKey(Schema.String),
@@ -49,6 +51,7 @@ export function bindAccount(root: HTMLElement) {
   let pendingPairing: string | undefined
 
   function clear() {
+    guestHome.hidden = true
     field.value = ""
     proof.value = ""
     codes.textContent = ""
@@ -98,11 +101,12 @@ export function bindAccount(root: HTMLElement) {
       ? "Recovery codes replaced."
       : "Signed in."
 
-    if (mode !== "guest") showAccount(true)
+    if (mode === "guest") guestHome.hidden = false
+    else if (result.kind !== "guest") showAccount(true)
 
-    // Direct owner sign-in establishes the Home cookie first. Exchange it for the API grant too.
-    openHome = result.kind === "owner" && (source === "login" || mode === "bootstrap" || mode === "recover")
-    if (result.kind) renewOnReturn(result.kind === "owner" && (!openHome || !!state))
+    // Exchange the Home cookie for a separate API grant after direct sign-in.
+    openHome = !!result.kind && (source === "login" || mode === "bootstrap" || mode === "recover")
+    if (result.kind) renewOnReturn(!openHome || !!state)
     if (result.codes) {
       codes.textContent = result.codes.join("\n")
       backup.hidden = false
@@ -161,9 +165,13 @@ export function bindAccount(root: HTMLElement) {
 
   const claim = Effect.gen(function*() {
     const invitation = field.value.trim()
+    const account = yield* authenticate("login", "").pipe(Effect.flatMap(Schema.decodeUnknownEffect(enrollment)))
+    if (account.kind !== "guest" || !account.id) return yield* Effect.fail("Guest required")
+    renewOnReturn(true)
     yield* post("claim", { invitation })
     clear()
-    status.textContent = "Waiting for owner approval."
+    status.textContent = "Waiting for owner approval. Confirm your guest ID with the owner: " + account.id
+    guestHome.hidden = false
   })
 
   const logout = Effect.gen(function*() {
@@ -216,7 +224,15 @@ export function bindAccount(root: HTMLElement) {
     () => run(access("login", "verify-pairing"), "Verify with an owner passkey to pair this device.")
   )
 
-  const invitationLink = new URLSearchParams(location.hash.slice(1)).get("invite")
+  const fragment = new URLSearchParams(location.hash.slice(1))
+  const invitationLink = fragment.get("invite")
+  const direct = fragment.get("claim")
+  if (direct && !invitationLink) {
+    history.replaceState(history.state, "", location.pathname + location.search)
+    field.value = direct
+    root.querySelector<HTMLDetailsElement>("#setup-options")!.open = true
+    status.textContent = "Accept with a new passkey or verify your existing guest passkey."
+  }
   if (invitationLink) {
     history.replaceState(history.state, "", location.pathname + location.search)
 
@@ -252,7 +268,7 @@ export function bindAccount(root: HTMLElement) {
   const revision = Number(review.get("revision"))
 
   if (
-    !invitationLink && target && Schema.is(Schema.String.check(Schema.isUUID()))(target) && operation &&
+    !direct && !invitationLink && target && Schema.is(Schema.String.check(Schema.isUUID()))(target) && operation &&
     ["revoke", "cancel", "share-revoke", "binding-revoke"].includes(operation)
   ) {
     const section = root.querySelector<HTMLElement>("#review")!

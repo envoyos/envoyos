@@ -55,7 +55,10 @@ function launch(surface: Surface) {
     delete page.envoyosLaunch
 
     const session = yield* bootstrap(SystemBootstrap, origin + "/system/bootstrap/" + surface, pending)
-    if (session.installation !== origin || session.actor.kind !== "owner" || !session.grants.includes(surface)) {
+    if (
+      session.installation !== origin || (surface === "console" && session.actor.kind !== "owner") ||
+      !session.grants.includes(surface)
+    ) {
       return yield* Effect.fail({ _tag: "Forbidden" } as const)
     }
     if (session.csrf !== lastProof) {
@@ -86,15 +89,21 @@ export function Launch({ surface, signedOut, children }: {
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) location.reload()
     }
+    // A passkey switch replaces the session family. Do not retain the old desktop on a network error.
+    const identity = surface === "home" && "BroadcastChannel" in window
+      ? new BroadcastChannel("envoyos.identity")
+      : null
+    if (identity) identity.onmessage = () => location.reload()
     window.addEventListener("online", refresh)
     window.addEventListener("pagehide", hide)
     window.addEventListener("pageshow", restore)
     return () => {
+      identity?.close()
       window.removeEventListener("online", refresh)
       window.removeEventListener("pagehide", hide)
       window.removeEventListener("pageshow", restore)
     }
-  }, [refresh])
+  }, [refresh, surface])
 
   if (result._tag === "Initial") {
     return document.querySelector("[data-launch]") ?

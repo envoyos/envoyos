@@ -13,7 +13,7 @@ import { intelligenceCommands } from "../features/intelligence/atoms/intelligenc
 import { telemetryCommands } from "../features/observability/atoms/telemetryActions.ts"
 import {
   changeInstallation,
-  inviteReader,
+  inviteGuest,
   manageHost,
   simulateAccess
 } from "../features/platform/atoms/installations.ts"
@@ -30,7 +30,7 @@ import type { Operation } from "./operation.ts"
  * @since 0.0.1
  */
 export const commands: Record<Change["action"], Operation> = {
-  inviteReader,
+  inviteGuest,
   changeInstallation,
   manageHost,
   simulateAccess,

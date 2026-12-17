@@ -177,6 +177,7 @@ export function AccountScreen({ preview = false }: { preview?: boolean }) {
         <LogOut />Sign out
       </Button>
       <p id="status" role="status"></p>
+      <Button id="guest-home" hidden variant="primary">Open Home</Button>
     </AccessPanel>
   )
 }

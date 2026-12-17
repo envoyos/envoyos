@@ -39,6 +39,7 @@ export const Installed = Schema.Struct({
   status: Schema.Literals(["active", "disabled", "removed", "provisioning", "failed"]),
   revision,
   grants: scope,
+  guestAccess: Schema.optionalKey(Schema.Struct({ actions: scope, tester: Schema.Boolean })),
   required: scope,
   optional: scope,
   healthy: Schema.Boolean,
@@ -110,8 +111,16 @@ export const Decision = Schema.Struct({
 /** @internal */
 export const Invite = Schema.Struct({
   label: Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(100)),
-  days: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 30 }))
-})
+  revision,
+  role: Schema.Literals(["reader", "contributor", "tester"]),
+  workspace: Schema.String.check(Schema.isPattern(/^(?!test-)[a-z][a-z0-9-]{0,47}$/)),
+  actions: scope,
+  days: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 365 }))
+}).check(Schema.makeFilter(({ actions, role, days }) =>
+  actions.some((action) => /\.(read|list)$/.test(action)) &&
+  (role !== "reader" || actions.every((action) => /\.(read|list)$/.test(action))) &&
+  (role !== "tester" || days >= 1 && days <= 30)
+))
 
 /** @internal */
 export const Invitation = Schema.Struct({

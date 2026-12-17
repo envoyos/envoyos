@@ -14,7 +14,7 @@ import { type Entry, state } from "./records.ts"
  */
 export const labels = {
   changeRule: "Update automation",
-  inviteReader: "Invite a reader",
+  inviteGuest: "Invite a guest",
   manageHost: "Manage application host",
   changeInstallation: "Edit application",
   simulateAccess: "Check access",
@@ -56,6 +56,8 @@ export const labels = {
   revoke: "Revoke device",
   unpublish: "Revoke share",
   confirm: "Approve invitation",
+  disableGuest: "Disable guest everywhere",
+  narrow: "Reduce permissions",
   reset: "Reset demo",
   remove: "Revoke invitation",
   acknowledge: "Acknowledge",
@@ -137,7 +139,11 @@ export function actions(page: Page, row: Entry): Array<Change["action"]> {
           ...(!row.confirmed && row.guest && typeof row.expires === "number" && row.expires > Date.now()
             ? ["confirm" as const]
             : []),
+          ...(row.confirmed && state(row) === "Active" && Array.isArray(row.actions) && row.actions.length > 1
+            ? ["narrow" as const]
+            : []),
           ...(row.demo === true ? ["reset" as const] : []),
+          ...(row.guest && row.confirmed ? ["disableGuest" as const] : []),
           "remove"
         ]
     case "devices":

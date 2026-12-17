@@ -31,7 +31,7 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       return
     }
     if (action === "changeRule") return rehearse(fixtures.automations[0], row)
-    if (action === "simulateAccess" || action === "changeInstallation" || action === "inviteReader") {
+    if (action === "simulateAccess" || action === "changeInstallation" || action === "inviteGuest") {
       return previewInstallationAction(fixtures, action, row)
     }
     if (action === "activateIndex" || action === "rebuild") {
@@ -318,6 +318,10 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       })
     }
     if (!item) return
+    if (action === "disableGuest") {
+      for (const guest of fixtures.guests) if (guest.guest === row.guest) Object.assign(guest, { revoked: true })
+      return
+    }
     const changes: Record<string, Entry> = {
       retry: { status: "completed", failure: null, updated: Date.now() },
       cancel: { status: "cancelled" },
@@ -336,6 +340,7 @@ export function previewActions({ fixtures, runs, workloads }: ReturnType<typeof 
       resolve: { resolved: Date.now() },
       silence: { silencedUntil: Date.now() + 3600000 },
       confirm: { confirmed: true },
+      narrow: { actions: row.actions, revision: Number(row.revision) + 1 },
       reset: { status: "Reset" },
       disable: { disabled: true, status: "Disabled" },
       stop: { status: "Cancelled" },

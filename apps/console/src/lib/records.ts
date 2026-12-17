@@ -75,6 +75,7 @@ export function title(row: Entry) {
  */
 export function state(row: Entry) {
   if (row.revoked || row.suspended) return "Revoked"
+  if (row.guest === null && typeof row.redeemUntil === "number" && row.redeemUntil <= Date.now()) return "Expired"
   if (row.resolved) return "Resolved"
   if (row.acknowledged) return "Acknowledged"
   if (row.draining) return "Draining"
@@ -82,6 +83,7 @@ export function state(row: Entry) {
   if (row.paused === true) return "Paused"
   if (row.nextAt === null && row.rule) return "Finished"
   if (typeof row.expires === "number" && row.expires < Date.now()) return "Expired"
+  if (row.confirmed === false) return row.guest ? "Awaiting approval" : "Pending"
   if (row.state === "disconnected") return "Disconnected"
   if (row.state === "reauthorize") return "Reconnect"
   if (row.online === false) return "Offline"
@@ -118,9 +120,10 @@ export function display(key: string, value: unknown): string {
   if (value === null || value === undefined) return "—"
   if (typeof value === "boolean") return value ? "Yes" : "No"
   if (typeof value === "number") {
+    if (key === "expires" && value === 253402300799999) return "Ongoing"
     if (
       value > 1e11 && value <= 8.64e15 &&
-      /at$|created|updated|started|finished|deadline|heartbeat|expires|checked|verified|due|lastuse|occurred|detected|acknowledged|resolved|^target$|^to$|^from$/i
+      /at$|redeemUntil|created|updated|started|finished|deadline|heartbeat|expires|checked|verified|due|lastuse|occurred|detected|acknowledged|resolved|^target$|^to$|^from$/i
         .test(key)
     ) return readableTime(value)
     if (key === "bytes") return value.toLocaleString() + " B"

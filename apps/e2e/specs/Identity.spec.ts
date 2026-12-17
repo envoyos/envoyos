@@ -299,15 +299,29 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   const guest = await guestContext.newPage()
   const invite = await command("invite", { app: "alpha", label: "Tester", role: "tester", days: 7, redeemHours: 2 })
   await authenticator(guest)
-  await guest.goto(auth + "/auth")
-  await guest.getByRole("button", { name: "More options" }).click()
-  await guest.getByText("Set up or recover access").click()
-  await guest.locator("#secret").fill(invite.invitation)
+  await guest.goto(auth + "/auth#claim=" + encodeURIComponent(invite.invitation))
+  await expect(guest.locator("#secret")).toHaveValue(invite.invitation)
+  expect(new URL(guest.url()).hash).toBe("")
   await guest.getByText("Accept invitation").click()
   await expect(guest.locator("#status")).toContainText("Waiting for owner approval")
   expect((await guest.request.get(api + "/login")).status()).toBe(401)
+  await guest.getByRole("button", { name: "Open Home" }).click()
+  await expect(guest.getByText("No active invitations.", { exact: false })).toBeVisible()
+  const system = origins.api + "/system"
+  expect((await guest.request.get(system + "/bootstrap/console")).status()).toBe(403)
+  expect((await guest.request.get(system + "/home")).status()).toBe(401)
+  expect((await guest.request.get(system + "/settings/ui.console")).status()).toBe(401)
+  const saveLayout = guest.waitForResponse((r) =>
+    r.url() === system + "/settings/ui.home" && r.request().method() === "POST"
+  )
+  await guest.getByRole("combobox", { name: "Layout" }).selectOption("List")
+  expect((await saveLayout).status()).toBe(200)
+
   await command("confirm", { id: invite.id })
-  await guest.goto(api + "/login")
+  await guest.reload()
+  await expect(guest.getByRole("combobox", { name: "Layout" })).toHaveValue("List")
+  await expect(guest.getByRole("link")).toHaveCount(1)
+  await guest.getByRole("link", { name: /Alpha/ }).click()
   await expect(guest).toHaveURL(origins.alpha + "/")
   expect((await guest.request.get(api + "/items/" + id)).status()).toBe(401)
   expect((await guest.request.get(api + "/demo")).status()).toBe(200)
@@ -338,6 +352,8 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
 
   await verifyRevoked()
   expect((await guest.request.get(api + "/demo")).status()).toBe(401)
+  const revokedHome = await guest.request.get(system + "/bootstrap/home")
+  expect(await revokedHome.json()).toMatchObject({ guestApps: [] })
   await guestContext.close()
 
   const link = await request.post(auth + "/identity/share-create", {

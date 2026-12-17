@@ -35,11 +35,14 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
     invite: ({ params, payload }) =>
       session(apps, "system", (call) => Effect.gen(function*() {
         const row = yield* active(call, params.id)
+        if (!call.actor?.fresh) return yield* denied
+        const { revision, ...request } = payload
+        if (row.revision !== revision) return yield* new Conflict()
         const invitation = yield* invite(
           { ...call, installed: [row] },
-          { ...payload, app: row.slug, role: "reader", redeemHours: 24 }
-        )
-        yield* record(call, row, "invite", row.revision, "Reader invitation created")
+          { ...request, app: row.slug, redeemHours: 24 }
+        ).pipe(Effect.catchTag("Unauthorized", () => new Conflict()))
+        yield* record(call, row, "invite", row.revision, "Guest invitation created")
         return invitation
       })).pipe(Effect.catch(failure)),
     change: ({ params, payload }) =>

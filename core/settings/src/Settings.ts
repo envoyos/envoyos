@@ -8,7 +8,7 @@ import { ReadCache } from "@envoyos/cache/ReadCache"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { blocked } from "@envoyos/database/Capabilities"
 import { publish } from "@envoyos/events/Outbox"
-import { demoAllowed } from "@envoyos/identity/access/Invitations"
+import { demoAllowed, guestActive } from "@envoyos/identity/access/Invitations"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
@@ -40,7 +40,10 @@ interface Subject {
 
 const subject = Effect.fnUntraced(function*(call: Call, app: string, device: string, key: string, evaluation = false) {
   const actor = call.actor
-  if (!actor || (actor.kind === "guest" && !evaluation) || (app !== "system" && !call.apps.includes(app))) {
+  const personalHome = app === "system" && key === "ui.home"
+  if (
+    !actor || (actor.kind === "guest" && !evaluation && !personalHome) || (app !== "system" && !call.apps.includes(app))
+  ) {
     return yield* denied
   }
 
@@ -51,6 +54,10 @@ const subject = Effect.fnUntraced(function*(call: Call, app: string, device: str
   if (app === "system" && !definition.scopes.includes("owner")) return yield* new SettingsError({ reason: "Invalid" })
 
   if (actor.kind === "guest") {
+    if (personalHome) {
+      if (!(yield* guestActive(call, actor.id))) return yield* denied
+      return { id: actor.id, app, device, definition }
+    }
     if (definition.kind !== "flag" || !(yield* demoAllowed(call, actor.id, app))) return yield* denied
     const [account] = yield* call.tx.select({ id: owner.id }).from(owner)
     if (!account) return yield* denied
@@ -240,9 +247,11 @@ const mutate = Effect.fnUntraced(
     }
 
     yield* audit(call, "value" in input ? "setting.write" : "setting.reset", [app, key, scope, next].join("/"))
-    yield* publish(tx, { app, name: "settings.updated", id: key, revision: next, trace: call.traceId }).pipe(
-      Effect.catchTag("EventError", () => new SettingsError({ reason: "Invalid" }))
-    )
+    if (call.actor?.kind === "owner") {
+      yield* publish(tx, { app, name: "settings.updated", id: key, revision: next, trace: call.traceId }).pipe(
+        Effect.catchTag("EventError", () => new SettingsError({ reason: "Invalid" }))
+      )
+    }
     return yield* load(call, user)
   }
 )

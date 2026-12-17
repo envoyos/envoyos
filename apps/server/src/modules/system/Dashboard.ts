@@ -4,10 +4,10 @@
  * @since 0.0.1
  */
 import { dashboard } from "@envoyos/api/Dashboard"
-import { listActive, visible } from "@envoyos/applications/Registry"
+import { Conflict, listActive, visible } from "@envoyos/applications/Registry"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { invitationAccess } from "@envoyos/identity/access/Invitations"
-import { devices } from "@envoyos/identity/access/Schema"
+import { devices, invitations } from "@envoyos/identity/access/Schema"
 import { type Call, denied } from "@envoyos/identity/Contract"
 import { inbox } from "@envoyos/notifications/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
@@ -15,6 +15,7 @@ import { machines } from "@envoyos/workflows/machines/Schema"
 import { approvals, runs } from "@envoyos/workflows/Schema"
 import { and, desc, eq, gt, isNull } from "drizzle-orm"
 import { Effect } from "effect"
+import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
@@ -136,10 +137,29 @@ export function dashboardRoutes(config: ServerConfig) {
           if (payload.action === "revoke") yield* deviceAccess(call, "revoke", params)
           else if (payload.action === "unpublish") {
             yield* sharing(call, "share-revoke", params, () => Effect.succeed(undefined))
-          } else yield* invitationAccess(call, payload.action, params)
+          } else {
+            const { action, ...input } = payload
+            if (payload.action === "disable" || payload.action === "confirm") {
+              const [claimed] = yield* call.tx.select({ id: invitations.id }).from(invitations).where(and(
+                eq(invitations.owner, call.actor.id),
+                eq(invitations.id, params.id),
+                eq(invitations.guestId, payload.guestId)
+              ))
+              if (!claimed) return yield* new Conflict()
+            }
+            const context = action === "confirm" ? { ...call, installed: yield* listActive(call) } : call
+
+            yield* invitationAccess(context, action, { ...params, ...input }).pipe(
+              Effect.catchTag("Unauthorized", () => new Conflict())
+            )
+          }
 
           return params
-        })).pipe(Effect.catch(failure))
+        })).pipe(Effect.catch((error) =>
+          error instanceof Conflict
+            ? Effect.succeed(HttpServerResponse.jsonUnsafe({ _tag: "Conflict" }, { status: 409 }))
+            : failure(error)
+        ))
     })
   )
 

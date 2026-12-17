@@ -59,7 +59,31 @@ Call `pair` with `label`, `kind` of `device`, `service` or `agent`, `app`, an `a
 
 Send the poll secret to `poll` at most once every five seconds. Pairing expires after ten minutes. These two operations accept non-browser clients. An approved client receives a bearer token once. It expires in 30 days. Send it in `Authorization`. Revocation blocks new operations, including retries of completed writes. A verified owner can repeat `revoke` for the same device. Only the first revocation writes an audit entry.
 
-### Invite a tester
+### Invite a family member or tester
+
+1. Open **Console → Applications**, select the installation and choose **Invite guest**. The app must declare workspace support and have a granted read action.
+2. Choose a preset and review the actual actions. Readers can use declared `.read` and `.list` actions. Contributors can also use the selected write actions. Both use a named shared workspace. Choose 1 to 365 days or enter zero for ongoing access. Guests shows a review reminder for ongoing grants at least 90 days old.
+3. For a tester, select an app that supports synthetic workspaces and choose 1 to 30 days. Core assigns a unique `test-<invitation ID>` namespace. The app supplies the example records. The access clock starts at issue.
+4. Review the workspace, exposed records and actions. Send the one-time link privately. Console links can be claimed for up to 24 hours. Revoke a mistaken invitation in **Guests**.
+5. The recipient opens the link and registers a passkey or signs in with an existing guest passkey. Check their claimed ID through a separate trusted channel. A label is only a reminder for the owner. A pending claim gives no access.
+6. Confirm the recipient in **Guests** with a recently verified owner session. The recipient can now open Home. If another workspace for this installation is active, revoke it before confirming a replacement.
+
+A guest may use several apps. Each installation accepts one active workspace grant per guest. In **Guests**, reduce actions, revoke one grant or disable the person across all apps. Changes require recent owner verification. To expand access, issue a new invitation. Audit records identify the invitation and operation. Revoking a shared workspace preserves contributions. Each app defines cleanup for synthetic records.
+
+| Principal                 | Resource                                                  | Allowed action                                             |
+| ------------------------- | --------------------------------------------------------- | ---------------------------------------------------------- |
+| Owner                     | Console, installations and access                         | Administer, invite, reduce, revoke and disable             |
+| Guest before confirmation | Own Home                                                  | Sign in and adjust personal Home preferences               |
+| Reader                    | Named workspace                                           | Read only the records exposed by the selected read actions |
+| Contributor               | Named workspace                                           | Read and perform selected app actions                      |
+| Tester                    | Assigned synthetic workspace                              | Perform selected actions until expiry                      |
+| Any guest                 | Owner services, Console, devices and unrelated workspaces | None                                                       |
+
+AI spend, connected accounts and external sends remain unavailable to guests. Installation capabilities never delegate owner credentials. Core checks the grant on each request. The app must filter every query by the workspace. Revocation prevents new reads. An offline copy or existing signed URL follows the [storage limits](storage.md). Restoring an app database cannot recreate a Core grant. Owner recovery and full Core restore invalidate grants and sessions.
+
+The identity API accepts `invite` with a slug in `app`, a `label`, `role`, `workspace`, `actions`, `days` and `redeemHours`. Use `confirm` with `id` and the verified `guestId`. Use `narrow` with `id`, the current `revision` and the remaining `actions`. Keep at least one read action. A stale revision fails without changing the grant.
+
+### Invite a demo tester
 
 Call `invite` with `{"label":"Tester","app":"alpha","role":"tester","days":7,"redeemHours":24}`. Send the invitation privately. The label does not prove identity. The recipient uses **Accept invitation** or signs in and selects **Use an existing guest account**. Verify the claimed guest ID over a separate trusted channel before calling `confirm`.
 

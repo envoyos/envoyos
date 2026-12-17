@@ -6,6 +6,11 @@ const marker = "home.renew"
 
 /** @internal */
 export function renewOnReturn(required: boolean) {
+  if ("BroadcastChannel" in window) {
+    const channel = new BroadcastChannel("envoyos.identity")
+    channel.postMessage("changed")
+    channel.close()
+  }
   try {
     if (required) localStorage.setItem(marker, "1")
     else localStorage.removeItem(marker)

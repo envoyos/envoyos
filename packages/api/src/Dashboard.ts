@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Desktop } from "@envoyos/sdk/Application"
+import { capability } from "@envoyos/sdk/Capability"
 import { bootstrapSchema } from "@envoyos/sdk/Session"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
@@ -16,12 +17,21 @@ import { uuid, workflowErrors } from "./Contract.ts"
  * @category schemas
  * @since 0.0.1
  */
-export const SystemBootstrap = bootstrapSchema(Schema.Struct({
-  sampledAt: Schema.Int,
-  latestAt: Schema.NullOr(Schema.Int),
-  recent: Schema.Int,
-  unread: Schema.Int
-}))
+export const SystemBootstrap = Schema.Struct({
+  ...bootstrapSchema(Schema.Struct({
+    sampledAt: Schema.Int,
+    latestAt: Schema.NullOr(Schema.Int),
+    recent: Schema.Int,
+    unread: Schema.Int
+  })).fields,
+  guestApps: Schema.optionalKey(Schema.Array(Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    href: Schema.String,
+    tester: Schema.Boolean,
+    expires: Schema.NullOr(Schema.Int)
+  })))
+})
 
 /**
  * Verified startup state for Home and Console.
@@ -30,6 +40,13 @@ export const SystemBootstrap = bootstrapSchema(Schema.Struct({
  * @since 0.0.1
  */
 export type SystemBootstrap = typeof SystemBootstrap.Type
+
+/** @internal */
+export const AccessChange = Schema.Union([
+  Schema.Struct({ action: Schema.Literals(["reset", "cancel", "revoke", "unpublish"]) }),
+  Schema.Struct({ action: Schema.Literals(["confirm", "disable"]), guestId: uuid }),
+  Schema.Struct({ action: Schema.Literal("narrow"), revision: Schema.Int, actions: Schema.Array(capability) })
+])
 
 const text = Schema.String
 const link = Schema.Struct({
@@ -102,7 +119,7 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
   HttpApiEndpoint.post("changeAccess", "/system/access/:id", {
     params: { id: uuid },
     error: workflowErrors,
-    payload: Schema.Struct({ action: Schema.Literals(["confirm", "reset", "cancel", "revoke", "unpublish"]) }),
+    payload: AccessChange,
     success: Schema.Struct({ id: uuid })
   })
 )

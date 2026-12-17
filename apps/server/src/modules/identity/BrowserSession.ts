@@ -185,7 +185,9 @@ export const navigation = Effect.fnUntraced(function*(config: ServerConfig) {
       const nonce = saved?.slice(target?.[0].length ?? 0)
       if (!nonce) return yield* denied
       const { token, actor } = yield* exchange(call, app, host, callback, state, query.get("code") ?? "", nonce)
-      if (actor.kind === "guest" && !share && !(yield* demoAllowed(call, actor.id, app))) return yield* denied
+      if (actor.kind === "guest" && !share && !(app === "system" && target?.[1] === "home")) {
+        if (!(yield* demoAllowed(call, actor.id, app))) return yield* denied
+      }
       const destination = target
         ? (target[1] === "console" ? consoleOrigin : home) + "/"
         : share

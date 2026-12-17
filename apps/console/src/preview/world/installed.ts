@@ -25,6 +25,7 @@ export function previewInstallations(now: number) {
       grants: index === 0
         ? ["storage.objects.read", "search.documents.write", "connections.execute", "intelligence.use"]
         : ["storage.objects.read"],
+      guestAccess: { actions: ["notes.read", "notes.write"], tester: true },
       required: ["storage.objects.read"],
       optional: ["search.documents.write", "notifications.send", "connections.execute", "intelligence.use"],
       lastUsed: now - 1850000
@@ -54,7 +55,7 @@ export function previewInstallations(now: number) {
 /** @internal */
 export function previewInstallationAction(
   fixtures: { applications: Array<Entry>; guests: Array<Entry> },
-  action: "simulateAccess" | "changeInstallation" | "inviteReader",
+  action: "simulateAccess" | "changeInstallation" | "inviteGuest",
   row: Entry
 ) {
   const index = fixtures.applications.findIndex((item) =>
@@ -74,19 +75,24 @@ export function previewInstallationAction(
         : "This operation is outside the current grants."
     }
   }
-  if (action === "inviteReader") {
-    const { label, days } = Schema.decodeUnknownSync(Invite)(row)
+  if (action === "inviteGuest") {
+    const { label, days, role, actions, workspace } = Schema.decodeUnknownSync(Invite)(row)
     const id = crypto.randomUUID()
+    const expires = days ? Date.now() + days * 86400000 : 253402300799999
     fixtures.guests.unshift({
       id,
       app: app.slug,
       name: label,
-      role: "reader",
-      status: "Pending",
+      role,
+      actions,
+      workspace: role === "tester" ? "test-" + id : workspace,
+      revision: 1,
+      confirmed: false,
+      guest: null,
       demo: false,
-      expires: Date.now() + days * 86400000
+      expires
     })
-    return { id, invitation: "preview-only", redeemUntil: Date.now() + 86400000, expires: Date.now() + days * 86400000 }
+    return { id, invitation: "preview-only", redeemUntil: Date.now() + 86400000, expires }
   }
   const payload = Schema.decodeUnknownSync(Change)(row)
   if (payload.revision !== app.revision) throw new Error("Revision conflict")

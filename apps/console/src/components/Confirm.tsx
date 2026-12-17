@@ -13,10 +13,11 @@ import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
 import { useEffect, useState } from "react"
 
+import { GuestActions } from "../features/access/components/GuestActions.tsx"
 import { accessFailure, failureTag } from "../lib/accessFailure.ts"
 import { type Change, labels } from "../lib/actions.ts"
 import type { bind } from "../lib/atomRegistry.ts"
-import { title } from "../lib/records.ts"
+import { display, title } from "../lib/records.ts"
 
 const operations = Schema.String.check(
   Schema.makeFilter((value) =>
@@ -39,6 +40,13 @@ export function Confirm(
 ) {
   const [started, setStarted] = useState(false)
   const { action, row } = change
+  const available = Schema.is(Schema.Array(Schema.String))(row.actions) ? row.actions : []
+  const [permissions, setPermissions] = useState<ReadonlyArray<string>>(available)
+  const [recipient, setRecipient] = useState("")
+  const blocked = action === "confirm" ?
+    !row.guest || recipient.trim().toLowerCase() !== String(row.guest).slice(-6).toLowerCase()
+    : action === "narrow" &&
+      (permissions.length === available.length || !permissions.some((value) => /\.(read|list)$/.test(value)))
   const [deliveries, setDeliveries] = useState<ReadonlyArray<string>>()
   const review = action === "replay" && !deliveries
   const { result, submit } = useMutation(operator.command(review ? "previewReplay" : action))
@@ -47,14 +55,16 @@ export function Confirm(
   const form = useForm({
     defaultValues: { value: "" },
     onSubmit: ({ value: { value } }) => {
-      if (result.waiting || deliveries?.length === 0) return
+      if (blocked || result.waiting || deliveries?.length === 0) return
 
       setStarted(true)
-      submit({ row, key: change.key, value })
+      submit({ row: action === "narrow" ? { ...row, actions: permissions } : row, key: change.key, value })
     }
   })
 
   const danger = [
+    "disableGuest",
+    "narrow",
     "clear",
     "removeBudget",
     "cancel",
@@ -102,6 +112,50 @@ export function Confirm(
         >
           <DialogTitle className="text-[15px] font-semibold">{labels[action]}?</DialogTitle>
           <p>{title(row)} {row.id != null && <small className="ml-2 text-fg-muted">{String(row.id)}</small>}</p>
+          {(action === "confirm" || action === "narrow" || action === "remove") && (
+            <>
+              <p>
+                {String(row.app)} · {String(row.workspace)} · {String(row.role)} · {display("expires", row.expires)}
+              </p>
+              {action !== "narrow" && available.length > 0 && (
+                <p className="font-mono text-xs">{available.join(", ")}</p>
+              )}
+            </>
+          )}
+          {action === "confirm" && (
+            <>
+              <p>
+                {row.role === "tester"
+                  ? "Only synthetic test records are available."
+                  : "This grants access to records in the selected workspace."} AI spend and external messages are off.
+              </p>
+              <p>
+                Ask the recipient for their guest ID over a separate trusted channel. Check that it matches{" "}
+                {String(row.guest)}.
+              </p>
+              <label>
+                Last six characters of guest ID<Input
+                  required
+                  value={recipient}
+                  autoComplete="off"
+                  maxLength={6}
+                  onChange={(event) => setRecipient(event.target.value)}
+                />
+              </label>
+            </>
+          )}
+          {action === "narrow" && (
+            <>
+              <p>Clear the permissions to remove. To expand access, revoke this grant and invite the person again.</p>
+              <GuestActions available={available} selected={permissions} update={setPermissions} />
+            </>
+          )}
+          {action === "disableGuest" && (
+            <p>
+              This disables guest {String(row.guest)}{" "}
+              across all applications and revokes every grant. Shared contributions stay in their workspaces.
+            </p>
+          )}
           {action === "retryStep" && (
             <p>
               Retry <strong>{String(row.step)}</strong>{" "}
@@ -189,7 +243,7 @@ export function Confirm(
             <Button
               type="submit"
               variant={danger ? "danger" : "primary"}
-              disabled={result.waiting || deliveries?.length === 0}
+              disabled={blocked || result.waiting || deliveries?.length === 0}
             >
               {result.waiting ? "Working…" : review ? labels.previewReplay : labels[action]}
             </Button>

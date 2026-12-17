@@ -19,8 +19,8 @@ import { useState } from "react"
 
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
+import { GuestInvite } from "./GuestInvite.tsx"
 import { InstallationHistory } from "./InstallationHistory.tsx"
-import { ReaderInvite } from "./ReaderInvite.tsx"
 
 type App = typeof Installed.Type
 type Edit = typeof Change.Type
@@ -317,7 +317,9 @@ export function InstallationPanel({ app, audit }: { app: App; audit: unknown }) 
             <h3 className="font-medium">Installation</h3>
             <p className="break-all font-mono text-xs text-fg-muted">{app.id}</p>
           </div>
-          {active && app.healthy && <ReaderInvite app={app} />}
+          {active && app.healthy && app.guestAccess && (
+            <GuestInvite key={app.revision} app={app} access={app.guestAccess} />
+          )}
           {status === "disabled" && !app.canEnable && (
             <p className="text-xs text-fg-muted">Verify health and credentials on the host before enabling.</p>
           )}

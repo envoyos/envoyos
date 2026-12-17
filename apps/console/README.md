@@ -26,7 +26,7 @@ The [Console guide](../../docs/operations/console.md) covers the signed-in works
 
 Open [Journal](http://localhost:4004/applications/journal?preview=workspace) to check an operation against the saved permissions. Change an optional permission and review the grant or revocation before saving. Expand an audit event to see who made the change and which release it affected. Export JSON includes the filtered events, up to the latest 1,000.
 
-**Invite reader** creates a one-time code. Share it privately and confirm the guest in **Settings → Guests** after they redeem it. [Library](http://localhost:4004/applications/library?preview=workspace) shows a disabled installation with an operator-locked name.
+**Invite guest** appears on apps with guest support. Choose a workspace, permissions and duration. A tester gets a separate workspace for up to 30 days. Share the one-time link privately. After the claim, verify the guest ID through another trusted channel and approve it in **Settings → Guests**. Use this page to reduce permissions, revoke a single grant or disable a person everywhere. [Library](http://localhost:4004/applications/library?preview=workspace) shows a disabled installation with an operator-locked name.
 
 ## Give an app model access
 

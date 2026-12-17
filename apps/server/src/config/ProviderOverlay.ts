@@ -6,6 +6,7 @@
 import { NodeServices } from "@effect/platform-node"
 import { seal, unseal } from "@envoyos/applications/Envelope"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { Address } from "@envoyos/protocol/Domains"
 import { HostProviders, ProviderFile, runtimeDefaults } from "@envoyos/protocol/HostProviders"
 import { installationKey } from "@envoyos/settings/Installation"
 import { Config, ConfigProvider, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
@@ -140,6 +141,15 @@ export const encryptOverlay = Effect.fnUntraced(function*(next: typeof config.Ty
 export const providerConfig = ConfigProvider.layer(Effect.gen(function*() {
   const { fields, status } = Redacted.value(yield* readOverlay)
   const env = yield* ConfigProvider.ConfigProvider
+  const directory = yield* Config.option(Config.NonEmptyString("OS_PROVIDER_DIR"))
+  const fs = yield* FileSystem.FileSystem
+  const path = Option.isSome(directory) ? directory.value + "/domain.json" : ""
+  const active = path && (yield* fs.exists(path)) ?
+    yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Address))(yield* fs.readFileString(path)) :
+    undefined
+  const routing = active
+    ? { DOMAIN: active.domain, OS_DOMAIN: active.domain, OS_HOME_SUBDOMAIN: active.subdomain ? "home" : "" }
+    : {}
   const budgets = status.runtime ?
     {
       RATE_LIMIT_MCP_RPM: String(status.runtime.mcp),
@@ -147,13 +157,16 @@ export const providerConfig = ConfigProvider.layer(Effect.gen(function*() {
       RATE_LIMIT_INSTALLED_RPM: String(status.runtime.installed)
     } :
     {}
-  const overrides = ConfigProvider.fromEnvRecord({ ...fields, ...budgets })
+  const overrides = ConfigProvider.fromEnvRecord({ ...fields, ...budgets, ...routing })
   const allowed = new Set(Object.values(keys).flat())
 
   return ConfigProvider.make((path) => {
     const name = path.join("_")
-    return (Object.hasOwn(budgets, name) || (allowed.has(name) && Object.hasOwn(fields, name)) ? overrides : env).load(
-      path
-    )
+    return (Object.hasOwn(routing, name) || Object.hasOwn(budgets, name) ||
+        (allowed.has(name) && Object.hasOwn(fields, name))
+      ? overrides
+      : env).load(
+        path
+      )
   })
 })).pipe(Layer.provide(NodeServices.layer))

@@ -4,7 +4,7 @@ umask 077
 begin_kit() {
   marker=$1
   cp "$marker/evidence/generation" /tmp/kit-start
-  test ! -e "$marker/agent-busy" && test ! -e "$marker/updating.json" || { echo "Wait for updates to finish." >&2; exit 1; }
+  test ! -e "$marker/agent-busy" && test ! -e "$marker/updating.json" && test ! -e "$marker/domain.pending" || { echo "Wait for updates and domain changes to finish." >&2; exit 1; }
 }
 pack() {
   # A status refresh may replace a file while tar walks the agent state. Start over
@@ -16,7 +16,7 @@ pack() {
   }
 }
 end_kit() {
-  if [ -e "$marker/agent-busy" ] || ! cmp -s "$marker/evidence/generation" /tmp/kit-start; then
+  if [ -e "$marker/agent-busy" ] || [ -e "$marker/domain.pending" ] || ! cmp -s "$marker/evidence/generation" /tmp/kit-start; then
     echo "Configuration changed. Generate another kit." >&2
     exit 1
   fi

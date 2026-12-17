@@ -4,7 +4,7 @@ Use the [portable CLI](installation.md#first-install) or the [Dokploy template](
 
 ## Choose the addresses
 
-Use a permanent domain. Passkeys depend on it. For `example.org`, reserve these names.
+Use a permanent domain for passkeys. You can also [start privately and connect it in Console](domains.md). For `example.org`, reserve these names.
 
 - Home uses `example.org` by default. Use `--home-subdomain` or `OS_HOME_SUBDOMAIN=home` for `home.example.org` if the bare domain already serves another site.
 - Core uses `api.example.org`, `console.example.org`, `share.example.org` and `mcp.example.org`.

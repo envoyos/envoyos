@@ -1,0 +1,83 @@
+import { assert, it } from "@effect/vitest"
+import { hostsFor, problem, recordsFor } from "@envoyos/protocol/Domains"
+import { Effect } from "effect"
+
+import { addressIssue, type DnsEdit, reconcileDns, reviewDns } from "../host/DomainDns.ts"
+import { listener } from "../host/DomainProxy.ts"
+
+const before = {
+  domain: "workspace.localhost",
+  subdomain: false,
+  target: "existing",
+  transport: "managed" as const,
+  wildcard: false
+}
+const next = { ...before, domain: "os.example.org", subdomain: true, target: "192.0.2.11" }
+
+it("requires every installed address and limits the public certificate listener to reviewed names", () => {
+  const names = hostsFor(next, ["tide"])
+  assert.deepStrictEqual(
+    names,
+    ["home", "api", "console", "share", "mcp", "tide"].map((label) => label + ".os.example.org")
+  )
+  assert.deepStrictEqual(recordsFor(next, ["tide"]).map((item) => item.name), names)
+  assert.include(listener(names), "tide.os.example.org")
+  assert.notInclude(listener(names), "localhost")
+  assert.isUndefined(problem(before, next, ["tide"]))
+  for (const domain of ["os.test", "localhost", "bad..org", "https://os.example.org", "a.example.org\n"]) {
+    assert.isString(problem(before, { ...next, domain }, []))
+  }
+  assert.isString(problem(before, next, ["home"]))
+  assert.isString(problem(before, { ...next, wildcard: true }, []))
+  assert.deepStrictEqual(
+    recordsFor({ ...next, transport: "proxy", wildcard: true, subdomain: false }, ["tide"]).map((row) => row.name),
+    [next.domain, "*." + next.domain]
+  )
+  assert.isUndefined(addressIssue("api", ["2001:db8::1"], "2001:db8:0:0::1"))
+  assert.isString(problem(next, { ...next, domain: "example.org", transport: "proxy", wildcard: true }, []))
+  assert.include(addressIssue("api", [], next.target)!, "DNS")
+  assert.include(addressIssue("api", [next.target, "2001:db8::1"], next.target)!, "AAAA")
+})
+
+it.effect("never writes before approval and leaves changed or unrelated DNS records alone during rollback", () =>
+  Effect.gen(function*() {
+    type RecordValue = NonNullable<typeof DnsEdit.Type.before>
+    const old: RecordValue = {
+      id: "a".repeat(32),
+      name: "api." + next.domain,
+      type: "A",
+      content: "192.0.2.7",
+      proxied: false,
+      comment: null,
+      ttl: 300,
+      modified_on: "initial"
+    }
+    const records = new Map([[old.name, old]])
+    const writes: Array<string> = []
+    const client = {
+      read: (name: string) => Effect.sync(() => Array.from(records.values()).filter((row) => row.name === name)),
+      send: (path: string, method = "GET", body?: object) => Effect.sync(() => {
+        writes.push(method)
+        const row = Array.from(records.values()).find((row) => "/" + row.id === path)
+        if (method === "DELETE" && row) return records.delete(row.name)
+        const updated = { ...row ?? { ...old, id: String(writes.length).padStart(32, "0") }, ...body }
+        records.set(updated.name, updated)
+        return updated
+      })
+    }
+    const edits = yield* reviewDns(client, next, ["tide"])
+    assert.lengthOf(edits, 6)
+    assert.lengthOf(writes, 0)
+    records.set(old.name, { ...old, modified_on: "other" })
+    assert.isTrue(yield* Effect.isFailure(reconcileDns(client, "move", edits, false)))
+    records.set(old.name, old)
+    yield* reconcileDns(client, "move", edits, false)
+    const tide = "tide." + next.domain
+    records.set(tide, { ...records.get(tide)!, content: "192.0.2.9" })
+    assert.deepStrictEqual(yield* reconcileDns(client, "move", edits, true), [tide])
+    assert.strictEqual(records.get(tide)?.content, "192.0.2.9")
+    assert.strictEqual(records.get(old.name)?.content, old.content)
+    assert.strictEqual(records.size, 2)
+    const denial = { ...client, read: () => Effect.fail("denied") }
+    assert.strictEqual(yield* Effect.flip(reviewDns(denial, next, [])), "denied")
+  }))

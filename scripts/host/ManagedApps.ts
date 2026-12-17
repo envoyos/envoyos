@@ -17,6 +17,7 @@ import { start } from "./AppStartup.ts"
 import { active, recover, summary } from "./AppState.ts"
 import { budgetSql } from "./ConnectionBudget.ts"
 import { capacityCheck, restartStopped } from "./DiagnosticsHost.ts"
+import { extendCertificates } from "./DomainProxy.ts"
 import { latest } from "./Feed.ts"
 import { writeText } from "./Installation.ts"
 
@@ -271,6 +272,7 @@ export const perform = Effect.fn("Agent.perform")(
     const values = yield* environment(plan.fields, yield* saved(current?.dir), request.settings)
     if (plan.connections) yield* capacityCheck(host, plan.id)
     yield* docker(["pull", plan.image]).pipe(Effect.mapError(() => "Image download failed. Verify registry access."))
+    if (!plan.update && state.domainChange) yield* extendCertificates(host, [...state.managed, plan])
     yield* deployApplication(host, {
       ...defaults,
       file,

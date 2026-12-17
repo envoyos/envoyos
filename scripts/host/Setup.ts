@@ -4,7 +4,8 @@
  * @since 0.0.1
  */
 import { Setup } from "@envoyos/protocol/Agent"
-import { Config, Console, Effect } from "effect"
+import { Address, hostsFor } from "@envoyos/protocol/Domains"
+import { Config, Console, Effect, FileSystem, Schema } from "effect"
 
 import { randomUUID } from "node:crypto"
 
@@ -14,18 +15,32 @@ import { proveRoutes } from "./RouteProof.ts"
 
 /** @internal */
 export function addresses(domain: string, subdomain: boolean) {
-  return [
-    subdomain ? "home." + domain : domain,
-    ...["api", "console", "share", "mcp"].map((name) => name + "." + domain)
-  ]
+  return hostsFor({ domain, subdomain })
 }
 
 /** @internal */
+export const currentAddress = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const path = "/providers/domain.json"
+  if (yield* fs.exists(path)) {
+    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Address))(yield* fs.readFileString(path))
+  }
+
+  const primary = yield* Config.String("OS_PRIMARY_TLS").pipe(Config.withDefault(""))
+  return {
+    domain: yield* Config.schema(settings.fields.domain, "OS_DOMAIN"),
+    subdomain: !!(yield* Config.Literals(["", "home"], "OS_HOME_SUBDOMAIN").pipe(Config.withDefault(""))),
+    wildcard: (yield* Config.String("OS_ROUTING").pipe(Config.withDefault("explicit"))) === "wildcard",
+    transport: primary ? "managed" as const : "proxy" as const,
+    target: "existing"
+  } satisfies Address
+})
+
+/** @internal */
 export const setup = Effect.gen(function*() {
-  const domain = yield* Config.schema(settings.fields.domain, "OS_DOMAIN")
-  const subdomain = yield* Config.Literals(["", "home"], "OS_HOME_SUBDOMAIN").pipe(Config.withDefault(""))
+  const { domain, subdomain, wildcard } = yield* currentAddress
   const method = yield* Config.schema(Setup.fields.method, "OS_INSTALL_METHOD")
-  const routing = yield* Config.schema(Setup.fields.routing, "OS_ROUTING").pipe(Config.withDefault("explicit"))
+  const routing = wildcard ? "wildcard" : "explicit"
   const hosts = addresses(domain, !!subdomain)
   return { method, routing, hosts } satisfies typeof Setup.Type
 })
@@ -35,7 +50,7 @@ export const verifySetup = Effect.fnUntraced(function*(bootstrap: boolean, reope
   const { method, routing, hosts } = yield* setup
   const host = yield* operatorHost(
     yield* Config.NonEmptyString("PROJECT"),
-    yield* Config.NonEmptyString("OS_DOMAIN"),
+    (yield* currentAddress).domain,
     true
   )
   const dokploy = method === "dokploy"

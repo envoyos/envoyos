@@ -30,7 +30,7 @@ function SetupForm({ children }: { children: ReactNode }) {
 }
 
 function MoreOptions() {
-  const [options, setOptions] = useState(false)
+  const [options, setOptions] = useState(() => new URLSearchParams(location.search).has("passkeys"))
 
   return (
     <button
@@ -175,7 +175,11 @@ export function AccountScreen({ preview = false, setup }: {
             </p>
           )}
         </details>
-        <details name="access" id="passkeys-options">
+        <details
+          name="access"
+          id="passkeys-options"
+          open={new URLSearchParams(location.search).has("passkeys") || undefined}
+        >
           <summary>
             <ShieldCheck size={17} />
             <span>

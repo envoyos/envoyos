@@ -8,7 +8,7 @@ import { Console, Effect, FileSystem, Path, Redacted } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { composeEnvironment } from "./Environment.ts"
-import { download, type Host, type Slot } from "./Installation.ts"
+import { download, effectiveHome, type Host, type Slot } from "./Installation.ts"
 
 const run = Effect.fnUntraced(
   function*(command: string, args: ReadonlyArray<string>, env: Record<string, string> = {}) {
@@ -115,7 +115,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const start = Effect.gen(function*() {
     yield* up("server", "edge", "agent", ...proxy)
     yield* compose("up", "-d", "--no-deps", "backup")
-    yield* Console.log("Ready on 127.0.0.1:" + config.port + " for " + host.home)
+    yield* Console.log("Ready on 127.0.0.1:" + config.port + " for " + effectiveHome(host))
   })
   const kit = Effect.gen(function*() {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner

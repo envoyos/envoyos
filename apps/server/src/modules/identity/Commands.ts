@@ -27,6 +27,7 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { retryAfter } from "../../platform/ratelimit/Sensitive.ts"
 import { alphaItems, betaItems } from "../fixtures/Schema.ts"
 import { dropCookie, grantCookie, resourceVersion } from "../storage/Access.ts"
+import { domainAccess } from "../system/DomainAccess.ts"
 import { administration } from "./Administration.ts"
 import { context, cookie } from "./BrowserSession.ts"
 
@@ -78,8 +79,10 @@ export const commands = (config: ServerConfig) =>
             (!machine && request.headers.origin !== origin) ||
             share !== (op === "share-access" || op === "share-redeem")
           ) return reject
-          if (!share && origin !== config.branding.origins.home) return reject
           if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return reject
+
+          if (op === "domain") return yield* domainAccess(payload).pipe(Effect.catch(() => Effect.succeed(reject)))
+          if (!share && origin !== config.branding.origins.home) return reject
 
           const retry = yield* retryAfter(op).pipe(Effect.catch(() => Effect.succeed(-1)))
           if (retry < 0) return HttpServerResponse.jsonUnsafe({ _tag: "Unavailable" }, { status: 503 })

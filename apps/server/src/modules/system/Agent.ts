@@ -45,7 +45,9 @@ export const queue = Effect.fnUntraced(function*(call: Pick<Call, "actor">, requ
   }
   const fs = yield* FileSystem.FileSystem
   const key = yield* fs.readFileString(root.value + "/out/key")
-  const id = request.action === "configuration" ? request.operation : randomUUID()
+  const id = request.action === "configuration" || (request.action === "domain" && request.step === "stage")
+    ? request.operation
+    : randomUUID()
 
   if (request.action === "configuration") {
     if (status.history.some((entry) => entry.id === id && entry.owner === call.actor?.id)) return { id }

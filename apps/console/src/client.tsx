@@ -100,6 +100,17 @@ const start = Effect.gen(function*() {
     return
   }
 
+  // A domain handoff starts and ends in this tab. Only the fixed Settings route can be resumed.
+  try {
+    const until = sessionStorage.getItem("envoyos.domain.confirm")
+    if (until) {
+      sessionStorage.removeItem("envoyos.domain.confirm")
+      if (Number(until) > Date.now() && location.pathname === "/") history.replaceState(null, "", "/settings")
+    }
+  } catch {
+    // Browsers may block session storage.
+  }
+
   root.render(
     <Launch
       surface="console"

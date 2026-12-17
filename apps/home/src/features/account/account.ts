@@ -43,7 +43,7 @@ export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: 
   const approve = root.querySelector<HTMLButtonElement>("#approve")!
   const parameters = new URLSearchParams(location.search)
   const state = parameters.get("continue")
-  const destination = parameters.has("setup") && parameters.get("destination") === "console" ? "console" : "home"
+  const destination = parameters.get("destination") === "console" ? "console" : "home"
   const submit = root.querySelector<HTMLButtonElement>("button[data-mode=bootstrap]")
   let expired = false
 

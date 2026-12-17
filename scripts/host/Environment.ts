@@ -5,6 +5,7 @@
  */
 import { corePoolLimit, enginePoolLimit } from "@envoyos/database/DatabaseConfig"
 import { brandingKeys, resolveBranding } from "@envoyos/protocol/Branding"
+import { domainName } from "@envoyos/protocol/Domains"
 import { releaseStatus } from "@envoyos/protocol/Installation"
 import { Config, ConfigProvider, Effect, FileSystem, Path, Redacted, Schema } from "effect"
 import { createHash } from "node:crypto"
@@ -38,10 +39,7 @@ const reserved = ["DOMAIN", "DISABLED", "ROLE", "FIXTURES", "ENVIRONMENT", "OS_C
 
 /** @internal */
 export const settings = Schema.Struct({
-  domain: Schema.String.check(
-    Schema.isMaxLength(245),
-    Schema.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/)
-  ),
+  domain: domainName,
   feed: Schema.String.check(Schema.makeFilter((text) => {
     const url = URL.parse(text)
     if (/[\s#]/.test(text) || !url || url.username || url.password || url.search || url.hash) return false

@@ -27,6 +27,7 @@ COPY --from=build /workspace/apps/home/dist/web /srv/sites/home
 COPY --from=build /workspace/apps/share/dist/web /srv/sites/share
 COPY --from=build /workspace/apps/console/dist/web /srv/sites/console
 COPY infrastructure/portable/Caddyfile /etc/caddy/Caddyfile
+COPY infrastructure/portable/handoff.html infrastructure/portable/move.js /etc/caddy/
 COPY infrastructure/portable/edge.sh /etc/caddy/edge.sh
 USER 1000:1000
 ENTRYPOINT ["sh", "/etc/caddy/edge.sh"]

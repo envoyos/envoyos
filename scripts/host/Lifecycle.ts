@@ -13,7 +13,7 @@ import { operatorHost } from "./AppOperator.ts"
 import { reconcile, stopApplications } from "./AppReconcile.ts"
 import { configure, prepared, saveEnvironment } from "./Configuration.ts"
 import { inWindow } from "./Feed.ts"
-import { candidate, type Host, installation, type Slot, upgradeProblem, write } from "./Installation.ts"
+import { candidate, effectiveHome, type Host, installation, type Slot, upgradeProblem, write } from "./Installation.ts"
 import { capacity, freshVolume, recoverArchive, restored, restorePoint, snapshot } from "./Recovery.ts"
 import { runtime } from "./Runtime.ts"
 
@@ -25,7 +25,7 @@ const reconcileApplications = Effect.fnUntraced(
     const fs = yield* FileSystem.FileSystem
     if (!(yield* fs.exists("state/applications/" + host.config.project))) return
 
-    yield* reconcile(yield* operatorHost(host.config.project, host.config.domain))
+    yield* reconcile(yield* operatorHost(host.config.project, host.address?.domain ?? host.config.domain))
   },
   Effect.catch((error) => Console.error("Skipped application reconcile:", error))
 )
@@ -205,8 +205,9 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       yield* deploy(host)
       return yield* Console.log(
         Redacted.value(host.source).OWNER_SETUP_MODE === "protected"
-          ? "Run envoyos bootstrap privately, then open https://" + host.home + "/auth?setup"
-          : "Open https://" + host.home + "/ or https://console." + host.config.domain +
+          ? "Run envoyos bootstrap privately, then open https://" + effectiveHome(host) + "/auth?setup"
+          : "Open https://" + effectiveHome(host) + "/ or https://console." +
+            (host.address?.domain ?? host.config.domain) +
             "/ now. The first visitor can claim the workspace for 10 minutes from startup. " +
             "If the window closed, run envoyos setup --reopen."
       )
@@ -317,7 +318,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
           hostname: "127.0.0.1",
           port: host.config.port,
           path: "/auth",
-          headers: { host: host.home },
+          headers: { host: effectiveHome(host) },
           signal
         }, (response) => {
           response.resume()
@@ -329,7 +330,7 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       })
       if (status !== 200) return yield* Effect.fail("Local edge returned " + status + " for /auth.")
 
-      return yield* Console.log("Healthy", host.active.version, host.home)
+      return yield* Console.log("Healthy", host.active.version, effectiveHome(host))
     }
   }
 })

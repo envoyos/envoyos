@@ -8,6 +8,7 @@ import { applicationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { PointRequest, Points, RestoreReceipt } from "./AppPoints.ts"
 import { DiagnosticsHost, ResourceRequest } from "./DiagnosticsHost.ts"
+import { DomainRequest, DomainStatus } from "./Domains.ts"
 import { ConfigurationRequest, HostProviders } from "./HostProviders.ts"
 import { UpdateRequest, Updates } from "./Updates.ts"
 
@@ -41,7 +42,8 @@ export const Request = Schema.Union([
   UpdateRequest,
   PointRequest,
   ResourceRequest,
-  ConfigurationRequest
+  ConfigurationRequest,
+  DomainRequest
 ])
 
 /** Authenticated host queue entry.
@@ -120,6 +122,7 @@ export const Agent = Schema.Struct({
   setup: Schema.optionalKey(Setup),
   at: Schema.Int,
   domain: Schema.String,
+  domainChange: Schema.optionalKey(DomainStatus),
   inspectionErrors: Schema.optionalKey(names),
   kit: Schema.optionalKey(Schema.Struct({ required: Schema.Boolean, savedAt: Schema.Int })),
   providers: Schema.optionalKey(HostProviders),

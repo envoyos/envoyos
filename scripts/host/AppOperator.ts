@@ -30,7 +30,7 @@ export const operatorHost = Effect.fn("Applications.operatorHost")(
       const host = yield* installation
       if (!host.state) return yield* Effect.fail("Deploy the host before installing applications.")
       project = host.config.project
-      domain = host.config.domain
+      domain = host.address?.domain ?? host.config.domain
     }
     if (!/^[a-z0-9][a-z0-9_-]{0,62}$/.test(project) || !Schema.is(settings.fields.domain)(domain)) {
       return yield* Effect.fail("Supply both --project and --domain for an external Compose deployment.")

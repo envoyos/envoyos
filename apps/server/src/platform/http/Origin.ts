@@ -24,6 +24,8 @@ export function origins(config: ServerConfig) {
   const endpoints = new Map(config.apps.map((app) => [app.id, { host: app.host + config.suffix, proxy: app.proxy }]))
 
   return (host: string | undefined, path: string, origin: string | undefined) => {
+    // The handoff checks the proposed host and its single-use proof against the live host journal.
+    if (path === "/identity/domain") return !!host && origin === "https://" + host
     if (path === "/installed/session" || path === "/installed/worker") return host === api && origin === undefined
     if (path === "/public/installation.json") {
       return host === api &&

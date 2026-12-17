@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect workspace · EnvoyOS</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: light-dark(#f4f5fa,#101116) }
+    main { width: min(23rem,80vw); padding: 2rem; border: 1px solid #8884; border-radius: 1.25rem; background: Canvas }
+    h1 { font-size: 1.4rem; margin: 0 }
+    p { overflow-wrap: anywhere }
+    input,button { display:block; font:inherit; box-sizing:border-box; width:100%; padding:.55rem .75rem; margin:.3rem 0 1rem; border:1px solid #8887; border-radius:.6rem }
+    button { background:#454dcb; color:white; cursor:pointer; margin-bottom:0 }
+    button:disabled { opacity:.65 }
+    #status:empty { display:none }
+  </style>
+  <script src="/_envoyos/move.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Connect workspace</h1>
+    <p id="address"></p>
+    <form hidden>
+      <fieldset hidden style="border:0;margin:0;padding:0">
+        <label>Username<input name="username" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      </fieldset>
+      <button type="submit">Sign in</button>
+    </form>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>

@@ -141,6 +141,11 @@ export const Invitation = Schema.Struct({
 export const installations = HttpApiGroup.make("installations").add(
   HttpApiEndpoint.get("download", "/system/installations/:id/export", { params, error }),
   HttpApiEndpoint.get("agent", "/system/application-host", { error, success: Schema.NullOr(Agent) }),
+  HttpApiEndpoint.post("domainLink", "/system/application-host/domain-link", {
+    error: configurationErrors,
+    payload: Schema.Struct({ operation: uuid }),
+    success: Schema.Struct({ host: Schema.String, proof: Schema.String })
+  }),
   HttpApiEndpoint.post("planConfiguration", "/system/application-host/plan", {
     error: configurationErrors,
     payload: ConfigurationEdit,

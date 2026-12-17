@@ -30,6 +30,7 @@ import { failureTag } from "../../../lib/accessFailure.ts"
 import { hostQuery } from "../../platform/atoms/installations.ts"
 import { ProviderSettings } from "../../platform/components/ProviderSettings.tsx"
 import { apply, review } from "../atoms/configuration.ts"
+import { DomainSettings } from "./DomainSettings.tsx"
 
 type Edit = typeof ConfigurationEdit.Type
 type Plan = typeof ConfigurationPlan.Type
@@ -87,28 +88,35 @@ function LiveSettings() {
       )
   }
   return (
-    <Controls
-      host={host}
-      status={host.providers}
-      refresh={refresh}
-      offline={result._tag === "Failure" || Date.now() - host.at > 90000}
-      verify={failureTag(planning.result) === "FreshSignInRequired" ||
-        failureTag(applying.result) === "FreshSignInRequired"}
-      plan={(payload, receive) => {
-        void planning.submitExit({ payload }).then((exit) => {
-          if (exit._tag === "Success") return receive(exit.value)
-          refresh()
-          receive()
-        })
-      }}
-      submit={(payload, complete) => {
-        void applying.submitExit({ payload }).then((exit) => {
-          poll(payload.operation)
-          refresh()
-          complete(exit._tag === "Success")
-        })
-      }}
-    />
+    <>
+      <DomainSettings
+        host={host}
+        refresh={refresh}
+        offline={result._tag === "Failure" || Date.now() - host.at > 90000}
+      />
+      <Controls
+        host={host}
+        status={host.providers}
+        refresh={refresh}
+        offline={result._tag === "Failure" || Date.now() - host.at > 90000}
+        verify={failureTag(planning.result) === "FreshSignInRequired" ||
+          failureTag(applying.result) === "FreshSignInRequired"}
+        plan={(payload, receive) => {
+          void planning.submitExit({ payload }).then((exit) => {
+            if (exit._tag === "Success") return receive(exit.value)
+            refresh()
+            receive()
+          })
+        }}
+        submit={(payload, complete) => {
+          void applying.submitExit({ payload }).then((exit) => {
+            poll(payload.operation)
+            refresh()
+            complete(exit._tag === "Success")
+          })
+        }}
+      />
+    </>
   )
 }
 

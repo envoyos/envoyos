@@ -5,6 +5,7 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
+import { Address, hostsFor } from "@envoyos/protocol/Domains"
 import { Effect, FileSystem, Redacted, Schema } from "effect"
 import { createPublicKey, randomBytes, randomUUID } from "node:crypto"
 
@@ -141,8 +142,17 @@ export const installation = Effect.gen(function*() {
     return release
   })
   const active = state ? yield* validate(state.current) : null
-  return { ...deployment, verify, read, state, validate, active }
+  const routes = "state/providers/domain.json"
+  const address = state && (yield* fs.exists(routes))
+    ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Address))(yield* fs.readFileString(routes))
+    : undefined
+  return { ...deployment, verify, read, state, validate, active, ...(address ? { address } : {}) }
 })
+
+/** @internal */
+export function effectiveHome(host: Host) {
+  return host.address ? hostsFor(host.address)[0]! : host.home
+}
 
 /** @internal */
 export type Host = Effect.Success<typeof installation>

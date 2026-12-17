@@ -11,3 +11,9 @@ export const review = EnvoyosApiClient.mutation("installations", "planConfigurat
 
 /** @internal */
 export const apply = EnvoyosApiClient.mutation("installations", "submit").pipe(Atom.setIdleTTL(0))
+
+/** @internal */
+export const domainLink = EnvoyosApiClient.mutation("installations", "domainLink").pipe(Atom.setIdleTTL(0))
+
+/** @internal */
+export const move = EnvoyosApiClient.mutation("installations", "submit").pipe(Atom.setIdleTTL(0))

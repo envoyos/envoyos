@@ -14,6 +14,7 @@ import { HttpServerResponse } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { session } from "../identity/BrowserSession.ts"
 import { download, queue, readAgent, reviewConfiguration } from "./Agent.ts"
+import { authorizeDomain, domainLink } from "./DomainAccess.ts"
 
 const failure = (error: unknown) =>
   Effect.succeed(
@@ -30,6 +31,11 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
   layer: HttpApiBuilder.group(HttpApi.make("workspace").add(group), "installations", (handlers) => handlers.handleAll({
     download: ({ params }) => session(apps, "system", (call) => download(call, params.id)).pipe(Effect.catch(failure)),
     agent: () => session(apps, "system", () => readAgent).pipe(Effect.catch(failure)),
+    domainLink: ({ payload }) =>
+      session(apps, "system", (call) => Effect.gen(function*() {
+        if (!call.actor?.fresh) return HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 })
+        return yield* domainLink(call, payload.operation)
+      })).pipe(Effect.catch(failure)),
     planConfiguration: ({ payload }) =>
       session(apps, "system", (call) => Effect.gen(function*() {
         if (!call.actor?.fresh) return HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 })
@@ -37,6 +43,10 @@ export const installationRoutes = (apps: ReadonlyArray<string>) => ({
       })).pipe(Effect.catch(failure)),
     submit: ({ payload }) =>
       session(apps, "system", (call) => Effect.gen(function*() {
+        if (payload.action === "domain") {
+          if (!call.actor?.fresh) return HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 })
+          yield* authorizeDomain(call, payload)
+        }
         if (payload.action === "configuration") {
           if (!call.actor?.fresh) return HttpServerResponse.jsonUnsafe({ _tag: "FreshSignInRequired" }, { status: 403 })
           yield* audit(call, "configuration." + payload.edit.action, payload.operation)

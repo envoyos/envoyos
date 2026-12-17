@@ -18,7 +18,7 @@ Use AMD64 or ARM64 Linux with a local Docker Engine at `/var/run/docker.sock`, C
 
 ## Try it without a domain
 
-Use `sh install.sh --local --check`, then `sh install.sh --local` on Linux. This binds HTTPS to `127.0.0.1:443`. It uses `workspace.localhost` and its subdomains. Leave port 443 and the edge port free. Public DNS, inbound ports, app hostnames and passkeys are unnecessary. Use a fresh installation with a permanent domain for apps and passkeys. There is no in-place domain switch yet.
+Use `sh install.sh --local --check`, then `sh install.sh --local` on Linux. This binds HTTPS to `127.0.0.1:443`. It uses `workspace.localhost` and its subdomains. Leave port 443 and the edge port free. Public DNS, inbound ports, app hostnames and passkeys are unnecessary. Open [Console Settings](domains.md) to connect a permanent domain for apps and passkeys.
 
 Trust only the exported public `workspace.crt` in a dedicated browser profile. This is a certificate authority. Remove it when finished. For a remote machine, copy the certificate over SSH, check its SHA-256 fingerprint against the installer output and keep a tunnel open from the browser machine. For example, run `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:443:127.0.0.1:443 user@server` with permission to bind local port 443. Never copy the CA private key or bypass a certificate warning. Open the private link in the trusted profile.
 

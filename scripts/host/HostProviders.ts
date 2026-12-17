@@ -43,7 +43,8 @@ const read = Effect.gen(function*() {
   return (yield* fs.exists(active)) ? yield* Schema.decodeUnknownEffect(file)(yield* fs.readFileString(active)) : null
 })
 
-const write = Effect.fnUntraced(function*(path: string, text: string | null, mode = 0o644) {
+/** @internal */
+export const write = Effect.fnUntraced(function*(path: string, text: string | null, mode = 0o644) {
   const fs = yield* FileSystem.FileSystem
   if (text === null) return yield* fs.remove(path, { force: true })
   const tmp = path + ".next"
@@ -79,7 +80,8 @@ const edgeOrigin = Effect.fnUntraced(
   }
 )
 
-const restart = Effect.fnUntraced(function*(server: string) {
+/** @internal */
+export const restart = Effect.fnUntraced(function*(server: string) {
   yield* docker(["restart", server])
   yield* docker(["exec", server, "node", "apps/server/dist/Healthcheck.js"]).pipe(
     Effect.retry({ schedule: Schedule.spaced("2 seconds"), times: 14 })

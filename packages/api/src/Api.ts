@@ -115,6 +115,7 @@ export const identity = HttpApiGroup.make("identity").add(
         "begin",
         "finish",
         "password",
+        "domain",
         "codes",
         "logout",
         "sessions",

@@ -65,11 +65,11 @@ export const prepared = Effect.fnUntraced(function*(host: Host, input?: string) 
   const source = yield* validateEnvironment(yield* readEnvironment(".", input))
   const next = yield* resolveEnvironment(host.config.project, source)
   if (host.state && next.config.domain !== host.config.domain) {
-    return yield* Effect.fail("OS_DOMAIN is permanent. Existing passkeys depend on this domain.")
+    return yield* Effect.fail("Change OS_DOMAIN in Console Settings so the new address can be verified.")
   }
 
   if (host.state && next.home !== host.home) {
-    return yield* Effect.fail("OS_HOME_SUBDOMAIN is permanent. Existing passkeys depend on the Home hostname.")
+    return yield* Effect.fail("Change OS_HOME_SUBDOMAIN in Console Settings so the new address can be verified.")
   }
 
   if (host.state && !!next.httpsHosts.length !== !!host.httpsHosts.length) {

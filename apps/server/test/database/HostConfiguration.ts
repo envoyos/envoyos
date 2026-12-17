@@ -5,12 +5,14 @@ import { secretHex } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
 import { events, families, sessions } from "@envoyos/identity/Schema"
 import { appCookie, proof } from "@envoyos/identity/Sessions"
+import type { DomainStatus } from "@envoyos/protocol/Domains"
 import { eq } from "drizzle-orm"
 import { Clock, ConfigProvider, Effect, FileSystem, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 import { randomUUID } from "node:crypto"
 
+import { consumeDomainProof } from "../../src/modules/system/DomainAccess.ts"
 import { installationRoutes } from "../../src/modules/system/Installations.ts"
 import { Postgres } from "../setup/Postgres.ts"
 
@@ -95,6 +97,59 @@ export const exerciseConfiguration = Effect.gen(function*() {
     const rows = yield* db.select().from(events).where(eq(events.target, request.operation))
     assert.lengthOf(rows, 1)
     assert.notInclude(JSON.stringify(rows), marker)
+
+    const operation = randomUUID()
+    const address = {
+      domain: "new.test",
+      subdomain: true,
+      wildcard: false,
+      target: "edge.test",
+      transport: "proxy" as const
+    }
+    const change: DomainStatus = {
+      owner: family.subject,
+      operation,
+      revision: 3,
+      stage: "ready",
+      address,
+      before: { ...address, domain: "example.test" },
+      checked: now,
+      expires: now + 60000,
+      labels: ["tide"],
+      message: "",
+      automatic: false,
+      approved: false,
+      changes: [],
+      switched: 0
+    }
+    const file = root + "/out/status.json"
+    yield* fs.writeFileString(
+      file,
+      JSON.stringify({ ...JSON.parse(yield* fs.readFileString(file)), domainChange: change })
+    )
+    assert.strictEqual((yield* post("", { action: "domain", step: "activate", operation, revision: 3 })).status, 409)
+    const issued = yield* post("/domain-link", { operation })
+    const link = (yield* issued.json) as { host: string; proof: string }
+    assert.strictEqual(link.host, "home.new.test")
+    assert.notInclude(yield* fs.readFileString(file), link.proof)
+    const consume = (domain: string, time = now) => db.transaction((tx) =>
+      consumeDomainProof(
+        {
+          actor: undefined,
+          tx,
+          apps: [],
+          origin: "https://" + domain,
+          now: time,
+          traceId: randomUUID()
+        },
+        change,
+        link.proof
+      )
+    )
+    assert.isTrue(yield* Effect.isFailure(consume("console.new.test")))
+    assert.isTrue(yield* Effect.isFailure(consume(link.host, change.expires)))
+    yield* consume(link.host)
+    assert.isTrue(yield* Effect.isFailure(consume(link.host)))
 
     yield* db.delete(families).where(eq(families.id, family.id))
     assert.strictEqual((yield* post("/plan", edit)).status, 401)

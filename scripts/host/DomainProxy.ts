@@ -1,0 +1,230 @@
+/**
+ * The private listener stays on loopback. Only explicitly approved public names can join a new listener.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { type Address, hostsFor } from "@envoyos/protocol/Domains"
+import { Config, Effect, Redacted } from "effect"
+import { isIPv4 } from "node:net"
+
+import { docker, type OperatorHost } from "./AppOperator.ts"
+import { reload } from "./AppRoutes.ts"
+import { write } from "./HostProviders.ts"
+import { managedLabel } from "./RouteProof.ts"
+import { currentAddress } from "./Setup.ts"
+
+const caddy = "caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
+const connector = "cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4"
+const primary = Config.String("OS_PRIMARY_TLS").pipe(Config.withDefault(""))
+
+/** @internal */
+export const renderRoutes = Effect.fnUntraced(function*(host: OperatorHost, candidate?: Address) {
+  yield* write("/provider-origin/staged.json", candidate ? JSON.stringify(candidate) : null)
+  yield* docker(["exec", yield* host.edge, "sh", "-ec", "node /etc/caddy/edge.mjs && " + reload])
+})
+
+/** @internal */
+export function listener(names: ReadonlyArray<string>) {
+  return "{\n admin unix//tmp/https.sock\n persist_config off\n servers {\n  protocols h1 h2\n }\n}\n" +
+    (names.length ? names.join(", ") + " {\n reverse_proxy edge:8080\n}\n" : "http://:80 {\n respond 404\n}\n")
+}
+
+const isolated = [
+  "--read-only",
+  "--cap-drop",
+  "ALL",
+  "--security-opt",
+  "no-new-privileges",
+  "--tmpfs",
+  "/tmp",
+  "--restart",
+  "unless-stopped"
+]
+const idFor = Effect.fnUntraced(function*(host: OperatorHost, kind: string) {
+  const id = yield* docker([
+    "ps",
+    "-aq",
+    "--no-trunc",
+    "--filter",
+    "label=envoyos.routing=" + host.project + "." + kind
+  ])
+  if (id && !/^[a-f0-9]{64}$/.test(id)) return yield* Effect.fail("Multiple listeners found. Check the host.")
+  return id
+})
+
+const remove = Effect.fnUntraced(function*(host: OperatorHost, kind: string) {
+  const id = yield* idFor(host, kind)
+  if (id) yield* docker(["rm", "-f", id])
+})
+
+/** @internal */
+export const certificates = Effect.fnUntraced(
+  function*(host: OperatorHost, labels: ReadonlyArray<string>, current: Address, candidate?: Address) {
+    const initial = yield* primary
+    const managed = [current, candidate].filter((a): a is Address =>
+      !!a && a.domain !== "workspace.localhost" && a.transport === "managed"
+    )
+    const names = new Set(managed.flatMap((address) => hostsFor(address, labels)))
+    const config = initial.split(", ").filter(Boolean)
+    if (initial && !config.includes("workspace.localhost")) {
+      if (current.target === "existing") { for (const name of config) names.add(name) }
+      yield* write("/provider-origin/https.caddy", listener([...names]))
+      yield* docker([
+        "exec",
+        yield* host.https,
+        "caddy",
+        "reload",
+        "--address",
+        "unix//tmp/https.sock",
+        "--config",
+        "/provider-origin/https.caddy",
+        "--adapter",
+        "caddyfile"
+      ])
+      return
+    }
+    if (!names.size) return yield* remove(host, "https")
+    if ((yield* Config.String("OS_INSTALL_METHOD")) !== "portable") {
+      return yield* Effect.fail("Use the Dokploy proxy or a tunnel for this installation.")
+    }
+
+    const bind = managed[0]!.bind || managed[0]!.target
+    if (!isIPv4(bind) || /^(0|127)\./.test(bind)) {
+      return yield* Effect.fail("Enter the non-loopback IPv4 address assigned to this server for ports 80 and 443.")
+    }
+    if (managed.some((item) => (item.bind || item.target) !== bind)) {
+      return yield* Effect.fail("Keep the existing listener address when moving domains.")
+    }
+
+    const file = "/provider-origin/public.caddy"
+    yield* write(file, listener([...names]))
+    const id = yield* idFor(host, "https")
+    if (id) {
+      yield* docker([
+        "exec",
+        id,
+        "caddy",
+        "reload",
+        "--address",
+        "unix//tmp/https.sock",
+        "--config",
+        file,
+        "--adapter",
+        "caddyfile"
+      ])
+      return
+    }
+    const source = yield* docker([
+      "inspect",
+      "--format",
+      "{{range .Mounts}}{{if eq .Destination \"/provider-origin\"}}{{.Source}}{{end}}{{end}}",
+      yield* host.edge
+    ])
+    if (!source.startsWith("/") || source.includes(",")) return yield* Effect.fail("Check the public route volume.")
+    yield* docker([
+      "run",
+      "-d",
+      ...isolated,
+      "--cap-add",
+      "NET_BIND_SERVICE",
+      "--label",
+      "envoyos.routing=" + host.project + ".https",
+      "--network",
+      host.project + "_edge",
+      "-p",
+      bind + ":443:443",
+      "-p",
+      bind + ":80:80",
+      "--mount",
+      "type=bind,src=" + source + ",dst=/provider-origin,readonly",
+      "-v",
+      host.project + "_public_tls:/data",
+      "--tmpfs",
+      "/config",
+      caddy,
+      "caddy",
+      "run",
+      "--config",
+      file,
+      "--adapter",
+      "caddyfile"
+    ]).pipe(
+      Effect.mapError(() => "Could not bind the public listener. Check the server IPv4 address and ports 80 and 443.")
+    )
+  }
+)
+
+/** @internal */
+export const extendCertificates = Effect.fnUntraced(
+  function*(host: OperatorHost, apps: ReadonlyArray<{ origin: string }>) {
+    const address = yield* currentAddress
+    if (address.transport !== "managed" || address.target === "existing") return
+    const names = apps.map((app) => managedLabel(host.domain, app.origin))
+    yield* certificates(host, names.filter((label) => label !== undefined), address)
+  }
+)
+
+const tunnelKind = (address: Address) => "tunnel-" + address.target.split(".")[0]
+
+/** @internal */
+export const stopConnector = Effect.fnUntraced(function*(host: OperatorHost, address: Address) {
+  if (address.transport !== "tunnel") return
+  const kind = tunnelKind(address)
+  yield* remove(host, kind)
+  const name = host.project + "_" + kind
+  const exists = yield* docker(["volume", "ls", "-q", "--filter", "label=envoyos.routing=" + host.project + "." + kind])
+  if (exists === name) yield* docker(["volume", "rm", name])
+})
+
+/** @internal */
+export const startConnector = Effect.fnUntraced(
+  function*(host: OperatorHost, address: Address, token: Redacted.Redacted<string>) {
+    const kind = tunnelKind(address)
+    if (yield* idFor(host, kind)) return
+
+    const volume = host.project + "_" + kind
+    const label = "envoyos.routing=" + host.project + "." + kind
+    const network = host.project + ((yield* Config.String("OS_INSTALL_METHOD")) === "portable" ? "_edge" : "_default")
+    const image = yield* docker(["inspect", "--format", "{{.Image}}", yield* host.edge])
+    yield* docker(["volume", "create", "--label", label, volume])
+    if (
+      (yield* docker(["volume", "inspect", "--format", "{{index .Labels \"envoyos.routing\"}}", volume])) !==
+      host.project + "." + kind
+    ) return yield* Effect.fail("Connector volume already in use.")
+    yield* docker([
+      "run",
+      "--rm",
+      "-i",
+      "--network",
+      "none",
+      "--user",
+      "0",
+      "--entrypoint",
+      "sh",
+      "-v",
+      volume + ":/key",
+      image,
+      "-ec",
+      "umask 077; cat >/key/token; chown 65532:65532 /key/token"
+    ], Redacted.value(token))
+    yield* docker([
+      "run",
+      "-d",
+      ...isolated,
+      "--label",
+      label,
+      "--user",
+      "65532:65532",
+      "--network",
+      network,
+      "-v",
+      volume + ":/key:ro",
+      connector,
+      "tunnel",
+      "--no-autoupdate",
+      "run",
+      "--token-file",
+      "/key/token"
+    ])
+  }
+)

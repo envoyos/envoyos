@@ -132,7 +132,7 @@ services:
         - CMD-SHELL
         - >-
           node -e "require('node:http').get('http://127.0.0.1:8080/index.html',
-          {headers:{host:process.argv[1]}},r=>{r.resume();process.exitCode=r.statusCode===200?0:1})" "$${OS_HOME_SUBDOMAIN:+home.}$$DOMAIN"
+          {headers:{host:process.argv[1]}},r=>{r.resume();process.exitCode=r.statusCode===200?0:1})" "$$(cat /tmp/home-host)"
       interval: 5s
       timeout: 3s
       retries: 6
@@ -146,18 +146,21 @@ services:
     networks: [edge]
     cap_add: [NET_BIND_SERVICE]
     ports: ["${HTTP_BIND:-80:80}", "${HTTPS_BIND:-443:443}"]
-    volumes: [certificates:/data]
+    volumes: [certificates:/data, ./state/provider-origin:/provider-origin:ro]
     # Compose cannot mount inline configs into a read-only container.
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
+        if test -s /provider-origin/https.caddy; then
+          exec caddy run --config /provider-origin/https.caddy --adapter caddyfile
+        fi
         exec caddy run --config - --adapter caddyfile <<EOF
         $$CADDYFILE
         EOF
     environment:
       CADDYFILE: |
         {
-          admin off
+          admin unix//tmp/https.sock
           persist_config off
           servers {
             protocols h1 h2
@@ -177,6 +180,7 @@ services:
     environment:
       PROJECT: ${COMPOSE_PROJECT_NAME:?Provide a Compose project}
       OS_INSTALL_METHOD: portable
+      OS_PRIMARY_TLS: ${HTTPS_HOSTS:-}
       OS_ROUTING: ${OS_ROUTING:-explicit}
       OS_HOME_SUBDOMAIN: ${OS_HOME_SUBDOMAIN:-}
       OS_DOMAIN: ${DOMAIN}

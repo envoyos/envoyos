@@ -8,6 +8,7 @@ import { unseal } from "@envoyos/applications/Envelope"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Agent, type Receipt, Ticket } from "@envoyos/protocol/Agent"
 import { restoreActive } from "@envoyos/protocol/AppPoints"
+import { pendingDomain } from "@envoyos/protocol/Domains"
 import { UpdateRequest } from "@envoyos/protocol/Updates"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Clock, Config, ConfigProvider, Effect, FileSystem, Schedule, Schema } from "effect"
@@ -15,12 +16,13 @@ import { Clock, Config, ConfigProvider, Effect, FileSystem, Schedule, Schema } f
 import { operatorHost } from "./AppOperator.ts"
 import { points, runPoint } from "./AppPoints.ts"
 import { diagnostics, setResources } from "./DiagnosticsHost.ts"
+import { domainStatus, recoverDomain, resumeDomain, runDomain } from "./Domains.ts"
 import { providers, recoverProviders, runConfiguration } from "./HostProviders.ts"
 import { invalidateKit, kitStatus } from "./Kit.ts"
 import { catalog, inspectManaged, perform } from "./ManagedApps.ts"
 import { checkPlatform, withAgentSlot } from "./PlatformGuard.ts"
 import { blockRestore, restoreReceipts } from "./RestoreState.ts"
-import { setup, verifySetup } from "./Setup.ts"
+import { currentAddress, setup, verifySetup } from "./Setup.ts"
 import { maintenance, readUpdates, update } from "./Updates.ts"
 
 const inbox = "/exchange/in/request"
@@ -30,7 +32,8 @@ const status = out + "status.json"
 const initial = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const project = yield* Config.NonEmptyString("PROJECT")
-  const domain = yield* Config.NonEmptyString("OS_DOMAIN")
+  yield* recoverDomain(project)
+  let domain = (yield* currentAddress).domain
   yield* fs.chmod("/exchange/in", 0o733)
   yield* fs.chmod(".", 0o700)
   yield* fs.remove("platform-hold", { force: true })
@@ -41,12 +44,17 @@ const initial = Effect.gen(function*() {
   let state: typeof Agent.Type = (yield* fs.exists(status))
     ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Agent))(yield* fs.readFileString(status))
     : { at: 0, domain, catalog: apps, review: null, managed: [], capacity: 0, history: [] }
-  state = { ...state, setup: yield* setup }
+  const syncDomain = Effect.gen(function*() {
+    domain = (yield* currentAddress).domain
+    const change = yield* domainStatus
+    state = { ...state, domain, setup: yield* setup, ...(change ? { domainChange: change } : {}) }
+  })
+  yield* syncDomain
   if (
     !(yield* fs.exists("evidence/generation")) ||
     (state.updates?.platform && state.updates.platform !== platformVersion)
   ) yield* invalidateKit
-  if (state.domain !== domain) return yield* Effect.fail("The installation domain changed.")
+
   const publish = Effect.fnUntraced(function*(receipt?: typeof Receipt.Type) {
     const at = yield* Clock.currentTimeMillis
     const history = receipt
@@ -57,7 +65,10 @@ const initial = Effect.gen(function*() {
     yield* fs.rename(status + ".tmp", status)
   })
   const refresh = Effect.gen(function*() {
+    yield* recoverDomain(project)
     yield* recoverProviders(project)
+    yield* resumeDomain(yield* operatorHost(project, domain, true))
+    yield* syncDomain
     const host = yield* operatorHost(project, domain, true)
     state = { ...state, providers: yield* providers(host) }
     const info = yield* inspectManaged(host)
@@ -74,6 +85,10 @@ const initial = Effect.gen(function*() {
         next = now + (state.providers?.runtime?.refreshSeconds ?? 60) * 1000
         yield* Effect.gen(function*() {
           yield* refresh
+          if (pendingDomain(state.domainChange)) {
+            next = now + 20000
+            return
+          }
           const host = yield* operatorHost(project, domain, true)
           const outcome = yield* Effect.result(maintenance(host, state))
           if (outcome._tag === "Failure" || outcome.success) {
@@ -109,7 +124,7 @@ const initial = Effect.gen(function*() {
     const previous = state.history.find((row) => row.id === id)
     if (previous && previous.phase !== "running") return yield* fs.remove(inbox)
     const action = request.action +
-      (request.action === "configuration"
+      (request.action === "domain" ? " " + request.step : request.action === "configuration"
         ? " " +
           (request.edit.action === "provider" ? request.edit.provider + " " + request.edit.mode : request.edit.action)
         : "slug" in request
@@ -135,6 +150,16 @@ const initial = Effect.gen(function*() {
       }
       yield* recoverProviders(project)
       const host = yield* operatorHost(project, domain, true)
+      if (request.action === "domain") {
+        state = { ...state, review: null }
+        if (request.step === "activate" || request.step === "confirm") yield* invalidateKit
+        const transition = yield* Effect.result(runDomain(host, owner, request))
+        yield* syncDomain
+        next = 0
+        if (transition._tag === "Failure") return yield* Effect.fail(transition.failure)
+        return
+      }
+      if (pendingDomain(yield* domainStatus)) return yield* Effect.fail("Confirm or cancel the domain change first.")
       const instrumented = {
         ...host,
         request: Effect.fnUntraced(function*(body: object) {

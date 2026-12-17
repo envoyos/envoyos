@@ -34,6 +34,26 @@
   }
 }
 
+(handoff) {
+  handle /identity/domain {
+    reverse_proxy {$API_UPSTREAM:server:8080}
+  }
+  @move path /_envoyos/move /_envoyos/confirm /_envoyos/move.js
+  handle @move {
+    header Cache-Control no-store
+    header Referrer-Policy no-referrer
+    header Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    root * /etc/caddy
+    @script path /_envoyos/move.js
+    route {
+      rewrite @script /move.js
+      @html not path /move.js
+      rewrite @html /handoff.html
+      file_server
+    }
+  }
+}
+
 import /tmp/routes/*.caddy
 
 # Never answer an unknown issuer host with an empty success during route reconciliation.

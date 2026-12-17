@@ -43,6 +43,7 @@ export const checkPlatform = Effect.fnUntraced(function*(version: string, freeze
   yield* Effect.gen(function*() {
     if (
       (freeze && (yield* fs.exists(busy))) || (yield* fs.exists("updating.json")) ||
+      (yield* fs.exists("domain.pending")) ||
       (yield* fs.exists("/exchange/in/request"))
     ) return yield* Effect.fail("Wait for the current application operation to finish.")
     if (!(yield* fs.exists(root))) return

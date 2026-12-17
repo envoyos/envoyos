@@ -4,14 +4,29 @@
  * @since 0.0.1
  */
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { Address, hostsFor } from "@envoyos/protocol/Domains"
 import { installationConfig } from "@envoyos/protocol/InstallationConfig"
 import { documentFor, manifestFor } from "@envoyos/protocol/Metadata"
 import { verifiedAssets } from "@envoyos/runtime/Server"
-import { ConfigProvider, Effect, FileSystem } from "effect"
+import { ConfigProvider, Effect, FileSystem, Schema } from "effect"
 
 Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  const config = yield* installationConfig
+  const file = "/provider-origin/domain.json"
+  const active = (yield* fs.exists(file)) ?
+    yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Address))(yield* fs.readFileString(file)) :
+    undefined
+  const config = active ?
+    yield* installationConfig.pipe(
+      Effect.provideService(
+        ConfigProvider.ConfigProvider,
+        ConfigProvider.orElse(
+          ConfigProvider.fromEnvRecord({ OS_DOMAIN: active.domain, OS_HOME_SUBDOMAIN: active.subdomain ? "home" : "" }),
+          ConfigProvider.fromEnv()
+        )
+      )
+    ) :
+    yield* installationConfig
   let template = yield* fs.readFileString("/etc/caddy/Caddyfile")
   const marker = "/provider-origin/storage"
   if (yield* fs.exists(marker)) {
@@ -21,6 +36,22 @@ Effect.gen(function*() {
     }
     template = template.replace("{$SHARE_STORAGE_ORIGIN}", storage)
   }
+  const home = new URL(config.origins.home).host
+  template = template.replaceAll("{$DOMAIN}", config.domain).replaceAll("{$HOME_HOST}", home)
+  const staged = "/provider-origin/staged.json"
+  if (yield* fs.exists(staged)) {
+    const next = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Address))(yield* fs.readFileString(staged))
+    const [candidate, , consoleHost] = hostsFor(next)
+    for (const host of [candidate, consoleHost]) {
+      const site = "http://" + host + ":8080 {"
+      if (template.includes(site)) {
+        template = template.replace(site, site + "\n  import handoff\n  header /index.html X-EnvoyOS-Pending true")
+      } else {
+        template += "\n" + site + "\n  import ownership\n  import handoff\n  handle {\n    respond 404\n  }\n}\n"
+      }
+    }
+  }
+  yield* fs.writeFileString("/tmp/home-host", home)
   const routes = [template]
   const sites = ["home", "share", "console"]
   for (const id of sites) {

@@ -3,6 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sharingPanel } from "./Sharing.ts"
+
 /** @internal */
 export const webDependencies: Record<string, string> = {
   "@tailwindcss/vite": "4.3.5",
@@ -73,9 +75,16 @@ body { color-scheme: light dark; color: CanvasText; background: Canvas; }
 main { max-width: 42rem; margin: 3rem auto; padding: 1rem }
 h1 { font-size: 2rem; font-weight: 600 }
 input, textarea { width: 100%; padding: .75rem; border: 1px solid; border-radius: .5rem; margin: .5rem 0 }
-button, a { cursor: pointer; text-decoration: underline; margin-right: 1rem }
+${
+  tool ? "" : `input[type="checkbox"] { width:auto; margin-right:.3rem }
+fieldset { min-width:0 }
+label { display:block }
+h2 { font-weight:600; margin-top:1rem }
+`
+}button, a { cursor: pointer; text-decoration: underline; margin-right: 1rem }
 article { border-top: 1px solid; padding: 1rem 0 }
-p { white-space: pre-wrap; overflow-wrap:anywhere }
+p { white-space: pre-wrap }
+p, h1, strong { overflow-wrap:anywhere }
 `,
     "web/src/client.tsx": `import { createRoot } from "react-dom/client"
 import { App } from "./App.tsx"
@@ -107,7 +116,7 @@ export function App() {
 }
 `
       } :
-      { "web/src/App.tsx": notes(jobs) }
+      { "web/src/App.tsx": notes(jobs), "web/src/SharingPanel.tsx": sharingPanel }
   }
 }
 
@@ -116,6 +125,7 @@ import { Effect, Fiber, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { useEffect, useState } from "react"
+import { SharingPanel } from "./SharingPanel.tsx"
 import { Api, type Bootstrap, type Note, type Page } from "../../shared/Api.ts"
 
 const selected = new URL(location.href).searchParams.get("workspace")
@@ -129,7 +139,7 @@ const session = Effect.gen(function*(){
 
 const connect = Effect.gen(function*(){
   const identity = import.meta.env.PROD ? yield* session : undefined
-  const { notes } = yield* HttpApiClient.make(Api, {
+  const { notes, sharing } = yield* HttpApiClient.make(Api, {
     baseUrl: location.origin,
     transformClient: client => HttpClient.transformResponse(
       HttpClient.mapRequest(client, req => {
@@ -141,7 +151,7 @@ const connect = Effect.gen(function*(){
       }))
     )
   })
-  return {notes,identity}
+  return {notes,sharing,identity}
 }).pipe(Effect.provide(FetchHttpClient.layer))
 
 const blank = () => ({title:"",content:"",operation:crypto.randomUUID()})
@@ -156,6 +166,7 @@ export function App() {
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState("")
   const [client,setClient] = useState<Effect.Success<typeof connect>["notes"]>()
+  const [sharing,setSharing] = useState<Effect.Success<typeof connect>["sharing"]>()
   const [identity,setIdentity] = useState<typeof BrowserSession.Type>()
   const [access,setAccess] = useState<Omit<typeof Bootstrap.Type,"notes" | "compact">>()
   const run = <A,E,>(task: Effect.Effect<A,E>, success:(value:A)=>void) => {
@@ -169,10 +180,11 @@ export function App() {
 
   useEffect(()=>{
     run(Effect.gen(function*(){
-      const {notes,identity} = yield* connect
-      return {notes,identity,initial:yield* notes.bootstrap()}
-    }),({notes,identity,initial})=>{
+      const {notes,sharing,identity} = yield* connect
+      return {notes,sharing,identity,initial:yield* notes.bootstrap()}
+    }),({notes,sharing,identity,initial})=>{
       setClient(notes)
+      setSharing(sharing)
       setIdentity(identity)
       const {notes:page,compact,...scope} = initial
       setAccess(scope)
@@ -297,6 +309,8 @@ export function App() {
             })
           }}>Delete</button>
         </div>}
+        {sharing && identity?.actor.kind==="owner" && access.workspace==="_private" &&
+          <SharingPanel id={note.id} client={sharing} setBusy={setBusy}/>}
       </article>)}
       {page.next && <button onClick={()=>run(client.list({query:{before:page.next!}}),next=>setPage({...next,items:[...page.items,...next.items]}))}>Load more</button>}
     </fieldset>

@@ -36,7 +36,7 @@ export function project(
       surfaces: [...browser ? ["web"] : [], ...tool ? [] : ["api"], ...jobs ? ["worker"] : []],
       capabilities: {
         required: tool ? [] : ["notes.read", "notes.write", ...jobs ? ["jobs.run"] : []],
-        optional: tool ? [] : ["telemetry.emit", "notifications.send"]
+        optional: tool ? [] : ["telemetry.emit", "notifications.send", "sharing.documents"]
       },
       ...tool ? {} : {
         notifications: ["review"],
@@ -163,6 +163,8 @@ Save a note with the command below. Reuse the same operation UUID only for ident
 
 Import a UTF-8 text file in the browser or use the API above. Review reminders require an installed owner session and the optional notifications.send grant. Saving and exporting work without it.
 By default only the owner sees private notes. Open a named shared list with /?workspace=family or /api/notes?workspace=family. Use the same name in the Console invitation. Shared names start with a lowercase letter, contain up to 48 lowercase letters, digits or hyphens, and cannot start with test-. Anyone granted that workspace can export its notes. Revoking access retains contributions.
+Sharing one note requires an installed owner session and the optional sharing.documents grant. Open Share on a private note. Review the title and text. Keep the current version or include later edits. Give the recipient the link and send any passphrase separately.
+Reopen Share to read comments and revoke a link. Deleting the note stops access. Recipients keep any copies they saved.
 Testers get a separate example list. Revoking access blocks reads and writes. The app removes test data hourly after the original expiry, or on the next start. Only owners can send reminders.
 Restart pnpm dev and read /api/notes. Download /api/archive before removal.
 Stop the database with pnpm dev:stop. Only pnpm dev:reset deletes the development volume.

@@ -6,10 +6,11 @@ import { ConfigProvider, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter } from "effect/http"
 import { SqlClient } from "effect/sql"
 import assert from "node:assert/strict"
-import { randomBytes, randomUUID } from "node:crypto"
+import { createHash, randomBytes, randomUUID } from "node:crypto"
 
 import { application } from "./app.ts"
 import { routes } from "./server/Notes.ts"
+import { resolveNote } from "./server/Sharing.ts"
 import { expireTrials, scope } from "./server/Workspace.ts"
 
 // Only the issuer transport is simulated. Run the generated API with the packed middleware and real database.
@@ -26,6 +27,9 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   let revoked = false
   let identity = { actor: { kind: "owner", id: actor, fresh: true } }
   const receipts = new Map()
+  const shareId = randomUUID()
+  const urlForRecipient = "https://share.example.test/#" + shareId + ".example"
+  let published
   const fetch = async (url, init) => {
     const req = new Request(url, init)
     assert.equal(req.headers.get("authorization"), "Bearer " + credential)
@@ -40,6 +44,34 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
     if (input._tag === "Check") {
       const allowed = !identity.grant || identity.grant.actions.includes(input.operation)
       return reply({ decision: allowed ? "allow" : "deny", reason: "scope", source: "policy" })
+    }
+    if (input.operation === "sharing.documents") {
+      assert.equal(input.resource, "note")
+      assert.equal(input._tag, "Data")
+      if (input.payload.action === "list") {
+        return reply({
+          allowed: true,
+          value: published ?
+            [{
+              id: shareId,
+              live: false,
+              expiresAt: published.options.expiresAt,
+              uses: 1,
+              actions: published.options.actions,
+              comments: ["Looks good."]
+            }] :
+            []
+        })
+      }
+      if (input.payload.action === "publish") {
+        published = input.payload
+        return reply({ allowed: true, value: { id: shareId, token: shareId + ".example", url: urlForRecipient } })
+      }
+      assert.equal(input.payload.action, "revoke")
+      assert.equal(input.payload.shareId, shareId)
+      assert.equal(input.payload.id, published.id)
+      published = undefined
+      return reply({ allowed: true, value: true })
     }
     assert.equal(input.operation, operation)
     assert.equal(input.resource, category)
@@ -140,6 +172,23 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   const shared = yield* request("notes?workspace=family", draft)
   assert.deepEqual(yield* request("archive"), [note])
 
+  const path = "notes/" + note.id + "/shares"
+  const revision = createHash("sha256").update(JSON.stringify(["Imported", "Example"])).digest("hex")
+  const view = { title: "Imported", content: "Example", revision }
+  const options = { actions: ["preview", "comment"], expiresAt: Date.now() + 60000 }
+
+  assert.deepEqual(yield* request(path), { view, shares: [] })
+  assert.deepEqual(yield* resolveNote("note", note.id), view)
+  assert.equal(yield* resolveNote("note", shared.id), undefined)
+  assert.equal(yield* resolveNote("other", note.id), undefined)
+  yield* request("notes/" + shared.id + "/shares", undefined, 404)
+  yield* request(path + "?workspace=family", undefined, 403)
+  yield* request(path, { revision: "a".repeat(64), options }, 409)
+  assert.equal(published, undefined)
+  assert.deepEqual(yield* request(path, { revision, options }), { id: shareId, url: urlForRecipient })
+  assert.deepEqual(published, { action: "publish", id: note.id, revision, options })
+  assert.deepEqual((yield* request(path)).shares[0].comments, ["Looks good."])
+
   const grant = {
     id: randomUUID(),
     workspace: "family",
@@ -151,6 +200,9 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   identity = { actor: { kind: "guest", id: randomUUID(), fresh: true }, grant }
   state = "Available"
   assert.deepEqual(yield* request("archive"), [shared])
+  yield* request(path, undefined, 403)
+  yield* request(path, { revision, options }, 403)
+  yield* request(path + "/" + shareId, undefined, 403, "DELETE")
   yield* request("archive?workspace=_private", undefined, 403)
   yield* request("notes/" + note.id, { ...draft, operation: randomUUID() }, 404, "PUT")
   yield* request("notes/" + note.id, undefined, 404, "DELETE")
@@ -195,6 +247,11 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   assert.equal(family.compact, false)
   assert.equal(family.notes.items.length, 2)
   assert.deepEqual(yield* request("archive"), [note])
+  yield* request(path + "/" + shareId, undefined, 200, "DELETE")
+  assert.deepEqual((yield* request(path)).shares, [])
+  const removed = yield* request("notes", { ...draft, operation: randomUUID() })
+  yield* request("notes/" + removed.id, undefined, 200, "DELETE")
+  assert.equal(yield* resolveNote("note", removed.id), undefined)
   revoked = true
   yield* request("archive", undefined, 401)
 }))

@@ -4,17 +4,22 @@
  * @since 0.0.1
  */
 
+import { sharingServer } from "./Sharing.ts"
+
 /** @internal */
 export const serverFiles = (jobs: boolean) => ({
+  "server/Sharing.ts": sharingServer(jobs),
   "server/Main.ts": `import { NodeRuntime } from "@effect/platform-node"
 import { database } from "@envoyos/runtime/Database"
 import { installed } from "@envoyos/runtime/Installed"
 import { health, server, web } from "@envoyos/runtime/Server"
+import { documentResolver } from "@envoyos/runtime/Sharing"
 import { Config, Effect, Layer, Option, Schedule } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import { application } from "../app.ts"
 import { routes } from "./Notes.ts"
+import { resolveNote } from "./Sharing.ts"
 import { expireTrials, scope } from "./Workspace.ts"
 ${jobs ? "import { worker } from \"./Automation.ts\"" : ""}
 import { migrations, verifySchema } from "./Migrations.ts"
@@ -49,6 +54,7 @@ const program = Effect.gen(function*() {
     const app = Layer.mergeAll(
       health(application, verifySchema),
       auth.routes,
+      documentResolver(resolveNote),
       routes.pipe(Layer.provide(access)),
       browser ? web(application) : Layer.empty
     )
@@ -101,6 +107,7 @@ export const verifySchema = verify(application.id, steps)
 `,
   "shared/Api.ts": `import { Availability } from "@envoyos/sdk/Capability"
 import { Receipt } from "@envoyos/sdk/Notifications"
+import { DocumentGrant, DocumentView, DocumentShares } from "@envoyos/sdk/Sharing"
 import { OperationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
@@ -130,7 +137,18 @@ const error = [
   Unavailable.annotate({httpApiStatus:503})
 ]
 
+export const Review = Schema.Struct({view:DocumentView,shares:DocumentShares})
+const Publish = Schema.Struct({revision:DocumentView.fields.revision,options:DocumentGrant})
+const Published = Schema.Struct({id:params.id,url:Schema.String})
+
 export const Api = HttpApi.make(application.id).add(
+  HttpApiGroup.make("sharing").add(
+    HttpApiEndpoint.get("review","/notes/:id/shares",{params,success:Review,error}),
+    HttpApiEndpoint.post("publish","/notes/:id/shares",{params,payload:Publish,success:Published,error}),
+    HttpApiEndpoint.delete("revoke","/notes/:id/shares/:share",{
+      params:{...params,share:params.id},success:Schema.Struct(params),error
+    })
+  ).prefix("/api"),
   HttpApiGroup.make("notes").add(
     HttpApiEndpoint.get("reminders","/reminders",{success:Availability,error}),
     HttpApiEndpoint.post("remind","/notes/:id/remind",{params,payload:Schema.Struct({operation:OperationId}),success:Schema.Union([Receipt,Availability]),error}),
@@ -235,6 +253,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { SqlClient } from "effect/sql"
 import { createHash } from "node:crypto"
 import { workspace } from "./Workspace.ts"
+import { sharing } from "./Sharing.ts"
 import { Api, Conflict, Forbidden, Missing, Unavailable, type Note, type Save } from "../shared/Api.ts"
 
 const failure = (error:unknown) => error instanceof Forbidden || error instanceof Missing || error instanceof Conflict ? error : new Unavailable()
@@ -349,7 +368,7 @@ const group = HttpApiBuilder.group(Api,"notes",Effect.fn(function*(api){
     }).pipe(Effect.mapError(failure))
   })
 }))
-export const routes = HttpApiBuilder.layer(Api,{openapiPath:"/openapi.json"}).pipe(Layer.provide(group))
+export const routes = HttpApiBuilder.layer(Api,{openapiPath:"/openapi.json"}).pipe(Layer.provide([group,sharing]))
 `,
   "test/Api.test.ts": `import { Schema } from "effect"
 import { expect, it } from "vitest"

@@ -108,6 +108,15 @@ Generate a fresh data or background app. This beta replaces the starter schema. 
 
 Apps declare `access: { actions: ["notes.read", "notes.write"], tester: true }` alongside the database profile and capabilities. A declaration enables the invitation flow. The app still owns row isolation and trial cleanup.
 
+## Share a private note
+
+1. Install a data or background starter with the optional `sharing.documents` grant. Core must be able to reach the registered app origin over HTTPS.
+2. Save two private notes. Open **Share** on one. Verify the title and text. Keep **Read** selected and leave **Include future edits** off. To limit access to one guest, copy their guest ID from Console and choose **Named guest only**.
+3. Create the link and open it in a separate browser. For a named invitation, sign in and return to the original tab. Select **Open shared item**. Check that the other note and the workspace are absent.
+4. Edit the source. The fixed copy stays unchanged. Create a separate live link with **Comment** enabled and verify later edits appear. Reopen **Share** on the note to read the feedback. Revoke both links and verify the next request fails.
+
+The owner API uses `GET` and `POST /api/notes/:id/shares` for review and publication. Submit the reviewed revision and options. If the note changed, repeat the review. Use `DELETE /api/notes/:id/shares/:share` to revoke one link. See [recipient permissions and retention](../platform/identity.md#share-one-document).
+
 ## Try an optional service
 
 Install the data profile with only its required permissions. Import a UTF-8 text file up to 100 KB into the draft, save and reload. The file becomes note text in PostgreSQL. This path works without an object store.

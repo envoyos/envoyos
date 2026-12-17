@@ -18,13 +18,14 @@ const app = Application.make({
     commands: [{ id: "new", name: "New entry", path: "/new" }],
     widgets: [{ id: "drafts", name: "Drafts", text: "Resume writing", path: "/drafts" }]
   },
-  capabilities: { required: [], optional: ["ai.generate"] }
+  intelligence: [{ role: "summary", title: "Summarize", modes: ["text"], streaming: false, tools: false }],
+  capabilities: { required: [], optional: ["intelligence.use"] }
 })
 
-const generation = discover(app, "ai.generate")
+const generation = discover(app, "intelligence.use", "summary")
 ```
 
-Provide `Discovery` from `@envoyos/sdk/Capability` to run this effect. Keep editing available when generation is unconfigured, denied, expired, unavailable or over quota. Enforce grants on the server for each operation.
+Installed route middleware supplies `Discovery` from `@envoyos/sdk/Capability`. Use the testing layer for local examples. Keep editing available when generation is disabled, unconfigured, denied, expired, unavailable or over quota. Enforce grants on the server for each operation. See the [service matrix](../../docs/platform/application-services.md).
 
 Use `Client.session(baseUrl)` from `@envoyos/sdk/Client` with FetchHttpClient.layer and a trusted app API prefix. It sends cookies. Keep the returned CSRF proof in memory. The Session, Branding and Live modules define shared wire formats. Identifiers validates application and model names.
 

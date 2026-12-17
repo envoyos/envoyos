@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest"
-import { Application } from "@envoyos/sdk/Application"
+import { Application, discover } from "@envoyos/sdk/Application"
 import { generateObject, Intelligence } from "@envoyos/sdk/Intelligence"
 import { Measurement } from "@envoyos/sdk/Telemetry"
 import { ConfigProvider, Effect, Fiber, Layer, Schema, Stream } from "effect"
@@ -71,6 +71,10 @@ it.effect(
           assert.strictEqual(input.token, token)
           if (mode === "revoked") return new Response(null, { status: 401 })
           if (mode === "outage") return new Response(null, { status: 503 })
+          if (input._tag === "Discover") {
+            assert.strictEqual(input.resource, "summary")
+            return Response.json({ ...binding, availability: { _tag: "Disabled" } })
+          }
           if (input._tag === "Data") {
             if (input.operation === "telemetry.emit") {
               reports.push(input.payload)
@@ -86,6 +90,8 @@ it.effect(
                   profile: "local",
                   revision: 1,
                   provider: "ollama",
+                  model: "llama",
+                  charge: "settled",
                   text: "",
                   object: { title: "Hello" },
                   tools: [],
@@ -136,6 +142,9 @@ it.effect(
         "/generate",
         Effect.gen(function*() {
           const current = yield* InstalledSession
+          if (mode === "active") {
+            assert.strictEqual((yield* discover(app, "intelligence.use", "summary"))._tag, "Disabled")
+          }
           const measured = Effect.succeed("private contents").pipe(observe("document.write"))
           assert.strictEqual(yield* measured, "private contents")
           assert.strictEqual(
@@ -158,6 +167,7 @@ it.effect(
             privacy: "private"
           })))
           assert.strictEqual(interrupted.reason, "Interrupted")
+          assert.strictEqual(interrupted.charge, "unresolved")
 
           const cache = make<string>(1, 1000)
           const key = {

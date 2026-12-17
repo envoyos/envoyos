@@ -15,6 +15,10 @@ A role identifies a workload within one application. Grant each role separately.
 
 Installed apps request `intelligence.use` and declare their roles in the manifest. Each role states the operations, streaming and tool access the app needs. Until the owner approves the capability and assigns the role, keep the rest of the app available.
 
+Installed AI accepts only the owner. Guests and testers cannot use a model, including external providers. Every request draws against the signed-in owner’s ceilings and each matching app policy. Discovery reports paused profiles and exhausted windows before submission. The gateway rechecks the grant and reserves the full quote at dispatch.
+
+Read `model` on a generation or completed stream frame for the model selected after fallback. A `settled` charge includes the cost in microdollars. An `unresolved` charge keeps the reservation. A gateway failure can include a `receipt` request ID. Retry only transient failures confirmed `uncharged`. Treat a lost response, interrupted stream or duplicate key as uncertain. Never replay the operation under a fresh key to bypass a conflict.
+
 Use the installed request's SDK service. Generate a unique key per invocation. This example sends text only after the owner has assigned a model.
 
 ```ts

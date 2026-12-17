@@ -46,7 +46,7 @@ for profile in data background static; do
       node ../envoyos.mjs app release --dry-run
       node ../Artifacts.mjs "$profile" "$mode"
       if test "$app" = notes || test "$app" = background-headless; then
-        cp ../Smoke.mjs .
+        cp ../Smoke.mjs ../Installed.mjs .
         if test "$profile" = background; then export DATABASE_URL="${DATABASE_URL%/*}/background"; fi
         node Smoke.mjs
       fi

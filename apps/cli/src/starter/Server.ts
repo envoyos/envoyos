@@ -97,7 +97,9 @@ export const steps = [
 export const migrations = migrate(application.id, steps)
 export const verifySchema = verify(application.id, steps)
 `,
-  "shared/Api.ts": `import { OperationId } from "@envoyos/sdk/Identifiers"
+  "shared/Api.ts": `import { Availability } from "@envoyos/sdk/Capability"
+import { Receipt } from "@envoyos/sdk/Notifications"
+import { OperationId } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { application } from "../app.ts"
@@ -124,6 +126,8 @@ const error = [
 
 export const Api = HttpApi.make(application.id).add(
   HttpApiGroup.make("notes").add(
+    HttpApiEndpoint.get("reminders","/reminders",{success:Availability,error}),
+    HttpApiEndpoint.post("remind","/notes/:id/remind",{params,payload:Schema.Struct({operation:OperationId}),success:Schema.Union([Receipt,Availability]),error}),
     HttpApiEndpoint.get("bootstrap","/bootstrap",{success:Bootstrap,error}),
     HttpApiEndpoint.get("list","/notes",{query:{before:Schema.optionalKey(params.id)},success:Page,error}),
     HttpApiEndpoint.post("create","/notes",{payload:Save,success:Note,error}),
@@ -135,6 +139,11 @@ export const Api = HttpApi.make(application.id).add(
 )
 `,
   "server/Notes.ts": `import { InstalledSession } from "@envoyos/runtime/Installed"
+import { notifications } from "@envoyos/runtime/Notifications"
+import { discover } from "@envoyos/sdk/Application"
+import { Discovery } from "@envoyos/sdk/Capability"
+import { Notifications } from "@envoyos/sdk/Notifications"
+import { application } from "../app.ts"
 import { observe } from "@envoyos/runtime/Telemetry"
 ${
   jobs
@@ -151,6 +160,12 @@ const failure = (error:unknown) => error instanceof Missing || error instanceof 
 const principal = Effect.serviceOption(InstalledSession).pipe(Effect.map(session =>
   Option.isSome(session) ? session.value.actor.id : "local"
 ))
+
+const reminders = Effect.gen(function*(){
+  const discovery = yield* Effect.serviceOption(Discovery)
+  if (Option.isNone(discovery)) return {_tag:"NotConfigured"} as const
+  return yield* discover(application,"notifications.send","review").pipe(Effect.provideService(Discovery,discovery.value))
+})
 
 const group = HttpApiBuilder.group(Api,"notes",Effect.fn(function*(api){
   const sql = yield* SqlClient.SqlClient
@@ -185,6 +200,24 @@ const group = HttpApiBuilder.group(Api,"notes",Effect.fn(function*(api){
   })).pipe(Effect.mapError(failure))
 
   return api.handleAll({
+    reminders: () => reminders,
+    remind: ({params,payload}) => Effect.gen(function*(){
+      const state = yield* reminders
+      if (state._tag !== "Available") return state
+      const [note] = yield* sql\`SELECT id FROM notes WHERE id=\${params.id}${jobs ? " AND NOT trashed" : ""}\`
+      if (!note) return yield* new Missing()
+      const session = yield* Effect.serviceOption(InstalledSession)
+      if (Option.isNone(session)) return {_tag:"Denied"} as const
+
+      return yield* Effect.gen(function*(){
+        const inbox = yield* Notifications
+        return yield* inbox.send({
+          category:"review",title:"Review a note",summary:"Open Notes to review your saved note.",
+          urgency:"normal",dedupe:params.id+"."+payload.operation,group:params.id
+        })
+      }).pipe(Effect.provide(notifications),Effect.provideService(InstalledSession,session.value),
+        Effect.catchTag("ServiceError", error=>Effect.succeed(error.reason==="Denied" ? {_tag:"Denied"} as const : {_tag:"Unavailable"} as const)))
+    }).pipe(Effect.mapError(failure)),
     list: ({query}) => list(query.before).pipe(observe("document.read"),Effect.mapError(failure)),
     create: ({payload}) => save(payload),
     update: ({params,payload}) => save(payload,params.id),

@@ -3,8 +3,8 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Archive, ImportRejected, type Manifest, type Report } from "@envoyos/sdk/Portability"
-import type { Reference } from "@envoyos/sdk/Resource"
+import { Archive, ImportRejected, type Manifest, Report } from "@envoyos/sdk/Portability"
+import { Reference } from "@envoyos/sdk/Resource"
 import { Effect, Schema } from "effect"
 import { createHash } from "node:crypto"
 
@@ -23,8 +23,10 @@ const validate = Effect.fnUntraced(function*(archive: typeof Archive.Type) {
   if (hash(archive.manifest) !== archive.sha256) {
     return yield* new ImportRejected({ reason: "Integrity" })
   }
+  let bytesRequired = 0
   for (const file of archive.manifest.objects) {
     const bytes = Buffer.from(file.base64, "base64")
+    bytesRequired += bytes.length
     if (
       bytes.toString("base64") !== file.base64 || bytes.length > 1_048_576 ||
       createHash("sha256").update(bytes).digest("hex") !== file.sha256
@@ -32,6 +34,8 @@ const validate = Effect.fnUntraced(function*(archive: typeof Archive.Type) {
       return yield* new ImportRejected({ reason: "Integrity" })
     }
   }
+
+  return bytesRequired
 })
 
 /**
@@ -59,11 +63,22 @@ export const plan = Effect.fn("Portability.plan")(function*(archive: typeof Arch
   application: string
   installation: string
   occupied: ReadonlySet<string>
+  availableBytes: number
+  allowImport: boolean
+  accepts: (kind: string, content: Schema.Json) => boolean
   replacements?: ReadonlyArray<{ from: Reference; to: Reference }>
 }) {
-  yield* validate(archive)
+  const bytesRequired = yield* validate(archive)
   const { manifest } = archive
   const conflicts: Array<string> = []
+  if (!Schema.is(Reference.fields.installation)(target.installation)) {
+    return yield* new ImportRejected({ reason: "InvalidContent" })
+  }
+  if (target.allowImport !== true) conflicts.push("Import denied")
+  if (!Number.isSafeInteger(target.availableBytes) || target.availableBytes < bytesRequired) {
+    conflicts.push("Insufficient storage")
+  }
+
   if (manifest.application !== target.application) conflicts.push("Wrong application")
   const objects = new Set(manifest.objects.map((file) => file.id))
   if (objects.size !== manifest.objects.length) conflicts.push("Duplicate attachment IDs")
@@ -71,7 +86,8 @@ export const plan = Effect.fn("Portability.plan")(function*(archive: typeof Arch
   const mapped = new Map<string, Reference>()
   const revisions = new Map<string, number>()
   const referenced = new Set<string>()
-  for (const { origin, attachments } of manifest.records) {
+  for (const { origin, content, attachments } of manifest.records) {
+    if (!target.accepts(origin.kind, content)) conflicts.push("Unsupported record " + origin.id)
     if (origin.installation !== manifest.installation || mapped.has(key(origin))) {
       conflicts.push("Invalid or duplicate origin " + origin.id)
     }
@@ -105,7 +121,13 @@ export const plan = Effect.fn("Portability.plan")(function*(archive: typeof Arch
     })
   }))
   const review = hash([archive.sha256, target.installation, records, conflicts])
-  return { destination: target.installation, review, records, conflicts } satisfies typeof Report.Type
+  return yield* Schema.decodeUnknownEffect(Report, { onExcessProperty: "error" })({
+    destination: target.installation,
+    review,
+    records,
+    conflicts,
+    bytesRequired
+  }).pipe(Effect.mapError(() => new ImportRejected({ reason: "InvalidContent" })))
 })
 
 /**

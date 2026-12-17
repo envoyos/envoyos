@@ -12,10 +12,22 @@ import { InstalledSession } from "./Installed.ts"
 
 const decode = <A>(schema: Schema.Decoder<A>, value: Schema.Json) => {
   if (
-    Schema.is(Schema.Struct({ failure: ServiceError.fields.reason, constraint: ServiceError.fields.constraint }))(value)
+    Schema.is(
+      Schema.Struct({
+        failure: ServiceError.fields.reason,
+        constraint: ServiceError.fields.constraint,
+        charge: ServiceError.fields.charge,
+        receipt: ServiceError.fields.receipt
+      })
+    )(value)
   ) {
     return Effect.fail(
-      new ServiceError({ reason: value.failure, ...(value.constraint ? { constraint: value.constraint } : {}) })
+      new ServiceError({
+        reason: value.failure,
+        ...(value.charge && { charge: value.charge }),
+        ...(value.receipt && { receipt: value.receipt }),
+        ...(value.constraint ? { constraint: value.constraint } : {})
+      })
     )
   }
   return Schema.decodeUnknownEffect(schema)(value).pipe(
@@ -33,7 +45,14 @@ const invoke = Effect.fnUntraced(function*<A>(
   payload: Schema.Json
 ) {
   const session = yield* InstalledSession
-  const value = yield* session.invoke(operation, resource, payload).pipe(Effect.mapError(unavailable))
+  const value = yield* session.invoke(operation, resource, payload).pipe(
+    Effect.mapError((error) =>
+      operation === "intelligence.use" && !(error instanceof AccessDenied) &&
+        Schema.is(Schema.Struct({ action: Schema.Literals(["structured", "generate", "embed"]) }))(payload)
+        ? new ServiceError({ reason: "Unknown", charge: "unresolved" })
+        : unavailable(error)
+    )
+  )
   return yield* decode(schema, value)
 })
 
@@ -77,7 +96,11 @@ export const services = Layer.effectContext(Effect.gen(function*() {
       if (!session.stream) return Stream.fail(new ServiceError({ reason: "Unavailable" }))
       let completed = false
       return session.stream(prompt.role, { action: "stream", prompt }).pipe(
-        Stream.mapError(unavailable),
+        Stream.mapError((error) =>
+          error instanceof AccessDenied
+            ? unavailable(error)
+            : new ServiceError({ reason: "Interrupted", charge: "unresolved" })
+        ),
         Stream.mapEffect((frame) => decode(Chunk, frame)),
         Stream.tap((frame) =>
           Effect.sync(() => {
@@ -85,7 +108,9 @@ export const services = Layer.effectContext(Effect.gen(function*() {
           })
         ),
         Stream.concat(
-          Stream.suspend(() => completed ? Stream.empty : Stream.fail(new ServiceError({ reason: "Interrupted" })))
+          Stream.suspend(() =>
+            completed ? Stream.empty : Stream.fail(new ServiceError({ reason: "Interrupted", charge: "unresolved" }))
+          )
         )
       )
     })

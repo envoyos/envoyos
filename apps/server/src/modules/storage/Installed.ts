@@ -15,11 +15,11 @@ import { sharing } from "@envoyos/sharing/Shares"
 import { type Access, UploadError } from "@envoyos/storage/Contract"
 import { lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
-import { collectionId } from "@envoyos/storage/uploads/Collections"
+import { checkCollection, collectionId } from "@envoyos/storage/uploads/Collections"
 import { authorize, pending } from "@envoyos/storage/uploads/Lifecycle"
-import { lockQuota } from "@envoyos/storage/uploads/Quota"
+import { inventory, lockQuota } from "@envoyos/storage/uploads/Quota"
 import { collections, objects, processingJobs, uploads } from "@envoyos/storage/uploads/Schema"
-import { complete, sign, start } from "@envoyos/storage/uploads/Uploads"
+import { abort, complete, sign, start } from "@envoyos/storage/uploads/Uploads"
 import { and, eq, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { scanProvider } from "../processing/Files.ts"
@@ -27,9 +27,16 @@ import { runJob } from "../processing/Jobs.ts"
 import { collect } from "../processing/Transport.ts"
 import { resourceVersion } from "./Access.ts"
 
+const usesProvider = (operation: string) =>
+  operation === "storage.objects.read" || operation === "storage.objects.reserve" ||
+  operation === "storage.objects.write" ||
+  operation === "storage.objects.publish" || operation === "storage.processing.run"
+
 const id = Schema.String.check(Schema.isUUID())
 const target = Schema.Struct({ id })
 const part = Schema.Struct({ id, offset: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)) })
+const cancel = Schema.Struct({ id, abort: Schema.Literal(true) })
+const download = Schema.Struct({ id, download: Schema.Literal(true) })
 const signed = Schema.Struct({ id, number: Schema.Int })
 const inline = Schema.Struct({ id, body: Schema.String.check(Schema.isMaxLength(1398104)) })
 const publish = Schema.Struct({ id, consent: Schema.Boolean })
@@ -55,6 +62,11 @@ export const storageOperation = Effect.fn("Installed.storage")(
       })
     }
     yield* access.check(tx, "use", 0)
+    if (
+      operation !== "storage.processing.run" && usesProvider(operation) && !(yield* StorageProvider).locations.length
+    ) {
+      return { storageFailure: "NotConfigured" } as const
+    }
     const file = Effect.fnUntraced(function*(objectId: string) {
       const row = yield* lookup(tx, access, objectId, now)
       if (!row || row.collectionId !== collection) return yield* denied
@@ -93,6 +105,10 @@ export const storageOperation = Effect.fn("Installed.storage")(
     if (operation === "storage.objects.write" && Schema.is(target)(payload)) {
       const row = yield* authorize(access, payload.id, true)
       if (row.collectionId !== collection) return yield* denied
+      if (Schema.is(cancel)(payload)) {
+        yield* abort(access, row.id)
+        return true
+      }
       yield* pending(row)
       if (Schema.is(signed)(payload)) return yield* sign(access, row.id, payload.number)
       if (!Schema.is(inline)(payload) || row.bytes > 1024 ** 2) return yield* denied
@@ -142,6 +158,10 @@ export const storageOperation = Effect.fn("Installed.storage")(
       }
       if (!Schema.is(target)(payload)) return yield* denied
       const row = yield* file(payload.id)
+      if (Schema.is(download)(payload)) {
+        const url = yield* (yield* StorageProvider).signRead(row.location, row.key, row.name)
+        return { url, bytes: row.bytes, sha256: row.sha256 }
+      }
       if (Schema.is(part)(payload)) {
         const { offset } = payload
         if (offset >= row.bytes) return yield* denied
@@ -216,5 +236,42 @@ export const storageOperation = Effect.fn("Installed.storage")(
       return { id: result.id, token: result.fragment }
     }
     return yield* denied
+  }
+)
+
+/** Presentation hint only. Reservation, publication and reads check current authority again. @internal */
+export const storageAvailability = Effect.fnUntraced(
+  function*(call: Call, installation: Installation, resource: string | undefined, operation: string) {
+    const { id: app, release } = installation
+    if (
+      call.actor?.kind !== "owner" || !installation.grants.includes(operation) ||
+      (resource !== undefined && !release.manifest.resources?.some((item) => item.name === resource))
+    ) return { _tag: "Denied" } as const
+    if (yield* blocked(call.tx, "storage", [app])) return { _tag: "Disabled" } as const
+    if (usesProvider(operation) && !(yield* StorageProvider).locations.length) return { _tag: "NotConfigured" } as const
+
+    if (operation === "storage.objects.reserve") {
+      const usage = (yield* inventory(call.tx, [app], call.actor.id))(app)
+      if (usage.stored + usage.reserved >= usage.limit) return { _tag: "QuotaExceeded" } as const
+      if (resource !== undefined) {
+        const scope = { app, owner: call.actor.id, collectionId: collectionId(app, resource) }
+        const full = yield* checkCollection(call.tx, scope, undefined, 1).pipe(
+          Effect.as(false),
+          Effect.catchTag("UploadError", () => Effect.succeed(true))
+        )
+        if (full) return { _tag: "QuotaExceeded" } as const
+      }
+    }
+
+    return { _tag: "Available" } as const
+  }
+)
+
+/** Return expected transfer failures as data on the installed application channel only. @internal */
+export const installedStorageOperation = Effect.fnUntraced(
+  function*(call: Call, installation: Installation, operation: string, resource: string, payload: Schema.Json) {
+    return yield* storageOperation(call, installation, operation, resource, payload).pipe(
+      Effect.catchTag("UploadError", (error) => Effect.succeed({ storageFailure: error.reason }))
+    )
   }
 )

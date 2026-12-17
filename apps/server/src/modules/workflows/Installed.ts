@@ -20,7 +20,7 @@ import { eq } from "drizzle-orm"
 import { ByteSize, Effect, Schema } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { serve } from "../identity/Services.ts"
-import { storageOperation } from "../storage/Installed.ts"
+import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { publishInstalled } from "../events/Publish.ts"
@@ -161,14 +161,16 @@ export const workerRoutes = (config: Pick<ServerConfig, "domain" | "suffix">, wo
           return { value }
         }
         if (op.capability === "notifications.send") {
-          return (yield* notify(
-            owner,
-            installation,
-            op.resource,
-            op.payload,
-            tx,
-            Schema.is(TelegramProof)(checkpoint) ? checkpoint.link : undefined
-          )).id
+          return {
+            value: yield* notify(
+              owner,
+              installation,
+              op.resource,
+              op.payload,
+              tx,
+              Schema.is(TelegramProof)(checkpoint) ? checkpoint.link : undefined
+            )
+          }
         }
         return yield* publishInstalled(
           { owner, apps: [installation.id], trace: call.traceId, fresh: false },

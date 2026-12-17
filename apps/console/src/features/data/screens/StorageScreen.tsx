@@ -6,11 +6,14 @@
 import { AppLabel } from "@envoyos/react-host/AppLabel"
 import { ChevronRightIcon } from "@envoyos/ui/icons"
 import { Outlet } from "@tanstack/react-router"
+import { Schema } from "effect"
 import { Inspector } from "../../../components/Inspector.tsx"
 import { StatGrid } from "../../../components/StatGrid.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { bytes } from "../../../lib/collection.ts"
 import { keyOf } from "../../../lib/records.ts"
+
+const principals = Schema.Array(Schema.Struct({ principal: Schema.String, used: Schema.Int, reserved: Schema.Int }))
 
 /**
  * @stability unstable
@@ -69,6 +72,12 @@ export function StorageScreen() {
                   <p className="mt-1 text-xs text-fg-muted font-normal">
                     {Number(row.objects).toLocaleString()} objects
                   </p>
+                  {Schema.is(principals)(row.principals) &&
+                    row.principals.map((person) => (
+                      <p key={person.principal} className="mt-1 text-xs text-fg-muted font-normal whitespace-normal">
+                        {person.principal} · {bytes(person.used)} used · {bytes(person.reserved)} reserved
+                      </p>
+                    ))}
                 </div>
                 <div className="col-span-2 row-start-2 @min-[650px]:col-span-1 @min-[650px]:row-start-auto">
                   <div className="flex justify-between items-center gap-2 mb-2 text-xs tabular-nums">

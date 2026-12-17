@@ -3,16 +3,24 @@ import type { Installation } from "@envoyos/applications/Registry"
 import { installations } from "@envoyos/applications/Schema"
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
+import type { Credentials } from "@envoyos/identity/Credentials"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { sharing } from "@envoyos/sharing/Shares"
+import type { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { eq } from "drizzle-orm"
-import { Clock, ConfigProvider, Effect, Schema } from "effect"
+import { Clock, ConfigProvider, Effect, Schema, Stream } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 import sharp from "sharp"
+import { InstalledSession } from "../../../../packages/runtime/src/Installed.ts"
+import * as Storage from "../../../../packages/runtime/src/Storage.ts"
 import { resourceVersion } from "../../src/modules/storage/Access.ts"
-import { storageOperation } from "../../src/modules/storage/Installed.ts"
+import {
+  installedStorageOperation,
+  storageAvailability,
+  storageOperation
+} from "../../src/modules/storage/Installed.ts"
 import { storageInventory } from "../../src/modules/storage/Inventory.ts"
 
 /** @internal */
@@ -96,6 +104,10 @@ export const installedStorage = Effect.gen(function*() {
   })
   yield* invoke("objects.configure", { mediaTypes: ["text/plain"], retentionMs: 86400000, limitBytes: 6 })
   yield* Effect.flip(invoke("objects.reserve", { ...input, key: randomUUID(), mediaType: "image/png" }))
+  const cancelled = yield* reserve()
+  yield* invoke("objects.write", { id: cancelled.id, abort: true })
+  yield* invoke("objects.write", { id: cancelled.id, abort: true })
+  assert.containsSubset(yield* invoke("objects.read", { capacity: true }), { reserved: 0 })
   const first = yield* put()
   assert.strictEqual(first.version, 1)
   const job = { id: first.id, kind: "metadata", consent: false }
@@ -135,6 +147,71 @@ export const installedStorage = Effect.gen(function*() {
   const second = yield* put(first.id)
   assert.strictEqual(second.version, 2)
   yield* Effect.flip(reserve())
+  const wire = (operation: string, resource: string, payload: Schema.Json) =>
+    db.transaction((tx) => installedStorageOperation({ ...request, tx }, installation, operation, resource, payload))
+  assert.deepStrictEqual(yield* wire("storage.objects.reserve", "entry", { ...input, key: randomUUID() }), {
+    storageFailure: "QuotaExceeded"
+  })
+  const link = yield* invoke("objects.read", { ...read, download: true }).pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ url: Schema.String })))
+  )
+  const fetched = yield* Effect.tryPromise(async () => Buffer.from(await (await fetch(link.url)).arrayBuffer()))
+  assert.deepStrictEqual(fetched, body)
+  yield* Effect.flip(invoke("objects.read", { ...read, download: true }, "draft"))
+  assert.isTrue(
+    yield* Effect.isFailure(
+      db.transaction((tx) =>
+        storageOperation(
+          { ...request, tx, actor: { ...actor, id: randomUUID() } },
+          installation,
+          "storage.objects.read",
+          "entry",
+          { ...read, download: true }
+        )
+      )
+    )
+  )
+  const availability = (operation: string) =>
+    db.transaction((tx) => storageAvailability({ ...request, tx }, installation, "entry", operation))
+  assert.strictEqual((yield* availability("storage.objects.read"))._tag, "Available")
+  const rows = yield* db.transaction((tx) => storageInventory({ ...request, tx }, "storage"))
+  assert.containsSubset(rows[0], { principals: [{ principal: "Owner", used: 6, reserved: 0 }] })
+  assert.strictEqual((yield* availability("storage.objects.reserve"))._tag, "QuotaExceeded")
+  const ctx = yield* Effect.context<Database | StorageProvider | Credentials>()
+  const session: typeof InstalledSession.Service = {
+    installation: installation.id,
+    name: "Receipts",
+    actor,
+    revision: 1,
+    csrf: "test",
+    invoke: (operation, resource, payload) =>
+      wire(operation, resource, payload).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Json)),
+        Effect.provide(ctx),
+        Effect.orDie
+      ),
+    check: () => Effect.die("unexpected check")
+  }
+  const upload = Effect.gen(function*() {
+    const chunk = Buffer.alloc(5 * 1024 ** 2 + 1, 23)
+    const proposal = { ...input, bytes: chunk.length, sha256: sha256Hex(chunk), key: randomUUID() }
+    const stream = Stream.make(chunk.subarray(0, 12), chunk.subarray(12))
+    const expired = Storage.uploadStream("draft", proposal, stream).pipe(
+      Effect.provideService(FetchHttpClient.Fetch, () => Promise.resolve(new Response(null, { status: 403 })))
+    )
+    assert.containsSubset(yield* Effect.flip(expired), { reason: "Expired" })
+    assert.strictEqual((yield* Storage.capacity("draft")).reserved, proposal.bytes)
+    const result = yield* Storage.uploadStream("draft", proposal, stream)
+    const signed = yield* Storage.download("draft", result.id)
+    assert.strictEqual(signed.sha256, proposal.sha256)
+    yield* Storage.remove("draft", result.id)
+    assert.containsSubset(
+      yield* Effect.flip(Storage.uploadStream("draft", { ...proposal, key: randomUUID() }, Stream.succeed(body))),
+      { reason: "Integrity" }
+    )
+    assert.strictEqual((yield* Storage.capacity("draft")).reserved, 0)
+  })
+
   assert.containsSubset(yield* invoke("objects.read", { capacity: true }), { used: 6, reserved: 0 })
   assert.containsSubset(yield* redeem(fixed.token), { file: { id: first.id } })
   assert.containsSubset(yield* redeem(live.token), { file: { id: second.id } })
@@ -172,6 +249,7 @@ export const installedStorage = Effect.gen(function*() {
   assert.containsSubset(yield* invoke("objects.read", { capacity: true }), { used: 0, reserved: 0, retained: 3 })
   const inventory = yield* db.transaction((tx) => storageInventory({ ...request, tx }, "storage"))
   assert.containsSubset(inventory[0], { id: installation.id, retained: 3, bytes: 0, objects: 0 })
+  yield* upload.pipe(Effect.provideService(InstalledSession, session))
   const original = yield* invoke("objects.reserve", { ...input, key: randomUUID() })
   const { id } = yield* Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String }))(original)
   yield* invoke("objects.write", { id, body: body.toString("base64") })

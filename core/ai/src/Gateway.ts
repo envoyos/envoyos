@@ -18,6 +18,13 @@ import { validators } from "./generation/Structured.ts"
 import { access, resolve } from "./Models.ts"
 import { dispatch, prepare } from "./providers/Transport.ts"
 
+/** @internal */
+export const chargeStatus = (error: AIError) =>
+  error.charge ??
+    (["Unknown", "Conflict", "Interrupted", "Malformed"].includes(error.reason)
+      ? "unresolved" as const
+      : "uncharged" as const)
+
 type Emit = (chunk: typeof AI.chunk.Type) => Effect.Effect<void>
 
 // The provider may already have billed, so a ledger failure here must never read as a safe `Unavailable`.
@@ -71,6 +78,7 @@ const run = Effect.fn("AI.generate")(function*(
         profile: row.profile,
         revision: row.revision,
         provider: row.provider,
+        model: row.model,
         reserved: row.reserved
       }
 
@@ -100,7 +108,13 @@ const run = Effect.fn("AI.generate")(function*(
       ))
 
       if (Exit.isFailure(response)) {
-        const error = Option.getOrElse(Cause.findErrorOption(response.cause), () => reject("Interrupted"))
+        const original = Option.getOrElse(Cause.findErrorOption(response.cause), () => reject("Interrupted"))
+        const reason = first !== null && uncharged(original.reason) ? "Unknown" : original.reason
+        const error = new AIError({
+          reason,
+          charge: uncharged(reason) ? "uncharged" : "unresolved",
+          receipt: row.id
+        })
 
         yield* settle(
           row.id,
@@ -115,14 +129,23 @@ const run = Effect.fn("AI.generate")(function*(
           return { retry: error } as const
         }
 
-        return yield* Effect.failCause(response.cause)
+        if (Cause.hasInterrupts(response.cause) || Cause.hasDies(response.cause)) {
+          return yield* Effect.failCause(response.cause)
+        }
+        return yield* error
       }
 
       const { counts, payload } = response.value
       const cost = yield* settle(row.id, profile, first ?? (yield* Clock.currentTimeMillis), counts)
 
       return {
-        result: { ...metadata, ...payload, ...(counts ? { usage: counts } : {}), cost },
+        result: {
+          ...metadata,
+          ...payload,
+          ...(counts ? { usage: counts } : {}),
+          cost,
+          charge: cost === null ? "unresolved" as const : "settled" as const
+        },
         started: first !== null
       } as const
     }))
@@ -209,9 +232,15 @@ export const stream = (
     if (outcome._tag === "Success") {
       yield* emit({ type: "completed", result: outcome.success })
     } else {
-      const { reason, constraint } = outcome.failure
+      const { reason, constraint, receipt } = outcome.failure
 
-      yield* emit({ type: "failed", reason, ...(constraint && { constraint }) })
+      yield* emit({
+        type: "failed",
+        reason,
+        charge: chargeStatus(outcome.failure),
+        ...(receipt && { receipt }),
+        ...(constraint && { constraint })
+      })
     }
 
     yield* Queue.end(queue)

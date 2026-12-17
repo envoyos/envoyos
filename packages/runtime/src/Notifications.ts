@@ -5,7 +5,7 @@
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
-import { Notifications } from "@envoyos/sdk/Notifications"
+import { Notifications, Receipt } from "@envoyos/sdk/Notifications"
 import { Effect, Layer, Schema } from "effect"
 
 import { InstalledSession } from "./Installed.ts"
@@ -33,7 +33,7 @@ export const notifications = Layer.effect(
           return yield* new ServiceError({ reason: result.failure })
         }
 
-        return yield* Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String.check(Schema.isUUID()) }))(result)
+        return yield* Schema.decodeUnknownEffect(Receipt)(result)
           .pipe(
             Effect.mapError(() => new ServiceError({ reason: "Malformed" }))
           )

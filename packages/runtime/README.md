@@ -41,13 +41,21 @@ Run migrations with a dedicated role. At startup call `verify(application.id, st
 
 Add `migration` from `@envoyos/runtime/Sync` as one numbered step. Each stream has one audience. Authorize every request before selecting a stream and derive the principal from the session. Validate document fields before `push`. Pass null as the first cursor to `pull`, then send the last durably saved cursor. A reset replaces the snapshot. Keep local edits until accepted. A conflict returns both versions. A retry must reuse the same operation ID and content. Revoke a compromised login as well as its sync device.
 
-`@envoyos/runtime/Portability` exports `pack`, `plan` and `restore`. Pass allowlisted fields only. Verify the archive’s source separately, since checksums detect corruption but cannot prove origin. Show conflicts before importing. Supply authorized replacements for foreign links, then recompute the review under a database transaction. Never restore a source grant. The Journal starter demonstrates inline objects up to 1 MiB each.
+`@envoyos/runtime/Portability` exports `pack`, `plan` and `restore`. Pass allowlisted fields only. Verify the archive’s source separately, since checksums detect corruption but cannot prove origin. Show conflicts before importing. Supply authorized replacements for foreign links, then recompute the review under a database transaction. Never restore a source grant. Each inline object can contain up to 1 MiB. Supply the current import permission as `allowImport`, the remaining quota as `availableBytes` and a pure `accepts(kind, content)` schema check. Read `bytesRequired` and `conflicts` from the plan. Refresh permissions, free space and occupied IDs before calling `restore`. The plan reserves no space.
 
 ## Installed data
 
 Use `@envoyos/runtime/Search` to project the title, content and relative path of a declared resource kind. Write pending changes in the same local transaction as the document. Retry delivery until acknowledged. Send deletion markers with their revision. Always check the caller again when opening a result.
 
-Create a process-local cache with `make<A>(capacity, ttlMs)` from `@envoyos/runtime/Cache`. Pass a resource reference, operation and variant to `read`, along with the local authorization and load effects. Every hit checks both the installation and the local permission. Use `purge` for one representation and `stats` for local counters. Give each audience a separate cache key.
+Create a process-local cache with `make<A>(capacity, ttlMs)` from `@envoyos/runtime/Cache`. Pass a resource reference, operation and variant to `read`, along with the local authorization and load effects. Every hit checks both the installation and the local permission. Use `purge` for one representation and `stats` for local counters. Call `invalidate(reference)` on withdrawal. It clears every cached revision and variant of that resource for all actors in the installation and rejects outstanding fills. The caller still owns local authorization.
+
+## Local live updates
+
+Create one `make(application)` from `@envoyos/runtime/Live` per API process. Declare each topic in the app manifest. After commit call `live.publish(reference, "note.updated")`. The process sends only a hint. Publish durable business events separately through the outbox.
+
+In an installed route, return `live.subscribe(reference, "notes.read", current, after)`. Use a server-chosen reference and operation. The `current` effect must check local access and return the current revision or null if access ended. The runtime also checks issuer access on entry, on each wake-up and after five idle seconds. Issuer outages fail the stream. A denied grant ends it with `revoked`.
+
+Reconnect with the last revision fetched through the authorized API. An absent cursor, gap, restart with changed data or missed local signal produces `refresh`. Fetch again on either a hint or a refresh. Drop the view on revocation. No broker or durable message history is required.
 
 ## Installed services
 

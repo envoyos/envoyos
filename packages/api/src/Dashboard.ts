@@ -86,7 +86,17 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
     query: { before: Schema.optionalKey(uuid) },
     error: workflowErrors,
     success: Schema.Array(
-      Schema.Record(text, Schema.Union([text, Schema.Number, Schema.Boolean, Schema.Null, Schema.Array(text)]))
+      Schema.Record(
+        text,
+        Schema.Union([
+          text,
+          Schema.Number,
+          Schema.Boolean,
+          Schema.Null,
+          Schema.Array(text),
+          Schema.Array(Schema.Struct({ principal: text, used: Schema.Int, reserved: Schema.Int }))
+        ])
+      )
     )
   }),
   HttpApiEndpoint.post("changeAccess", "/system/access/:id", {

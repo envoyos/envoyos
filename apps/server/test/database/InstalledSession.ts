@@ -1,6 +1,7 @@
 import { assert } from "@effect/vitest"
 import { save } from "@envoyos/agents/Definitions"
 import { tick, worker } from "@envoyos/agents/Runner"
+import * as Budgets from "@envoyos/ai/Budgets"
 import { configure } from "@envoyos/ai/Models"
 import { Reply } from "@envoyos/api/Installed"
 import { allowsLogin, decide, listActive, requireCredential } from "@envoyos/applications/Registry"
@@ -11,6 +12,7 @@ import { invitationAccess, invite } from "@envoyos/identity/access/Invitations"
 import { owner as ownerTable } from "@envoyos/identity/passkeys/Schema"
 import { issueCode, login, resolve } from "@envoyos/identity/Sessions"
 import { resolveBranding } from "@envoyos/protocol/Branding"
+import { Receipt } from "@envoyos/sdk/Notifications"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpRouter } from "effect/http"
@@ -90,10 +92,36 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   if (session._tag !== "Session") return assert.fail("Expected an app session")
   assert.strictEqual(session.actor.id, actor.id)
   const read = { _tag: "Check", token: result.token, operation: "entries.read", resource: "entry" }
+  const discovery = { ...read, _tag: "Discover" }
+  assert.containsSubset(yield* post(discovery), { availability: { _tag: "Available" } })
+  assert.containsSubset(yield* post({ ...discovery, operation: "entries.write" }), { availability: { _tag: "Denied" } })
+  assert.containsSubset(yield* post({ ...discovery, operation: "connections.list" }), {
+    availability: { _tag: "Available" }
+  })
+  assert.strictEqual((yield* send(discovery, tasks.credential)).status, 401)
+
   const query = { ...read, _tag: "Data", operation: "intelligence.use", resource: "summary" }
   const prompt = { role: "summary", key: randomUUID(), input: "Private entry", privacy: "private" }
   const generate = { ...query, payload: { action: "generate", prompt } }
   yield* db.insert(ownerTable).values({ id: actor.id })
+
+  const inbox = {
+    ...query,
+    operation: "notifications.send",
+    resource: "review",
+    payload: {
+      category: "review",
+      title: "Review",
+      summary: "Open Notes.",
+      urgency: "normal",
+      dedupe: "review1",
+      group: "notes"
+    }
+  }
+  const receipt = yield* post(inbox)
+  if (receipt._tag !== "Data") return assert.fail("Expected a notification receipt")
+  assert.isTrue(Schema.is(Receipt)(receipt.value))
+  assert.deepEqual(yield* post(inbox), receipt)
 
   const token = { backend: actor.id, release: "1.0.0" }
   const background = { ...generate, token }
@@ -108,7 +136,7 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     (yield* send({ ...background, operation: "connections.list", resource: "bindings", payload: {} })).status,
     401
   )
-  assert.containsSubset(yield* post({ ...background, operation: "notifications.send" }), {
+  assert.containsSubset(yield* post({ ...background, operation: "telegram.commands" }), {
     allowed: false,
     value: null
   })
@@ -146,9 +174,16 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
     streaming: true,
     pricing: { revision: 1, input: 1000000, output: 1000000 }
   } as const
+  const discoverModel = { ...query, _tag: "Discover" }
+  assert.containsSubset(yield* post(discoverModel), { availability: { _tag: "NotConfigured" } })
   yield* configure(principal, config).pipe(Effect.provide(services))
+  assert.containsSubset(yield* post(discoverModel), { availability: { _tag: "Available" } })
+  const cap = yield* Budgets.configure(principal, { period: "day", app: journal.id, limit: 100000, requests: 0 })
+  assert.containsSubset(yield* post(discoverModel), { availability: { _tag: "QuotaExceeded" } })
+  assert.containsSubset(yield* post(generate), { value: { failure: "Budget", charge: "uncharged" } })
+  yield* Budgets.remove(principal, cap.id)
   assert.containsSubset(yield* post({ ...generate, resource: "other" }), { value: { failure: "Denied" } })
-  assert.containsSubset(yield* post(generate), { value: { text: "Done", cost: 8 } })
+  assert.containsSubset(yield* post(generate), { value: { text: "Done", cost: 8, model: "test", charge: "settled" } })
   assert.containsSubset(yield* post(generate), { value: { failure: "Conflict" } })
 
   const stream = yield* send({ ...query, payload: { action: "stream", prompt: { ...prompt, key: randomUUID() } } })
@@ -156,7 +191,9 @@ export const exerciseSession = Effect.fnUntraced(function*(db: Database["Service
   const frames = (yield* Effect.promise(() => stream.text())).trim().split("\n").map((line) =>
     Schema.decodeUnknownSync(Schema.fromJsonString(Reply))(line)
   )
-  assert.containsSubset(frames.at(-1), { value: { type: "completed", result: { cost: 11 } } })
+  assert.containsSubset(frames.at(-1), {
+    value: { type: "completed", result: { cost: 11, model: "test", charge: "settled" } }
+  })
   assert.deepStrictEqual(calls, ["test", "test"])
 
   yield* configure(principal, { ...config, model: "test-agent", revision: 1 }).pipe(Effect.provide(services))

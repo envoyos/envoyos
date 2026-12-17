@@ -341,12 +341,15 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
         const served = yield* generate(actor, "alpha", prompt())
 
-        assert.strictEqual(served.profile, "backup")
+        assert.containsSubset(served, { profile: "backup", model: "test", charge: "settled" })
         assert.deepEqual(calls, ["down", "test"])
 
         yield* Models.configure(actor, { ...profile, name: "backup", revision: 1, enabled: false })
 
-        assert.strictEqual((yield* Effect.flip(generate(actor, "alpha", prompt()))).reason, "Unavailable")
+        assert.containsSubset(yield* Effect.flip(generate(actor, "alpha", prompt())), {
+          reason: "Unavailable",
+          charge: "uncharged"
+        })
         assert.deepEqual(calls, ["down", "test", "down"])
 
         const outages = (yield* Budgets.usage(actor)).filter((row) => row.model === "down")
@@ -412,7 +415,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         const blocked = yield* stream(actor, "alpha", { ...prompt(), profile: "classification" }, { requireRole: true })
           .pipe(Stream.runCollect)
 
-        assert.deepStrictEqual(blocked, [{ type: "failed", reason: "Budget", constraint: rejected.constraint }])
+        assert.deepStrictEqual(blocked, [{
+          type: "failed",
+          reason: "Budget",
+          charge: "uncharged",
+          constraint: rejected.constraint
+        }])
         assert.strictEqual((yield* run("drafting")).cost, 30000)
 
         yield* install(5, 0, start + 86400000)
@@ -529,6 +537,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         )
 
         assert.strictEqual(malformed.reason, "Malformed")
+        assert.strictEqual(malformed.charge, "unresolved")
 
         const ledger = yield* Budgets.usage(actor)
 
@@ -536,6 +545,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
         assert.strictEqual(ledger.find((row) => row.model === "cloud")?.cost, 8)
         assert.deepEqual(ledger.filter((row) => row.reason === "Limited").map((row) => row.cost), [0, 0, 0])
         assert.isNull(ledger.find((row) => row.reason === "Malformed")?.cost)
+        assert.strictEqual(malformed.receipt, ledger.find((row) => row.reason === "Malformed")?.id)
       }).pipe(Effect.provide([runtime, services]))
     }))
 

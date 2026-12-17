@@ -5,6 +5,7 @@
  */
 import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
+import { Discovery } from "@envoyos/sdk/Capability"
 import { type BrowserSession, Exchange, Reply } from "@envoyos/sdk/Installation"
 import { Clock, Config, Context, Effect, Layer, Redacted, Schema, Stream } from "effect"
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -218,6 +219,18 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       if (decision._tag !== "Check") return yield* new IssuerUnavailable()
       return decision
     })
+    const discovery = Discovery.of({
+      lookup: (operation, resource) =>
+        request({ ...binding, _tag: "Discover", operation, token, ...(resource !== undefined ? { resource } : {}) })
+          .pipe(
+            Effect.map((reply) => reply._tag === "Discover" ? reply.availability : { _tag: "Unavailable" } as const),
+            Effect.catch((error) =>
+              Effect.succeed(
+                error instanceof AccessDenied ? { _tag: "Denied" } as const : { _tag: "Unavailable" } as const
+              )
+            )
+          )
+    })
     const { invoke, stream } = operations(token)
     const revoked = request({ ...binding, _tag: "Session", token }).pipe(
       Effect.delay("5 seconds"),
@@ -225,7 +238,19 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       Effect.flip,
       Effect.provideService(Clock.Clock, clock)
     )
-    return { actor, csrf, revision, name, ...(icon ? { icon } : {}), check, revoked, installation, invoke, stream }
+    return {
+      actor,
+      csrf,
+      revision,
+      name,
+      ...(icon ? { icon } : {}),
+      check,
+      revoked,
+      installation,
+      discovery,
+      invoke,
+      stream
+    }
   })
 
   const protectWith = (
@@ -234,7 +259,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       actor: typeof BrowserSession.Type.actor
     ) => { operation: string; resource: string } | undefined
   ) =>
-    HttpRouter.middleware<{ provides: InstalledSession }>()((route) => Effect.gen(function*() {
+    HttpRouter.middleware<{ provides: InstalledSession | Discovery }>()((route) => Effect.gen(function*() {
       const current = yield* Effect.result(authenticate)
       if (current._tag === "Failure") return failure(current.failure)
       if (!options?.allowGuests && current.success.actor.kind === "guest") {
@@ -249,6 +274,7 @@ export const installed = Effect.fn("App.installed")(function*(manifest: Manifest
       }
       const response = yield* route.pipe(
         Effect.provideService(InstalledSession, current.success),
+        Effect.provideService(Discovery, current.success.discovery),
         Effect.map(privateResponse)
       )
       const { body } = response

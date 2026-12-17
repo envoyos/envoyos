@@ -88,6 +88,11 @@ const program = Effect.gen(function*() {
     assert.deepEqual((yield* request("get", "notes")).items, [])
   }))
 
+  if (application.profile === "data") {
+    const { walkthrough } = yield* Effect.promise(() => import("./Installed.mjs"))
+    yield* walkthrough
+  }
+
   const principal = { installation: randomUUID(), actor: randomUUID(), app: application.id }
   const grant = grantUntil({ ...principal, capability: "notes.write", resource: "note" }, Number.MAX_SAFE_INTEGER)
   const issuer = yield* fixtures(principal, [grant])
@@ -147,7 +152,7 @@ export const verifySchema = verify(application.id, steps)
 
   yield* serve(Effect.fnUntraced(function*(request) {
     assert.equal((yield* request("get", "bootstrap")).compact, true)
-    for (let i = 0; i < 21; i++) yield* request("post", "notes", { ...edit, operation: randomUUID() })
+    for (let i = 0; i < 20; i++) yield* request("post", "notes", { ...edit, operation: randomUUID() })
     const page = yield* request("get", "notes")
     assert.equal(page.items.length, 20)
     assert.ok(page.next)

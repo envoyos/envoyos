@@ -96,3 +96,11 @@ Declare `intervalMinutes` on a job to request one run per UTC window. Its input 
 Request `services.background` only when work must continue outside a browser session. The backend can then use `installed(manifest)`’s `background(ownerId)` for owner-scoped services. This grants no service by itself. The issuer verifies the installation credential, active release, owner and operation. Keep the owner ID in trusted application state. Use the worker’s installed session inside leased jobs.
 
 On a managed host, put optional app variables in `state/applications/<project>/<installation-id>/settings.env` before applying the plan. Create the directory privately and restrict the file to its owner. Use raw `NAME=value` lines without shell quoting. The file survives updates. Generated credentials and installation bindings take precedence. Recreate the app container to pick up edits. On a manual deployment set these variables on the application service directly.
+
+## Try an optional service
+
+Install the data profile with only its required permissions. Import a UTF-8 text file up to 100 KB into the draft, save and reload. The file becomes note text in PostgreSQL. This path works without an object store.
+
+Grant `notifications.send` to the installation and reopen Notes. Send a review reminder and check the owner's inbox. The reminder contains no note text. Revoke that optional grant, reopen Notes and use **Export notes**. The note stays readable and appears in the JSON export. A revoked session requires signing in again.
+
+See the [service matrix](../platform/application-services.md) for timeouts, provider requirements and retry rules.

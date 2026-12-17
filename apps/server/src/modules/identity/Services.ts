@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import * as Runs from "@envoyos/agents/Runs"
+import * as Budgets from "@envoyos/ai/Budgets"
 import * as Connections from "@envoyos/ai/Connections"
 import { AIError } from "@envoyos/ai/Errors"
 import * as Gateway from "@envoyos/ai/Gateway"
@@ -12,13 +13,16 @@ import { usage } from "@envoyos/ai/Reports"
 import { Prompt, ServiceError } from "@envoyos/api/Installed"
 import type { Installation } from "@envoyos/applications/Registry"
 import { Database } from "@envoyos/database/Database"
+import type { Call } from "@envoyos/identity/Contract"
 import type { Credentials } from "@envoyos/identity/Credentials"
-import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
+import { vault } from "@envoyos/identity/Schema"
+import { deployment, IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import { search } from "@envoyos/integrations/Catalogue"
 import { linkStatus } from "@envoyos/notifications/TelegramCommands"
 import { submission } from "@envoyos/protocol/Agents"
 import { request } from "@envoyos/protocol/AI"
-import { Effect, Schema, Stream } from "effect"
+import { and, eq } from "drizzle-orm"
+import { Config, Effect, Schema, Stream } from "effect"
 import { HttpServerResponse } from "effect/http"
 
 import { publishInstalled } from "../events/Publish.ts"
@@ -26,6 +30,59 @@ import { connections } from "../integrations/Installed.ts"
 import { notify } from "../notifications/Installed.ts"
 import { emitInstalled } from "../telemetry/Installed.ts"
 import { jobs } from "../workflows/Jobs.ts"
+
+/** @internal */
+export const aiAvailability = Effect.fnUntraced(
+  function*(call: Call, client: Installation, resource: string | undefined) {
+    const { actor, tx } = call
+    const roles = client.release.manifest.intelligence?.filter(({ role }) =>
+      resource === undefined || role === resource
+    )
+    if (actor?.kind !== "owner" || !client.grants.includes("intelligence.use") || !roles?.length) {
+      return { _tag: "Denied" } as const
+    }
+    if (yield* Config.Boolean("AI_PAUSED").pipe(Config.withDefault(false))) return { _tag: "Disabled" } as const
+
+    const items = yield* Models.currentProfiles(tx, actor.id)
+    const environment = yield* deployment
+    let disabled = false
+    let exhausted = false
+    for (const { role } of roles) {
+      const assigned = Models.assigned(items, client.id, role)
+      if (!assigned) {
+        if (items.some((item) => item.roles.some((grant) => grant.app === client.id && grant.role === role))) {
+          disabled = true
+        }
+        continue
+      }
+      if (assigned.connection) {
+        const [key] = yield* tx.select({ suspended: vault.suspended }).from(vault).where(and(
+          eq(vault.id, assigned.connection),
+          eq(vault.owner, actor.id),
+          eq(vault.service, "ai"),
+          eq(vault.purpose, environment + ":" + assigned.provider)
+        ))
+        if (!key) continue
+        if (key.suspended) {
+          disabled = true
+          continue
+        }
+      }
+      const state = yield* Budgets.availability(tx, actor.id, environment, call.now, {
+        app: client.id,
+        role,
+        provider: assigned.provider,
+        model: assigned.model
+      })
+      if (state === "Available") return { _tag: state } as const
+      if (state === "QuotaExceeded") exhausted = true
+      else disabled = true
+    }
+    if (exhausted) return { _tag: "QuotaExceeded" } as const
+    return disabled ? { _tag: "Disabled" } as const : { _tag: "NotConfigured" } as const
+  },
+  Effect.catch(() => Effect.succeed({ _tag: "Unavailable" } as const))
+)
 
 const modelInput = Schema.Union([
   Schema.Struct({ action: Schema.Literal("availability") }),
@@ -136,8 +193,9 @@ export const serve = Effect.fn("Installed.service")(function*(
     const input = yield* Schema.decodeUnknownEffect(modelInput, { onExcessProperty: "error" })(payload)
     const assigned = Models.assigned(yield* Models.list(principal), app, resource)
     if (input.action === "availability" || input.action === "usage") {
-      const ready = assigned && (!assigned.connection ||
-        (yield* Connections.list(principal)).some((item) => item.id === assigned.connection && item.enabled))
+      const ready = !(yield* Config.Boolean("AI_PAUSED").pipe(Config.withDefault(false))) && assigned &&
+        (!assigned.connection ||
+          (yield* Connections.list(principal)).some((item) => item.id === assigned.connection && item.enabled))
 
       if (input.action === "availability") return json(Boolean(ready))
       const report = yield* usage(principal, app, resource, input.days)
@@ -187,7 +245,12 @@ export const serve = Effect.fn("Installed.service")(function*(
           Stream.provideContext(context),
           Stream.map((chunk) =>
             chunk.type === "failed"
-              ? { failure: chunk.reason, ...chunk.constraint && { constraint: chunk.constraint } }
+              ? {
+                failure: chunk.reason,
+                charge: chunk.charge,
+                ...(chunk.receipt && { receipt: chunk.receipt }),
+                ...chunk.constraint && { constraint: chunk.constraint }
+              }
               : chunk
           )
         )
@@ -200,7 +263,12 @@ export const serve = Effect.fn("Installed.service")(function*(
       error._tag === "SchemaError"
       ? "Invalid"
       : "Unavailable"
-    const value = { failure, ...(error instanceof AIError && error.constraint ? { constraint: error.constraint } : {}) }
+    const value = {
+      failure,
+      ...(error instanceof AIError &&
+        { charge: Gateway.chargeStatus(error), ...(error.receipt && { receipt: error.receipt }) }),
+      ...(error instanceof AIError && error.constraint ? { constraint: error.constraint } : {})
+    }
     return Effect.succeed(streaming ? frames(Stream.succeed(value)) : json(value))
   }))
 })

@@ -75,3 +75,32 @@ export const Capacity = Schema.Struct({
   retained: Schema.Int,
   limit: Schema.Int
 })
+
+/**
+ * Storage refusal without provider details. Re-sign an expired link, resume incomplete
+ * transfers by key, and use a new key after rejection or integrity failure.
+ * @stability unstable
+ * @category errors
+ * @since 0.0.1
+ */
+export class StorageFailure extends Schema.TaggedError<StorageFailure>()("StorageFailure", {
+  reason: Schema.Literals([
+    "Invalid",
+    "Conflict",
+    "QuotaExceeded",
+    "Expired",
+    "Incomplete",
+    "Rejected",
+    "Integrity",
+    "NotConfigured",
+    "Unavailable"
+  ])
+}) {}
+
+/**
+ * A temporary bearer URL and expected digest. Keep the URL out of logs and caches.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const SignedDownload = Schema.Struct({ url: Schema.NonEmptyString, bytes: file.bytes, sha256: digest })

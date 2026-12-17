@@ -15,9 +15,10 @@ import * as ByteSize from "effect/ByteSize"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import type { ServerConfig } from "../../config/ServerConfig.ts"
-import { storageOperation } from "../storage/Installed.ts"
+import { installedStorageOperation as storageOperation } from "../storage/Installed.ts"
 import { project } from "../workspace/InstalledSearch.ts"
 import { context } from "./BrowserSession.ts"
+import { availability } from "./Discovery.ts"
 import { serve } from "./Services.ts"
 
 const authorize = Effect.fnUntraced(
@@ -94,6 +95,11 @@ const authorize = Effect.fnUntraced(
         ...(client.release.manifest.icon ? { icon: client.release.manifest.icon } : {}),
         revision: client.revision
       }
+    }
+
+    if (request._tag === "Discover") {
+      const state = yield* availability(current, client, request.operation, request.resource)
+      return { ...binding, _tag: request._tag, availability: state }
     }
 
     const { decision, reason, source } = yield* decide(current, client, {

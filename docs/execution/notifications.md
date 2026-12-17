@@ -90,3 +90,7 @@ From Home, use a fresh owner session to post to `/identity/email-invite`.
 ```
 
 The owner receives a delivery status and invitation ID. The link opens `/auth` on Home. Requesting a code sends it to the original mailbox. The recipient enters the code to begin passkey enrollment. The enrollment token is single use and expires within ten minutes. The owner must confirm the claimant before access starts. Revoking the invitation also invalidates its outstanding link and code.
+
+## Installed app receipts
+
+Keep the same dedupe key when retrying one send. The returned `id` identifies the inbox item, `occurrence` identifies this send and `recordedAt` is its original acceptance time in milliseconds since the Unix epoch. Grouped sends can share an item. A replay returns the original occurrence. The receipt confirms inbox acceptance. Channel delivery follows the owner's routing and quiet hours independently.

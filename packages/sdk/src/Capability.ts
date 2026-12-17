@@ -24,6 +24,7 @@ export const capability = Schema.String.check(
  */
 export const Availability = Schema.Union([
   Schema.TaggedStruct("Available", {}),
+  Schema.TaggedStruct("Disabled", {}),
   Schema.TaggedStruct("NotConfigured", {}),
   Schema.TaggedStruct("Denied", {}),
   Schema.TaggedStruct("Expired", {}),
@@ -46,5 +47,5 @@ export type Availability = typeof Availability.Type
  * @since 0.0.1
  */
 export class Discovery extends Context.Service<Discovery, {
-  readonly lookup: (name: string) => Effect.Effect<Availability>
+  readonly lookup: (name: string, resource?: string) => Effect.Effect<Availability>
 }>()("@envoyos/sdk/Discovery") {}

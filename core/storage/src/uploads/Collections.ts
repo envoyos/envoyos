@@ -22,14 +22,16 @@ export function collectionId(installation: string, kind: string) {
 
 /** Enforce the aggregate byte cap while concurrent uploads are still in flight. @internal */
 export const checkCollection = Effect.fnUntraced(
-  function*(tx: Transaction, scope: Scope, mediaType: string, extra: number) {
+  function*(tx: Transaction, scope: Scope, mediaType: string | undefined, extra: number) {
     const { app, owner, collectionId: id } = scope
     if (!id) return
     const [policy] = yield* tx.select().from(collections).where(
       and(eq(collections.app, app), eq(collections.owner, owner), eq(collections.id, id))
     )
     if (!policy) return
-    if (!policy.mediaTypes.includes(mediaType)) return yield* new UploadError({ reason: "Invalid" })
+    if (mediaType !== undefined && !policy.mediaTypes.includes(mediaType)) {
+      return yield* new UploadError({ reason: "Invalid" })
+    }
 
     const now = yield* Clock.currentTimeMillis
     const [stored] = yield* tx.select({ bytes: sum(objects.bytes) }).from(objects).where(

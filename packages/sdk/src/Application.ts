@@ -312,11 +312,12 @@ export const Application = {
  */
 export const discover = Effect.fnUntraced(function*<A extends Manifest>(
   application: A,
-  name: NoInfer<A["capabilities"]["required" | "optional"][number]>
+  name: NoInfer<A["capabilities"]["required" | "optional"][number]>,
+  resource?: string
 ) {
   const { required, optional } = application.capabilities
 
   if (!required.includes(name) && !optional.includes(name)) return { _tag: "Denied" } as const
 
-  return yield* (yield* Discovery).lookup(name)
+  return yield* (yield* Discovery).lookup(name, resource)
 })

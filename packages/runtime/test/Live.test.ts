@@ -1,0 +1,100 @@
+import { assert, it } from "@effect/vitest"
+import { AccessDenied } from "@envoyos/sdk/Access"
+import { Effect, Fiber, Stream } from "effect"
+import { TestClock } from "effect/testing"
+import { randomUUID } from "node:crypto"
+
+import * as Cache from "../src/Cache.ts"
+import { InstalledSession } from "../src/Installed.ts"
+import * as Live from "../src/Live.ts"
+
+it.effect("isolates matching IDs, recovers a missing cursor and closes on revocation", () =>
+  Effect.gen(function*() {
+    const installation = randomUUID()
+    const other = randomUUID()
+    const operation = "notes.read"
+    const topic = "note.updated"
+    const live = Live.make({ id: "notes", events: [{ name: topic, resource: "note", version: 1, fields: [] }] })
+    const resource = { installation, id: "same", kind: "note", revision: 1, sensitivity: "private" as const }
+    const cache = Cache.make<string>()
+    let revoked = false
+    const session = (id: string, app: string): typeof InstalledSession.Service => ({
+      installation: app,
+      name: "Notes",
+      actor: { id, kind: "guest", fresh: false },
+      revision: 1,
+      csrf: "proof",
+      invoke: () => Effect.die("unexpected provider call"),
+      check: () => Effect.sync(() => ({
+        _tag: "Check" as const,
+        application: "notes",
+        origin: "https://notes.example.org",
+        issuer: "https://api.example.org",
+        installation: app,
+        decision: revoked && id === "a" ? "deny" as const : "allow" as const,
+        reason: "test",
+        source: "grant"
+      }))
+    })
+    const read = (actor: string, app: string, value: string) =>
+      cache.read(
+        { resource: { ...resource, installation: app }, operation, variant: "title" },
+        Effect.void,
+        Effect.succeed(value)
+      ).pipe(
+        Effect.provideService(InstalledSession, session(actor, app))
+      )
+
+    assert.equal(yield* read("a", installation, "A"), "A")
+    assert.equal(yield* read("b", installation, "B"), "B")
+    assert.equal(yield* read("a", other, "C"), "C")
+    yield* cache.invalidate(resource)
+    assert.equal((yield* cache.stats).size, 1)
+    assert.equal(yield* read("a", other, "unrelated"), "C")
+    assert.equal(yield* read("a", installation, "Updated"), "Updated")
+
+    const stale = cache.read(
+      { resource, operation, variant: "summary" },
+      Effect.void,
+      cache.invalidate(resource).pipe(Effect.as("withdrawn"))
+    ).pipe(Effect.provideService(InstalledSession, session("b", installation)))
+    assert.instanceOf(yield* Effect.flip(stale), AccessDenied)
+
+    const foreign = yield* live.subscribe(resource, operation, Effect.die("foreign read")).pipe(
+      Stream.runCollect,
+      Effect.provideService(InstalledSession, session("a", other))
+    )
+    assert.deepStrictEqual(foreign, [{ revoked: true }])
+
+    let allowed = true
+    const idle = yield* live.subscribe(resource, operation, Effect.sync(() => allowed ? 1 : null), 1).pipe(
+      Stream.runCollect,
+      Effect.provideService(InstalledSession, session("b", installation)),
+      Effect.forkChild
+    )
+    yield* TestClock.adjust("1 second")
+    allowed = false
+    yield* TestClock.adjust("5 seconds")
+    assert.deepStrictEqual(yield* Fiber.join(idle), [{ revoked: true }])
+
+    let revision = 3
+    const received: Array<unknown> = []
+    yield* live.subscribe(resource, operation, Effect.sync(() => revision), 1).pipe(
+      Stream.runForEach((message) => Effect.gen(function*() {
+        received.push(message)
+        if ("revoked" in message) return
+        if (received.length === 2) revoked = true
+        revision++
+        yield* live.publish({ ...resource, revision }, topic)
+      })),
+      Effect.provideService(InstalledSession, session("a", installation))
+    )
+
+    assert.deepStrictEqual(received, [
+      { refresh: true },
+      { app: "notes", resource: "note", id: "same", revision: 4, name: topic },
+      { revoked: true }
+    ])
+    assert.instanceOf(yield* Effect.flip(read("a", installation, "forbidden")), AccessDenied)
+    assert.equal(yield* read("b", installation, "B2"), "B2")
+  }))

@@ -14,6 +14,8 @@ import { modelName } from "./Identifiers.ts"
  * @since 0.0.1
  */
 export class ServiceError extends Schema.TaggedError<ServiceError>()("ServiceError", {
+  charge: Schema.optionalKey(Schema.Literals(["uncharged", "unresolved"])),
+  receipt: Schema.optionalKey(Schema.String),
   constraint: Schema.optionalKey(
     Schema.Struct({ id: Schema.String, kind: Schema.String, period: Schema.String, resetsAt: Schema.Int })
   ),
@@ -76,6 +78,8 @@ const proposal = Schema.Struct({ id: Schema.String, name: modelName, input: Sche
  * @since 0.0.1
  */
 export const Generation = Schema.Struct({
+  model: Schema.NonEmptyString,
+  charge: Schema.Literals(["settled", "unresolved"]),
   id: Schema.String,
   profile: modelName,
   revision: Schema.Int,
@@ -249,7 +253,7 @@ export function testLayer(roles: Readonly<Record<string, typeof Generation.Type 
       const window = { spentMicros: 0, capMicros: null, paused: false }
 
       return Effect.succeed({
-        model: response?.profile ?? null,
+        model: response?.model ?? null,
         ...(response ? { assignment: { profile: response.profile, revision: response.revision } } : {}),
         day: window,
         month: window,

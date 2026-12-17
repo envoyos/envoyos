@@ -6,7 +6,7 @@
 import { Schema } from "effect"
 
 import { displayName, Manifest } from "./Application.ts"
-import { capability } from "./Capability.ts"
+import { Availability, capability } from "./Capability.ts"
 import { applicationId } from "./Identifiers.ts"
 import { Session } from "./Session.ts"
 
@@ -25,6 +25,12 @@ const binding = {
  * @since 0.0.1
  */
 export const Exchange = Schema.Union([
+  Schema.TaggedStruct("Discover", {
+    ...binding,
+    token,
+    operation: capability,
+    resource: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isTrimmed(), Schema.isMaxLength(512)))
+  }),
   Schema.TaggedStruct("Begin", { ...binding, challenge: token }),
   Schema.TaggedStruct("Exchange", { ...binding, state: token, code: token, verifier: token }),
   Schema.TaggedStruct("Session", { ...binding, token }),
@@ -67,6 +73,7 @@ export const BrowserSession = Schema.Struct({
  * @since 0.0.1
  */
 export const Reply = Schema.Union([
+  Schema.TaggedStruct("Discover", { ...binding, availability: Availability }),
   Schema.TaggedStruct("Data", { ...binding, allowed: Schema.Boolean, value: Schema.Json }),
   Schema.TaggedStruct("Begin", { ...binding, state: token, home: Schema.NonEmptyString }),
   Schema.TaggedStruct("Exchange", { ...binding, token }),

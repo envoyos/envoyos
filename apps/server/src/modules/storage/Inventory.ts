@@ -5,7 +5,7 @@
  */
 import { installations } from "@envoyos/applications/Schema"
 import { type Call, denied } from "@envoyos/identity/Contract"
-import { inventory } from "@envoyos/storage/uploads/Quota"
+import { heldReservation, inventory, liveObject } from "@envoyos/storage/uploads/Quota"
 import { blobs, objects, processingJobs, quotas, uploads } from "@envoyos/storage/uploads/Schema"
 import { and, count, desc, eq, isNotNull, isNull, sum } from "drizzle-orm"
 import { Effect } from "effect"
@@ -26,7 +26,7 @@ export const storageInventory = Effect.fn("Storage.inventory")(function*(call: C
       name: uploads.name,
       created: uploads.createdAt,
       expires: uploads.expiresAt
-    }).from(uploads).where(and(eq(uploads.owner, owner), eq(uploads.state, "pending"))).orderBy(desc(uploads.createdAt))
+    }).from(uploads).where(and(eq(uploads.owner, owner), heldReservation(call.now))).orderBy(desc(uploads.createdAt))
       .limit(100)
     const jobs = yield* tx.select({
       id: processingJobs.id,
@@ -55,16 +55,46 @@ export const storageInventory = Effect.fn("Storage.inventory")(function*(call: C
   const ids = [...new Set([...call.apps, ...apps.map((row) => row.id), ...existing.map((row) => row.app)])]
   const usage = yield* inventory(tx, ids, owner)
   const counts = yield* tx.select({ app: objects.app, total: count() }).from(objects).where(
-    and(eq(objects.owner, owner), isNull(objects.deletedAt))
+    and(eq(objects.owner, owner), liveObject(call.now))
   ).groupBy(objects.app)
   const retired = yield* tx.select({ app: blobs.app, total: sum(blobs.bytes).mapWith(Number) }).from(blobs).where(
     and(eq(blobs.owner, owner), isNotNull(blobs.deletedAt), isNull(blobs.reclaimedAt))
   ).groupBy(blobs.app)
+  const committed = yield* tx.select({
+    app: objects.app,
+    principal: uploads.principal,
+    bytes: sum(objects.bytes).mapWith(Number)
+  })
+    .from(objects).leftJoin(uploads, eq(uploads.objectId, objects.id)).where(
+      and(eq(objects.owner, owner), liveObject(call.now))
+    )
+    .groupBy(objects.app, uploads.principal)
+  const pending = yield* tx.select({
+    app: uploads.app,
+    principal: uploads.principal,
+    bytes: sum(uploads.bytes).mapWith(Number)
+  })
+    .from(uploads).where(and(eq(uploads.owner, owner), heldReservation(call.now))).groupBy(
+      uploads.app,
+      uploads.principal
+    )
   const files = new Map(counts.map((row) => [row.app, row.total]))
   const retained = new Map(retired.map((row) => [row.app, row.total]))
   return ids.map((id) => {
     const { stored, reserved, limit } = usage(id)
+    // The billed owner also owns native objects and derivatives without upload rows.
+    const principals = new Map([[owner, { principal: "Owner", used: stored, reserved }]])
+    for (const [rows, field] of [[committed, "used"], [pending, "reserved"]] as const) {
+      for (const row of rows) {
+        if (row.app !== id || !row.principal || row.principal === owner) continue
+        const user = principals.get(row.principal) ?? { principal: "Uploader " + principals.size, used: 0, reserved: 0 }
+        user[field] += Number(row.bytes)
+        principals.get(owner)![field] -= Number(row.bytes)
+        principals.set(row.principal, user)
+      }
+    }
     return {
+      principals: [...principals.values()],
       id,
       app: names.get(id) ?? id,
       objects: files.get(id) ?? 0,

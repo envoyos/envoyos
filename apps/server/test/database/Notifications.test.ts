@@ -186,7 +186,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
 
         assert.deepEqual(yield* db.transaction((tx) => Inbox.send(tx, owner, { ...message, dedupe: "one" })), one)
 
-        yield* db.transaction((tx) => Inbox.send(tx, owner, { ...message, dedupe: "two" }))
+        const two = yield* db.transaction((tx) => Inbox.send(tx, owner, { ...message, dedupe: "two" }))
+        assert.strictEqual(two.id, one.id)
+        assert.notStrictEqual(two.occurrence, one.occurrence)
+        assert.deepEqual(yield* db.transaction((tx) => Inbox.send(tx, owner, { ...message, dedupe: "one" })), one)
+
         yield* db.transaction((tx) => Inbox.send(tx, owner, { ...message, dedupe: "three", category: "mute" }))
 
         assert.strictEqual((yield* Inbox.unread(owner)).count, 2)

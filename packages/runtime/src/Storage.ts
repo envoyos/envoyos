@@ -3,8 +3,17 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Capacity, type Collection, type Reservation, StoredFile, Transfer } from "@envoyos/sdk/Storage"
-import { Effect, Schema } from "effect"
+import {
+  Capacity,
+  type Collection,
+  type Reservation,
+  SignedDownload,
+  StorageFailure,
+  StoredFile,
+  Transfer
+} from "@envoyos/sdk/Storage"
+import { Effect, Schema, Stream } from "effect"
+import { FetchHttpClient } from "effect/http"
 import { createHash } from "node:crypto"
 import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
 
@@ -16,6 +25,15 @@ import { InstalledSession, IssuerUnavailable } from "./Installed.ts"
  */
 export { revoke, share } from "./Sharing.ts"
 
+const refusal = Schema.Struct({ storageFailure: StorageFailure.fields.reason })
+const invoke = Effect.fnUntraced(
+  function*(session: typeof InstalledSession.Service, operation: string, resource: string, payload: Schema.Json) {
+    const value = yield* session.invoke(operation, resource, payload)
+    if (Schema.is(refusal)(value)) return yield* new StorageFailure({ reason: value.storageFailure })
+    return value
+  }
+)
+
 /**
  * Reserve a new transfer or resume one by retry key.
  * @stability unstable
@@ -24,7 +42,7 @@ export { revoke, share } from "./Sharing.ts"
  */
 export const reserve = Effect.fn("Storage.reserve")(function*(resource: string, input: typeof Reservation.Type) {
   const session = yield* InstalledSession
-  return yield* session.invoke("storage.objects.reserve", resource, input).pipe(
+  return yield* invoke(session, "storage.objects.reserve", resource, input).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Transfer))
   )
 })
@@ -37,7 +55,7 @@ export const reserve = Effect.fn("Storage.reserve")(function*(resource: string, 
  */
 export const sign = Effect.fn("Storage.sign")(function*(resource: string, id: string, number: number) {
   const session = yield* InstalledSession
-  return yield* session.invoke("storage.objects.write", resource, { id, number }).pipe(
+  return yield* invoke(session, "storage.objects.write", resource, { id, number }).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ url: Schema.String })))
   )
 })
@@ -58,7 +76,7 @@ export class UploadRejected extends Schema.TaggedError<UploadRejected>()("Upload
  */
 export const publish = Effect.fn("Storage.publish")(function*(resource: string, id: string, consent = false) {
   const session = yield* InstalledSession
-  const result = yield* session.invoke("storage.objects.publish", resource, { id, consent })
+  const result = yield* invoke(session, "storage.objects.publish", resource, { id, consent })
   if (Schema.is(Schema.Struct({ rejected: Schema.Literal(true) }))(result)) return yield* new UploadRejected()
   return yield* Schema.decodeUnknownEffect(StoredFile)(result)
 })
@@ -84,7 +102,7 @@ export const upload = Effect.fn("Storage.upload")(
       sha256: createHash("sha256").update(bytes).digest("hex")
     })
     if (transfer.state === "pending" && !transfer.received.length) {
-      yield* session.invoke("storage.objects.write", resource, { id: transfer.id, body: bytes.toString("base64") })
+      yield* invoke(session, "storage.objects.write", resource, { id: transfer.id, body: bytes.toString("base64") })
     }
     return yield* publish(resource, transfer.id, consent)
   }
@@ -106,7 +124,7 @@ export class AttachmentTooLarge extends Schema.TaggedError<AttachmentTooLarge>()
  */
 export const read = Effect.fn("Storage.read")(function*(resource: string, id: string) {
   const session = yield* InstalledSession
-  const result = yield* session.invoke("storage.objects.read", resource, { id }).pipe(
+  const result = yield* invoke(session, "storage.objects.read", resource, { id }).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ body: Schema.String, sha256: Schema.String })))
   )
   const bytes = Buffer.from(result.body, "base64")
@@ -122,7 +140,7 @@ export const read = Effect.fn("Storage.read")(function*(resource: string, id: st
  */
 export const remove = Effect.fn("Storage.remove")(function*(resource: string, id: string) {
   const session = yield* InstalledSession
-  yield* session.invoke("storage.objects.delete", resource, { id })
+  yield* invoke(session, "storage.objects.delete", resource, { id })
 })
 
 /**
@@ -133,7 +151,7 @@ export const remove = Effect.fn("Storage.remove")(function*(resource: string, id
  */
 export const configure = Effect.fn("Storage.configure")(function*(resource: string, policy: typeof Collection.Type) {
   const session = yield* InstalledSession
-  yield* session.invoke("storage.objects.configure", resource, policy)
+  yield* invoke(session, "storage.objects.configure", resource, policy)
 })
 
 /**
@@ -144,7 +162,7 @@ export const configure = Effect.fn("Storage.configure")(function*(resource: stri
  */
 export const capacity = Effect.fn("Storage.capacity")(function*(resource: string) {
   const session = yield* InstalledSession
-  return yield* session.invoke("storage.objects.read", resource, { capacity: true }).pipe(
+  return yield* invoke(session, "storage.objects.read", resource, { capacity: true }).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(Capacity))
   )
 })
@@ -157,10 +175,118 @@ export const capacity = Effect.fn("Storage.capacity")(function*(resource: string
  */
 export const readPart = Effect.fn("Storage.readPart")(function*(resource: string, id: string, offset: number) {
   const session = yield* InstalledSession
-  const result = yield* session.invoke("storage.objects.read", resource, { id, offset }).pipe(
+  const result = yield* invoke(session, "storage.objects.read", resource, { id, offset }).pipe(
     Effect.flatMap(
       Schema.decodeUnknownEffect(Schema.Struct({ body: Schema.String, sha256: Schema.String, bytes: Schema.Int }))
     )
   )
   return { body: Buffer.from(result.body, "base64"), sha256: result.sha256, bytes: result.bytes }
+})
+
+/**
+ * Cancel a pending transfer and release the reservation. Repeating an abort is safe.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const abort = Effect.fn("Storage.abort")(function*(resource: string, id: string) {
+  yield* invoke(yield* InstalledSession, "storage.objects.write", resource, { id, abort: true })
+})
+
+/**
+ * Request a signed download for an immutable version. Access changes block new links.
+ * Existing links remain bearer credentials for up to five minutes.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const download = Effect.fn("Storage.download")(function*(resource: string, id: string) {
+  const value = yield* invoke(yield* InstalledSession, "storage.objects.read", resource, { id, download: true })
+  return yield* Schema.decodeUnknownEffect(SignedDownload)(value)
+})
+
+const sendPart = Effect.fnUntraced(
+  function*(resource: string, id: string, number: number, body: Uint8Array<ArrayBuffer>) {
+    const { url } = yield* sign(resource, id, number)
+    const send = yield* FetchHttpClient.Fetch
+    // Never follow a redirect with private bytes or attach a provider URL to a trace.
+    const status = yield* Effect.tryPromise({
+      try: async (signal) => {
+        const response = await send(url, {
+          method: "PUT",
+          body,
+          signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]),
+          redirect: "error",
+          credentials: "omit"
+        })
+        await response.body?.cancel()
+        return response.status
+      },
+      catch: () => new StorageFailure({ reason: "Unavailable" })
+    })
+    if (status === 401 || status === 403) return yield* new StorageFailure({ reason: "Expired" })
+    if (status < 200 || status >= 300) return yield* new StorageFailure({ reason: "Unavailable" })
+  }
+)
+
+/**
+ * Reserve quota, buffer one part at a time and verify the digest before publishing.
+ * Replay the entire stream with the same key to resume after interruption. Already
+ * received parts are hashed again locally and skipped on the wire. Abort abandoned work.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const uploadStream = Effect.fn("Storage.uploadStream")(function*<E, R>(
+  resource: string,
+  input: typeof Reservation.Type,
+  source: Stream.Stream<Uint8Array, E, R>,
+  consent = false
+) {
+  const transfer = yield* reserve(resource, input)
+  if (transfer.state === "completed") return yield* publish(resource, transfer.id, consent)
+  if (transfer.state !== "pending") {
+    return yield* new StorageFailure({ reason: transfer.state === "expired" ? "Expired" : "Conflict" })
+  }
+  const { partSize, id } = transfer
+  if (partSize <= 0 || partSize > 5 * 1024 ** 2 || transfer.bytes !== input.bytes || transfer.sha256 !== input.sha256) {
+    return yield* new IssuerUnavailable()
+  }
+
+  const received = new Set(transfer.received)
+  const hash = createHash("sha256")
+  const buffer = new Uint8Array(Math.min(partSize, input.bytes))
+  let total = 0
+  let used = 0
+  let part = 1
+  const flush = Effect.gen(function*() {
+    if (!received.has(part)) yield* sendPart(resource, id, part, buffer.subarray(0, used))
+    part++
+    used = 0
+  })
+  const reject = Effect.gen(function*() {
+    yield* abort(resource, id)
+    return yield* new StorageFailure({ reason: "Integrity" })
+  })
+
+  yield* Stream.runForEach(
+    source,
+    Effect.fnUntraced(function*(chunk) {
+      total += chunk.length
+      if (total > input.bytes) return yield* reject
+      hash.update(chunk)
+      let offset = 0
+      while (offset < chunk.length) {
+        const length = Math.min(buffer.length - used, chunk.length - offset)
+        buffer.set(chunk.subarray(offset, offset + length), used)
+        used += length
+        offset += length
+        if (used === buffer.length) yield* flush
+      }
+    })
+  )
+
+  if (total !== input.bytes || hash.digest("hex") !== input.sha256) return yield* reject
+  if (used || !total) yield* flush
+  return yield* publish(resource, id, consent)
 })

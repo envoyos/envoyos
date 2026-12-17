@@ -4,7 +4,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { Database } from "@envoyos/database/Database"
+import { Database, type Transaction } from "@envoyos/database/Database"
 import { audit } from "@envoyos/identity/Contract"
 import { Credentials } from "@envoyos/identity/Credentials"
 import { context, deployment, type Principal } from "@envoyos/integrations/Authority"
@@ -60,10 +60,14 @@ export const connect = Effect.fn("AI.connect")(function*(principal: Principal, s
  * @since 0.0.1
  */
 export const list = Effect.fn("AI.profiles")(function*(principal: Principal) {
-  const db = yield* Database
+  return yield* currentProfiles(yield* Database, principal.owner)
+})
+
+/** @internal */
+export const currentProfiles = Effect.fnUntraced(function*(db: Transaction | Database["Service"], owner: string) {
   const environment = yield* deployment
   const rows = yield* db.select().from(profiles).where(and(
-    eq(profiles.owner, principal.owner),
+    eq(profiles.owner, owner),
     eq(profiles.environment, environment),
     eq(profiles.current, true)
   )).orderBy(profiles.name)

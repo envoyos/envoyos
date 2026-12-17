@@ -81,6 +81,12 @@
       "types": "./dist/Search.d.ts",
       "default": "./dist/Search.js"
     },
+    "./Live": {
+      "browser": null,
+      "workspace-source": "./src/Live.ts",
+      "types": "./dist/Live.d.ts",
+      "default": "./dist/Live.js"
+    },
     "./Cache": {
       "browser": null,
       "workspace-source": "./src/Cache.ts",

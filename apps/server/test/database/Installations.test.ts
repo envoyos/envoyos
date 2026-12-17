@@ -55,6 +55,7 @@ function publisher(slug: string, background = false) {
         surfaces: ["web", "api"],
         desktop,
         resources: [{ name: "entry", label: "Entry" }],
+        notifications: ["review"],
         intelligence: [{
           role: "summary",
           title: "Summarize",
@@ -70,6 +71,7 @@ function publisher(slug: string, background = false) {
             "search.index",
             "intelligence.use",
             "connections.list",
+            "notifications.send",
             "agents.run"
           ]
         },
@@ -96,6 +98,7 @@ function publisher(slug: string, background = false) {
         "search.index",
         "intelligence.use",
         "connections.list",
+        "notifications.send",
         "agents.run",
         ...(background ? ["services.background"] : [])
       ]

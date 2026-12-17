@@ -299,6 +299,8 @@ export const request = Schema.Struct({
  * @since 0.0.1
  */
 export const result = Schema.Struct({
+  model: Schema.NonEmptyString,
+  charge: Schema.Literals(["settled", "unresolved"]),
   id,
   profile: name,
   revision: positive,
@@ -331,7 +333,13 @@ export const chunk = Schema.Union([
   Schema.Struct({ type: Schema.Literal("text"), text: Schema.String }),
   Schema.Struct({ type: Schema.Literal("tool"), proposal }),
   Schema.Struct({ type: Schema.Literal("completed"), result }),
-  Schema.Struct({ type: Schema.Literal("failed"), reason: Schema.String, constraint: Schema.optionalKey(constraint) })
+  Schema.Struct({
+    type: Schema.Literal("failed"),
+    reason: Schema.String,
+    constraint: Schema.optionalKey(constraint),
+    charge: Schema.Literals(["uncharged", "unresolved"]),
+    receipt: Schema.optionalKey(id)
+  })
 ])
 
 /**

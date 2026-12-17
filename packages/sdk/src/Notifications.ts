@@ -37,11 +37,24 @@ export const Alert = Schema.Struct({
 })
 
 /**
+ * Durable inbox acceptance. A retry returns the original occurrence and timestamp, even after grouping.
+ * Channel delivery is asynchronous and private to the owner.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Receipt = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  occurrence: Schema.String.check(Schema.isUUID()),
+  recordedAt: Schema.Int
+})
+
+/**
  * The returned ID points to the owner's grouped inbox item, independent of provider acceptance.
  * @stability unstable
  * @category services
  * @since 0.0.1
  */
 export class Notifications extends Context.Service<Notifications, {
-  readonly send: (alert: typeof Alert.Type) => Effect.Effect<{ readonly id: string }, ServiceError>
+  readonly send: (alert: typeof Alert.Type) => Effect.Effect<typeof Receipt.Type, ServiceError>
 }>()("@envoyos/sdk/Notifications") {}

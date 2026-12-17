@@ -8,6 +8,7 @@ import { AccessDenied } from "@envoyos/sdk/Access"
 import type { Manifest } from "@envoyos/sdk/Application"
 import { ServiceError } from "@envoyos/sdk/Intelligence"
 import { type Assignment, Batch, Command, leaseMs } from "@envoyos/sdk/Jobs"
+import { Receipt } from "@envoyos/sdk/Notifications"
 import {
   Cause,
   Clock,
@@ -72,6 +73,9 @@ export const service = Effect.fn("Worker.service")(
       resource,
       payload
     })
+    if (capability === "notifications.send" && Schema.is(Schema.Struct({ value: Receipt }))(result)) {
+      return result.value.id
+    }
     if (typeof result !== "string") return yield* new WorkerError({ reason: "Unavailable" })
     return result
   }

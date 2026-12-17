@@ -23,6 +23,7 @@ import { createHash, randomUUID } from "node:crypto"
 import sharp from "sharp"
 
 import { applicationStorage, prepareUpload } from "../../src/modules/processing/Uploads.ts"
+import { storageInventory } from "../../src/modules/storage/Inventory.ts"
 import { infrastructure } from "../../src/modules/workspace/Infrastructure.ts"
 import { providers } from "../../src/modules/workspace/Providers.ts"
 import { changeQuota, workloads } from "../../src/modules/workspace/Workloads.ts"
@@ -374,6 +375,13 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Uploads", (it) => {
           origin: "https://api.os.localhost"
         }
         const inspect = db.transaction((tx) => workloads({ ...operator, tx }, [scheduler]))
+        const allocation = yield* db.transaction((tx) => storageInventory({ ...operator, tx }, "storage"))
+        assert.containsSubset(allocation.find((row) => row.id === app), {
+          principals: [
+            { principal: "Owner", used: 0, reserved: 0 },
+            { principal: "Uploader 1", used: 0, reserved: body.length }
+          ]
+        })
         const [current, sample] = yield* inspect
         assert.deepStrictEqual(current.storage, { stored: 0, reserved: body.length, limit: body.length })
         assert.deepStrictEqual(sample.capabilities, ["schedules"])

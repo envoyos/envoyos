@@ -15,6 +15,8 @@ import { Schema } from "effect"
  * @since 0.0.1
  */
 export class AIError extends Schema.TaggedError<AIError>()("AIError", {
+  charge: Schema.optionalKey(Schema.Literals(["uncharged", "unresolved"])),
+  receipt: Schema.optionalKey(Schema.String),
   constraint: Schema.optionalKey(constraint),
   reason: Schema.Literals([
     "Invalid",

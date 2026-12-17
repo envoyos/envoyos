@@ -36,9 +36,10 @@ export function project(
       surfaces: [...browser ? ["web"] : [], ...tool ? [] : ["api"], ...jobs ? ["worker"] : []],
       capabilities: {
         required: tool ? [] : ["notes.read", "notes.write", ...jobs ? ["jobs.run"] : []],
-        optional: tool ? [] : ["telemetry.emit"]
+        optional: tool ? [] : ["telemetry.emit", "notifications.send"]
       },
       ...tool ? {} : {
+        notifications: ["review"],
         database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true },
         resources: [{ name: "note", label: "Note" }]
       },
@@ -159,6 +160,7 @@ Save a note with the command below. Reuse the same operation UUID only for ident
 
     curl http://127.0.0.1:4100/api/notes --json '{"operation":"79e26fb2-7236-4581-80b5-41cb6536ce31","title":"First","content":"Hello"}'
 
+Import a UTF-8 text file in the browser or use the API above. Review reminders require an installed owner session and the optional notifications.send grant. Saving and exporting work without it.
 Restart pnpm dev and read /api/notes. Download /api/archive before removal.
 Stop the database with pnpm dev:stop. Only pnpm dev:reset deletes the development volume.
 For schema changes append version 2 in server/Migrations.ts and restart twice.

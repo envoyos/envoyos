@@ -37,9 +37,10 @@ export const send = Effect.fn("Notifications.send")(
 
     yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lock},0))`)
 
-    const [prior] = yield* tx.select({ id: occurrences.item }).from(occurrences).where(
-      and(eq(occurrences.owner, owner), eq(occurrences.app, app), eq(occurrences.dedupe, dedupe))
-    )
+    const [prior] = yield* tx.select({ id: occurrences.item, occurrence: occurrences.id, recordedAt: occurrences.at })
+      .from(occurrences).where(
+        and(eq(occurrences.owner, owner), eq(occurrences.app, app), eq(occurrences.dedupe, dedupe))
+      )
 
     if (prior) return prior
 
@@ -97,7 +98,7 @@ export const send = Effect.fn("Notifications.send")(
       ...parent && { parent }
     })
 
-    return { id: item.id }
+    return { id: item.id, occurrence: occurrence.id, recordedAt: at }
   }
 )
 

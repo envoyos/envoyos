@@ -112,7 +112,7 @@ export function App() {
 }
 
 const notes = (jobs: boolean) => `import { BrowserSession } from "@envoyos/sdk/Installation"
-import { Effect, Schema } from "effect"
+import { Effect, Fiber, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { useEffect, useState } from "react"
@@ -141,6 +141,8 @@ const blank = () => ({title:"",content:"",operation:crypto.randomUUID()})
 
 export function App() {
   const [page,setPage] = useState<typeof Page.Type>()
+  const [reminders,setReminders] = useState(false)
+  const [pending,setPending] = useState<Record<string,string>>({})
   const [compact,setCompact] = useState(false)
   const [draft,setDraft] = useState(blank)
   const [editing,setEditing] = useState<string>()
@@ -167,6 +169,15 @@ export function App() {
     })
   },[])
 
+  useEffect(()=>{
+    if (!client) return
+    const request = Effect.runFork(client.reminders().pipe(Effect.match({
+      onFailure:()=>setReminders(false),
+      onSuccess:state=>setReminders(state._tag==="Available")
+    })))
+    return () => { Effect.runFork(Fiber.interrupt(request)) }
+  },[client])
+
   if (!page || !client) return <p role="status">{message || "Opening notes…"} {message && <button onClick={()=>location.reload()}>Retry</button>}</p>
   const edit = (note?:Note) => {
     setEditing(note?.id)
@@ -189,6 +200,17 @@ export function App() {
         {editing && <button type="button" onClick={()=>edit()}>Cancel</button>}
       </form>
       <button aria-pressed={compact} onClick={()=>run(client.preferences({payload:{compact:!compact}}),value=>setCompact(value.compact))}>Compact view</button>
+      <label>Import text into draft<input type="file" accept=".txt,text/plain" onChange={event=>{
+        const file = event.target.files?.[0]
+        event.target.value = ""
+        if (!file) return
+        if (file.size>100000) return setMessage("Choose a text file up to 100 KB.")
+        if ((draft.content || draft.title) && !confirm("Replace this draft with the file?")) return
+        run(Effect.tryPromise(async()=>new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer())),content=>{
+          setEditing(undefined)
+          setDraft({...blank(),title:file.name.slice(0,200),content})
+        })
+      }}/></label>
       <a download="notes.json" href="/api/archive">Export notes</a>
       ${
         jobs
@@ -200,6 +222,19 @@ export function App() {
         {!compact && <p>{note.content}</p>}
         <div>
           <button onClick={()=>edit(note)}>Edit</button>
+          {reminders && <button onClick={()=>{
+            const operation=pending[note.id] ?? crypto.randomUUID()
+            setPending({...pending,[note.id]:operation})
+            run(client.remind({params:{id:note.id},payload:{operation}}),receipt=>{
+              if ("id" in receipt) {
+                setMessage("Saved to your inbox.")
+                setPending(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>id!==note.id)))
+              } else {
+                if (receipt._tag==="Denied") setReminders(false)
+                setMessage("Reminder unavailable. Your note is saved.")
+              }
+            })
+          }}>Remind me</button>}
           <button onClick={()=>{
             if (!confirm("Delete this note?")) return
             run(client.remove({params:{id:note.id}}),()=>{

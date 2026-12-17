@@ -28,7 +28,7 @@ for id in sdk runtime testing react ui; do
   cp "$stage/package/package.json" "$stage/input/$id.json"
   rm -rf "$stage/package"
 done
-cp scripts/dist/envoyos.mjs scripts/test/consumer/{Registry.mjs,Exports.mjs,Install.sh,Smoke.mjs,Artifacts.mjs,Boundary.txt} "$stage/input/"
+cp scripts/dist/envoyos.mjs scripts/test/consumer/{Registry.mjs,Exports.mjs,Install.sh,Smoke.mjs,Installed.mjs,Artifacts.mjs,Boundary.txt} "$stage/input/"
 if test "${1:-}" = "--registry"; then
   (cd "$stage/input" && node Registry.mjs)
   exit

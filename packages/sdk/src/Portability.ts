@@ -59,6 +59,7 @@ export const Archive = Schema.Struct({ manifest: Manifest, sha256: digest })
  */
 export const Report = Schema.Struct({
   destination: Reference.fields.installation,
+  bytesRequired: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   review: digest,
   records: Schema.Array(Schema.Struct({
     origin: Reference,

@@ -159,6 +159,39 @@ const balance = Effect.fnUntraced(function*(
 })
 
 /**
+ * Report an exhausted owner or app window without reserving a request or sending alerts.
+ * Dispatch rechecks the exact quote and the live counters under the owner lock.
+ * @stability unstable
+ * @category queries
+ * @since 0.0.1
+ */
+export const availability = Effect.fnUntraced(function*(
+  tx: Transaction,
+  owner: string,
+  environment: typeof limits.$inferSelect["environment"],
+  now: number,
+  target: Pick<typeof requests.$inferInsert, "app" | "role" | "provider" | "model">
+) {
+  const policies = yield* tx.select().from(limits).where(
+    and(eq(limits.owner, owner), eq(limits.environment, environment))
+  )
+  const scope = { ...target, agent: undefined }
+  for (const policy of policies) {
+    const { config } = policy
+    if (budgetDimensions.some((field) => config[field] !== undefined && config[field] !== scope[field])) continue
+    if (config.paused) return "Disabled" as const
+    if (config.notifyOnly) continue
+
+    const usage = yield* balance(tx, policy, now, 0)
+    if (
+      usage.remaining === 0 || config.requests !== undefined && usage.requests >= config.requests ||
+      config.tokens !== undefined && usage.tokens >= config.tokens
+    ) return "QuotaExceeded" as const
+  }
+  return "Available" as const
+})
+
+/**
  * Return complete window totals, including reservations older than the latest page of requests.
  *
  * @stability unstable

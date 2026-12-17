@@ -29,6 +29,7 @@ import { dropCookie, grantCookie, resourceVersion } from "../storage/Access.ts"
 import { administration } from "./Administration.ts"
 import { context, cookie } from "./BrowserSession.ts"
 
+import { resolveDocument } from "./Documents.ts"
 import { savePortrait } from "./PublicProfile.ts"
 import { terminal } from "./Terminal.ts"
 
@@ -106,12 +107,19 @@ export const commands = (config: ServerConfig) =>
             }
 
             const session = share ? yield* resolve(base, previous, "share", host) : yield* resolve(base, previous)
-            const installed =
-              ["begin", "finish", "confirm", "invite", "claim", "email-invite", "invitations", "share-redeem"].includes(
-                  op
-                )
-                ? yield* listActive(base)
-                : []
+            const installed = [
+                "begin",
+                "finish",
+                "confirm",
+                "invite",
+                "claim",
+                "email-invite",
+                "invitations",
+                "share-redeem",
+                "share-access"
+              ].includes(op)
+              ? yield* listActive(base)
+              : []
             const call = { ...base, actor: session?.actor, installed }
 
             if (op === "begin" || op === "finish" || op === "codes") {
@@ -157,7 +165,8 @@ export const commands = (config: ServerConfig) =>
                 call,
                 op,
                 payload,
-                Effect.fnUntraced(function*(app, id, _actions, type, live) {
+                Effect.fnUntraced(function*(app, id, _actions, type, live, descriptor) {
+                  if (descriptor) return yield* resolveDocument(installed.find((item) => item.id === app), descriptor)
                   if (type !== "text") return yield* resourceVersion(tx, app, id, type, call.now, live)
                   const table = app === "alpha" ? alphaItems : app === "beta" ? betaItems : undefined
                   if (!table || !apps.includes(app)) return undefined
@@ -168,7 +177,11 @@ export const commands = (config: ServerConfig) =>
                 })
               )
               if ("denied" in result) return reject
-              const response = HttpServerResponse.jsonUnsafe(result)
+              const response = HttpServerResponse.jsonUnsafe(result, {
+                headers: {
+                  "x-robots-tag": "noindex, nofollow"
+                }
+              })
               if (!("session" in result)) return response
               if ("drop" in result) {
                 return response.pipe(cookie(dropCookie, request.cookies[dropCookie] ?? opaqueToken()))

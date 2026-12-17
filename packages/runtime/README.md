@@ -35,6 +35,14 @@ For routes that also accept application device tokens, use `yield* auth.owner` f
 
 Read `yield* InstalledSession` inside a protected route. Call `yield* current.check("intelligence.use", "drafting")` before each delegated operation and proceed only on `decision === "allow"`. Validate resource ownership in the app as well. Only opt into `{ allowGuests: true }` after implementing resource isolation for invited users. Use `auth.protectWith(scope)` on every guest route. Plain `auth.protect` stays owner-only. Declare guest actions in `manifest.access.actions` and set `access.tester` only when the app can isolate and expire synthetic records. For a guest, use `InstalledSession.grant.workspace` for every record, export, cache and operation receipt. Deny an absent grant or a mismatched workspace selector. A refreshed grant may contain fewer actions. Recheck before deferred work. The [Notes starter](../../docs/development/standalone.md#try-workspace-access) demonstrates these rules.
 
+## Publish a document
+
+Declare a resource and request `sharing.documents`. In installed mode merge `documentResolver(resolve)` from `@envoyos/runtime/Sharing` into the router alongside the auth routes. Core posts signed version 1 requests to `/envoyos/document` at the registered HTTPS origin. Preserve the Host header and request body. The runtime verifies the installation, request signature and time. The reply is signed for the request nonce. No owner cookie or bearer token travels with it.
+
+Read one eligible record using the resource name and UUID. Return `undefined` for missing, deleted or ineligible records. Return a plain title (1–200 characters), content (up to 100,000 characters) and the lowercase SHA-256 hex digest of `JSON.stringify([title, content])` as `revision`. Core allows two seconds. Avoid calls back into Core and release database connections before asking Core to publish.
+
+Use that same projection in your owner review. From an owner route call `publishDocument(resource, id, revision, options)` with an expiry in Unix milliseconds. Show the returned URL once. Keep the URL and passphrase out of logs. Use `listDocuments(resource, id)` for current links and comments and `revokeDocument(resource, id, shareId)` to withdraw a grant. See the [Notes walkthrough](../../docs/development/standalone.md#share-a-private-note).
+
 ## Offline sync and portability
 
 Run migrations with a dedicated role. At startup call `verify(application.id, steps)` with the runtime role. It reads the migration ledger and rejects missing, changed or unexpected versions. Grant the runtime role only SELECT on that ledger.

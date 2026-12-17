@@ -20,6 +20,7 @@ import * as Notifications from "@envoyos/notifications/Dispatcher"
 import { collect as collectRecovery } from "@envoyos/recovery/Health"
 import { admit } from "@envoyos/recovery/restore/Isolation"
 import { pendingBatch } from "@envoyos/search/External"
+import { expireShares } from "@envoyos/sharing/Retention"
 import { reportCause } from "@envoyos/telemetry/errors/Reporter"
 import { collect } from "@envoyos/telemetry/operations/Gauges"
 import type { PollOperation } from "@envoyos/telemetry/Telemetry"
@@ -106,6 +107,7 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
       }
 
       yield* poll("Automations.tick", automations, settings.schedulerPollMs, hints.automations)
+      yield* poll("Sharing.expire", expireShares, 3600000)
       yield* poll("Workflows.expire", expireSteps, 3600000)
       yield* poll("Workloads.expire", expireAttempts, settings.maintenancePollMs)
       if (delivery) yield* poll("Search.publish", delivery, settings.deliveryPollMs)

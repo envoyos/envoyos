@@ -21,6 +21,7 @@ import { installedStorageOperation as storageOperation } from "../storage/Instal
 import { project } from "../workspace/InstalledSearch.ts"
 import { context } from "./BrowserSession.ts"
 import { availability } from "./Discovery.ts"
+import { documentOperation } from "./Documents.ts"
 import { serve } from "./Services.ts"
 
 const authorize = Effect.fnUntraced(
@@ -148,7 +149,9 @@ const authorize = Effect.fnUntraced(
         return serve(principal, client, request.issuer, request.operation, request.resource, request.payload)
       }
 
-      const value = request.operation === "search.index"
+      const value = request.operation === "sharing.documents"
+        ? yield* documentOperation(current, client, request.resource, request.payload, origins.share)
+        : request.operation === "search.index"
         ? yield* project(current, client, request.resource, request.payload)
         : request.operation.startsWith("storage.")
         ? yield* storageOperation(current, client, request.operation, request.resource, request.payload)

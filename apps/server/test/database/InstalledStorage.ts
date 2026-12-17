@@ -144,7 +144,21 @@ export const installedStorage = Effect.gen(function*() {
         (app, id, _actions, type, follow) => resourceVersion(tx, app, id, type, now, follow)
       )
     )
+  const reader = yield* redeem(live.token).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({
+    session: Schema.String,
+    actions: Schema.Array(Schema.String)
+  }))))
+  assert.deepStrictEqual(reader.actions, ["preview"])
   const second = yield* put(first.id)
+  const checked = yield* db.transaction((tx) =>
+    sharing(
+      { ...request, tx, installed: [installation] },
+      "share-access",
+      { session: reader.session, check: true },
+      (app, id, _actions, type, follow) => resourceVersion(tx, app, id, type, now, follow)
+    )
+  )
+  assert.containsSubset(checked, { valid: true, file: { id: second.id } })
   assert.strictEqual(second.version, 2)
   yield* Effect.flip(reserve())
   const wire = (operation: string, resource: string, payload: Schema.Json) =>

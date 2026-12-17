@@ -27,3 +27,77 @@ export const Grant = Schema.Struct({
  * @since 0.0.1
  */
 export const Link = Schema.Struct({ id: Schema.String.check(Schema.isUUID()), token: Schema.NonEmptyString })
+
+const id = Schema.String.check(Schema.isUUID())
+const revision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
+const documentActions = Schema.NonEmptyArray(Schema.Literals(["preview", "download", "comment"])).check(
+  Schema.isMaxLength(3)
+)
+
+/**
+ * Only plain text crosses into the recipient view. Revision is SHA-256 hex of JSON.stringify([title, content]).
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const DocumentView = Schema.Struct({
+  revision,
+  title: Schema.NonEmptyString.check(Schema.isMaxLength(200)),
+  content: Schema.String.check(Schema.isMaxLength(100000))
+})
+
+/**
+ * A private grant defaults to a frozen preview. Expiry is in Unix milliseconds.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const DocumentGrant = Schema.Struct({
+  ...Grant.fields,
+  actions: Schema.optionalKey(documentActions)
+})
+
+/**
+ * Versioned recipient contract bound to one installation, declared resource and record.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const DocumentDescriptor = Schema.Struct({
+  format: Schema.Literal(1),
+  renderer: Schema.Literal("document"),
+  installation: id,
+  resource: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,63}$/)),
+  id,
+  revision,
+  actions: documentActions,
+  live: Schema.Boolean,
+  expiresAt: Schema.Int
+})
+
+/**
+ * Short-lived server request. The receiver authenticates the exact serialized bytes before querying the app.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const DocumentQuery = Schema.Struct({
+  descriptor: DocumentDescriptor,
+  nonce: id,
+  at: Schema.Int
+})
+
+/**
+ * Owner inventory excludes link secrets and recipient session identifiers.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const DocumentShares = Schema.Array(Schema.Struct({
+  id,
+  live: Schema.Boolean,
+  expiresAt: Schema.Int,
+  uses: Schema.Int,
+  actions: documentActions,
+  comments: Schema.Array(Schema.String)
+}))

@@ -1,0 +1,276 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "24cf8bf5-85e2-4aba-8560-cd0053deff23",
+  "prevIds": [
+    "1106b226-13c1-4e2c-97b0-995ae363905e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "share_uploads",
+        "revision"
+      ],
+      "writes": [
+        "s|col|core.share_uploads.revision",
+        "n|col|core.share_uploads.revision",
+        "e|col|core.share_uploads.revision"
+      ],
+      "reads": [
+        "n|tbl|core.share_uploads",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "shares",
+        "resource_name"
+      ],
+      "writes": [
+        "s|col|core.shares.resource_name",
+        "n|col|core.shares.resource_name",
+        "e|col|core.shares.resource_name"
+      ],
+      "reads": [
+        "n|tbl|core.shares",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "shares",
+        "installation_revision"
+      ],
+      "writes": [
+        "s|col|core.shares.installation_revision",
+        "n|col|core.shares.installation_revision",
+        "e|col|core.shares.installation_revision"
+      ],
+      "reads": [
+        "n|tbl|core.shares",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "shares",
+        "revision"
+      ],
+      "writes": [
+        "s|col|core.shares.revision",
+        "n|col|core.shares.revision",
+        "e|col|core.shares.revision"
+      ],
+      "reads": [
+        "n|tbl|core.shares",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "shares",
+        "snapshot"
+      ],
+      "writes": [
+        "s|col|core.shares.snapshot",
+        "n|col|core.shares.snapshot",
+        "e|col|core.shares.snapshot"
+      ],
+      "reads": [
+        "n|tbl|core.shares",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "core",
+        "shares",
+        "passphrase_required"
+      ],
+      "writes": [
+        "s|col|core.shares.passphrase_required",
+        "n|col|core.shares.passphrase_required",
+        "e|col|core.shares.passphrase_required"
+      ],
+      "reads": [
+        "n|tbl|core.shares",
+        "n|sch|core"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "core",
+        "shares",
+        "share_source"
+      ],
+      "writes": [
+        "s|idx|core.share_source",
+        "n|idx|core.share_source",
+        "e|idx|core.share_source",
+        "n|rel|core.share_source"
+      ],
+      "reads": [
+        "n|tbl|core.shares",
+        "n|sch|core",
+        "n|col|core.shares.app",
+        "n|col|core.shares.resource_name",
+        "n|col|core.shares.resource_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "share_uploads",
+        "name": "revision",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "shares",
+        "name": "resource_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "shares",
+        "name": "installation_revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "shares",
+        "name": "revision",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "shares",
+        "name": "snapshot",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "shares",
+        "name": "passphrase_required",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "core",
+        "table": "shares",
+        "name": "share_source",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "app",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "resource_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "resource_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

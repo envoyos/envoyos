@@ -62,6 +62,8 @@ export const availability = Effect.fn("Installed.discovery")(function*(
     return owner ? yield* storageAvailability(call, client, resource, operation) : denied
   }
   switch (operation) {
+    case "sharing.documents":
+      return owner && manifest.resources?.some((item) => !resource || item.name === resource) ? available : denied
     case "intelligence.use":
       return owner ? yield* aiAvailability(call, client, resource) : denied
     case "connections.execute":

@@ -151,6 +151,7 @@ const background = new Set([
   "Integrations.recover",
   "Notifications.tick",
   "Webhooks.poll",
+  "Sharing.expire",
   "Memory.expire",
   "Events.observeApplications",
   "Telemetry.collect"

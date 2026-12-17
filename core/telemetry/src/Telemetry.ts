@@ -27,6 +27,7 @@ const polls = [
   "Workflows.expire",
   "Workloads.expire",
   "Search.publish",
+  "Sharing.expire",
   "Memory.expire",
   "Integrations.sync",
   "Integrations.recover",

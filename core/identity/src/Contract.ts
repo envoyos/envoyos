@@ -36,6 +36,8 @@ export type Call = {
     {
       readonly id: string
       readonly slug: string
+      readonly revision?: number
+      readonly restoring?: string | null
       readonly grants: ReadonlyArray<string>
       readonly release?: {
         readonly manifest: { readonly access?: { readonly actions: ReadonlyArray<string>; readonly tester: boolean } }

@@ -25,11 +25,16 @@ export const shares = core.table("shares", {
   maxFiles: integer("max_files").default(10).notNull(),
   resourceId: uuid("resource_id").notNull(),
   version: text().notNull(),
+  resourceName: text("resource_name"),
+  installationRevision: integer("installation_revision"),
+  revision: text(),
+  snapshot: text(),
   live: boolean().notNull().default(false),
   audience: text().$type<typeof ShareAudience.Type>().notNull(),
   guestId: text("guest_id"),
   actions: text().$type<typeof ShareAction.Type>().array().notNull(),
   tokenDigest: text("token_digest"),
+  passphraseRequired: boolean("passphrase_required").default(false).notNull(),
   passwordHash: text("password_hash"),
   failures: integer().default(0).notNull(),
   retryAt: epochMillis("retry_at").default(0).notNull(),
@@ -38,7 +43,7 @@ export const shares = core.table("shares", {
   uses: integer().default(0).notNull(),
   expiresAt: epochMillis("expires_at").notNull(),
   revokedAt: epochMillis("revoked_at")
-})
+}, (row) => [index("share_source").on(row.app, row.resourceName, row.resourceId)])
 
 /**
  * Viewer sessions tied to a specific share for subsequent access checks.
@@ -54,7 +59,7 @@ export const shareSessions = core.table("share_sessions", {
 }, (row) => [index("share_sessions_expiry").on(row.expiresAt)])
 
 /**
- * Text submissions received through a shared drop.
+ * Text submissions and document comments. Only the owner may read them.
  *
  * @stability unstable
  * @category schemas
@@ -63,5 +68,6 @@ export const shareSessions = core.table("share_sessions", {
 export const shareUploads = core.table("share_uploads", {
   id: uuid().primaryKey(),
   shareId: uuid("share_id").notNull().references(() => shares.id, { onDelete: "cascade" }),
+  revision: text(),
   content: text().notNull()
 }, (row) => [index("share_uploads_reference").on(row.shareId)])

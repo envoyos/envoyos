@@ -8,10 +8,10 @@ import { Schema } from "effect"
 const id = Schema.String.check(Schema.isUUID())
 
 /** Actions available to viewers of a share. @internal */
-export const ShareAction = Schema.Literals(["preview", "download", "upload"])
+export const ShareAction = Schema.Literals(["preview", "download", "upload", "comment"])
 
 /** Kinds of resource a grant can reference. @internal */
-export const ShareResource = Schema.Literals(["text", "file", "collection", "drop"])
+export const ShareResource = Schema.Literals(["text", "file", "collection", "drop", "document"])
 
 /** Who can redeem a grant. @internal */
 export const ShareAudience = Schema.Literals(["guest", "link", "public"])
@@ -57,9 +57,14 @@ export const SharedFile = Schema.Struct({ id, name: Schema.String, bytes: Schema
  */
 export const ShareGrant = Schema.Struct({
   session: Schema.String,
+  document: Schema.optional(Schema.Boolean),
+  live: Schema.optional(Schema.Boolean),
+  expiresAt: Schema.optional(Schema.Int),
   file: Schema.optional(SharedFile),
   drop: Schema.optional(Schema.Boolean),
   collectionId: Schema.optional(id),
   dropId: Schema.optional(id),
   actions: Schema.Array(ShareAction)
 })
+
+export { DocumentDescriptor, DocumentView } from "@envoyos/sdk/Sharing"

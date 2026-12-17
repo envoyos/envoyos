@@ -1,14 +1,22 @@
 import { assert, layer } from "@effect/vitest"
+import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { guests } from "@envoyos/identity/access/Schema"
 import type { Actor } from "@envoyos/identity/Contract"
 import { sharing, suspendShares } from "@envoyos/sharing/index"
+import { expireShares } from "@envoyos/sharing/Retention"
+import { shares, shareUploads } from "@envoyos/sharing/Schema"
 import { eq } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Clock, ConfigProvider, Effect, Layer, Schema } from "effect"
+import { FetchHttpClient, HttpRouter } from "effect/http"
+import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
 
+import { documentResolver } from "../../../../packages/runtime/src/Sharing.ts"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
+import { documentOperation, resolveDocument } from "../../src/modules/identity/Documents.ts"
 import { Postgres } from "../setup/Postgres.ts"
+import { installedContext } from "./InstalledStorage.ts"
 
 const owner: Actor = { id: randomUUID(), kind: "owner", fresh: true }
 const created = Schema.decodeUnknownEffect(Schema.Struct({ id: Schema.String, fragment: Schema.String }))
@@ -131,5 +139,117 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         )
         assert.strictEqual((yield* Effect.flip(send(99_999)))._tag, "Unauthorized")
       }).pipe(Effect.provide(runtime))
+    }))
+
+  it.effect("binds the reviewed document, follows edits only by consent and checks the source again for every reader", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const { db, installation, request } = yield* installedContext
+        const credential = randomUUID()
+        const app = { ...installation, credential: sha256Base64Url(credential), grants: ["sharing.documents"] }
+        const now = yield* Clock.currentTimeMillis
+        const id = randomUUID()
+        const view = (content: string) => ({
+          title: "Journal",
+          content,
+          revision: sha256Hex(JSON.stringify(["Journal", content]))
+        })
+        const first = view("A single page")
+        let current: typeof first | undefined = first
+        const config = ConfigProvider.fromUnknown({
+          ENVOYOS_ORIGIN: app.origin,
+          ENVOYOS_CREDENTIAL: credential,
+          ENVOYOS_INSTALLATION: app.id
+        })
+        const route = documentResolver((kind, record) =>
+          Effect.succeed(kind === "entry" && record === id ? current : undefined)
+        )
+        const api = HttpRouter.toWebHandler(
+          route.pipe(Layer.provide(ConfigProvider.layer(config))),
+          { disableLogger: true }
+        )
+        yield* Effect.addFinalizer(() => Effect.promise(() => api.dispose()))
+        let tamper = false
+        const send: typeof fetch = (url, init) => {
+          const outgoing = new Request(url, init)
+          assert.strictEqual(outgoing.url, app.origin + "/envoyos/document")
+          assert.strictEqual(outgoing.redirect, "error")
+          assert.isFalse(outgoing.headers.has("cookie"))
+          assert.isFalse(outgoing.headers.has("authorization"))
+          outgoing.headers.set("host", new URL(app.origin).host)
+          if (tamper) outgoing.headers.set("x-envoyos-proof", "x".repeat(43))
+          return api.handler(outgoing)
+        }
+        const manage = (payload: Schema.Json) =>
+          db.transaction((tx) =>
+            documentOperation({ ...request, now, tx }, app, "entry", payload, "https://share.os.localhost")
+          )
+            .pipe(Effect.provideService(FetchHttpClient.Fetch, send))
+        const publish = (options: Schema.Json, revision = first.revision) =>
+          manage({
+            action: "publish",
+            id,
+            revision,
+            options
+          }).pipe(
+            Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({ token: Schema.String, id: Schema.String })))
+          )
+        const recipient = (op: string, input: unknown, installed = [app]) =>
+          db.transaction((tx) =>
+            sharing(
+              { ...request, now, tx, installed, actor: undefined },
+              "share-" + op,
+              input,
+              (_app, _id, _actions, _type, _live, descriptor) =>
+                descriptor ? resolveDocument(app, descriptor) : Effect.succeed(undefined)
+            )
+          ).pipe(Effect.provideService(FetchHttpClient.Fetch, send))
+        const open = (fragment: string) => recipient("redeem", { fragment }).pipe(Effect.flatMap(redeemed))
+        const expiresAt = now + 60000
+        tamper = true
+        yield* Effect.flip(publish({ expiresAt }))
+        tamper = false
+        yield* Effect.flip(publish({ expiresAt }, view("Wrong").revision))
+        yield* Effect.flip(publish({ expiresAt, actions: ["comment"] }))
+        const pinned = yield* publish({ expiresAt })
+        const live = yield* publish({ expiresAt, live: true, actions: ["preview", "comment"] })
+        const fixed = yield* open(pinned.token)
+        const viewer = yield* open(live.token)
+        const read = { ...fixed, action: "preview" }
+        assert.deepStrictEqual(yield* recipient("access", read), first)
+        yield* Effect.flip(recipient("access", { ...fixed, action: "download" }))
+        yield* Effect.flip(recipient("access", read, []))
+        yield* Effect.flip(recipient("access", read, [{ ...app, revision: app.revision + 1 }]))
+        const comment = { ...viewer, action: "comment", content: "Review", revision: first.revision }
+        yield* recipient("access", comment)
+        assert.containsSubset(yield* manage({ action: "list", id }), [{ id: live.id, comments: ["Review"] }])
+        assert.deepStrictEqual(yield* manage({ action: "list", id: randomUUID() }), [])
+        current = view("Updated")
+        yield* Effect.flip(recipient("access", comment))
+        assert.deepStrictEqual(yield* recipient("access", read), first)
+        assert.deepStrictEqual(yield* recipient("access", { ...viewer, action: "preview" }), current)
+        assert.deepStrictEqual(yield* recipient("access", { ...viewer, check: true }), {
+          valid: true,
+          revision: current.revision
+        })
+        yield* Effect.flip(manage({ action: "revoke", id: randomUUID(), shareId: live.id }))
+        yield* manage({ action: "revoke", id, shareId: live.id })
+        yield* Effect.flip(recipient("access", { ...viewer, check: true }))
+        const incompatible = yield* publish({ expiresAt }, current.revision)
+        const oldReader = yield* open(incompatible.token)
+        yield* db.update(shares).set({ version: "unsupported" }).where(eq(shares.id, incompatible.id))
+        yield* Effect.flip(recipient("access", { ...oldReader, check: true }))
+        yield* Effect.flip(open(incompatible.token))
+        yield* manage({ action: "revoke", id, shareId: incompatible.id })
+        current = undefined
+        yield* Effect.flip(recipient("access", read))
+        yield* Effect.flip(open(pinned.token))
+        yield* db.update(shares).set({ expiresAt: now }).where(eq(shares.id, pinned.id))
+        yield* expireShares
+        const [expired] = yield* db.select().from(shares).where(eq(shares.id, pinned.id))
+        assert.isNull(expired.snapshot)
+        assert.isEmpty(yield* db.select().from(shareUploads).where(eq(shareUploads.shareId, live.id)))
+      }).pipe(Effect.provide(runtime), Effect.scoped, TestClock.withLive)
     }))
 })

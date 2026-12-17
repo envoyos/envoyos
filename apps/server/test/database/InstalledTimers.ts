@@ -5,6 +5,7 @@ import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { type RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
 import type { Assignment, Command, Submission, Timer } from "@envoyos/sdk/Jobs"
+import { shares } from "@envoyos/sharing/Schema"
 import { blobs, objects } from "@envoyos/storage/uploads/Schema"
 import { submit } from "@envoyos/workflows/Installed"
 import { inspectJournal, resolveJournal } from "@envoyos/workflows/Journal"
@@ -193,6 +194,20 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   const target = { receipt, digest: before.digest, credential: sha256Base64Url(token) }
   const freeze = { ...target, action: "freezeRestore" as const }
   yield* Effect.flip(operator(freeze, false))
+  const link = randomUUID()
+  yield* db.insert(shares).values({
+    id: link,
+    app,
+    resourceId: randomUUID(),
+    resourceType: "document",
+    resourceName: "note",
+    installationRevision: before.revision,
+    actions: ["preview"],
+    audience: "link",
+    version: "before",
+    snapshot: "previous revision",
+    expiresAt: now + 60000
+  })
   yield* operator(freeze)
   yield* operator(freeze)
   yield* Effect.flip(operator({ ...freeze, receipt: { ...receipt, ticket: randomUUID() } }))
@@ -275,6 +290,9 @@ export const exerciseRestore = Effect.fnUntraced(function*<E, R, F, S>(
   const [after] = yield* db.select().from(installations).where(eq(installations.id, app))
   assert.deepStrictEqual(after.grants, before.grants)
   assert.strictEqual(after.restoreGeneration, 2)
+  const [withdrawn] = yield* db.select().from(shares).where(eq(shares.id, link))
+  assert.isNotNull(withdrawn.revokedAt)
+  assert.isNull(withdrawn.snapshot)
 
   yield* Effect.flip(poll({ _tag: "Complete", ...late, output: { id: "late" } }))
   yield* Effect.flip(

@@ -11,7 +11,7 @@ import { Job } from "@envoyos/sdk/Processing"
 import { Grant } from "@envoyos/sdk/Sharing"
 import { Collection, Reservation } from "@envoyos/sdk/Storage"
 import { shares } from "@envoyos/sharing/Schema"
-import { sharing } from "@envoyos/sharing/Shares"
+import { createShare, sharing } from "@envoyos/sharing/Shares"
 import { type Access, UploadError } from "@envoyos/storage/Contract"
 import { lookup, mutate, statistics } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
@@ -212,6 +212,8 @@ export const storageOperation = Effect.fn("Installed.storage")(
         ).where(
           and(
             eq(shares.id, payload.revoke),
+            eq(shares.resourceType, "file"),
+            eq(shares.resourceName, resource),
             eq(shares.app, app),
             eq(objects.collectionId, collection),
             eq(objects.owner, owner)
@@ -224,15 +226,19 @@ export const storageOperation = Effect.fn("Installed.storage")(
       if (!Schema.is(grant)(payload)) return yield* denied
       yield* file(payload.id)
       const options = yield* Schema.decodeUnknownEffect(Grant)(payload.options, { onExcessProperty: "error" })
-      const result = yield* sharing({ ...call, apps: [app] }, "share-create", {
-        ...options,
-        app,
-        resourceType: "file",
-        resourceId: payload.id,
-        audience: options.guestId ? "guest" : "link",
-        actions: options.actions ?? ["preview", "download"]
-      }, resolve)
-      if (!("fragment" in result)) return yield* denied
+      const result = yield* createShare(
+        { ...call, apps: [app] },
+        {
+          ...options,
+          app,
+          resourceType: "file",
+          resourceId: payload.id,
+          audience: options.guestId ? "guest" : "link",
+          actions: options.actions ?? ["preview"]
+        },
+        resolve,
+        { installationRevision: installation.revision, resourceName: resource }
+      )
       return { id: result.id, token: result.fragment }
     }
     return yield* denied

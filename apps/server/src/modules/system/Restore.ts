@@ -9,12 +9,13 @@ import { installations, operations } from "@envoyos/applications/Schema"
 import { type Call, denied } from "@envoyos/identity/Contract"
 import { RestoreReceipt } from "@envoyos/protocol/AppPoints"
 import type { RestoreCommand, RestorePlan } from "@envoyos/protocol/AppRestore"
+import { shares } from "@envoyos/sharing/Schema"
 import { lookup } from "@envoyos/storage/Objects"
 import { StorageProvider } from "@envoyos/storage/provider/StorageProvider"
 import { installedKey } from "@envoyos/workflows/Installed"
 import { freeze, reconcile } from "@envoyos/workflows/Restore"
 import { runs } from "@envoyos/workflows/Schema"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { isDeepStrictEqual } from "node:util"
 
@@ -128,6 +129,9 @@ export const restore = Effect.fn("Applications.restore")(function*(call: Call, i
     if (!app.restoring) {
       yield* tx.update(installations).set({ restoring: ticket, healthy: false, credential, restoreReceipt: receipt })
         .where(where)
+      // A restored app can reuse record IDs. Never reopen links from the prior generation.
+      yield* tx.update(shares).set({ revokedAt: now, snapshot: null, tokenDigest: null, passwordHash: null })
+        .where(and(eq(shares.app, id), isNull(shares.revokedAt)))
       yield* freeze(tx, id, now)
       yield* record(call, app, "restore.freeze", app.revision, ticket)
     } else if (

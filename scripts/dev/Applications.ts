@@ -1,0 +1,237 @@
+/**
+ * Read the built SDK declaration in an isolated container. Local apps never enter the signed catalog.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Release } from "@envoyos/applications/Release"
+import { sha256Base64Url, sha256Hex } from "@envoyos/crypto/Digest"
+import { Effect, FileSystem, Redacted, Schema } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { createHmac } from "node:crypto"
+
+import { databaseName, docker, provision } from "../host/AppOperator.ts"
+
+const readDeclaration = `
+import { readFileSync, existsSync } from "node:fs"
+import { application } from "./dist/app.js"
+const path = "extension/dist/manifest.json"
+const key = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")).key : undefined
+console.log(JSON.stringify({ application, key }))
+`
+
+const declaration = Schema.fromJsonString(Schema.Struct({
+  application: Release.fields.manifest,
+  key: Schema.optionalKey(Schema.NonEmptyString)
+}))
+
+function extensionOrigin(key: string) {
+  const id = sha256Hex(Buffer.from(key, "base64")).slice(0, 32)
+  return "chrome-extension://" + id.replace(/./g, (digit) => String.fromCharCode(97 + parseInt(digit, 16)))
+}
+
+/** @internal */
+export const buildImage = Effect.fn("Dev.buildImage")(function*(tag: string, directory: string, file: string) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const code = yield* spawner.exitCode(ChildProcess.make("docker", [
+    "build",
+    "--target",
+    "build",
+    "-t",
+    tag,
+    "-f",
+    file,
+    directory
+  ], { stdout: "inherit", stderr: "inherit" }))
+
+  if (code !== 0) return yield* Effect.fail("Could not build " + directory + ". Check the build stage in " + file + ".")
+})
+
+/** @internal */
+export const discover = Effect.fn("Dev.discover")(function*(
+  directory: string,
+  tag: string,
+  port: string,
+  vault: Redacted.Redacted<string>
+) {
+  const fs = yield* FileSystem.FileSystem
+  const root = yield* fs.realPath(directory)
+
+  for (const file of ["Dockerfile", "app.ts", "web/index.html"]) {
+    if (!(yield* fs.exists(root + "/" + file))) return yield* Effect.fail("Missing " + file + " in " + root)
+  }
+
+  yield* buildImage(tag, root, root + "/Dockerfile")
+  const image = yield* docker(["image", "inspect", tag, "--format", "{{.Id}}"])
+  const output = yield* docker([
+    "run",
+    "--rm",
+    "--network",
+    "none",
+    "--read-only",
+    "--entrypoint",
+    "node",
+    image,
+    "--input-type=module",
+    "-e",
+    readDeclaration
+  ]).pipe(Effect.mapError(() => "Cannot load dist/app.js from the build stage of " + root))
+
+  return yield* localApplication({ root, tag, image, port, vault }, output.split("\n").at(-1))
+})
+
+/** @internal */
+export const localApplication = Effect.fnUntraced(function*(
+  { root, tag, image, port, vault }: {
+    root: string
+    tag: string
+    image: string
+    port: string
+    vault: Redacted.Redacted<string>
+  },
+  output: unknown
+) {
+  const { application: manifest, key } = yield* Schema.decodeUnknownEffect(declaration)(output, {
+    onExcessProperty: "error"
+  }).pipe(Effect.mapError(() => "Invalid SDK declaration in " + root))
+
+  if (!manifest.database || !manifest.surfaces?.includes("web") || !manifest.surfaces.includes("api")) {
+    return yield* Effect.fail("Use --app with a database-backed SDK web app.")
+  }
+
+  const slug = manifest.id
+  const release = yield* Schema.decodeUnknownEffect(Release)({
+    manifest,
+    manifestDigest: sha256Hex(JSON.stringify(manifest)),
+    image: "docker.io/local/" + slug + "@" + image,
+    apiMajor: 1,
+    version: manifest.version,
+    schema: { min: 1, max: 1 },
+    features: ["postgres", "http", "sessions"]
+  }).pipe(Effect.mapError(() => "Invalid local release or reserved application name: " + slug))
+
+  // A checkout restart must reuse the same database, role passwords and installation identity.
+  const derive = (purpose: string) =>
+    createHmac("sha256", Redacted.value(vault)).update("dev/" + slug + "/" + purpose).digest("hex")
+  const hex = derive("installation")
+  const id = [hex.slice(0, 8), hex.slice(8, 12), "4" + hex.slice(13, 16), "8" + hex.slice(17, 20), hex.slice(20, 32)]
+    .join("-")
+  const extension = manifest.settings?.find((setting) => setting.kind === "extension-origin")
+  const origin = "https://" + slug + ".os.localhost:" + port
+
+  return {
+    slug,
+    root,
+    tag,
+    release,
+    origin,
+    id,
+    credential: Redacted.make(derive("credential")),
+    password: Redacted.make(derive("runtime")),
+    migrator: Redacted.make(derive("migration")),
+    connections: manifest.database.recommended,
+    extension: extension && key ? { name: extension.key, value: extensionOrigin(key) } : undefined
+  }
+})
+
+/** @internal */
+export type LocalApp = Effect.Success<ReturnType<typeof discover>>
+
+const sql = (project: string, database: string, query: string) =>
+  docker([
+    "exec",
+    "-i",
+    project + "-postgres-1",
+    "psql",
+    "-XwqAt",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-U",
+    "workspace",
+    "-d",
+    database
+  ], query)
+
+/** @internal */
+export function databaseUrl(app: LocalApp, migration = false) {
+  const name = databaseName(app.id)
+  const login = migration ? name + "_m:" + Redacted.value(app.migrator) : name + ":" + Redacted.value(app.password)
+  return "postgresql://" + login + "@postgres/" + name
+}
+
+/** @internal */
+export const prepare = Effect.fn("Dev.prepare")(function*(project: string, app: LocalApp) {
+  const { id, password, migrator, connections } = app
+  yield* provision(
+    project + "-postgres-1",
+    id,
+    Redacted.value(password),
+    Redacted.value(migrator),
+    connections,
+    "workspace"
+  )
+
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const code = yield* spawner.exitCode(ChildProcess.make("docker", [
+    "run",
+    "--rm",
+    "--network",
+    project + "_applications",
+    "-e",
+    "DATABASE_URL",
+    "--entrypoint",
+    "node",
+    app.tag,
+    "dist/server/Migrate.js"
+  ], {
+    env: { DATABASE_URL: Redacted.make(databaseUrl(app, true)) },
+    extendEnv: true,
+    stdout: "inherit",
+    stderr: "inherit"
+  }))
+
+  if (code !== 0) return yield* Effect.fail("Migration failed for " + app.slug + ". Check the application logs above.")
+  yield* sql(project, databaseName(id), "REVOKE INSERT, UPDATE, DELETE ON app_migrations FROM " + databaseName(id))
+})
+
+/** @internal */
+export const register = Effect.fn("Dev.register")(function*(project: string, apps: ReadonlyArray<LocalApp>) {
+  const statements = apps.map(({ id, slug, origin, release, credential }) => {
+    const descriptor = JSON.stringify(release)
+    const payload = Buffer.from(descriptor).toString("base64")
+    return `INSERT INTO core.installations AS current
+(id, slug, origin, publisher, digest, release, credential, revision, status, grants, healthy)
+SELECT '${id}', '${slug}', '${origin}', 'local', '${sha256Hex(descriptor)}', r, '${
+  sha256Base64Url(Redacted.value(credential))
+}',
+  1, 'active', r->'manifest'->'capabilities'->'required', true
+FROM (SELECT convert_from(decode('${payload}', 'base64'), 'UTF8')::jsonb r) descriptor
+ON CONFLICT (id) DO UPDATE SET release = excluded.release, digest = excluded.digest,
+  credential = excluded.credential, origin = excluded.origin, healthy = true,
+  grants = CASE WHEN current.release->'manifest' = excluded.release->'manifest' THEN current.grants ELSE excluded.grants END,
+  revision = current.revision + (current.release->'manifest' <> excluded.release->'manifest' OR current.origin <> excluded.origin)::int;`
+  })
+
+  yield* sql(
+    project,
+    "workspace",
+    `BEGIN;
+UPDATE core.installations SET healthy = false WHERE publisher = 'local' AND healthy AND id NOT IN (${
+  apps.map((app) => "'" + app.id + "'").join(",")
+});
+${statements.join("\n")}
+COMMIT;`
+  )
+})
+
+/** @internal Never advertise a failed startup as a healthy installation. */
+export const checkStartup = Effect.fn("Dev.checkStartup")(function*(project: string, apps: ReadonlyArray<LocalApp>) {
+  for (const { id, slug } of apps) {
+    const container = project + "-app-" + slug + "-1"
+    const health = yield* docker(["inspect", "--format", "{{.State.Health.Status}}", container]).pipe(
+      Effect.orElseSucceed(() => "missing")
+    )
+    if (health !== "healthy") {
+      yield* sql(project, "workspace", `UPDATE core.installations SET healthy = false WHERE id='${id}';`)
+    }
+  }
+})

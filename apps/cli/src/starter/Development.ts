@@ -57,12 +57,15 @@ RUN npm install --global pnpm@12.29.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=secret,id=npmrc,target=/root/.npmrc pnpm install --frozen-lockfile
 COPY . .
-RUN --mount=type=secret,id=npmrc,target=/root/.npmrc pnpm build && pnpm prune --prod
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc pnpm build
+
+FROM build AS production
+RUN pnpm prune --prod
 
 FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
 WORKDIR /app
 COPY --from=build /app/package.json ./
-COPY --from=build /app/node_modules ./node_modules
+COPY --from=production /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 USER node
 CMD ["node", "dist/server/Main.js"]

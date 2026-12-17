@@ -21,6 +21,10 @@ The CLI prints the Compose project and ports. It derives the project name from t
 
 Read the [app bootstrap contract](bootstrap.md) before adding a signed-in screen. For production builds, [measure launch time and idle cost](launch.md) in an isolated installation.
 
+## Run Home and Tide together
+
+Run `pnpm dev --app ../tide --full --seed` for live UI edits with real sign-in and sample drafts. Follow [local app development](local-apps.md) for browser trust and enrollment. Stop this separate stack with `pnpm dev:stop --apps`.
+
 ## Connect locally
 
 Use the generated values in place of the redactions below. Each service listens on `127.0.0.1`. These credentials are for disposable local use only.

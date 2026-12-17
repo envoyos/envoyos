@@ -46,7 +46,8 @@ const publish = Effect.fnUntraced(function*(edge: string, path: string, config: 
 })
 
 // Each installation has a separate internal bridge. A different bridge cannot use this virtual host.
-function gateway(address: string, subnet: string, domain: string) {
+/** @internal */
+export function gateway(address: string, subnet: string, domain: string) {
   return `http://${address}:8081 {
   @exchange {
     remote_ip ${subnet}

@@ -1,8 +1,10 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, it } from "@effect/vitest"
-import { Effect, FileSystem, Path } from "effect"
+import { Effect, FileSystem, Path, Redacted } from "effect"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
+import { localApplication } from "../dev/Applications.ts"
+import { overlay } from "../dev/Live.ts"
 import { staticFiles } from "../host/StaticBundle.ts"
 
 const fixture = Effect.gen(function*() {
@@ -78,4 +80,51 @@ it.effect("only accepts bounded public assets without links or server credential
     yield* fs.remove(cwd + "/assets/main.js")
     yield* fs.truncate(index, 16777217)
     assert.isTrue(yield* Effect.isFailure(staticFiles(cwd)))
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("keeps app data across rebuilds without sharing migration credentials with Vite or the app", () =>
+  Effect.gen(function*() {
+    const { cwd } = yield* fixture
+    const input = {
+      root: cwd,
+      tag: "demo",
+      image: "sha256:" + "a".repeat(64),
+      port: "22000",
+      vault: Redacted.make("test")
+    }
+    const declaration = (id: string) => JSON.stringify({
+      application: {
+        format: 1,
+        id,
+        name: "Journal",
+        profile: "data",
+        description: "Private notes",
+        version: "1.0.0",
+        surfaces: ["web", "api"],
+        capabilities: { required: ["entries.read"], optional: [] },
+        database: { minimum: 2, recommended: 3, listeners: 0, workflows: 0, requiresIssuer: true }
+      }
+    })
+    const first = yield* localApplication(input, declaration("journal"))
+    const rebuilt = yield* localApplication({ ...input, image: "sha256:" + "b".repeat(64) }, declaration("journal"))
+    const other = yield* localApplication(input, declaration("notes"))
+
+    assert.strictEqual(first.id, rebuilt.id)
+    assert.strictEqual(Redacted.value(first.password), Redacted.value(rebuilt.password))
+    assert.notStrictEqual(other.id, first.id)
+    assert.notStrictEqual(Redacted.value(other.password), Redacted.value(first.password))
+    assert.isTrue(yield* Effect.isFailure(localApplication(input, declaration("console"))))
+
+    const compose = yield* overlay("workspace-test", [first, other], input.port, false)
+    const { services } = JSON.parse(compose)
+    assert.notInclude(compose, Redacted.value(first.migrator))
+    assert.notInclude(compose, "ENVOYOS_DEV_SEED")
+    const runtime = services["app-journal"].environment
+    assert.equal(runtime.DATABASE_POOL_MAX, "3")
+    assert.equal(runtime.ENVOYOS_TRANSPORT, "private")
+    assert.equal(runtime.ENVOYOS_ORIGIN, "https://journal.os.localhost:22000")
+    assert.include(runtime.DATABASE_URL, Redacted.value(first.password))
+    delete services["app-journal"]
+    assert.notInclude(JSON.stringify(services), Redacted.value(first.credential))
+    assert.notInclude(JSON.stringify(services), Redacted.value(first.password))
   }).pipe(Effect.provide(NodeServices.layer)))

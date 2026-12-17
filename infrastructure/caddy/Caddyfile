@@ -85,7 +85,7 @@ storage.os.localhost {
   }
   @foreign {
     header Origin *
-    not header_regexp Origin ^https://(alpha|beta|share)\.os\.localhost:{$HTTPS_PORT}$
+    not header_regexp Origin ^https://({$STORAGE_CLIENTS:alpha|beta|share})\.os\.localhost:{$HTTPS_PORT}$
   }
   @origin header Origin *
   @preflight {
@@ -119,9 +119,7 @@ storage.os.localhost {
   }
 }
 
-import /etc/envoyos/sites.caddy
-
-share.os.localhost {
+(share-site) {
   @services path /identity/* /login /callback /storage/* /search
   handle @services {
     reverse_proxy server:8080
@@ -131,3 +129,5 @@ share.os.localhost {
   import share-assets
   import static share
 }
+
+import /etc/envoyos/{$DEV_SITES:sites.caddy}

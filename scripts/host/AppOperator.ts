@@ -127,7 +127,8 @@ export const provision = Effect.fn("Applications.provision")(
     id: string,
     password: string,
     migrator: string,
-    connections: number = presets.Standard.connections
+    connections: number = presets.Standard.connections,
+    administrator: "postgres" | "workspace" = "postgres"
   ) {
     if (!Schema.is(ResourceLimits.fields.connections)(connections)) {
       return yield* Effect.fail("Invalid connection limit.")
@@ -136,7 +137,19 @@ export const provision = Effect.fn("Applications.provision")(
     if (![password, migrator].every((value) => /^[a-f0-9]{64}$/.test(value))) {
       return yield* Effect.fail("Invalid local database secret.")
     }
-    const psql = ["exec", "-i", postgres, "psql", "-XwqAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "postgres"]
+    const psql = [
+      "exec",
+      "-i",
+      postgres,
+      "psql",
+      "-XwqAt",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-U",
+      administrator,
+      "-d",
+      "postgres"
+    ]
 
     // CREATE DATABASE cannot run in a transaction. Keep new databases closed until PUBLIC has no rights.
     const result = yield* docker(

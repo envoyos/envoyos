@@ -43,7 +43,7 @@ Install Node.js 26.15.0 and pnpm 12.29.0. From the repository root, run `pnpm in
 | Console         | `pnpm preview:console` | [Workspace](http://localhost:4004/?preview=workspace)  |
 | Platform UI kit | `pnpm preview:uikit`   | [Components](http://localhost:4000/)                   |
 
-For a local installation with PostgreSQL and object storage, start Docker and follow [local development](docs/development/README.md). Use `pnpm dev:stop` to stop the services and keep their volumes.
+For a local installation with PostgreSQL and object storage, start Docker and follow [local development](docs/development/README.md). Use `pnpm dev:stop` to stop the services and keep their volumes. To [develop with Tide](docs/development/local-apps.md), run `pnpm dev --app ../tide --full --seed`.
 
 ## Find your way around
 

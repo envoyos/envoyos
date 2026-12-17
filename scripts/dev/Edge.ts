@@ -9,6 +9,9 @@ import { verifiedAssets } from "@envoyos/runtime/Server"
 import { Config, Effect, FileSystem } from "effect"
 import { createHash } from "node:crypto"
 
+import type { LocalApp } from "./Applications.ts"
+import { liveRoutes } from "./Live.ts"
+
 /**
  * Writes changed Caddy routes and returns the enabled hosts and a digest of both configuration files.
  *
@@ -16,7 +19,7 @@ import { createHash } from "node:crypto"
  * @category configuration
  * @since 0.0.1
  */
-export const edgeConfig = Effect.gen(function*() {
+export const edgeConfig = Effect.fn("Dev.edgeConfig")(function*(installed: ReadonlyArray<LocalApp>) {
   const fs = yield* FileSystem.FileSystem
   const disabled = (yield* Config.String("DISABLED").pipe(Config.withDefault(""))).split(",")
   const apps = fixtureApplications("os.localhost").filter((app) => !disabled.includes(app.id))
@@ -34,10 +37,14 @@ export const edgeConfig = Effect.gen(function*() {
 }`
   })
 
-  for (const id of ["home", "console", "share"]) {
-    const { release, files } = verifiedAssets("apps/" + id + "/dist/web")
-    const paths = [...files.values()].filter((file) => file.immutable).map((file) => "/" + file.path)
-    sites.unshift(`(${id}-assets) {
+  sites.push("ui.os.localhost {\n  import static uikit\n}")
+  if (installed.length) {
+    sites.push(...liveRoutes(installed))
+  } else {
+    for (const id of ["home", "console", "share"]) {
+      const { release, files } = verifiedAssets("apps/" + id + "/dist/web")
+      const paths = [...files.values()].filter((file) => file.immutable).map((file) => "/" + file.path)
+      sites.unshift(`(${id}-assets) {
   header X-Asset-Release ${release}
   @verified {
     path ${paths.join(" ")}
@@ -45,10 +52,10 @@ export const edgeConfig = Effect.gen(function*() {
   }
   header @verified Cache-Control "public, max-age=31536000, immutable"
 }`)
-  }
+    }
 
-  sites.push(
-    `console.os.localhost {
+    sites.push(
+      `console.os.localhost {
   @profile path /public/owner.png /public/owner.json
   handle @profile {
     reverse_proxy server:8080
@@ -56,7 +63,7 @@ export const edgeConfig = Effect.gen(function*() {
   import console-assets
   import static console
 }`,
-    `os.localhost {
+      `os.localhost {
   header Content-Security-Policy "frame-ancestors 'none'"
   @signin path /auth /auth/
   handle @signin {
@@ -73,10 +80,11 @@ export const edgeConfig = Effect.gen(function*() {
   import home-assets
   import static home
 }`,
-    "ui.os.localhost {\n  import static uikit\n}"
-  )
+      "share.os.localhost {\n  import share-site\n}"
+    )
+  }
 
-  const path = ".envoyos/sites.caddy"
+  const path = installed.length ? ".envoyos/apps.caddy" : ".envoyos/sites.caddy"
   const contents = sites.join("\n") + "\n"
   if (!(yield* fs.exists(path)) || (yield* fs.readFileString(path)) !== contents) {
     yield* fs.makeDirectory(".envoyos", { recursive: true })
@@ -87,6 +95,12 @@ export const edgeConfig = Effect.gen(function*() {
   const revision = createHash("sha256").update(caddyfile).update(contents).digest("hex")
   return {
     revision,
-    hosts: ["os.localhost", "ui.os.localhost", "console.os.localhost", ...apps.map((app) => app.host)]
+    hosts: [
+      "os.localhost",
+      "ui.os.localhost",
+      "console.os.localhost",
+      ...apps.map((app) => app.host),
+      ...installed.map((app) => app.slug + ".os.localhost")
+    ]
   }
 })

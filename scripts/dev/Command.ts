@@ -6,15 +6,18 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { developmentPassword, secretHex } from "@envoyos/crypto/Random"
-import { Config, ConfigProvider, Console, Effect, FileSystem, Path, Schema } from "effect"
+import { Config, ConfigProvider, Console, Effect, FileSystem, Path, Schema, Stream } from "effect"
 import { Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
 
 import { buildFixtures } from "../fixtures/Build.ts"
+import { docker } from "../host/AppOperator.ts"
 import { buildSystem } from "../web/System.ts"
+import { buildImage, checkStartup, discover, prepare, register } from "./Applications.ts"
 import { edgeConfig } from "./Edge.ts"
+import { networks, overlay } from "./Live.ts"
 
-const config = ".env.dev.local"
+const appsConfig = ".env.dev.apps.local"
 
 const port = Schema.String.check(
   Schema.isPattern(/^[1-9][0-9]{3,4}$/),
@@ -41,16 +44,17 @@ const services = Config.all({
   VALKEY_PASSWORD: Config.schema(secret, "VALKEY_PASSWORD")
 })
 
-const configure = Effect.gen(function*() {
+const configure = Effect.fn("Dev.configure")(function*(connected: boolean) {
+  const config = connected ? appsConfig : ".env.dev.local"
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
 
   const workspace = sha256Hex(path.resolve("."))
   // Each worktree owns its Compose resources, even if two checkouts share a directory name.
-  const project = "workspace-" + workspace.slice(0, 12)
+  const project = "workspace-" + workspace.slice(0, 12) + (connected ? "-apps" : "")
 
   if (!(yield* fs.exists(config))) {
-    const base = 20000 + (parseInt(workspace.slice(0, 4), 16) % 30000)
+    const base = 20000 + (parseInt(connected ? workspace.slice(4, 8) : workspace.slice(0, 4), 16) % 30000)
     const contents = [
       `PG_PORT=${base}`,
       `S3_PORT=${base + 1}`,
@@ -79,37 +83,109 @@ const configure = Effect.gen(function*() {
   const ports = [settings.PG_PORT, settings.S3_PORT, settings.VALKEY_PORT, https]
   if (new Set(ports).size !== ports.length) return yield* Effect.fail("Development ports must be distinct.")
 
-  return { project, settings: { ...settings, HTTPS_PORT: https } }
+  return { project, config, settings: { ...settings, HTTPS_PORT: https } }
 })
 
-const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey: boolean, telemetry = false) {
-  const { project, settings } = yield* configure
-  const { hosts, revision } = action === "up" ? yield* edgeConfig : { hosts: [], revision: "" }
+const localDocker = Effect.gen(function*() {
+  const socket = yield* docker(["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"])
+  const override = yield* Config.String("DOCKER_HOST").pipe(Config.withDefault(""))
+  if (!socket.startsWith("unix://") || override) {
+    return yield* Effect.fail("Select a local Docker context and unset DOCKER_HOST.")
+  }
 
-  const args = [
-    "compose",
-    "-p",
-    project,
-    "-f",
-    "infrastructure/compose.dev.yaml",
-    ...(telemetry || action === "down" ? ["-f", "infrastructure/telemetry/stack.yaml"] : []),
-    "--env-file",
-    config,
-    ...(action === "down" || valkey ? ["--profile", "valkey"] : []),
-    ...(action === "down" ? ["down"] : ["up", "--build", "--wait"])
-  ]
+  // Do not forward shell provider keys into a disposable installation.
+  return {
+    HOME: yield* Config.NonEmptyString("HOME"),
+    PATH: yield* Config.NonEmptyString("PATH"),
+    DOCKER_CONTEXT: yield* docker(["context", "show"])
+  }
+})
 
+const compose = Effect.fn("Dev.compose")(function*(
+  options:
+    {
+      readonly action: "up"
+      readonly valkey: boolean
+      readonly telemetry: boolean
+      readonly paths: ReadonlyArray<string>
+      readonly seed: boolean
+    }
+    | { readonly action: "down"; readonly apps: boolean }
+) {
+  const { action } = options
+  const { valkey, telemetry, paths, seed } = action === "up"
+    ? options
+    : { valkey: false, telemetry: false, paths: [], seed: false }
+  const connected = action === "down" ? options.apps : paths.length > 0
+  if (seed && !connected) return yield* Effect.fail("Use --seed with --app.")
+
+  const environment = connected ? yield* localDocker : {}
+  const { project, config, settings } = yield* configure(connected)
+  const apps = yield* Effect.forEach(
+    paths,
+    (root, i) => discover(root, project + "-source-" + i, settings.HTTPS_PORT, settings.DEV_VAULT_KEY)
+  )
+  if (new Set(apps.map((app) => app.slug)).size !== apps.length) return yield* Effect.fail("Duplicate application id.")
+
+  if (apps.length) yield* buildImage(project + "-vite", ".", "infrastructure/portable/web.Dockerfile")
+
+  const { hosts, revision } = action === "up" ? yield* edgeConfig(apps) : { hosts: [], revision: "" }
+  const extra = apps.length
+    ? yield* overlay(project, apps, settings.HTTPS_PORT, seed)
+    : connected
+    ? JSON.stringify({ networks, services: { edge: { networks: Object.keys(networks) } } })
+    : undefined
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const code = yield* spawner.exitCode(ChildProcess.make("docker", args, {
-    stdin: "inherit",
-    stdout: "inherit",
-    stderr: "inherit",
-    env: { ...settings, ...valkey && { CACHE_PROVIDER: "valkey" }, EDGE_REVISION: revision },
-    extendEnv: true
-  }))
+  const run = Effect.fnUntraced(function*(command: Array<string>) {
+    const args = [
+      "compose",
+      "-p",
+      project,
+      "-f",
+      "infrastructure/compose.dev.yaml",
+      ...(telemetry || action === "down" ? ["-f", "infrastructure/telemetry/stack.yaml"] : []),
+      ...extra ? ["-f", "-"] : [],
+      "--env-file",
+      config,
+      ...(action === "down" || valkey ? ["--profile", "valkey"] : []),
+      ...command
+    ]
+    const code = yield* spawner.exitCode(ChildProcess.make("docker", args, {
+      stdin: extra ? Stream.make(Buffer.from(extra)) : "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+      env: { ...environment, ...settings, ...valkey && { CACHE_PROVIDER: "valkey" }, EDGE_REVISION: revision },
+      extendEnv: !connected
+    }))
 
-  if (code !== 0) {
-    return yield* Effect.fail(`Docker Compose failed for ${project}. If a port is busy, change its value in ${config}.`)
+    if (code !== 0) {
+      return yield* Effect.fail(`Docker Compose failed for ${project}. Check the logs and ports in ${config}.`)
+    }
+  })
+
+  const cleanup = connected ? ["--remove-orphans"] : []
+  yield* run(action === "down" ? ["down", ...cleanup] : ["up", "--build", "--wait", ...cleanup])
+
+  if (apps.length) {
+    yield* Effect.forEach(apps, (app) => prepare(project, app), { discard: true })
+    yield* register(project, apps)
+    yield* run(["--profile", "installed", "up", "--no-deps", "--wait", ...apps.map((app) => "app-" + app.slug)]).pipe(
+      Effect.tapError(() => checkStartup(project, apps))
+    )
+
+    yield* docker(["cp", project + "-edge-1:/data/caddy/pki/authorities/local/root.crt", ".envoyos/apps-root.crt"])
+    yield* Console.log(
+      "Local HTTPS certificate authority: .envoyos/apps-root.crt\nFirst sign-in: pnpm dev bootstrap, then open https://os.localhost:" +
+        settings.HTTPS_PORT + "/auth.\nStop: pnpm dev:stop --apps"
+    )
+    for (const app of apps) {
+      if (!app.extension) continue
+      const directory = ".envoyos/extensions/" + app.slug + "-" + sha256Hex(app.release.image).slice(0, 12)
+      const fs = yield* FileSystem.FileSystem
+      yield* fs.makeDirectory(directory, { recursive: true })
+      yield* docker(["cp", project + "-app-" + app.slug + "-1:/app/extension/dist/.", directory])
+      yield* Console.log(app.slug + " extension: " + app.extension.value + "\nLoad unpacked: " + directory)
+    }
   }
 
   yield* Console.log(
@@ -130,7 +206,21 @@ const compose = Effect.fn("Dev.compose")(function*(action: "up" | "down", valkey
   )
 })
 
-const stop = Command.make("stop", {}, () => compose("down", false)).pipe(
+const bootstrap = Command.make("bootstrap", {}, () => Effect.gen(function*() {
+  yield* localDocker
+  const { project } = yield* configure(true)
+  const result = yield* docker(["exec", project + "-server-1", "node", "apps/server/dist/Bootstrap.js"]).pipe(
+    Effect.mapError(() => "Start the app stack first. Already enrolled owners should use their passkey.")
+  )
+
+  yield* Console.log(result.split("\n").at(-1))
+})).pipe(Command.withDescription("Issue a one-time enrollment secret for this checkout's app stack"))
+
+const stop = Command.make(
+  "stop",
+  { apps: Flag.Boolean("apps").pipe(Flag.withDefault(false)) },
+  ({ apps }) => compose({ action: "down", apps })
+).pipe(
   Command.withDescription("Stop this checkout's services and preserve volumes")
 )
 
@@ -144,16 +234,25 @@ const stop = Command.make("stop", {}, () => compose("down", false)).pipe(
 export const dev = Command.make(
   "dev",
   {
+    app: Flag.Directory("app", { mustExist: true }).pipe(
+      Flag.atLeast(0),
+      Flag.withDefault([]),
+      Flag.withDescription("Add a trusted local SDK web app. Repeat for each checkout.")
+    ),
+    seed: Flag.Boolean("seed").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Ask installed apps to create examples on first use.")
+    ),
     valkey: Flag.Boolean("valkey").pipe(Flag.withDefault(false)),
     telemetry: Flag.Boolean("telemetry").pipe(Flag.withDefault(false)),
     full: Flag.Boolean("full").pipe(Flag.withDefault(false))
   },
-  ({ valkey, telemetry, full }) =>
+  ({ valkey, telemetry, full, app, seed }) =>
     buildFixtures.pipe(
       Effect.andThen(buildSystem),
-      Effect.andThen(compose("up", valkey || full, telemetry || full))
+      Effect.andThen(compose({ action: "up", valkey: valkey || full, telemetry: telemetry || full, paths: app, seed }))
     )
 ).pipe(
   Command.withDescription("Build the applications and start local HTTPS, API and storage"),
-  Command.withSubcommands([stop])
+  Command.withSubcommands([stop, bootstrap])
 )

@@ -14,6 +14,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, or } from "drizzle-orm"
 import { Array, Clock, Effect, Schema, Stream } from "effect"
 import { FetchHttpClient, HttpBody, HttpClient } from "effect/http"
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
+import sharp from "sharp"
 
 const id = DocumentDescriptor.fields.id
 const operation = Schema.decodeUnknownEffect(
@@ -65,12 +66,12 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
       return undefined
     }
 
-    // 100,000 UTF-16 units may each need six bytes of JSON escaping.
+    // Text can expand to six bytes per UTF-16 unit. Base64 adds at most four 350,000-byte strings.
     const chunks: Array<Uint8Array> = []
     let bytes = 0
     yield* Stream.runForEach(response.stream, (chunk) => {
       bytes += chunk.byteLength
-      if (bytes > 610000) return denied
+      if (bytes > 610000 + 4 * 350000) return denied
       chunks.push(chunk)
       return Effect.void
     })
@@ -80,10 +81,24 @@ export const resolveDocument = Effect.fn("Sharing.resolveDocument")(
     if (!timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) return undefined
     const result = yield* reply(body)
     const { view } = result
-    if (
-      result.nonce !== nonce || view.revision !== sha256Hex(JSON.stringify([view.title, view.content])) ||
-      descriptor.expiresAt <= (yield* Clock.currentTimeMillis)
-    ) return undefined
+    const { title, content, images } = view
+    const revision = sha256Hex(JSON.stringify(images ? [title, content, images] : [title, content]))
+    if (result.nonce !== nonce || view.revision !== revision) return undefined
+
+    for (const encoded of images ?? []) {
+      const jpeg = Buffer.from(encoded, "base64")
+      if (jpeg.at(-2) !== 0xff || jpeg.at(-1) !== 0xd9) return undefined
+
+      const image = sharp(jpeg, { limitInputPixels: 16_000_000 })
+      const meta = yield* Effect.tryPromise(() => image.metadata())
+      if (meta.format !== "jpeg" || meta.exif || meta.iptc || meta.xmp || meta.comments?.length) return undefined
+
+      // Check that the preview decodes. Never replace the bytes the owner reviewed.
+      yield* Effect.tryPromise(() => image.resize(1, 1).raw().toBuffer())
+    }
+
+    if (descriptor.expiresAt <= (yield* Clock.currentTimeMillis)) return undefined
+
     return JSON.stringify(view)
   },
   Effect.provide(FetchHttpClient.layer),

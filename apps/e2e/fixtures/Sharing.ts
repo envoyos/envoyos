@@ -68,6 +68,12 @@ export async function recipientJourney(
 // The disposable stack has no installed Notes server. Exercise its recipient contract at the network boundary.
 async function documentReview(visitor: Page, share: string) {
   const session = randomUUID()
+  const image = await visitor.evaluate(() => {
+    const canvas = document.createElement("canvas")
+    canvas.width = 2
+    canvas.height = 2
+    return canvas.toDataURL("image/jpeg").split(",")[1]!
+  })
   let revision = "a".repeat(64)
   let comment: unknown
   await visitor.route(share + "/identity/share-redeem", (route) => route.fulfill({
@@ -78,7 +84,12 @@ async function documentReview(visitor: Page, share: string) {
     if (payload.check) return route.fulfill({ json: { valid: true, revision } })
     if (payload.action === "preview") {
       return route.fulfill({
-        json: { title: "Trip plan", content: "<strong>Meet at the station</strong>", revision }
+        json: {
+          title: "Trip plan",
+          content: "<strong>Meet at the station</strong>",
+          revision,
+          images: revision.startsWith("a") ? [image] : undefined
+        }
       })
     }
     if (payload.revision !== revision) return route.fulfill({ status: 401 })
@@ -94,12 +105,16 @@ async function documentReview(visitor: Page, share: string) {
   await expect(visitor.locator("#preview")).toHaveText("<strong>Meet at the station</strong>")
   await expect(visitor.getByRole("button", { name: "Download text" })).toHaveCount(0)
 
+  const attachment = visitor.getByRole("img", { name: "Shared image 1" })
+  await expect(attachment).toHaveJSProperty("naturalWidth", 2)
+
   const feedback = visitor.getByLabel("Comment for the owner")
   await feedback.fill("Which station?")
   revision = "b".repeat(64)
   await visitor.getByText("Send comment").click()
   await expect(visitor.getByRole("status")).toContainText("The owner updated")
   await expect(feedback).toHaveValue("Which station?")
+  await expect(attachment).toHaveCount(0)
   await visitor.getByText("Send comment").click()
   await expect(visitor.getByRole("status")).toHaveText("Comment sent.")
   expect(comment).toEqual({ session, action: "comment", content: "Which station?", revision })

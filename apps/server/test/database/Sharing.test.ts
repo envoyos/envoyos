@@ -11,6 +11,7 @@ import { Clock, ConfigProvider, Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpRouter } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
+import sharp from "sharp"
 
 import { documentResolver } from "../../../../packages/runtime/src/Sharing.ts"
 import { alphaItems } from "../../src/modules/fixtures/Schema.ts"
@@ -150,10 +151,11 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         const app = { ...installation, credential: sha256Base64Url(credential), grants: ["sharing.documents"] }
         const now = yield* Clock.currentTimeMillis
         const id = randomUUID()
-        const view = (content: string) => ({
+        const view = (content: string, images?: ReadonlyArray<string>) => ({
           title: "Journal",
           content,
-          revision: sha256Hex(JSON.stringify(["Journal", content]))
+          ...(images ? { images } : {}),
+          revision: sha256Hex(JSON.stringify(images ? ["Journal", content, images] : ["Journal", content]))
         })
         const first = view("A single page")
         let current: typeof first | undefined = first
@@ -225,7 +227,28 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Resource sharing", (it) => {
         yield* recipient("access", comment)
         assert.containsSubset(yield* manage({ action: "list", id }), [{ id: live.id, comments: ["Review"] }])
         assert.deepStrictEqual(yield* manage({ action: "list", id: randomUUID() }), [])
+
+        const image = sharp({ create: { width: 2, height: 2, channels: 3, background: "red" } }).jpeg()
+        const tagged = yield* Effect.promise(() => image.clone().withMetadata().toBuffer())
+        for (const invalid of ["/9j/AA==", "/9j/AP/Z", tagged.toString("base64")]) {
+          current = view(first.content, [invalid])
+          yield* Effect.flip(publish({ expiresAt }, current.revision))
+        }
+
+        // A preview changes the reviewed revision even when the text stays the same.
+        const jpeg = yield* Effect.promise(() => image.toBuffer())
+        const illustrated = view(first.content, [jpeg.toString("base64")])
+        current = { ...illustrated, revision: first.revision }
+        yield* Effect.flip(publish({ expiresAt }))
+
+        current = illustrated
+        yield* Effect.flip(recipient("access", comment))
+        assert.deepStrictEqual(yield* recipient("access", { ...viewer, action: "preview" }), illustrated)
+        const copy = yield* open((yield* publish({ expiresAt }, illustrated.revision)).token)
+
         current = view("Updated")
+        assert.deepStrictEqual(yield* recipient("access", { ...copy, action: "preview" }), illustrated)
+        yield* Effect.flip(recipient("access", { ...copy, action: "download" }))
         yield* Effect.flip(recipient("access", comment))
         assert.deepStrictEqual(yield* recipient("access", read), first)
         assert.deepStrictEqual(yield* recipient("access", { ...viewer, action: "preview" }), current)

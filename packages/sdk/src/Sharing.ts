@@ -35,7 +35,18 @@ const documentActions = Schema.NonEmptyArray(Schema.Literals(["preview", "downlo
 )
 
 /**
- * Only plain text crosses into the recipient view. Revision is SHA-256 hex of JSON.stringify([title, content]).
+ * Owner-approved JPEG previews encoded as base64 without a URL prefix.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const DocumentImages = Schema.Array(
+  Schema.String.check(Schema.isMaxLength(350000), Schema.isBase64(), Schema.isPattern(/^\/9j\//))
+).check(Schema.isBetweenLength(1, 4))
+
+/**
+ * Revision is the SHA-256 hex digest of JSON.stringify([title, content, images]).
+ * Omit the third element for a plain text document.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
@@ -43,7 +54,8 @@ const documentActions = Schema.NonEmptyArray(Schema.Literals(["preview", "downlo
 export const DocumentView = Schema.Struct({
   revision,
   title: Schema.NonEmptyString.check(Schema.isMaxLength(200)),
-  content: Schema.String.check(Schema.isMaxLength(100000))
+  content: Schema.String.check(Schema.isMaxLength(100000)),
+  images: Schema.optionalKey(DocumentImages)
 })
 
 /**

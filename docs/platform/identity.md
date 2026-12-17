@@ -101,9 +101,9 @@ The viewer supports [files, collections and upload drops](storage.md). Text rema
 
 Open **Share** on a private [Notes record](../development/standalone.md#share-a-private-note). Review the title and plain text before creating a link. A named guest must sign in as that guest on the Share host. For anyone with the link, send the optional passphrase separately. Links never appear in public search. Save the link when you create it. Core stores only a digest of its secret.
 
-Read access shows the reviewed text. The download option offers a plain text file. A reader can always copy displayed text. Comments require read access. Each link accepts up to ten comments of 4096 characters each. Only the owner can read them. If a live note changes, review the new version before resending a comment.
+Read access shows the reviewed text and any image previews the app included. The download option offers a plain text file. A reader can always copy displayed text and images. Comments require read access. Each link accepts up to ten comments of 4096 characters each. Only the owner can read them. If a live note changes, review the new version before resending a comment.
 
-A fixed link keeps the reviewed title and body in Core. A live link follows later edits. Both require the source to remain available. The viewer checks access when you return to the tab and every 30 seconds while visible. Core checks each request. An expired session requires another redemption.
+A fixed link keeps the reviewed title, body and image previews in Core. A live link follows later edits. Both require the source to remain available. The viewer checks access when you return to the tab and every 30 seconds while visible. Core checks each request. An expired session requires another redemption.
 
 Use **Console → Shares** to inspect the audience, scope, expiry and uses, or to revoke access even if the app is offline. **Audit** shows the original terms without the link, text or comments. Revocation removes the fixed copy immediately. Hourly cleanup removes expired copies and comments on ended links. App restore withdraws existing links. After a changed installation revision or an incompatible resolver, revoke the old grant, repair the app and review the source again before creating a new link.
 

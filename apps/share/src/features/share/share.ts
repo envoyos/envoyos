@@ -47,6 +47,7 @@ const main = Effect.gen(function*() {
   const upload = document.querySelector<HTMLFormElement>("#upload")!
   const preview = document.querySelector<HTMLPreElement>("#preview")!
 
+  const attachments = document.querySelector<HTMLElement>("#attachments")!
   const title = document.querySelector<HTMLElement>("#shared-title")!
   const version = document.querySelector<HTMLElement>("#version")!
   const comment = document.querySelector<HTMLFormElement>("#comment")!
@@ -70,6 +71,7 @@ const main = Effect.gen(function*() {
       player.removeAttribute("src")
       player.load()
     }
+    attachments.replaceChildren()
     controls.replaceChildren()
     verify.hidden = true
     document.querySelector<HTMLButtonElement>("#pause")!.hidden = true
@@ -211,6 +213,7 @@ const main = Effect.gen(function*() {
     let revision: string | undefined
     const showDocument = Effect.gen(function*() {
       const view = yield* post("access", { session, action: "preview" }).pipe(Effect.flatMap(readDocument))
+      if (signal.aborted) return
       if (revision && revision !== view.revision) {
         message.textContent = feedback.value
           ? "The owner updated the document. Check your comment before sending."
@@ -218,6 +221,13 @@ const main = Effect.gen(function*() {
       }
       title.textContent = view.title
       preview.textContent = view.content
+      attachments.replaceChildren(...(view.images ?? []).map((encoded, index) => {
+        const image = document.createElement("img")
+        image.alt = "Shared image " + (index + 1)
+        image.className = "max-h-80 w-full rounded-lg object-contain"
+        image.src = "data:image/jpeg;base64," + encoded
+        return image
+      }))
       revision = view.revision
       comment.hidden = !actions.includes("comment")
     })

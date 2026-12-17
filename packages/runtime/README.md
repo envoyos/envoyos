@@ -41,6 +41,8 @@ Declare a resource and request `sharing.documents`. In installed mode merge `doc
 
 Read one eligible record using the resource name and UUID. Return `undefined` for missing, deleted or ineligible records. Return a plain title (1–200 characters), content (up to 100,000 characters) and the lowercase SHA-256 hex digest of `JSON.stringify([title, content])` as `revision`. Core allows two seconds. Avoid calls back into Core and release database connections before asking Core to publish.
 
+For image previews, include `images` from `DocumentImages` in `@envoyos/sdk/Sharing`. Send one to four JPEGs as base64 strings without a URL prefix. Strip metadata and keep each preview within 16 megapixels and 350,000 base64 characters. Include the ordered images in the digest as `JSON.stringify([title, content, images])`. Omit `images` for text alone. Readers can save anything they see.
+
 Use that same projection in your owner review. From an owner route call `publishDocument(resource, id, revision, options)` with an expiry in Unix milliseconds. Show the returned URL once. Keep the URL and passphrase out of logs. Use `listDocuments(resource, id)` for current links and comments and `revokeDocument(resource, id, shareId)` to withdraw a grant. See the [Notes walkthrough](../../docs/development/standalone.md#share-a-private-note).
 
 ## Offline sync and portability

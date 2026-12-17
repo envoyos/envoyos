@@ -56,6 +56,7 @@ export function ShareScreen() {
           <p>Access can end at any time. Files you download stay on your device.</p>
         </div>
         <pre id="preview"></pre>
+        <div id="attachments" className="grid gap-3 empty:hidden"></div>
         <form id="comment" hidden>
           <label>
             Comment for the owner

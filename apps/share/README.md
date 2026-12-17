@@ -2,7 +2,7 @@
 
 Share opens links on the recipient's host. It shows the file, document, or upload destination the owner shared. Open a named invitation with **Sign in**, then return to the original tab to open the item.
 
-A fixed document stays on the published version. A live document follows the owner’s edits. If the owner allows comments, **Send comment** sends your words with the version you reviewed. An edit can interrupt a submission. Check the new text before sending again.
+A fixed document stays on the published version. A live document follows the owner’s edits. If the owner allows comments, **Send comment** sends your words with the version you reviewed. An edit can interrupt a submission. Check the new text and image previews before sending again.
 
 Share checks access when you return to the tab and every 30 seconds while it stays visible. If a check fails, **Retry access check** reuses your current session. Closing or leaving the page clears the preview. Opening the original link again can count as another use. Revoking access cannot recall a downloaded copy.
 

@@ -55,6 +55,9 @@ export const initialize = Effect.fnUntraced(
     input: Omit<Settings, "project"> & {
       pem: string
       name: string
+      https?: boolean
+      httpsApps?: string
+      protectedSetup?: boolean
       homeSubdomain?: boolean
       routing?: "explicit" | "wildcard"
       storage?: Redacted.Redacted<string>
@@ -62,7 +65,7 @@ export const initialize = Effect.fnUntraced(
     }
   ) {
     const fs = yield* FileSystem.FileSystem
-    const { pem, name, homeSubdomain, routing, storage, backup, ...choices } = input
+    const { pem, name, https, httpsApps, protectedSetup, homeSubdomain, routing, storage, backup, ...choices } = input
     const config = yield* Schema.decodeUnknownEffect(settings)({
       ...choices,
       project: "os-" + randomBytes(8).toString("hex")
@@ -80,10 +83,13 @@ export const initialize = Effect.fnUntraced(
     if (/["\\\r\n\0]/.test(name)) {
       return yield* Effect.fail("Choose a single-line name without double quotes or backslashes.")
     }
+    if (httpsApps && !/^[a-z0-9,-]+$/.test(httpsApps)) return yield* Effect.fail("Invalid app labels.")
     const environment = initialEnvironment(config, name) + (homeSubdomain ? "OS_HOME_SUBDOMAIN=home\n" : "") +
+      (https ? "OS_HTTPS=managed\n" : "") + (httpsApps ? "OS_HTTPS_APPS=" + httpsApps + "\n" : "") +
+      (protectedSetup ? "OWNER_SETUP_MODE=protected\n" : "") +
       "OS_ROUTING=" + (routing ?? "explicit") + "\n" +
       (storage ? Redacted.value(storage) : "") + (backup ? Redacted.value(backup) : "")
-    yield* validateEnvironment(yield* readEnvironment(".", environment))
+    yield* resolveEnvironment(config.project, yield* validateEnvironment(yield* readEnvironment(".", environment)))
 
     yield* fs.chmod(".", 0o700)
     yield* fs.makeDirectory("secrets", { mode: 0o700 })

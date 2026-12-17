@@ -51,18 +51,22 @@ test("owner enrollment and application sessions", async ({ browser }) => {
   const page = await context.newPage()
   owner = page
   const remove = await authenticator(page)
-  await page.goto(auth + "/auth")
-  await page.getByRole("button", { name: "More options" }).click()
-  await page.getByText("Set up or recover access").click()
+  await page.goto(auth + "/")
+  await expect(page).toHaveURL(auth + "/auth?setup")
+  await page.getByLabel("Workspace name").fill("Studio")
   await page.locator("#secret").fill(Redacted.value(Option.getOrThrow(bootstrap)))
   await page.getByLabel("Display name").fill("Casey")
-  await page.getByLabel("Choose owner photo").setInputFiles("../../packages/ui/brand/icon-180.png")
+  await page.getByLabel("Choose workspace logo").setInputFiles("../../packages/ui/brand/icon-180.png")
   await expect(page.locator("#owner-photo")).toHaveValue(/^[a-zA-Z0-9+/=]+$/)
-  await page.getByText("Enroll owner", { exact: true }).click()
+  await page.getByRole("button", { name: "Set up workspace", exact: true }).click()
   await expect(page.locator("#codes")).not.toBeEmpty()
   const profileOrigin = origins.api.replace("api.", "console.")
   const profile = await page.request.get(profileOrigin + "/public/owner.json")
-  expect(await profile.json()).toEqual({ name: "Casey", image: origins.api.replace("api.", "") + "/public/owner.png" })
+  expect(await profile.json()).toEqual({
+    name: "Studio",
+    image: origins.api.replace("api.", "") + "/public/owner.png",
+    setup: "complete"
+  })
   const portrait = await page.request.get(profileOrigin + "/public/owner.png")
   expect(portrait.headers()["content-type"]).toContain("image/png")
   expect((await portrait.body()).readUInt32BE(16)).toBe(256)
@@ -178,7 +182,7 @@ test("device grants, guest revocation and private links", async ({ browser }) =>
   await operator.goto(consoleOrigin + "/applications")
   await expect(operator.locator("[data-record]").first()).toBeVisible()
   await expect(operator).toHaveTitle("Applications")
-  await expect(operator.locator("meta[property=\"og:site_name\"]")).toHaveAttribute("content", "Casey")
+  await expect(operator.locator("meta[property=\"og:site_name\"]")).toHaveAttribute("content", "Studio")
   await expect(operator.locator("link[rel=\"icon\"]")).toHaveAttribute("href", auth + "/public/owner.png")
   await operator.getByRole("link", { name: "Settings", exact: true }).click()
   await operator.getByRole("button", { name: "Quiet hours" }).click()

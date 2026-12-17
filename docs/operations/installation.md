@@ -6,10 +6,12 @@ Use a Linux AMD64 or ARM64 host with Docker Engine, Compose v2 and tar. Run host
 
 ## First install
 
+For one command with managed HTTPS, see [install with curl](quick-install.md). On a fresh installation the first visitor can claim the workspace for 10 minutes from API startup. Use `--protected-setup` on a public host or restrict access until you finish.
+
 Follow the [first installation checklist](setup.md) for both methods. For Dokploy, use the [signed Compose template](dokploy.md). For a standalone VPS, verify the CLI below and run these commands in an empty private directory. Replace the example domain with yours. Omit `--home-subdomain` to use the apex.
 
 ```sh
-envoyos install --domain example.org --home-subdomain --routing explicit
+envoyos install --domain example.org --home-subdomain --routing explicit --protected-setup
 # Configure DNS and the HTTPS proxy before continuing.
 envoyos setup
 envoyos bootstrap
@@ -38,7 +40,7 @@ envoyos doctor
 envoyos app list
 ```
 
-Deploy installs the current signed release for the selected channel. Route Home, api, console, share and mcp through your TLS proxy to the host loopback port. Route each [Console-managed app](applications.md) to the same edge. Only apps managed separately through the CLI need their own upstream and loopback port. Preserve the Host header and streaming. Run `envoyos bootstrap` privately and [enroll the owner](../../SKILLS.md#enroll-and-verify).
+Deploy installs the current signed release for the selected channel. Route Home, api, console, share and mcp through your TLS proxy to the host loopback port. Route each [Console-managed app](applications.md) to the same edge. Only apps managed separately through the CLI need their own upstream and loopback port. Preserve the Host header and streaming. [Enroll the owner](setup.md#verify-and-enroll) from Home or Console. Only protected setup needs `envoyos bootstrap`.
 
 ## Automatic backups
 

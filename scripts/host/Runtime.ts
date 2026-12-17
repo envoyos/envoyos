@@ -54,7 +54,9 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
 
   yield* fs.writeFileString(backup, Redacted.value(values.backup), { mode: 0o600 })
 
+  const proxy = host.httpsHosts.length ? ["https"] : []
   const env = {
+    HTTPS_HOSTS: host.httpsHosts.join(", "),
     BACKUP_ENV: backup,
     OS_LOG_MAX_SIZE_MB: String(host.limits.OS_LOG_MAX_SIZE_MB),
     OS_LOG_MAX_FILES: String(host.limits.OS_LOG_MAX_FILES),
@@ -84,6 +86,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
       config.project,
       "-f",
       path.join(recipe, "compose.yaml"),
+      ...proxy.length ? ["--profile", "https"] : [],
       ...config.valkey ? ["-f", path.join(recipe, "valkey.yaml")] : [],
       ...args
     ], { env, extendEnv: true, stdout: inherit ? "inherit" : "pipe", stderr: "inherit", stdin: "ignore" })
@@ -96,10 +99,19 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const prepare = Effect.gen(function*() {
     yield* compose("config", "--quiet")
     yield* run("docker", ["pull", release.images.recovery])
-    yield* compose("pull", "agent", "provision", "server", "edge", "postgres", ...config.valkey ? ["valkey"] : [])
+    yield* compose(
+      "pull",
+      "agent",
+      "provision",
+      "server",
+      "edge",
+      "postgres",
+      ...proxy,
+      ...config.valkey ? ["valkey"] : []
+    )
   })
   const start = Effect.gen(function*() {
-    yield* up("server", "edge", "agent")
+    yield* up("server", "edge", "agent", ...proxy)
     yield* compose("up", "-d", "--no-deps", "backup")
     yield* Console.log("Ready on 127.0.0.1:" + config.port + " for " + host.home)
   })
@@ -148,7 +160,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     up,
     prepare,
     start,
-    stop: compose("stop", "agent", "backup", "edge", "server", "postgres"),
+    stop: compose("stop", ...proxy, "agent", "backup", "edge", "server", "postgres"),
     migrate: compose("run", "--rm", "-T", "migrate")
   }
 })

@@ -11,6 +11,7 @@ import { checkSchema } from "@envoyos/database/migrations/Runner"
 import { type Polling, repeatPoll } from "@envoyos/database/Polling"
 import { expireAttempts } from "@envoyos/database/Workloads"
 import { observeApplications } from "@envoyos/events/Applications"
+import { initializeSetup } from "@envoyos/identity/passkeys/Setup"
 import { sweep } from "@envoyos/integrations/Executions"
 import { probe } from "@envoyos/integrations/Health"
 import * as Sync from "@envoyos/integrations/Sync"
@@ -75,6 +76,7 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
     yield* admit(config.role === "recovery")
 
     if (config.role === "recovery") return platform(config)
+    if (config.role === "api" || config.role === "all") yield* initializeSetup
 
     const apps = config.apps.map((app) => app.id)
     const webhook = platformWebhook("https://api." + config.domain + config.suffix).pipe(

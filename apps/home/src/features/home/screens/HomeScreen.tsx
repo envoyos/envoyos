@@ -133,7 +133,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
     }))
   )
   const items = installationWidgets(summary, unread)
-  const brand = installation?.customName ? installation.name : owner?.name ?? "Workspace"
+  const brand = owner?.name ?? installation?.name ?? "Workspace"
   const search = () => setOpen(true)
   useHotkey("Mod+K", search)
   useHotkey("Mod+,", () => show("settings"))
@@ -201,7 +201,7 @@ export function Home({ scenario }: { readonly scenario: string | null }) {
             </div>
           )}
         </div>
-        {dashboard._tag === "Failure" && !panels.order.includes("activity") && (
+        {query !== signedOut && dashboard._tag === "Failure" && !panels.order.includes("activity") && (
           <button
             className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full bg-panel px-4 py-2 shadow-menu"
             onClick={() => show("activity")}

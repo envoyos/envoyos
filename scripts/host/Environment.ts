@@ -28,6 +28,8 @@ const hostKeys = [
   "OS_UPDATE_MODE",
   "OS_UPDATE_FEED",
   "OS_PORT",
+  "OS_HTTPS",
+  "OS_HTTPS_APPS",
   "OS_ROUTING",
   "OS_VALKEY",
   ...Object.keys(composeSettings)
@@ -106,6 +108,9 @@ export const readEnvironment = Effect.fnUntraced(function*(root: string, replace
 /** @internal */
 export const resolveEnvironment = Effect.fnUntraced(function*(project: string, source: Redacted.Redacted<Values>) {
   const values = Redacted.value(source)
+  if (values.OWNER_SETUP_MODE !== undefined && !["browser", "protected"].includes(values.OWNER_SETUP_MODE)) {
+    return yield* Effect.fail("OWNER_SETUP_MODE must be browser or protected.")
+  }
   if (values.OS_ROUTING !== undefined && !["explicit", "wildcard"].includes(values.OS_ROUTING)) {
     return yield* Effect.fail("OS_ROUTING must be explicit or wildcard.")
   }
@@ -130,7 +135,28 @@ export const resolveEnvironment = Effect.fnUntraced(function*(project: string, s
   const platformConnections = Math.max(24, pools.core + pools.engine + 11)
   const home = values.OS_HOME_SUBDOMAIN?.trim() === "home" ? "home." + config.domain : config.domain
 
-  return { config, source, limits, home, platformConnections }
+  if (values.OS_HTTPS !== undefined && !["managed", "external"].includes(values.OS_HTTPS)) {
+    return yield* Effect.fail("OS_HTTPS must be managed or external.")
+  }
+  const managed = values.OS_HTTPS === "managed"
+  const labels = values.OS_HTTPS_APPS ? values.OS_HTTPS_APPS.split(",") : []
+  if (managed && /\.(localhost|test|local|invalid|internal|example|lan)$/.test(config.domain)) {
+    return yield* Effect.fail("Managed HTTPS requires a public domain. Use external HTTPS for private domains.")
+  }
+  if (managed && values.OS_ROUTING === "wildcard") {
+    return yield* Effect.fail("Managed HTTPS requires explicit routes. List app labels in OS_HTTPS_APPS.")
+  }
+  if (labels.length && !managed) return yield* Effect.fail("OS_HTTPS_APPS requires managed HTTPS.")
+  const hosts = new Set([home, ...["api", "console", "share", "mcp"].map((label) => label + "." + config.domain)])
+  for (const label of labels) {
+    const host = label + "." + config.domain
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label) || host.length > 253 || hosts.has(host)) {
+      return yield* Effect.fail("Use distinct app labels in OS_HTTPS_APPS, for example tide,notes.")
+    }
+    hosts.add(host)
+  }
+  const httpsHosts = managed ? [...hosts] : []
+  return { config, source, limits, home, platformConnections, httpsHosts }
 })
 
 /** @internal */

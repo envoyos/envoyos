@@ -12,7 +12,7 @@ import { resolve } from "@envoyos/integrations/Bindings"
 import { bindings, grants } from "@envoyos/integrations/Schema"
 import { overrides, revisions } from "@envoyos/settings/Schema"
 import { lookup } from "@envoyos/storage/Objects"
-import { and, desc, eq, gt } from "drizzle-orm"
+import { and, desc, eq, gt, isNull } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 
 import { denied } from "./Jobs.ts"
@@ -123,7 +123,8 @@ export const authorize = Effect.fnUntraced(function*(tx: Transaction, run: Scope
     return
   }
 
-  const [actor] = yield* tx.select({ id: owner.id }).from(owner).where(eq(owner.id, run.principal)).for("share")
+  const [actor] = yield* tx.select({ id: owner.id }).from(owner)
+    .where(and(eq(owner.id, run.principal), isNull(owner.bootstrap))).for("share")
 
   if (!actor) return yield* denied
   if (run.binding && (yield* bindingRevision(tx, run.app, run.principal, run.binding)) !== run.bindingRevision) {

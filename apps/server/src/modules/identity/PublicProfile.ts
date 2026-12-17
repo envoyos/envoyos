@@ -8,7 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import { type Call, denied } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { eq, isNotNull, isNull } from "drizzle-orm"
-import { Effect, Layer, Schema } from "effect"
+import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import sharp from "sharp"
 
@@ -49,6 +49,13 @@ export function publicProfile(config: ServerConfig) {
 
     if (origin !== home && origin !== consoleOrigin) return HttpServerResponse.empty({ status: 404 })
 
+    if (config.role === "recovery") {
+      return HttpServerResponse.jsonUnsafe(
+        { name: null, image: null, setup: "recovery" },
+        { headers: { "cache-control": "no-store" } }
+      )
+    }
+
     const db = yield* Database
 
     if (request.url.split("?")[0] === "/public/owner.png") {
@@ -60,13 +67,33 @@ export function publicProfile(config: ServerConfig) {
     }
 
     const [row] = yield* db.select({
-      displayName: owner.displayName,
+      enrolled: isNull(owner.bootstrap),
+      mode: owner.setupMode,
+      expiresAt: owner.expiresAt,
+      workspaceName: owner.workspaceName,
       photo: isNotNull(owner.avatar)
-    }).from(owner).where(isNull(owner.bootstrap))
+    }).from(owner)
 
-    const image = row?.photo ? yield* publicAsset(home + "/public/owner.png") : null
+    const headers = { "cache-control": "no-store" }
+    if (!row?.enrolled) {
+      const remaining = Math.max(0, (row?.expiresAt ?? 0) - (yield* Clock.currentTimeMillis))
+      const setup = row?.mode === "recovery"
+        ? "recovery"
+        : row?.mode !== "browser"
+        ? "protected"
+        : remaining
+        ? "browser"
+        : "expired"
 
-    return HttpServerResponse.jsonUnsafe({ name: row?.displayName ?? null, image })
+      return HttpServerResponse.jsonUnsafe(
+        { name: null, image: null, setup, ...(setup === "browser" && { remaining }) },
+        { headers }
+      )
+    }
+
+    const image = row.photo ? yield* publicAsset(home + "/public/owner.png") : null
+
+    return HttpServerResponse.jsonUnsafe({ name: row.workspaceName, image, setup: "complete" }, { headers })
   }).pipe(Effect.orDie)
 
   return Layer.mergeAll(

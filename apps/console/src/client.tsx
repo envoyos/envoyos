@@ -6,6 +6,7 @@
 import "./styles.css"
 import { IdentityMark } from "@envoyos/react-host/IdentityMark"
 import { Launch } from "@envoyos/react-host/Launch"
+import { useOwner } from "@envoyos/react-host/Owner"
 import { Preferences } from "@envoyos/react-host/Preferences"
 import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
 import { installation, origins } from "@envoyos/react/Branding"
@@ -35,6 +36,20 @@ const scenario = previewState("console", scenarios, true)
 const origin = origins("app").api
 const consoleName = installation?.apps.console?.name ?? "Console"
 const controls = scenario && <PreviewPanel app="Console" scenarios={scenarios} state={scenario} />
+
+function ConsoleEntry() {
+  const owner = useOwner(false, "console")
+  const setup = owner && owner.setup !== "complete"
+
+  useEffect(() => {
+    if (setup) location.replace(origins("app").account + "?setup&destination=console")
+  }, [setup])
+
+  if (owner === undefined || setup) {
+    return <main role="status" className="grid min-h-dvh place-items-center">Opening Console…</main>
+  }
+  return <Denied />
+}
 
 function Denied() {
   return (
@@ -86,7 +101,7 @@ const start = Effect.gen(function*() {
   }
 
   root.render(
-    <Launch surface="console" signedOut={<Denied />}>
+    <Launch surface="console" signedOut={<ConsoleEntry />} unavailable={<ConsoleEntry />}>
       {(session) => <Console create={() => connect(origin, session)} />}
     </Launch>
   )

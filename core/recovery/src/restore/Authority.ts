@@ -47,7 +47,7 @@ export const revokeRestoredAccess = Effect.fnUntraced(function*(call: Call) {
   yield* tx.delete(credentials)
 
   // Only an unclaimed owner can request a new enrollment token from the local terminal.
-  yield* tx.update(owner).set({ bootstrap: sha256Base64Url(opaqueToken()), expiresAt: 0 })
+  yield* tx.update(owner).set({ bootstrap: sha256Base64Url(opaqueToken()), expiresAt: 0, setupMode: "recovery" })
 
   yield* suspendAccess(call)
   yield* suspendShares(call)

@@ -11,7 +11,7 @@ import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { sessions } from "@envoyos/identity/Schema"
 import { beginFlow, exchange, proof, resolve } from "@envoyos/identity/Sessions"
-import { eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import * as ByteSize from "effect/ByteSize"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -85,7 +85,7 @@ const authorize = Effect.fnUntraced(
         ) return yield* denied
 
         const [principal] = yield* call.tx.select({ id: owner.id }).from(owner).where(
-          eq(owner.id, request.token.backend)
+          and(eq(owner.id, request.token.backend), isNull(owner.bootstrap))
         )
         if (!principal) return yield* denied
 

@@ -31,7 +31,7 @@ export const setup = Effect.gen(function*() {
 })
 
 /** @internal */
-export const verifySetup = Effect.fnUntraced(function*(bootstrap: boolean) {
+export const verifySetup = Effect.fnUntraced(function*(bootstrap: boolean, reopen = false) {
   const { method, routing, hosts } = yield* setup
   const host = yield* operatorHost(
     yield* Config.NonEmptyString("PROJECT"),
@@ -40,10 +40,7 @@ export const verifySetup = Effect.fnUntraced(function*(bootstrap: boolean) {
   )
   const dokploy = method === "dokploy"
   if (!bootstrap) {
-    yield* Console.log(
-      "Route " + hosts.join(", ") + " to " + (dokploy ? "edge:8080" : "your EnvoyOS loopback port") +
-        ". Preserve Host and streaming."
-    )
+    yield* Console.log("Checking HTTPS for " + hosts.join(", ") + ".")
   }
   const names = routing === "wildcard" ? [...hosts, "check-" + randomUUID() + "." + host.domain] : hosts
   yield* proveRoutes(host, names)
@@ -53,9 +50,15 @@ export const verifySetup = Effect.fnUntraced(function*(bootstrap: boolean) {
     )
     return yield* Console.log(secret)
   }
+  if (reopen) {
+    yield* docker(["exec", host.server, "node", "apps/server/dist/Bootstrap.js", "--reopen"]).pipe(
+      Effect.mapError(() => "Cannot reopen setup. Check owner status and protected setup mode.")
+    )
+    yield* Console.log("Setup is open for 10 minutes. The first visitor can claim the workspace.")
+  }
   yield* Console.log([
     "Verified HTTPS and project ownership for " + names.join(", ") + ".",
-    "Register a passkey at https://" + hosts[0] + "/auth and test it in a second browser.",
+    "Open https://" + hosts[0] + "/ to create a passkey and save the recovery codes offline.",
     "Keep the encrypted kit off this host. Save the passphrase separately.",
     dokploy ? "docker compose run --rm --no-deps keys kit" : "envoyos kit",
     "Open Console > Overview > Review setup > Setup checklist > Open setup guide. Verify the first backup and restore before relying on it."

@@ -7,7 +7,7 @@
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
-import { eq, isNotNull } from "drizzle-orm"
+import { eq, isNotNull, sql } from "drizzle-orm"
 import { Clock, Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -30,7 +30,11 @@ export const issueBootstrap = Effect.gen(function*() {
 
   const [issued] = yield* db.insert(owner).values({ id: randomUUID(), bootstrap, expiresAt }).onConflictDoUpdate({
     target: owner.singleton,
-    set: { bootstrap, expiresAt },
+    set: {
+      bootstrap,
+      expiresAt,
+      setupMode: sql`case when ${owner.setupMode} = 'recovery' then 'recovery' else 'protected' end`
+    },
     setWhere: isNotNull(owner.bootstrap)
   }).returning({ id: owner.id })
 

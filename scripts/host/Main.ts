@@ -50,7 +50,7 @@ export const operator = (args: ReadonlyArray<string>) => exclusive(Effect.gen(fu
 const execute = (action: Action) => exclusive(installation.pipe(Effect.flatMap((host) => operate(host, action))))
 
 const simple = (
-  action: "deploy" | "setup" | "doctor" | "backup" | "rollback" | "stop" | "start" | "restart" | "bootstrap" | "kit",
+  action: "deploy" | "doctor" | "backup" | "rollback" | "stop" | "start" | "restart" | "bootstrap" | "kit",
   description: string
 ) => Command.make(action, {}, () => execute({ action })).pipe(Command.withDescription(description))
 
@@ -161,7 +161,14 @@ export const hostCommands = [
   ),
   simple("kit", "Encrypt installation secrets and host state for offline recovery"),
   simple("deploy", "Install the signed release on this host"),
-  simple("setup", "Verify HTTPS routes and print the owner checklist"),
+  Command.make("setup", {
+    reopen: Flag.Boolean("reopen").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Let the first visitor claim an unowned workspace for 10 minutes")
+    )
+  }, ({ reopen }) => execute({ action: "setup", reopen })).pipe(
+    Command.withDescription("Verify HTTPS routes and print the owner checklist")
+  ),
   simple("doctor", "Check local services and the sign-in route"),
   simple("start", "Start the installation"),
   simple("stop", "Stop the installation"),

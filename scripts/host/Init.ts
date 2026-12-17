@@ -34,6 +34,18 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
         Flag.optional,
         Flag.withDescription("Verify exact HTTPS routes or also check a wildcard you control")
       ),
+      https: Flag.Boolean("https").pipe(
+        Flag.withDefault(false),
+        Flag.withDescription("Serve the workspace with automatic public certificates on TCP 80 and 443")
+      ),
+      httpsApps: Flag.String("https-apps").pipe(
+        Flag.withDefault(""),
+        Flag.withDescription("Comma-separated app labels to include in managed HTTPS")
+      ),
+      protectedSetup: Flag.Boolean("protected-setup").pipe(
+        Flag.withDefault(false),
+        Flag.withDescription("Require a private enrollment secret before creating the first passkey")
+      ),
       name: Flag.String("name").pipe(Flag.withDescription("Workspace display name"), Flag.optional),
       port: Flag.Int("port").pipe(Flag.withDescription("Loopback HTTP port (default 8080)"), Flag.optional),
       valkey: Flag.Boolean("valkey").pipe(
@@ -62,7 +74,7 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
       }
 
       let domain = options.domain.trim().toLowerCase()
-      let name = Option.getOrElse(options.name, () => "")
+      const name = Option.getOrElse(options.name, () => "")
       let valkey = options.valkey
       let port = Option.getOrElse(options.port, () => 8080)
 
@@ -87,7 +99,7 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
           })
         }
         if (
-          Option.isNone(options.routing) && (yield* Prompt.Confirm({
+          !options.https && Option.isNone(options.routing) && (yield* Prompt.Confirm({
             message: "Route every subdomain to EnvoyOS? Choose No for individual hostnames on a shared domain.",
             initial: false
           }))
@@ -169,10 +181,6 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
             ""
           ].join("\n"))
         }
-        if (Option.isNone(options.name)) {
-          name = yield* Prompt.String({ message: "Workspace name (default Workspace)" })
-        }
-
         if (!valkey) valkey = yield* Prompt.Confirm({ message: "Start a private Valkey cache?" })
 
         if (Option.isNone(options.port)) {
@@ -194,6 +202,9 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
         backup,
         domain,
         name: name.trim(),
+        protectedSetup: options.protectedSetup,
+        https: options.https,
+        httpsApps: options.httpsApps,
         valkey,
         port,
         pem,
@@ -202,17 +213,20 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
         channel: options.channel
       })
       yield* Console.log(
-        "Route HTTPS for " + addresses(domain, homeSubdomain).join(", ") +
-          " to 127.0.0.1:" + port + ". " + (routing === "wildcard"
-            ? "Also route *." + domain + ". An apex needs its own record."
-            : "Add each app hostname separately.")
+        options.https
+          ? "Allow TCP 80 and 443. Managed HTTPS will request certificates for the configured hosts."
+          : "Route HTTPS for " + addresses(domain, homeSubdomain).join(", ") +
+            " to 127.0.0.1:" + port + ". " + (routing === "wildcard"
+              ? "Also route *." + domain + ". An apex needs its own record."
+              : "Add each app hostname separately.")
       )
       if (after) {
+        if (!options.protectedSetup) {
+          yield* Console.log("The first visitor to register a passkey within 10 minutes of startup becomes the owner.")
+        }
         yield* after
         return yield* Console.log(
-          "Run envoyos setup to verify DNS and HTTPS. Run envoyos bootstrap privately, then open https://" +
-            (homeSubdomain ? "home." : "") + domain +
-            "/auth and register a passkey. Save a recovery kit with envoyos kit. Review Backups in Console."
+          "Run envoyos setup to verify DNS and HTTPS. Save a recovery kit with envoyos kit. Review Backups in Console."
         )
       }
       yield* Console.log(

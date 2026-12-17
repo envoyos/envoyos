@@ -175,8 +175,9 @@ const compose = Effect.fn("Dev.compose")(function*(
 
     yield* docker(["cp", project + "-edge-1:/data/caddy/pki/authorities/local/root.crt", ".envoyos/apps-root.crt"])
     yield* Console.log(
-      "Local HTTPS certificate authority: .envoyos/apps-root.crt\nFirst sign-in: pnpm dev bootstrap, then open https://os.localhost:" +
-        settings.HTTPS_PORT + "/auth.\nStop: pnpm dev:stop --apps"
+      "Local HTTPS certificate authority: .envoyos/apps-root.crt\nSet up at https://os.localhost:" +
+        settings.HTTPS_PORT +
+        "/ within 10 minutes of first startup. To reopen, run pnpm dev setup.\nStop: pnpm dev:stop --apps"
     )
     for (const app of apps) {
       if (!app.extension) continue
@@ -205,6 +206,17 @@ const compose = Effect.fn("Dev.compose")(function*(
         )
   )
 })
+
+const setup = Command.make("setup", {
+  fixtures: Flag.Boolean("fixtures").pipe(Flag.withDefault(false))
+}, ({ fixtures }) => Effect.gen(function*() {
+  yield* localDocker
+  const { project, settings } = yield* configure(!fixtures)
+  yield* docker(["exec", project + "-server-1", "node", "apps/server/dist/Bootstrap.js", "--reopen"]).pipe(
+    Effect.mapError(() => "Check that the stack is running, browser setup is enabled and no owner has enrolled.")
+  )
+  yield* Console.log("Open https://os.localhost:" + settings.HTTPS_PORT + "/ now. Setup closes in 10 minutes.")
+})).pipe(Command.withDescription("Reopen first-owner setup for this checkout. Use --fixtures for the fixture stack."))
 
 const bootstrap = Command.make("bootstrap", {}, () => Effect.gen(function*() {
   yield* localDocker
@@ -254,5 +266,5 @@ export const dev = Command.make(
     )
 ).pipe(
   Command.withDescription("Build the applications and start local HTTPS, API and storage"),
-  Command.withSubcommands([stop, bootstrap])
+  Command.withSubcommands([stop, setup, bootstrap])
 )

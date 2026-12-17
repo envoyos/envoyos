@@ -1,19 +1,7 @@
 @reference "@envoyos/ui/system.css";
 
-.access-shell:has(#passkeys) {
-  @apply bg-transparent gap-y-6 pb-12;
-
-  & > header {
-    @apply bg-panel border-b border-hairline py-1.5 px-3 text-fg;
-  }
-
-  & > header > span {
-    @apply gap-2 text-[13px] font-semibold tracking-tight;
-  }
-
-  & > header > span :is(svg, img) {
-    @apply size-5;
-  }
+.account-desktop .access-shell {
+  @apply grid-rows-[1fr] bg-transparent gap-y-6 py-6;
 
   & > footer {
     @apply mx-auto rounded-xl bg-panel p-3 shadow-control;
@@ -54,11 +42,11 @@
     @apply justify-items-center;
   }
 
-  & .access-panel button:not(.access-options) {
+  & .access-panel button:not(.access-options, .remove-photo) {
     @apply w-full min-h-9 rounded-lg text-[13px] font-medium gap-2 pointer-coarse:min-h-11;
   }
 
-  & .access-panel button:not(.access-options) svg {
+  & .access-panel button:not(.access-options, .remove-photo) svg {
     @apply size-4;
   }
 
@@ -140,6 +128,16 @@
 
   & .access-panel input:not([type=file]) {
     @apply h-9 rounded-lg pointer-coarse:h-11;
+  }
+
+  & .owner-photo:not(:hover, :has(:focus-visible)) .edit-photo {
+    @apply opacity-0;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    & .owner-photo:not(:hover, :focus-within) .remove-photo {
+      @apply pointer-events-none opacity-0;
+    }
   }
 
   & #request:not(:empty) {

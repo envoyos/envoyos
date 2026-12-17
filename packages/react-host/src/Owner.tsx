@@ -10,12 +10,14 @@ import { installation } from "@envoyos/react/Branding"
 
 const Profile = Schema.Struct({
   name: Schema.NullOr(Schema.String),
-  image: Schema.NullOr(Schema.String)
+  image: Schema.NullOr(Schema.String),
+  setup: Schema.Literals(["browser", "protected", "recovery", "expired", "complete"]),
+  remaining: Schema.optionalKey(Schema.Number)
 })
 
 const load = Effect.gen(function*() {
   const response = yield* Effect.tryPromise((signal) =>
-    fetch("/public/owner.json", { credentials: "omit", signal, redirect: "error" })
+    fetch("/public/owner.json", { credentials: "omit", cache: "no-store", signal, redirect: "error" })
   )
 
   if (!response.ok) return yield* Effect.fail("Profile unavailable")
@@ -26,7 +28,7 @@ const load = Effect.gen(function*() {
 
 function identify({ name, image }: typeof Profile.Type, app: string) {
   const brand = installation?.apps[app]
-  if (name && !installation) {
+  if (name) {
     document.querySelector("meta[property=\"og:site_name\"]")?.setAttribute("content", name)
     document.querySelector("meta[property=\"og:image:alt\"]")?.setAttribute("content", name)
   }
@@ -53,18 +55,19 @@ function identify({ name, image }: typeof Profile.Type, app: string) {
  * @since 0.0.1
  */
 export function useOwner(preview: boolean, app: "home" | "auth" | "console") {
-  const [profile, setProfile] = useState<typeof Profile.Type>()
+  const [profile, setProfile] = useState<typeof Profile.Type | null>()
 
   useEffect(() => {
     if (preview) return
 
     const fiber = Effect.runFork(load.pipe(
+      Effect.timeout("4 seconds"),
       Effect.match({
         onSuccess: (owner) => {
           identify(owner, app)
           setProfile(owner)
         },
-        onFailure: () => setProfile(undefined)
+        onFailure: () => setProfile(null)
       })
     ))
 

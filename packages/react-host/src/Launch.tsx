@@ -72,9 +72,10 @@ function launch(surface: Surface) {
 }
 
 /** @internal */
-export function Launch({ surface, signedOut, children }: {
+export function Launch({ surface, signedOut, unavailable, children }: {
   surface: Surface
   signedOut: ReactNode
+  unavailable?: ReactNode
   children: (session: SystemBootstrap) => ReactNode
 }) {
   const [atom] = useState(() => launch(surface))
@@ -106,7 +107,7 @@ export function Launch({ surface, signedOut, children }: {
   }, [refresh, surface])
 
   if (result._tag === "Initial") {
-    return document.querySelector("[data-launch]") ?
+    return document.querySelector("[data-launch], [data-home-opening]") ?
       null :
       (
         <main role="status" className="grid min-h-dvh place-items-center">
@@ -121,6 +122,7 @@ export function Launch({ surface, signedOut, children }: {
   const denied = Predicate.isTagged(error, "Forbidden")
   const stale = Predicate.isTagged(error, "StaleRelease")
   const verified = Option.getOrUndefined(AsyncResult.value(result))
+  if (!verified && unavailable && Predicate.isTagged(error, "Unavailable")) return unavailable
   if (!verified || denied || stale) {
     return (
       <main className="grid min-h-dvh place-content-center gap-3 text-center">

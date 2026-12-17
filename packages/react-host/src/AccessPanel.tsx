@@ -17,23 +17,26 @@ import { identity, IdentityMark } from "./IdentityMark.tsx"
  * @since 0.0.1
  */
 export function AccessPanel(
-  { title, children, embedded = false, app = "auth" }: {
+  { title, children, embedded = false, app = "auth", showHeader = true }: {
     readonly app?: string
     readonly title?: string
     readonly children: ReactNode
     readonly embedded?: boolean
+    readonly showHeader?: boolean
   }
 ) {
   const Container = embedded ? "section" : "main"
   return (
     <Container className="access-shell" data-embedded={embedded || undefined}>
-      <header>
-        <span>
-          <IdentityMark app={app} size={24} />
-          <span className="truncate">{identity?.name ?? "Workspace"}</span>
-        </span>
-        <ThemeSwitch className="w-28" />
-      </header>
+      {showHeader && (
+        <header>
+          <span>
+            <IdentityMark app={app} size={24} />
+            <span className="truncate">{identity?.name ?? "Workspace"}</span>
+          </span>
+          <ThemeSwitch className="w-28" />
+        </header>
+      )}
       <div className="access-panel">
         {title && <h1>{title}</h1>}
         {children}

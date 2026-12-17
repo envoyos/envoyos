@@ -27,6 +27,10 @@ done
 cp "$HOME/${url##*/}" "$dest"
 CURL
 chmod +x "$HOME/curl"
+sh "$output/install.sh" --help | grep -q 'external-proxy'
+if sh "$output/install.sh" --check --domain 'bad/path'; then exit 1; fi
+if sh "$output/install.sh" --domain example.org --dir "$HOME"; then exit 1; fi
+test ! -e "$HOME/.local/bin/envoyos"
 sh "$output/install.sh"
 cli="$HOME/.local/bin/envoyos"
 test "$("$cli" --version)" = "envoyos v$VERSION"

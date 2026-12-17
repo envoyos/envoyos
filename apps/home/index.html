@@ -18,6 +18,30 @@
     <meta name="twitter:image" content="/public/owner.png" />
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Home","description":"Open your personal workspace, launch installed apps, find recent activity and return to the tools you use most from your workspace home page.","applicationCategory":"ProductivityApplication","operatingSystem":"Web","image":"/public/owner.png"}</script>
     <meta name="theme-color" content="#101012" />
+    <style>
+      [data-home-opening] { display: none; }
+      #root:empty + [data-home-opening] {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        background: linear-gradient(#10152855, #10152888), url("./src/wallpapers/alpine.webp") center / cover #172138;
+        color: white;
+        font: 500 14px system-ui, sans-serif;
+      }
+      #root:empty + [data-home-opening]::before {
+        content: "";
+        width: 56px;
+        height: 56px;
+        background: url("/assets/mark.svg") center / contain no-repeat;
+      }
+    </style>
   </head>
-<body><div id="root"></div><script type="module" src="/src/client.tsx"></script></body>
+<body>
+  <div id="root"></div>
+  <div data-home-opening role="status">Opening Home…</div>
+  <script type="module" src="/src/client.tsx"></script>
+</body>
 </html>

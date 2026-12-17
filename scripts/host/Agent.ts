@@ -195,7 +195,7 @@ const initial = Effect.gen(function*() {
 const program = process.argv[2] === "invalidate-kit" ?
   invalidateKit :
   process.argv[2] === "setup" || process.argv[2] === "bootstrap" ?
-  verifySetup(process.argv[2] === "bootstrap").pipe(
+  verifySetup(process.argv[2] === "bootstrap", process.argv[3] === "--reopen").pipe(
     Effect.catch((error) => Effect.sync(() => {
       process.exitCode = 1
       console.error(typeof error === "string" ? error : "Check project configuration and the running edge and server.")

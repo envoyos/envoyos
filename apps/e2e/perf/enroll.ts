@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process"
-import { dir, launch, project } from "./fixture.ts"
+import { dir, launch } from "./fixture.ts"
 const browser = await launch()
 const ctx = await browser.newContext({ ignoreHTTPSErrors: true })
 const page = await ctx.newPage()
@@ -17,20 +16,14 @@ await client.send("WebAuthn.addVirtualAuthenticator", {
   }
 })
 try {
-  const secret = execFileSync("docker", ["exec", project + "-server-1", "node", "apps/server/dist/Bootstrap.js"], {
-    encoding: "utf8"
-  }).trim().split("\n").at(-1)
-  if (!secret) throw Error("Owner enrollment unavailable")
-  await page.goto("https://home.example.test/auth")
-  await page.getByRole("button", { name: "More options" }).click()
-  await page.getByText("Set up or recover access").click()
-  await page.locator("#secret").fill(secret)
+  await page.goto("https://console.example.test/")
+  await page.waitForURL("https://home.example.test/auth?setup&destination=console")
+  await page.getByLabel("Workspace name").fill("Studio")
+  if (await page.locator("#secret").isVisible()) throw Error("Unexpected protected enrollment")
   await page.getByLabel("Display name").fill("Casey")
-  await page.getByText("Enroll owner", { exact: true }).click()
+  await page.getByRole("button", { name: "Set up workspace", exact: true }).click()
   await page.locator("#codes").waitFor()
   await page.locator("#continue").click()
-  await page.waitForURL("https://home.example.test/")
-  await page.goto("https://api.example.test/system/login?destination=console")
   await page.waitForURL("https://console.example.test/**")
   await ctx.storageState({ path: dir + "/session.json" })
 } finally {

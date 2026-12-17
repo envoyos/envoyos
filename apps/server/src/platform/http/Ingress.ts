@@ -63,7 +63,7 @@ export const ingress = (config: ServerConfig) =>
 
           if (config.role === "recovery") {
             const allowedPath = request.method === "GET"
-              ? path?.startsWith("/public/branding/")
+              ? path === "/public/owner.json" || path?.startsWith("/public/branding/")
               : request.method === "POST" && (path === "/identity/begin" || path === "/identity/finish")
 
             if (!allowedPath || request.headers.host !== home) {

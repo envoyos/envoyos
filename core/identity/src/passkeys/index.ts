@@ -21,6 +21,8 @@ const publicName = Schema.optionalKey(
 const installationFields = {
   id: owner.id,
   bootstrap: owner.bootstrap,
+  setupMode: owner.setupMode,
+  workspaceName: owner.workspaceName,
   expiresAt: owner.expiresAt,
   displayName: owner.displayName
 }
@@ -32,6 +34,7 @@ const Begin = Schema.Struct({
 })
 
 const Finish = Schema.Struct({
+  workspaceName: publicName,
   displayName: publicName,
   challenge: Schema.NonEmptyString,
   credential: Schema.Unknown
@@ -42,10 +45,12 @@ const freshOwner = (call: Call, id: string) => call.actor?.kind === "owner" && c
 const begin = Effect.fnUntraced(function*(call: Call, input: unknown) {
   const request = yield* Schema.decodeUnknownEffect(Begin)(input).pipe(Effect.catch(() => denied))
   const { mode } = request
-  const proof = request.secret ? sha256Base64Url(request.secret) : null
+  const supplied = request.secret ? sha256Base64Url(request.secret) : null
 
   const [installation] = yield* call.tx.select(installationFields).from(owner)
   if (!installation) return yield* denied
+
+  const proof = mode === "bootstrap" && installation.setupMode === "browser" ? installation.bootstrap : supplied
 
   if (mode === "bootstrap") {
     if (!proof || proof !== installation.bootstrap || (installation.expiresAt ?? 0) <= call.now) return yield* denied
@@ -82,7 +87,7 @@ const finish = Effect.fnUntraced(
     input: unknown,
     installation: Pick<typeof owner.$inferSelect, keyof typeof installationFields>
   ) {
-    const { challenge, credential, displayName } = yield* Schema.decodeUnknownEffect(Finish)(input).pipe(
+    const { challenge, credential, displayName, workspaceName } = yield* Schema.decodeUnknownEffect(Finish)(input).pipe(
       Effect.catch(() => denied)
     )
 
@@ -117,8 +122,15 @@ const finish = Effect.fnUntraced(
 
     if (mode === "bootstrap") {
       if (!proof || proof !== installation.bootstrap || (installation.expiresAt ?? 0) <= call.now) return yield* denied
-      yield* call.tx.update(owner).set({ bootstrap: null, expiresAt: null, displayName: displayName?.trim() || null })
-        .where(eq(owner.id, subject))
+      const name = workspaceName?.trim()
+      if (installation.setupMode === "browser" && !name) return yield* denied
+
+      yield* call.tx.update(owner).set({
+        bootstrap: null,
+        expiresAt: null,
+        workspaceName: installation.setupMode === "recovery" ? installation.workspaceName : name || null,
+        displayName: displayName?.trim() || installation.displayName
+      }).where(eq(owner.id, subject))
     }
 
     if (mode === "recover") {

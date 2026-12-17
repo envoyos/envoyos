@@ -1,11 +1,13 @@
 /**
- * Optional public details for the installation's first passkey.
+ * Public workspace identity and the owner's passkey name.
  * @stability unstable
  * @since 0.0.1
  */
+import { installation } from "@envoyos/react/Branding"
 import { Button } from "@envoyos/ui/button"
-import { CameraIcon, UserPlus } from "@envoyos/ui/icons"
+import { CameraIcon, PencilIcon, UserPlus, XIcon } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
+import { Spinner } from "@envoyos/ui/spinner"
 import { Effect } from "effect"
 import { useRef, useState } from "react"
 
@@ -37,6 +39,7 @@ const crop = Effect.fnUntraced(function*(file: File, canvas: HTMLCanvasElement) 
 /** @internal */
 export function OwnerProfile() {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const picker = useRef<HTMLInputElement>(null)
   const [photo, setPhoto] = useState("")
   const [feedback, setFeedback] = useState("")
   const [busy, setBusy] = useState(false)
@@ -51,7 +54,7 @@ export function OwnerProfile() {
         Effect.match({
           onSuccess: setPhoto,
           onFailure: (error) =>
-            setFeedback(typeof error === "string" ? error : "Could not read this image. Try a different photo.")
+            setFeedback(typeof error === "string" ? error : "Could not read this image. Try a different logo.")
         }),
         Effect.ensuring(Effect.sync(() => setBusy(false)))
       )
@@ -59,51 +62,74 @@ export function OwnerProfile() {
   }
 
   return (
-    <fieldset className="rounded-xl border border-hairline p-3.5">
-      <legend className="px-1 font-medium">Owner setup</legend>
-      <div className="flex items-end gap-3">
-        <label
-          className="relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-full bg-field focus-within:ring-2 focus-within:ring-focus hover:bg-hover"
-          title="Choose a public photo"
-        >
-          <canvas ref={canvas} width={256} height={256} hidden={!photo} className="size-full" />
-          {!photo && <CameraIcon size={19} className="m-auto mt-3 text-fg-muted" />}
-          <input
-            type="file"
-            aria-label="Choose owner photo"
-            accept="image/jpeg,image/png,image/webp"
-            disabled={busy}
-            className="absolute inset-0 m-0! size-full cursor-pointer opacity-0"
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0]
-              event.currentTarget.value = ""
-              if (file) choose(file)
-            }}
+    <fieldset>
+      <legend className="sr-only">Owner setup</legend>
+      <div className="grid gap-2">
+        <label htmlFor="workspace-name">Workspace name</label>
+        <div className="flex items-center gap-3">
+          <div className="owner-photo relative size-9 shrink-0 pointer-coarse:size-11">
+            <label
+              className="relative size-full cursor-pointer overflow-hidden rounded-full bg-panel shadow-hairline focus-within:ring-2 focus-within:ring-focus hover:bg-[color-mix(in_srgb,var(--color-field),var(--color-ink)_3%)]"
+              title={photo ? "Change workspace logo" : "Choose a public workspace logo"}
+            >
+              <canvas ref={canvas} width={256} height={256} hidden={!photo} className="absolute inset-0 size-full" />
+              {photo && (
+                <span className="edit-photo absolute inset-0 grid place-items-center bg-black/50 text-white">
+                  <PencilIcon size={16} />
+                </span>
+              )}
+              {!photo && !busy && <CameraIcon size={17} className="absolute inset-0 m-auto text-fg" />}
+              {busy && <Spinner className="absolute inset-0 m-auto" />}
+              <input
+                ref={picker}
+                type="file"
+                aria-label="Choose workspace logo"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={busy}
+                className="absolute inset-0 m-0! size-full cursor-pointer opacity-0"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0]
+                  event.currentTarget.value = ""
+                  if (file) choose(file)
+                }}
+              />
+            </label>
+            <span className="sr-only" role="status">{busy ? "Preparing logo…" : ""}</span>
+            {photo && (
+              <button
+                type="button"
+                aria-label="Remove workspace logo"
+                className="remove-photo absolute left-[85%] top-[85%] grid size-6 -translate-1/2 cursor-pointer place-items-center rounded-full focus-visible:ring-2 focus-visible:ring-focus"
+                onClick={() => {
+                  setPhoto("")
+                  picker.current?.focus()
+                }}
+              >
+                <span className="grid size-4.5 place-items-center rounded-full bg-panel text-fg shadow-hairline hover:bg-hover pointer-coarse:size-5">
+                  <XIcon size={12} strokeWidth={2} />
+                </span>
+              </button>
+            )}
+          </div>
+          <Input
+            id="workspace-name"
+            className="flex-1"
+            placeholder="Public workspace name"
+            defaultValue={installation?.name ?? "Workspace"}
+            required
+            autoComplete="off"
+            maxLength={64}
           />
-        </label>
-        <label className="min-w-0 flex-1">
-          Display name <span>Optional</span>
-          <Input id="owner-name" placeholder="Your name" autoComplete="off" maxLength={64} />
-        </label>
+        </div>
       </div>
+      <label>
+        Display name
+        <Input id="owner-name" placeholder="Your name" autoComplete="name" maxLength={64} />
+      </label>
       <input type="hidden" id="owner-photo" value={photo} disabled={busy} />
-      {photo && (
-        <button
-          type="button"
-          className="justify-self-start text-xs text-fg-muted hover:text-fg"
-          onClick={() => setPhoto("")}
-        >
-          Remove photo
-        </button>
-      )}
       {feedback && <p role="alert" className="text-xs text-danger">{feedback}</p>}
-      <p className="text-xs text-pretty!">
-        {busy
-          ? "Preparing photo…"
-          : "If added, your name and photo appear publicly on Home, Console and link previews."}
-      </p>
-      <Button variant="primary" className="min-h-9 rounded-lg" data-mode="bootstrap">
-        <UserPlus />Enroll owner
+      <Button type="submit" variant="primary" className="min-h-9 rounded-lg" data-mode="bootstrap">
+        <UserPlus />Set up workspace
       </Button>
     </fieldset>
   )

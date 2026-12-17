@@ -8,7 +8,7 @@ import { owner } from "@envoyos/identity/passkeys/Schema"
 import { send } from "@envoyos/notifications/Inbox"
 import { inbox } from "@envoyos/notifications/Schema"
 import { externalReports } from "@envoyos/recovery/External"
-import { and, desc, eq, sql } from "drizzle-orm"
+import { and, desc, eq, isNull, sql } from "drizzle-orm"
 import { Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -20,7 +20,7 @@ export const recordRecovery = Effect.fnUntraced(function*(values: Record<string,
   const failed = reports.some(([, status]) => status !== 1)
   const db = yield* Database
   yield* db.transaction((tx) => Effect.gen(function*() {
-    const [account] = yield* tx.select({ id: owner.id }).from(owner)
+    const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
     if (!account) return
 
     yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('recovery-alert', 0))`)

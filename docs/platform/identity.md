@@ -6,14 +6,17 @@ Use [envoyos](../operations/installation.md#first-install) for a signed installa
 
 ## Enroll the owner
 
-1. Run `pnpm dev`. Use the project name and HTTPS port printed by the command. Use a browser that trusts the local development certificate and supports WebAuthn JSON methods.
-2. Set `project` to the printed project name. In a private terminal run `docker exec -it "${project}-server-1" node apps/server/dist/Bootstrap.js`. With a standalone migrated runtime database, set `DATABASE_URL` through your secret provider and run `pnpm identity:bootstrap` instead.
-3. At `/auth` on the printed Home URL, choose **More options**, then **Set up or recover access**. Enter the secret. Add an optional public name and photo, then select **Enroll owner**. Finish user verification. The secret expires in 15 minutes. Issuing another replaces it. Enrollment disables bootstrap permanently.
-4. Save the eight recovery codes offline. Select **Continue**. Open **Manage owner access** and add a passkey on a second authenticator.
+For a public host, restrict access until the first passkey is registered or choose `--protected-setup` before deploying. In browser mode the first visitor who completes passkey verification becomes the owner.
 
-Home and Console expose the name and photo at `/public/owner.json` and `/public/owner.png`. The browser crops a JPEG, PNG or WebP up to 10 MB locally. The server saves a 256 px PNG with the owner record. The browser uses the photo when no custom icon is configured. Explicit SEO images take precedence for link previews. If you configure a CDN, route the public PNG path to Home. Leave both fields blank to keep the defaults.
+1. Open Home or Console. Both use Home’s `/auth?setup` for registration. Use a browser that trusts the certificate and supports WebAuthn.
+2. Choose the public workspace name and optional logo. Your display name labels your passkey. Select **Set up workspace** and complete the device prompt.
+3. Save the eight recovery codes offline and select **Continue**. Add a second passkey in **Manage owner access**.
 
-On a signed installation use `envoyos bootstrap` and `https://example.com/auth`. Keep secrets out of URLs, command arguments, shell history, CI output and support tickets.
+The first API startup on an empty database opens a 10-minute window. A restart preserves the original deadline. Only an administrator can reopen setup with `envoyos setup --reopen`, `pnpm dev setup` for a local app stack or `pnpm dev setup --fixtures` for fixtures. Issuing a new window or secret invalidates earlier challenges. Enrollment closes setup permanently. A quarantined restore always requires private enrollment.
+
+With `OWNER_SETUP_MODE=protected`, run `envoyos bootstrap` privately and enter the 15-minute secret at `/auth?setup`. For a manual deployment use `node apps/server/dist/Bootstrap.js` inside the server. Never put the secret in a URL, CI output or a support ticket.
+
+Home and Console expose the workspace name and logo through `/public/owner.json` and `/public/owner.png`. The uncached JSON includes `setup` (`browser`, `expired`, `protected`, `recovery` or `complete`) and remaining milliseconds for open browser setup. The browser crops JPEG, PNG or WebP up to 10 MB. The server stores a 256 px PNG. Explicit brand icons and SEO images take precedence.
 
 ## Use an app session
 

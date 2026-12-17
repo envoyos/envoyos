@@ -124,7 +124,7 @@ recovery_compose run --rm --no-deps -T operator recovery report
 ```
 
 4. Keep the cluster isolated if preparation fails. A retry can resume after quarantine without reissuing old credentials. Follow [account and workflow review](quarantine.md). Use `recovery review <connection-id>` for one approved account. For a held workflow use `recovery reconcile <run-id> --key <submission-key> --outcome accepted --receipt-file <private-path>` inside the operator. Supply only the decision evidence file through a read-only mount. Use `absent` only with proof. Unknown results stay held.
-5. Open the temporary owner enrollment route. Route only the owner's private browser to the original Home URL (`https://example.com/auth` or `https://home.example.com/auth`) through a trusted local TLS proxy forwarding to loopback port 18080. Preserve the Host header. Do not change public DNS. The private edge serves Home at `/auth` and forwards only enrollment and login requests.
+5. Open the temporary owner enrollment route. Route only the owner's private browser to the original Home URL (`https://example.com/auth?setup` or `https://home.example.com/auth?setup`) through a trusted local TLS proxy forwarding to loopback port 18080. Preserve the Host header. Do not change public DNS. The private edge serves Home at `/auth` and forwards the recovery setup status and enrollment and login requests.
 
 ```sh
 recovery_compose up -d --no-deps enrollment enrollment_proxy

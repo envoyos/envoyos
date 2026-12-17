@@ -41,7 +41,13 @@ export function example(full: boolean, app: string) {
   }
 
   const optional = full
-    ? [...Object.keys(composeSettings), ...all.filter((key) => key !== "OS_DOMAIN")]
+    ? [
+      "OWNER_SETUP_MODE",
+      "OS_HTTPS",
+      "OS_HTTPS_APPS",
+      ...Object.keys(composeSettings),
+      ...all.filter((key) => key !== "OS_DOMAIN")
+    ]
     : ["OS_NAME", "OS_ICON"]
 
   return Console.log(initial + optional.map((key) => "# " + key + "=").join("\n"))
@@ -63,6 +69,10 @@ export const prepared = Effect.fnUntraced(function*(host: Host, input?: string) 
 
   if (host.state && next.home !== host.home) {
     return yield* Effect.fail("OS_HOME_SUBDOMAIN is permanent. Existing passkeys depend on the Home hostname.")
+  }
+
+  if (host.state && !!next.httpsHosts.length !== !!host.httpsHosts.length) {
+    return yield* Effect.fail("Choose managed or external HTTPS at installation. Keep the current proxy mode.")
   }
 
   return { ...host, ...next }

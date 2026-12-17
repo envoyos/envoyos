@@ -149,7 +149,7 @@ export function Navigation(
                   <a href={href("overview")} className="min-w-0" onClick={close}>
                     <IdentityMark app="console" size={21} fallback={owner?.image} />
                     <span className="truncate">
-                      {identity?.customName ? identity.name : owner?.name ?? "Workspace"}
+                      {owner?.name ?? identity?.name ?? "Workspace"}
                     </span>
                   </a>
                 )}

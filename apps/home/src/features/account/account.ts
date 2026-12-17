@@ -13,7 +13,7 @@ import { renderPairingReview } from "./components/PairingReview.ts"
 import { authenticate } from "./passkeys.ts"
 
 /** @internal */
-export function bindAccount(root: HTMLElement) {
+export function bindAccount(root: HTMLElement, remaining?: number) {
   const events = new AbortController()
   let pending: Fiber.Fiber<void, never> | undefined
   function click(control: HTMLElement, action: () => void) {
@@ -28,8 +28,26 @@ export function bindAccount(root: HTMLElement) {
   const pairing = root.querySelector<HTMLInputElement>("#pairing")!
   const details = root.querySelector<HTMLElement>("#request")!
   const approve = root.querySelector<HTMLButtonElement>("#approve")!
-  const buttons = root.querySelectorAll("button")
-  const state = new URLSearchParams(location.search).get("continue")
+  const parameters = new URLSearchParams(location.search)
+  const state = parameters.get("continue")
+  const destination = parameters.has("setup") && parameters.get("destination") === "console" ? "console" : "home"
+  const submit = root.querySelector<HTMLButtonElement>("button[data-mode=bootstrap]")
+  let expired = false
+
+  function showExpiry() {
+    if (!expired || !submit || !backup.hidden) return
+    submit.disabled = true
+    status.dataset.error = "true"
+    status.textContent = "Setup window closed. Reload this page for instructions to reopen it."
+  }
+
+  if (remaining !== undefined) {
+    const timer = window.setTimeout(() => {
+      expired = true
+      if (!submit?.disabled) showExpiry()
+    }, remaining)
+    events.signal.addEventListener("abort", () => window.clearTimeout(timer))
+  }
 
   const guestHome = root.querySelector<HTMLButtonElement>("#guest-home")!
   click(guestHome, () => location.replace(origins("home").api + "/system/login?destination=home"))
@@ -73,15 +91,16 @@ export function bindAccount(root: HTMLElement) {
   function resume() {
     clear()
     if (state) location.replace("/auth/authorize?state=" + encodeURIComponent(state))
-    else if (openHome) location.replace(origins("home").api + "/system/login?destination=home")
+    else if (openHome) location.replace(origins("home").api + "/system/login?destination=" + destination)
   }
 
   const access = Effect.fnUntraced(function*(mode: string, source: string) {
     const secret = ["bootstrap", "recover", "guest"].includes(mode) ? field.value.trim() : ""
 
-    const result = yield* (mode === "codes" ? post("codes", {}) : authenticate(mode, secret)).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(enrollment))
-    )
+    const request = mode === "codes" ? post("codes", {}) : authenticate(mode, secret, () => {
+      if (mode === "bootstrap") status.textContent = "Follow the passkey prompt on your device."
+    })
+    const result = yield* request.pipe(Effect.flatMap(Schema.decodeUnknownEffect(enrollment)))
 
     if (source === "verify-pairing" && result.kind !== "owner") return yield* Effect.fail("Owner required")
     const pair = source === "verify-pairing" ? pendingPairing ?? pairing.value : undefined
@@ -121,20 +140,27 @@ export function bindAccount(root: HTMLElement) {
   ) {
     delete status.dataset.error
     status.textContent = "Verifying…"
-    buttons.forEach((item) => {
+    root.querySelectorAll("button").forEach((item) => {
       item.disabled = true
     })
 
     pending = Effect.runFork(task.pipe(
-      Effect.catch(() => Effect.sync(() => {
+      Effect.catch((error) => Effect.sync(() => {
         status.dataset.error = "true"
-        status.textContent = failure
+        status.textContent = error === "Setup refused"
+          ? field.type === "hidden"
+            ? "Setup is no longer available. Reload to check the workspace."
+            : "Couldn’t start setup. Check your enrollment secret. It expires after 15 minutes."
+          : error === "Passkey required"
+          ? "Passkey verification didn’t finish. If no prompt appeared, open this page in Chrome or Safari."
+          : failure
       })),
-      Effect.ensuring(Effect.sync(() =>
-        buttons.forEach((item) => {
+      Effect.ensuring(Effect.sync(() => {
+        root.querySelectorAll("button").forEach((item) => {
           item.disabled = false
         })
-      ))
+        showExpiry()
+      }))
     ))
   }
 
@@ -188,7 +214,8 @@ export function bindAccount(root: HTMLElement) {
   }
 
   window.addEventListener("pagehide", leave, { signal: events.signal })
-  click(root.querySelector<HTMLButtonElement>("#continue")!, resume)
+  const proceed = root.querySelector<HTMLElement>("#continue")!
+  if (proceed instanceof HTMLButtonElement) click(proceed, resume)
   click(root.querySelector<HTMLButtonElement>("#cancel-review")!, () => {
     clear()
     status.textContent = ""
@@ -205,19 +232,49 @@ export function bindAccount(root: HTMLElement) {
   )
   click(root.querySelector<HTMLButtonElement>("#logout")!, () => run(logout))
 
-  for (const button of root.querySelectorAll<HTMLButtonElement>(":is(#review, #passkeys) button[data-mode]")) {
-    click(button, () => {
-      const mode = button.dataset.mode
-      if (!mode || (mode === "codes" && !confirm("Invalidate all existing recovery codes?"))) return
-
-      if (mode === "bootstrap" && root.querySelector<HTMLInputElement>("#owner-photo")!.disabled) {
-        status.textContent = "Wait for your photo to finish processing."
-        return
-      }
-
-      run(access(mode, button.id))
-    })
+  function enroll() {
+    if (!submit || submit.disabled || expired) return
+    const workspace = root.querySelector<HTMLInputElement>("#workspace-name")
+    if (workspace && !workspace.value.trim()) {
+      status.textContent = "Enter a workspace name."
+      workspace.focus()
+      return
+    }
+    if (field.type !== "hidden" && !field.value.trim()) {
+      status.textContent = "Enter your enrollment secret."
+      field.focus()
+      return
+    }
+    if (root.querySelector<HTMLInputElement>("#owner-photo")?.disabled) {
+      status.textContent = "Wait for your logo to finish processing."
+      return
+    }
+    if (
+      typeof window.PublicKeyCredential?.parseCreationOptionsFromJSON !== "function" ||
+      typeof navigator.credentials?.create !== "function"
+    ) {
+      status.textContent = "Open this page in a browser that supports passkeys, such as Chrome or Safari."
+      return
+    }
+    run(access("bootstrap", ""), "Couldn’t confirm setup. Check your connection and try again.")
   }
+
+  // Only dedicated setup has a default action. The shared code field also accepts invitations and recovery codes.
+  root.addEventListener("submit", (event) => {
+    if (!(event.target instanceof HTMLFormElement) || !event.target.matches("#setup-options form")) return
+    event.preventDefault()
+    enroll()
+  }, { signal: events.signal })
+
+  root.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return
+    const button = event.target.closest<HTMLButtonElement>(":is(#review, #passkeys) button[data-mode]")
+    if (!button || button.form || button.disabled) return
+    const mode = button.dataset.mode
+    if (!mode || (mode === "codes" && !confirm("Invalidate all existing recovery codes?"))) return
+    if (mode === "bootstrap") return enroll()
+    run(access(mode, button.id))
+  }, { signal: events.signal })
 
   click(
     root.querySelector<HTMLButtonElement>("#verify-pairing")!,

@@ -258,6 +258,8 @@ it.effect("requires an installation-aware agent before requesting an enrollment 
     assert.notInclude(yield* fs.readFileString(calls), "Bootstrap.js")
 
     yield* fs.writeFileString(docker, script)
+    assert.strictEqual(yield* cli("setup", "--reopen"), 0)
+    assert.include(yield* fs.readFileString(calls), "/opt/agent.mjs setup --reopen")
     assert.strictEqual(yield* cli("bootstrap"), 0)
     assert.include(yield* fs.readFileString(calls), "/opt/agent.mjs bootstrap")
   }).pipe(Effect.provide(NodeServices.layer)))
@@ -428,6 +430,18 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     const host = yield* resolveEnvironment(project, Redacted.make(defaults))
     assert.strictEqual(host.home, "test.example.org")
     assert.equal(host.platformConnections, 24)
+    assert.deepStrictEqual(host.httpsHosts, [])
+    const managed = { ...defaults, OS_HTTPS: "managed", OS_HTTPS_APPS: "tide" }
+    const secure = yield* resolveEnvironment(project, Redacted.make(managed))
+    assert.deepStrictEqual(secure.httpsHosts, [...addresses(host.config.domain, false), "tide.test.example.org"])
+    assert.notInclude(composeEnvironment(Redacted.make(managed)).edge, "OS_HTTPS")
+    for (const labels of ["api", "a,b,a", "foo.test", "foo\nlocalhost"]) {
+      assert.isTrue(
+        yield* Effect.isFailure(
+          resolveEnvironment(project, Redacted.make({ ...managed, OS_HTTPS_APPS: labels }))
+        )
+      )
+    }
     assert.deepStrictEqual(host.limits, { OS_LOG_MAX_SIZE_MB: 10, OS_LOG_MAX_FILES: 3, OS_VALKEY_MEMORY_MB: 128 })
 
     const custom = yield* validateEnvironment(Redacted.make({
@@ -510,6 +524,7 @@ it.effect("rejects obsolete app selection and preserves a configured installatio
       "--home-subdomain",
       "--routing",
       "wildcard",
+      "--protected-setup",
       "--name",
       "Studio #1",
       ...(apps ? ["--apps", apps] : [])
@@ -522,6 +537,7 @@ it.effect("rejects obsolete app selection and preserves a configured installatio
     const values = Redacted.value(yield* readEnvironment(cwd))
     assert.strictEqual(values.OS_UPDATE_CHANNEL, "rc")
     assert.isUndefined(values.OS_APPS)
+    assert.strictEqual(values.OWNER_SETUP_MODE, "protected")
     assert.strictEqual(values.OS_NAME, "Studio #1")
     assert.strictEqual(values.OS_HOME_SUBDOMAIN, "home")
     assert.strictEqual(values.OS_ROUTING, "wildcard")

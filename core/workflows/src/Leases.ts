@@ -120,7 +120,8 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
   ) ?? []
 
   const permitted = Effect.fnUntraced(function*(row: Run) {
-    const [actor] = yield* tx.select({ id: owner.id }).from(owner).where(eq(owner.id, row.principal)).for("share")
+    const [actor] = yield* tx.select({ id: owner.id }).from(owner)
+      .where(and(eq(owner.id, row.principal), isNull(owner.bootstrap))).for("share")
     if (
       !actor || row.installationRevision !== installation.revision ||
       row.restoreGeneration !== installation.restoreGeneration
@@ -190,7 +191,7 @@ export const dispatch = Effect.fn("Workers.dispatch")(function*<E>(
     for (const job of definitions) {
       if (!job.intervalMinutes || !names.includes(job.name)) continue
       const window = Math.floor(now / (job.intervalMinutes * 60000))
-      const [principal] = yield* tx.select({ id: owner.id }).from(owner).limit(1)
+      const [principal] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
       if (!principal) break
 
       yield* submitIn(

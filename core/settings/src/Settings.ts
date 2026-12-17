@@ -12,7 +12,7 @@ import { demoAllowed, guestActive } from "@envoyos/identity/access/Invitations"
 import { audit, type Call, denied } from "@envoyos/identity/Contract"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { vault } from "@envoyos/identity/Schema"
-import { and, eq, or } from "drizzle-orm"
+import { and, eq, isNull, or } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import { type Definition, definitions, preferenceDefinition, type Scope, scopes } from "./Definitions.ts"
@@ -59,7 +59,7 @@ const subject = Effect.fnUntraced(function*(call: Call, app: string, device: str
       return { id: actor.id, app, device, definition }
     }
     if (definition.kind !== "flag" || !(yield* demoAllowed(call, actor.id, app))) return yield* denied
-    const [account] = yield* call.tx.select({ id: owner.id }).from(owner)
+    const [account] = yield* call.tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
     if (!account) return yield* denied
     return { id: account.id, app, device, definition }
   }
@@ -304,7 +304,7 @@ export const publicSearchEnabled = Effect.fn("Settings.publicSearchEnabled")(fun
   if (!call.apps.includes(app) || (yield* blocked(call.tx, "search", [app]))) return false
   const definition = definitions.get("search.enabled")
   if (!definition) return false
-  const [account] = yield* call.tx.select({ id: owner.id }).from(owner)
+  const [account] = yield* call.tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
   if (!account) return false
 
   const result = yield* cached(call, { id: account.id, app, device: "", definition })

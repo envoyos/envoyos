@@ -20,7 +20,7 @@ import {
   Ticket
 } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
-import { useState } from "react"
+import { Fragment, useState } from "react"
 
 import { OwnerProfile } from "../components/OwnerProfile.tsx"
 
@@ -46,13 +46,17 @@ function MoreOptions() {
  * @category components
  * @since 0.0.1
  */
-export function AccountScreen({ preview = false }: { preview?: boolean }) {
-  const owner = useOwner(preview, "auth")
+export function AccountScreen({ preview = false, setup }: {
+  preview?: boolean
+  setup?: "browser" | "protected" | "recovery" | undefined
+}) {
+  const SetupFields = setup ? "form" : Fragment
+  const owner = useOwner(preview || !!setup, "auth")
   const brand = identity?.apps.auth
-  const workspace = identity?.customName ? identity.name : owner?.name
+  const workspace = owner?.name ?? (identity?.customName ? identity.name : undefined)
 
   return (
-    <AccessPanel>
+    <AccessPanel showHeader={false}>
       <section id="invitation-proof" hidden>
         <Mail />
         <h1>Verify invitation</h1>
@@ -87,6 +91,9 @@ export function AccountScreen({ preview = false }: { preview?: boolean }) {
           <Button block shape="rounded" variant="primary" id="login" data-mode="login">
             <Fingerprint />Sign in with passkey
           </Button>
+          {!preview && !setup && !location.search && owner && owner.setup !== "complete" && (
+            <a className="py-1" href="/auth?setup">Set up workspace</a>
+          )}
           <MoreOptions />
         </div>
         <div id="account" hidden>
@@ -96,27 +103,45 @@ export function AccountScreen({ preview = false }: { preview?: boolean }) {
             <p>Security and access</p>
           </div>
         </div>
-        <details name="access" id="setup-options">
-          <summary>
+        <details name="access" id="setup-options" open={setup ? true : undefined}>
+          <summary hidden={!!setup}>
             <KeyRound size={17} />
             <span>
-              Set up or recover access<small>Owner setup, invitations and recovery</small>
+              Set up or recover access<small>Invitations and recovery codes</small>
             </span>
             <ChevronRight size={15} />
           </summary>
-          <label>
-            Enrollment secret, invitation or recovery code
-            <Input
-              id="secret"
-              placeholder="Enter your secret or code"
-              type="password"
-              autoComplete="off"
-              maxLength={512}
-              spellCheck={false}
-            />
-          </label>
-          <OwnerProfile />
-          <div className="grid gap-2 pt-1">
+          {setup && (
+            <div className="grid justify-items-center gap-2.5 pb-3">
+              <div className="account-emblem" aria-hidden="true">
+                <IdentityMark app="auth" size={56} />
+              </div>
+              <h1>{setup === "recovery" ? "Recover workspace" : "Set up workspace"}</h1>
+            </div>
+          )}
+          <SetupFields>
+            {setup === "browser" ? <input id="secret" type="hidden" /> : (
+              <label>
+                {setup ? "Enrollment secret" : "Invitation or recovery code"}
+                <Input
+                  id="secret"
+                  placeholder={setup ? "Paste your enrollment secret" : "Enter your secret or code"}
+                  type="password"
+                  autoComplete="off"
+                  maxLength={512}
+                  spellCheck={false}
+                />
+              </label>
+            )}
+            {setup === "recovery" ?
+              (
+                <Button type="submit" variant="primary" data-mode="bootstrap">
+                  <Fingerprint />Create replacement passkey
+                </Button>
+              ) :
+              setup && <OwnerProfile />}
+          </SetupFields>
+          <div hidden={!!setup} className="grid gap-2 pt-1">
             <Button variant="secondary" data-mode="guest">
               <Ticket />Accept invitation
             </Button>
@@ -125,6 +150,11 @@ export function AccountScreen({ preview = false }: { preview?: boolean }) {
               <KeyRound />Recover account
             </Button>
           </div>
+          {setup && (
+            <p className="pt-2 text-center!">
+              Already set up? <a href="/auth">Sign in</a>
+            </p>
+          )}
         </details>
         <details name="access" id="passkeys-options">
           <summary>
@@ -151,7 +181,9 @@ export function AccountScreen({ preview = false }: { preview?: boolean }) {
         <h1>Save your recovery codes</h1>
         <p>Save these codes offline. You’ll only see them once. Using one invalidates the rest.</p>
         <pre id="codes"></pre>
-        <Button variant="primary" id="continue">Continue</Button>
+        {setup === "recovery" ?
+          <a id="continue" href="/auth">Sign in again</a> :
+          <Button variant="primary" id="continue">Continue</Button>}
       </section>
       <details name="access" id="pairing-options">
         <summary>

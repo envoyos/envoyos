@@ -26,17 +26,19 @@ export const reconcileSchedules = Effect.fn("Schedules.reconcile")(function*() {
       const [installation] = yield* tx.select().from(installations).where(eq(installations.id, app)).for("share")
       if (installation?.restoring) return
 
+      // Leave the change queued until a passkey has established the owner.
+      const [actor] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
+      if (!actor) return
       const [pending] = yield* tx.delete(scheduleChanges).where(eq(scheduleChanges.app, app)).returning()
       if (!pending) return
       const now = yield* Clock.currentTimeMillis
-      const [actor] = yield* tx.select({ id: owner.id }).from(owner).limit(1)
       yield* policy(tx, app)
       const existing = yield* tx.select().from(schedules).where(
         and(eq(schedules.app, app), isNotNull(schedules.installationRevision))
       ).for("update")
       const retained = new Set<string>()
       if (
-        actor && installation?.credential && installation.status === "active" &&
+        installation?.credential && installation.status === "active" &&
         installation.grants.includes("jobs.run")
       ) {
         for (const job of installation.release.manifest.jobs ?? []) {

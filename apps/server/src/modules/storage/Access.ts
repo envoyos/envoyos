@@ -15,7 +15,7 @@ import type { Access } from "@envoyos/storage/Contract"
 import { fingerprint, lookup } from "@envoyos/storage/Objects"
 import { heldReservation } from "@envoyos/storage/uploads/Quota"
 import { objects, uploads } from "@envoyos/storage/uploads/Schema"
-import { and, count, desc, eq, or, sum } from "drizzle-orm"
+import { and, count, desc, eq, isNull, or, sum } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import type { HttpServerRequest } from "effect/http"
 
@@ -50,7 +50,7 @@ type Request = HttpServerRequest.HttpServerRequest
 export const resourceVersion = Effect.fnUntraced(
   function*(tx: Transaction, app: string, id: string, type: string, now: number, live = false) {
     if (type === "drop" || type === "collection") return id
-    const [account] = yield* tx.select({ id: owner.id }).from(owner)
+    const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
     if (!account) return undefined
     if (live) {
       const [anchor] = yield* tx.select({ root: objects.rootId }).from(objects).where(
@@ -100,7 +100,7 @@ export const authorize = Effect.fnUntraced(
       if (!token) return yield* denied
       const session = yield* resolve(call, request.cookies[appCookie("share")], "share", request.headers.host)
       const grant = yield* sessionShare({ ...call, actor: session?.actor, installed: yield* listActive(call) }, token)
-      const [account] = yield* tx.select({ id: owner.id }).from(owner)
+      const [account] = yield* tx.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
       if (!account) return yield* denied
       const scope = { app: grant.app, owner: account.id }
       if (action === "collection") {

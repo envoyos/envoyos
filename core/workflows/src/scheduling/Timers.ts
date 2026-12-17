@@ -6,7 +6,7 @@
 import type { Transaction } from "@envoyos/database/Database"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { type TimerCommand, TimerStatus } from "@envoyos/sdk/Jobs"
-import { and, count, eq, isNotNull } from "drizzle-orm"
+import { and, count, eq, isNotNull, isNull } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 import { isDeepStrictEqual } from "node:util"
@@ -29,7 +29,8 @@ export const timerOperation = Effect.fn("Schedules.timer")(function*(
   const now = yield* Clock.currentTimeMillis
   if (command._tag === "PreviewTimer") return yield* preview(command.rule, now)
 
-  const [actor] = yield* tx.select({ id: owner.id }).from(owner).where(eq(owner.id, principal)).for("share")
+  const [actor] = yield* tx.select({ id: owner.id }).from(owner)
+    .where(and(eq(owner.id, principal), isNull(owner.bootstrap))).for("share")
   if (!actor) return yield* denied
 
   const key = "timer" in command ? command.timer.key : command.key

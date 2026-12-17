@@ -1,3 +1,5 @@
+import { AccessPanel } from "@envoyos/react-host/AccessPanel"
+import { useOwner } from "@envoyos/react-host/Owner"
 import { previewState } from "@envoyos/react-host/Preview"
 import { brandImageAt, installation } from "@envoyos/react/Branding"
 import { useLayoutEffect, useRef } from "react"
@@ -6,21 +8,81 @@ import { Preview, scenarios } from "../../../preview/AccountPreview.tsx"
 import { bindAccount } from "../account.ts"
 import { AccountScreen } from "./AccountScreen.tsx"
 
-function Ceremony() {
+function WorkspaceSetup() {
+  const profile = useOwner(false, "auth")
+  if (profile === undefined) {
+    return (
+      <AccessPanel showHeader={false}>
+        <p role="status">Opening setup…</p>
+      </AccessPanel>
+    )
+  }
+  if (profile === null) {
+    return (
+      <AccessPanel showHeader={false}>
+        <section>
+          <h1>Couldn’t reach the workspace</h1>
+          <p>
+            <a href={location.href}>Try again</a>
+          </p>
+        </section>
+      </AccessPanel>
+    )
+  }
+  if (profile.setup === "complete") return <Ceremony />
+  if (profile.setup === "expired") {
+    const local = location.hostname.endsWith(".localhost")
+    const command = local ? "pnpm dev setup" : "envoyos setup --reopen"
+    return (
+      <AccessPanel showHeader={false}>
+        <section>
+          <h1>Setup window closed</h1>
+          <p>
+            Run <code>{command}</code> on the host to open another 10 minutes.
+          </p>
+          {local
+            ? (
+              <p>
+                For the fixture stack, add <code>--fixtures</code>.
+              </p>
+            )
+            : (
+              <p>
+                On Dokploy, run <code>node /opt/agent.mjs setup --reopen</code> inside the agent.
+              </p>
+            )}
+          <p>
+            <a href={location.href}>Check again</a>
+          </p>
+        </section>
+      </AccessPanel>
+    )
+  }
+
+  return <Ceremony setup={profile.setup} remaining={profile.remaining} />
+}
+
+function Ceremony({ setup, remaining }: {
+  setup?: "browser" | "protected" | "recovery" | undefined
+  remaining?: number | undefined
+}) {
   const root = useRef<HTMLDivElement>(null)
 
-  useLayoutEffect(() => bindAccount(root.current!), [])
+  useLayoutEffect(() => bindAccount(root.current!, remaining), [remaining])
 
   return (
     <div ref={root}>
-      <AccountScreen />
+      <AccountScreen setup={setup} />
     </div>
   )
 }
 
 /** @internal */
 export function SignIn() {
-  const previewOnly = [...new URLSearchParams(location.search).keys()].every((key) => key === "preview")
+  const parameters = new URLSearchParams(location.search)
+  const setup = !location.hash && parameters.has("setup") &&
+    [...parameters.keys()].every((key) => key === "setup" || key === "destination")
+  const previewOnly = [...parameters.keys()].every((key) => key === "preview")
   const scenario = previewState("auth", scenarios, previewOnly)
 
   useLayoutEffect(() => {
@@ -35,7 +97,7 @@ export function SignIn() {
       saved.push(() => previous === null ? element.removeAttribute(key) : element.setAttribute(key, previous))
     }
 
-    document.title = brand?.seoTitle ?? "Sign in"
+    document.title = setup ? "Set up workspace" : brand?.seoTitle ?? "Sign in"
     const description = brand?.seoDescription ?? brand?.description ??
       "Sign in with a passkey or recover account access."
     apply("link[rel=\"manifest\"]", "href", "/assets/auth.webmanifest")
@@ -61,7 +123,7 @@ export function SignIn() {
       document.title = title
       for (const restore of saved) restore()
     }
-  }, [])
+  }, [setup])
 
   if (scenario) return <Preview scenario={scenario} />
   if (import.meta.env.DEV && location.hostname === "localhost") {
@@ -72,5 +134,5 @@ export function SignIn() {
     )
   }
 
-  return <Ceremony />
+  return setup ? <WorkspaceSetup /> : <Ceremony />
 }

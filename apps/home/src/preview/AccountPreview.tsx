@@ -17,7 +17,7 @@ import { AccountScreen } from "../features/account/screens/AccountScreen.tsx"
  */
 export const scenarios = {
   auth: "Sign in",
-  setup: "Enroll or recover",
+  setup: "Set up workspace",
   invitation: "Email verification",
   passkeys: "Manage access",
   pairing: "Pair device",
@@ -41,7 +41,7 @@ export function Preview({ scenario }: { scenario: string }) {
   return (
     <>
       <div ref={content}>
-        <AccountScreen preview />
+        <AccountScreen preview setup={scenario === "setup" ? "browser" : undefined} />
       </div>
       <PreviewPanel app="Account" scenarios={scenarios} state={scenario} />
     </>
@@ -54,10 +54,10 @@ function bindExample(root: HTMLElement, state: string) {
   const visible = (id: string) => {
     target(id).hidden = false
   }
-  const status = root.querySelector<HTMLElement>("[role=\"status\"]")!
+  const status = target("status")
 
   for (const field of root.querySelectorAll<HTMLInputElement>("input:not([type=radio])")) {
-    if (field.type !== "file" && field.id !== "owner-name") field.readOnly = true
+    if (field.type !== "file" && field.id !== "owner-name" && field.id !== "workspace-name") field.readOnly = true
   }
 
   if (state === "setup" || state === "passkeys" || state === "pairing") {
@@ -115,6 +115,11 @@ function bindExample(root: HTMLElement, state: string) {
     "cancel-revoke": "auth",
     add: "signed"
   }
+
+  root.addEventListener("submit", (event) => {
+    event.preventDefault()
+    open("codes")
+  }, { signal })
 
   root.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("button") : null

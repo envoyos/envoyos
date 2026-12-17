@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Launch, useLaunch } from "@envoyos/react-host/Launch"
+import { useOwner } from "@envoyos/react-host/Owner"
 import { Preferences } from "@envoyos/react-host/Preferences"
 import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
 import { bindTheme } from "@envoyos/ui/theme"
@@ -30,6 +31,7 @@ const scenarios = {
   offline: "Offline",
   loading: "Loading"
 }
+
 function Desktop({ scenario }: { scenario: string | null }) {
   const launch = useLaunch()
   const [runtime] = useState(() => homeRuntime(launch?.session))
@@ -42,6 +44,18 @@ function Desktop({ scenario }: { scenario: string | null }) {
       </Preferences>
     </runtime.Boundary>
   )
+}
+
+function HomeEntry({ unavailable = false }: { unavailable?: boolean }) {
+  const owner = useOwner(false, "home")
+  const local = owner?.setup === "complete" && !unavailable
+
+  useEffect(() => {
+    if (owner === undefined || local) return
+    location.replace(owner && owner.setup !== "complete" ? "/auth?setup" : "/auth")
+  }, [owner, local])
+
+  return local ? <Desktop scenario={null} /> : null
 }
 
 function HomeRoute() {
@@ -59,7 +73,7 @@ function HomeRoute() {
           {scenario ?
             <Desktop scenario={scenario} /> :
             (
-              <Launch surface="home" signedOut={<Desktop scenario={null} />}>
+              <Launch surface="home" signedOut={<HomeEntry />} unavailable={<HomeEntry unavailable />}>
                 {() => <Desktop scenario={null} />}
               </Launch>
             )}

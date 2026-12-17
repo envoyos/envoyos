@@ -20,6 +20,8 @@ export const owner = core.table("owner", {
   singleton: boolean().primaryKey().default(true),
   id: uuid().notNull().unique(),
   bootstrap: text(),
+  setupMode: text("setup_mode", { enum: ["browser", "protected", "recovery"] }).notNull().default("protected"),
+  workspaceName: text("workspace_name"),
   displayName: text("display_name"),
   avatar: text(),
   expiresAt: epochMillis("expires_at")

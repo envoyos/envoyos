@@ -46,6 +46,7 @@ import { prune } from "@envoyos/workflows/Retention"
 import * as Runs from "@envoyos/workflows/Runs"
 import * as Schedules from "@envoyos/workflows/Schedules"
 import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
+import { isNull } from "drizzle-orm"
 import { Clock, Config, Console, Effect, Option, Schema, Stdio, Stream } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { randomUUID } from "node:crypto"
@@ -85,7 +86,7 @@ const asOwner = <A, E>(
   print(
     Effect.gen(function*() {
       const db = yield* Database
-      const [actor] = yield* db.select({ id: owner.id }).from(owner)
+      const [actor] = yield* db.select({ id: owner.id }).from(owner).where(isNull(owner.bootstrap))
 
       if (!actor) return yield* denied
 

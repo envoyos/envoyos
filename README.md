@@ -14,7 +14,7 @@ Home serves sign-in at `/auth`. Console and Share run on separate hosts. Start w
 
 - **With an agent** — Give your agent [SKILLS.md](SKILLS.md) and this checkout. Keep passkeys, enrollment secrets and recovery codes private.
 - **On Dokploy** — Use the [Compose template](docs/operations/dokploy.md) from a release that includes it.
-- **On a VPS** — Follow the [installation guide](docs/operations/installation.md) if a signed release is available. Verify the publisher key independently.
+- **On a VPS or Linux PC** — [Install with curl](docs/operations/quick-install.md) from a release that includes server setup. Use protected setup on a public host.
 - **From source** — Follow the [source build](SKILLS.md#build-from-source) for an unpublished revision or a custom host.
 
 The example below installs `v0.1.0-beta.1`. Check [GitHub Releases](https://github.com/envoyos/envoyos/releases) for published builds. See [publishing](docs/operations/publishing.md) for the release process.

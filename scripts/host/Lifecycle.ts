@@ -5,7 +5,7 @@
  */
 import { sha256Hex } from "@envoyos/crypto/Digest"
 import { releaseAction, releaseSchedule, releaseStatus } from "@envoyos/protocol/Installation"
-import { Clock, Console, Effect, FileSystem, Schema } from "effect"
+import { Clock, Console, Effect, FileSystem, Redacted, Schema } from "effect"
 import { constants, open } from "node:fs/promises"
 import { get } from "node:http"
 
@@ -176,7 +176,6 @@ export type Action =
     action:
       | "plan"
       | "deploy"
-      | "setup"
       | "doctor"
       | "backup"
       | "rollback"
@@ -186,6 +185,7 @@ export type Action =
       | "bootstrap"
       | "kit"
   } |
+  { action: "setup"; reopen: boolean } |
   { action: "recover"; id: string } |
   { action: "archive"; operation: "now" | "list" | "check" | "drill" } |
   { action: "restore"; id: string }
@@ -202,7 +202,14 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       return
     case "deploy":
       if (host.state) return yield* Effect.fail("Already installed. Use update plan or start.")
-      return yield* deploy(host)
+      yield* deploy(host)
+      return yield* Console.log(
+        Redacted.value(host.source).OWNER_SETUP_MODE === "protected"
+          ? "Run envoyos bootstrap privately, then open https://" + host.home + "/auth?setup"
+          : "Open https://" + host.home + "/ or https://console." + host.config.domain +
+            "/ now. The first visitor can claim the workspace for 10 minutes from startup. " +
+            "If the window closed, run envoyos setup --reopen."
+      )
     case "restore":
       yield* launch(host, yield* restorePoint(host, request.id), request.id)
       return yield* publish("Restored " + request.id + ".")
@@ -291,7 +298,15 @@ export const operate = Effect.fnUntraced(function*(host: Host, request: Action) 
       yield* db.compose("exec", "-T", "agent", "sh", "-ec", "test \"$OS_INSTALL_METHOD\" = portable").pipe(
         Effect.mapError(() => "Use a running agent and Compose template from the matching EnvoyOS release.")
       )
-      return yield* db.compose("exec", "-T", "agent", "node", "/opt/agent.mjs", request.action)
+      return yield* db.compose(
+        "exec",
+        "-T",
+        "agent",
+        "node",
+        "/opt/agent.mjs",
+        request.action,
+        ...request.action === "setup" && request.reopen ? ["--reopen"] : []
+      )
     case "doctor": {
       yield* db.compose("config", "--quiet")
       yield* db.compose("ps")

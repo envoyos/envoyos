@@ -20,8 +20,8 @@ Only pass checkouts you trust. Docker builds and runs their code. The CLI regist
 ## Sign in once
 
 1. The CLI prints HTTPS addresses and copies the public local development CA to `.envoyos/apps-root.crt`. If the browser warns about the certificate, trust this checkout's CA for SSL in your development profile. On macOS, open the certificate in Keychain Access, add it to the login keychain and set its SSL trust. Restart the browser. Remove this trust when you retire the stack. The command never changes system trust.
-2. In a private terminal at the EnvoyOS root, run `pnpm dev bootstrap`. The secret expires in 15 minutes. Issuing another replaces it.
-3. Open the printed Home address with `/auth` appended. Choose **More options**, then **Set up or recover access**. Enter the secret, enroll your passkey and save your recovery codes.
+2. Open Home or Console within 10 minutes of first startup. If setup expired, run `pnpm dev setup` in this checkout. Restarting containers leaves the deadline unchanged.
+3. At **Set up workspace** choose the name and logo, create a passkey and save the recovery codes offline. Use Chrome or Safari if the embedded browser cannot create passkeys. For private enrollment, `pnpm dev bootstrap` replaces the open window with a 15-minute secret. Reload setup after issuing it.
 4. Open Tide from Home. With sample data, open Calendar and check the three drafts in the tray. Reload and check the same account is selected.
 
 Use a dedicated browser profile. Cookies for the same hostname are shared across ports. Keep the regular fixture stack and this installation in separate profiles.

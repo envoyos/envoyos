@@ -4,6 +4,8 @@ Use a release that includes `dokploy.yaml`. This beta starts with an empty datab
 
 ## Start a workspace
 
+On public hosts set `OWNER_SETUP_MODE=protected` before deploying. Without this setting the first visitor who creates a passkey can claim the workspace for 10 minutes. After expiry, verify the routes and run `docker compose exec -T agent node /opt/agent.mjs setup --reopen` to open another window.
+
 1. Download `dokploy.yaml`, `checksums.txt` and `checksums.sig` from the same release. [Verify the publisher key](publishing.md#verify-the-first-download) independently. With that public key in `publisher.pem`, run the checks below.
 2. Create a Compose project with the verified YAML. Set `OS_DOMAIN=example.org` to your permanent domain. Add `OS_HOME_SUBDOMAIN=home` to leave the apex free. Set `OS_NAME` to change the workspace name. Choose the [routing method](setup.md#choose-the-addresses) with `OS_ROUTING=explicit` (default) or `wildcard`. Leave optional providers unset.
 3. Route HTTPS for Home (the apex or `home`), `api`, `console`, `share` and `mcp` to **edge on port 8080**. Preserve the Host header and streaming. Only edge needs the proxy network. Keep database ports private.
@@ -14,10 +16,11 @@ openssl pkeyutl -verify -pubin -inkey publisher.pem -rawin -in checksums.txt -si
 grep -E '^[a-f0-9]{64}  dokploy\.yaml$' checksums.txt | sha256sum -c -
 ```
 
-Run these commands in a private terminal in the deployed Compose directory with the same project name, configuration and environment. Check `docker compose ps` before continuing. Use the [first installation checklist](setup.md). Check the HTTPS routes, then run bootstrap privately. Open Home at `/auth` and enroll a passkey. Save the kit command's entire encrypted block as `kit.age` offline. Store its passphrase separately.
+Run these commands in a private terminal in the deployed Compose directory with the same project name, configuration and environment. Check `docker compose ps` before continuing. Use the [first installation checklist](setup.md). Check HTTPS, then open Home or Console. Run bootstrap privately only for protected enrollment. Create a passkey and store recovery codes offline. Save the kit command's entire encrypted block as `kit.age` offline. Store its passphrase separately.
 
 ```sh
 docker compose exec -T agent node /opt/agent.mjs setup
+# Protected setup only
 docker compose exec -T agent node /opt/agent.mjs bootstrap
 docker compose run --rm --no-deps keys kit
 ```

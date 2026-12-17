@@ -10,6 +10,8 @@ Press Ctrl+K or Cmd+K to search apps and commands. Press Ctrl+, or Cmd+, to open
 
 Sign in to sync shortcuts, folders, dock order, widgets and wallpaper choices across devices. Home keeps unsent edits in this browser until the server confirms them. Photos, icons and window sizes stay on this device, separate for each owner. With no session, edits stay on a separate desktop shared by anyone using this browser profile. Signing in opens your saved desktop without merging local changes.
 
+Open Home or Console to set up the workspace at Home’s `/auth?setup`. The first visitor can claim a fresh workspace within 10 minutes. [Protected setup](../../docs/platform/identity.md#enroll-the-owner) requires a private secret. Create a passkey and save the recovery codes offline.
+
 Activity shows your inbox, approvals and recent runs. During temporary outages, Home keeps the last desktop and marks stale activity. Choose **Refresh** to try again. Signing out clears personal activity. Installed apps open on their own origins. They can contribute [shortcuts, commands and widgets](../../packages/sdk/README.md#desktop-links-and-widgets) through the application SDK.
 
 ## Personalize Home
@@ -22,7 +24,7 @@ Installed apps can offer text, metrics, trends, lists and shortcut groups. Enabl
 
 ## Account screens
 
-Sign-in uses Alpine glow in light mode and Far orbit in dark mode. It never loads a personal wallpaper before authentication. Use **More options** to enroll, recover access, manage passkeys or pair a device.
+Sign-in uses the first bundled wallpaper before authentication. Use **More options** for invitations, account recovery, passkey management and device pairing.
 
 ## Run locally
 

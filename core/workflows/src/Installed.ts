@@ -9,7 +9,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { submissionTrace } from "@envoyos/database/TraceContext"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { Submission } from "@envoyos/sdk/Jobs"
-import { and, count, eq, notInArray } from "drizzle-orm"
+import { and, count, eq, isNull, notInArray } from "drizzle-orm"
 import { Clock, Effect, JsonSchema, Schema, SchemaRepresentation } from "effect"
 
 import { isDeepStrictEqual } from "node:util"
@@ -94,7 +94,8 @@ export const submitIn = Effect.fn("Jobs.submitIn")(function*(
   if (definition.recurring && !Schema.is(ScheduleProof)(proof)) return yield* denied
   if (version !== definition.version) return yield* conflict
 
-  const [actor] = yield* tx.select({ id: owner.id }).from(owner).where(eq(owner.id, principal)).for("share")
+  const [actor] = yield* tx.select({ id: owner.id }).from(owner)
+    .where(and(eq(owner.id, principal), isNull(owner.bootstrap))).for("share")
   if (!actor) return yield* denied
 
   yield* validatePayload(definition.input, input)

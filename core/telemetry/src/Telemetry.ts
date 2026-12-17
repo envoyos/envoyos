@@ -21,6 +21,7 @@ const severity = { Trace: 1, Debug: 5, Info: 9, Warn: 13, Error: 17, Fatal: 21, 
 
 const polls = [
   "Recovery.health",
+  "Recovery.reports",
   "Telemetry.pool",
   "Telemetry.collect",
   "Automations.tick",

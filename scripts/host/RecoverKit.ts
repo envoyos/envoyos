@@ -23,7 +23,11 @@ if grep -qv '^[-d]' /tmp/entries; then echo 'Unexpected link or special file in 
 tar -tf /tmp/kit.tar >/tmp/paths
 if grep -Ev '^(secrets|state|branding|env)/|^(\\.env|publisher\\.pem|state\\.json)$' /tmp/paths >/dev/null; then exit 1; fi
 if grep -Eq '(^|/)\\.\\.(/|$)' /tmp/paths; then exit 1; fi
-tar --no-same-owner -xpf /tmp/kit.tar -C /out`
+tar --no-same-owner -xpf /tmp/kit.tar -C /out
+cd /out
+test "$(sha256sum secrets/vault | cut -d' ' -f1)" = "$(cat state/managed/evidence/vault)" || {
+  echo 'Recovery kit vault fingerprint mismatch.' >&2; exit 1;
+}`
 
 const decrypt = Effect.fnUntraced(function*(kit: string, work: string, image: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
@@ -52,6 +56,9 @@ const decrypt = Effect.fnUntraced(function*(kit: string, work: string, image: st
     "-ec",
     extract
   ], { stdin: "inherit", stdout: "inherit", stderr: "inherit" }))
+  if (Number(code) === 125) {
+    return yield* Effect.fail("Docker could not start the kit reader. Check image access and bind mounts.")
+  }
   if (code !== 0) {
     return yield* Effect.fail("Could not decrypt the recovery kit. Check the passphrase, file and terminal.")
   }
@@ -169,6 +176,6 @@ export const recoverKit = Effect.fn("Host.recoverKit")(function*(input: {
     yield* fs.rename(path.join(work, name), path.join(root, name))
   }
   yield* Console.log(
-    "Recovered with services stopped. Verify external storage and old-host isolation before running envoyos start. Start apps individually in Console."
+    "Recovered with services stopped. Use envoyos archive restore-files for a replacement bucket. Verify storage and old-host isolation before running envoyos start. Start apps individually in Console."
   )
 })

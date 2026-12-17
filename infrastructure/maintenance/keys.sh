@@ -34,6 +34,12 @@ else
   sha256sum "$@" >/database/.envoyos.pending
   mv /database/.envoyos.pending /database/.envoyos
 fi
+if [ ! -s managed/evidence/generation ]; then
+  cat /proc/sys/kernel/random/uuid >managed/evidence/generation
+fi
+sha256sum server/vault | cut -d' ' -f1 >managed/evidence/vault
+chmod 755 managed/evidence
+chmod 644 managed/evidence/generation managed/evidence/vault
 chown postgres:postgres /reports /archive
 chmod 755 /reports
 chmod 700 /archive

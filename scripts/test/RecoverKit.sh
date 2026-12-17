@@ -53,7 +53,7 @@ mkdir source target archive occupied-host
 cd source
 cli init --domain example.test --non-interactive --key ../key.pem --feed https://example.test/feeds --channel stable
 project=$(jq -er .project state/installation.json)
-source_project="source-$project"
+source_project="$project"
 jq --rawfile env .env '.values=($env|split("\n")|map(select(length>0)|split("=")|{key:.[0],value:.[1]})|from_entries)' state/installation.json >state/new.json
 mv state/new.json state/installation.json
 touch state/scheduled-update.json
@@ -63,13 +63,63 @@ export AGENT_IMAGE="$MAINTENANCE_IMAGE" SERVER_IMAGE="$MAINTENANCE_IMAGE" WEB_IM
 compose() { docker compose --project-directory "$PWD" -p "$source_project" -f "$root/infrastructure/portable/compose.yaml" "$@"; }
 compose up -d --wait postgres
 compose run --rm -T provision
-compose exec -T postgres psql -Xw -U postgres -d workspace -v ON_ERROR_STOP=1 -c "CREATE SCHEMA core; CREATE TABLE core.installations(id uuid, slug text); INSERT INTO core.installations(slug) VALUES('sentinel');"
+for migration in "$root"/apps/server/drizzle/*/migration.sql; do
+  compose exec -T postgres psql -Xwq -U postgres -d workspace -v ON_ERROR_STOP=1 <"$migration"
+done
+compose exec -T postgres psql -Xw -U postgres -d workspace -v ON_ERROR_STOP=1 -c "CREATE TABLE core.rehearsal AS SELECT 'sentinel' AS slug"
 compose exec -T postgres psql -Xw -U postgres -d engine -v ON_ERROR_STOP=1 -c 'CREATE TABLE engine.rehearsal(id int)'
+compose exec -T postgres psql -Xwq -U postgres -d workspace -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO core.installations(id,slug,origin,publisher,digest,release,revision,status,grants)
+VALUES ('00000000-0000-4000-8000-000000000019','journal','https://journal.example.test',
+  repeat('a',64),repeat('b',64),'{"schema":{"min":1,"max":1}}',1,'active','[]');
+CREATE DATABASE app_00000000000040008000000000000019;
+CREATE ROLE app_00000000000040008000000000000019;
+CREATE ROLE app_00000000000040008000000000000019_m;
+REVOKE ALL ON DATABASE app_00000000000040008000000000000019 FROM PUBLIC;
+GRANT CONNECT ON DATABASE app_00000000000040008000000000000019 TO app_00000000000040008000000000000019,app_00000000000040008000000000000019_m;
+\connect app_00000000000040008000000000000019
+CREATE TABLE journal AS SELECT 'day one' AS content;
+SQL
+if [ "${2:-}" = objects ]; then
+  . "$root/scripts/test/RecoveryObjects.sh"
+  exit 0
+fi
+docker run --rm --network none --entrypoint age-keygen "$MAINTENANCE_IMAGE" >../identity 2>../recipient
+recipient=$(sed -n 's/^Public key: //p' ../recipient)
+cli archive export journal --identity ../identity --recipient "$recipient"
+set -- backups/journal-*.age
+cli archive verify journal --identity ../identity --recipient "$recipient" --file "$1"
+docker run --rm --network none --entrypoint age-keygen "$MAINTENANCE_IMAGE" >../wrong 2>/dev/null
+if cli archive verify journal --identity ../wrong --recipient "$recipient" --file "$1" >../refusal 2>&1; then exit 1; fi
+grep -q 'Recipient mismatch' ../refusal
+if compose run --rm --no-deps -T -e BACKUP_RESERVE_MB=1000000000 backup backup now >../refusal 2>&1; then exit 1; fi
+grep -q 'Insufficient free space' ../refusal
+if compose run --rm --no-deps -T -e BACKUP_MAX_MB=1 backup backup now >../refusal 2>&1; then exit 1; fi
+grep -q 'budget exceeded' ../refusal
 compose run --rm --no-deps -T backup backup now
+compose run --rm --no-deps -T backup backup drill
+cp state/managed/evidence/generation ../generation
+echo stale >state/managed/evidence/generation
+if compose run --rm --no-deps -T backup backup drill >../refusal 2>&1; then exit 1; fi
+grep -q 'Stale kit' ../refusal
+cat ../generation >state/managed/evidence/generation
 export SNAPSHOT
-SNAPSHOT=$(compose run --rm --no-deps -T backup backup list | jq -er '.[0].id')
+SNAPSHOT=$(compose run --rm --no-deps -T backup backup list | jq -er '.[0]|select(.tags|index("database"))|.id')
 test "${#SNAPSHOT}" -eq 64
+openssl rand -hex 32 >../invalid-key
+chmod 444 ../invalid-key
+if compose run --rm --no-deps -T -v "$work/invalid-key:/keys/backup/backup_password:ro" backup backup drill >../refusal 2>&1; then exit 1; fi
+grep -qi 'wrong password' ../refusal
 compose run --rm --no-deps -T -v "$work/archive:/output" --entrypoint sh provision -ec 'cp -R /archive/repository /output/'
+# Corrupt the disposable source only after its independent off-host copy is safe.
+compose run --rm --no-deps -T --entrypoint sh backup -ec '
+  file=$(find /archive/repository/data -type f -print -quit)
+  test -n "$file"
+  chmod u+w "$file"
+  printf damaged >"$file"
+'
+if compose run --rm --no-deps -T backup backup check >../refusal 2>&1; then exit 1; fi
+compose run --rm --no-deps -T --entrypoint sh backup -ec 'jq -e ".ok==false and .reason==\"repository\"" /reports/check.json'
 compose down -v
 cd ../target
 if cli recover --kit missing --snapshot "$SNAPSHOT" >../refusal 2>&1; then exit 1; fi
@@ -127,6 +177,6 @@ PG_VOLUME=$(jq -er .current.volume state.json)
 test "$PG_VOLUME" != "$project-0000000000000000"
 source_project=$project
 compose up -d --wait postgres
-test "$(compose exec -T postgres psql -XwAt -U postgres -d workspace -c 'SELECT slug FROM core.installations')" = sentinel
+test "$(compose exec -T postgres psql -XwAt -U postgres -d workspace -c 'SELECT slug FROM core.rehearsal')" = sentinel
 compose down -v
 echo "Encrypted kit and cluster recovery passed."

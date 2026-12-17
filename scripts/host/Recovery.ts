@@ -63,12 +63,35 @@ const archive = Effect.fnUntraced(function*(db: Runtime, id: string, restore: bo
 })
 
 /** @internal */
-export const snapshot = Effect.fnUntraced(function*(db: Runtime, state: State) {
+export const snapshot = Effect.fnUntraced(function*(db: Runtime, state: State, keep?: string) {
   const fs = yield* FileSystem.FileSystem
   const id = String(yield* Clock.currentTimeMillis) + "-" + randomBytes(4).toString("hex")
   yield* fs.makeDirectory("backups/" + id, { mode: 0o700 })
   yield* archive(db, id, false)
   yield* write("backups/" + id + "/state.json", state)
+  // A verified cold archive is the rollback path. Keep its predecessor within the local budget.
+  let retained = Number((yield* fs.stat("backups/" + id + "/cluster.tar")).size)
+  let copies = 1
+  const archives = (yield* fs.readDirectory("backups")).filter((name) => /^\d{13}-[a-f0-9]{8}$/.test(name))
+  for (const previous of archives.sort().reverse()) {
+    if (previous >= id || previous === keep) continue
+    const folder = "backups/" + previous
+    if ((yield* fs.lstat(folder)).type !== "Directory") continue
+    const files = yield* fs.readDirectory(folder)
+    if (files.sort().join("/") !== "checksum/cluster.tar/state.json") continue
+    const entries = yield* Effect.forEach(files, (file) => fs.lstat(folder + "/" + file))
+    if (entries.some((entry) => entry.type !== "File")) continue
+    const bytes = Number(entries[1].size)
+    if (
+      copies < 2 && Number(id.slice(0, 13)) - Number(previous.slice(0, 13)) <= 30 * 86400000 &&
+      retained + bytes <= 32 * 1024 ** 3
+    ) {
+      retained += bytes
+      copies++
+      continue
+    }
+    yield* fs.remove(folder, { recursive: true })
+  }
   yield* Console.log("Verified local database backup", id)
   return id
 })

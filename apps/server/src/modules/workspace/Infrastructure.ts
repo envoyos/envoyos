@@ -127,7 +127,7 @@ export const infrastructure = Effect.gen(function*() {
       const errors = checks.filter(([, status]) => status !== 1)
       return errors.length || !checks.length
         ? { ...row, status: "Incomplete", detail: "Inspect snapshot, repository and restore evidence in Backups" }
-        : { ...row, status: "Reported", detail: "External database checks passed" }
+        : { ...row, status: "Reported", detail: "Scheduled recovery checks passed" }
     }
     if (key === "BACKUP") {
       const health = yield* summary.pipe(Effect.timeout("4 seconds"), Effect.result)

@@ -119,7 +119,7 @@ const launch = Effect.fnUntraced(function*(original: Host, target: Slot, restore
   yield* before.checkPlatform(release.version, true)
   yield* Effect.gen(function*() {
     yield* before.stop
-    const backup = yield* snapshot(before, state)
+    const backup = yield* snapshot(before, state, restoreId)
     const copy = yield* restored(host, restoreId ?? backup, { ...target, volume })
     if (!restoreId) yield* copy.db.migrate
     yield* copy.db.start

@@ -86,6 +86,7 @@ services:
       OS_PROVIDER_DIR: /providers
     volumes:
       - reports:/run/backup-reports/core:ro
+      - ./state/managed/evidence:/run/backup-reports/core-kit:ro
       - requests:/exchange/in
       - receipts:/exchange/out:ro
       - ./state/providers:/providers:ro
@@ -173,6 +174,7 @@ services:
     volumes:
       - socket:/var/run/postgresql:ro
       - ./secrets/backup_password:/keys/backup/backup_password:ro
+      - ./state/managed/evidence:/evidence:ro
       - staging:/var/lib/postgresql
       - archive:/archive
       - reports:/reports

@@ -13,7 +13,8 @@ case "$operation" in
     }
     age -d -o /tmp/keys.tar /kit.age
     tar -xpf /tmp/keys.tar managed providers
-    touch managed/recovered managed/kit-required
+    touch managed/recovered
+    rm -f managed/kit-saved
     for file do
       tar -xOf /tmp/keys.tar "$file" >"$file.tmp"
       mv "$file.tmp" "$file"
@@ -53,7 +54,8 @@ case "$operation" in
     done
     sha256sum "$@" >/database/.envoyos.pending
     mv /database/.envoyos.pending /database/.envoyos
-    touch managed/kit-required
+    cat /proc/sys/kernel/random/uuid >managed/evidence/generation
+    chmod 644 managed/evidence/generation
     rm /database/.rotating
     echo "Database passwords rotated. Recreate the server and save a new kit and snapshot." ;;
   *) exit 2 ;;

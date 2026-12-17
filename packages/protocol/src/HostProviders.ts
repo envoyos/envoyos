@@ -35,5 +35,6 @@ export const ProviderFile = Schema.Struct({
   status: HostProviders,
   encrypted: Schema.NonEmptyString,
   key: Schema.NonEmptyString,
+  storageFingerprint: Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{64})?$/)),
   storageOrigin: Schema.String.check(Schema.isPattern(/^(?:https:\/\/[a-f0-9]{32}\.r2\.cloudflarestorage\.com)?$/))
 })

@@ -5,6 +5,7 @@
  */
 import { NodeServices } from "@effect/platform-node"
 import { seal, unseal } from "@envoyos/applications/Envelope"
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { HostProviders, ProviderFile } from "@envoyos/protocol/HostProviders"
 import { Config, ConfigProvider, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { createHmac } from "node:crypto"
@@ -75,6 +76,7 @@ export const readOverlay = Effect.gen(function*() {
   const overlay = yield* Schema.decodeUnknownEffect(config)(text)
   if (
     !Schema.toEquivalence(HostProviders)(overlay.status, file.status) ||
+    file.storageFingerprint !== (overlay.bucket ? sha256Hex(overlay.origin + "/" + overlay.bucket) : "") ||
     file.storageOrigin !== (overlay.status.r2 === "managed" ? overlay.origin : "")
   ) {
     return yield* Effect.fail("Provider metadata mismatch.")
@@ -91,6 +93,7 @@ export const encryptOverlay = Effect.fnUntraced(function*(next: typeof config.Ty
     key: ring.current,
     encrypted,
     status: next.status,
+    storageFingerprint: next.bucket ? sha256Hex(next.origin + "/" + next.bucket) : "",
     storageOrigin: next.status.r2 === "managed" ? next.origin : ""
   }
 })

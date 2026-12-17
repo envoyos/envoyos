@@ -35,6 +35,7 @@ import type { ServerConfig } from "./config/ServerConfig.ts"
 import { tick as automations } from "./modules/events/Automations.ts"
 import { pump } from "./modules/events/Dispatch.ts"
 import { LiveUpdates } from "./modules/live/LiveUpdates.ts"
+import { alertRecovery } from "./modules/recovery/Alerts.ts"
 import { workerDispatch } from "./modules/workflows/Availability.ts"
 import { idleTimeout, platform } from "./Platform.ts"
 import { schedulerHints } from "./platform/Polling.ts"
@@ -106,6 +107,9 @@ export const runtime = (config: ServerConfig, operations: Operations) =>
         yield* poll("Telemetry.collect", collect(apps), 30000)
       }
 
+      if (yield* Config.String("BACKUP_REPORTS").pipe(Config.withDefault(""))) {
+        yield* poll("Recovery.reports", alertRecovery, 60000)
+      }
       yield* poll("Automations.tick", automations, settings.schedulerPollMs, hints.automations)
       yield* poll("Sharing.expire", expireShares, 3600000)
       yield* poll("Workflows.expire", expireSteps, 3600000)

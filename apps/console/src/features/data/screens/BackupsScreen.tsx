@@ -62,21 +62,50 @@ export function BackupsScreen() {
   return (
     <ResourceList rows={points}>
       <section className="grid gap-3 px-3 py-4 @min-[720px]:px-[22px]">
-        {external.map(({ name, checks, databases, inventory, remote, size }) => (
+        {external.map((
+          {
+            name,
+            checks,
+            databases,
+            inventory,
+            remote,
+            size,
+            gap,
+            expected,
+            copied,
+            listed,
+            objectBytes,
+            pointBytes,
+            duration,
+            action
+          }
+        ) => (
           <section key={name} className="grid gap-3 rounded-lg border border-hairline p-4">
             <h3 className="font-medium">{name} · PostgreSQL</h3>
             <dl className="grid gap-3 @min-[610px]:grid-cols-3">
-              {checks.map(({ label, at, passed, outcome, earlier }) => (
+              {checks.map(({ label, at, last, passed, outcome, earlier }) => (
                 <div key={label} className="grid gap-1">
                   <dt className="text-xs text-fg-muted">{label}</dt>
                   <dd className={"font-medium " + (passed ? "text-valid-fg" : "text-warning-fg")}>{outcome}</dd>
                   <dd className="text-xs text-fg-muted">
-                    {at > 0 ? display("started", at) : "No valid report"}
+                    {at > 0 ? display("started", at) : ""}
+                    {!passed && last > 0 && <span className="block">Last passed · {display("started", last)}</span>}
                     {earlier && " · Earlier snapshot"}
                   </dd>
                 </div>
               ))}
             </dl>
+            {action && <p className="text-sm text-warning-fg">{action}</p>}
+            {expected >= 0 && (
+              <div className="grid gap-1 text-sm">
+                <p>
+                  {copied} of {expected} files copied · {bytes(objectBytes)} ·{" "}
+                  {listed ? "Bucket listed" : "No product inventory"}
+                </p>
+                <p>Changes since snapshot · {elapsedSeconds(gap)} · Local database copies · {bytes(pointBytes)}</p>
+                <p>Restore estimate · {elapsedSeconds(duration)} for the last isolated drill, excluding host setup.</p>
+              </div>
+            )}
             {inventory > 0 && (
               <div className="grid gap-2 border-t border-hairline pt-3 text-sm">
                 <p>{remote ? "S3-compatible storage" : "Local storage"} · {bytes(size)} in encrypted backups</p>
@@ -98,7 +127,8 @@ export function BackupsScreen() {
         ))}
         {external.length > 0 && (
           <p className="text-xs text-fg-muted">
-            External checks cover databases only. Verify object storage separately.
+            Keep the matching kit off this host. Test sign-in, guest access and delivery separately before reopening the
+            installation.
           </p>
         )}
         {(!external.length || points.length > 0 || archive >= 0 || drill >= 0) && (

@@ -7,15 +7,31 @@
 import { Clock, Config, Effect, FileSystem, Schema } from "effect"
 import { join } from "node:path"
 
-const receipt = Schema.fromJsonString(Schema.Struct({
+const reasons = ["none", "space", "kit", "objects", "database", "permissions", "repository"] as const
+const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+
+const resultSchema = Schema.Struct({
   at: Schema.Int.check(Schema.isGreaterThan(0)),
   ok: Schema.Boolean,
+  reason: Schema.optionalKey(Schema.Literals(reasons)),
+  duration: Schema.optionalKey(count),
+  last: Schema.optionalKey(count),
   snapshot: Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{64})?$/))
-}))
+})
+const receipt = Schema.fromJsonString(resultSchema)
 
 const inventory = Schema.fromJsonString(Schema.Struct({
   at: Schema.Int,
-  bytes: Schema.Int,
+  bytes: count,
+  boundary: Schema.optionalKey(count),
+  generation: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
+  snapshot: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
+  points: Schema.optionalKey(count),
+  expected: Schema.optionalKey(count),
+  copied: Schema.optionalKey(count),
+  objectBytes: Schema.optionalKey(count),
+  complete: Schema.optionalKey(Schema.Boolean),
+  listed: Schema.optionalKey(Schema.Boolean),
   remote: Schema.Literals([0, 1]),
   databases: Schema.Array(Schema.Struct({
     name: Schema.String.check(Schema.isPattern(/^[a-z0-9_-]{1,64}$/)),
@@ -32,6 +48,16 @@ const readInventory = Effect.fnUntraced(function*(path: string) {
   return yield* Schema.decodeUnknownEffect(inventory)(yield* fs.readFileString(path))
 })
 
+const matchingKit = Effect.fnUntraced(function*(dir: string, generation: string) {
+  const fs = yield* FileSystem.FileSystem
+  for (const file of ["generation", "saved"]) {
+    const path = join(dir, file)
+    const info = yield* fs.lstat(path)
+    if (info.type !== "File" || info.size > 64 || (yield* fs.readFileString(path)).trim() !== generation) return false
+  }
+  return true
+})
+
 const read = Effect.fnUntraced(function*(path: string, now: number, maximumAge: number) {
   const fs = yield* FileSystem.FileSystem
   if (!(yield* fs.exists(path))) return { at: -1, status: -1 }
@@ -40,15 +66,15 @@ const read = Effect.fnUntraced(function*(path: string, now: number, maximumAge: 
   if (info.type !== "File" || info.size > 1024) return { at: -1, status: 0 }
 
   const report = yield* Schema.decodeUnknownEffect(receipt)(yield* fs.readFileString(path))
-  if (report.at > now || (report.ok && !report.snapshot)) return { at: -1, status: 0 }
+  if ((report.last ?? 0) > report.at || report.at > now || (report.ok && !report.snapshot)) return { at: -1, status: 0 }
 
   const status = !report.ok ? 0 : now - report.at >= maximumAge ? 2 : 1
-  return { ...report, status }
+  return { at: report.at, status, receipt: report }
 })
 
 /**
  * Distinguish absent (-1), failing (0), fresh (1) and stale (2) observations.
- * Only timestamps and verdicts cross the owner API boundary.
+ * Only timestamps, counts and numeric verdicts cross the owner API boundary.
  *
  * @stability unstable
  * @category queries
@@ -69,8 +95,11 @@ export const externalReports = Effect.gen(function*() {
   for (const name of new Set(repositories.split(","))) {
     const prefix = "external_" + name + "_"
     const details = yield* readInventory(join(root, name, "inventory.json")).pipe(Effect.result)
-    if (details._tag === "Success" && details.success && details.success.at <= now) {
-      const { at, bytes, remote, databases } = details.success
+    const info = details._tag === "Success" && details.success && details.success.at <= now
+      ? details.success
+      : undefined
+    if (info) {
+      const { at, bytes, remote, databases } = info
       values[prefix + "inventory_ms"] = at
       values[prefix + "repository_bytes"] = bytes
       values[prefix + "remote"] = remote
@@ -84,9 +113,34 @@ export const externalReports = Effect.gen(function*() {
       const limit = kind === "restore" ? 8 * 86400000 : 26 * 3600000
       const result = yield* read(join(root, name, kind + ".json"), now, limit).pipe(Effect.result)
       const report = result._tag === "Success" ? result.success : { at: -1, status: 0 }
-      const snapshot = "snapshot" in report && typeof report.snapshot === "string" ? report.snapshot : undefined
+      const evidence = "receipt" in report ? report.receipt : undefined
+      const snapshot = evidence?.snapshot
 
-      if (kind === "snapshot") current = snapshot
+      if (kind === "snapshot") {
+        current = snapshot
+        if (name === "core" || info?.generation) {
+          const linked = !!snapshot && snapshot === info?.snapshot
+          const matches = linked && info?.generation &&
+            (yield* matchingKit(join(root, name + "-kit"), info.generation).pipe(Effect.orElseSucceed(() => false)))
+          values[prefix + "kit_status"] = Number(!!matches)
+          values[prefix + "objects_status"] = Number(
+            !!(linked && info?.complete && info.copied !== undefined && info.expected === info.copied)
+          )
+          values[prefix + "objects"] = info?.copied ?? -1
+          values[prefix + "expected"] = info?.expected ?? -1
+          values[prefix + "object_bytes"] = info?.objectBytes ?? -1
+          values[prefix + "listed"] = Number(!!info?.listed)
+          values[prefix + "point_bytes"] = info?.points ?? -1
+          values[prefix + "gap_seconds"] = info?.boundary && info.boundary <= info.at ?
+            Math.floor((now - info.boundary) / 1000) :
+            -1
+        }
+      }
+      if (evidence) {
+        values[prefix + kind + "_last_ms"] = evidence.last ?? (evidence.ok ? report.at : -1)
+        values[prefix + kind + "_seconds"] = evidence.last === 0 ? -1 : evidence.duration ?? -1
+        values[prefix + kind + "_reason"] = reasons.indexOf(evidence.reason ?? "none")
+      }
       if (kind === "restore") values[prefix + "restore_latest"] = Number(!!current && current === snapshot)
 
       values[prefix + kind + "_ms"] = report.at

@@ -43,6 +43,11 @@ const write = Effect.fnUntraced(function*(path: string, text: string | null) {
 
 const edgeOrigin = Effect.fnUntraced(function*(project: string, settings: typeof ProviderFile.Type | null) {
   const fs = yield* FileSystem.FileSystem
+  const marker = "evidence/managed-storage"
+  const target = settings?.storageFingerprint || null
+  if ((yield* fs.exists(marker)) ? (yield* fs.readFileString(marker)) !== target : target !== null) {
+    yield* write(marker, target)
+  }
   const desired = !settings || settings.status.r2 === "environment" ? null : settings.storageOrigin
   if ((yield* fs.exists(origin)) ? (yield* fs.readFileString(origin)) === desired : desired === null) return
   const edge = yield* docker([

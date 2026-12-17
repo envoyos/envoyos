@@ -180,3 +180,19 @@ export type Location = Effect.Success<ReturnType<typeof open>>
  * @since 0.0.1
  */
 export type Resolve = (id: string, key: string) => Effect.Effect<Location, ProviderError>
+
+/** @internal */
+export const recoveryLocation = Effect.fnUntraced(function*(write: boolean) {
+  const prefix = write ? "RESTORE_OBJECT_" : "BACKUP_OBJECT_"
+  const region = yield* Config.String(prefix + "REGION").pipe(Config.withDefault(""))
+
+  return yield* open({
+    id: "primary",
+    endpoint: yield* Config.schema(httpsOrigin, prefix + "ENDPOINT"),
+    bucket: yield* Config.schema(fileBucket, prefix + "BUCKET"),
+    region: region || "auto",
+    forcePathStyle: true,
+    accessKeyId: yield* Config.Redacted(prefix + "ACCESS_KEY_ID"),
+    secretAccessKey: yield* Config.Redacted(prefix + "SECRET_ACCESS_KEY")
+  })
+})

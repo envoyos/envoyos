@@ -88,10 +88,29 @@ export const capture = Effect.fnUntraced(
       Effect.tapError(() => discard(postgres, app.id, key))
     )
 
-    // Automatic maintenance cannot expire a manual point, or a safety point in use.
-    const prior = current.filter((row) => row.reason === reason)
-    for (const old of prior.slice(reason === "safety" ? 0 : 1)) {
-      if (old.point === keep) continue
+    // Retain the newest verified copy of each class and never drop a point being restored.
+    let retained = point.bytes
+    const seen = new Set([reason])
+    const optional = []
+    for (const old of current) {
+      if (seen.has(old.reason) && old.point !== keep) {
+        optional.push(old)
+        continue
+      }
+      seen.add(old.reason)
+      retained += old.bytes
+    }
+
+    const second = new Set<string>()
+    for (const old of optional) {
+      if (
+        old.reason !== "safety" && !second.has(old.reason) &&
+        point.at - old.at <= 30 * 86400000 && retained + old.bytes <= 8 * 1024 ** 3
+      ) {
+        retained += old.bytes
+        second.add(old.reason)
+        continue
+      }
       yield* discard(postgres, app.id, old.point)
       yield* fs.remove(file(host, app.id, old.point))
     }

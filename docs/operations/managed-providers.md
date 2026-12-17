@@ -4,7 +4,7 @@ Open **Applications → Provider credentials** in Console on a host with the age
 
 **Test only** checks the values you submit and leaves the deployment unchanged. **Test and save** repeats those checks, saves encrypted settings, restarts the server and waits for readiness. An R2 change also updates the storage origin allowed by Share. If a restart or edge update fails, the agent restores the previous settings and retries startup. A change interrupted before completion rolls back when the agent resumes.
 
-- **Cloudflare R2** requires an account ID, private bucket and read/write keys. The check lists a prefix. Verify an upload and download before retiring old keys. Rotation keeps the same account and bucket. Configure browser CORS separately. External object contents need their own backup.
+- **Cloudflare R2** requires an account ID, private bucket and read/write keys. The check lists a prefix. Verify an upload and download before retiring old keys. Rotation keeps the same account and bucket. Configure browser CORS separately. Configure the [backup reader](installation.md#automatic-backups) separately. Saving the provider alone leaves external files uncovered.
 - **Telegram** checks the bot with `getMe`. Saving generates a webhook secret and the server registers the webhook in the background. Use a bot dedicated to this deployment. Check that a message arrives.
 - **Axiom** requires a region, three OTLP datasets, a read token for logs and traces and an ingest token. The probe queries both readable datasets and submits empty OTLP batches. The server sends telemetry directly to Axiom. Check for new records after saving. Separate error reporting retains its original region.
 

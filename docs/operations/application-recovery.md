@@ -18,7 +18,21 @@ A point contains the database and private settings. It cannot recover deleted st
 - **Unconfirmed deliveries** need a provider check. Compare the record in Runs with the provider before authorising another send. For held items, check Schedules, app permissions and missing files. The app may need to submit fresh work.
 - Recovery details contain the point and operation IDs. Share those IDs when reporting trouble. Never share the private `restore.json`, credentials or settings.
 
-Each app keeps two manual points, two pre-update points and the latest safety copy in the same cluster. Restoring a safety copy also keeps the selected copy until the next restore. Purging the app removes its points. Managed updates take a point before migrations and use it to roll back a failed deployment.
+Each app keeps the latest manual, pre-update and safety copies. Up to one more manual and pre-update copy survive within 30 days and an 8 GiB per-app budget. The newest copy of each class takes priority over the budget. Restoring a safety copy also keeps the selected copy until the next restore. Purging the app removes its points. Managed updates take a point before migrations and use it to roll back a failed deployment.
+
+## Export one database
+
+Use an independent export when you need a single app’s SQL without access to the rest of the cluster. On the CLI host, use a private age identity file outside the installation. Generate it once with `age-keygen -o /private/tide.key` or use an existing native age key.
+
+```sh
+recipient=$(age-keygen -y /private/tide.key)
+envoyos archive export tide --recipient "$recipient" --identity /private/tide.key
+envoyos archive verify tide --recipient "$recipient" --identity /private/tide.key --file "$EXPORT"
+```
+
+Set `EXPORT` to the printed file under `backups/`. Both commands verify the recipient, decrypt the archive, check the digests and restore the schema and rows as an unprivileged role in a disposable PostgreSQL instance without networking. No running database is replaced. The CLI only saves a new export after the import passes. Copy the file off-host and protect the identity separately.
+
+The encrypted tar contains a custom PostgreSQL dump, checksums and a manifest with release details, managed file references and any listed product keys. It omits file bytes, other databases, database ownership and grants, runtime secrets, app settings and Core jobs. The dump represents the app at its transaction snapshot. Pause app writes if you need references fixed across services. Use the cluster backup for coordinated recovery. Exports are independent full copies and stay until you remove them.
 
 ## Test recovery
 

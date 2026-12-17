@@ -1,6 +1,6 @@
 # Recover after losing a host
 
-For a live outage, start at [Restore for real](#restore-for-real). Keep the database and object archives independent of the original host.
+For the CLI or Dokploy installation, use the [lost-host checklist](host-recovery.md). For a separately managed joint checkpoint, start at [Restore for real](#restore-for-real). Keep the database and object archives independent of the original host.
 
 A signed joint checkpoint ties a PostgreSQL restore time to a verified encrypted file inventory and configuration bundle. It records the timeline, archived segment, LSN, image digest, migration, revision and key identifier. A later database backup can reference files missing from the archive.
 

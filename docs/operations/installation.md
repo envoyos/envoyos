@@ -46,7 +46,11 @@ Both installation paths back up the whole PostgreSQL cluster online at first sta
 
 Set `BACKUP_ENDPOINT` to an HTTPS origin and supply `BACKUP_BUCKET`, `BACKUP_ACCESS_KEY_ID` and `BACKUP_SECRET_ACCESS_KEY` together. Use separate credentials with read, write, list and delete access to the backup bucket. The repository uses the `postgres` prefix. Changing destinations starts a separate history. Keep old kits and archives together.
 
-Allow space for a full staging copy plus the archive and WAL growth. The job estimates free space before copying, archiving locally and testing restores. `BACKUP_RESERVE_MB` defaults to 1024 MiB. This check cannot prevent concurrent writes from using the remaining space. Retention keeps the last two snapshots plus 14 daily, eight weekly and six monthly points.
+For external files, give the backup service **read and list** access to the primary bucket. Supply `BACKUP_OBJECT_ENDPOINT` (HTTPS origin), `BACKUP_OBJECT_BUCKET`, `BACKUP_OBJECT_ACCESS_KEY_ID`, `BACKUP_OBJECT_SECRET_ACCESS_KEY` and optionally `BACKUP_OBJECT_REGION` (default `auto`). Use the same origin and bucket as the app, including when you configure R2 in Console. Keep the reader separate from the repository writer. Use [the recovery checklist](host-recovery.md) before relying on either.
+
+Allow space for two staging copies, WAL growth and the archive. Preflight checks leave `BACKUP_RESERVE_MB` free (default 1024 MiB). Local archives also have a 32768 MiB budget (`BACKUP_MAX_MB`). Concurrent writes can still use free space. A full destination stops new backups. Add space or change destinations before trying again.
+
+After a successful drill of the latest complete snapshot with a matching saved kit, the job prunes the repository to the newest 14 snapshots from the last 30 days. It protects the latest and previous verified IDs. If checks fail, old snapshots stay in place. The cold rollback archive separately keeps the newest verified copy and up to one predecessor within 30 days and 32 GiB combined. A selected restore source stays protected.
 
 ```sh
 envoyos archive now
@@ -55,7 +59,7 @@ envoyos archive check
 envoyos archive drill
 ```
 
-Each backup verifies the PostgreSQL manifest and checks the repository. The check command reads all archived data. The first successful backup and weekly drills restore a temporary copy, start PostgreSQL with a private socket and check Core, engine and managed app tables. Console → Backups shows reports and database size and connection counts at backup time. Failed scheduled jobs retry hourly. A drill does not test external objects, passkeys or app workers.
+Each backup verifies the PostgreSQL manifest and checks the repository. The check command reads all archived data. The first successful backup and weekly drills restore a temporary copy, start PostgreSQL with a private socket and check Core, engine and managed app tables. Console → Backups shows reports and database size and connection counts at backup time. Failed scheduled jobs retry hourly. The drill also verifies file hashes, key fingerprints, the app catalog and database permissions. Test passkeys, replacement storage and workers in a separate blank-host rehearsal.
 
 Keep the cold backup procedure below for CLI rollback. Its local tar archive is unencrypted. Protect it separately. The restore command takes a cold backup ID, not a Restic snapshot ID.
 
@@ -74,10 +78,10 @@ The CLI verifies the versioned release signature before using its maintenance im
 
 Recovery refuses an existing installation or matching Docker project. It restores into a fresh volume, verifies the PostgreSQL backup manifest, tests the logins and leaves the stack stopped. If it fails, keep the reported volume for review and retry on a clean target. The earlier installation and its rollback volumes stay separate.
 
-3. Restore external object versions independently. Check credentials, storage paths and any actions that might already have reached providers. Starting the server resumes platform jobs. A rehearsal needs isolated test destinations or blocked outbound traffic.
+3. [Restore covered files to an empty replacement bucket](host-recovery.md#restore-the-files). Recover anything outside the inventory separately. Check credentials, storage paths and any actions that might already have reached providers. Starting the server resumes platform jobs. A rehearsal needs isolated test destinations or blocked outbound traffic.
 4. Run `envoyos start`, then `envoyos doctor`. Verify sign-in, app versions, records, file reads and backup health. Managed apps stay stopped until you start them individually in Console. Recovery clears pending update schedules. Reconnect workers and routes only once you have confirmed there is a single writer. Review update policies and re-enable scheduled checks last.
 
-To rehearse locally from the source tree, use `sh scripts/test/RecoverKit.sh "$MAINTENANCE_IMAGE"` with a digest-pinned maintenance image, Docker Compose, Node, jq, OpenSSL and Expect. The test uses two temporary projects and a local archive.
+To rehearse locally from the source tree, use `sh scripts/test/RecoverKit.sh "$MAINTENANCE_IMAGE"` with a digest-pinned maintenance image, Docker Compose, Node, jq, OpenSSL and Expect. The test uses two temporary projects and a local archive. Append `objects` to run the HTTPS S3 test with SeaweedFS and Caddy instead.
 
 ## Configure the installation
 
@@ -139,7 +143,7 @@ Pause scheduled checks and apply notify mode before recovery. Back up each indep
 - `envoyos rollback` switches to the previous release using current records only when migration histories match.
 - `envoyos restore "$BACKUP_ID" --confirm` replaces the current database with the selected snapshot and its matching release. Later writes will be absent. Restore the corresponding object versions separately. Test this on an isolated host before relying on it.
 
-Check `envoyos doctor`, sign in and read representative files. Previous volumes and local archives consume disk until you remove them. Check volume IDs in `state.json` and verify off-host recovery before retiring any copy. If the host crashed with an `.operation` lock, check for running jobs and reconcile the active containers against `state.json` before removing the stale lock.
+Check `envoyos doctor`, sign in and read representative files. Previous volumes consume disk until you remove them. Check volume IDs in `state.json` and verify off-host recovery before retiring any copy. If the host crashed with an `.operation` lock, check for running jobs and reconcile the active containers against `state.json` before removing the stale lock.
 
 ## Separate landing page
 

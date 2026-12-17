@@ -6,6 +6,7 @@
 import { Console, Effect, FileSystem, Option, Schedule } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
+import { appArchive } from "./AppArchive.ts"
 import { deployApplication, manageApplication } from "./AppLifecycle.ts"
 import { operatorHost } from "./AppOperator.ts"
 import { reconcile } from "./AppReconcile.ts"
@@ -109,6 +110,28 @@ export const hostCommands = [
   initializeCommand(execute({ action: "deploy" })),
   config.pipe(Command.withDescription("Validate, review or apply local settings")),
   Command.make("archive").pipe(Command.withSubcommands([
+    Command.make("restore-files", {}, () => exclusive(Effect.gen(function*() {
+      const host = yield* installation
+      const fs = yield* FileSystem.FileSystem
+      if (!host.state || !(yield* fs.exists("state/managed/recovered"))) {
+        return yield* Effect.fail("Recover to a blank host before restoring files.")
+      }
+      const db = yield* runtime(host, host.state.current)
+      const fields = ["ENDPOINT", "BUCKET", "REGION", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"]
+        .flatMap((key) => ["-e", "RESTORE_OBJECT_" + key])
+      yield* db.compose("run", "--rm", "--no-deps", "-T", ...fields, "backup", "backup", "publish-files")
+    }))),
+    Command.make("export", {
+      slug: Argument.String("slug"),
+      recipient: Flag.String("recipient"),
+      identity: Flag.String("identity")
+    }, (input) => exclusive(appArchive(input))),
+    Command.make("verify", {
+      slug: Argument.String("slug"),
+      recipient: Flag.String("recipient"),
+      identity: Flag.String("identity"),
+      file: Flag.String("file")
+    }, (input) => exclusive(appArchive(input))),
     Command.make("recover", { id: Argument.String("snapshot") }, ({ id }) => execute({ action: "recover", id })),
     ...(["now", "list", "check", "drill"] as const).map((operation) =>
       Command.make(operation, {}, () => execute({ action: "archive", operation }))

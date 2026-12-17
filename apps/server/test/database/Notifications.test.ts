@@ -30,6 +30,7 @@ import { TestClock } from "effect/testing"
 import { createECDH, randomBytes, randomUUID } from "node:crypto"
 
 import { notify } from "../../src/modules/notifications/Installed.ts"
+import { recordRecovery } from "../../src/modules/recovery/Alerts.ts"
 import { receiver, webhook } from "../fixtures/NotificationReceiver.ts"
 import { botApp } from "../fixtures/Telegram.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -586,4 +587,23 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Notification delivery", (it) =
         assert.isTrue(pending.every((item) => item.link === null && item.code === null))
       }).pipe(Effect.provide([services, runtime]))
     }))
+
+  it.effect("reports one recovery incident and one resolution across repeated polls", () => Effect.gen(function*() {
+    const { runtime } = yield* Postgres
+    yield* Effect.gen(function*() {
+      const db = yield* Database
+      yield* db.insert(owner).values({ id: telegramOwner }).onConflictDoNothing()
+      const [account] = yield* db.select().from(owner)
+      const healthy = recordRecovery({ external_core_snapshot_status: 1 })
+      const failing = recordRecovery({ external_core_snapshot_status: 0 })
+
+      yield* healthy
+      yield* Effect.all([failing, failing], { concurrency: 2 })
+      assert.strictEqual((yield* Inbox.unread(account.id, "recovery")).count, 1)
+      yield* TestClock.adjust("1 minute")
+      yield* healthy
+      yield* healthy
+      assert.strictEqual((yield* Inbox.unread(account.id, "recovery")).count, 2)
+    }).pipe(Effect.provide(runtime))
+  }))
 })

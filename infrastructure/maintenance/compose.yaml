@@ -18,7 +18,7 @@ services:
     command: [keys]
     read_only: true
     tmpfs: ["/tmp:nosuid,nodev,noexec,size=64m"]
-    volumes: [providers_config:/keys/providers, agent:/keys/managed, admin:/keys/admin, migrate:/keys/migrate, runtime:/keys/server, encryption:/keys/backup, database:/database, archive:/archive, reports:/reports]
+    volumes: [providers_config:/keys/providers, agent:/keys/managed, evidence:/keys/managed/evidence, admin:/keys/admin, migrate:/keys/migrate, runtime:/keys/server, encryption:/keys/backup, database:/database, archive:/archive, reports:/reports]
   postgres:
     image: pgvector/pgvector:1.0.0-pg19-trixie@sha256:982950097fbc56a7e66f3e2a064d767c7421bd58cf879d9ea1e4be403e2bb837
     depends_on: {keys: {condition: service_completed_successfully}}
@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
     depends_on: {migrate: {condition: service_completed_successfully}}
     networks: {private: {}, providers: {}, application: {aliases: [envoyos-private-api]}}
-    volumes: [runtime:/keys/server:ro, reports:/run/backup-reports/core:ro, requests:/exchange/in, receipts:/exchange/out:ro, providers_config:/providers:ro]
+    volumes: [runtime:/keys/server:ro, reports:/run/backup-reports/core:ro, evidence:/run/backup-reports/core-kit:ro, requests:/exchange/in, receipts:/exchange/out:ro, providers_config:/providers:ro]
     environment:
       <<: *site
       ENVIRONMENT: production
@@ -131,6 +131,7 @@ services:
       - provider_origin:/provider-origin
       - /var/run/docker.sock:/var/run/docker.sock
       - agent:/host
+      - evidence:/host/evidence
       - providers_config:/providers
       - requests:/exchange/in
       - receipts:/exchange/out
@@ -142,9 +143,16 @@ services:
     restart: unless-stopped
     depends_on: {server: {condition: service_healthy}}
     networks: [archive]
-    volumes: [socket:/var/run/postgresql:ro, encryption:/keys/backup:ro, staging:/var/lib/postgresql, archive:/archive, reports:/reports]
+    volumes: [evidence:/evidence:ro, socket:/var/run/postgresql:ro, encryption:/keys/backup:ro, staging:/var/lib/postgresql, archive:/archive, reports:/reports]
     environment:
       STORAGE_BUCKET:
+      STORAGE_ENDPOINT:
+      BACKUP_OBJECT_BUCKET:
+      BACKUP_OBJECT_ENDPOINT:
+      BACKUP_OBJECT_REGION:
+      BACKUP_OBJECT_ACCESS_KEY_ID:
+      BACKUP_OBJECT_SECRET_ACCESS_KEY:
+      BACKUP_MAX_MB:
       BACKUP_RESERVE_MB:
       BACKUP_ENDPOINT:
       BACKUP_BUCKET:
@@ -165,6 +173,7 @@ networks:
   archive: {}
 volumes:
   agent: {}
+  evidence: {}
   providers_config: {}
   provider_origin: {}
   requests: {}

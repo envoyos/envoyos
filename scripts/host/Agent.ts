@@ -42,7 +42,10 @@ const initial = Effect.gen(function*() {
     ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Agent))(yield* fs.readFileString(status))
     : { at: 0, domain, catalog: apps, review: null, managed: [], capacity: 0, history: [] }
   state = { ...state, setup: yield* setup }
-  if (state.updates?.platform && state.updates.platform !== platformVersion) yield* invalidateKit
+  if (
+    !(yield* fs.exists("evidence/generation")) ||
+    (state.updates?.platform && state.updates.platform !== platformVersion)
+  ) yield* invalidateKit
   if (state.domain !== domain) return yield* Effect.fail("The installation domain changed.")
   const publish = Effect.fnUntraced(function*(receipt?: typeof Receipt.Type) {
     const at = yield* Clock.currentTimeMillis
@@ -189,7 +192,9 @@ const initial = Effect.gen(function*() {
   )
 })
 
-const program = process.argv[2] === "setup" || process.argv[2] === "bootstrap" ?
+const program = process.argv[2] === "invalidate-kit" ?
+  invalidateKit :
+  process.argv[2] === "setup" || process.argv[2] === "bootstrap" ?
   verifySetup(process.argv[2] === "bootstrap").pipe(
     Effect.catch((error) => Effect.sync(() => {
       process.exitCode = 1

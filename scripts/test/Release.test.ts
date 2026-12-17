@@ -167,6 +167,7 @@ const serviceFixture = Effect.fnUntraced(function*(failMigration = true) {
   yield* fs.writeFileString(
     path.join(bin, "docker"),
     "#!/bin/sh\necho \"$*\" >> \"$(dirname \"$0\")/calls\"\n" +
+      "for arg do case \"$arg\" in */backups/*:/snapshot) touch \"${arg%:/snapshot}/cluster.tar\" ;; esac; done\n" +
       (failMigration ? "case \"$*\" in *\"-T migrate\") exit 1 ;; esac\n" : ""),
     { mode: 0o755 }
   )
@@ -440,6 +441,10 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
       BACKUP_ENDPOINT: "https://objects.example.org",
       BACKUP_ACCESS_KEY_ID: "test",
       BACKUP_SECRET_ACCESS_KEY: "archive-only",
+      BACKUP_OBJECT_ENDPOINT: "https://objects.example.org",
+      BACKUP_OBJECT_BUCKET: "product-files",
+      BACKUP_OBJECT_ACCESS_KEY_ID: "test",
+      BACKUP_OBJECT_SECRET_ACCESS_KEY: "reader-only",
       HTTP_LOG_MODE: "failures"
     }))
     const next = yield* resolveEnvironment(project, custom)
@@ -452,6 +457,18 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     assert.include(Redacted.value(output.backup), "BACKUP_SECRET_ACCESS_KEY=archive-only")
     assert.notInclude(Redacted.value(output.server), "archive-only")
     assert.notInclude(output.edge, "archive-only")
+    assert.include(Redacted.value(output.backup), "BACKUP_OBJECT_SECRET_ACCESS_KEY=reader-only")
+    assert.notInclude(Redacted.value(output.server), "reader-only")
+    assert.notInclude(output.edge, "reader-only")
+    for (const change of [
+      { RESTORE_OBJECT_BUCKET: "replacement" },
+      { BACKUP_OBJECT_BUCKET: "private-archive" },
+      { BACKUP_MAX_MB: "0" }
+    ]) {
+      assert.isTrue(
+        yield* Effect.isFailure(validateEnvironment(Redacted.make({ ...Redacted.value(custom), ...change })))
+      )
+    }
     assert.isTrue(
       yield* Effect.isFailure(
         validateEnvironment(Redacted.make({ ...Redacted.value(custom), STORAGE_BUCKET: "private-archive" }))

@@ -6,15 +6,21 @@
 import { isBuiltin } from "node:module"
 import { build } from "vite"
 
+const archive = process.argv.includes("--archive")
+
 await build({
   configFile: false,
   publicDir: false,
-  resolve: { conditions: ["workspace-source", "node", "import"] },
+  resolve: { mainFields: ["module", "main"], conditions: ["workspace-source", "node", "import"] },
   build: {
     target: "node26",
     outDir: "scripts/dist",
     emptyOutDir: false,
-    lib: { entry: "scripts/host/Agent.ts", formats: ["es"], fileName: () => "agent.mjs" },
+    lib: {
+      entry: archive ? "scripts/host/ArchiveInventory.ts" : "scripts/host/Agent.ts",
+      formats: ["es"],
+      fileName: () => archive ? "archive.mjs" : "agent.mjs"
+    },
     rolldownOptions: { platform: "node", external: (id) => isBuiltin(id), output: { codeSplitting: false } }
   }
 })

@@ -73,8 +73,8 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
     AGENT_IMAGE: release.images.agent,
     MAINTENANCE_IMAGE: release.images.maintenance
   }
-  const compose = (...args: Array<string>) =>
-    run("docker", [
+  const composeCommand = (args: Array<string>, inherit = false) =>
+    ChildProcess.make("docker", [
       "compose",
       "--project-directory",
       root,
@@ -86,7 +86,12 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
       path.join(recipe, "compose.yaml"),
       ...config.valkey ? ["-f", path.join(recipe, "valkey.yaml")] : [],
       ...args
-    ], env)
+    ], { env, extendEnv: true, stdout: inherit ? "inherit" : "pipe", stderr: "inherit", stdin: "ignore" })
+  const compose = Effect.fnUntraced(function*(...args: Array<string>) {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const code = yield* spawner.exitCode(composeCommand(args, true))
+    if (code !== 0) return yield* Effect.fail("docker failed with exit " + code)
+  })
   const up = (...services: Array<string>) => compose("up", "-d", "--wait", "--wait-timeout", "120", ...services)
   const prepare = Effect.gen(function*() {
     yield* compose("config", "--quiet")
@@ -139,6 +144,7 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
         ...freeze ? ["freeze"] : []
       ),
     compose,
+    composeCommand,
     up,
     prepare,
     start,

@@ -14,18 +14,48 @@ export function backupReports(rows: ReadonlyArray<Entry>) {
     if (!name) return []
 
     const prefix = "external_" + name + "_"
+    const listed = values.get(prefix + "listed") === 1
+    const failures = [
+      "",
+      "Free disk space or increase the archive budget.",
+      "Pair the snapshot with its matching kit.",
+      "Check the reader credentials and missing files.",
+      "Check PostgreSQL and the backup manifest.",
+      "Review the app roles and migration permissions.",
+      "Check the repository, credentials and connection."
+    ]
     const checks = [
       ["snapshot", "Snapshot"],
       ["check", "Repository check"],
-      ["restore", "Isolated restore"]
+      ["restore", "Isolated restore"],
+      ...values.has(prefix + "kit_status") ? [["kit", "Matching kit"], ["objects", "Object copies"]] : []
     ].map(([kind, label]) => {
       const status = values.get(prefix + kind + "_status")
       const at = Number(values.get(prefix + kind + "_ms"))
       return {
         label,
         at,
+        last: Number(values.get(prefix + kind + "_last_ms")),
+        action: status === 0 && failures[Number(values.get(prefix + kind + "_reason"))] ||
+          (kind === "kit" ?
+            "Save a new kit, then take a snapshot." :
+            kind === "objects" ?
+            "Verify storage access and copy the missing files." :
+            kind === "restore" ?
+            "Run an isolated restore with archive drill." :
+            kind === "check"
+            ? "Run archive check on the latest snapshot."
+            : "Run archive now and check the backup logs."),
         passed: status === 1,
-        outcome: status === 1 ? "Passed" : status === 2 ? "Stale" : status === 0 ? "Failed" : "Missing",
+        outcome: status === 1 && kind === "objects" && !listed ?
+          "Database only" :
+          status === 1
+          ? "Passed"
+          : status === 2
+          ? "Stale"
+          : status === 0
+          ? "Failed"
+          : "Missing",
         earlier: kind === "restore" && status === 1 && values.get(prefix + "restore_latest") === 0
       }
     })
@@ -45,6 +75,14 @@ export function backupReports(rows: ReadonlyArray<Entry>) {
       checks,
       inventory,
       databases,
+      gap: Number(values.get(prefix + "gap_seconds")),
+      expected: Number(values.get(prefix + "expected")),
+      copied: Number(values.get(prefix + "objects")),
+      listed,
+      objectBytes: Number(values.get(prefix + "object_bytes")),
+      pointBytes: Number(values.get(prefix + "point_bytes")),
+      duration: Number(values.get(prefix + "restore_seconds")),
+      action: checks.find((check) => !check.passed)?.action,
       size: Number(values.get(prefix + "repository_bytes")),
       remote: values.get(prefix + "remote") === 1
     }]

@@ -12,7 +12,7 @@ Use a permanent domain. Passkeys depend on it. For `example.org`, reserve these 
 
 Choose **explicit** on a shared domain. Add each name to DNS, TLS and your proxy individually. Choose **wildcard** only when you control every matching subdomain. Route `*.example.org` and cover it with a certificate. The bare domain still needs its own record, certificate coverage and route if used.
 
-Run `envoyos install` for the guided CLI or set `OS_DOMAIN` and `OS_ROUTING=explicit` or `wildcard` in Dokploy. The CLI equivalent is `--routing explicit` or `--routing wildcard`. Leave app storage unset until needed or use a private R2 bucket. Database backups use an encrypted local archive by default. Choose a separate [backup bucket](installation.md#automatic-backups) for off-host copies. Keep its credentials separate from app storage.
+Run `envoyos install` for the guided CLI or set `OS_DOMAIN` and `OS_ROUTING=explicit` or `wildcard` in Dokploy. The CLI equivalent is `--routing explicit` or `--routing wildcard`. Leave app storage unset until needed or use a private R2 bucket. Database backups use an encrypted local archive by default. Choose a separate [backup bucket](installation.md#automatic-backups) for off-host copies. Keep its credentials separate from app storage. For R2, supply a separate read-only key when prompted so the backup job can list and copy files.
 
 ## Verify and enroll
 

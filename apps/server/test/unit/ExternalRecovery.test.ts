@@ -26,6 +26,10 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
     assert.strictEqual(first.external_tide_snapshot_status, -1)
     assert.notInclude(JSON.stringify(first), snapshot)
 
+    const generation = "00000000-0000-4000-8000-000000000019"
+    yield* fs.makeDirectory(root + "/core-kit")
+    yield* fs.writeFileString(root + "/core-kit/generation", generation)
+    yield* fs.writeFileString(root + "/core-kit/saved", generation)
     yield* fs.writeFileString(root + "/core/check.json", receipt)
     yield* fs.writeFileString(root + "/core/restore.json", receipt)
     yield* fs.writeFileString(
@@ -33,6 +37,14 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
       JSON.stringify({
         at: now,
         bytes: 256,
+        generation,
+        snapshot,
+        boundary: now - 3000,
+        expected: 2,
+        copied: 2,
+        complete: true,
+        listed: true,
+        points: 128,
         remote: 0,
         databases: [{ name: "workspace", bytes: 1024, connections: 3 }]
       })
@@ -44,6 +56,33 @@ it.effect("distinguishes an uploaded snapshot from matching checks and a fresh i
     assert.strictEqual(verified.external_core_check_status, 1)
     assert.strictEqual(verified.external_core_restore_status, 1)
     assert.strictEqual(verified.external_core_restore_latest, 1)
+    assert.strictEqual(verified.external_core_objects_status, 1)
+    assert.strictEqual(verified.external_core_gap_seconds, 3)
+    assert.strictEqual(verified.external_core_kit_status, 1)
+    assert.notInclude(JSON.stringify(verified), generation)
+
+    yield* fs.writeFileString(root + "/core-kit/generation", "changed")
+    assert.strictEqual((yield* status).external_core_kit_status, 0)
+    const inventory = root + "/core/inventory.json"
+    yield* fs.writeFileString(inventory, (yield* fs.readFileString(inventory)).replace("\"copied\":2", "\"copied\":1"))
+    assert.strictEqual((yield* status).external_core_objects_status, 0)
+    yield* fs.writeFileString(
+      root + "/core/snapshot.json",
+      JSON.stringify({
+        at: now,
+        ok: false,
+        snapshot: "",
+        last: now - 1000,
+        reason: "repository"
+      })
+    )
+    const interrupted = yield* status
+    assert.strictEqual(interrupted.external_core_snapshot_status, 0)
+    assert.strictEqual(interrupted.external_core_snapshot_last_ms, now - 1000)
+    assert.strictEqual(interrupted.external_core_gap_seconds, 3)
+    assert.strictEqual(interrupted.external_core_restore_latest, 0)
+
+    yield* fs.writeFileString(root + "/core/snapshot.json", receipt)
     yield* TestClock.adjust("26 hours")
     assert.strictEqual((yield* status).external_core_snapshot_status, 2)
     assert.strictEqual((yield* status).external_core_restore_status, 1)

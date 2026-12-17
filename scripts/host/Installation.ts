@@ -3,6 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { sha256Hex } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
 import { Effect, FileSystem, Redacted, Schema } from "effect"
 import { createPublicKey, randomBytes, randomUUID } from "node:crypto"
@@ -100,6 +101,11 @@ export const initialize = Effect.fnUntraced(
     yield* fs.chmod("secrets/vault", 0o444)
     yield* fs.makeDirectory("env", { mode: 0o700 })
     yield* fs.makeDirectory("state", { mode: 0o700 })
+    yield* fs.makeDirectory("state/managed/evidence", { recursive: true, mode: 0o755 })
+    yield* fs.chmod("state/managed/evidence", 0o755)
+    const vault = sha256Hex(yield* fs.readFile("secrets/vault"))
+    yield* writeText("state/managed/evidence/vault", vault, 0o644)
+    yield* writeText("state/managed/evidence/generation", randomUUID(), 0o644)
     yield* fs.makeDirectory("branding", { mode: 0o755 })
     yield* fs.chmod("branding", 0o755)
     yield* fs.writeFileString("publisher.pem", pem, { flag: "wx" })

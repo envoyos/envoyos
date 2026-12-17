@@ -1,0 +1,303 @@
+/**
+ * Bind an encrypted physical archive to an installation, a consistent object catalogue and a kit.
+ * Only the counts and verification results go to Console.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { NodeRuntime, NodeServices } from "@effect/platform-node"
+import { sha256Hex } from "@envoyos/crypto/Digest"
+import { recoveryBucket } from "@envoyos/storage/provider/RecoveryBucket"
+import { Clock, Config, ConfigProvider, Console, Effect, FileSystem, Schema, Stream } from "effect"
+import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { createHash } from "node:crypto"
+
+const digest = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
+const size = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+const application = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  slug: Schema.String,
+  publisher: Schema.String,
+  digest: Schema.String,
+  schema: Schema.Unknown,
+  profile: Schema.NullOr(Schema.String),
+  revision: Schema.Int,
+  receipts: Schema.Int,
+  status: Schema.String
+})
+const entry = { key: Schema.String, bytes: size }
+const unit = Schema.Struct({
+  system: Schema.String,
+  apps: Schema.Array(application),
+  files: Schema.Array(
+    Schema.Struct({ ...entry, id: Schema.String, app: Schema.String, sha256: digest, valid: Schema.Literal(true) })
+  )
+})
+const history = Schema.Struct({ lsn: Schema.String, timeline: Schema.Int, pointBytes: size })
+const manifest = Schema.Struct({
+  version: Schema.Literal(1),
+  at: Schema.Int,
+  kit: Schema.Struct({ generation: Schema.String.check(Schema.isUUID()), vault: digest, archive: digest }),
+  catalogue: unit,
+  history,
+  products: Schema.Array(Schema.Struct({ ...entry, etag: Schema.String })),
+  listed: Schema.Boolean,
+  objects: Schema.Array(Schema.Struct({ ...entry, sha256: digest, type: Schema.String })),
+  complete: Schema.Boolean,
+  expected: size
+})
+type Manifest = typeof manifest.Type
+const path = "recovery/manifest.json"
+
+const query = Effect.fnUntraced(function*(sql: string, socket = "/var/run/postgresql", database = "workspace") {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const child = yield* spawner.spawn(ChildProcess.make("psql", [
+    "-XwAtq",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-U",
+    "postgres",
+    "-h",
+    socket,
+    "-d",
+    database,
+    "-c",
+    sql
+  ], { stderr: "inherit" }))
+  const value = yield* Stream.mkString(Stream.decodeText(child.stdout))
+  if ((yield* child.exitCode) !== 0) return yield* Effect.fail("Could not read the database catalogue.")
+
+  return value.trim()
+}, Effect.scoped)
+
+const credentials = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  return {
+    generation: (yield* fs.readFileString("/evidence/generation")).trim(),
+    vault: (yield* fs.readFileString("/evidence/vault")).trim(),
+    archive: sha256Hex(yield* fs.readFile("/keys/backup/backup_password"))
+  }
+})
+
+const catalogue = Effect.fnUntraced(function*(socket?: string) {
+  const result = yield* query(
+    `
+    SELECT json_build_object(
+      'system', (pg_control_system()).system_identifier::text,
+      'apps', coalesce((SELECT json_agg(json_build_object('id',id,'slug',slug,
+        'publisher',publisher,'digest',digest,'schema',release->'schema','profile',release->'manifest'->>'profile',
+        'revision',revision,'receipts',restore_generation,'status',status) ORDER BY id)
+        FROM core.installations), '[]'),
+      'files', coalesce((SELECT json_agg(json_build_object('id',o.id,'app',o.app,
+        'key',b.location||'/'||b.key,'bytes',o.bytes,'sha256',o.sha256,
+        'valid',b.deleted_at IS NULL AND b.reclaimed_at IS NULL AND b.app=o.app
+          AND b.owner=o.owner AND b.bytes=o.bytes AND b.sha256=o.sha256) ORDER BY o.id)
+        FROM storage.objects o LEFT JOIN storage.blobs b ON b.id=o.blob_id
+        WHERE o.deleted_at IS NULL), '[]'))`,
+    socket
+  )
+
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(unit))(result)
+})
+
+const source = Config.String("BACKUP_OBJECT_BUCKET").pipe(
+  Config.withDefault(""),
+  Effect.flatMap((bucket) => bucket ? recoveryBucket(false) : Effect.succeed(undefined))
+)
+
+const capture = Effect.fnUntraced(function*(slug?: string) {
+  const fs = yield* FileSystem.FileSystem
+  const at = yield* Clock.currentTimeMillis
+  const kit = yield* credentials
+  const data = yield* catalogue()
+  const apps = data.apps.filter((row) => !slug || row.slug === slug)
+  if (slug && apps.length !== 1) return yield* Effect.fail("Application is not installed.")
+  const files = data.files.filter((row) => !slug || row.app === slug || row.app === apps[0].id)
+  const store = yield* source
+  const products = store ? yield* store.list("primary/products/" + (slug ? slug + "/" : "")) : []
+  const boundary = yield* query(`SELECT json_build_object('lsn',pg_current_wal_lsn(),
+      'timeline',(pg_control_checkpoint()).timeline_id,
+      'pointBytes',coalesce(sum(pg_database_size(oid)) FILTER (WHERE datname ~ '^app_[a-f0-9]{32}_p'),0))
+      FROM pg_database`)
+  const record: Manifest = {
+    version: 1,
+    at,
+    kit,
+    catalogue: { ...data, apps, files },
+    history: yield* Schema.decodeUnknownEffect(Schema.fromJsonString(history))(boundary),
+    products,
+    listed: !!store,
+    objects: [],
+    complete: false,
+    expected: 0
+  }
+  yield* fs.writeFileString(path, JSON.stringify(record))
+  const bytes = [...files, ...products].reduce((sum, item) => sum + item.bytes, 0)
+
+  yield* Console.log(slug ? "app_" + apps[0].id.replaceAll("-", "") : Math.ceil(bytes / 1024))
+})
+
+const checksum = Effect.fnUntraced(function*<E, R>(stream: Stream.Stream<Uint8Array, E, R>) {
+  const hash = createHash("sha256")
+  yield* Stream.runForEach(stream, (bytes) =>
+    Effect.sync(() => {
+      hash.update(bytes)
+    }))
+
+  return hash.digest("hex")
+})
+
+const copy = Effect.fnUntraced(function*(record: Manifest) {
+  const fs = yield* FileSystem.FileSystem
+  const store = yield* source
+  const live = yield* Config.String("STORAGE_BUCKET").pipe(Config.withDefault(""))
+  const endpoint = yield* Config.String("BACKUP_OBJECT_ENDPOINT").pipe(Config.withDefault(""))
+  const bucket = yield* Config.String("BACKUP_OBJECT_BUCKET").pipe(Config.withDefault(""))
+  const origin = yield* Config.String("STORAGE_ENDPOINT").pipe(Config.withDefault(""))
+  const marker = "/evidence/managed-storage"
+  const matches = (yield* fs.exists(marker))
+    ? (yield* fs.readFileString(marker)) === sha256Hex(endpoint + "/" + bucket)
+    : !live || (live === bucket && (!origin || origin === endpoint))
+  const entries = new Map([...record.catalogue.files, ...record.products].map((row) => [row.key, row]))
+  const objects: Array<Manifest["objects"][number]> = []
+
+  if (store) {
+    for (const row of entries.values()) {
+      if (!row.key.startsWith("primary/")) return yield* Effect.fail("Unsupported object location.")
+      const result = yield* Effect.scoped(Effect.gen(function*() {
+        const file = yield* store.fetch(row.key, row.bytes, "etag" in row ? row.etag : undefined)
+        const pending = yield* fs.makeTempFileScoped({ directory: "." })
+        yield* Stream.run(file.body, fs.sink(pending))
+        const sha256 = yield* checksum(fs.stream(pending))
+
+        if ("sha256" in row && row.sha256 !== sha256) return yield* Effect.fail("Object checksum mismatch.")
+        yield* fs.copyFile(pending, "recovery/" + sha256)
+
+        return { key: row.key, bytes: row.bytes, sha256, type: file.type }
+      })).pipe(Effect.result)
+      if (result._tag === "Success") objects.push(result.success)
+      else if (typeof result.failure === "string" || result.failure._tag !== "ProviderError") {
+        return yield* Effect.fail(result.failure)
+      }
+    }
+    if (JSON.stringify(yield* store.list("primary/products/")) !== JSON.stringify(record.products)) {
+      return yield* Effect.fail("Product files changed during backup. Retry.")
+    }
+  }
+
+  if (
+    JSON.stringify(yield* credentials) !== JSON.stringify(record.kit) ||
+    JSON.stringify(yield* catalogue()) !== JSON.stringify(record.catalogue)
+  ) {
+    return yield* Effect.fail("Settings, apps or file references changed during backup. Retry.")
+  }
+
+  const complete = objects.length === entries.size && matches
+  yield* fs.writeFileString(path, JSON.stringify({ ...record, objects, expected: entries.size, complete }))
+  if (!complete) yield* Console.error("Incomplete object coverage. Check the reader, bucket and missing files.")
+})
+
+const verify = Effect.fnUntraced(function*(record: Manifest) {
+  const fs = yield* FileSystem.FileSystem
+  if (JSON.stringify(yield* credentials) !== JSON.stringify(record.kit)) {
+    return yield* Effect.fail("Recovery kit or key IDs differ. Use the matching kit and snapshot.")
+  }
+  if (!record.complete || record.objects.length !== record.expected) {
+    return yield* Effect.fail("Incomplete object coverage.")
+  }
+
+  for (const row of record.objects) {
+    const file = "recovery/" + row.sha256
+    if (Number((yield* fs.stat(file)).size) !== row.bytes || (yield* checksum(fs.stream(file))) !== row.sha256) {
+      return yield* Effect.fail("Missing or corrupted recovery object.")
+    }
+  }
+})
+
+const cluster = Effect.fnUntraced(function*(record: Manifest) {
+  if (JSON.stringify(yield* catalogue("/tmp")) !== JSON.stringify(record.catalogue)) {
+    return yield* Effect.fail("Restored file or application catalogue differs.")
+  }
+  const names = (yield* query("SELECT datname FROM pg_database WHERE datname ~ '^app_[0-9a-f]{32}$'", "/tmp")).split(
+    "\n"
+  ).filter(Boolean)
+
+  for (const name of ["workspace", "engine", ...names]) {
+    const tables = yield* query(
+      "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema')",
+      "/tmp",
+      name
+    )
+    if (!(Number(tables) > 0)) return yield* Effect.fail("Missing database tables.")
+  }
+
+  for (const app of record.catalogue.apps) {
+    const name = "app_" + app.id.replaceAll("-", "")
+    if (!names.includes(name)) {
+      if (app.profile !== "static" && app.status !== "removed") {
+        return yield* Effect.fail("Missing application database.")
+      }
+      continue
+    }
+    const allowed = yield* query(
+      `SELECT has_database_privilege('${name}',current_database(),'CONNECT')
+      AND NOT EXISTS(SELECT FROM pg_database WHERE datallowconn AND datname <> current_database()
+        AND (has_database_privilege('${name}',oid,'CONNECT') OR has_database_privilege('${name}_m',oid,'CONNECT')))
+      AND NOT EXISTS(SELECT FROM pg_class WHERE relname='app_migrations'
+        AND has_table_privilege('${name}',oid,'INSERT,UPDATE,DELETE'))`,
+      "/tmp",
+      name
+    )
+    if (allowed !== "t") return yield* Effect.fail("Application permission check failed.")
+  }
+})
+
+const publish = Effect.fnUntraced(function*(record: Manifest) {
+  yield* verify(record)
+  const target = yield* recoveryBucket(true)
+  if ((yield* target.list("")).length) return yield* Effect.fail("Replacement bucket must be empty.")
+
+  for (const row of record.objects) {
+    yield* target.put(row.key, "recovery/" + row.sha256, row.type)
+    yield* Effect.scoped(Effect.gen(function*() {
+      const file = yield* target.fetch(row.key, row.bytes)
+      if (file.type !== row.type || (yield* checksum(file.body)) !== row.sha256) {
+        return yield* Effect.fail("Replacement file did not verify.")
+      }
+    }))
+  }
+  yield* Console.log("Verified", record.objects.length, "objects in the replacement bucket.")
+})
+
+const program = Effect.gen(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const action = process.argv[2]
+  if (action === "capture") return yield* capture(process.argv[3])
+  const record = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(manifest))(yield* fs.readFileString(path))
+
+  switch (action) {
+    case "copy":
+      return yield* copy(record)
+    case "verify":
+      return yield* verify(record)
+    case "cluster":
+      return yield* cluster(record)
+    case "publish":
+      return yield* publish(record)
+    default:
+      return yield* Effect.fail("Unknown archive operation.")
+  }
+})
+
+program.pipe(
+  Effect.scoped,
+  Effect.catch((error) => Effect.sync(() => {
+    process.exitCode = 1
+    console.error(
+      typeof error === "string"
+        ? error
+        : error._tag + " during recovery inventory. Check keys, database, free space and object access."
+    )
+  })),
+  Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
+  NodeRuntime.runMain
+)

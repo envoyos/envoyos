@@ -7,6 +7,7 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Release } from "@envoyos/applications/Release"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { secretHex } from "@envoyos/crypto/Random"
+import { presets } from "@envoyos/protocol/DiagnosticsHost"
 import { Config, Console, Effect, FileSystem, Schema } from "effect"
 import assert from "node:assert/strict"
 import { generateKeyPairSync, randomUUID } from "node:crypto"
@@ -173,6 +174,7 @@ Effect.gen(function*() {
   yield* fs.makeDirectory("state/applications/" + project + "/plans", { recursive: true })
   yield* write("state/applications/" + project + "/plans/" + digest, {
     deployment: app,
+    ...presets.Standard,
     connections: database.recommended,
     project,
     revision: 0,

@@ -3,16 +3,27 @@ set -eu
 umask 077
 begin_kit() {
   marker=$1
-  touch /tmp/kit-start
+  cp "$marker/evidence/generation" /tmp/kit-start
   test ! -e "$marker/agent-busy" && test ! -e "$marker/updating.json" || { echo "Wait for updates to finish." >&2; exit 1; }
 }
+pack() {
+  # A status refresh may replace a file while tar walks the agent state. Start over
+  # rather than accepting a partial archive. end_kit still checks the generation.
+  tar -cf /tmp/kit.tar "$@" || {
+    test "$?" = 1 || exit 1
+    sleep 1
+    tar -cf /tmp/kit.tar "$@"
+  }
+}
 end_kit() {
-  if [ -e "$marker/agent-busy" ] || [ "$marker/kit-required" -nt /tmp/kit-start ]; then
+  if [ -e "$marker/agent-busy" ] || ! cmp -s "$marker/evidence/generation" /tmp/kit-start; then
     echo "Configuration changed. Generate another kit." >&2
     exit 1
   fi
-  touch "$marker/kit-saved"
-  rm -f "$marker/kit-required"
+  cp /tmp/kit-start "$marker/kit-saved"
+  cp /tmp/kit-start "$marker/evidence/saved.tmp"
+  chmod 644 "$marker/evidence/saved.tmp"
+  mv "$marker/evidence/saved.tmp" "$marker/evidence/saved"
 }
 case "${1:-}" in
   restore-kit|rotate) exec sh /maintenance/credentials.sh "$1" ;;
@@ -32,7 +43,7 @@ case "${1:-}" in
   portable-kit)
     cd /installation
     begin_kit /managed
-    tar -cf /tmp/kit.tar secrets state .env env publisher.pem state.json branding
+    pack secrets state .env env publisher.pem state.json branding
     file="/export/recovery-$(date -u +%Y%m%dT%H%M%S).age"
     test ! -e "$file"
     age -p -o "$file.pending" /tmp/kit.tar
@@ -43,8 +54,8 @@ case "${1:-}" in
     cd /keys
     begin_kit managed
     sha256sum --quiet -c /database/.envoyos
-    tar -cf /tmp/keys.tar admin migrate server backup managed providers
-    age -p -a /tmp/keys.tar
+    pack admin migrate server backup managed providers
+    age -p -a /tmp/kit.tar
     end_kit ;;
   backup) shift; exec sh /maintenance/backup.sh "$@" ;;
   *) echo "Use keys, provision, kit, restore-kit, rotate or backup." >&2; exit 2 ;;

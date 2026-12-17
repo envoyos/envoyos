@@ -48,9 +48,9 @@ function Checks({ installed, ready }: { installed: number; ready: number }) {
       detail: backups._tag !== "Success" ?
         "Recovery checks unavailable"
         : pending ?
-        pending.name + " · check database recovery"
+        pending.name + " · " + pending.action
         : external.length ?
-        "Database backups and restores passed"
+        "Scheduled recovery checks passed"
         : !verified ?
         "Create a verified checkpoint"
         : !archive ?

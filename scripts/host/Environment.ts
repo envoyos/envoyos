@@ -141,6 +141,24 @@ export const validateEnvironment = Effect.fnUntraced(function*(source: Redacted.
   const keys = new Set(brandingKeys())
   const assets = new Map<string, string>()
   const destination = ["BACKUP_BUCKET", "BACKUP_ENDPOINT", "BACKUP_ACCESS_KEY_ID", "BACKUP_SECRET_ACCESS_KEY"]
+  if (Object.keys(values).some((key) => key.startsWith("RESTORE_OBJECT_"))) {
+    return yield* Effect.fail("Supply replacement credentials only in the archive restore-files shell.")
+  }
+  if (values.BACKUP_MAX_MB && !/^[1-9][0-9]{0,8}$/.test(values.BACKUP_MAX_MB)) {
+    return yield* Effect.fail("BACKUP_MAX_MB must be a positive integer below 1000000000.")
+  }
+  if (Object.keys(values).some((key) => key.startsWith("BACKUP_OBJECT_") && values[key])) {
+    const url = URL.parse(values.BACKUP_OBJECT_ENDPOINT ?? "")
+    if (
+      !url || url.protocol !== "https:" || url.origin !== values.BACKUP_OBJECT_ENDPOINT ||
+      !values.BACKUP_OBJECT_ACCESS_KEY_ID || !values.BACKUP_OBJECT_SECRET_ACCESS_KEY ||
+      !values.BACKUP_OBJECT_BUCKET || values.BACKUP_OBJECT_BUCKET === values.BACKUP_BUCKET ||
+      (values.STORAGE_ENDPOINT && values.STORAGE_ENDPOINT !== values.BACKUP_OBJECT_ENDPOINT) ||
+      (values.STORAGE_BUCKET && values.STORAGE_BUCKET !== values.BACKUP_OBJECT_BUCKET)
+    ) {
+      return yield* Effect.fail("Supply the storage bucket, HTTPS origin and read-only credentials for object backups.")
+    }
+  }
   if (values.BACKUP_RESERVE_MB && !/^(?:0|[1-9][0-9]{0,8}|1000000000)$/.test(values.BACKUP_RESERVE_MB)) {
     return yield* Effect.fail("BACKUP_RESERVE_MB must be an integer from 0 to 1000000000.")
   }
@@ -204,9 +222,21 @@ export function composeEnvironment(source: Redacted.Redacted<Values>) {
   for (const [key, value] of Object.entries(Redacted.value(source))) {
     if (hostKeys.includes(key)) continue
     const line = key + "=" + value + "\n"
-    if (key === "STORAGE_BUCKET") backup.push(line)
+    if (key === "STORAGE_BUCKET" || key === "STORAGE_ENDPOINT") backup.push(line)
     if (
-      ["BACKUP_RESERVE_MB", "BACKUP_BUCKET", "BACKUP_ENDPOINT", "BACKUP_ACCESS_KEY_ID", "BACKUP_SECRET_ACCESS_KEY"]
+      [
+        "BACKUP_OBJECT_BUCKET",
+        "BACKUP_OBJECT_ENDPOINT",
+        "BACKUP_OBJECT_REGION",
+        "BACKUP_OBJECT_ACCESS_KEY_ID",
+        "BACKUP_OBJECT_SECRET_ACCESS_KEY",
+        "BACKUP_MAX_MB",
+        "BACKUP_RESERVE_MB",
+        "BACKUP_BUCKET",
+        "BACKUP_ENDPOINT",
+        "BACKUP_ACCESS_KEY_ID",
+        "BACKUP_SECRET_ACCESS_KEY"
+      ]
         .includes(key)
     ) {
       backup.push(line)

@@ -110,12 +110,37 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
           ) {
             return yield* Effect.fail("Check the R2 origin, private bucket and credentials.")
           }
+          const reader = []
+          if (
+            yield* Prompt.Confirm({
+              message: "Include app files in backups using a separate read-only R2 key?",
+              initial: true
+            })
+          ) {
+            const id = yield* Prompt.Hidden({ message: "Read-only R2 access key ID" })
+            const key = yield* Prompt.Hidden({ message: "Read-only R2 secret access key" })
+            if (
+              ![id, key].every((value) => /^[a-zA-Z0-9+/=._~-]+$/.test(Redacted.value(value))) ||
+              Redacted.value(id) === Redacted.value(access)
+            ) {
+              return yield* Effect.fail("Supply a separate R2 key with read and list access.")
+            }
+            reader.push(
+              "BACKUP_OBJECT_ENDPOINT=" + endpoint,
+              "BACKUP_OBJECT_BUCKET=" + bucket,
+              "BACKUP_OBJECT_ACCESS_KEY_ID=" + Redacted.value(id),
+              "BACKUP_OBJECT_SECRET_ACCESS_KEY=" + Redacted.value(key)
+            )
+          } else {
+            yield* Console.log("Backups will report incomplete files until you configure the backup reader.")
+          }
           storage = Redacted.make([
             "STORAGE_PROVIDER=r2",
             "STORAGE_ENDPOINT=" + endpoint,
             "STORAGE_BUCKET=" + bucket,
             "STORAGE_ACCESS_KEY_ID=" + Redacted.value(access),
             "STORAGE_SECRET_ACCESS_KEY=" + Redacted.value(secret),
+            ...reader,
             ""
           ].join("\n"))
         }

@@ -6,6 +6,10 @@ const home = origins.api.replace("api.", "")
 const kit = origins.api.replace("api.", "ui.")
 
 test("signed-out Home restores browser preferences and supports keyboard app search", async ({ page }) => {
+  // The parallel enrollment journey may still be claiming its fresh installation.
+  await page.route("**/public/owner.json", (route) => route.fulfill({
+    json: { setup: "complete", name: null, image: null }
+  }))
   await page.goto(home)
   await expect(page.locator("time")).toBeVisible()
   await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Settings" }).click()
@@ -247,8 +251,8 @@ test("screen previews are linkable and cannot submit live operations", async ({ 
   await expect(page.getByRole("region", { name: "Activity" })).toBeVisible()
   await page.goto(auth + "/auth?preview")
   await expect(page.getByText("Manage owner access")).toBeHidden()
-  const track = page.getByRole("radiogroup", { name: "Theme" })
-  expect(await track.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await expect(page.getByRole("radiogroup", { name: "Theme" })).toHaveCount(0)
+  await expect(page.locator("#welcome [name=username]")).toBeVisible()
   await page.getByRole("button", { name: "Sign in with passkey" }).click()
   await expect(page.getByRole("status")).toHaveText("Signed in.")
 
@@ -885,6 +889,9 @@ test("automations validate without executing and pause the saved revision", asyn
 test("Console separates an outage, a refused grant, an old shell and a signed-out session", async ({ page }) => {
   const origin = origins.api.replace("api.", "console.")
   let status = 503
+  await page.route("**/public/owner.json", (route) => route.fulfill({
+    json: { setup: "complete", name: null, image: null }
+  }))
   await page.route(origins.api + "/system/bootstrap/console", (route) => route.fulfill({
     status,
     json: { version: 2 },
@@ -907,6 +914,9 @@ test("Console separates an outage, a refused grant, an old shell and a signed-ou
 
 test("Home clears verified shortcuts on a guest switch and keeps them out of signed-out history", async ({ page }) => {
   let kind = "owner"
+  await page.route("**/public/owner.json", (route) => route.fulfill({
+    json: { setup: "complete", name: null, image: null }
+  }))
   const headers = { "access-control-allow-origin": home, "access-control-allow-credentials": "true" }
   const record = {
     version: 1,

@@ -16,6 +16,7 @@ export const RateClient = Context.Reference<string>("RateClient", { defaultValue
 
 const buckets = new Map([
   ["begin", "login"],
+  ["password", "login"],
   ["finish", "login"],
   ["codes", "login"],
   ["pair", "pairing"],

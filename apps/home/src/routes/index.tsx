@@ -10,7 +10,7 @@ import { PreviewPanel, previewState } from "@envoyos/react-host/Preview"
 import { bindTheme } from "@envoyos/ui/theme"
 import { createFileRoute } from "@tanstack/react-router"
 
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 
 import { GuestHome } from "../features/home/screens/GuestHome.tsx"
 import { Home } from "../features/home/screens/HomeScreen.tsx"
@@ -46,16 +46,17 @@ function Desktop({ scenario }: { scenario: string | null }) {
   )
 }
 
-function HomeEntry({ unavailable = false }: { unavailable?: boolean }) {
+function HomeEntry({ fallback }: { fallback?: ReactNode }) {
   const owner = useOwner(false, "home")
-  const local = owner?.setup === "complete" && !unavailable
+  const setup = owner && owner.setup !== "complete"
 
   useEffect(() => {
-    if (owner === undefined || local) return
-    location.replace(owner && owner.setup !== "complete" ? "/auth?setup" : "/auth")
-  }, [owner, local])
+    if (setup) location.replace("/auth?setup")
+    else if (owner === null && !fallback) location.replace("/auth")
+  }, [owner, setup, fallback])
 
-  return local ? <Desktop scenario={null} /> : null
+  if (owner === undefined || setup) return null
+  return fallback ?? (owner ? <Desktop scenario={null} /> : null)
 }
 
 function HomeRoute() {
@@ -73,7 +74,11 @@ function HomeRoute() {
           {scenario ?
             <Desktop scenario={scenario} /> :
             (
-              <Launch surface="home" signedOut={<HomeEntry />} unavailable={<HomeEntry unavailable />}>
+              <Launch
+                surface="home"
+                signedOut={<HomeEntry />}
+                unavailable={(fallback) => <HomeEntry fallback={fallback} />}
+              >
                 {() => <Desktop scenario={null} />}
               </Launch>
             )}

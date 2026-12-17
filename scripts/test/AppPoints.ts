@@ -148,6 +148,7 @@ Effect.gen(function*() {
     domain: "example.org",
     managed: true,
     server,
+    https: Effect.die("Unexpected local HTTPS request"),
     edge: Effect.fail("No edge in this rehearsal"),
     postgres: Effect.succeed(pg),
     request: Effect.fnUntraced(function*(body: object) {

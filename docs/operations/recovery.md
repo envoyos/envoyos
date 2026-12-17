@@ -131,7 +131,7 @@ recovery_compose up -d --no-deps enrollment enrollment_proxy
 recovery_compose exec enrollment node apps/server/dist/Bootstrap.js
 ```
 
-6. Enroll a fresh passkey. Store the new recovery codes offline. Sign in again with a clean browser session. Confirm `ownerEnrolled` and the remaining held workflow count in the report. Stop enrollment. Release closes offline review. Held work stays fenced.
+6. Set a new owner username and password. Store the new recovery codes offline. Sign in again with a clean browser session. Confirm `ownerEnrolled` and the remaining held workflow count in the report. Stop enrollment. Release closes offline review. Held work stays fenced.
 
 ```sh
 recovery_compose stop enrollment_proxy enrollment

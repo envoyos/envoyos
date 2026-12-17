@@ -222,7 +222,7 @@ const bootstrap = Command.make("bootstrap", {}, () => Effect.gen(function*() {
   yield* localDocker
   const { project } = yield* configure(true)
   const result = yield* docker(["exec", project + "-server-1", "node", "apps/server/dist/Bootstrap.js"]).pipe(
-    Effect.mapError(() => "Start the app stack first. Already enrolled owners should use their passkey.")
+    Effect.mapError(() => "Start the app stack first. Existing owners can use their password or passkey.")
   )
 
   yield* Console.log(result.split("\n").at(-1))

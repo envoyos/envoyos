@@ -64,7 +64,7 @@ export const ingress = (config: ServerConfig) =>
           if (config.role === "recovery") {
             const allowedPath = request.method === "GET"
               ? path === "/public/owner.json" || path?.startsWith("/public/branding/")
-              : request.method === "POST" && (path === "/identity/begin" || path === "/identity/finish")
+              : request.method === "POST" && path === "/identity/password"
 
             if (!allowedPath || request.headers.host !== home) {
               return HttpServerResponse.empty({ status: 404 })

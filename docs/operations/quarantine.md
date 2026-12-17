@@ -8,7 +8,7 @@ Restrict the recovery terminal and migrator credentials to the operator. Recover
 
 Quarantine locks the installation row and moves it from `sealed` to `quarantined` in the same transaction that revokes access and fences unfinished work. A retry in that phase returns the saved result. If a check fails, keep the installation isolated.
 
-- Old passkeys, recovery codes, sessions and authorization challenges are invalid. The owner keeps the same record ID. Issue a new bootstrap secret privately on the restored server and enroll a passkey. Store the new recovery codes offline. Check `ownerEnrolled` and test sign-in before cutover.
+- The old password, passkeys, recovery codes, sessions and authorization challenges are invalid. The owner keeps the same record ID. Issue a new bootstrap secret privately on the restored server and choose a new username and password. Store the new recovery codes offline. Check `ownerEnrolled` and test sign-in before cutover.
 - Devices, machine grants, MCP clients, guest access and invitations remain revoked. Pair trusted devices again. Issue fresh invitations after reviewing recipients.
 - Shares lose their secrets and listing permissions. Reports lose publication status. Review each resource before issuing a new link.
 - Schedules and syncs are paused. Agent definitions are inactive and interrupted runs are cancelled. Inspect missed-run policies in the [scheduling guide](../execution/scheduling.md) before resuming.

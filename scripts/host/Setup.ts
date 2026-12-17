@@ -44,6 +44,9 @@ export const verifySetup = Effect.fnUntraced(function*(bootstrap: boolean, reope
   }
   const names = routing === "wildcard" ? [...hosts, "check-" + randomUUID() + "." + host.domain] : hosts
   yield* proveRoutes(host, names)
+  if (!bootstrap && host.domain === "workspace.localhost") {
+    yield* Console.log(yield* docker(["exec", yield* host.https, "cat", "/data/caddy/pki/authorities/local/root.crt"]))
+  }
   if (bootstrap) {
     const secret = yield* docker(["exec", host.server, "node", "apps/server/dist/Bootstrap.js"]).pipe(
       Effect.mapError(() => "Enrollment unavailable. Check whether the owner is already enrolled.")
@@ -58,7 +61,7 @@ export const verifySetup = Effect.fnUntraced(function*(bootstrap: boolean, reope
   }
   yield* Console.log([
     "Verified HTTPS and project ownership for " + names.join(", ") + ".",
-    "Open https://" + hosts[0] + "/ to create a passkey and save the recovery codes offline.",
+    "Open https://" + hosts[0] + "/ to choose a username and password. Save the recovery codes offline.",
     "Keep the encrypted kit off this host. Save the passphrase separately.",
     dokploy ? "docker compose run --rm --no-deps keys kit" : "envoyos kit",
     "Open Console > Overview > Review setup > Setup checklist > Open setup guide. Verify the first backup and restore before relying on it."

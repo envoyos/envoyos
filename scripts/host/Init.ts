@@ -44,7 +44,7 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
       ),
       protectedSetup: Flag.Boolean("protected-setup").pipe(
         Flag.withDefault(false),
-        Flag.withDescription("Require a private enrollment secret before creating the first passkey")
+        Flag.withDescription("Require private proof before creating the owner account")
       ),
       name: Flag.String("name").pipe(Flag.withDescription("Workspace display name"), Flag.optional),
       port: Flag.Int("port").pipe(Flag.withDescription("Loopback HTTP port (default 8080)"), Flag.optional),
@@ -213,7 +213,9 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
         channel: options.channel
       })
       yield* Console.log(
-        options.https
+        domain === "workspace.localhost"
+          ? "Private HTTPS listens on 127.0.0.1:443. Run envoyos setup to obtain the public certificate."
+          : options.https
           ? "Allow TCP 80 and 443. Managed HTTPS will request certificates for the configured hosts."
           : "Route HTTPS for " + addresses(domain, homeSubdomain).join(", ") +
             " to 127.0.0.1:" + port + ". " + (routing === "wildcard"
@@ -222,7 +224,7 @@ export const initializeCommand = <E = never, R = never>(after?: Effect.Effect<vo
       )
       if (after) {
         if (!options.protectedSetup) {
-          yield* Console.log("The first visitor to register a passkey within 10 minutes of startup becomes the owner.")
+          yield* Console.log("The first visitor to complete setup within 10 minutes of startup becomes the owner.")
         }
         yield* after
         return yield* Console.log(

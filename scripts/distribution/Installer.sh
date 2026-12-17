@@ -98,7 +98,11 @@ preflight() {
   if [ "$subdomain" = yes ]; then home=home.$domain; fi
   hosts="$home api.$domain console.$domain share.$domain mcp.$domain"
   ports=$port
-  if [ "$proxy" = managed ]; then
+  if [ "$local_only" = yes ]; then
+    [ -z "$apps" ] && [ "$subdomain" = no ] && [ "$proxy" = managed ] ||
+      fail '--local cannot be combined with app hosts, home subdomains or external proxies.'
+    ports="443 $port"
+  elif [ "$proxy" = managed ]; then
     ports="80 443 $port"
     case "$domain" in localhost|*.localhost|*.test|*.local|*.invalid|*.internal|*.example|*.lan)
       fail 'Managed HTTPS needs a public domain. Use --external-proxy with trusted private HTTPS.' ;;
@@ -115,7 +119,7 @@ preflight() {
   fi
   for host in $hosts; do
     [ ${#host} -le 253 ] || fail "Hostname too long: $host"
-    getent ahosts "$host" >/dev/null || fail "Set DNS for $host and rerun."
+    [ "$local_only" = yes ] || getent ahosts "$host" >/dev/null || fail "Set DNS for $host and rerun."
   done
   [ -r /proc/net/tcp ] || fail 'Cannot inspect listening TCP ports on this host.'
   for number in $ports; do
@@ -198,7 +202,7 @@ workspace() (
   umask 077
   export LC_ALL=C
   domain='' directory="$HOME/envoyos" port=8080 apps=''
-  proxy=managed packages=no subdomain=no protected=no valkey=no check=no
+  proxy=managed packages=no subdomain=no valkey=no check=no local_only=no
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --domain|--dir|--port|--https-apps)
@@ -206,19 +210,26 @@ workspace() (
         case "$1" in --domain) domain=$2 ;; --dir) directory=$2 ;; --port) port=$2 ;; --https-apps) apps=$2 ;; esac
         shift ;;
       --check) check=yes ;;
+      --local) local_only=yes ;;
       --install-docker) packages=yes ;;
       --home-subdomain) subdomain=yes ;;
       --external-proxy) proxy=external ;;
-      --protected-setup) protected=yes ;;
+      --protected-setup) : ;; # Server installs always require private proof.
       --valkey) valkey=yes ;;
       --help) echo 'No flags: install the CLI only.
-Server: --domain example.org [--check] [--dir /absolute/path] [--install-docker]
+Server: (--domain example.org | --local) [--check] [--dir /absolute/path] [--install-docker]
         [--home-subdomain] [--external-proxy] [--port 8080] [--https-apps tide,notes]
-        [--protected-setup] [--valkey]'; exit 0 ;;
+        [--valkey]'; exit 0 ;;
       *) fail "Unknown option $1. See --help." ;;
     esac
     shift
   done
+  if [ "$local_only" = yes ]; then
+    [ -z "$domain" ] || fail 'Choose --local or --domain.'
+    domain=workspace.localhost
+  elif [ "$domain" = workspace.localhost ]; then
+    fail 'Use --local for workspace.localhost.'
+  fi
   preflight
   docker_host
   if [ "$check" = yes ]; then echo 'Preflight complete. No changes made.'; exit 0; fi
@@ -229,7 +240,7 @@ Server: --domain example.org [--check] [--dir /absolute/path] [--install-docker]
   if [ -n "$apps" ]; then set -- "$@" --https-apps "$apps"; fi
   if [ "$subdomain" = yes ]; then set -- "$@" --home-subdomain; fi
   if [ "$valkey" = yes ]; then set -- "$@" --valkey; fi
-  if [ "$protected" = yes ]; then set -- "$@" --protected-setup; fi
+  set -- "$@" --protected-setup
   mkdir -m 700 "$directory"
   cd "$directory"
   echo "Run future commands in $directory with $cli"
@@ -237,12 +248,27 @@ Server: --domain example.org [--check] [--dir /absolute/path] [--install-docker]
   if [ "$proxy" = managed ]; then
     # ACME may still be provisioning the first certificates after the edge passes its local health check.
     attempts=0
-    until "$cli" setup </dev/null; do
+    until report=$("$cli" setup </dev/null); do
       attempts=$((attempts + 1))
       [ "$attempts" -lt 4 ] || fail "Stack started. Check DNS, ports and certificate issuance. Retry $cli setup in $directory."
       echo 'Waiting for HTTPS. Retrying route verification in 10 seconds.'
       sleep 10
     done
+    printf '%s\n' "$report" | sed '/^-----BEGIN CERTIFICATE-----$/,/^-----END CERTIFICATE-----$/d'
+    if [ "$local_only" = yes ]; then
+      printf '%s\n' "$report" | sed -n '/^-----BEGIN CERTIFICATE-----$/,/^-----END CERTIFICATE-----$/p' > workspace.crt
+      openssl x509 -in workspace.crt -noout -fingerprint -sha256 || fail 'Cannot export local certificate.'
+      echo "Trust $directory/workspace.crt in a dedicated browser profile. Keep this local CA private to that profile."
+      echo 'For a remote machine, copy the certificate over SSH and forward local TCP 443 to 127.0.0.1:443 on the host.'
+    fi
+    if [ -t 1 ]; then
+      secret=$("$cli" bootstrap </dev/null) || fail 'Unable to create the private link. Run envoyos bootstrap privately.'
+      case "$secret" in *[!A-Za-z0-9_-]*) fail 'Unexpected enrollment response. Run envoyos bootstrap privately.' ;; esac
+      [ "${#secret}" -eq 43 ] || fail 'Verify enrollment with envoyos bootstrap.'
+      printf 'Private owner setup link (15 minutes, do not share):\nhttps://%s/auth?setup&destination=console#setup=%s\n' "$home" "$secret"
+    else
+      echo 'Run envoyos bootstrap in a private terminal. Setup links are never printed to redirected output.'
+    fi
   else
     echo "Forward the listed names to 127.0.0.1:$port with HTTPS, then run $cli setup."
   fi

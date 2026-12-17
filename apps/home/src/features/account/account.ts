@@ -1,5 +1,5 @@
 /**
- * Runs browser passkey ceremonies and owner access controls on the Home origin.
+ * Runs browser sign-in and owner access controls on the Home origin.
  *
  * @stability unstable
  * @since 0.0.1
@@ -11,9 +11,10 @@ import { Effect, Fiber, Schema } from "effect"
 import { renewOnReturn } from "../../lib/homeGrant.ts"
 import { renderPairingReview } from "./components/PairingReview.ts"
 import { authenticate } from "./passkeys.ts"
+import { submitPassword } from "./password.ts"
 
 /** @internal */
-export function bindAccount(root: HTMLElement, remaining?: number) {
+export function bindAccount(root: HTMLElement, remaining?: number, setupProof?: string) {
   const events = new AbortController()
   let pending: Fiber.Fiber<void, never> | undefined
   function click(control: HTMLElement, action: () => void) {
@@ -21,6 +22,18 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
   }
 
   const field = root.querySelector<HTMLInputElement>("#secret")!
+  if (setupProof) {
+    field.closest("label")!.hidden = true
+  }
+  const passkeys = location.hostname !== "workspace.localhost" &&
+    typeof window.PublicKeyCredential?.parseCreationOptionsFromJSON === "function" &&
+    typeof window.PublicKeyCredential?.parseRequestOptionsFromJSON === "function" &&
+    typeof navigator.credentials?.create === "function" && typeof navigator.credentials.get === "function"
+  if (!passkeys) {
+    for (const button of root.querySelectorAll<HTMLElement>(
+      "[data-mode=\"login\"], [data-mode=\"recover\"], [data-mode=\"add\"], #verify-pairing"
+    )) button.hidden = true
+  }
   const status = root.querySelector<HTMLElement>("#status")!
   const codes = root.querySelector<HTMLElement>("#codes")!
   const backup = root.querySelector<HTMLElement>("#backup")!
@@ -71,6 +84,7 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
   function clear() {
     guestHome.hidden = true
     field.value = ""
+    for (const input of root.querySelectorAll<HTMLInputElement>("input[name=\"password\"]")) input.value = ""
     proof.value = ""
     codes.textContent = ""
     backup.hidden = true
@@ -94,15 +108,21 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
     else if (openHome) location.replace(origins("home").api + "/system/login?destination=" + destination)
   }
 
-  const access = Effect.fnUntraced(function*(mode: string, source: string) {
-    const secret = ["bootstrap", "recover", "guest"].includes(mode) ? field.value.trim() : ""
+  const access = Effect.fnUntraced(function*(mode: string, source: string, form?: HTMLFormElement) {
+    const secret = mode === "bootstrap" && setupProof ?
+      setupProof :
+      ["bootstrap", "restore", "recover", "guest"].includes(mode)
+      ? field.value.trim()
+      : ""
 
-    const request = mode === "codes" ? post("codes", {}) : authenticate(mode, secret, () => {
-      if (mode === "bootstrap") status.textContent = "Follow the passkey prompt on your device."
-    })
+    const request = form ?
+      submitPassword(form, mode, secret) :
+      mode === "codes"
+      ? post("codes", {})
+      : authenticate(mode, secret)
     const result = yield* request.pipe(Effect.flatMap(Schema.decodeUnknownEffect(enrollment)))
 
-    if (source === "verify-pairing" && result.kind !== "owner") return yield* Effect.fail("Owner required")
+    if (source.startsWith("verify-") && result.kind !== "owner") return yield* Effect.fail("Owner required")
     const pair = source === "verify-pairing" ? pendingPairing ?? pairing.value : undefined
     clear()
     if (pair !== undefined) {
@@ -118,10 +138,19 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
       "Waiting for owner approval. Confirm your guest ID with the owner: " + result.id :
       mode === "codes"
       ? "Recovery codes replaced."
+      : mode === "change"
+      ? "Sign-in updated. Other owner sessions ended."
       : "Signed in."
 
     if (mode === "guest") guestHome.hidden = false
     else if (result.kind !== "guest") showAccount(true)
+
+    if (source === "verify-owner") {
+      renewOnReturn(true)
+      root.querySelector<HTMLDetailsElement>("#passkeys-options")!.open = true
+      status.textContent = "Identity verified. You can now change your sign-in details."
+      return
+    }
 
     // Exchange the Home cookie for a separate API grant after direct sign-in.
     openHome = !!result.kind && (source === "login" || mode === "bootstrap" || mode === "recover")
@@ -138,6 +167,7 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
     task: Effect.Effect<void, unknown>,
     failure = "Unable to verify access. Check your credentials and try again."
   ) {
+    if (pending) return
     delete status.dataset.error
     status.textContent = "Verifying…"
     root.querySelectorAll("button").forEach((item) => {
@@ -147,15 +177,12 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
     pending = Effect.runFork(task.pipe(
       Effect.catch((error) => Effect.sync(() => {
         status.dataset.error = "true"
-        status.textContent = error === "Setup refused"
-          ? field.type === "hidden"
-            ? "Setup is no longer available. Reload to check the workspace."
-            : "Couldn’t start setup. Check your enrollment secret. It expires after 15 minutes."
-          : error === "Passkey required"
+        status.textContent = error === "Passkey required"
           ? "Passkey verification didn’t finish. If no prompt appeared, open this page in Chrome or Safari."
           : failure
       })),
       Effect.ensuring(Effect.sync(() => {
+        pending = undefined
         root.querySelectorAll("button").forEach((item) => {
           item.disabled = false
         })
@@ -185,7 +212,7 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
         clear()
         status.textContent = "Device approved."
       }),
-      "Could not approve this device. Verify your passkey and review the pairing again."
+      "Could not approve this device. Verify your identity and review the pairing again."
     )
   })
 
@@ -224,7 +251,7 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
 
   click(
     root.querySelector<HTMLButtonElement>("#inspect")!,
-    () => run(inspect, "Check the pairing code and verify your passkey before trying again.")
+    () => run(inspect, "Check the pairing code and verify your identity before trying again.")
   )
   click(
     root.querySelector<HTMLButtonElement>("#claim")!,
@@ -240,7 +267,7 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
       workspace.focus()
       return
     }
-    if (field.type !== "hidden" && !field.value.trim()) {
+    if (!setupProof && field.type !== "hidden" && !field.value.trim()) {
       status.textContent = "Enter your enrollment secret."
       field.focus()
       return
@@ -249,21 +276,40 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
       status.textContent = "Wait for your logo to finish processing."
       return
     }
-    if (
-      typeof window.PublicKeyCredential?.parseCreationOptionsFromJSON !== "function" ||
-      typeof navigator.credentials?.create !== "function"
-    ) {
-      status.textContent = "Open this page in a browser that supports passkeys, such as Chrome or Safari."
-      return
+    if (submit.form) {
+      run(
+        access(workspace ? "bootstrap" : "restore", "", submit.form),
+        "Couldn’t set up the workspace. Check your details and setup link, then try again."
+      )
     }
-    run(access("bootstrap", ""), "Couldn’t confirm setup. Check your connection and try again.")
   }
 
-  // Only dedicated setup has a default action. The shared code field also accepts invitations and recovery codes.
   root.addEventListener("submit", (event) => {
-    if (!(event.target instanceof HTMLFormElement) || !event.target.matches("#setup-options form")) return
+    if (!(event.target instanceof HTMLFormElement)) return
     event.preventDefault()
-    enroll()
+    const form = event.target
+    const source = form.dataset.password
+    const password = form.querySelector<HTMLInputElement>("input[name=\"password\"]")
+    if (password && [...password.value].length < 15) {
+      status.textContent = "Use at least 15 characters for your password."
+      password.focus()
+      return
+    }
+    if (!source) return enroll()
+    if (source === "recover" && !field.value.trim()) {
+      status.textContent = "Enter a recovery code."
+      field.focus()
+      return
+    }
+    const mode = source === "recover" || source === "change" ? source : "login"
+    run(
+      access(mode, source, form),
+      mode === "change"
+        ? "Verify your identity again before saving new sign-in details."
+        : mode === "recover"
+        ? "Check your recovery code and try again."
+        : "Check your username and password and try again."
+    )
   }, { signal: events.signal })
 
   root.addEventListener("click", (event) => {
@@ -271,8 +317,11 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
     const button = event.target.closest<HTMLButtonElement>(":is(#review, #passkeys) button[data-mode]")
     if (!button || button.form || button.disabled) return
     const mode = button.dataset.mode
+    if (!passkeys && mode === "guest") {
+      status.textContent = "Open this invitation in a browser that supports passkeys."
+      return
+    }
     if (!mode || (mode === "codes" && !confirm("Invalidate all existing recovery codes?"))) return
-    if (mode === "bootstrap") return enroll()
     run(access(mode, button.id))
   }, { signal: events.signal })
 
@@ -341,7 +390,7 @@ export function bindAccount(root: HTMLElement, remaining?: number) {
           section.hidden = true
           status.textContent = "Access revoked."
         }),
-        "Could not revoke access. Verify your passkey and check that the access is still active."
+        "Could not revoke access. Verify your identity and check that the access is still active."
       ))
   }
 

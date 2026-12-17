@@ -15,27 +15,18 @@ import { checkRecoveryCode, replaceCodes, resetOwner } from "./Owner.ts"
 import { challenges, credentials, owner } from "./Schema.ts"
 import { authenticate, optionsFor, registration } from "./WebAuthn.ts"
 
-const publicName = Schema.optionalKey(
-  Schema.String.check(Schema.isMaxLength(64), Schema.isPattern(/^[^\p{Cc}\p{Bidi_Control}]+$/u))
-)
 const installationFields = {
   id: owner.id,
   bootstrap: owner.bootstrap,
-  setupMode: owner.setupMode,
-  workspaceName: owner.workspaceName,
-  expiresAt: owner.expiresAt,
   displayName: owner.displayName
 }
 
 const Begin = Schema.Struct({
-  displayName: publicName,
-  mode: Schema.Literals(["bootstrap", "guest", "recover", "add", "login"]),
+  mode: Schema.Literals(["guest", "recover", "add", "login"]),
   secret: Schema.optionalKey(Schema.String)
 })
 
 const Finish = Schema.Struct({
-  workspaceName: publicName,
-  displayName: publicName,
   challenge: Schema.NonEmptyString,
   credential: Schema.Unknown
 })
@@ -45,18 +36,10 @@ const freshOwner = (call: Call, id: string) => call.actor?.kind === "owner" && c
 const begin = Effect.fnUntraced(function*(call: Call, input: unknown) {
   const request = yield* Schema.decodeUnknownEffect(Begin)(input).pipe(Effect.catch(() => denied))
   const { mode } = request
-  const supplied = request.secret ? sha256Base64Url(request.secret) : null
+  const proof = request.secret ? sha256Base64Url(request.secret) : null
 
   const [installation] = yield* call.tx.select(installationFields).from(owner)
-  if (!installation) return yield* denied
-
-  const proof = mode === "bootstrap" && installation.setupMode === "browser" ? installation.bootstrap : supplied
-
-  if (mode === "bootstrap") {
-    if (!proof || proof !== installation.bootstrap || (installation.expiresAt ?? 0) <= call.now) return yield* denied
-  } else if (installation.bootstrap !== null) {
-    return yield* denied
-  }
+  if (!installation || installation.bootstrap !== null) return yield* denied
 
   if (mode === "add" && !freshOwner(call, installation.id)) return yield* denied
   if (mode === "guest" && (!proof || !(yield* invitationValid(call, proof)))) return yield* denied
@@ -66,8 +49,7 @@ const begin = Effect.fnUntraced(function*(call: Call, input: unknown) {
   }
 
   const subject = mode === "login" ? null : mode === "guest" ? randomUUID() : installation.id
-  const name = mode === "bootstrap" ? request.displayName?.trim() : installation.displayName
-  const options = yield* optionsFor(call, subject, mode === "guest", name || "Owner")
+  const options = yield* optionsFor(call, subject, mode === "guest", installation.displayName || "Owner")
 
   yield* call.tx.delete(challenges).where(lte(challenges.expiresAt, call.now))
   yield* call.tx.insert(challenges).values({
@@ -87,7 +69,7 @@ const finish = Effect.fnUntraced(
     input: unknown,
     installation: Pick<typeof owner.$inferSelect, keyof typeof installationFields>
   ) {
-    const { challenge, credential, displayName, workspaceName } = yield* Schema.decodeUnknownEffect(Finish)(input).pipe(
+    const { challenge, credential } = yield* Schema.decodeUnknownEffect(Finish)(input).pipe(
       Effect.catch(() => denied)
     )
 
@@ -96,7 +78,7 @@ const finish = Effect.fnUntraced(
       gt(challenges.expiresAt, call.now)
     )).returning()
 
-    if (!pending) return yield* denied
+    if (!pending || !Schema.is(Begin.fields.mode)(pending.mode)) return yield* denied
     const { mode, proof, subject } = pending
     if (mode === "login") {
       const id = yield* authenticate(call, challenge, credential)
@@ -120,19 +102,6 @@ const finish = Effect.fnUntraced(
       yield* claimInvitation(enrolled, proof, subject)
     }
 
-    if (mode === "bootstrap") {
-      if (!proof || proof !== installation.bootstrap || (installation.expiresAt ?? 0) <= call.now) return yield* denied
-      const name = workspaceName?.trim()
-      if (installation.setupMode === "browser" && !name) return yield* denied
-
-      yield* call.tx.update(owner).set({
-        bootstrap: null,
-        expiresAt: null,
-        workspaceName: installation.setupMode === "recovery" ? installation.workspaceName : name || null,
-        displayName: displayName?.trim() || installation.displayName
-      }).where(eq(owner.id, subject))
-    }
-
     if (mode === "recover") {
       if (!proof) return yield* denied
       yield* resetOwner(call, subject, proof)
@@ -143,11 +112,10 @@ const finish = Effect.fnUntraced(
     if (!created) return yield* denied
 
     yield* audit(enrolled, "passkey." + mode, subject)
-    const codes = mode === "bootstrap" || mode === "recover" ? yield* replaceCodes(enrolled, subject) : undefined
+    const codes = mode === "recover" ? yield* replaceCodes(enrolled, subject) : undefined
 
     return {
       login,
-      bootstrap: mode === "bootstrap",
       recover: mode === "recover",
       result: { id: subject, kind: login.kind, codes }
     }
@@ -162,12 +130,13 @@ const finish = Effect.fnUntraced(
  * @since 0.0.1
  */
 export const passkeys = Effect.fn("Passkeys.command")(function*(call: Call, op: string, input: unknown) {
+  if (op !== "codes" && call.origin === "https://workspace.localhost") return yield* denied
   if (op === "begin") return yield* begin(call, input)
   if (op !== "finish" && op !== "codes") return yield* denied
 
   // Serialize enrollment and sign-in with recovery, including issuance of the new session.
   const [installation] = yield* call.tx.select(installationFields).from(owner).for("update")
-  if (!installation) return yield* denied
+  if (!installation || installation.bootstrap !== null) return yield* denied
   if (op === "finish") return yield* finish(call, input, installation)
 
   if (!freshOwner(call, installation.id)) return yield* denied

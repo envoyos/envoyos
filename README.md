@@ -1,6 +1,6 @@
 # EnvoyOS
 
-Run a private workspace on your own domain. Home lists the apps you enable. Sign in with a passkey at `/auth`, manage access and services in Console, and send private links through Share.
+Run a private workspace on your own domain. Home lists the apps you enable. Sign in with a password or passkey at `/auth`, manage access and services in Console, and send private links through Share.
 
 Home serves sign-in at `/auth`. Console and Share run on separate hosts. Start with these three sites and add independent applications when you need them. Each application has its own image, origin, database and permissions.
 

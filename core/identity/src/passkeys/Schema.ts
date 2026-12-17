@@ -21,6 +21,8 @@ export const owner = core.table("owner", {
   id: uuid().notNull().unique(),
   bootstrap: text(),
   setupMode: text("setup_mode", { enum: ["browser", "protected", "recovery"] }).notNull().default("protected"),
+  username: text(),
+  passwordHash: text("password_hash"),
   workspaceName: text("workspace_name"),
   displayName: text("display_name"),
   avatar: text(),
@@ -54,7 +56,7 @@ export const credentials = core.table("passkeys", {
  */
 export const challenges = core.table("passkey_challenges", {
   challenge: text().primaryKey(),
-  mode: text({ enum: ["bootstrap", "recover", "add", "login", "guest"] }).notNull(),
+  mode: text({ enum: ["recover", "add", "login", "guest"] }).notNull(),
   subject: uuid(),
   proof: text(),
   expiresAt: epochMillis("expires_at").notNull()

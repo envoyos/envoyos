@@ -30,6 +30,25 @@ chmod +x "$HOME/curl"
 sh "$output/install.sh" --help | grep -q 'external-proxy'
 if sh "$output/install.sh" --check --domain 'bad/path'; then exit 1; fi
 if sh "$output/install.sh" --domain example.org --dir "$HOME"; then exit 1; fi
+if sh "$output/install.sh" --check --local --domain example.org; then exit 1; fi
+if sh "$output/install.sh" --check --local --external-proxy; then exit 1; fi
+if [ "$(uname -s)" = Linux ]; then
+  # Check server options without contacting a real daemon or consuming a public DNS name.
+  cat >"$HOME/docker" <<'DOCKER'
+#!/bin/sh
+case "$1" in
+  context) echo unix:///var/run/docker.sock ;;
+  info) echo linux ;;
+  compose) echo 2.30.0 ;;
+  ps) echo "${TEST_PORTS:-}" ;;
+  *) exit 1 ;;
+esac
+DOCKER
+  chmod +x "$HOME/docker"
+  sh "$output/install.sh" --local --check | grep -q 'Preflight complete'
+  if TEST_PORTS='127.0.0.1:443->443/tcp' sh "$output/install.sh" --local --check; then exit 1; fi
+  test ! -e "$HOME/envoyos"
+fi
 test ! -e "$HOME/.local/bin/envoyos"
 sh "$output/install.sh"
 cli="$HOME/.local/bin/envoyos"

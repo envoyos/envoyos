@@ -19,7 +19,7 @@ import { publicPng } from "./BrandAssets.ts"
 const portrait = Schema.String.check(Schema.isMaxLength(48000), Schema.isPattern(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/))
 
 /**
- * Decode only after the bootstrap passkey was verified, inside the enrollment transaction.
+ * Decode only after owner enrollment succeeded, inside the enrollment transaction.
  * @stability unstable
  * @category operations
  * @since 0.0.1

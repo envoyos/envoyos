@@ -12,7 +12,7 @@ import { Clock, Effect, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
 
 import { audit, type Call, denied } from "../Contract.ts"
-import { credentials, owner, recoveryCodes } from "./Schema.ts"
+import { challenges, credentials, owner, recoveryCodes } from "./Schema.ts"
 
 /**
  * Issues a redacted enrollment token valid for 15 minutes while the installation has no enrolled owner.
@@ -72,7 +72,7 @@ export const checkRecoveryCode = Effect.fnUntraced(function*(call: Call, proof: 
 })
 
 /**
- * Checks the recovery proof and removes the owner's registered passkeys.
+ * Checks the recovery proof and revokes both owner sign-in methods and pending challenges.
  *
  * @stability unstable
  * @category mutations
@@ -80,5 +80,7 @@ export const checkRecoveryCode = Effect.fnUntraced(function*(call: Call, proof: 
  */
 export const resetOwner = Effect.fnUntraced(function*(call: Call, ownerId: string, proof: string) {
   yield* checkRecoveryCode(call, proof)
+  yield* call.tx.update(owner).set({ username: null, passwordHash: null }).where(eq(owner.id, ownerId))
+  yield* call.tx.delete(challenges)
   yield* call.tx.delete(credentials).where(eq(credentials.subject, ownerId))
 })

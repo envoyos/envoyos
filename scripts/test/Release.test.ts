@@ -431,6 +431,12 @@ it.effect("keeps provider credentials and inactive app files out of the edge con
     assert.strictEqual(host.home, "test.example.org")
     assert.equal(host.platformConnections, 24)
     assert.deepStrictEqual(host.httpsHosts, [])
+    const local = { ...defaults, OS_HTTPS: "managed", OS_DOMAIN: "workspace.localhost" }
+    const privateHost = yield* resolveEnvironment(project, Redacted.make(local))
+    assert.deepStrictEqual(privateHost.httpsHosts, addresses(local.OS_DOMAIN, false))
+    for (const invalid of [{ OS_HTTPS: "external" }, { OS_HOME_SUBDOMAIN: "home" }, { OS_HTTPS_APPS: "app" }]) {
+      assert.isTrue(yield* Effect.isFailure(resolveEnvironment(project, Redacted.make({ ...local, ...invalid }))))
+    }
     const managed = { ...defaults, OS_HTTPS: "managed", OS_HTTPS_APPS: "tide" }
     const secure = yield* resolveEnvironment(project, Redacted.make(managed))
     assert.deepStrictEqual(secure.httpsHosts, [...addresses(host.config.domain, false), "tide.test.example.org"])

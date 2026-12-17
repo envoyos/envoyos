@@ -19,7 +19,7 @@ import { authorize } from "@envoyos/workflows/Authority"
 import { initialStatus } from "@envoyos/workflows/DispatchPolicy"
 import { history, runs } from "@envoyos/workflows/Schema"
 import { locked, transition } from "@envoyos/workflows/Transitions"
-import { and, eq, inArray, isNull, sql } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm"
 import { Clock, Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -106,7 +106,10 @@ export const quarantine = Effect.fn("Recovery.quarantine")(function*() {
 export const inspect = Effect.fn("Recovery.inspect")(function*() {
   const db = yield* Database
   const [enrolled] = yield* db.select({ id: owner.id }).from(owner)
-    .innerJoin(credentials, eq(credentials.subject, owner.id)).where(isNull(owner.bootstrap)).limit(1)
+    .leftJoin(credentials, eq(credentials.subject, owner.id)).where(and(
+      isNull(owner.bootstrap),
+      or(isNotNull(credentials.id), and(isNotNull(owner.username), isNotNull(owner.passwordHash)))
+    )).limit(1)
   const held = and(eq(runs.status, "reconciling"), eq(runs.failure, recoveryHold))
   const pending = eq(connections.state, "quarantined")
 

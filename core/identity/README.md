@@ -1,12 +1,12 @@
 # Identity
 
-Home handles owner enrollment and passkey sign-in. Each application receives its own session so the same owner can move between apps without sharing an application cookie.
+Home handles owner enrollment, password and passkey sign-in. Each application receives its own session so the same owner can move between apps without sharing an application cookie.
 
 ## Enroll the first owner
 
 1. Open Home within 10 minutes of first startup. Use [protected setup](../../docs/platform/identity.md#enroll-the-owner) before exposing an unclaimed workspace publicly.
-2. Create a passkey and save the recovery codes somewhere you can reach without the installation.
-3. Add another passkey on a separate device. Open Console and complete the redirect through `/auth`.
+2. Choose a username and password and save the recovery codes somewhere you can reach without the installation.
+3. Optionally add a passkey on the permanent domain. Open Console and complete the redirect through `/auth`.
 
 ## Where to make changes
 

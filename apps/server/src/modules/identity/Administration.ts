@@ -11,7 +11,7 @@ import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { events, families, vault } from "@envoyos/identity/Schema"
 import { familyCookie } from "@envoyos/identity/Sessions"
 import { shares, shareUploads } from "@envoyos/sharing/Schema"
-import { and, desc, eq, gt } from "drizzle-orm"
+import { and, desc, eq, gt, isNotNull } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
 
@@ -86,11 +86,13 @@ export const administration = Effect.fnUntraced(
     if (!actor.fresh) return yield* denied
     if (op === "passkey-remove") {
       if (!Schema.is(credential)(input)) return yield* denied
-      yield* tx.select().from(owner).for("update")
+      const [account] = yield* tx.select({ password: isNotNull(owner.passwordHash) }).from(owner).for("update")
       const enrolled = yield* tx.select({ id: credentials.id }).from(credentials).where(
         eq(credentials.subject, actor.id)
       )
-      if (enrolled.length < 2 || !enrolled.some((row) => row.id === input.id)) return yield* denied
+      if ((!account?.password && enrolled.length < 2) || !enrolled.some((row) => row.id === input.id)) {
+        return yield* denied
+      }
       yield* tx.delete(credentials).where(eq(credentials.id, input.id))
       yield* tx.delete(families).where(eq(families.subject, actor.id))
       yield* audit(call, op, actor.id)

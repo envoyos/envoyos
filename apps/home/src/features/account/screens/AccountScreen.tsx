@@ -20,9 +20,14 @@ import {
   Ticket
 } from "@envoyos/ui/icons"
 import { Input } from "@envoyos/ui/input"
-import { Fragment, useState } from "react"
+import { Fragment, type ReactNode, useState } from "react"
 
 import { OwnerProfile } from "../components/OwnerProfile.tsx"
+import { PasswordFields, PasswordForm } from "../components/PasswordFields.tsx"
+
+function SetupForm({ children }: { children: ReactNode }) {
+  return <form method="post">{children}</form>
+}
 
 function MoreOptions() {
   const [options, setOptions] = useState(false)
@@ -50,7 +55,7 @@ export function AccountScreen({ preview = false, setup }: {
   preview?: boolean
   setup?: "browser" | "protected" | "recovery" | undefined
 }) {
-  const SetupFields = setup ? "form" : Fragment
+  const SetupFields = setup ? SetupForm : Fragment
   const owner = useOwner(preview || !!setup, "auth")
   const brand = identity?.apps.auth
   const workspace = owner?.name ?? (identity?.customName ? identity.name : undefined)
@@ -73,6 +78,7 @@ export function AccountScreen({ preview = false, setup }: {
         <h1>Revoke access?</h1>
         <p>Confirm the access you want to remove.</p>
         <p id="target"></p>
+        <PasswordForm action="verify-review" />
         <Button id="verify-review" variant="secondary" data-mode="login">
           <Fingerprint />Verify with passkey
         </Button>
@@ -87,8 +93,9 @@ export function AccountScreen({ preview = false, setup }: {
             <IdentityMark app="auth" size={56} fallback={owner?.image} />
           </div>
           <h1>{brand?.title ?? (workspace ? "Sign in to " + workspace : "Sign in")}</h1>
-          <p>{brand?.description ?? "Use your passkey to open your workspace."}</p>
-          <Button block shape="rounded" variant="primary" id="login" data-mode="login">
+          {brand?.description && <p>{brand.description}</p>}
+          {!setup && <PasswordForm action="login" />}
+          <Button block shape="rounded" variant="secondary" id="login" data-mode="login">
             <Fingerprint />Sign in with passkey
           </Button>
           {!preview && !setup && !location.search && owner && owner.setup !== "complete" && (
@@ -135,9 +142,12 @@ export function AccountScreen({ preview = false, setup }: {
             )}
             {setup === "recovery" ?
               (
-                <Button type="submit" variant="primary" data-mode="bootstrap">
-                  <Fingerprint />Create replacement passkey
-                </Button>
+                <>
+                  <PasswordFields create />
+                  <Button type="submit" variant="primary" data-mode="bootstrap">
+                    <KeyRound />Recover workspace
+                  </Button>
+                </>
               ) :
               setup && <OwnerProfile />}
           </SetupFields>
@@ -146,8 +156,17 @@ export function AccountScreen({ preview = false, setup }: {
               <Ticket />Accept invitation
             </Button>
             <Button variant="ghost" id="claim">Use an existing guest account</Button>
+            {!setup && (
+              <div className="grid gap-2 border-t border-hairline mt-2 pt-3">
+                <p>
+                  To recover your account, enter a recovery code above and choose new sign-in details. This removes all
+                  owner passkeys and signs out other devices.
+                </p>
+                <PasswordForm action="recover" />
+              </div>
+            )}
             <Button variant="secondary" data-mode="recover">
-              <KeyRound />Recover account
+              <KeyRound />Recover with a new passkey
             </Button>
           </div>
           {setup && (
@@ -160,14 +179,19 @@ export function AccountScreen({ preview = false, setup }: {
           <summary>
             <ShieldCheck size={17} />
             <span>
-              Manage owner access<small>Passkeys and recovery codes</small>
+              Manage owner access<small>Password, passkeys and recovery codes</small>
             </span>
             <ChevronRight size={15} />
           </summary>
-          <p>Verify your identity to manage your passkeys and recovery codes.</p>
-          <Button variant="primary" data-mode="login">
+          <p>Verify your identity before changing your sign-in details.</p>
+          <PasswordForm action="verify-owner" />
+          <Button variant="secondary" id="verify-owner" data-mode="login">
             <Fingerprint />Verify with passkey
           </Button>
+          <div className="border-t border-hairline pt-3">
+            <p>Save a new username and password to sign out other owner sessions.</p>
+            <PasswordForm action="change" />
+          </div>
           <Button variant="secondary" data-mode="add">
             <PlusIcon />Add passkey
           </Button>
@@ -197,6 +221,7 @@ export function AccountScreen({ preview = false, setup }: {
           Pairing code
           <Input id="pairing" autoComplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" />
         </label>
+        <PasswordForm action="verify-pairing" />
         <Button variant="secondary" id="verify-pairing">
           <Fingerprint />Verify with passkey
         </Button>

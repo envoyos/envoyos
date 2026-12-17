@@ -66,6 +66,7 @@ export const operatorHost = Effect.fn("Applications.operatorHost")(
       request,
       managed,
       edge: service("edge"),
+      https: service("https"),
       postgres: service("postgres")
     }
   }

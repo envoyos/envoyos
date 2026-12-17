@@ -1,7 +1,10 @@
 import { assert, layer } from "@effect/vitest"
+import { opaqueToken } from "@envoyos/crypto/Random"
 import { Database } from "@envoyos/database/Database"
+import type { Actor } from "@envoyos/identity/Contract"
 import { passkeys } from "@envoyos/identity/passkeys/index"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
+import { passwordAccess } from "@envoyos/identity/passkeys/Password"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { initializeSetup, reopenSetup } from "@envoyos/identity/passkeys/Setup"
 import { Clock, Effect, Redacted, Schema } from "effect"
@@ -26,46 +29,70 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Passkeys", (it) => {
       const [expired] = yield* db.select().from(owner)
       assert.strictEqual(expired.expiresAt, 0)
       const now = yield* Clock.currentTimeMillis
-      const command = (op: string, input: unknown) =>
-        db.transaction((tx) =>
-          passkeys({ tx, now, origin, actor: undefined, traceId: "passkeys", apps: [] }, op, input)
-        )
+      const password = opaqueToken()
+      const setup = { mode: "setup", username: "Casey", password, workspaceName: "Studio", displayName: "Casey" }
+      const access = (input: unknown, actor?: Actor) =>
+        db.transaction((tx) => passwordAccess({ tx, now, origin, actor, traceId: "owner", apps: [] }, input))
+      const command = (op: string, input: unknown, actor?: Actor, home = origin) =>
+        db.transaction((tx) => passkeys({ tx, now, origin: home, actor, traceId: "passkeys", apps: [] }, op, input))
 
-      const begin = command("begin", { mode: "bootstrap" }).pipe(Effect.flatMap(challenge))
-      assert.strictEqual((yield* Effect.flip(begin))._tag, "Unauthorized")
+      assert.isTrue(yield* Effect.isFailure(access(setup)))
       yield* reopenSetup
-      const stale = yield* begin
-      const complete = (index: 0 | 1, value: string) => command("finish", {
-        ...enrollment(index, value, origin),
-        workspaceName: "Studio",
-        displayName: "Casey"
-      })
-      yield* reopenSetup
-      assert.strictEqual((yield* Effect.flip(complete(0, stale.result.challenge)))._tag, "Unauthorized")
+      assert.isTrue(yield* Effect.isFailure(access({ ...setup, password: "short" })))
+      assert.isTrue(yield* Effect.isFailure(access({ ...setup, username: "bad name" })))
+      assert.isTrue(yield* Effect.isFailure(command("begin", { mode: "bootstrap" })))
 
+      const stale = Redacted.value(yield* issueBootstrap)
       const secret = Redacted.value(yield* issueBootstrap)
-      assert.strictEqual((yield* Effect.flip(begin))._tag, "Unauthorized")
-      const protectedStart = yield* command("begin", { mode: "bootstrap", secret }).pipe(Effect.flatMap(challenge))
-      yield* reopenSetup
-      assert.strictEqual((yield* Effect.flip(complete(0, protectedStart.result.challenge)))._tag, "Unauthorized")
-      const first = yield* begin
-      const second = yield* begin
+      assert.isTrue(yield* Effect.isFailure(access(setup)))
+      assert.isTrue(yield* Effect.isFailure(access({ ...setup, secret: stale })))
 
-      const outcomes = yield* Effect.all([
-        complete(0, first.result.challenge).pipe(Effect.result),
-        complete(1, second.result.challenge).pipe(Effect.result)
-      ], { concurrency: 2 })
-
+      const claim = access({ ...setup, secret }).pipe(Effect.result)
+      const outcomes = yield* Effect.all([claim, claim], { concurrency: 2 })
       assert.sameMembers(outcomes.map((result) => result._tag), ["Success", "Failure"])
-      assert.lengthOf(yield* db.select().from(credentials), 1)
+      const winner = outcomes.find((outcome) => outcome._tag === "Success")
+      assert(winner)
+      const { login, result } = winner.success
+      assert.lengthOf(result.codes!, 8)
+      assert.lengthOf(yield* db.select().from(credentials), 0)
       yield* initializeSetup
       const [enrolled] = yield* db.select().from(owner)
       assert.strictEqual(enrolled.workspaceName, "Studio")
-      assert.strictEqual(enrolled.displayName, "Casey")
+      assert.strictEqual(enrolled.username, "casey")
+      assert.notInclude(enrolled.passwordHash!, password)
       assert.isNull(enrolled.bootstrap)
-      assert.strictEqual((yield* Effect.flip(reopenSetup))._tag, "Unauthorized")
-      assert.strictEqual((yield* Effect.flip(issueBootstrap))._tag, "Unauthorized")
-      assert.strictEqual((yield* Effect.flip(begin))._tag, "Unauthorized")
+      assert.isTrue(yield* Effect.isFailure(reopenSetup))
+      assert.isTrue(yield* Effect.isFailure(issueBootstrap))
+      assert.isTrue(yield* Effect.isFailure(access({ ...setup, secret })))
+
+      const signIn = { mode: "login", username: "casey", password }
+      assert.isTrue(yield* Effect.isFailure(access({ ...signIn, password: opaqueToken() })))
+      assert.isTrue(yield* Effect.isFailure(access({ ...signIn, username: "someone" })))
+      assert.deepStrictEqual((yield* access(signIn)).login, login)
+
+      const add = { mode: "add" }
+      assert.isTrue(yield* Effect.isFailure(command("begin", add)))
+      assert.isTrue(yield* Effect.isFailure(command("begin", add, login, "https://workspace.localhost")))
+      const first = yield* command("begin", add, login).pipe(Effect.flatMap(challenge))
+      yield* command("finish", enrollment(0, first.result.challenge, origin), login)
+      assert.lengthOf(yield* db.select().from(credentials), 1)
+
+      const change = { ...signIn, mode: "change", password: opaqueToken() }
+      assert.isTrue(yield* Effect.isFailure(access(change, { ...login, fresh: false })))
+      assert.isTrue(yield* Effect.isFailure(access(change, { ...login, kind: "guest" })))
+      yield* access(change, login)
+      assert.isTrue(yield* Effect.isFailure(access(signIn)))
+      yield* access({ ...change, mode: "login" })
+      assert.lengthOf(yield* db.select().from(credentials), 1)
+
+      const recover = { ...signIn, mode: "recover", secret: result.codes![0] }
+      const recovered = yield* access(recover)
+      assert.notDeepEqual(recovered.result.codes, result.codes)
+      assert.isTrue(yield* Effect.isFailure(access(recover)))
+      assert.lengthOf(yield* db.select().from(credentials), 0)
+      assert.deepStrictEqual((yield* access(signIn)).login, login)
+      const [reset] = yield* db.select().from(owner)
+      assert.notStrictEqual(enrolled.passwordHash, reset.passwordHash)
     }).pipe(Effect.provide(runtime))
   }))
 })

@@ -50,6 +50,7 @@ exec caddy run --config /tmp/edge.caddy --adapter caddyfile`
     issuer: "https://api.example.test",
     managed: true,
     server: "",
+    https: Effect.die("Unexpected local HTTPS request"),
     edge: Effect.succeed(edge),
     postgres: Effect.die("Static tool required PostgreSQL"),
     request: () => Effect.die("Static route required Core")

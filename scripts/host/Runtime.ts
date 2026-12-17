@@ -57,6 +57,8 @@ export const runtime = Effect.fnUntraced(function*(host: Host, target: Slot) {
   const proxy = host.httpsHosts.length ? ["https"] : []
   const env = {
     HTTPS_HOSTS: host.httpsHosts.join(", "),
+    HTTPS_BIND: config.domain === "workspace.localhost" ? "127.0.0.1:443:443" : "443:443",
+    HTTP_BIND: config.domain === "workspace.localhost" ? "127.0.0.1::80" : "80:80",
     BACKUP_ENV: backup,
     OS_LOG_MAX_SIZE_MB: String(host.limits.OS_LOG_MAX_SIZE_MB),
     OS_LOG_MAX_FILES: String(host.limits.OS_LOG_MAX_FILES),

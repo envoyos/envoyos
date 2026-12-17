@@ -140,7 +140,13 @@ export const resolveEnvironment = Effect.fnUntraced(function*(project: string, s
   }
   const managed = values.OS_HTTPS === "managed"
   const labels = values.OS_HTTPS_APPS ? values.OS_HTTPS_APPS.split(",") : []
-  if (managed && /\.(localhost|test|local|invalid|internal|example|lan)$/.test(config.domain)) {
+  if (config.domain === "workspace.localhost" && (!managed || home !== config.domain || labels.length)) {
+    return yield* Effect.fail("The private setup hostname requires local HTTPS without app or Home labels.")
+  }
+  if (
+    managed && config.domain !== "workspace.localhost" &&
+    /\.(localhost|test|local|invalid|internal|example|lan)$/.test(config.domain)
+  ) {
     return yield* Effect.fail("Managed HTTPS requires a public domain. Use external HTTPS for private domains.")
   }
   if (managed && values.OS_ROUTING === "wildcard") {

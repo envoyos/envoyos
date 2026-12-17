@@ -104,7 +104,7 @@ Each router owns one React runtime per principal, app and grant revision. Share 
 
 ## Terminal
 
-Set `OS_DOMAIN` to your installation hostname. Set `HTTPS_PORT` if you use a port other than 443. Run `pnpm envoyos doctor`, then `pnpm envoyos login`. On Home, open `/auth`, choose **More options** and **Pair a device**, then verify with your owner passkey. Check the code and requested permissions before approving. If verification expires, verify again and review the same code. The OS credential store holds the read-only token for up to 30 days.
+Set `OS_DOMAIN` to your installation hostname. Set `HTTPS_PORT` if you use a port other than 443. Run `pnpm envoyos doctor`, then `pnpm envoyos login`. On Home, open `/auth`, choose **More options** and **Pair a device**, then verify with your owner password or passkey. Check the code and requested permissions before approving. If verification expires, verify again and review the same code. The OS credential store holds the read-only token for up to 30 days.
 
 Use `apps list`, `apps inspect <id>`, `jobs list`, `machines`, `backup status` and `logs --follow` after `pnpm envoyos`. Add `--json` for scripts. Clients, invites, shares and bindings support list and revoke by ID. Confirm changes in the browser. Logout revokes the current device. Run migrations separately with the privileged operator profile.
 

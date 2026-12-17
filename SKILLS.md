@@ -68,7 +68,7 @@ Use `config example --app home` or substitute `auth`, `console` or `share` to li
 ## Enroll and verify
 
 1. Before starting a public install, use protected setup or restrict traffic to the owner. Check `https://api.<domain>/health/ready` and verify the certificate and permanent Home hostname.
-2. Follow the [first installation checklist](docs/operations/setup.md). In browser mode the first visitor can claim a fresh installation for 10 minutes. Never reopen this window without the owner’s approval. For protected enrollment have them run bootstrap privately. They choose the workspace name and logo, create their own passkey, save the recovery codes offline and add a second passkey.
+2. Follow the [first installation checklist](docs/operations/setup.md). In browser mode the first visitor can claim a fresh installation for 10 minutes. Never reopen this window without the owner’s approval. For protected enrollment have them run bootstrap privately. They choose the workspace name and logo, create their own username and password and save recovery codes offline. They can add a passkey later on a permanent domain.
 3. Test a fresh sign-in, Console, enabled apps and a denied request without a session. Verify disabled hosts stay unavailable. Exercise a sample share and revoke it. Check branding, selected providers and persistence across an approved restart.
 4. Verify an isolated restore of the database and files. Report any untested provider or recovery step. Leave the owner a secret-free record of URLs, versions, health results, backup location, restore evidence and routine commands.
 

@@ -13,7 +13,7 @@ import { installation, origins } from "@envoyos/react/Branding"
 import { bindTheme, initializeTheme } from "@envoyos/ui/theme"
 import { RouterProvider } from "@tanstack/react-router"
 import { Effect } from "effect"
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 
 import { type bind, connect } from "./lib/atomRegistry.ts"
@@ -37,7 +37,7 @@ const origin = origins("app").api
 const consoleName = installation?.apps.console?.name ?? "Console"
 const controls = scenario && <PreviewPanel app="Console" scenarios={scenarios} state={scenario} />
 
-function ConsoleEntry() {
+function ConsoleEntry({ fallback }: { fallback?: ReactNode }) {
   const owner = useOwner(false, "console")
   const setup = owner && owner.setup !== "complete"
 
@@ -48,7 +48,7 @@ function ConsoleEntry() {
   if (owner === undefined || setup) {
     return <main role="status" className="grid min-h-dvh place-items-center">Opening Console…</main>
   }
-  return <Denied />
+  return fallback ?? <Denied />
 }
 
 function Denied() {
@@ -101,7 +101,11 @@ const start = Effect.gen(function*() {
   }
 
   root.render(
-    <Launch surface="console" signedOut={<ConsoleEntry />} unavailable={<ConsoleEntry />}>
+    <Launch
+      surface="console"
+      signedOut={<ConsoleEntry />}
+      unavailable={(fallback) => <ConsoleEntry fallback={fallback} />}
+    >
       {(session) => <Console create={() => connect(origin, session)} />}
     </Launch>
   )

@@ -90,7 +90,7 @@ it.effect("separates trusted visitors and keeps webhook traffic out of sign-in a
       RATE_LIMIT_SECURITY_RPM: "1",
       RATE_LIMIT_WEBHOOKS_RPM: "1"
     })
-    const login = (ip: string) => client.post("/identity/begin", {
+    const login = (ip: string, operation = "begin") => client.post("/identity/" + operation, {
       headers: { host: domain, origin: "https://" + domain, "cf-connecting-ip": ip },
       body: HttpBody.text("{}", "application/json")
     })
@@ -100,6 +100,6 @@ it.effect("separates trusted visitors and keeps webhook traffic out of sign-in a
     const write = yield* client.post("/system/unknown", { headers: { host: api, "cf-connecting-ip": "192.0.2.1" } })
     assert.notStrictEqual(write.status, 429)
     assert.notStrictEqual((yield* login("192.0.2.1")).status, 429)
-    assert.strictEqual((yield* login("192.0.2.1")).status, 429)
+    assert.strictEqual((yield* login("192.0.2.1", "password")).status, 429)
     assert.notStrictEqual((yield* login("192.0.2.2")).status, 429)
   }))

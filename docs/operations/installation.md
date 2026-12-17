@@ -6,7 +6,7 @@ Use a Linux AMD64 or ARM64 host with Docker Engine, Compose v2 and tar. Run host
 
 ## First install
 
-For one command with managed HTTPS, see [install with curl](quick-install.md). On a fresh installation the first visitor can claim the workspace for 10 minutes from API startup. Use `--protected-setup` on a public host or restrict access until you finish.
+For managed HTTPS or a private trial without DNS, [install with curl](quick-install.md). The script requires private proof of ownership. If you invoke the CLI directly, use `--protected-setup` on a public host. Otherwise anyone can claim a new installation during the first 10 minutes.
 
 Follow the [first installation checklist](setup.md) for both methods. For Dokploy, use the [signed Compose template](dokploy.md). For a standalone VPS, verify the CLI below and run these commands in an empty private directory. Replace the example domain with yours. Omit `--home-subdomain` to use the apex.
 
@@ -17,7 +17,7 @@ envoyos setup
 envoyos bootstrap
 ```
 
-Omit all flags for guided routing, storage and backup choices. Enroll your passkey at Home, then run `envoyos kit`. Copy the encrypted file from `backups/` to another device. Keep the passphrase separately. The kit includes host configuration, credentials, state and branding. Preserve signed release files, database archives and external objects separately. Make a fresh kit after installation or app changes.
+Omit all flags for guided routing, storage and backup choices. Set your username and password at Home and save your recovery codes, then run `envoyos kit`. Copy the encrypted file from `backups/` to another device. Keep the passphrase separately. The kit includes host configuration, credentials, state and branding. Preserve signed release files, database archives and external objects separately. Make a fresh kit after installation or app changes.
 
 ### Review settings before deployment
 

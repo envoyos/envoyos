@@ -145,11 +145,27 @@ services:
     depends_on: {edge: {condition: service_healthy}}
     networks: [edge]
     cap_add: [NET_BIND_SERVICE]
-    ports: ["80:80", "443:443"]
+    ports: ["${HTTP_BIND:-80:80}", "${HTTPS_BIND:-443:443}"]
     volumes: [certificates:/data]
-    configs:
-      - source: public_proxy
-        target: /etc/caddy/Caddyfile
+    # Compose cannot mount inline configs into a read-only container.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        exec caddy run --config - --adapter caddyfile <<EOF
+        $$CADDYFILE
+        EOF
+    environment:
+      CADDYFILE: |
+        {
+          admin off
+          persist_config off
+          servers {
+            protocols h1 h2
+          }
+        }
+        ${HTTPS_HOSTS:-localhost} {
+          reverse_proxy edge:8080
+        }
 
   agent:
     <<: *app
@@ -192,20 +208,6 @@ services:
       - staging:/var/lib/postgresql
       - archive:/archive
       - reports:/reports
-
-configs:
-  public_proxy:
-    content: |
-      {
-        admin off
-        persist_config off
-        servers {
-          protocols h1 h2
-        }
-      }
-      ${HTTPS_HOSTS:-localhost} {
-        reverse_proxy edge:8080
-      }
 
 volumes:
   certificates: {}

@@ -75,7 +75,7 @@ function launch(surface: Surface) {
 export function Launch({ surface, signedOut, unavailable, children }: {
   surface: Surface
   signedOut: ReactNode
-  unavailable?: ReactNode
+  unavailable?: (fallback: ReactNode) => ReactNode
   children: (session: SystemBootstrap) => ReactNode
 }) {
   const [atom] = useState(() => launch(surface))
@@ -90,7 +90,7 @@ export function Launch({ surface, signedOut, unavailable, children }: {
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) location.reload()
     }
-    // A passkey switch replaces the session family. Do not retain the old desktop on a network error.
+    // An account switch replaces the session family. Do not retain the old desktop on a network error.
     const identity = surface === "home" && "BroadcastChannel" in window
       ? new BroadcastChannel("envoyos.identity")
       : null
@@ -122,9 +122,8 @@ export function Launch({ surface, signedOut, unavailable, children }: {
   const denied = Predicate.isTagged(error, "Forbidden")
   const stale = Predicate.isTagged(error, "StaleRelease")
   const verified = Option.getOrUndefined(AsyncResult.value(result))
-  if (!verified && unavailable && Predicate.isTagged(error, "Unavailable")) return unavailable
   if (!verified || denied || stale) {
-    return (
+    const fallback = (
       <main className="grid min-h-dvh place-content-center gap-3 text-center">
         <p role="alert">
           {denied ? "Owner access required" : stale ? "This app needs to reload." : "Couldn’t reach the workspace."}
@@ -136,6 +135,7 @@ export function Launch({ surface, signedOut, unavailable, children }: {
         )}
       </main>
     )
+    return unavailable && Predicate.isTagged(error, "Unavailable") ? unavailable(fallback) : fallback
   }
 
   const { session, generation } = verified

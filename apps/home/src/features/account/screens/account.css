@@ -51,7 +51,15 @@
   }
 
   & #welcome #login {
-    @apply mt-3 min-h-10 bg-ink text-on-ink text-sm shadow-control hover:bg-ink-hover active:opacity-85;
+    @apply mt-0 min-h-10 text-sm;
+  }
+
+  & #welcome form {
+    @apply mt-2;
+  }
+
+  & .access-panel:has(#request:not(:empty)) #pairing-options form {
+    @apply hidden;
   }
 
   & #welcome #login svg {

@@ -29,7 +29,9 @@ function bucket(method: string, path: string) {
   if (path === "/mcp") return "mcp"
   if (path.startsWith("/installed/")) return "installed"
   return path.startsWith("/worker/") ? "worker" : method === "POST" &&
-      ["/identity/begin", "/identity/finish", "/identity/inspect", "/identity/approve"].includes(path)
+      ["/identity/begin", "/identity/finish", "/identity/password", "/identity/inspect", "/identity/approve"].includes(
+        path
+      )
     ? "security"
     : path === "/docs"
     ? "docs"

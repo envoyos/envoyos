@@ -9,6 +9,21 @@ import { Effect, Schema } from "effect"
 
 import { docker, type OperatorHost } from "./AppOperator.ts"
 
+// The temporary names resolve to the browser's loopback. Probe the TLS service on the
+// project network with the same Host, SNI and CA the browser will use.
+const localProbe = `
+  const fs = require("node:fs")
+  const [name, path] = process.argv.slice(1)
+  const req = require("node:https").get({
+    hostname: "https", servername: name, headers: { host: name },
+    ca: fs.readFileSync(0), path, signal: AbortSignal.timeout(10000)
+  }, res => {
+    if (res.statusCode !== 200 || res.headers["x-envoyos-host"] !== name) process.exit(1)
+    res.pipe(process.stdout)
+  })
+  req.on("error", () => process.exit(1))
+`
+
 /** @internal */
 export function managedLabel(domain: string, origin: string) {
   const label = origin.slice(8).split(".")[0]
@@ -25,6 +40,9 @@ export const proveRoutes = Effect.fn("Host.proveRoutes")(function*(
   names: ReadonlyArray<string>
 ) {
   const edge = yield* host.edge
+  const ca = host.domain === "workspace.localhost"
+    ? yield* docker(["exec", yield* host.https, "cat", "/data/caddy/pki/authorities/local/root.crt"])
+    : undefined
   const nonce = secretHex()
   const proof = secretHex()
   const file = "/tmp/checks/.well-known/envoyos/" + nonce
@@ -39,8 +57,13 @@ export const proveRoutes = Effect.fn("Host.proveRoutes")(function*(
     file
   ], proof)
 
-  yield* Effect.forEach(names, (name) =>
-    Effect.tryPromise({
+  yield* Effect.forEach(names, (name) => {
+    if (ca) {
+      return docker(["exec", "-i", edge, "node", "-e", localProbe, name, "/.well-known/envoyos/" + nonce], ca).pipe(
+        Effect.flatMap((body) => body === proof ? Effect.void : Effect.fail("Private HTTPS route failed for " + name))
+      )
+    }
+    return Effect.tryPromise({
       try: async (signal) => {
         const response = await fetch("https://" + name + "/.well-known/envoyos/" + nonce, {
           redirect: "error",
@@ -66,13 +89,14 @@ export const proveRoutes = Effect.fn("Host.proveRoutes")(function*(
       verified ?
         Effect.void :
         Effect.fail(name + " did not reach this installation. Check the route and preserve the Host header.")
-    )), { concurrency: 3, discard: true }).pipe(
-      Effect.ensuring(
-        docker(["exec", edge, "rm", "-f", file]).pipe(
-          Effect.catch(() => Effect.logWarning("Could not remove an expired edge challenge."))
-        )
+    ))
+  }, { concurrency: 3, discard: true }).pipe(
+    Effect.ensuring(
+      docker(["exec", edge, "rm", "-f", file]).pipe(
+        Effect.catch(() => Effect.logWarning("Could not remove an expired edge challenge."))
       )
     )
+  )
 })
 
 /** @internal */

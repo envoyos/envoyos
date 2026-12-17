@@ -118,7 +118,8 @@ function bindExample(root: HTMLElement, state: string) {
 
   root.addEventListener("submit", (event) => {
     event.preventDefault()
-    open("codes")
+    const action = event.target instanceof HTMLFormElement ? event.target.dataset.password : undefined
+    open(!action || action === "recover" ? "codes" : "signed")
   }, { signal })
 
   root.addEventListener("click", (event) => {

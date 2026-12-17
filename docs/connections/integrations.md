@@ -10,7 +10,7 @@ This follows [Executor's account model](https://executor.sh/docs/concepts/provid
 
 Use the [vault](../platform/identity.md) on every API and scheduler process. The installer creates a private key ring. For a [manual host](../operations/host.md), supply the encrypted ring before starting the services. Development Compose reads `.env.dev.local`. Keep these files private. Set `ENVIRONMENT` consistently on every process and in the operator shell. It defaults to `production`. Local Compose uses `development`.
 
-Open `/docs` on the central API host. Use a system owner session, a recent passkey verification for changes, and the session's `x-csrf` proof on POST requests. Use `connectionClient` from `@envoyos/client/Client` with the API origin for typed access.
+Open `/docs` on the central API host. Use a system owner session, recent password or passkey verification for changes, and the session's `x-csrf` proof on POST requests. Use `connectionClient` from `@envoyos/client/Client` with the API origin for typed access.
 
 1. Search `GET /system/integrations/operations?q=calendar`. Inspect `GET /system/integrations/operations/google.calendar.events.list` for input and output schemas.
 2. Connect the account. Use the provider instructions below. Verify the returned identity in `GET /system/connections`.

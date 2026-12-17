@@ -114,6 +114,7 @@ export const identity = HttpApiGroup.make("identity").add(
       operation: Schema.Literals([
         "begin",
         "finish",
+        "password",
         "codes",
         "logout",
         "sessions",

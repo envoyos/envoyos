@@ -12,6 +12,7 @@ import { databaseReason } from "@envoyos/database/DatabaseError"
 import { access, suspendAccess } from "@envoyos/identity/access/index"
 import { audit, Unauthorized } from "@envoyos/identity/Contract"
 import { passkeys } from "@envoyos/identity/passkeys/index"
+import { passwordAccess } from "@envoyos/identity/passkeys/Password"
 import { families, flows, vault } from "@envoyos/identity/Schema"
 import { appCookie, familyCookie, login, resolve } from "@envoyos/identity/Sessions"
 import * as Bindings from "@envoyos/integrations/Bindings"
@@ -65,11 +66,8 @@ export const commands = (config: ServerConfig) =>
         Effect.fnUntraced(function*({ params, payload }) {
           const op = params.operation
 
-          if (
-            config.role === "recovery" && op === "begin" && payload.mode !== "bootstrap" && payload.mode !== "login"
-          ) {
-            return reject
-          }
+          if (config.role === "recovery" && op !== "password") return reject
+          if (op === "password" && (config.role === "recovery") !== (payload.mode === "restore")) return reject
 
           const request = yield* HttpServerRequest.HttpServerRequest
           const host = request.headers.host
@@ -122,14 +120,22 @@ export const commands = (config: ServerConfig) =>
               : []
             const call = { ...base, actor: session?.actor, installed }
 
-            if (op === "begin" || op === "finish" || op === "codes") {
-              const result = yield* passkeys(call, op, payload)
-              const response = HttpServerResponse.jsonUnsafe(result.result)
+            if (op === "password" || op === "begin" || op === "finish" || op === "codes") {
+              const result = op === "password"
+                ? yield* passwordAccess(call, payload)
+                : yield* passkeys(call, op, payload)
+              const response = HttpServerResponse.jsonUnsafe(result.result, {
+                headers: { "cache-control": "no-store" }
+              })
+              if (op === "password" && config.role === "recovery") return response
               if (!("login" in result) || !result.login) return response
               if ("bootstrap" in result && result.bootstrap && payload.avatar !== undefined) {
                 yield* savePortrait(call, result.login.id, payload.avatar)
               }
 
+              if ("changed" in result && result.changed) {
+                yield* tx.delete(families).where(eq(families.subject, result.login.id))
+              }
               if ("recover" in result && result.recover) {
                 yield* tx.delete(flows)
                 yield* tx.delete(families)

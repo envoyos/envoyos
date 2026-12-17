@@ -5,6 +5,7 @@ import { Database, type Transaction } from "@envoyos/database/Database"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { guests, invitations, workspaceGrants } from "@envoyos/identity/access/Schema"
 import { issueBootstrap } from "@envoyos/identity/passkeys/Owner"
+import { passwordAccess } from "@envoyos/identity/passkeys/Password"
 import { credentials, owner } from "@envoyos/identity/passkeys/Schema"
 import { login, resolve } from "@envoyos/identity/Sessions"
 import * as Connections from "@envoyos/integrations/Connections"
@@ -48,7 +49,7 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
       yield* Effect.gen(function*() {
         const db = yield* Database
 
-        yield* db.insert(owner).values({ id: account })
+        yield* db.insert(owner).values({ id: account, username: "previous", passwordHash: opaqueToken() })
         yield* db.insert(credentials).values({
           subject: account,
           id: randomUUID(),
@@ -235,14 +236,24 @@ layer(Postgres.storage, { timeout: "90 seconds" })("Restored installation", (it)
         assert.isTrue(yield* Effect.isFailure(reviewConnection(work.id)))
         assert.isFalse((yield* inspect()).ownerEnrolled)
 
-        yield* issueBootstrap
+        const [quarantined] = yield* db.select().from(owner)
+        assert.isNull(quarantined.passwordHash)
+        assert.isNull(quarantined.username)
+        const secret = Redacted.value(yield* issueBootstrap)
         yield* db.update(isolation).set({ phase: "restored" })
 
         yield* admit(true)
         assert.isTrue(yield* Effect.isFailure(admit(false)))
         assert.isTrue(yield* Effect.isFailure(release(result.point, 4)))
 
+        const restore = { mode: "restore", username: "restored", password: opaqueToken(), secret }
+        const enroll = (input: unknown) => db.transaction((tx) => passwordAccess(call(tx), input))
+        assert.isTrue(yield* Effect.isFailure(enroll({ ...restore, secret: opaqueToken() })))
+        assert.isTrue(yield* Effect.isFailure(enroll({ ...restore, mode: "setup", workspaceName: "New" })))
+        yield* enroll(restore)
+        assert.isTrue(yield* Effect.isFailure(enroll(restore)))
         const report = yield* inspect()
+        assert.isTrue(report.ownerEnrolled)
 
         assert.strictEqual(report.counts.accounts, 2)
         assert.strictEqual(report.counts.workflows, 4)

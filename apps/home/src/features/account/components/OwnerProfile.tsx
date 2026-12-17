@@ -1,5 +1,5 @@
 /**
- * Public workspace identity and the owner's passkey name.
+ * Public workspace identity and private owner sign-in.
  * @stability unstable
  * @since 0.0.1
  */
@@ -10,6 +10,8 @@ import { Input } from "@envoyos/ui/input"
 import { Spinner } from "@envoyos/ui/spinner"
 import { Effect } from "effect"
 import { useRef, useState } from "react"
+
+import { PasswordFields } from "./PasswordFields.tsx"
 
 // Crop locally so the original photo and its metadata never leave the browser.
 const crop = Effect.fnUntraced(function*(file: File, canvas: HTMLCanvasElement) {
@@ -126,6 +128,7 @@ export function OwnerProfile() {
         Display name
         <Input id="owner-name" placeholder="Your name" autoComplete="name" maxLength={64} />
       </label>
+      <PasswordFields create />
       <input type="hidden" id="owner-photo" value={photo} disabled={busy} />
       {feedback && <p role="alert" className="text-xs text-danger">{feedback}</p>}
       <Button type="submit" variant="primary" className="min-h-9 rounded-lg" data-mode="bootstrap">

@@ -14,22 +14,8 @@ const challenge = Schema.Struct({ challenge: Schema.String, options: Schema.Unkn
  * @category operations
  * @since 0.0.1
  */
-export const authenticate = Effect.fnUntraced(function*(mode: string, secret: string, onPrompt?: () => void) {
-  const workspaceName = mode === "bootstrap"
-    ? document.querySelector<HTMLInputElement>("#workspace-name")?.value.trim()
-    : undefined
-  const displayName = mode === "bootstrap"
-    ? document.querySelector<HTMLInputElement>("#owner-name")?.value.trim() || undefined
-    : undefined
-  const avatar = mode === "bootstrap"
-    ? document.querySelector<HTMLInputElement>("#owner-photo")?.value || undefined
-    : undefined
-
-  const start = yield* post("begin", { mode, secret, displayName }).pipe(
-    Effect.mapError((error) => mode === "bootstrap" && error === "Access denied" ? "Setup refused" : error),
-    Effect.flatMap(Schema.decodeUnknownEffect(challenge))
-  )
-  onPrompt?.()
+export const authenticate = Effect.fnUntraced(function*(mode: string, secret: string) {
+  const start = yield* post("begin", { mode, secret }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(challenge)))
   const credential = yield* Effect.tryPromise((signal) =>
     mode === "login"
       ? navigator.credentials.get({
@@ -49,9 +35,6 @@ export const authenticate = Effect.fnUntraced(function*(mode: string, secret: st
   if (!(credential instanceof PublicKeyCredential)) return yield* Effect.fail("Passkey required")
   return yield* post("finish", {
     challenge: start.challenge,
-    credential: credential.toJSON(),
-    workspaceName,
-    displayName,
-    avatar
+    credential: credential.toJSON()
   })
 })

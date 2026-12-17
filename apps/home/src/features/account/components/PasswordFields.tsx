@@ -1,0 +1,62 @@
+/**
+ * Keep credentials in the submitted form and out of client state.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Button } from "@envoyos/ui/button"
+import { Input } from "@envoyos/ui/input"
+
+/** @internal */
+export function PasswordFields({ create = false }: { create?: boolean }) {
+  return (
+    <>
+      <label>
+        Username
+        <Input
+          name="username"
+          required
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          minLength={3}
+          maxLength={32}
+          pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{2,31}"
+          title="3–32 characters. Start with a letter or number. You can also use dots, underscores and hyphens."
+        />
+      </label>
+      <label>
+        {create ? "New password" : "Password"}
+        <Input
+          name="password"
+          type="password"
+          required
+          autoComplete={create ? "new-password" : "current-password"}
+          minLength={15}
+          maxLength={128}
+          placeholder={create ? "At least 15 characters" : undefined}
+        />
+      </label>
+    </>
+  )
+}
+
+/** @internal */
+export function PasswordForm({ action }: {
+  action: "login" | "verify-review" | "verify-pairing" | "verify-owner" | "recover" | "change"
+}) {
+  const create = action === "change" || action === "recover"
+  const label = action === "login" ?
+    "Sign in" :
+    action === "change" ?
+    "Save new sign-in" :
+    action === "recover"
+    ? "Reset with recovery code"
+    : "Verify with password"
+
+  return (
+    <form method="post" className="w-full text-left" data-password={action}>
+      <PasswordFields create={create} />
+      <Button type="submit" variant={action === "login" ? "primary" : "secondary"}>{label}</Button>
+    </form>
+  )
+}

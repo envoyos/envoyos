@@ -2,7 +2,7 @@ import { AccessPanel } from "@envoyos/react-host/AccessPanel"
 import { useOwner } from "@envoyos/react-host/Owner"
 import { previewState } from "@envoyos/react-host/Preview"
 import { brandImageAt, installation } from "@envoyos/react/Branding"
-import { useLayoutEffect, useRef } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 import { Preview, scenarios } from "../../../preview/AccountPreview.tsx"
 import { bindAccount } from "../account.ts"
@@ -10,6 +10,19 @@ import { AccountScreen } from "./AccountScreen.tsx"
 
 function WorkspaceSetup() {
   const profile = useOwner(false, "auth")
+  const [proof, setProof] = useState("")
+  useLayoutEffect(() => {
+    function takeProof() {
+      if (!/^#setup=[a-zA-Z0-9_-]{43}$/.test(location.hash)) return
+      setProof(location.hash.slice(7))
+      history.replaceState(history.state, "", location.pathname + location.search)
+    }
+
+    takeProof()
+    window.addEventListener("hashchange", takeProof)
+    return () => window.removeEventListener("hashchange", takeProof)
+  }, [])
+
   if (profile === undefined) {
     return (
       <AccessPanel showHeader={false}>
@@ -59,16 +72,23 @@ function WorkspaceSetup() {
     )
   }
 
-  return <Ceremony setup={profile.setup} remaining={profile.remaining} />
+  return (
+    <Ceremony
+      setup={profile.setup}
+      remaining={profile.remaining}
+      proof={profile.setup === "protected" ? proof : ""}
+    />
+  )
 }
 
-function Ceremony({ setup, remaining }: {
+function Ceremony({ setup, remaining, proof }: {
+  proof?: string
   setup?: "browser" | "protected" | "recovery" | undefined
   remaining?: number | undefined
 }) {
   const root = useRef<HTMLDivElement>(null)
 
-  useLayoutEffect(() => bindAccount(root.current!, remaining), [remaining])
+  useLayoutEffect(() => bindAccount(root.current!, remaining, proof), [remaining, proof])
 
   return (
     <div ref={root}>
@@ -80,7 +100,7 @@ function Ceremony({ setup, remaining }: {
 /** @internal */
 export function SignIn() {
   const parameters = new URLSearchParams(location.search)
-  const setup = !location.hash && parameters.has("setup") &&
+  const setup = (!location.hash || /^#setup=[a-zA-Z0-9_-]{43}$/.test(location.hash)) && parameters.has("setup") &&
     [...parameters.keys()].every((key) => key === "setup" || key === "destination")
   const previewOnly = [...parameters.keys()].every((key) => key === "preview")
   const scenario = previewState("auth", scenarios, previewOnly)
@@ -99,7 +119,7 @@ export function SignIn() {
 
     document.title = setup ? "Set up workspace" : brand?.seoTitle ?? "Sign in"
     const description = brand?.seoDescription ?? brand?.description ??
-      "Sign in with a passkey or recover account access."
+      "Sign in with your password or passkey, or recover account access."
     apply("link[rel=\"manifest\"]", "href", "/assets/auth.webmanifest")
     apply("link[rel=\"canonical\"]", "href", brand?.origin)
     if (brand?.icon) {

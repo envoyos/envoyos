@@ -19,7 +19,7 @@ http://{$DOMAIN}:8080 {
 	handle /assets/* {
 		file_server
 	}
-	@ceremony path /identity/begin /identity/finish /public/owner.json
+	@ceremony path /identity/password /public/owner.json
 	handle @ceremony {
 		reverse_proxy enrollment:8080
 	}

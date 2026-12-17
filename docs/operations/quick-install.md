@@ -2,7 +2,7 @@
 
 Use a signed release that includes the server options in `install.sh --help`. Older releases only install the CLI. Pick a permanent domain before you create a passkey. The examples use `example.org` and a release tag in `TAG`.
 
-**During the first 10 minutes, whoever registers a passkey first becomes the permanent owner.** For a public VPS, add `--protected-setup` or restrict access to your address until you have registered. Setup closes permanently after enrollment. Restarting containers never renews it.
+The Linux installer protects setup with a one-use secret. Keep the terminal and setup link private. The installer creates the database passwords, signing keys and configuration files. You choose your own username and password in Home.
 
 ## Choose the host
 
@@ -16,7 +16,13 @@ Use a signed release that includes the server options in `install.sh --help`. Ol
 
 Use AMD64 or ARM64 Linux with a local Docker Engine at `/var/run/docker.sock`, Compose 2.30 or newer, curl, tar, OpenSSL 3 and standard Linux tools including getent. The agent has administrative access through the Docker socket. Use a trusted host. The installer warns below 2 CPUs, 2 GB of memory, or 10 GiB free on the destination filesystem. These are planning hints. Allow additional space on Docker's filesystem for images, data, update copies and [backups](installation.md#automatic-backups).
 
-## Prepare DNS
+## Try it without a domain
+
+Use `sh install.sh --local --check`, then `sh install.sh --local` on Linux. This binds HTTPS to `127.0.0.1:443`. It uses `workspace.localhost` and its subdomains. Leave port 443 and the edge port free. Public DNS, inbound ports, app hostnames and passkeys are unnecessary. Use a fresh installation with a permanent domain for apps and passkeys. There is no in-place domain switch yet.
+
+Trust only the exported public `workspace.crt` in a dedicated browser profile. This is a certificate authority. Remove it when finished. For a remote machine, copy the certificate over SSH, check its SHA-256 fingerprint against the installer output and keep a tunnel open from the browser machine. For example, run `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:443:127.0.0.1:443 user@server` with permission to bind local port 443. Never copy the CA private key or bypass a certificate warning. Open the private link in the trusted profile.
+
+## Prepare DNS for a permanent installation
 
 Point the domain and `api`, `console`, `share` and `mcp` subdomains at the host. Use `--home-subdomain` for `home.example.org` instead of the apex. Set AAAA records only if IPv6 reaches the same host. For a home server, forward TCP 80 and 443 to its stable LAN address and check that the host can reach the same HTTPS addresses. No database or Docker ports need public access.
 
@@ -27,10 +33,10 @@ Use a private account with Docker access. [Verify the first download](publishing
 ```sh
 url="https://github.com/envoyos/envoyos/releases/download/${TAG:?Set TAG to a published release}/install.sh"
 curl -fsSL "$url" | sh -s -- --domain example.org --check
-curl -fsSL "$url" | sh -s -- --domain example.org --protected-setup
+curl -fsSL "$url" | sh -s -- --domain example.org
 ```
 
-For a dedicated host you can keep private during setup, omit `--protected-setup` and go directly to Home or Console. On a fresh Ubuntu 22.04/24.04 or Debian 12/13 systemd host, run as root and add `--install-docker` to both commands if Docker is missing. This adds the [Docker apt repository](https://docs.docker.com/engine/install/ubuntu/), installs Engine, CLI, containerd, Buildx and Compose and enables Docker at boot. It refuses conflicting packages or existing Docker state. Install Docker yourself on other distributions.
+On a fresh Ubuntu 22.04/24.04 or Debian 12/13 systemd host, run as root and add `--install-docker` to both commands if Docker is missing. This adds the [Docker apt repository](https://docs.docker.com/engine/install/ubuntu/), installs Engine, CLI, containerd, Buildx and Compose and enables Docker at boot. It refuses conflicting packages or existing Docker state. Install Docker yourself on other distributions.
 
 - `--check` checks DNS resolution, listening TCP ports, system resources, destination and Docker prerequisites without writing files. It cannot prove external routing, certificate issuance or backup capacity.
 - `--dir /srv/envoyos` chooses a new directory under an existing writable parent. The default is `$HOME/envoyos`. An existing path stops installation.
@@ -40,7 +46,9 @@ For a dedicated host you can keep private during setup, omit `--protected-setup`
 
 ## Finish in the browser
 
-Open Home immediately. Console also sends first-time setup to Home. In protected mode, run the bootstrap command below to get the secret. Pick the public workspace name and logo, enter a display name, create a passkey and save the eight recovery codes offline. Use a passkey-capable browser. An embedded preview may lack WebAuthn.
+On managed HTTPS, open the private link printed in your terminal. It expires in 15 minutes. Home reads the secret from the URL fragment and removes it from the address bar. Avoid pasting the link into chat, tickets or shared browser history. If you redirected the output, use an external proxy or need another link, run the commands below. Paste the new secret into Home at `/auth?setup`. This invalidates the previous secret.
+
+Choose your public workspace name, optional logo, username and a password of at least 15 characters. Save all eight recovery codes offline before continuing to Console. To add a passkey later, open **More options → Manage owner access** at `/auth` on the permanent domain and verify your password.
 
 Run host commands in the installation directory with the same account. The CLI lives in `$HOME/.local/bin`.
 
@@ -48,10 +56,10 @@ Run host commands in the installation directory with the same account. The CLI l
 export PATH="$HOME/.local/bin:$PATH"
 cd "$HOME/envoyos"
 envoyos setup
-# Only for protected setup, in a private terminal
+# Only if you need a new setup secret, in a private terminal
 envoyos bootstrap
 ```
 
-If certificates are still pending, check DNS and ports and retry `envoyos setup`. This verifies routing without extending enrollment. If the browser window expired before registration, run `envoyos setup --reopen` when ready. A private enrollment secret expires in 15 minutes. Reissuing one cancels the previous challenge.
+If certificates are still pending, check DNS and ports and retry `envoyos setup` before requesting a new secret. This verifies routing without extending enrollment.
 
 After setup, run `envoyos kit`, keep the encrypted kit and passphrase separately off-host and review the [backup and restore checks](setup.md). If installation stops, preserve the directory. Inspect `envoyos config validate` and the Compose logs. If `state.json` exists use `envoyos doctor` or `envoyos start`. Review partial containers and volumes before retrying an interrupted initial deployment. Never delete another project's resources to free a port.

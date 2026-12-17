@@ -1,5 +1,5 @@
 /**
- * Walk the owner through the checks that remain after passkey enrollment.
+ * Walk the owner through the checks that remain after owner setup.
  * @stability unstable
  * @since 0.0.1
  */
@@ -82,8 +82,8 @@ function Guide({ destination, verified, close, host }: GuideProps & { host?: typ
                 </label>
               )}
             <p>
-              Run the HTTPS check from your project directory. Sign in to Home in a second browser with your passkey
-              before closing this session.
+              Run the HTTPS check from your project directory. Sign in to Home in a second browser with your password or
+              passkey before closing this session.
             </p>
             <code className="break-all rounded-md bg-field p-2">
               {dokploy ? "docker compose exec -T agent node /opt/agent.mjs setup" : "envoyos setup"}

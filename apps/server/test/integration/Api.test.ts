@@ -32,7 +32,7 @@ it.effect("restricts the isolated enrollment server to the owner ceremony", () =
   assert.strictEqual((yield* client.get("/auth", { headers: auth })).status, 404)
   assert.strictEqual((yield* client.get("/auth/browser.js", { headers: auth })).status, 404)
   assert.strictEqual(
-    (yield* client.post("/identity/begin", {
+    (yield* client.post("/identity/password", {
       headers: { host: domain, origin: "https://console." + domain }
     })).status,
     403
@@ -41,6 +41,7 @@ it.effect("restricts the isolated enrollment server to the owner ceremony", () =
   assert.strictEqual((yield* client.get("/auth", { headers: { host: "auth." + domain } })).status, 404)
   assert.strictEqual((yield* client.get("/alpha/example", { headers })).status, 404)
   assert.strictEqual((yield* client.get("/", { headers: { host: "share." + domain } })).status, 404)
+  assert.strictEqual((yield* client.post("/identity/begin", { headers: auth })).status, 404)
   assert.strictEqual((yield* client.post("/identity/pair", { headers: auth })).status, 404)
 }))
 

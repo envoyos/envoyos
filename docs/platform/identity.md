@@ -1,20 +1,20 @@
 # Enroll the owner and manage access
 
-Each installation has one owner. Guests join by invitation. Choose a permanent Home hostname before enrollment because passkeys depend on it.
+Each installation has one owner. Guests join by invitation. Owners can sign in with their password and add passkeys on their permanent Home hostname. Guest invitations require passkeys.
 
 Use [envoyos](../operations/installation.md#first-install) for a signed installation. For a development checkout, follow the steps below. Both use the `/auth` route in Home. Keep the edge and API available until enrollment finishes.
 
 ## Enroll the owner
 
-For a public host, restrict access until the first passkey is registered or choose `--protected-setup` before deploying. In browser mode the first visitor who completes passkey verification becomes the owner.
+Use the private link from the [Linux installer](../operations/quick-install.md) or request a protected setup secret. For manual deployments on a public host, choose protected setup before starting the server.
 
-1. Open Home or Console. Both use Home’s `/auth?setup` for registration. Use a browser that trusts the certificate and supports WebAuthn.
-2. Choose the public workspace name and optional logo. Your display name labels your passkey. Select **Set up workspace** and complete the device prompt.
-3. Save the eight recovery codes offline and select **Continue**. Add a second passkey in **Manage owner access**.
+1. Open Home or Console. Both use Home’s `/auth?setup`. Use a browser that trusts the certificate.
+2. Choose the public workspace name and optional logo, then enter a username and password. Usernames are case-insensitive and contain 3–32 ASCII letters, digits, dots, underscores or hyphens. Start with a letter or digit. Passwords require at least 15 characters and fit in 128 UTF-16 code units. The server stores a salted Argon2id hash.
+3. Save the eight recovery codes offline and select **Continue**. On a permanent domain, open **More options → Manage owner access** in Home at `/auth`, verify with your password, then select **Add passkey**. The private installer address disables passkeys.
 
-The first API startup on an empty database opens a 10-minute window. A restart preserves the original deadline. Only an administrator can reopen setup with `envoyos setup --reopen`, `pnpm dev setup` for a local app stack or `pnpm dev setup --fixtures` for fixtures. Issuing a new window or secret invalidates earlier challenges. Enrollment closes setup permanently. A quarantined restore always requires private enrollment.
+In browser mode the first visitor can claim an empty workspace during the first 10 minutes after API startup. A restart preserves the original deadline. Only an administrator can reopen setup with `envoyos setup --reopen`, `pnpm dev setup` for a local app stack or `pnpm dev setup --fixtures` for fixtures. Issuing a new window or secret invalidates earlier challenges. Enrollment closes setup permanently. A quarantined restore always requires private enrollment.
 
-With `OWNER_SETUP_MODE=protected`, run `envoyos bootstrap` privately and enter the 15-minute secret at `/auth?setup`. For a manual deployment use `node apps/server/dist/Bootstrap.js` inside the server. Never put the secret in a URL, CI output or a support ticket.
+With `OWNER_SETUP_MODE=protected`, run `envoyos bootstrap` privately and enter the 15-minute secret at `/auth?setup`. For a manual deployment use `node apps/server/dist/Bootstrap.js` inside the server. Never send the secret in a query parameter, CI output or a support ticket.
 
 Home and Console expose the workspace name and logo through `/public/owner.json` and `/public/owner.png`. The uncached JSON includes `setup` (`browser`, `expired`, `protected`, `recovery` or `complete`) and remaining milliseconds for open browser setup. The browser crops JPEG, PNG or WebP up to 10 MB. The server stores a 256 px PNG. Explicit brand icons and SEO images take precedence.
 
@@ -42,17 +42,18 @@ Use `GET /items/<uuid>` under the same prefix to read a fixture. Append `/stream
 
 ## Administer access
 
-Send JSON to `POST /identity/<operation>` from the Home origin. Send `{}` for lists. The API reference lists operation names at `/docs`. Sensitive changes require a passkey verification in the last five minutes. Sign in again to renew it.
+Send JSON to `POST /identity/<operation>` from the Home origin. Send `{}` for lists. The API reference lists operation names at `/docs`. Sensitive changes require password or passkey verification in the last five minutes. Sign in again to renew it.
 
-| Operations                                  | Inputs and effect                                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `sessions`, `terminate`                     | List session families. End one with `{ "id": "<family UUID>" }`.                                  |
-| `passkeys`, `passkey-remove`                | Supply the credential ID to remove one of at least two keys. This signs the owner out everywhere. |
-| `audit`                                     | Inspect the 100 most recent identity decisions. The runtime can append and read audit rows.       |
-| `devices`, `rotate`, `revoke`               | Supply the device ID to rotate or revoke. Save the new token immediately.                         |
-| `invitations`, `confirm`, `cancel`, `reset` | Inspect claims. Use the invitation ID to approve, revoke or clear its demo records.               |
-| `disable`                                   | Supply `guestId` to disable a guest across applications.                                          |
-| `shares`, `share-revoke`, `uploads`         | Inspect shares. Use the share ID to revoke access or read submitted text.                         |
+| Operations                                  | Inputs and effect                                                                                     |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `sessions`, `terminate`                     | List session families. End one with `{ "id": "<family UUID>" }`.                                      |
+| `password`                                  | Set up, sign in, change credentials or recover. Changing either credential ends other owner sessions. |
+| `passkeys`, `passkey-remove`                | Supply the credential ID. Keep one key unless a password is set. This signs the owner out everywhere. |
+| `audit`                                     | Inspect the 100 most recent identity decisions. The runtime can append and read audit rows.           |
+| `devices`, `rotate`, `revoke`               | Supply the device ID to rotate or revoke. Save the new token immediately.                             |
+| `invitations`, `confirm`, `cancel`, `reset` | Inspect claims. Use the invitation ID to approve, revoke or clear its demo records.                   |
+| `disable`                                   | Supply `guestId` to disable a guest across applications.                                              |
+| `shares`, `share-revoke`, `uploads`         | Inspect shares. Use the share ID to revoke access or read submitted text.                             |
 
 ### Pair a client
 
@@ -112,7 +113,7 @@ Use **Console → Shares** to inspect the audience, scope, expiry and uses, or t
 
 ## Recover and rotate keys
 
-On a clean browser enter an offline code and select **Recover account**. Register a new passkey and replace the offline codes. Recovery removes old owner keys, clears session families, revokes devices and shares, disables guests and suspends stored credentials. Review the audit history. Pair devices again and issue new invitations and shares individually.
+On a clean browser enter an offline code. Choose new credentials and select **Reset with recovery code**, or use **Recover with a new passkey** on a permanent domain. Save the replacement codes offline. Recovery removes the old password and owner keys, clears session families, revokes devices and shares, disables guests and suspends stored credentials. Review the audit history. Pair devices again and issue new invitations and shares individually.
 
 The owner’s credential inventory shows the service, purpose, key version, suspension state, creation and rotation times, last audited use and dependent models, app slots, webhooks and channels. Check these references before changing a key. Rotating the vault encryption key re-encrypts each stored value. It does not change a provider’s API key. To replace a provider key, reconnect that account and grant access again.
 

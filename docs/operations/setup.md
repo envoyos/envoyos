@@ -14,7 +14,7 @@ Choose **explicit** on a shared domain. Add each name to DNS, TLS and your proxy
 
 Run `envoyos install` for the guided CLI or set `OS_DOMAIN` and `OS_ROUTING=explicit` or `wildcard` in Dokploy. The CLI equivalent is `--routing explicit` or `--routing wildcard`. Leave app storage unset until needed or use a private R2 bucket. Database backups use an encrypted local archive by default. Choose a separate [backup bucket](installation.md#automatic-backups) for off-host copies. Keep its credentials separate from app storage. For R2, supply a separate read-only key when prompted so the backup job can list and copy files.
 
-**Before deploying**, choose `--protected-setup` or `OWNER_SETUP_MODE=protected` on a public host. Otherwise the first visitor who completes passkey verification can claim the workspace for 10 minutes from API startup. [Managed HTTPS](quick-install.md) handles the proxy on a dedicated server.
+**Before deploying**, choose `--protected-setup` or `OWNER_SETUP_MODE=protected` on a public host. Otherwise the first visitor who completes setup can claim the workspace for 10 minutes from API startup. [Managed HTTPS](quick-install.md) handles the proxy on a dedicated server.
 
 ## Verify and enroll
 
@@ -30,7 +30,7 @@ Point the HTTPS proxy at the CLI loopback port (default `127.0.0.1:8080`) or Dok
 | Test a restore        | `envoyos archive drill`  | `docker compose run --rm -T --no-deps backup backup drill`        |
 
 1. Run the HTTPS check. It reads a temporary challenge from this project's edge at each Core hostname. Wildcard mode also tests a random subdomain. A redirect, wrong host, wrong project or invalid certificate fails the check. Check DNS from the host and allow `/.well-known/envoyos/*` through the proxy without redirects. Rerun setup as often as needed.
-2. Open Home or Console. Choose the workspace name and logo and create a passkey. For protected setup, issue a secret privately and paste it into the setup form. Store recovery codes offline. Select **Continue**. Test sign-in in another browser. Restarting the server never extends the deadline. Reopening replaces pending requests and fails after enrollment.
+2. Open Home or Console. Choose the workspace name and logo and set an owner username and password. For protected setup, issue a secret privately and paste it into the setup form. Store recovery codes offline. Select **Continue**. Test sign-in in another browser. Restarting the server never extends the deadline. Reopening replaces pending requests and fails after enrollment.
 3. Open **Console → Overview → Review setup → Setup checklist → Open setup guide**. Save the kit off-host and keep the passphrase separately. Dokploy prints the encrypted block. Save it in full. A kit cannot replace the database archive or copies of your files.
 4. Check **Backups** for a successful snapshot and isolated restore. The first runs automatically. Use the last two commands if needed. A local archive needs an off-host copy. The drill checks database recovery only.
 5. Cache, AI, Telegram, external search and monitoring can stay off. A failed provider check needs attention if you rely on that feature. Console rechecks the API callback address before enabling Telegram. Configure file storage before using app uploads.

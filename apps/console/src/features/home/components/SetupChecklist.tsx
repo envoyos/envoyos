@@ -64,7 +64,9 @@ function Checks({ installed, ready }: { installed: number; ready: number }) {
       page: "applications",
       pending: false,
       ready: ready > 0 && ready === installed,
-      detail: installed ? ready + " of " + installed + " active and healthy" : "Optional. Install an app with the CLI."
+      detail: installed
+        ? ready + " of " + installed + " active and healthy"
+        : "Optional. Review and install a signed app in Console."
     }
   ] as const
 

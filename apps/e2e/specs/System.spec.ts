@@ -285,6 +285,35 @@ test("a failed workflow keeps its identifier readable and restores keyboard focu
   await expect(page.getByRole("main").getByRole("status")).toContainText("Retry queued")
 })
 
+test("Console guides a fresh owner through the selected installation without contacting a host in preview", async ({ page }) => {
+  const requests: Array<string> = []
+  page.on("request", (request) => {
+    if (request.url().startsWith(origins.api)) requests.push(request.url())
+  })
+  await page.goto(origins.api.replace("api.", "console.") + "/?preview=empty")
+  const checklist = page.getByRole("button", { name: "Setup checklist" })
+  await expect(checklist).toBeVisible()
+  if (await checklist.getAttribute("aria-expanded") === "false") await checklist.click()
+  await page.getByRole("button", { name: "Open setup guide" }).click()
+
+  const guide = page.getByRole("region", { name: "Installation guide" })
+  const next = guide.getByRole("button", { name: "Next" })
+  await expect(guide).toContainText("envoyos setup")
+  await guide.getByLabel("I installed through Dokploy").check()
+  await expect(guide).toContainText("/opt/agent.mjs setup")
+  await next.click()
+  await expect(guide).toContainText("--no-deps keys kit")
+  await next.click()
+  await expect(guide).toContainText("backup backup drill")
+  await next.click()
+  await expect(guide).toContainText("optional")
+  await next.click()
+  await expect(guide.getByRole("link", { name: "Applications" })).toBeVisible()
+  await guide.getByRole("button", { name: "Finish" }).click()
+  await expect(guide).toBeHidden()
+  expect(requests).toEqual([])
+})
+
 test("Console preview retries a failed run locally and keeps the mobile inspector within the viewport", async ({ page }) => {
   const requests: Array<string> = []
   page.on("request", (request) => {

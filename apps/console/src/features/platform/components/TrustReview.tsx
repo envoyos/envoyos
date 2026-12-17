@@ -1,0 +1,72 @@
+/**
+ * Keep the signed publisher claims separate from restrictions enforced by the managed host.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import type { Review } from "@envoyos/protocol/Agent"
+
+function destinations(origins?: ReadonlyArray<string>) {
+  if (!origins) return "Unrestricted outbound network. The publisher listed no destinations."
+  if (!origins.length) return "Private networks only. No outbound network attached."
+  return "Publisher expects " + origins.join(", ") + ". The container can also reach other destinations."
+}
+
+/** @internal */
+export function TrustReview({ plan }: { plan: typeof Review.Type }) {
+  const added = plan.grants.filter((permission) => !plan.previous.includes(permission))
+  const removed = plan.previous.filter((permission) => !plan.grants.includes(permission))
+  const site = plan.connections === 0
+  return (
+    <section aria-label="Installation details" className="grid min-w-0 gap-2">
+      <p className="font-medium">{plan.origin}</p>
+      <p>
+        Route this hostname to your EnvoyOS edge. The host verifies HTTPS and project ownership before installation.
+      </p>
+      {site ?
+        (
+          <p>
+            Public static files. Anyone can read this site. No app process, private API or database. Removal takes the
+            site offline.
+          </p>
+        ) :
+        (
+          <>
+            <p>{plan.cpu} CPU · {plan.memoryMiB} MiB RAM · 128 processes</p>
+            <p>
+              {plan.connections} PostgreSQL connections · {plan.minimumPool} minimum · {plan.recommendedPool}{" "}
+              recommended
+            </p>
+            <p>
+              {plan.reinstall ? "Reuses the retained database." : "Private app database on shared PostgreSQL."}{" "}
+              Uninstall keeps the database. Permanent deletion removes it. External files are separate.
+            </p>
+            {!!plan.resources.length && <p>App resources · {plan.resources.join(", ")}</p>}
+            <p>{destinations(plan.outbound)}</p>
+            {plan.update && destinations(plan.previousOutbound) !== destinations(plan.outbound) && (
+              <p className="text-warning-fg">Previous network access · {destinations(plan.previousOutbound)}</p>
+            )}
+            <p>
+              Only install code you trust with this app’s data and settings. The signature verifies who signed the
+              release.
+            </p>
+          </>
+        )}
+      {plan.update && (
+        <div className="grid gap-1 rounded-md bg-field p-3">
+          <strong>Changes to approved permissions</strong>
+          <p>Added · {added.join(", ") || "None"}</p>
+          <p>Removed · {removed.join(", ") || "None"}</p>
+          <p>Kept · {plan.previous.filter((item) => plan.grants.includes(item)).join(", ") || "None"}</p>
+        </div>
+      )}
+      <details open={!plan.official}>
+        <summary>Signature and image</summary>
+        <div className="grid gap-1 pt-2 font-mono text-xs text-fg-muted">
+          <p>Publisher {plan.publisher}</p>
+          <p>Release SHA-256 {plan.digest}</p>
+          <p>{plan.image}</p>
+        </div>
+      </details>
+    </section>
+  )
+}

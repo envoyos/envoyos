@@ -48,7 +48,7 @@ const choices: ReadonlyArray<
     ]
   }
 ]
-const modes = { environment: "Deployment defaults", managed: "Managed in Console", disabled: "Disabled" }
+const modes = { environment: "Deployment defaults", managed: "Managed in Console", disabled: "Off" }
 
 /** @internal */
 export function ProviderSettings({ host, send, disabled }: Props) {

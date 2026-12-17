@@ -15,16 +15,18 @@ import { useEffect, useState } from "react"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { hostQuery } from "../atoms/installations.ts"
 import { restoring } from "../model/installation.ts"
+import { Settings, settings } from "./ApplicationSettings.tsx"
 import { AppPoints } from "./AppPoints.tsx"
 import { AppUpdates } from "./AppUpdates.tsx"
 import { HostHealth } from "./HostHealth.tsx"
 import { ProviderSettings } from "./ProviderSettings.tsx"
+import { TrustReview } from "./TrustReview.tsx"
 
 type App = typeof Managed.Type
 type Plan = typeof Review.Type
 type Command = typeof Request.Type
 type Send = (request: Command) => void
-type Operation = Exclude<typeof DeploymentRequest.Type["action"], "apply" | "review">
+type Operation = Exclude<typeof DeploymentRequest.Type["action"], "apply" | "review" | "decline">
 const labels = {
   start: "Start",
   stop: "Stop",
@@ -36,60 +38,6 @@ const labels = {
   purge: "Delete permanently",
   configure: "Save settings",
   export: "Export database"
-}
-
-function Settings({ fields, configured }: { fields: App["fields"]; configured: ReadonlyArray<string> }) {
-  return fields.map((field) => {
-    const options = field.kind === "boolean" ? ["true", "false"] : field.choices
-    const set = configured.includes(field.key)
-    const placeholder = set
-      ? "Leave blank to keep current value"
-      : field.kind === "extension-origin"
-      ? "chrome-extension://…"
-      : field.kind === "duration"
-      ? "30s"
-      : field.kind
-    return (
-      <div className="grid gap-1" key={field.key}>
-        <label className="grid gap-1">
-          {field.label}
-          {field.required ? " (required)" : ""}
-          {options ?
-            (
-              <select className="rounded border p-2" name={field.key} required={field.required && !set}>
-                <option value="">{placeholder}</option>
-                {options.map((choice) => <option key={choice}>{choice}</option>)}
-              </select>
-            ) :
-            (
-              <Input
-                name={field.key}
-                type={field.kind === "secret" ? "password" : field.kind === "url" ? "url" : "text"}
-                autoComplete="off"
-                maxLength={4096}
-                required={field.required && !set}
-                placeholder={placeholder}
-              />
-            )}
-        </label>
-        {set && !field.required && (
-          <label>
-            <input type="checkbox" name={"clear." + field.key} /> Clear saved value
-          </label>
-        )}
-      </div>
-    )
-  })
-}
-
-function settings(form: FormData, fields: App["fields"]) {
-  const values: Record<string, string> = {}
-  for (const { key } of fields) {
-    const value = form.get(key)
-    if (form.has("clear." + key)) values[key] = ""
-    else if (typeof value === "string" && value) values[key] = value
-  }
-  return values
 }
 
 function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boolean }) {
@@ -118,7 +66,9 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
           {app.static ? "Public static files" : (app.databaseBytes / 1048576).toFixed(1) + " MiB database"}
           {app.cpu && " · " + app.cpu + " CPU · " + app.memory + " RAM"}
         </span>
-        {app.running && <a className="underline" href={app.origin} target="_blank" rel="noreferrer">Open app</a>}
+        {app.running && app.healthy && (
+          <a className="underline" href={app.origin} target="_blank" rel="noreferrer">Open app</a>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         {actions.filter((item) => !app.static || item !== "export").map((item) => (
@@ -182,6 +132,10 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
                     "Create a private database download for 15 minutes. Stored files are separate." :
                     action === "repair"
                     ? "Pull the approved image again and check the route and health."
+                    : action === "restart"
+                    ? "Restart the current version with its saved settings. No update or migration will run."
+                    : action === "stop"
+                    ? "Pause this workload and close its route. Keep the installation and its permissions."
                     : app.origin}
                 </div>
               </DialogBody>
@@ -198,11 +152,10 @@ function Controls({ app, send, disabled }: { app: App; send: Send; disabled: boo
 }
 
 function Approval(
-  { plan, send, configured, source, disabled }: {
+  { plan, send, configured, disabled }: {
     plan: Plan
     send: Send
     configured: ReadonlyArray<string>
-    source: string
     disabled: boolean
   }
 ) {
@@ -216,7 +169,12 @@ function Approval(
         if (disabled) return
 
         if (changed) {
-          if (source) send({ action: "review", source, grants, label: new URL(plan.origin).hostname.split(".")[0] })
+          send({
+            action: "review",
+            source: "review:" + plan.approval,
+            grants,
+            label: new URL(plan.origin).hostname.split(".")[0]
+          })
           return
         }
         const form = new FormData(event.currentTarget)
@@ -233,17 +191,7 @@ function Approval(
         {plan.name} · {plan.version} · {plan.official ? "Verified catalog publisher" : "Private publisher"}
       </strong>
       <p>{plan.description}</p>
-      <p>
-        {plan.origin} · {plan.connections === 0
-          ? "Public static site. Anyone with the URL can access it. No app server or database."
-          : "1 CPU · 512 MiB RAM · Isolated database on shared PostgreSQL"}
-      </p>
-      <p>Route this hostname to the EnvoyOS edge before applying. The host checks HTTPS before activation.</p>
-      <div className="font-mono text-xs text-fg-muted">
-        Publisher {plan.publisher}
-        <br />
-        {plan.image}
-      </div>
+      <TrustReview plan={plan} />
       <p>Required permissions · {plan.required.join(", ") || "None"}</p>
       {plan.optional.map((key) => (
         <label key={key}>
@@ -256,9 +204,7 @@ function Approval(
           {key} (optional)
         </label>
       ))}
-      {!!plan.connections && <p>Runtime pool · {plan.connections} PostgreSQL connections</p>}
-      {plan.update && <p>Current permissions · {plan.previous.join(", ") || "None"}</p>}
-      {changed ? !source && <p>Import the release again to change permissions.</p> : (
+      {!changed && (
         <>
           {!plan.official && (
             <label>
@@ -272,8 +218,23 @@ function Approval(
           <Settings fields={plan.fields} configured={configured} />
         </>
       )}
-      <Button type="submit" className="justify-self-start" disabled={disabled || (changed && !source)}>
-        {changed ? "Review permissions" : plan.update ? "Approve and redeploy" : "Approve and install"}
+      <Button type="submit" className="justify-self-start" disabled={disabled}>
+        {changed
+          ? "Review permissions"
+          : plan.reinstall
+          ? "Reinstall with retained data"
+          : plan.update
+          ? "Approve and redeploy"
+          : "Approve and install"}
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        className="justify-self-start"
+        disabled={disabled}
+        onClick={() => send({ action: "decline", approval: plan.approval })}
+      >
+        Decline review
       </Button>
     </form>
   )
@@ -284,7 +245,6 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
   const { submitExit, result } = useMutation(operator.command("manageHost"))
   const [pending, setPending] = useState("")
   const [error, setError] = useState("")
-  const [source, setSource] = useState("")
   const [label, setLabel] = useState("")
   const latest = host.history[0]
   const receipt = host.history.find((item) => item.id === pending)
@@ -301,7 +261,6 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
   }, [receipt, operator, view])
   const send: Send = (request) => {
     setError("")
-    if (request.action === "review") setSource(request.source)
     void submitExit({ row: request, key: crypto.randomUUID(), value: "" }).then((exit) => {
       if (exit._tag === "Failure" || !exit.value || typeof exit.value !== "object" || !("id" in exit.value)) {
         setError("Couldn’t queue this request. Refresh, check the host and sign in again if needed.")
@@ -318,7 +277,9 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{updatesOnly ? "Application updates" : "Application host"}</h2>
         <span className="text-xs text-fg-muted">
-          {host.capacity} PostgreSQL slots available · Two migration slots already reserved for all apps
+          {host.diagnostics
+            ? host.capacity + " PostgreSQL slots available · Two migration slots reserved for all apps"
+            : "Waiting for the first host report"}
         </span>
       </div>
       {host.inspectionErrors?.map((message) => <p key={message} role="alert">{message}</p>)}
@@ -332,7 +293,7 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
                 : "Kit generated " + new Date(host.kit.savedAt).toLocaleString() + ". Keep a copy off this server."}
             </p>
           )}
-          <HostHealth host={host} send={send} disabled={disabled} />
+          {host.diagnostics && <HostHealth host={host} send={send} disabled={disabled} />}
           <AppPoints host={host} send={send} disabled={disabled} />
           <ProviderSettings host={host} send={send} disabled={disabled} />
           {host.managed.map((app) => (
@@ -353,7 +314,7 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
                   !!host.restores?.some((row) => row.slug === item.slug && restoreActive(row.stage))}
                 onClick={() => send({ action: "review", source: item.slug, grants: [], label })}
               >
-                Review {item.name} {item.version}
+                {item.refresh ? "Find signed " + item.name + " release" : "Review " + item.name + " " + item.version}
               </Button>
             ))}
             <label className="grid gap-1">
@@ -379,14 +340,13 @@ function Host({ host, refresh, updatesOnly }: { updatesOnly: boolean; host: type
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      {latest && <p role="status">{latest.action} · {latest.message}</p>}
+      {latest && <p role={latest.phase === "failed" ? "alert" : "status"}>{latest.action} · {latest.message}</p>}
       {plan && plan.expires > Date.now() && (
         <Approval
           key={plan.approval}
           plan={plan}
           send={send}
           disabled={disabled || restoring(host, plan.id)}
-          source={source || (plan.official ? "tide" : "")}
           configured={host.managed.find((item) => item.id === plan.id)?.configured ?? []}
         />
       )}

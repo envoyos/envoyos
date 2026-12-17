@@ -14,7 +14,7 @@ export const automationManifest = {
     timeout: 60000,
     attempts: 3,
     concurrency: 1,
-    input: Schema.Struct({ id: Schema.String }),
+    input: Schema.Struct({ id: Schema.String, workspace: Schema.String }),
     output: Schema.Struct({ id: Schema.String }),
     capabilities: ["notes.write"]
   })]
@@ -27,19 +27,19 @@ import { Effect, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { application } from "../app.ts"
 
-export const intent = (installation:string, owner:string, revision:number, id:string) => ({
-  installation, owner, revision, request:{job:"note.cleanup",version:1,key:id,input:{id}}
+export const intent = (installation:string, owner:string, revision:number, id:string, workspace:string) => ({
+  installation, owner, revision, request:{job:"note.cleanup",version:1,key:id,input:{id,workspace}}
 })
 
-export const cleanup = Effect.fn("Notes.cleanup")(function*(id:string) {
+export const cleanup = Effect.fn("Notes.cleanup")(function*(id:string,workspace:string) {
   const sql = yield* SqlClient.SqlClient
-  yield* sql\`DELETE FROM notes WHERE id=\${id} AND trashed\`
+  yield* sql\`DELETE FROM notes WHERE workspace=\${workspace} AND id=\${id} AND trashed\`
 })
 
 const work = run(application, {
   "note.cleanup": assignment => Effect.gen(function*(){
-    const {id} = yield* Schema.decodeUnknownEffect(Schema.Struct({id:Schema.String.check(Schema.isUUID())}))(assignment.input)
-    yield* cleanup(id)
+    const {id,workspace} = yield* Schema.decodeUnknownEffect(Schema.Struct({id:Schema.String.check(Schema.isUUID()),workspace:Schema.String}))(assignment.input)
+    yield* cleanup(id,workspace)
     return {id}
   })
 })

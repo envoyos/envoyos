@@ -10,6 +10,7 @@ import { randomBytes, randomUUID } from "node:crypto"
 
 import { application } from "./app.ts"
 import { routes } from "./server/Notes.ts"
+import { expireTrials, scope } from "./server/Workspace.ts"
 
 // Only the issuer transport is simulated. Run the generated API with the packed middleware and real database.
 export const walkthrough = Effect.scoped(Effect.gen(function*() {
@@ -23,6 +24,7 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   const operation = "notifications.send"
   let state = "Disabled"
   let revoked = false
+  let identity = { actor: { kind: "owner", id: actor, fresh: true } }
   const receipts = new Map()
   const fetch = async (url, init) => {
     const req = new Request(url, init)
@@ -33,9 +35,12 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
     const reply = (value) =>
       Response.json({ installation, origin, issuer, application: application.id, _tag: input._tag, ...value })
     if (input._tag === "Session") {
-      return reply({ actor: { kind: "owner", id: actor, fresh: true }, csrf: "proof", revision: 1, name: "Notes" })
+      return reply({ ...identity, csrf: "proof", revision: 1, name: "Notes" })
     }
-    if (input._tag === "Check") return reply({ decision: "allow", reason: "owner", source: "policy" })
+    if (input._tag === "Check") {
+      const allowed = !identity.grant || identity.grant.actions.includes(input.operation)
+      return reply({ decision: allowed ? "allow" : "deny", reason: "scope", source: "policy" })
+    }
     assert.equal(input.operation, operation)
     assert.equal(input.resource, category)
     if (input._tag === "Discover") return reply({ availability: { _tag: state } })
@@ -49,7 +54,7 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
     yield* HttpClient.HttpClient,
     (response) => Effect.provideService(response, FetchHttpClient.Fetch, fetch)
   )
-  const auth = yield* installed(application).pipe(
+  const auth = yield* installed(application, { allowGuests: true }).pipe(
     Effect.provideService(HttpClient.HttpClient, client),
     Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({
       ENVOYOS_INSTALLATION: installation,
@@ -61,20 +66,17 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
   const api = HttpRouter.toWebHandler(
     routes.pipe(
       Layer.provide(Layer.succeed(SqlClient.SqlClient, yield* SqlClient.SqlClient)),
-      Layer.provide(auth.protectWith((req) => ({
-        operation: req.method === "GET" ? "notes.read" : "notes.write",
-        resource: req.url
-      })))
+      Layer.provide(auth.protectWith(scope))
     ),
     { disableLogger: true }
   )
   yield* Effect.addFinalizer(() => Effect.promise(api.dispose))
   const context = yield* Effect.context()
-  const request = Effect.fnUntraced(function*(path, body, status = 200) {
+  const request = Effect.fnUntraced(function*(path, body, status = 200, method = body ? "POST" : "GET") {
     const response = yield* Effect.promise(() =>
       api.handler(
         new Request(origin + "/api/" + path, {
-          method: body ? "POST" : "GET",
+          method,
           headers: {
             host: "notes.example.test",
             origin,
@@ -133,6 +135,66 @@ export const walkthrough = Effect.scoped(Effect.gen(function*() {
     accepts: (kind, value) => kind === "note" && typeof value.title === "string" && typeof value.content === "string"
   })
   assert.deepEqual(report.conflicts, [])
+  const owner = identity
+  const draft = { title: "List", content: "Oats", operation: randomUUID() }
+  const shared = yield* request("notes?workspace=family", draft)
+  assert.deepEqual(yield* request("archive"), [note])
+
+  const grant = {
+    id: randomUUID(),
+    workspace: "family",
+    actions: ["notes.read", "notes.write"],
+    revision: 1,
+    tester: false,
+    expires: Date.now() + 7 * 86400000
+  }
+  identity = { actor: { kind: "guest", id: randomUUID(), fresh: true }, grant }
+  state = "Available"
+  assert.deepEqual(yield* request("archive"), [shared])
+  yield* request("archive?workspace=_private", undefined, 403)
+  yield* request("notes/" + note.id, { ...draft, operation: randomUUID() }, 404, "PUT")
+  yield* request("notes/" + note.id, undefined, 404, "DELETE")
+  assert.deepEqual(yield* request("reminders"), { _tag: "Denied" })
+  assert.deepEqual(yield* request("notes/" + shared.id + "/remind", input), { _tag: "Denied" })
+  assert.equal(receipts.size, 1)
+
+  // Operation IDs are private to the actor and workspace even when the payload is identical.
+  const contribution = yield* request("notes", draft)
+  assert.notEqual(shared.id, contribution.id)
+  assert.deepEqual(yield* request("notes", draft), contribution)
+  grant.revision++
+  grant.actions = ["notes.read"]
+  yield* request("notes", draft, 403)
+  yield* request("preferences", { compact: true }, 200, "PUT")
+  const limited = yield* request("bootstrap")
+  assert.equal(limited.writable, false)
+  assert.equal(limited.compact, true)
+  assert.equal(limited.notes.items.length, 2)
+
+  const id = randomUUID()
+  const trial = { ...grant, id, workspace: "test-" + id, tester: true, actions: ["notes.read", "notes.write"] }
+  identity = { actor: { kind: "guest", id: randomUUID(), fresh: true }, grant: trial }
+  const seed = yield* request("archive")
+  assert.deepEqual(seed.map((row) => row.title), ["Sample itinerary"])
+  yield* request("archive?workspace=family", undefined, 403)
+  yield* request("notes/" + shared.id, undefined, 404, "DELETE")
+  yield* request("notes", draft)
+  yield* request("preferences", { compact: true }, 200, "PUT")
+  assert.equal((yield* request("archive")).length, 2)
+  trial.expires = Date.now() - 1
+  yield* request("archive", undefined, 403)
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`UPDATE trials SET expires=0 WHERE workspace=${trial.workspace}`
+  yield* expireTrials
+  for (const table of ["notes", "saves", "preferences", "trials"]) {
+    assert.deepEqual(yield* sql`SELECT workspace FROM ${sql(table)} WHERE workspace=${trial.workspace}`, [])
+  }
+  identity = owner
+  yield* request("archive?workspace=" + trial.workspace, undefined, 403)
+  const family = yield* request("bootstrap?workspace=family")
+  assert.equal(family.compact, false)
+  assert.equal(family.notes.items.length, 2)
+  assert.deepEqual(yield* request("archive"), [note])
   revoked = true
   yield* request("archive", undefined, 401)
 }))

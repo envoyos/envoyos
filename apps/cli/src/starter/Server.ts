@@ -10,11 +10,12 @@ export const serverFiles = (jobs: boolean) => ({
 import { database } from "@envoyos/runtime/Database"
 import { installed } from "@envoyos/runtime/Installed"
 import { health, server, web } from "@envoyos/runtime/Server"
-import { Config, Effect, Layer, Option } from "effect"
+import { Config, Effect, Layer, Option, Schedule } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import { application } from "../app.ts"
 import { routes } from "./Notes.ts"
+import { expireTrials, scope } from "./Workspace.ts"
 ${jobs ? "import { worker } from \"./Automation.ts\"" : ""}
 import { migrations, verifySchema } from "./Migrations.ts"
 
@@ -36,16 +37,13 @@ const program = Effect.gen(function*() {
     (key) => Config.option(Config.Redacted(key))
   )
   if (settings.some(Option.isSome)) {
-    const auth = yield* installed(application).pipe(Effect.provide(FetchHttpClient.layer))
-    const access = auth.protectWith((request, actor) => {
-      const read = request.method === "GET" || request.method === "HEAD"
-      if (actor.kind !== "owner") return
-      return {
-        operation: read ? "notes.read" : "notes.write",
-        resource: request.url.split("?")[0]
-      }
-    })
+    const auth = yield* installed(application, {allowGuests:true}).pipe(Effect.provide(FetchHttpClient.layer))
+    const access = auth.protectWith(scope)
     yield* verifySchema
+    yield* Effect.forkChild(expireTrials.pipe(
+      Effect.catch(() => Effect.logWarning("Test workspace cleanup failed")),
+      Effect.repeat(Schedule.spaced("1 hour"))
+    ))
     ${jobs ? "yield* Effect.forkChild(worker.pipe(Effect.provide(FetchHttpClient.layer), Effect.orDie))" : ""}
     const browser = application.surfaces.some((surface: string) => surface === "web")
     const app = Layer.mergeAll(
@@ -82,13 +80,17 @@ import { application } from "../app.ts"
 
 export const steps = [
   { version: 1, sql: \`
-    CREATE TABLE notes (id uuid PRIMARY KEY DEFAULT uuidv7(), title text NOT NULL, content text NOT NULL${
+    CREATE TABLE trials (workspace text PRIMARY KEY, expires bigint NOT NULL);
+    --> statement-breakpoint
+    CREATE TABLE notes (workspace text NOT NULL, id uuid PRIMARY KEY DEFAULT uuidv7(), title text NOT NULL, content text NOT NULL${
       jobs ? ", trashed boolean NOT NULL DEFAULT false" : ""
     });
     --> statement-breakpoint
-    CREATE TABLE saves (operation uuid PRIMARY KEY, digest text NOT NULL, note uuid NOT NULL);
+    CREATE INDEX notes_by_workspace ON notes (workspace, id);
     --> statement-breakpoint
-    CREATE TABLE preferences (principal text PRIMARY KEY, compact boolean NOT NULL);${
+    CREATE TABLE saves (workspace text NOT NULL, principal text NOT NULL, operation uuid NOT NULL, digest text NOT NULL, note uuid NOT NULL, PRIMARY KEY(workspace,principal,operation));
+    --> statement-breakpoint
+    CREATE TABLE preferences (workspace text NOT NULL, principal text NOT NULL, compact boolean NOT NULL, PRIMARY KEY(workspace,principal));${
       jobs ? "\n    --> statement-breakpoint\n    ${outbox}" : ""
     }
   \` }
@@ -114,11 +116,15 @@ export const Note = Schema.Struct({ ...params, ...fields })
 export type Note = typeof Note.Type
 export const Page = Schema.Struct({items:Schema.Array(Note),next:Schema.NullOr(params.id)})
 const Preferences = Schema.Struct({compact:Schema.Boolean})
-export const Bootstrap = Schema.Struct({notes:Page,...Preferences.fields})
+export const Bootstrap = Schema.Struct({
+  notes:Page, ...Preferences.fields, workspace:Schema.String, owner:Schema.Boolean, writable:Schema.Boolean, expires:Schema.NullOr(Schema.Number)
+})
+export class Forbidden extends Schema.TaggedError<Forbidden>()("Forbidden",{}) {}
 export class Missing extends Schema.TaggedError<Missing>()("Missing",{}) {}
 export class Conflict extends Schema.TaggedError<Conflict>()("Conflict",{}) {}
 export class Unavailable extends Schema.TaggedError<Unavailable>()("Unavailable",{}) {}
 const error = [
+  Forbidden.annotate({httpApiStatus:403}),
   Missing.annotate({httpApiStatus:404}),
   Conflict.annotate({httpApiStatus:409}),
   Unavailable.annotate({httpApiStatus:503})
@@ -138,6 +144,80 @@ export const Api = HttpApi.make(application.id).add(
   ).prefix("/api")
 )
 `,
+  "server/Workspace.ts": `import { InstalledSession } from "@envoyos/runtime/Installed"
+import { Clock, Effect, Option } from "effect"
+import { HttpServerRequest } from "effect/http"
+import { SqlClient } from "effect/sql"
+
+import { Forbidden } from "../shared/Api.ts"
+
+export const scope = (request: HttpServerRequest.HttpServerRequest) => {
+  const read = request.method === "GET" || request.method === "HEAD"
+  const resource = request.url.split("?")[0]
+  const preferences = request.method === "PUT" && resource === "/api/preferences"
+  return {operation:read || preferences ? "notes.read" : "notes.write",resource}
+}
+
+// Private notes live outside the namespace accepted by the invitation form.
+const named = (name: string) => /^[a-z][a-z0-9-]{0,47}$/.test(name) && !name.startsWith("test-")
+
+export const workspace = Effect.gen(function*() {
+  const request = yield* HttpServerRequest.HttpServerRequest
+  const requested = new URLSearchParams(request.url.split("?")[1] ?? "").get("workspace")
+  const session = Option.getOrUndefined(yield* Effect.serviceOption(InstalledSession))
+  const principal = session?.actor.id ?? "local"
+  const owner = !session || session.actor.kind === "owner"
+
+  if (owner) {
+    if (requested !== null && !named(requested)) return yield* new Forbidden()
+    return { name: requested ?? "_private", principal, owner, writable: true, expires: null }
+  }
+
+  const grant = session.grant
+  const now = yield* Clock.currentTimeMillis
+  if (!grant || grant.expires <= now || !grant.actions.includes("notes.read")) return yield* new Forbidden()
+  const name = grant.workspace
+  if (requested !== null && requested !== name) return yield* new Forbidden()
+  if (grant.tester ? name !== "test-" + grant.id : !named(name)) return yield* new Forbidden()
+
+  if (grant.tester) {
+    const sql = yield* SqlClient.SqlClient
+    // Retain this lock through a mutation so expiry cannot leave a late write behind.
+    if (request.method!=="GET" && request.method!=="HEAD") {
+      yield* sql\`SELECT pg_advisory_xact_lock(hashtextextended(\${name},0))\`
+      if (grant.expires <= (yield* Clock.currentTimeMillis)) return yield* new Forbidden()
+    }
+
+    // Only the first concurrent request seeds this workspace. Deleting the sample never reseeds it.
+    yield* sql\`
+      WITH created AS (
+        INSERT INTO trials(workspace,expires) VALUES(\${name},\${grant.expires})
+        ON CONFLICT DO NOTHING RETURNING workspace
+      )
+      INSERT INTO notes(workspace,title,content)
+      SELECT workspace,'Sample itinerary','Try editing this fictional trip to Juniper Island.' FROM created
+    \`
+  }
+
+  return { name, principal, owner, writable: grant.actions.includes("notes.write"), expires: grant.expires }
+})
+
+export const expireTrials = Effect.gen(function*(){
+  const sql = yield* SqlClient.SqlClient
+  const now = yield* Clock.currentTimeMillis
+
+  yield* sql.withTransaction(Effect.gen(function*(){
+    const expired = yield* sql<{workspace:string}>\`SELECT workspace FROM trials WHERE expires<=\${now} ORDER BY workspace\`
+    for (const {workspace} of expired) {
+      yield* sql\`SELECT pg_advisory_xact_lock(hashtextextended(\${workspace},0))\`
+      yield* sql\`DELETE FROM trials WHERE workspace=\${workspace}\`
+      yield* sql\`DELETE FROM notes WHERE workspace=\${workspace}\`
+      yield* sql\`DELETE FROM saves WHERE workspace=\${workspace}\`
+      yield* sql\`DELETE FROM preferences WHERE workspace=\${workspace}\`
+    }
+  }))
+})
+`,
   "server/Notes.ts": `import { InstalledSession } from "@envoyos/runtime/Installed"
 import { notifications } from "@envoyos/runtime/Notifications"
 import { discover } from "@envoyos/sdk/Application"
@@ -154,14 +234,13 @@ import { Effect, Layer, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { SqlClient } from "effect/sql"
 import { createHash } from "node:crypto"
-import { Api, Conflict, Missing, Unavailable, type Note, type Save } from "../shared/Api.ts"
+import { workspace } from "./Workspace.ts"
+import { Api, Conflict, Forbidden, Missing, Unavailable, type Note, type Save } from "../shared/Api.ts"
 
-const failure = (error:unknown) => error instanceof Missing || error instanceof Conflict ? error : new Unavailable()
-const principal = Effect.serviceOption(InstalledSession).pipe(Effect.map(session =>
-  Option.isSome(session) ? session.value.actor.id : "local"
-))
-
+const failure = (error:unknown) => error instanceof Forbidden || error instanceof Missing || error instanceof Conflict ? error : new Unavailable()
 const reminders = Effect.gen(function*(){
+  const session = yield* Effect.serviceOption(InstalledSession)
+  if (Option.isSome(session) && session.value.actor.kind !== "owner") return {_tag:"Denied"} as const
   const discovery = yield* Effect.serviceOption(Discovery)
   if (Option.isNone(discovery)) return {_tag:"NotConfigured"} as const
   return yield* discover(application,"notifications.send","review").pipe(Effect.provideService(Discovery,discovery.value))
@@ -169,32 +248,36 @@ const reminders = Effect.gen(function*(){
 
 const group = HttpApiBuilder.group(Api,"notes",Effect.fn(function*(api){
   const sql = yield* SqlClient.SqlClient
-  const list = (before?:string) => sql<Note>\`
+  const list = (name:string,before?:string) => sql<Note>\`
     SELECT id,title,content FROM notes
-    WHERE ${jobs ? "NOT trashed AND " : ""}(\${before ?? null}::uuid IS NULL OR id < \${before ?? null})
+    WHERE workspace=\${name} AND ${
+      jobs ? "NOT trashed AND " : ""
+    }(\${before ?? null}::uuid IS NULL OR id < \${before ?? null})
     ORDER BY id DESC LIMIT 21
   \`.pipe(Effect.map(rows=>({items:rows.slice(0,20),next:rows.length>20 ? rows[19].id : null})))
 
   const save = (draft:typeof Save.Type, target?:string) => sql.withTransaction(Effect.gen(function*(){
+    const {name,principal,writable} = yield* workspace
+    if (!writable) return yield* new Forbidden()
     const {title,content,operation} = draft
     const digest = createHash("sha256").update(JSON.stringify([target,title,content])).digest("hex")
     const [claim] = yield* sql<{note:string}>\`
-      INSERT INTO saves(operation,digest,note) VALUES(\${operation},\${digest},coalesce(\${target ?? null}::uuid,uuidv7()))
+      INSERT INTO saves(workspace,principal,operation,digest,note) VALUES(\${name},\${principal},\${operation},\${digest},coalesce(\${target ?? null}::uuid,uuidv7()))
       ON CONFLICT DO NOTHING RETURNING note
     \`
     if (!claim) {
-      const [prior] = yield* sql<{digest:string;note:string}>\`SELECT digest,note FROM saves WHERE operation=\${operation}\`
+      const [prior] = yield* sql<{digest:string;note:string}>\`SELECT digest,note FROM saves WHERE workspace=\${name} AND principal=\${principal} AND operation=\${operation}\`
       if (prior.digest !== digest) return yield* new Conflict()
       return {id:prior.note,title,content}
     }
     const id = claim.note
     if (target) {
-      const rows = yield* sql\`UPDATE notes SET title=\${title},content=\${content} WHERE id=\${id}${
+      const rows = yield* sql\`UPDATE notes SET title=\${title},content=\${content} WHERE workspace=\${name} AND id=\${id}${
         jobs ? " AND NOT trashed" : ""
       } RETURNING id\`
       if (!rows.length) return yield* new Missing()
     } else {
-      yield* sql\`INSERT INTO notes(id,title,content) VALUES(\${id},\${title},\${content})\`
+      yield* sql\`INSERT INTO notes(workspace,id,title,content) VALUES(\${name},\${id},\${title},\${content})\`
     }
     return {id,title,content}
   })).pipe(Effect.mapError(failure))
@@ -204,7 +287,10 @@ const group = HttpApiBuilder.group(Api,"notes",Effect.fn(function*(api){
     remind: ({params,payload}) => Effect.gen(function*(){
       const state = yield* reminders
       if (state._tag !== "Available") return state
-      const [note] = yield* sql\`SELECT id FROM notes WHERE id=\${params.id}${jobs ? " AND NOT trashed" : ""}\`
+      const {name} = yield* workspace
+      const [note] = yield* sql\`SELECT id FROM notes WHERE workspace=\${name} AND id=\${params.id}${
+        jobs ? " AND NOT trashed" : ""
+      }\`
       if (!note) return yield* new Missing()
       const session = yield* Effect.serviceOption(InstalledSession)
       if (Option.isNone(session)) return {_tag:"Denied"} as const
@@ -218,40 +304,49 @@ const group = HttpApiBuilder.group(Api,"notes",Effect.fn(function*(api){
       }).pipe(Effect.provide(notifications),Effect.provideService(InstalledSession,session.value),
         Effect.catchTag("ServiceError", error=>Effect.succeed(error.reason==="Denied" ? {_tag:"Denied"} as const : {_tag:"Unavailable"} as const)))
     }).pipe(Effect.mapError(failure)),
-    list: ({query}) => list(query.before).pipe(observe("document.read"),Effect.mapError(failure)),
+    list: ({query}) => Effect.gen(function*(){
+      const {name,owner} = yield* workspace
+      const read = list(name,query.before)
+      return yield* (owner ? read.pipe(observe("document.read")) : read)
+    }).pipe(Effect.mapError(failure)),
     create: ({payload}) => save(payload),
     update: ({params,payload}) => save(payload,params.id),
     remove: ({params}) => sql.withTransaction(Effect.gen(function*(){
+      const {name,writable} = yield* workspace
+      if (!writable) return yield* new Forbidden()
       const {id} = params
-      const rows = yield* sql\`${jobs ? "UPDATE notes SET trashed=true" : "DELETE FROM notes"} WHERE id=\${id}${
-        jobs ? " AND NOT trashed" : ""
-      } RETURNING id\`
+      const rows = yield* sql\`${
+        jobs ? "UPDATE notes SET trashed=true" : "DELETE FROM notes"
+      } WHERE workspace=\${name} AND id=\${id}${jobs ? " AND NOT trashed" : ""} RETURNING id\`
       if (!rows.length) return yield* new Missing()
       ${
         jobs ?
           `const session = yield* Effect.serviceOption(InstalledSession)
-      if (Option.isSome(session)) {
+      if (Option.isSome(session) && session.value.actor.kind === "owner") {
         const { installation,actor,revision } = session.value
-        yield* enqueue(intent(installation,actor.id,revision,id))
-      } else yield* cleanup(id)` :
+        yield* enqueue(intent(installation,actor.id,revision,id,name))
+      } else yield* cleanup(id,name)` :
           ""
       }
       return params
     })).pipe(Effect.mapError(failure)),
-    preferences: ({payload}) => Effect.gen(function*(){
-      const actor = yield* principal
-      yield* sql\`INSERT INTO preferences VALUES(\${actor},\${payload.compact})
-        ON CONFLICT(principal) DO UPDATE SET compact=excluded.compact\`
+    preferences: ({payload}) => sql.withTransaction(Effect.gen(function*(){
+      const {principal:actor,name} = yield* workspace
+      yield* sql\`INSERT INTO preferences VALUES(\${name},\${actor},\${payload.compact})
+        ON CONFLICT(workspace,principal) DO UPDATE SET compact=excluded.compact\`
       return payload
-    }).pipe(Effect.mapError(failure)),
+    })).pipe(Effect.mapError(failure)),
     bootstrap: () => Effect.gen(function*(){
-      const actor = yield* principal
-      const [row] = yield* sql<{compact:boolean}>\`SELECT compact FROM preferences WHERE principal=\${actor}\`
-      return {notes:yield* list(),compact:row?.compact ?? false}
+      const {principal:actor,name,owner,writable,expires} = yield* workspace
+      const [row] = yield* sql<{compact:boolean}>\`SELECT compact FROM preferences WHERE workspace=\${name} AND principal=\${actor}\`
+      return {notes:yield* list(name),compact:row?.compact ?? false,workspace:name,owner,writable,expires}
     }).pipe(Effect.mapError(failure)),
-    archive: () => sql<Note>\`SELECT id,title,content FROM notes${
-      jobs ? " WHERE NOT trashed" : ""
-    } ORDER BY id\`.pipe(Effect.mapError(failure))
+    archive: () => Effect.gen(function*(){
+      const {name} = yield* workspace
+      return yield* sql<Note>\`SELECT id,title,content FROM notes WHERE workspace=\${name}${
+        jobs ? " AND NOT trashed" : ""
+      } ORDER BY id\`
+    }).pipe(Effect.mapError(failure))
   })
 }))
 export const routes = HttpApiBuilder.layer(Api,{openapiPath:"/openapi.json"}).pipe(Layer.provide(group))

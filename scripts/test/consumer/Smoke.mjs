@@ -88,7 +88,7 @@ const program = Effect.gen(function*() {
     assert.deepEqual((yield* request("get", "notes")).items, [])
   }))
 
-  if (application.profile === "data") {
+  {
     const { walkthrough } = yield* Effect.promise(() => import("./Installed.mjs"))
     yield* walkthrough
   }
@@ -112,7 +112,7 @@ const program = Effect.gen(function*() {
   if (application.profile === "background") {
     const { intent, cleanup } = yield* Effect.promise(() => import("./server/Automation.ts"))
     const pending = yield* serve((request) => request("post", "notes", { ...edit, operation: randomUUID() }))
-    const job = intent(principal.installation, principal.actor, 1, pending.id)
+    const job = intent(principal.installation, principal.actor, 1, pending.id, "_private")
     yield* sql.withTransaction(Effect.gen(function*() {
       yield* sql`UPDATE notes SET trashed=true WHERE id=${pending.id}`
       yield* Outbox.enqueue(job)
@@ -122,7 +122,7 @@ const program = Effect.gen(function*() {
     assert.equal(yield* Outbox.dispatch(principal.installation, () => Effect.succeed(run)), 1)
     assert.equal((yield* Outbox.inspect(job)).run, run)
     assert.equal(yield* Outbox.dispatch(principal.installation, () => Effect.die("duplicate delivery")), 0)
-    yield* cleanup(pending.id)
+    yield* cleanup(pending.id, "_private")
     assert.deepEqual(yield* sql`SELECT id FROM notes WHERE id=${pending.id}`, [])
     return
   }

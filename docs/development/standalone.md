@@ -79,7 +79,7 @@ The dry run checks local release inputs. It neither signs nor publishes. For a p
 
 Follow [signing and publisher verification](../operations/applications.md#publish-a-signed-release). Keep the private key with the author. Send the signed descriptor to the operator to [review and install in Console](../operations/applications.md#install-from-console). Static tools require the [managed edge](../operations/applications.md#public-static-tools).
 
-Grant `notes.read` and `notes.write`, plus `jobs.run` for background. Leave optional `telemetry.emit` off to check that saving still works. Installed Notes allows only the owner. Open it from Home, save a note and reload. Check that a fresh browser session requires sign-in. For headless apps, use `/auth/login`. The managed host supplies the database and [installation settings](../../packages/runtime/README.md#installed-applications) at runtime. Keep credentials out of browser builds and source control.
+Grant `notes.read` and `notes.write`, plus `jobs.run` for background. Leave optional `telemetry.emit` off to check that saving still works. Notes opens the owner’s private list by default. Open it from Home, save a note and reload. Check that a fresh browser session requires sign-in. For headless apps, use `/auth/login`. The managed host supplies the database and [installation settings](../../packages/runtime/README.md#installed-applications) at runtime. Keep credentials out of browser builds and source control.
 
 Before removing the app, download `/api/archive` from a signed-in browser and verify its contents. It exports notes only. Follow [backup and removal](../operations/applications.md#operate-and-recover) for full recovery or permanent deletion.
 
@@ -96,6 +96,17 @@ Declare `intervalMinutes` on a job to request one run per UTC window. Its input 
 Request `services.background` only when work must continue outside a browser session. The backend can then use `installed(manifest)`’s `background(ownerId)` for owner-scoped services. This grants no service by itself. The issuer verifies the installation credential, active release, owner and operation. Keep the owner ID in trusted application state. Use the worker’s installed session inside leased jobs.
 
 On a managed host, put optional app variables in `state/applications/<project>/<installation-id>/settings.env` before applying the plan. Create the directory privately and restrict the file to its owner. Use raw `NAME=value` lines without shell quoting. The file survives updates. Generated credentials and installation bindings take precedence. Recreate the app container to pick up edits. On a manual deployment set these variables on the application service directly.
+
+## Try workspace access
+
+Generate a fresh data or background app. This beta replaces the starter schema. Use an empty development database for the new starter. Keep existing app databases intact unless you have planned their migration.
+
+1. Save a private note at `/`. Open `/?workspace=family` and save a shopping list. Use `/api/notes?workspace=family` for the same list over HTTP. Names start with a lowercase letter, accept lowercase letters, digits and hyphens, and have at most 48 characters. Core reserves the `test-` prefix.
+2. [Invite a contributor](../platform/identity.md#invite-a-family-member-or-tester) to `family` with `notes.read` and `notes.write`. Confirm the claimed identity. Open the app on their device and export. Only the shared list appears. Remove `notes.write` and refresh. Their display preference remains editable.
+3. Invite a different guest as a tester for seven days. They see a fictional itinerary. Their changes stay in the trial. Neither guest can trigger owner reminders or owner background jobs.
+4. Revoke the invitations. Guest access ends and contributions to the family list remain. The installed app checks for expired trials on startup and hourly. Early revocation leaves trial records inaccessible until cleanup after their original expiry.
+
+Apps declare `access: { actions: ["notes.read", "notes.write"], tester: true }` alongside the database profile and capabilities. A declaration enables the invitation flow. The app still owns row isolation and trial cleanup.
 
 ## Try an optional service
 

@@ -116,25 +116,32 @@ import { Effect, Fiber, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 import { useEffect, useState } from "react"
-import { Api, type Note, type Page } from "../../shared/Api.ts"
+import { Api, type Bootstrap, type Note, type Page } from "../../shared/Api.ts"
+
+const selected = new URL(location.href).searchParams.get("workspace")
+const archive = "/api/archive" + (selected === null ? "" : "?workspace="+encodeURIComponent(selected))
+
+const session = Effect.gen(function*(){
+  const response = yield* HttpClient.get(location.origin+"/auth/session")
+  if (response.status === 401) location.replace("/auth/login")
+  return yield* Schema.decodeUnknownEffect(BrowserSession)(yield* response.json)
+}).pipe(Effect.provide(FetchHttpClient.layer))
 
 const connect = Effect.gen(function*(){
-  const baseUrl = location.origin
-  const csrf = import.meta.env.PROD ? yield* Effect.gen(function*(){
-    const response = yield* HttpClient.get(baseUrl + "/auth/session")
-    if (response.status === 401) location.replace("/auth/login")
-    return (yield* Schema.decodeUnknownEffect(BrowserSession)(yield* response.json)).csrf
-  }) : null
+  const identity = import.meta.env.PROD ? yield* session : undefined
   const { notes } = yield* HttpApiClient.make(Api, {
-    baseUrl,
+    baseUrl: location.origin,
     transformClient: client => HttpClient.transformResponse(
-      csrf ? HttpClient.mapRequest(client, req => HttpClientRequest.setHeader(req, "x-csrf", csrf)) : client,
+      HttpClient.mapRequest(client, req => {
+        const scoped = selected === null ? req : HttpClientRequest.setUrlParam(req,"workspace",selected)
+        return identity ? HttpClientRequest.setHeader(scoped,"x-csrf",identity.csrf) : scoped
+      }),
       response => Effect.tap(response, res => Effect.sync(() => {
         if (res.status === 401) location.replace("/auth/login")
       }))
     )
   })
-  return notes
+  return {notes,identity}
 }).pipe(Effect.provide(FetchHttpClient.layer))
 
 const blank = () => ({title:"",content:"",operation:crypto.randomUUID()})
@@ -148,7 +155,9 @@ export function App() {
   const [editing,setEditing] = useState<string>()
   const [busy,setBusy] = useState(false)
   const [message,setMessage] = useState("")
-  const [client,setClient] = useState<Effect.Success<typeof connect>>()
+  const [client,setClient] = useState<Effect.Success<typeof connect>["notes"]>()
+  const [identity,setIdentity] = useState<typeof BrowserSession.Type>()
+  const [access,setAccess] = useState<Omit<typeof Bootstrap.Type,"notes" | "compact">>()
   const run = <A,E,>(task: Effect.Effect<A,E>, success:(value:A)=>void) => {
     setBusy(true)
     setMessage("")
@@ -160,33 +169,78 @@ export function App() {
 
   useEffect(()=>{
     run(Effect.gen(function*(){
-      const api = yield* connect
-      return {api,initial:yield* api.bootstrap()}
-    }),({api,initial})=>{
-      setClient(api)
-      setPage(initial.notes)
-      setCompact(initial.compact)
+      const {notes,identity} = yield* connect
+      return {notes,identity,initial:yield* notes.bootstrap()}
+    }),({notes,identity,initial})=>{
+      setClient(notes)
+      setIdentity(identity)
+      const {notes:page,compact,...scope} = initial
+      setAccess(scope)
+      setPage(page)
+      setCompact(compact)
     })
   },[])
 
   useEffect(()=>{
-    if (!client) return
+    if (!identity) return
+    let active = true
+    const check = () => Effect.runFork(session.pipe(Effect.match({
+      onFailure:()=>{
+        if (!active) return
+        setIdentity(undefined)
+        setAccess(undefined)
+        setPage(undefined)
+        setDraft(blank())
+        setMessage("Access could not be verified. Reconnect and try again.")
+      },
+      onSuccess:current=>{
+        if (active && (current.actor.id!==identity.actor.id || current.csrf!==identity.csrf ||
+          current.grant?.id!==identity.grant?.id || current.grant?.revision!==identity.grant?.revision)) location.reload()
+      }
+    })))
+    const timer = identity.actor.kind==="guest" ? setInterval(check,15000) : undefined
+    const expire = identity.grant && identity.grant.expires-Date.now()<=2147483647
+      ? setTimeout(check,Math.max(0,identity.grant.expires-Date.now())) : undefined
+    window.addEventListener("focus",check)
+    window.addEventListener("pageshow",check)
+    return ()=>{
+      active=false
+      clearInterval(timer)
+      clearTimeout(expire)
+      window.removeEventListener("focus",check)
+      window.removeEventListener("pageshow",check)
+    }
+  },[identity])
+
+  useEffect(()=>{
+    if (!client || !access?.owner) return
     const request = Effect.runFork(client.reminders().pipe(Effect.match({
       onFailure:()=>setReminders(false),
       onSuccess:state=>setReminders(state._tag==="Available")
     })))
     return () => { Effect.runFork(Fiber.interrupt(request)) }
-  },[client])
+  },[client,access])
 
-  if (!page || !client) return <p role="status">{message || "Opening notes…"} {message && <button onClick={()=>location.reload()}>Retry</button>}</p>
+  if (!page || !client || !access) return <p role="status">{message || "Opening notes…"} {message && <button onClick={()=>location.reload()}>Retry</button>} {selected && <a href="/">Open default list</a>}</p>
   const edit = (note?:Note) => {
     setEditing(note?.id)
     setDraft({...blank(),title:note?.title ?? "",content:note?.content ?? ""})
   }
   return <>
     <p role="status">{message}</p>
+    <p>{access.workspace==="_private" ? "Private notes" : access.workspace.startsWith("test-") ? "Test workspace" : "Workspace: "+access.workspace}
+      {!access.writable && " · Read only"}
+      {access.expires && new Date(access.expires).getUTCFullYear() < 9999 && " · Access ends "+new Date(access.expires).toLocaleString()}
+    </p>
     <fieldset disabled={busy}>
-      <form onSubmit={event=>{
+      {access.owner && <form method="get">
+        <label>Shared workspace<input required name="workspace" pattern="(?!test-)[a-z][a-z0-9\\-]*" maxLength={48}
+          title="Lowercase letters, digits and hyphens. Start with a letter. The test- prefix is reserved."
+          defaultValue={selected ?? ""} placeholder="family"/></label>
+        <button>Open or create list</button>
+        {selected && <a href="/">Private notes</a>}
+      </form>}
+      {access.writable && <form onSubmit={event=>{
         event.preventDefault()
         const task = editing ? client.update({params:{id:editing},payload:draft}) : client.create({payload:draft})
         run(task, saved=>{
@@ -198,9 +252,9 @@ export function App() {
         <label>Note<textarea maxLength={100000} value={draft.content} onChange={event=>setDraft({...draft,content:event.target.value,operation:crypto.randomUUID()})}/></label>
         <button disabled={!draft.title.trim()}>Save</button>
         {editing && <button type="button" onClick={()=>edit()}>Cancel</button>}
-      </form>
+      </form>}
       <button aria-pressed={compact} onClick={()=>run(client.preferences({payload:{compact:!compact}}),value=>setCompact(value.compact))}>Compact view</button>
-      <label>Import text into draft<input type="file" accept=".txt,text/plain" onChange={event=>{
+      {access.writable && <label>Import text into draft<input type="file" accept=".txt,text/plain" onChange={event=>{
         const file = event.target.files?.[0]
         event.target.value = ""
         if (!file) return
@@ -210,17 +264,17 @@ export function App() {
           setEditing(undefined)
           setDraft({...blank(),title:file.name.slice(0,200),content})
         })
-      }}/></label>
-      <a download="notes.json" href="/api/archive">Export notes</a>
+      }}/></label>}
+      <a download="notes.json" href={archive}>Export notes</a>
       ${
         jobs
-          ? "{import.meta.env.PROD && <a href={\"https://console.\" + location.hostname.split(\".\").slice(1).join(\".\") + \"/runs\"}>Inspect jobs</a>}"
+          ? "{access.owner && import.meta.env.PROD && <a href={\"https://console.\" + location.hostname.split(\".\").slice(1).join(\".\") + \"/runs\"}>Inspect jobs</a>}"
           : ""
       }
       {page.items.map(note=><article key={note.id}>
         <strong>{note.title}</strong>
         {!compact && <p>{note.content}</p>}
-        <div>
+        {access.writable && <div>
           <button onClick={()=>edit(note)}>Edit</button>
           {reminders && <button onClick={()=>{
             const operation=pending[note.id] ?? crypto.randomUUID()
@@ -242,7 +296,7 @@ export function App() {
               if(editing===note.id) edit()
             })
           }}>Delete</button>
-        </div>
+        </div>}
       </article>)}
       {page.next && <button onClick={()=>run(client.list({query:{before:page.next!}}),next=>setPage({...next,items:[...page.items,...next.items]}))}>Load more</button>}
     </fieldset>

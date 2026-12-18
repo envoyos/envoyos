@@ -7,7 +7,7 @@ import { consentLimits, type registration } from "@envoyos/protocol/Mcp"
 import { origins } from "@envoyos/react/Branding"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
-import { ArrowUpRightIcon, KeyRoundIcon, MonitorIcon, RefreshCwIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
+import { ArrowUpRightIcon, KeyRoundIcon, MonitorIcon, ShieldCheckIcon } from "@envoyos/ui/icons"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { useForm } from "@tanstack/react-form"
 import { Schema } from "effect"
@@ -174,36 +174,32 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
               <div className={"grid min-w-0 gap-5 " + (limit ? "[--review-header:73px]" : "[--review-header:49px]")}>
                 <section
                   aria-label="Client"
-                  className="min-w-0 rounded-xl border border-hairline bg-panel wrap-anywhere"
+                  className="mx-auto my-2 flex w-full max-w-md min-w-0 flex-col items-center gap-3 rounded-2xl border border-hairline bg-panel p-4 pt-5 wrap-anywhere"
                 >
-                  <div className="grid items-center gap-4 p-4 @min-[700px]:grid-cols-[2fr_3fr] @min-[700px]:gap-6">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-solid/10 text-accent">
-                        <MonitorIcon size={22} />
-                      </span>
-                      <div className="grid min-w-0 gap-1">
-                        <h3 className="text-base font-semibold tracking-tight">
-                          <bdi>{client.name}</bdi>
-                        </h3>
-                        <span className="text-xs text-fg-muted">
-                          Client ID <bdi dir="ltr" className="ml-1 font-mono text-fg">{client.clientId}</bdi>
-                        </span>
-                      </div>
+                  <span className="grid size-12 place-items-center rounded-2xl bg-accent-solid/10 text-accent">
+                    <MonitorIcon size={24} />
+                  </span>
+                  <h3 className="max-w-full text-center text-base font-semibold tracking-tight">
+                    <bdi>{client.name}</bdi>
+                  </h3>
+                  <dl className="mt-1 grid w-full min-w-0 gap-3 rounded-xl bg-bg px-3.5 py-3 text-xs">
+                    <div className="flex flex-col gap-1.5 @min-[480px]:flex-row @min-[480px]:justify-between">
+                      <dt className="flex shrink-0 items-center gap-2 text-fg-muted">
+                        <KeyRoundIcon size={14} />Client ID
+                      </dt>
+                      <dd className="font-mono @min-[480px]:text-end">
+                        <bdi dir="ltr">{client.clientId}</bdi>
+                      </dd>
                     </div>
-                    <div className="grid min-w-0 gap-1 @min-[700px]:border-l @min-[700px]:border-hairline @min-[700px]:pl-6">
-                      <span className="flex items-center gap-1.5 text-xs text-fg-muted">
+                    <div className="flex flex-col gap-1.5 @min-[480px]:flex-row @min-[480px]:justify-between">
+                      <dt className="flex shrink-0 items-center gap-2 text-fg-muted">
                         <ArrowUpRightIcon size={14} />Return address
-                      </span>
-                      <bdi dir="ltr" className="font-mono">{client.redirect}</bdi>
+                      </dt>
+                      <dd className="font-mono @min-[480px]:text-end">
+                        <bdi dir="ltr">{client.redirect}</bdi>
+                      </dd>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-b-xl border-t border-hairline bg-bg/50 px-4 py-2.5 text-xs text-fg-muted">
-                    <p>Continue only if you started this request and trust the return address.</p>
-                    <p className="flex items-center gap-2">
-                      <RefreshCwIcon size={14} className="shrink-0" />
-                      Access renews until you revoke it or the client is inactive for 90 days.
-                    </p>
-                  </div>
+                  </dl>
                 </section>
                 {unavailable ?
                   (

@@ -874,7 +874,6 @@ test("MCP preview requires explicit consent and allows revocation", async ({ pag
   await expect(client.getByRole("heading", { name: "Weekly review" })).toBeVisible()
   await expect(client).toContainText("envoyos-desktop")
   await expect(client).toContainText("http://127.0.0.1:8123/callback")
-  await expect(client).toContainText("Access renews")
   await expect(setup.getByRole("checkbox")).toHaveCount(0)
   const reports = setup.getByText(/Includes reports and a summary prompt/)
   await expect(tide.getByRole("checkbox")).toHaveCount(0)

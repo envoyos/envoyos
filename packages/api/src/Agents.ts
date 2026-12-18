@@ -5,6 +5,7 @@
  * @since 0.0.1
  */
 import * as Agents from "@envoyos/protocol/Agents"
+import { Template } from "@envoyos/sdk/Agents"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
@@ -62,6 +63,16 @@ const stop = Schema.Struct({ paused: Schema.Boolean, app: Schema.optionalKey(Sch
  * @since 0.0.1
  */
 export const agents = HttpApiGroup.make("agents").add(
+  HttpApiEndpoint.get("setup", "/system/agents/setup", {
+    error,
+    success: Schema.Array(Schema.Struct({
+      id: Schema.String,
+      name: Schema.String,
+      installed: Schema.Boolean,
+      tools: Schema.Boolean,
+      templates: Schema.Array(Template)
+    }))
+  }),
   HttpApiEndpoint.get("list", "/system/agents", {
     error,
     success: Schema.Array(

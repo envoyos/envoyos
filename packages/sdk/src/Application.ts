@@ -5,6 +5,7 @@
  */
 import { Effect, Schema } from "effect"
 
+import { Template } from "./Agents.ts"
 import { capability, Discovery } from "./Capability.ts"
 import { Topics } from "./Events.ts"
 import { applicationId, modelName } from "./Identifiers.ts"
@@ -183,6 +184,7 @@ export const Manifest = Schema.Struct({
   jobs: Schema.optionalKey(Declarations),
   events: Schema.optionalKey(Topics),
   tools: Schema.optionalKey(Tools),
+  agents: Schema.optionalKey(Schema.Array(Template).check(Schema.isMinLength(1), Schema.isMaxLength(16))),
   mcp: Schema.optionalKey(Mcp),
   notifications: Schema.optionalKey(Categories),
   telegram: Schema.optionalKey(Commands),
@@ -216,6 +218,7 @@ export const Manifest = Schema.Struct({
         jobs,
         events,
         tools,
+        agents,
         mcp,
         notifications,
         telegram
@@ -259,7 +262,8 @@ export const Manifest = Schema.Struct({
       if (profile === "static") {
         if (surfaces?.length !== 1 || surfaces[0] !== "web") return "Static apps require only the web surface"
         if (
-          database || settings || jobs || events || tools || mcp || notifications || telegram || intelligence ||
+          database || settings || jobs || events || tools || agents || mcp || notifications || telegram ||
+          intelligence ||
           resources || all.length
         ) return "Static apps cannot declare server resources or grants"
       } else if (profile) {
@@ -275,6 +279,9 @@ export const Manifest = Schema.Struct({
       if (new Set(all).size !== all.length) return "Declare each capability once"
       for (
         const [grant, entries] of [
+          ["agents.run", agents],
+          ["intelligence.use", agents],
+          ["connections.execute", agents?.filter((agent) => agent.operations?.length)],
           ["jobs.run", jobs],
           ["events.publish", events],
           ["mcp.tools", tools],
@@ -287,7 +294,7 @@ export const Manifest = Schema.Struct({
       ) {
         if (entries?.length && !all.includes(grant)) return "Missing capability " + grant
       }
-      for (const entries of [jobs, events, tools, mcp?.resources, mcp?.prompts, mcp?.skills]) {
+      for (const entries of [jobs, events, tools, agents, mcp?.resources, mcp?.prompts, mcp?.skills]) {
         if (entries && new Set(entries.map((item) => item.name)).size !== entries.length) return "Duplicate declaration"
       }
       for (const job of jobs ?? []) {

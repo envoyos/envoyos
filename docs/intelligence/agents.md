@@ -4,6 +4,22 @@ Sign in as the owner. Start with a [model profile](ai.md) that supports structur
 
 The workflow cluster receives only the run ID and step generation. Workers load encrypted task state from the application database and recheck permissions before each step.
 
+## Offer a template
+
+Add `agents` to the signed SDK manifest. Request `agents.run` and `intelligence.use`. Request `connections.execute` if you suggest tools.
+
+```ts
+agents: ;
+;[{
+  name: "inbox-digest",
+  description: "Summarize unread mail",
+  instructions: "Group unread messages by sender and flag deadlines.",
+  operations: ["google.gmail.messages.list"]
+}]
+```
+
+The owner can see eligible apps and templates at `GET /system/agents/setup`. Installation alone creates no agent. The owner chooses an app, reviews the instructions, selects a model role and sets a spending limit. Each operation needs a separate binding approval. The saved policy is a copy. Updating the app leaves it unchanged.
+
 ## Define a policy
 
 Use the system session and its CSRF proof. POST a body like this to `/system/agents` after registering the application and configuring its model.

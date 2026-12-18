@@ -4,7 +4,26 @@
  * @since 0.0.1
  */
 import { Context, type Effect, Schema } from "effect"
+import { capability } from "./Capability.ts"
 import type { ServiceError } from "./Intelligence.ts"
+
+/**
+ * A signed starting point for an owner review. Operations are suggestions and grant no access.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const Template = Schema.Struct({
+  name: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/)),
+  description: Schema.NonEmptyString.check(Schema.isMaxLength(512), Schema.isPattern(/\S/)),
+  instructions: Schema.NonEmptyString.check(Schema.isMaxLength(32768), Schema.isPattern(/\S/)),
+  operations: Schema.optionalKey(
+    Schema.Array(capability).check(
+      Schema.isMaxLength(32),
+      Schema.makeFilter((items) => new Set(items).size === items.length || "Duplicate operation")
+    )
+  )
+})
 
 /**
  * Tool destinations, limits in microdollars and milliseconds, and current owner switches.

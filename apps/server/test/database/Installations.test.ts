@@ -12,6 +12,7 @@ import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto"
 
+import { setup } from "../../src/modules/agents/Http.ts"
 import { homeApps } from "../../src/modules/system/Dashboard.ts"
 import { serviceUsage } from "../../src/modules/workspace/ServiceUsage.ts"
 import { Postgres } from "../setup/Postgres.ts"
@@ -60,6 +61,7 @@ function publisher(slug: string, background = false) {
         surfaces: ["web", "api"],
         desktop,
         resources: [{ name: "entry", label: "Entry" }],
+        agents: [{ name: "assistant", description: "Draft a summary", instructions: "Summarize the task" }],
         notifications: ["review"],
         intelligence: [{
           role: "summary",
@@ -238,6 +240,12 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         }))
         const rows = yield* transaction(inventory)
         assert.strictEqual(rows.find((r) => r.id === first.id)?.lastUsed, 1234)
+        const options = yield* transaction(setup)
+        assert.deepStrictEqual(options.find((item) => item.id === first.id)?.templates, [
+          { name: "assistant", description: "Draft a summary", instructions: "Summarize the task" }
+        ])
+        yield* Effect.flip(transaction((call) => setup({ ...call, actor: undefined })))
+
         const sessions = yield* exerciseSession(db, first, second)
         assert.isFalse(JSON.stringify(rows).includes(first.credential))
         yield* run({ action: "lock", slug: "journal", name: "Private", revision: 1 })
@@ -262,6 +270,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application deployment", (it) 
         const edited = yield* transaction((call) =>
           change(call, moved.id, { action: "grants", revision: 2, grants: ["entries.read", "entries.write"] })
         )
+        assert.deepStrictEqual((yield* transaction(setup)).map((item) => item.id), [first.id])
         const after = yield* serviceUsage(false)
         assert.deepStrictEqual(after.dependents("Models"), ["journal"])
         assert.deepStrictEqual(after.dependents("Inbox"), ["journal"])

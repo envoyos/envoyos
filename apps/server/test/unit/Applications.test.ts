@@ -15,6 +15,26 @@ import { acceptsBody } from "../../src/platform/http/Body.ts"
 
 import { alpha, beta, domain } from "../fixtures/Applications.ts"
 
+it("requires agent capabilities without letting a template grant a binding", () => {
+  const agent = { name: "digest", description: "Digest", instructions: "Summarize", operations: ["gmail.list"] }
+  const manifest = {
+    format: 1,
+    id: "mail",
+    name: "Mail",
+    description: "Mail",
+    version: "1.0.0",
+    capabilities: { required: ["agents.run", "intelligence.use"], optional: ["connections.execute"] },
+    agents: [agent]
+  }
+  const decode = Schema.decodeUnknownOption(Manifest, { onExcessProperty: "error" })
+  const valid = (value: unknown) => decode(value)._tag === "Some"
+
+  assert.isTrue(valid(manifest))
+  assert.isFalse(valid({ ...manifest, agents: [agent, agent] }))
+  assert.isFalse(valid({ ...manifest, agents: [{ ...agent, grants: [] }] }))
+  assert.isFalse(valid({ ...manifest, capabilities: { ...manifest.capabilities, optional: [] } }))
+})
+
 it("validates signed MCP declarations independently from storage collections", () => {
   const prompt = { name: "reply", description: "Draft", template: "Reply to {{recipient}}", arguments: ["recipient"] }
   const manifest = {

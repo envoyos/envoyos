@@ -4,6 +4,8 @@
  * @stability unstable
  * @since 0.0.1
  */
+import { Template } from "@envoyos/sdk/Agents"
+import { modelName } from "@envoyos/sdk/Identifiers"
 import { Schema } from "effect"
 
 import { privacy } from "./AI.ts"
@@ -53,9 +55,9 @@ export const delegation = Schema.Struct({
  * @since 0.0.1
  */
 export const definition = Schema.Struct({
-  name,
-  instructions: text,
-  profile: name,
+  name: Template.fields.name,
+  instructions: Template.fields.instructions,
+  profile: modelName,
   privacy,
   memory: Schema.optionalKey(Schema.Boolean),
   skills: Schema.Array(name).check(Schema.isMaxLength(24)),

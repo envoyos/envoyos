@@ -7,7 +7,8 @@
 import * as Definitions from "@envoyos/agents/Definitions"
 import * as Runs from "@envoyos/agents/Runs"
 import { agents, forApplication } from "@envoyos/api/Agents"
-import { denied, Unauthorized } from "@envoyos/identity/Contract"
+import { listActive } from "@envoyos/applications/Registry"
+import { type Call, denied, Unauthorized } from "@envoyos/identity/Contract"
 import { IntegrationError, type Principal } from "@envoyos/integrations/Authority"
 import { ScheduleError } from "@envoyos/workflows/scheduling/Recurrence"
 import { Effect } from "effect"
@@ -49,6 +50,26 @@ const authorized =
     })).pipe(Effect.flatMap(work), Effect.catch(failure))
 
 /**
+ * Only active installations with both execution grants may offer templates to the owner.
+ * @internal
+ */
+export const setup = Effect.fnUntraced(function*(call: Call) {
+  if (call.actor?.kind !== "owner") return yield* denied
+
+  const installed = yield* listActive(call)
+
+  return installed.filter((app) =>
+    app.credential && !app.restoring && app.grants.includes("agents.run") && app.grants.includes("intelligence.use")
+  ).map(({ id, release, grants }) => ({
+    id,
+    name: release.manifest.name,
+    installed: true,
+    tools: grants.includes("connections.execute"),
+    templates: release.manifest.agents ?? []
+  }))
+})
+
+/**
  * System routes require the central owner's session.
  *
  * @stability unstable
@@ -58,6 +79,14 @@ const authorized =
 export const agentRoutes = (apps: ReadonlyArray<string>) => {
   const owner = authorized(apps, "system")
   const layer = HttpApiBuilder.group(HttpApi.make("workspace").add(agents), "agents", (handlers) => handlers.handleAll({
+    setup: () =>
+      session(apps, "system", setup).pipe(
+        Effect.map((installed) => [
+          ...installed,
+          ...apps.map((id) => ({ id, name: id, installed: false, tools: true, templates: [] }))
+        ]),
+        Effect.catch(failure)
+      ),
     list: () => owner((actor) => Runs.list(actor)),
     configure: ({ payload }) => owner((actor) => Definitions.save(actor, payload)),
     revoke: ({ params, payload }) => owner((actor) => Definitions.revoke(actor, params.id, payload.revision)),

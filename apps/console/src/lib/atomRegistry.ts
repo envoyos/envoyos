@@ -11,7 +11,6 @@ import { createRuntime } from "@envoyos/react/Runtime"
 import { Data, Effect, Predicate } from "effect"
 import { Atom, Reactivity } from "effect/reactivity"
 
-import { commands } from "../atoms/commands.ts"
 import { inspect } from "../atoms/details.ts"
 import type { Operation } from "../atoms/operation.ts"
 import { queries } from "../atoms/pages.ts"
@@ -134,7 +133,10 @@ export function connect(origin: string, { actor, csrf, revision }: SystemBootstr
     connection: { origin, csrf },
     list: (view, get) => queries[view.page](view, get),
     detail: inspect,
-    write: (action) => commands[action],
+    write: (action) => (input, get) =>
+      Effect.tryPromise(() => import("../atoms/commands.ts")).pipe(
+        Effect.flatMap(({ commands }) => commands[action](input, get))
+      ),
     refresh: EnvoyosApiClient.runtime.fn<void>()(() => Reactivity.invalidate(queryKeys.reconnect))
   })
 }

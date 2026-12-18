@@ -1,3 +1,4 @@
+import { Button } from "@envoyos/ui/button"
 import { useRouterState } from "@tanstack/react-router"
 import { useState } from "react"
 
@@ -6,6 +7,7 @@ import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import type { Entry } from "../../../lib/records.ts"
 import { AccountDialog } from "../components/AccountDialog.tsx"
+import { BindingDialog } from "../components/BindingDialog.tsx"
 import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
 import { googleResult } from "../model/googleResult.ts"
 import { rememberSetup, setupReturn } from "../model/setupReturn.ts"
@@ -22,6 +24,8 @@ export function AccountsScreen() {
   const { rows, href } = useScreen()
   const code = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("google") })
   const oauth = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("oauth") })
+  const imported = useRouterState({ select: (state) => new URLSearchParams(state.location.searchStr).get("imported") })
+  const [grant, setGrant] = useState(false)
   const google = googleResult(code) ??
     (oauth
       ? {
@@ -48,6 +52,12 @@ export function AccountsScreen() {
           <ConnectionHeader title="Connected accounts" label="Connect account">
             {(close) => <AccountDialog close={close} />}
           </ConnectionHeader>
+          {imported && oauth === "connected" && !back && rows.some((r) => r.id === imported && r.oauth === true) && (
+            <div className="px-4">
+              <Button onClick={() => setGrant(true)}>Grant app access</Button>
+              {grant && <BindingDialog initialAccount={imported} close={() => setGrant(false)} />}
+            </div>
+          )}
           {google && (
             <p
               role={google.failed ? "alert" : "status"}

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 import { generateKeyPairSync, sign } from "node:crypto"
 
 import { origins } from "../fixtures/Origins.ts"
-import { toolsJourney } from "../fixtures/Tools.ts"
+import { apiOAuthJourney, toolsJourney } from "../fixtures/Tools.ts"
 
 const home = origins.api.replace("api.", "")
 const kit = origins.api.replace("api.", "ui.")
@@ -1339,6 +1339,17 @@ test("Console reviews a signed account request against a saved account", async (
   await dialog.getByRole("button", { name: "Save access" }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Unlink" })).toBeVisible()
+})
+
+test("Console connects imported OAuth accounts without contacting the provider", async ({ page, baseURL }) => {
+  const live: Array<string> = []
+  page.on("request", (r) => {
+    if (r.url().includes("library.example.com") || r.url().includes("/system/") && r.resourceType() === "fetch") {
+      live.push(r.url())
+    }
+  })
+  await apiOAuthJourney(page, baseURL ?? origins.api.replace("api.", "console."), true)
+  expect(live).toEqual([])
 })
 
 test("Console imports OpenAPI and rehearses scoped reads and writes locally", async ({ page, baseURL }) => {

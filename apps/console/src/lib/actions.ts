@@ -48,6 +48,8 @@ export const labels = {
   denySetup: "Deny access",
   assignBinding: "Save access",
   runTool: "Run tool",
+  discoverApi: "Check OAuth settings",
+  authorizeApi: "Sign in with OAuth",
   importOpenApi: "Import OpenAPI",
   proposeTools: "Import signed tools",
   publishTools: "Review tool release",

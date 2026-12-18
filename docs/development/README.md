@@ -139,7 +139,7 @@ Home links to the UI kit and Account. The API reference appears under Resources 
 
 On localhost and its subdomains, add `?preview` to the app root. Click the preview pill or press Cmd+. or Ctrl+. to change scenarios and appearance. The choice stays in that tab. Reset reloads the scenario. Exit or `?preview=off` clears it. Real invitation links, share fragments and sign-in callbacks bypass preview. Preview uses sample data and does not start the passkey or upload client.
 
-Open [Tools](http://localhost:4004/integrations?preview) and choose **Import OpenAPI → Use example** to try account setup, app access and approvals. Preview keeps changes in the tab. Use dummy credentials. It checks imported request fields and release signatures locally. Provider responses, OAuth, background jobs and publishing are simulated. A reload resets the records.
+Open [Tools](http://localhost:4004/integrations?preview) and choose **Import OpenAPI → Use example** to try account setup, app access and approvals. Choose **Use OAuth example** to review scopes, simulate sign-in, grant access and reconnect from **Accounts**. Preview keeps changes in the tab. Use dummy credentials. It checks imported request fields and release signatures locally. Provider responses, OAuth, background jobs and publishing are simulated. A reload resets the records.
 
 After changing built-in operations, refresh Console's public catalog with `pnpm test:integration /Providers.test.ts -t "keeps Console" -u`. Review the snapshot diff. The integration test checks names, destinations, permissions and schemas against Core.
 

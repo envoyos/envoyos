@@ -6,7 +6,7 @@
  */
 import { Database } from "@envoyos/database/Database"
 import { publish } from "@envoyos/events/Outbox"
-import { and, eq, isNull, lt, or } from "drizzle-orm"
+import { and, eq, isNotNull, isNull, lt, or } from "drizzle-orm"
 import { Clock, Effect } from "effect"
 import { randomUUID } from "node:crypto"
 
@@ -30,17 +30,27 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
 
   if (!row || row.state !== "active") return yield* reject("Denied")
 
-  if (row.provider === "openapi") return yield* reject("UnsupportedScope")
+  if (row.provider === "openapi" && !row.oauthClient) return yield* reject("UnsupportedScope")
   const result = yield* Effect.result(
     credential(principal, id, row.revision).pipe(
-      Effect.flatMap((access) => identify(row.provider, { ...access, oauth: row.expires !== null }))
+      Effect.flatMap((access) =>
+        row.oauthClient
+          ? Effect.succeed({ subject: row.subject })
+          : identify(row.provider, { ...access, oauth: row.expires !== null })
+      )
     )
   )
   const checked = yield* Clock.currentTimeMillis
   const revoked = result._tag === "Success" ?
     !(row.provider === "resend" && row.expires !== null) && result.success.subject !== row.subject :
     result.failure._tag === "ProviderError" && result.failure.reason === "Unauthorized"
-  const health = revoked ? "consent" : result._tag === "Success" ? "healthy" : "degraded"
+  const health = row.oauthClient && result._tag === "Success"
+    ? "unchecked"
+    : revoked
+    ? "consent"
+    : result._tag === "Success"
+    ? "healthy"
+    : "degraded"
 
   return yield* db.transaction((tx) => Effect.gen(function*() {
     const [current] = yield* tx.update(connections).set({
@@ -62,7 +72,7 @@ export const test = Effect.fn("Accounts.test")(function*(principal: Principal, i
 })
 
 /**
- * Reserves a bounded health batch once per fifteen minutes across scheduler instances.
+ * Reserve periodic checks and expiring imported credentials across scheduler instances.
  *
  * @stability unstable
  * @category operations
@@ -75,8 +85,14 @@ export const probe = Effect.fn("Accounts.probe")(function*(apps: ReadonlyArray<s
   const accounts = yield* db.transaction((tx) => Effect.gen(function*() {
     const rows = yield* tx.select({ id: connections.id, owner: connections.owner }).from(connections).where(and(
       eq(connections.state, "active"),
-      isNull(connections.routes),
-      or(isNull(connections.checked), lt(connections.checked, now - 900000))
+      or(
+        and(isNull(connections.routes), or(isNull(connections.checked), lt(connections.checked, now - 900000))),
+        and(
+          isNotNull(connections.oauthClient),
+          lt(connections.expires, now + 60000),
+          or(isNull(connections.checked), lt(connections.checked, now - 15000))
+        )
+      )
     )).limit(concurrency * 2).for("update", { skipLocked: true })
 
     for (const row of rows) yield* tx.update(connections).set({ checked: now }).where(eq(connections.id, row.id))

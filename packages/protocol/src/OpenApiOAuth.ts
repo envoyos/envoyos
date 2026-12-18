@@ -1,0 +1,102 @@
+/**
+ * Owner-reviewed OAuth setup for an imported API.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { Schema } from "effect"
+
+import { importApi } from "./OpenApi.ts"
+
+/**
+ * Only accept canonical HTTPS URLs. Embedded OAuth parameters could override the reviewed request.
+ * @category validation
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const oauthEndpoint = (value: unknown) => {
+  const url = typeof value === "string" ? URL.parse(value) : null
+
+  if (
+    !url || url.protocol !== "https:" || url.port || url.username || url.password || url.hash ||
+    !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname) || url.href !== value && url.origin !== value
+  ) return
+
+  for (const key of [
+    "scope",
+    "resource",
+    "request",
+    "request_uri",
+    "response_mode",
+    "client_secret",
+    "redirect_uri",
+    "code_verifier"
+  ]) {
+    if (url.searchParams.has(key)) return
+  }
+
+  return url
+}
+
+const url = Schema.String.check(Schema.isMaxLength(2048))
+
+const text = Schema.NonEmptyString.check(Schema.isMaxLength(2048))
+
+const scopes = Schema.Array(Schema.String.check(Schema.isPattern(/^[\x21\x23-\x5b\x5d-\x7e]{1,512}$/))).check(
+  Schema.isMaxLength(256)
+)
+
+/**
+ * Discovery starts at the resource or a specific issuer. Explicit endpoints bypass discovery.
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const discovery = Schema.Struct({
+  origin: url,
+  issuer: url,
+  authorization: url,
+  token: url,
+  revocation: url
+})
+
+/**
+ * Public sign-in configuration. No credential can round-trip through this response.
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const providerSetup = Schema.Struct({
+  ...discovery.fields,
+  callback: url,
+  registration: url,
+  metadata: Schema.Boolean,
+  saved: Schema.Boolean,
+  scopes,
+  methods: Schema.Array(Schema.String),
+  resource: url
+})
+
+/**
+ * Bind authorization to an exact configuration and set of operations.
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const apiConsent = Schema.Struct({
+  source: importApi,
+  discovery,
+  callback: url,
+  scopes,
+  mode: Schema.Literals(["saved", "metadata", "register", "manual"]),
+  clientId: Schema.optionalKey(text),
+  clientSecret: Schema.optionalKey(Schema.Redacted(text)),
+  method: Schema.Literals(["none", "client_secret_basic", "client_secret_post"])
+})
+
+/**
+ * Reconnection always uses the stored client, routes and permissions.
+ * @category schemas
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const apiSignIn = Schema.Union([apiConsent, Schema.Struct({ reconnect: Schema.String.check(Schema.isUUID()) })])

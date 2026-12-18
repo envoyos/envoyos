@@ -94,3 +94,70 @@ export async function toolsJourney(page: Page, origin: string, preview: boolean)
   await page.getByRole("button", { name: "Run approved request" }).click()
   await expect(page.getByRole("button", { name: "Run approved request" })).toHaveCount(0)
 }
+
+/** @internal */
+export async function apiOAuthJourney(page: Page, origin: string, preview: boolean) {
+  const host = "https://library.example.com"
+  let signIns = 0
+  if (!preview) {
+    await page.route(host + "/authorize**", async (route) => {
+      const fields = new URL(route.request().url()).searchParams
+      const callback = new URL(fields.get("redirect_uri")!)
+      expect(fields.get("code_challenge_method")).toBe("S256")
+      expect(fields.get("scope")).toContain("books.read")
+      const client = await page.request.get(fields.get("client_id")!)
+      expect((await client.json()).redirect_uris).toEqual([callback.href])
+      callback.searchParams.set("state", fields.get("state")!)
+      callback.searchParams.set("code", randomUUID())
+      callback.searchParams.set("iss", host)
+      signIns++
+      await route.fulfill({ status: 302, headers: { location: callback.href } })
+    })
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(origin + (preview ? "/integrations?preview" : "/integrations"))
+  await page.getByRole("button", { name: "Import OpenAPI" }).click()
+  const dialog = page.getByRole("dialog")
+  if (preview) await dialog.getByRole("button", { name: "Use OAuth example" }).click()
+  else {
+    await dialog.getByLabel("JSON or YAML").fill(JSON.stringify({
+      openapi: "3.1.0",
+      info: { title: "Reading", version: "1" },
+      servers: [{ url: host }],
+      components: {
+        securitySchemes: {
+          books: {
+            type: "oauth2",
+            flows: {
+              authorizationCode: {
+                authorizationUrl: host + "/authorize",
+                tokenUrl: host + "/token",
+                scopes: { "books.read": "Read books" }
+              }
+            }
+          }
+        }
+      },
+      security: [{ books: ["books.read"] }],
+      paths: { "/books": { get: { operationId: "listBooks" } } }
+    }))
+  }
+  await dialog.getByRole("button", { name: "Review operations" }).click()
+  await dialog.getByRole("button", { name: "Reads only" }).click()
+  await dialog.getByRole("button", { name: "Set up OAuth" }).click()
+  await dialog.getByRole("button", { name: "Check OAuth settings" }).click()
+  await expect(dialog.getByRole("checkbox", { name: /books.read/ })).toBeDisabled()
+  await dialog.getByRole("checkbox", { name: "offline_access" }).click()
+  await expect(dialog.getByRole("combobox", { name: "OAuth client" })).toContainText("metadata")
+  await dialog.getByRole("button", { name: "Continue to sign in" }).click()
+  await expect(page.getByRole("button", { name: "Grant app access" })).toBeVisible()
+  if (preview) {
+    await dialog.getByRole("button", { name: "Grant app access" }).click()
+    await expect(dialog.getByRole("combobox", { name: "Account", exact: true })).toContainText("Library")
+    return
+  }
+  await page.getByRole("link", { name: "Reading", exact: true }).click()
+  await page.getByRole("button", { name: "Reconnect account" }).click()
+  await expect(page.getByRole("button", { name: "Grant app access" })).toBeVisible()
+  expect(signIns).toBe(2)
+}

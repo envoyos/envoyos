@@ -22,7 +22,7 @@ export function compileRoute(route: Route, host: string): Operation {
     host,
     name: route.id,
     description: route.description,
-    scopes: route.auth ? [route.auth] : [],
+    scopes: route.oauth?.required ?? (route.auth ? [route.auth] : []),
     target: "server",
     risk: route.method === "GET" ? "read" : route.method === "DELETE" ? "delete" : "write",
     input: Schema.JsonObject.check(Schema.makeFilter((v) => routeInput(route, v))),
@@ -42,7 +42,8 @@ export function compileRoute(route: Route, host: string): Operation {
   return operation
 }
 
-const destination = Effect.fnUntraced(function*(url: URL) {
+/** @internal */
+export const destination = Effect.fnUntraced(function*(url: URL) {
   if (yield* Config.Boolean("FIXTURES").pipe(Config.withDefault(false))) {
     const local = yield* Config.String("PROVIDER_FIXTURE_ORIGIN").pipe(Config.withDefault(""))
     if (/^http:\/\/127\.0\.0\.1:\d+$/.test(local)) {

@@ -6,6 +6,34 @@ createServer((request, response) => {
   request.on("data", (chunk) => bytes.push(chunk))
   request.on("end", () => {
     if (request.headers.host === "library.example.com") {
+      const host = "https://library.example.com"
+      const reply = (value) => {
+        response.writeHead(200, { "content-type": "application/json" })
+        response.end(JSON.stringify(value))
+      }
+      if (request.url === "/.well-known/oauth-protected-resource") {
+        return reply({ resource: host, authorization_servers: [host] })
+      }
+      if (request.url === "/.well-known/oauth-authorization-server") {
+        return reply({
+          issuer: host,
+          authorization_endpoint: host + "/authorize",
+          token_endpoint: host + "/token",
+          revocation_endpoint: host + "/revoke",
+          client_id_metadata_document_supported: true,
+          scopes_supported: ["books.read", "offline_access"]
+        })
+      }
+      if (request.url === "/token") {
+        return reply({
+          access_token: crypto.randomUUID(),
+          refresh_token: crypto.randomUUID(),
+          token_type: "Bearer",
+          expires_in: 3600,
+          scope: "books.read offline_access"
+        })
+      }
+      if (request.url === "/revoke") return reply({})
       const valid = request.headers["x-library-key"] &&
         (request.method === "GET" && request.url === "/v1/books?query=ocean" ||
           request.method === "POST" && request.url === "/v1/books" &&

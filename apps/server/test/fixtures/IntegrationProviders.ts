@@ -23,12 +23,13 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
   const session = randomUUID()
   const key = randomUUID()
   const challenges = new Map<string, string>()
+  const clientAuth = new Array<string>()
   const tokens = new Map<string, string>()
   const drive = { authorized: true }
   const refreshes = new Array<string>()
   const writes = new Array<string>()
   const reports = new Array<string>()
-  const failures = { reportStatus: 200, reducedScope: false }
+  const failures = { reportStatus: 200, reducedScope: false, expireRead: false }
 
   const server = createServer((request, response) => {
     const chunks = new Array<Buffer>()
@@ -46,6 +47,53 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
         response.end(JSON.stringify(value))
       }
 
+      if (request.headers.host === "books.example.com") {
+        const issuer = "https://books.example.com"
+        if (path === "/.well-known/oauth-protected-resource") {
+          return reply({ resource: issuer, authorization_servers: [issuer] })
+        }
+        if (path === "/.well-known/oauth-authorization-server") {
+          return reply({
+            issuer,
+            authorization_endpoint: issuer + "/authorize",
+            token_endpoint: issuer + "/token",
+            registration_endpoint: issuer + "/register",
+            revocation_endpoint: issuer + "/revoke",
+            client_id_metadata_document_supported: true,
+            scopes_supported: ["books", "offline_access"]
+          })
+        }
+        if (path === "/register") return reply({ client_id: key, token_endpoint_auth_method: "none" }, 201)
+        const fields = new URLSearchParams(body)
+        if (path === "/token") {
+          if (request.headers.authorization) clientAuth.push(request.headers.authorization)
+          if (fields.has("client_secret")) clientAuth.push(fields.get("client_id") + ":" + fields.get("client_secret"))
+          const code = fields.get("code")
+          const refresh = fields.get("refresh_token")
+          if (code && sha256Base64Url(fields.get("code_verifier") ?? "") !== challenges.get(code)) return reply({}, 400)
+          if (!code && (!refresh || !tokens.has(refresh))) return reply({}, 400)
+          if (refresh) {
+            refreshes.push(refresh)
+            tokens.delete(refresh)
+          }
+          const next = randomUUID()
+          tokens.set(next, "books")
+          return reply({
+            access_token: key,
+            token_type: "Bearer",
+            expires_in: 3600,
+            refresh_token: next,
+            scope: failures.reducedScope ? "offline_access" : "books offline_access"
+          })
+        }
+        if (path === "/revoke") return reply({}, tokens.delete(fields.get("token") ?? "") ? 200 : 400)
+        if (path === "/books" && token === key) {
+          if (!failures.expireRead) return reply({ title: "Ocean" })
+          failures.expireRead = false
+          return reply({}, 401)
+        }
+        return reply({}, 403)
+      }
       if (path === "/v1/books/42") {
         if (request.headers["x-library-key"] !== key || request.headers.host !== "library.example.com") {
           return reply({}, 403)
@@ -192,5 +240,5 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
   }))
   const services = Credentials.optionalLayer.pipe(Layer.provideMerge(settings), Layer.provide(FileSystem.layerNoop({})))
 
-  return { owner, session, key, origin, services, challenges, writes, refreshes, reports, failures, drive }
+  return { owner, session, key, origin, services, challenges, writes, refreshes, reports, failures, drive, clientAuth }
 })

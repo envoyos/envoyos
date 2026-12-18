@@ -151,15 +151,32 @@ Core coalesces missed scheduled occurrences into a single run. Pausing skips new
 
 ## Import an OpenAPI account
 
-In Console, open **Tools → Import OpenAPI** or choose **OpenAPI** in **Connect account**. Paste JSON or YAML. Console uses the first server unless you enter a different base URL. Verify the destination and select the operations you trust. Expand **Skipped** to see why an operation is unavailable. Add a key only if the selected operations need one.
+In Console, open **Tools → Import OpenAPI** or choose **OpenAPI** in **Connect account**. Paste JSON or YAML. Console uses the first server unless you enter a different base URL. Verify the destination and select the operations you trust. Expand **Skipped** to see why an operation is unavailable. Use a unique lowercase namespace for each account. Never put credentials in the document.
+
+### Sign in with OAuth
+
+Choose **Set up OAuth** for an OAuth authorization code or OpenID Connect scheme. For HTTP bearer operations, choose either OAuth or a token. Select operations from one OAuth scheme at a time.
+
+1. Choose **Check OAuth settings**. Core looks up the API’s protected resource metadata, then checks the issuer’s OAuth or OpenID Connect metadata. You can supply the issuer or choose **Review or enter URLs** to enter HTTPS endpoints directly.
+2. Verify the issuer and every endpoint before continuing. Console offers a saved or host-configured client first. Otherwise it offers a client metadata document or dynamic registration when the provider advertises support. The metadata document requires a publicly reachable API host.
+3. For manual setup, register the exact **Redirect URI** shown in Console with the provider. Enter the client ID. Choose a public client or supply a secret in the header or form, as required by the provider.
+4. Check the required scopes and select any extra scopes. Some providers require `offline_access` to issue a refresh token. Choose **Continue to sign in** and finish in the same browser within five minutes.
+
+Core uses authorization code with S256 PKCE and accepts bearer access tokens. It seals client credentials separately from each account’s tokens. You can reuse the client with another namespace for the same API and authorization settings. To provision clients on the host, set `OPENAPI_OAUTH_CLIENTS` to a JSON object keyed by exact redirect URI. Each value needs `id`, `method` (`none`, `client_secret_basic` or `client_secret_post`) and `secret` (empty for a public client).
+
+Core renews expiring tokens in the background and on use when the provider issued a refresh token. On a 401 it can refresh and retry a read once. It never retries a write automatically. If access expires without renewal or the provider drops a requested scope, reconnect in **Accounts** and grant app access again. Disconnect blocks local use immediately. If remote revocation is unverified, revoke access at the provider too.
+
+### Grant access and run a tool
 
 Choose **Grant app access**. Pick an app, name the slot and discover the server target. Console reads the environment from the server. Select the operations this app needs and save. Under **Run a connected tool**, select the slot, open **Preview request** and check the input before running it.
 
-A recently verified owner can POST JSON to `/system/connections/openapi` with `document` (an OpenAPI object), `server` (a public HTTPS URL including the base path), `label`, `namespace` and `selected` (operation IDs). Supply `key` separately for bearer or header API key authentication. Never put credentials in the document. Use a unique lowercase namespace for each connected account.
+A recently verified owner can POST JSON to `/system/connections/openapi` with `document` (an OpenAPI object), `server` (a public HTTPS URL including the base path), `label`, `namespace` and `selected` (operation IDs). Supply `key` separately for a static bearer token or header API key. These imports make no network requests.
 
-Core saves only the selected route definitions and seals the credential in the vault. Import makes no network requests. Discover the `server` target and grant operations such as `openapi.library.listBooks` through App access. An installed app can request these names with provider `openapi` and kind `server`. Each execution checks the grant and resolves the reviewed hostname to a public IPv4 address. Redirects are refused. Only GET runs without approval. Disconnect the account to retire the routes before replacing a definition or key. A new import needs new grants.
+For OAuth, POST the server origin and discovery settings to `/system/connections/openapi/discovery`. Then POST the import as `source` with the reviewed `discovery`, `callback`, client `mode`, authentication `method` and `scopes` to `/system/connections/openapi/authorize`. Open the returned URL in the owner’s browser. To reconnect, send only `reconnect` with the account ID.
 
-Supported documents use OpenAPI 3.0 or 3.1, up to 1 MiB and 250 selected operations. Supported methods are GET, POST, PUT, PATCH and DELETE. Supply scalar path and query parameters as top-level fields and a JSON request body as `body`. Core checks required fields, types, simple enum, size and numeric limits. The provider enforces other constraints and response schemas. Use inline or local component schemas. External references, recursive models, per-operation servers, multipart uploads and OAuth discovery require a different integration. Use an existing OAuth provider when available.
+Core saves only the selected route definitions and seals the credential in the vault. Discover the `server` target and grant operations such as `openapi.library.listBooks` through App access. An installed app can request these names with provider `openapi` and kind `server`. Each execution checks the grant and resolves the reviewed hostname to a public IPv4 address. Redirects are refused. Only GET runs without approval. Disconnect the account to retire the routes before replacing a definition or key. A new import needs new grants.
+
+Supported documents use OpenAPI 3.0 or 3.1, up to 1 MiB and 250 selected operations. Supported methods are GET, POST, PUT, PATCH and DELETE. Supply scalar path and query parameters as top-level fields and a JSON request body as `body`. Core checks required fields, types, simple enum, size and numeric limits. The provider enforces other constraints and response schemas. Use inline or local component schemas. External references, recursive models, per-operation servers and multipart uploads require a different integration.
 
 ## Sign and install tools
 

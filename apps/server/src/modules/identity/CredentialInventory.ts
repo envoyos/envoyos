@@ -7,7 +7,7 @@
 import { profiles } from "@envoyos/ai/Schema"
 import { lastUsedAt } from "@envoyos/identity/Credentials"
 import { vault } from "@envoyos/identity/Schema"
-import { bindings, connections, grants } from "@envoyos/integrations/Schema"
+import { apiClients, bindings, connections, grants } from "@envoyos/integrations/Schema"
 import { endpoints } from "@envoyos/integrations/webhooks/Schema"
 import { channels } from "@envoyos/notifications/Schema"
 import { sql } from "drizzle-orm"
@@ -43,6 +43,11 @@ export const credentialFields = {
       and ${bindings.owner}=${vault.owner} and ${bindings.active}
       and ${bindings.connectionRevision}=${connections.revision}
       and exists(select 1 from ${grants} where ${grants.binding}=${bindings.id} and ${grants.active})
+    union
+    select 'OAuth account ' || ${connections.label}
+    from ${apiClients} join ${connections} on ${connections.oauthClient}=${apiClients.id}
+    where ${apiClients.credential}=${vault.id} and ${apiClients.owner}=${vault.owner}
+      and ${connections.owner}=${vault.owner} and ${connections.state}<>'disconnected'
     union
     select 'Webhook ' || ${endpoints.label}
     from ${endpoints} where ${endpoints.owner}=${vault.owner} and ${endpoints.credential}=${vault.id}

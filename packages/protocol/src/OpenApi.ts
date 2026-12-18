@@ -32,6 +32,14 @@ export interface Route {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
   path: string
   auth: string
+  oauth?: {
+    scheme: string
+    issuer?: string
+    authorization?: string
+    token?: string
+    required: Array<string>
+    scopes?: Array<string>
+  }
   query: Array<string>
   params: Array<string>
   properties: Record<string, Schema.JsonObject>

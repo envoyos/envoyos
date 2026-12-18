@@ -23,7 +23,7 @@ import { connections } from "./Schema.ts"
  * @since 0.0.1
  */
 export const providers = [
-  { id: "openapi", authentication: ["none", "bearer", "header-api-key"], targets: ["server"] },
+  { id: "openapi", authentication: ["none", "bearer", "header-api-key", "oauth2"], targets: ["server"] },
   ...Object.entries(adapters).map(([id, adapter]) => ({
     id,
     authentication: [

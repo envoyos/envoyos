@@ -12,6 +12,7 @@ import { and, eq } from "drizzle-orm"
 import { Clock, Effect, Redacted, Schema } from "effect"
 
 import { context, type Principal, reject } from "./Authority.ts"
+import * as ApiClients from "./providers/ApiClients.ts"
 import * as OAuth from "./providers/OAuth.ts"
 import { connections } from "./Schema.ts"
 
@@ -22,7 +23,10 @@ const tokens = Schema.fromJsonString(
 )
 
 /** @internal */
-export const summary = ({ credential: _, refreshUntil: __, ...account }: Account) => account
+export const summary = ({ credential: _, refreshUntil: __, oauthClient, ...account }: Account) => ({
+  ...account,
+  oauth: !!oauthClient
+})
 
 /** @internal */
 export const owned = (owner: string, id: string) => and(eq(connections.owner, owner), eq(connections.id, id))
@@ -51,7 +55,7 @@ export const read = Effect.fnUntraced(function*(tx: Transaction, principal: Prin
  * @since 0.0.1
  */
 export const credential = Effect.fn("Accounts.credential")(
-  function*(principal: Principal, id: string, revision?: number) {
+  function*(principal: Principal, id: string, revision?: number, rejected?: Redacted.Redacted<string>) {
     const db = yield* Database
 
     const claim = db.transaction((tx) => Effect.gen(function*() {
@@ -65,7 +69,8 @@ export const credential = Effect.fn("Accounts.credential")(
       if ((row.refreshUntil ?? 0) > now) return
 
       const token = yield* read(tx, principal, row)
-      if (row.expires === null || row.expires > now + 60000) {
+      const stale = row.oauthClient && rejected && token.access === Redacted.value(rejected)
+      if (!stale && (row.expires === null || row.expires > now + (token.refresh ? 60000 : 0))) {
         return { row, token, lease: null }
       }
 
@@ -89,15 +94,18 @@ export const credential = Effect.fn("Accounts.credential")(
       eq(connections.revision, row.revision),
       eq(connections.refreshUntil, lease)
     )
-    const rotated = token.refresh && Schema.is(oauthProvider)(row.provider) ?
-      yield* OAuth.refresh(row.provider, token.refresh).pipe(
-        Effect.catchIf(
-          (error) => error._tag === "IntegrationError" && error.reason === "Reauthorize",
-          () => Effect.succeed(null)
-        ),
-        Effect.onError(() => db.update(connections).set({ refreshUntil: null }).where(leased).pipe(Effect.orDie))
-      ) :
-      null
+    const rotated = yield* Effect.gen(function*() {
+      if (!token.refresh) return null
+      if (row.oauthClient) return yield* ApiClients.refresh(principal, row.oauthClient, token.refresh)
+      if (Schema.is(oauthProvider)(row.provider)) return yield* OAuth.refresh(row.provider, token.refresh)
+      return null
+    }).pipe(
+      Effect.catchIf(
+        (error) => error._tag === "IntegrationError" && error.reason === "Reauthorize",
+        () => Effect.succeed(null)
+      ),
+      Effect.onError(() => db.update(connections).set({ refreshUntil: null }).where(leased).pipe(Effect.orDie))
+    )
 
     const result = yield* db.transaction((tx) => Effect.gen(function*() {
       const [current] = yield* tx.select().from(connections).where(leased).for("update")

@@ -73,13 +73,38 @@ function authHeader(doc: Schema.JsonObject, security: unknown) {
   const components = resolve(doc, doc.components)
   const schemes = resolve(doc, components.securitySchemes)
   const scheme = resolve(doc, schemes[names[0]])
+  if (scheme.type === "oauth2" || scheme.type === "openIdConnect") {
+    const required = security[0][names[0]]
+    const valid = (s: unknown): s is string => typeof s === "string" && /^[\x21\x23-\x5b\x5d-\x7e]{1,512}$/.test(s)
+    if (!Array.isArray(required) || required.length > 256 || !required.every(valid)) {
+      return invalid("Invalid OAuth scopes.")
+    }
+    if (scheme.type === "openIdConnect") {
+      const url = scheme.openIdConnectUrl
+      const issuer = typeof url === "string" && url.endsWith("/.well-known/openid-configuration")
+        ? url.slice(0, -"/.well-known/openid-configuration".length) :
+        ""
+      return { scheme: names[0], issuer, required }
+    }
+    const flow = resolve(doc, resolve(doc, scheme.flows).authorizationCode)
+    if (typeof flow.authorizationUrl !== "string" || typeof flow.tokenUrl !== "string") {
+      return invalid("OAuth requires authorization code sign-in.")
+    }
+    return {
+      scheme: names[0],
+      authorization: flow.authorizationUrl,
+      token: flow.tokenUrl,
+      required,
+      scopes: object(flow.scopes) ? Object.keys(flow.scopes).slice(0, 256).filter(valid) : required
+    }
+  }
   if (scheme.type === "http" && String(scheme.scheme).toLowerCase() === "bearer") return "Authorization"
   if (
     scheme.type === "apiKey" && scheme.in === "header" && typeof scheme.name === "string" &&
     /^(?!(?:authorization|proxy-.*|host|content-.*|connection|accept.*|cookie|transfer-encoding|upgrade|expect|te|trailer|forwarded|x-forwarded-.*|x-http-method.*|x-original-.*|x-rewrite-.*|range|referer|origin|user-agent)$)[a-z0-9_-]{1,64}$/i
       .test(scheme.name)
   ) return scheme.name
-  return invalid("Use bearer authentication or a header API key.")
+  return invalid("Use OAuth, bearer authentication or a header API key.")
 }
 
 function compile(
@@ -142,10 +167,20 @@ function compile(
     properties.body = shape(doc, content["application/json"].schema, budget)
     if (body.required === true) required.push("body")
   }
-  const auth = authHeader(doc, op.security === undefined ? doc.security : op.security)
+  const security = authHeader(doc, op.security === undefined ? doc.security : op.security)
   const description = method + " " + base + path +
     (typeof op.summary === "string" ? " — " + op.summary.slice(0, 180) : "")
-  return { id, description, method, path: base + path, auth, query, params, properties, required }
+  return {
+    id,
+    description,
+    method,
+    path: base + path,
+    ...typeof security === "string" ? { auth: security } : { auth: "Authorization", oauth: security },
+    query,
+    params,
+    properties,
+    required
+  }
 }
 
 /**
@@ -208,15 +243,29 @@ export function inspectApi(document: Schema.JsonObject, server: string) {
  * @category operations
  * @since 0.0.1
  */
-export function selectRoutes(input: typeof importApi.Type) {
+export function selectRoutes(input: typeof importApi.Type, oauth = false) {
   const { origin, routes } = inspectApi(input.document, input.server)
   const selected = routes.filter((route) => input.selected.includes(route.id))
   if (
     !selected.length || selected.length !== input.selected.length ||
     new Set(selected.map((r) => r.auth).filter(Boolean)).size > 1
   ) return invalid("Select supported operations with one authentication method.")
-  if (selected.some((r) => !!r.auth) !== !!input.key) return invalid("Check the credential required by the selection.")
-  return { origin, routes: selected.map((r) => ({ ...r, id: "openapi." + input.namespace + "." + r.id })) }
+  if (oauth) {
+    if (
+      input.key || !selected.some((r) => r.auth === "Authorization") ||
+      new Set(selected.flatMap((r) => r.oauth ? [r.oauth.scheme] : [])).size > 1
+    ) return invalid("Select one OAuth scheme.")
+  } else if (selected.some((r) => r.oauth || !!r.auth && !input.key) || input.key && !selected.some((r) => r.auth)) {
+    return invalid("Check the credential required by the selection.")
+  }
+  return {
+    origin,
+    routes: selected.map(({ oauth: scheme, ...r }) => ({
+      ...r,
+      id: "openapi." + input.namespace + "." + r.id,
+      ...scheme && { oauth: { scheme: scheme.scheme, required: scheme.required } }
+    }))
+  }
 }
 
 function accepts(field: Schema.JsonObject, v: Schema.Json): boolean {

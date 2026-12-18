@@ -20,6 +20,8 @@ import { randomUUID } from "node:crypto"
 import { credential, owned, read, summary } from "./Access.ts"
 import { context, fresh, type Principal, reject } from "./Authority.ts"
 import { allowedOperations } from "./Policy.ts"
+import * as ApiAuthorization from "./providers/ApiAuthorization.ts"
+import * as ApiClients from "./providers/ApiClients.ts"
 import * as OAuth from "./providers/OAuth.ts"
 import { discover, identify } from "./providers/Operations.ts"
 import { adapters, tokenProviders } from "./providers/Registry.ts"
@@ -34,6 +36,7 @@ const save = Effect.fnUntraced(function*(
   account: {
     provider: Account["provider"]
     routes?: Account["routes"]
+    oauthClient?: string
     origin: string
     label: string
     token: { readonly access: string; readonly refresh?: string }
@@ -78,21 +81,24 @@ const save = Effect.fnUntraced(function*(
 
     if (account.routes) {
       yield* tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"openapi:" + principal.owner},0))`)
-      const existing = yield* tx.select({ routes: connections.routes }).from(connections).where(
+      const existing = yield* tx.select({ id: connections.id, routes: connections.routes }).from(connections).where(
         and(
           eq(connections.owner, principal.owner),
           eq(connections.provider, "openapi"),
-          eq(connections.state, "active")
+          sql`${connections.state} <> 'disconnected'`
         )
       )
       const prefix = account.routes[0].id.split(".")[1]
-      if (existing.some((r) => r.routes?.some((op) => op.id.split(".")[1] === prefix))) return yield* reject("Conflict")
+      if (existing.some((r) => r.id !== reconnect && r.routes?.some((op) => op.id.split(".")[1] === prefix))) {
+        return yield* reject("Conflict")
+      }
     }
     const id = old?.id ?? randomUUID()
     const credential = yield* service.store(call, "integrations", id, Redacted.make(JSON.stringify(account.token)))
     const values = {
       provider: account.provider,
       routes: account.routes ?? null,
+      oauthClient: account.oauthClient ?? null,
       subject,
       origin: account.origin,
       label: account.label,
@@ -151,6 +157,14 @@ export const importOpenApi = Effect.fn("Accounts.importOpenApi")(
       token: { access: input.key ? Redacted.value(input.key) : randomUUID() }
     })
     return { id: saved.id }
+  }
+)
+
+/** @internal */
+export const finishImport = Effect.fn("Accounts.finishImport")(
+  function*(...args: Parameters<typeof ApiAuthorization.finish>) {
+    const { account, flow } = yield* ApiAuthorization.finish(...args)
+    return yield* save(args[0], account, flow.reconnect, flow.revision)
   }
 )
 
@@ -343,7 +357,7 @@ export const disconnect = Effect.fn("Accounts.disconnect")(function*(principal: 
     if (!row) return yield* reject("Missing")
     if (row.state === "disconnected") return null
 
-    const remote = row.expires !== null && Schema.is(oauthProvider)(row.provider)
+    const remote = row.oauthClient || row.expires !== null && Schema.is(oauthProvider)(row.provider)
       ? yield* read(tx, principal, row).pipe(Effect.option)
       : undefined
     const call = yield* context(tx, principal)
@@ -361,16 +375,20 @@ export const disconnect = Effect.fn("Accounts.disconnect")(function*(principal: 
     yield* audit(call, "connection.disconnect", id)
     yield* publish(tx, { app: "system", id, name: "connection.disconnected", trace: principal.trace })
 
-    return { remote, provider: row.provider, revision: row.revision + 1 }
+    return { remote, oauthClient: row.oauthClient, provider: row.provider, revision: row.revision + 1 }
   }))
 
   if (change?.remote) {
     const remote = change.remote
-    const revoked = remote._tag === "Some" && Schema.is(oauthProvider)(change.provider) &&
-      (yield* OAuth.revoke(
-        change.provider,
-        change.provider === "github" ? remote.value.access : remote.value.refresh ?? remote.value.access
-      ).pipe(Effect.isSuccess))
+    const revoked = remote._tag === "Some" && (change.oauthClient
+      ? yield* ApiClients.revoke(principal, change.oauthClient, remote.value.refresh ?? remote.value.access).pipe(
+        Effect.isSuccess
+      )
+      : Schema.is(oauthProvider)(change.provider) &&
+        (yield* OAuth.revoke(
+          change.provider,
+          change.provider === "github" ? remote.value.access : remote.value.refresh ?? remote.value.access
+        ).pipe(Effect.isSuccess)))
 
     yield* db.update(connections).set({ revocation: revoked ? "confirmed" : "unverified" }).where(
       and(owned(principal.owner, id), eq(connections.revision, change.revision))

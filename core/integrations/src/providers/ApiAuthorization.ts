@@ -1,0 +1,154 @@
+/**
+ * Authorize a selected set of routes using a one-time session and issuer-bound callback.
+ * @stability unstable
+ * @since 0.0.1
+ */
+import { sha256Base64Url } from "@envoyos/crypto/Digest"
+import { opaqueToken } from "@envoyos/crypto/Random"
+import { Database } from "@envoyos/database/Database"
+import type { apiSignIn } from "@envoyos/protocol/OpenApiOAuth"
+import { selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
+import { and, eq, gt, lt } from "drizzle-orm"
+import { Clock, Effect } from "effect"
+
+import { fresh, type Principal, reject } from "../Authority.ts"
+import { authorizations, connections } from "../Schema.ts"
+import { exchange, load, resolveClient } from "./ApiClients.ts"
+
+type Consent = typeof apiSignIn.Type
+type Pending = NonNullable<typeof authorizations.$inferSelect.imported>
+
+const begin = Effect.fnUntraced(
+  function*(
+    principal: Principal,
+    session: string,
+    client: Effect.Success<ReturnType<typeof load>>,
+    label: string,
+    imported: Pending,
+    previous?: { id: string; revision: number }
+  ) {
+    const db = yield* Database
+    const now = yield* Clock.currentTimeMillis
+    const state = opaqueToken()
+    const { callback, authorization, resource } = client.config
+    const url = new URL(authorization)
+    const fields = {
+      client_id: client.id,
+      redirect_uri: callback,
+      response_type: "code",
+      state,
+      code_challenge: sha256Base64Url(sha256Base64Url(session + "." + state)),
+      code_challenge_method: "S256",
+      ...imported.scopes.length && { scope: imported.scopes.join(" ") },
+      ...resource && { resource }
+    }
+
+    for (const [key, value] of Object.entries(fields)) url.searchParams.set(key, value)
+
+    yield* db.delete(authorizations).where(lt(authorizations.expires, now))
+    yield* db.insert(authorizations).values({
+      state: sha256Base64Url(state),
+      session: sha256Base64Url(session),
+      owner: principal.owner,
+      callback,
+      label,
+      imported,
+      reconnect: previous?.id,
+      revision: previous?.revision,
+      expires: now + 300000
+    })
+
+    return { url: url.href }
+  }
+)
+
+/** @internal */
+export const start = Effect.fn("OpenApi.signIn")(
+  function*(principal: Principal, session: string, api: string, args: Consent) {
+    yield* fresh(principal)
+    const db = yield* Database
+
+    if ("reconnect" in args) {
+      const [row] = yield* db.select().from(connections).where(
+        and(eq(connections.id, args.reconnect), eq(connections.owner, principal.owner))
+      )
+
+      if (!row?.oauthClient || !row.routes) return yield* reject("Missing")
+
+      const client = yield* load(principal, row.oauthClient)
+
+      if (!client.config.callback.startsWith(api + "/integrations/openapi/")) return yield* reject("Conflict")
+
+      return yield* begin(principal, session, client, row.label, {
+        client: row.oauthClient,
+        routes: row.routes,
+        scopes: row.scopes
+      }, row)
+    }
+
+    const source = args.source
+    const { routes, origin } = yield* Effect.try({
+      try: () => selectRoutes(source, true),
+      catch: () => reject("Invalid")
+    })
+    const scopes = [...new Set(args.scopes)]
+
+    if (origin !== args.discovery.origin || routes.some((r) => r.oauth?.required.some((s) => !scopes.includes(s)))) {
+      return yield* reject("Invalid")
+    }
+
+    const { client, id } = yield* resolveClient(principal, api, args)
+
+    return yield* begin(principal, session, client, source.label, { client: id, routes, scopes })
+  }
+)
+
+/** @internal */
+export const finish = Effect.fn("OpenApi.callback")(
+  function*(principal: Principal, session: string, callback: string, state: string, code?: string, issuer?: string) {
+    yield* fresh(principal)
+    const db = yield* Database
+    const now = yield* Clock.currentTimeMillis
+    const [flow] = yield* db.delete(authorizations).where(
+      and(
+        eq(authorizations.owner, principal.owner),
+        eq(authorizations.session, sha256Base64Url(session)),
+        eq(authorizations.state, sha256Base64Url(state)),
+        eq(authorizations.callback, callback),
+        gt(authorizations.expires, now)
+      )
+    ).returning()
+
+    if (!flow?.imported || !code) return yield* reject("Denied")
+
+    const { client: id, routes, scopes } = flow.imported
+    const client = yield* load(principal, id)
+
+    if (client.config.callback !== callback || issuer !== undefined && issuer !== client.config.issuer) {
+      return yield* reject("Denied")
+    }
+
+    const token = yield* exchange(client, {
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: callback,
+      code_verifier: sha256Base64Url(session + "." + state)
+    })
+
+    if (token.scopes && scopes.some((s) => !token.scopes?.includes(s))) return yield* reject("Reauthorize")
+
+    return {
+      flow,
+      account: {
+        provider: "openapi" as const,
+        origin: client.config.origin,
+        oauthClient: id,
+        routes,
+        label: flow.label,
+        expires: token.expires,
+        scopes,
+        token: { access: token.access, ...token.refresh && { refresh: token.refresh } }
+      }
+    }
+  }
+)

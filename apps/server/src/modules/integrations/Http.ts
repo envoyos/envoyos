@@ -13,6 +13,9 @@ import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
 import * as Health from "@envoyos/integrations/Health"
+import * as ApiAuthorization from "@envoyos/integrations/providers/ApiAuthorization"
+import * as ApiClients from "@envoyos/integrations/providers/ApiClients"
+import { clientDocument } from "@envoyos/integrations/providers/ApiDiscovery"
 import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
@@ -88,6 +91,33 @@ export const integrationRoutes = (config: ServerConfig) => {
         owner((actor) => Executions.resume(actor, params.app, payload.binding, payload.receipt, "owner")),
       testOperation: ({ params, payload }) => owner((actor) => Executions.invoke(actor, params.app, payload, "owner")),
 
+      discoverApi: ({ payload }) => owner((actor) => ApiClients.setup(actor, api, payload)),
+      authorizeApi: ({ payload }) => owner((actor) => Effect.gen(function*() {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        return yield* ApiAuthorization.start(actor, request.cookies[appCookie("system")], api, payload)
+      })),
+      apiClient: ({ params }) => Effect.succeed(clientDocument(callback("openapi/" + params.key))),
+      apiCallback: Effect.fnUntraced(function*({ params, query }) {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const state = query.state
+        const outcome = !state ? "expired" : yield* principal(apps, "system").pipe(
+          Effect.flatMap((actor) =>
+            Connections.finishImport(
+              actor,
+              request.cookies[appCookie("system")],
+              callback("openapi/" + params.key),
+              state,
+              query.error ? undefined : query.code,
+              query.iss
+            )
+          ),
+          Effect.map((account) => "connected&imported=" + account.id),
+          Effect.catch((error) => Effect.succeed(googleOutcome(error, query.error !== undefined)))
+        )
+        return HttpServerResponse.redirect(config.branding.origins.console + "/accounts?oauth=" + outcome).pipe(
+          HttpServerResponse.setHeaders({ "cache-control": "no-store", "referrer-policy": "no-referrer" })
+        )
+      }),
       importOpenApi: ({ payload }) => owner((actor) => Connections.importOpenApi(actor, payload)),
       connections: () => owner((actor) => listAccounts(actor.owner)),
       connection: ({ params }) => owner((actor) => listAccounts(actor.owner, params.id).pipe(Effect.flatMap(first))),

@@ -5,6 +5,7 @@
  */
 import { invocation } from "@envoyos/protocol/Integrations"
 import { importApi, type Route } from "@envoyos/protocol/OpenApi"
+import { apiSignIn, discovery, oauthEndpoint } from "@envoyos/protocol/OpenApiOAuth"
 import { routeInput, selectRoutes } from "@envoyos/protocol/OpenApiRoutes"
 import { Effect, Schema, SchemaRepresentation } from "effect"
 import { Atom } from "effect/reactivity"
@@ -41,6 +42,9 @@ type Step = { app: string; target: string; account: string; request: typeof invo
 
 /** @internal */
 export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
+  const clients = new Set<string>()
+  const revocable = new Set<string>()
+  const targets = new Map<string, ReadonlyArray<Route>>()
   const routes = new Map<string, Route>()
   const inputs = new Map<string, Step>()
   const findAccount = (id: unknown) => fixtures.accounts.find((item) => item.id === id)
@@ -61,6 +65,20 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
           ? { title: "Fix upload progress", body: "Show pending uploads while offline." }
           : { search: "is:unread" }
       }
+    })
+  }
+
+  function addRoute(route: Route) {
+    routes.set(route.id, route)
+    fixtures.integrations.unshift({
+      name: route.id,
+      description: route.description,
+      provider: "openapi",
+      target: "server",
+      risk: route.method === "GET" ? "read" : route.method === "DELETE" ? "delete" : "write",
+      approval: route.method !== "GET",
+      scopes: route.oauth?.required ?? (route.auth ? [route.auth] : []),
+      paged: false
     })
   }
 
@@ -180,14 +198,75 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
     },
     run,
     change(action: string, row: Entry): Effect.Effect<unknown, unknown> | undefined {
-      if (action === "importOpenApi") {
+      if (action === "discoverApi") {
         return Effect.try(() => {
-          const input = Schema.decodeUnknownSync(importApi)(row)
-          const selected = selectRoutes(input)
+          const input = Schema.decodeUnknownSync(discovery)(row)
+          const manual = !!(input.authorization || input.token)
+          const issuer = input.issuer || URL.parse(input.authorization)?.origin || input.origin
+          const authorization = manual ? input.authorization : issuer + "/authorize"
+          const token = manual ? input.token : issuer + "/token"
+          if (
+            oauthEndpoint(issuer)?.search ||
+            [issuer, authorization, token, ...input.revocation ? [input.revocation] : []].some((url) =>
+              !oauthEndpoint(url)
+            )
+          ) throw new Error("Invalid endpoints")
+          return {
+            origin: input.origin,
+            issuer,
+            authorization,
+            token,
+            revocation: manual ? input.revocation : issuer + "/revoke",
+            saved: clients.has(JSON.stringify(input)),
+            callback: "https://api.example.com/integrations/openapi/preview/callback",
+            metadata: !manual,
+            registration: manual ? "" : issuer + "/register",
+            scopes: manual ? [] : ["offline_access"],
+            methods: ["none"],
+            resource: manual ? "" : input.origin
+          }
+        })
+      }
+      if (action === "importOpenApi" || action === "authorizeApi") {
+        return Effect.try(() => {
+          const consent = action === "authorizeApi" ? Schema.decodeUnknownSync(apiSignIn)(row) : undefined
+          if (consent && "reconnect" in consent) {
+            const account = findAccount(consent.reconnect)
+            const stored = targets.get(consent.reconnect)
+            if (!account?.oauth || !stored) throw new Error("Unknown account")
+            if (
+              account.state === "disconnected" &&
+              [...routes.keys()].some((name) => name.split(".")[1] === stored[0].id.split(".")[1])
+            ) {
+              throw new Error("Namespace in use")
+            }
+            Object.assign(account, { state: "active", expires: Date.now() + 3600000, revocation: null })
+            for (const grant of fixtures.bindings) {
+              if (grant.connection === account.id) Object.assign(grant, { active: false, status: "Revoked" })
+            }
+            for (const route of stored) if (!routes.has(route.id)) addRoute(route)
+            return { id: account.id }
+          }
+          const input = consent?.source ?? Schema.decodeUnknownSync(importApi)(row)
+          const selected = selectRoutes(input, !!consent)
+          if (
+            consent && selected.routes.some((r) => r.oauth?.required.some((scope) => !consent.scopes.includes(scope)))
+          ) throw new Error("Missing scope")
           if ([...routes.keys()].some((name) => name.startsWith("openapi." + input.namespace + "."))) {
             throw new Error("Duplicate namespace")
           }
           const id = crypto.randomUUID()
+          if (consent) {
+            const key = JSON.stringify(consent.discovery)
+            if (
+              consent.discovery.origin !== selected.origin ||
+              consent.mode === "saved" && !clients.has(key) ||
+              consent.mode === "manual" && (!consent.clientId || consent.method !== "none" && !consent.clientSecret)
+            ) throw new Error("Invalid OAuth client")
+            if (!consent.discovery.authorization || consent.discovery.revocation) revocable.add(id)
+            clients.add(key)
+            targets.set(id, selected.routes)
+          }
           fixtures.accounts.unshift({
             id,
             provider: "openapi",
@@ -195,21 +274,13 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
             origin: selected.origin,
             health: "unchecked",
             state: "active",
-            scopes: [],
+            oauth: !!consent,
+            expires: consent ? Date.now() + 3600000 : null,
+            scopes: consent?.scopes ?? [],
             allowedOperations: selected.routes.map((r) => r.id)
           })
           for (const route of selected.routes) {
-            routes.set(route.id, route)
-            fixtures.integrations.unshift({
-              name: route.id,
-              description: route.description,
-              provider: "openapi",
-              target: "server",
-              risk: route.method === "GET" ? "read" : route.method === "DELETE" ? "delete" : "write",
-              approval: route.method !== "GET",
-              scopes: route.auth ? [route.auth] : [],
-              paged: false
-            })
+            addRoute(route)
           }
           return { id }
         })
@@ -222,7 +293,10 @@ export function toolRuns(fixtures: ReturnType<typeof createWorld>["fixtures"]) {
             for (const name of names) routes.delete(String(name))
             fixtures.integrations = fixtures.integrations.filter((tool) => !names.includes(tool.name))
           }
-          Object.assign(account ?? {}, { state: "disconnected" })
+          Object.assign(account ?? {}, {
+            state: "disconnected",
+            revocation: account?.oauth ? revocable.has(String(row.id)) ? "confirmed" : "unverified" : "manual"
+          })
           for (const grant of fixtures.bindings) {
             if (grant.connection === row.id) Object.assign(grant, { active: false, status: "Revoked" })
           }

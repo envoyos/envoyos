@@ -6,6 +6,7 @@
  */
 import * as Integrations from "@envoyos/protocol/Integrations"
 import { importApi } from "@envoyos/protocol/OpenApi"
+import { apiSignIn, discovery, providerSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { Setup } from "@envoyos/sdk/Connections"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
@@ -30,6 +31,7 @@ const connection = Schema.Struct({
   id: uuid,
   provider: Schema.String,
   subject: Schema.String,
+  oauth: Schema.optionalKey(Schema.Boolean),
   origin: Schema.String,
   label: Schema.String,
   description: Schema.String,
@@ -165,6 +167,30 @@ export const integrations = HttpApiGroup.make("integrations").add(
       OpenApi.Description,
       "Runs with the application's grants. A write returns a pending receipt. Review, approve and resend the identical request."
     ),
+  HttpApiEndpoint.post("discoverApi", "/system/connections/openapi/discovery", {
+    error,
+    payload: discovery,
+    success: providerSetup
+  }),
+  HttpApiEndpoint.post("authorizeApi", "/system/connections/openapi/authorize", {
+    error,
+    payload: apiSignIn,
+    success: Schema.Struct({ url: Schema.String })
+  }),
+  HttpApiEndpoint.get("apiClient", "/integrations/openapi/:key/client.json", {
+    params: { key: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)) },
+    success: Schema.JsonObject
+  }),
+  HttpApiEndpoint.get("apiCallback", "/integrations/openapi/:key/callback", {
+    params: { key: Schema.String },
+    query: {
+      state: Schema.optionalKey(Schema.String),
+      code: Schema.optionalKey(Schema.String),
+      iss: Schema.optionalKey(Schema.String),
+      error: Schema.optionalKey(Schema.String)
+    },
+    success: Schema.Void
+  }),
   HttpApiEndpoint.post("importOpenApi", "/system/connections/openapi", {
     error,
     payload: importApi,

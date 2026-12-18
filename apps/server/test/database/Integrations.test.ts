@@ -7,6 +7,9 @@ import * as Bindings from "@envoyos/integrations/Bindings"
 import * as Catalogue from "@envoyos/integrations/Catalogue"
 import * as Connections from "@envoyos/integrations/Connections"
 import * as Executions from "@envoyos/integrations/Executions"
+import { probe } from "@envoyos/integrations/Health"
+import * as ApiAuthorization from "@envoyos/integrations/providers/ApiAuthorization"
+import * as ApiClients from "@envoyos/integrations/providers/ApiClients"
 import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import { executions } from "@envoyos/integrations/Schema"
@@ -18,7 +21,7 @@ import { TelegramConfig } from "@envoyos/telegram/TelegramConfig"
 import * as Flows from "@envoyos/workflows/ToolFlows"
 import { tick as advanceFlows } from "@envoyos/workflows/ToolRunner"
 import { and, eq, inArray } from "drizzle-orm"
-import { Clock, Deferred, Effect, Fiber, Redacted } from "effect"
+import { Clock, ConfigProvider, Deferred, Effect, Fiber, Redacted } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { randomUUID } from "node:crypto"
@@ -389,6 +392,150 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Connected accounts", (it) => {
       yield* Effect.flip(read("42", ""))
     }).pipe(Effect.provide([services, runtime]))
   }))
+
+  it.effect("binds imported OAuth to the reviewed issuer and rotates only the selected account", () =>
+    Effect.gen(function*() {
+      const { runtime } = yield* Postgres
+      const { owner, session, services, challenges, refreshes, failures, clientAuth } = yield* providerReceiver(
+        callback
+      )
+      const api = new URL(callback).origin
+      const origin = "https://books.example.com"
+      const discovery = { origin, issuer: "", authorization: "", token: "", revocation: "" }
+      const source = {
+        namespace: "books",
+        label: "Books",
+        server: origin,
+        selected: ["list"],
+        document: {
+          openapi: "3.1.0",
+          security: [{ reader: ["books"] }],
+          components: {
+            securitySchemes: {
+              reader: {
+                type: "oauth2",
+                flows: {
+                  authorizationCode: {
+                    authorizationUrl: origin + "/authorize",
+                    tokenUrl: origin + "/token",
+                    scopes: { books: "List books" }
+                  }
+                }
+              }
+            }
+          },
+          paths: { "/books": { get: { operationId: "list" } } }
+        }
+      }
+
+      yield* Effect.gen(function*() {
+        const setup = yield* ApiClients.setup(owner, api, discovery)
+        assert.isTrue(setup.metadata)
+        const args = {
+          source,
+          discovery,
+          callback: setup.callback,
+          mode: "register" as const,
+          method: "none" as const,
+          scopes: ["books", "offline_access"]
+        }
+        yield* Effect.flip(ApiAuthorization.start(owner, session, api, { ...args, scopes: [] }))
+        yield* Effect.flip(ApiAuthorization.start(owner, session, api, { ...args, callback }))
+        yield* Effect.flip(Connections.importOpenApi(owner, source))
+
+        const connect = Effect.fnUntraced(function*(input: Parameters<typeof ApiAuthorization.start>[3]) {
+          const url = new URL((yield* ApiAuthorization.start(owner, session, api, input)).url)
+          const state = url.searchParams.get("state")!
+          const code = randomUUID()
+          challenges.set(code, url.searchParams.get("code_challenge")!)
+          assert.equal(url.searchParams.get("code_challenge_method"), "S256")
+          const redirect = url.searchParams.get("redirect_uri")!
+          assert.equal(url.searchParams.get("resource"), redirect === setup.callback ? origin : null)
+          const finish = (cookie: string) => Connections.finishImport(owner, cookie, redirect, state, code, origin)
+          yield* Effect.flip(finish(randomUUID()))
+          const account = yield* finish(session)
+          yield* Effect.flip(finish(session))
+          return account
+        })
+        const account = yield* connect(args)
+        yield* Connections.discoverTargets(owner, account.id, "server")
+        const operation = "openapi.books.list"
+        const grant = yield* Bindings.assign(owner, {
+          app: "alpha",
+          kind: "server",
+          connection: account.id,
+          slot: "reading",
+          environment: "development",
+          target: origin,
+          operations: [operation]
+        })
+        const call = () => Executions.invoke(owner, "alpha", { ...invocation(grant, operation), input: {} })
+        assert.deepStrictEqual((yield* call()).data, { title: "Ocean" })
+        yield* TestClock.adjust("3541 seconds")
+        yield* probe(owner.apps, 8)
+        assert.lengthOf(refreshes, 1)
+        yield* Connections.credential(owner, account.id)
+        assert.lengthOf(refreshes, 1)
+        assert.isTrue((yield* ApiClients.setup(owner, api, discovery)).saved)
+        const other = yield* connect({ ...args, source: { ...source, namespace: "second" }, mode: "saved" })
+        assert.notEqual(other.id, account.id)
+        const metadata = yield* connect({ ...args, source: { ...source, namespace: "third" }, mode: "metadata" })
+        assert.isTrue(metadata.oauth)
+        const manual = {
+          ...discovery,
+          authorization: origin + "/authorize",
+          token: origin + "/token",
+          revocation: origin + "/revoke"
+        }
+        yield* Effect.flip(
+          ApiClients.setup(owner, api, { ...manual, authorization: origin + "/authorize?scope=admin" })
+        )
+        const registration = yield* ApiClients.setup(owner, api, manual)
+        assert.notEqual(registration.callback, setup.callback)
+        assert.isFalse(registration.saved)
+        const secret = randomUUID()
+        const configured = ConfigProvider.layerAdd(ConfigProvider.fromUnknown({
+          OPENAPI_OAUTH_CLIENTS: JSON.stringify({
+            [registration.callback]: { id: "configured", secret, method: "client_secret_post" }
+          })
+        }))
+
+        yield* connect({
+          ...args,
+          callback: registration.callback,
+          discovery: manual,
+          source: { ...source, namespace: "configured" },
+          mode: "saved"
+        }).pipe(Effect.provide(configured))
+        assert.include(clientAuth, "configured:" + secret)
+
+        yield* connect({
+          ...args,
+          callback: registration.callback,
+          discovery: manual,
+          source: { ...source, namespace: "manual" },
+          mode: "manual",
+          clientId: "manual",
+          method: "client_secret_basic",
+          clientSecret: Redacted.make(secret)
+        })
+        assert.include(clientAuth, "Basic " + Buffer.from("manual:" + secret).toString("base64"))
+        assert.notInclude(JSON.stringify(yield* Connections.list(owner.owner)), secret)
+        failures.expireRead = true
+        assert.deepStrictEqual((yield* call()).data, { title: "Ocean" })
+        assert.lengthOf(refreshes, 2)
+        yield* TestClock.adjust("59 minutes")
+        failures.reducedScope = true
+        yield* Effect.flip(Connections.credential(owner, account.id))
+        assert.equal((yield* Connections.list(owner.owner, account.id))[0].state, "reauthorize")
+        failures.reducedScope = false
+        const renewed = yield* connect({ reconnect: account.id })
+        assert.equal(renewed.id, account.id)
+        yield* Effect.flip(call())
+        assert.equal((yield* Connections.disconnect(owner, account.id)).revocation, "confirmed")
+        assert.equal((yield* Connections.list(owner.owner, other.id))[0].state, "active")
+      }).pipe(Effect.provide([services, runtime]))
+    }))
 
   it.effect("checks per-file Google access when granting, listing and using Drive operations", () =>
     Effect.gen(function*() {

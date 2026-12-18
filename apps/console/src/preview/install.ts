@@ -235,6 +235,7 @@ export function preview(scenario: string) {
             [
               "assignBinding",
               "importOpenApi",
+              "authorizeApi",
               "saveToken",
               "connectPosthog",
               "connectGoogle",

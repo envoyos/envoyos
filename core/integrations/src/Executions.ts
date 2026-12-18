@@ -195,16 +195,19 @@ const reserve = Effect.fnUntraced(
 const send = Effect.fnUntraced(
   function*(principal: Principal, row: Receipt, request: Invocation, connectionRevision: number) {
     const db = yield* Database
-    const access = yield* credential(principal, row.connection, connectionRevision)
-    const { operation, account } = yield* db.transaction((tx) =>
-      resolve(tx, principal, row.app, row.binding, row.revision, row.operation)
-    )
-
-    if (account.id !== access.account.id || account.revision !== access.account.revision) {
-      return yield* reject("Conflict")
-    }
-
-    yield* Metric.update(Metric.counter("platform_integrations_requests"), 1)
+    const authorize = Effect.fnUntraced(function*(rejected?: Redacted.Redacted<string>) {
+      const access = yield* credential(principal, row.connection, connectionRevision, rejected)
+      const { operation, account } = yield* db.transaction((tx) =>
+        resolve(tx, principal, row.app, row.binding, row.revision, row.operation)
+      )
+      if (account.id !== access.account.id || account.revision !== access.account.revision) {
+        return yield* reject("Conflict")
+      }
+      yield* Metric.update(Metric.counter("platform_integrations_requests"), 1)
+      return { operation, access }
+    })
+    const first = yield* authorize()
+    const { operation } = first
 
     if (operation.provider === "workspace") {
       const local = yield* LocalTools
@@ -217,13 +220,21 @@ const send = Effect.fnUntraced(
       return { data, next: null }
     }
 
-    return yield* execute(operation, {
-      token: access.token,
-      origin: access.origin,
+    const issue = (attempt: typeof first) => execute(attempt.operation, {
+      token: attempt.access.token,
+      origin: attempt.access.origin,
       target: row.target,
       input: request.input,
       cursor: request.cursor ?? null
     })
+    // Providers can expire tokens early or omit expires_in. Never replay a write.
+    if (!first.access.account.oauth || operation.risk !== "read") return yield* issue(first)
+    return yield* issue(first).pipe(
+      Effect.catchIf(
+        (error) => error._tag === "ProviderError" && error.reason === "Unauthorized",
+        () => authorize(first.access.token).pipe(Effect.flatMap(issue))
+      )
+    )
   }
 )
 

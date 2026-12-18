@@ -44,6 +44,7 @@ export const connections = integrations.table("connections", {
   owner: uuid().notNull(),
   provider: text().$type<Operation["provider"]>().notNull(),
   origin: text().notNull(),
+  oauthClient: uuid("oauth_client"),
   routes: jsonb().$type<ReadonlyArray<Route>>(),
   subject: text().notNull(),
   label: text().notNull(),
@@ -70,6 +71,7 @@ export const connections = integrations.table("connections", {
  * @since 0.0.1
  */
 export const authorizations = integrations.table("authorizations", {
+  imported: jsonb().$type<{ client: string; routes: ReadonlyArray<Route>; scopes: ReadonlyArray<string> }>(),
   state: text().primaryKey(),
   owner: uuid().notNull(),
   session: text().notNull(),
@@ -79,6 +81,15 @@ export const authorizations = integrations.table("authorizations", {
   revision: integer(),
   expires: epochMillis().notNull()
 })
+
+/** @internal */
+export const apiClients = integrations.table("api_clients", {
+  id: generatedId(),
+  owner: uuid().notNull(),
+  callback: text().notNull(),
+  credential: uuid().notNull().references(() => vault.id),
+  created: epochMillis().notNull()
+}, (t) => [index("api_client_owner").on(t.owner, t.callback)])
 
 /**
  * Targets verified by a provider, partitioned by account and resource kind.

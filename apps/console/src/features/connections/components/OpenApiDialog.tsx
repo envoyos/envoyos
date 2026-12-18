@@ -26,37 +26,13 @@ import { Redacted, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 import { useState } from "react"
 import { parse } from "yaml"
+import { Choice } from "../../../components/Choice.tsx"
 import { useSavedChange } from "../../../hooks/useSavedChange.ts"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { accessFailure } from "../../../lib/accessFailure.ts"
+import { oauthExample, sample } from "../model/apiExamples.ts"
+import { ApiSignIn } from "./ApiSignIn.tsx"
 import { BindingDialog } from "./BindingDialog.tsx"
-
-const sample = `openapi: 3.1.0
-info: { title: Library, version: "1" }
-servers:
-  - url: https://library.example.com/v1
-paths:
-  /books:
-    get:
-      operationId: searchBooks
-      summary: Search books
-      parameters:
-        - name: query
-          in: query
-          required: true
-          schema: { type: string, minLength: 1 }
-    post:
-      operationId: addBook
-      summary: Add a book
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [title]
-              properties:
-                title: { type: string, minLength: 1 }`
 
 const metadata = Schema.Struct({
   info: Schema.optionalKey(Schema.Struct({ title: Schema.String })),
@@ -81,9 +57,14 @@ export function OpenApiDialog(
   const [selected, setSelected] = useState<Array<string>>([])
   const [error, setError] = useState("")
   const [account, setAccount] = useState("")
+  const [oauth, setOauth] = useState<typeof importApi.Type>()
+  const [useOAuth, setUseOAuth] = useState(true)
   const [grant, setGrant] = useState(false)
   const routes = review?.routes ?? []
   const auth = [...new Set(routes.filter((r) => selected.includes(r.id) && r.auth).map((r) => r.auth))]
+  const chosen = routes.filter((r) => selected.includes(r.id))
+  const requiredOAuth = chosen.some((r) => r.oauth)
+  const signIn = auth.length === 1 && auth[0] === "Authorization" && (requiredOAuth || useOAuth)
   const info = review && Schema.is(metadata)(review.document) ? review.document.info?.title ?? "" : ""
 
   function dismiss() {
@@ -130,16 +111,39 @@ export function OpenApiDialog(
     >
       <DialogContent className="sm:w-[600px]" showClose={!result.waiting}>
         <DialogHeader>
-          <DialogTitle>{account ? "Account connected" : review ? "Choose operations" : "Import OpenAPI"}</DialogTitle>
+          <DialogTitle>
+            {oauth
+              ? "Connect with OAuth"
+              : account
+              ? "Account connected"
+              : review
+              ? "Choose operations"
+              : "Import OpenAPI"}
+          </DialogTitle>
           <DialogDescription>
-            {account
+            {oauth ? "Review the provider and permissions before signing in." : account
               ? "Grant an app access to start using these tools. You can also do this later in App access."
               : review
               ? "Only selected operations become tools. Writes require approval."
               : "Paste an OpenAPI 3.0 or 3.1 document without credentials. Review the server before adding a key."}
           </DialogDescription>
         </DialogHeader>
-        {account ?
+        {oauth ?
+          (
+            <ApiSignIn
+              source={oauth}
+              routes={chosen}
+              setup={!!requirement}
+              back={() => setOauth(undefined)}
+              done={(id) => {
+                setOauth(undefined)
+                setAccount(id)
+                setSource("")
+                setReview(undefined)
+              }}
+            />
+          ) :
+          account ?
           (
             <DialogFooter>
               <DialogClose>Done</DialogClose>
@@ -174,7 +178,7 @@ export function OpenApiDialog(
                   return setError("Check the account name, namespace, selection and credential.")
                 }
                 try {
-                  const { routes } = selectRoutes(row)
+                  const { routes } = selectRoutes(row, signIn)
                   if (requirement?.operations.some((name) => !routes.some((route) => route.id === name))) {
                     return setError("Include the app’s required operations and use its requested namespace.")
                   }
@@ -182,6 +186,7 @@ export function OpenApiDialog(
                   return setError("Choose operations that use the same credential.")
                 }
                 setError("")
+                if (signIn) return setOauth(row)
                 submit({ row, key: crypto.randomUUID(), value: "" })
               }}
             >
@@ -205,6 +210,20 @@ export function OpenApiDialog(
                           </Button>
                         )}
                       </div>
+                      {operator.preview && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setSource(oauthExample)
+                            setServer("")
+                            setError("")
+                          }}
+                        >
+                          Use OAuth example
+                        </Button>
+                      )}
                       <Textarea
                         id="api-source"
                         autoResize={false}
@@ -308,7 +327,15 @@ export function OpenApiDialog(
                           </details>
                         )}
                       </div>
-                      {auth.length === 1 && (
+                      {auth.length === 1 && auth[0] === "Authorization" && !requiredOAuth && (
+                        <Choice
+                          label="Authentication"
+                          options={["OAuth", "Bearer token"]}
+                          value={useOAuth ? "OAuth" : "Bearer token"}
+                          change={(value) => setUseOAuth(value === "OAuth")}
+                        />
+                      )}
+                      {auth.length === 1 && !signIn && (
                         <label key={auth[0]} className="grid gap-1.5">
                           {auth[0] === "Authorization" ? "Bearer token" : "API key for " + auth[0]}
                           <Input name="secret" type="password" autoComplete="new-password" required maxLength={2048} />
@@ -353,7 +380,7 @@ export function OpenApiDialog(
                   disabled={result.waiting ||
                     !!review && (!selected.length || selected.length > 250 || auth.length > 1)}
                 >
-                  {review ? "Import tools" : "Review operations"}
+                  {signIn ? "Set up OAuth" : review ? "Import tools" : "Review operations"}
                 </Button>
               </DialogFooter>
             </form>

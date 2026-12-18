@@ -6,7 +6,7 @@ import { kitJourney } from "../fixtures/Kit.ts"
 import { origins } from "../fixtures/Origins.ts"
 import { recipientJourney } from "../fixtures/Sharing.ts"
 import { storageJourney } from "../fixtures/Storage.ts"
-import { toolsJourney } from "../fixtures/Tools.ts"
+import { apiOAuthJourney, toolsJourney } from "../fixtures/Tools.ts"
 import { workspaceJourney } from "../fixtures/Workspace.ts"
 
 const auth = origins.api.replace("api.", "")
@@ -395,6 +395,16 @@ test("owners import and run scoped OpenAPI tools", async () => {
   )
   const operator = await owner.context().newPage()
   await toolsJourney(operator, origins.api.replace("api.", "console."), false)
+  await operator.close()
+})
+
+test("owners sign in and reconnect an imported OAuth account", async () => {
+  test.skip(
+    !(await Effect.runPromise(Config.Boolean("TEST_TOOL_FIXTURES").pipe(Config.withDefault(false)))),
+    "Requires the loopback API"
+  )
+  const operator = await owner.context().newPage()
+  await apiOAuthJourney(operator, origins.api.replace("api.", "console."), false)
   await operator.close()
 })
 

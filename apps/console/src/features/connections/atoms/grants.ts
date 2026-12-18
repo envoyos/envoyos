@@ -19,12 +19,15 @@ import {
   tokenConnection
 } from "@envoyos/protocol/Integrations"
 import { importApi } from "@envoyos/protocol/OpenApi"
+import { apiSignIn, discovery } from "@envoyos/protocol/OpenApiOAuth"
 import { registration, signingKey } from "@envoyos/protocol/Webhooks"
 import { Effect, Schema } from "effect"
 import { Atom } from "effect/reactivity"
 
 import type { Operation } from "../../../atoms/operation.ts"
 
+const discoverApi = EnvoyosApiClient.mutation("integrations", "discoverApi").pipe(Atom.setIdleTTL(0))
+const authorizeApi = EnvoyosApiClient.mutation("integrations", "authorizeApi").pipe(Atom.setIdleTTL(0))
 const importTools = EnvoyosApiClient.mutation("integrations", "importOpenApi").pipe(Atom.setIdleTTL(0))
 const propose = EnvoyosApiClient.mutation("integrations", "proposeTools").pipe(Atom.setIdleTTL(0))
 const publish = EnvoyosApiClient.mutation("integrations", "publishTools")
@@ -49,6 +52,17 @@ const configure = EnvoyosApiClient.mutation("webhooks", "configure")
 
 /** @internal */
 export const grantCommands = {
+  discoverApi: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(discovery)(row)
+    return yield* get.setResult(discoverApi, { payload })
+  }),
+  authorizeApi: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(apiSignIn)(row)
+    const result = yield* get.setResult(authorizeApi, { payload })
+    const url = URL.parse(result.url)
+    if (!url || url.protocol !== "https:" || url.username || url.password) return yield* Effect.fail("Invalid provider")
+    return url.href
+  }),
   importOpenApi: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(importApi)(row)
     return yield* get.setResult(importTools, { payload, reactivityKeys: queryKeys.connections.invalidate })

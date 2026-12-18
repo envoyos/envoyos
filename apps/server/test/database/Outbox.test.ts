@@ -23,7 +23,7 @@ const database = Layer.unwrap(Effect.gen(function*() {
       "POSTGRES_PASSWORD=" + secretHex(),
       "pgvector/pgvector:1.0.0-pg19-trixie"
     ]),
-    (id) => docker(["rm", "-f", id]).pipe(Effect.orDie)
+    (id) => docker(["rm", "-fv", id]).pipe(Effect.orDie)
   )
   yield* docker([
     "exec",

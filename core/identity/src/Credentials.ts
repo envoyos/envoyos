@@ -156,8 +156,15 @@ const make = Effect.fnUntraced(function*(source: Redacted.Redacted<string>) {
   const store = (call: Call, service: string, purpose: string, value: Redacted.Redacted<string>) =>
     call.actor?.fresh ? save(call, service, purpose, value) : denied
 
-  const storeManaged = (call: Call, service: "agent" | "approval", purpose: string, value: Redacted.Redacted<string>) =>
-    service === "agent" || service === "approval" ? save(call, service, purpose, value) : denied
+  const storeManaged = (
+    call: Call,
+    service: "agent" | "approval" | "program",
+    purpose: string,
+    value: Redacted.Redacted<string>
+  ) =>
+    service === "agent" || service === "approval" || service === "program"
+      ? save(call, service, purpose, value)
+      : denied
 
   const use = Effect.fn("Credentials.use")(
     function*<A, E, R>(

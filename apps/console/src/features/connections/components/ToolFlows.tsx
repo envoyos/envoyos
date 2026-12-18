@@ -27,7 +27,8 @@ import { humanize } from "../../../lib/records.ts"
 import { flowInput, flows } from "../atoms/connections.ts"
 
 function InputReview({ id }: { id: string }) {
-  const input = useAtomValue(flowInput(id))
+  const { operator } = useScreen()
+  const input = useAtomValue(operator.toolPreview?.input ?? flowInput(id))
   if (input._tag !== "Success") {
     return (
       <p role="status">
@@ -173,10 +174,11 @@ function CreateFlow({ close }: { close: () => void }) {
 /** @internal */
 export function ToolFlows() {
   const { operator } = useScreen()
-  const list = useAtomValue(flows)
+  const list = useAtomValue(operator.toolPreview?.flows ?? flows)
   const [creating, create] = useState(false)
   const [remove, confirm] = useState("")
   const control = useMutation(operator.command("controlFlow"))
+  useSavedChange(control.result._tag === "Success" && !control.result.waiting, "Workflow updated")
   const run = (id: string, action: string) => {
     const key = crypto.randomUUID()
     control.submit({ row: { key, id, action }, key, value: "" })

@@ -131,6 +131,10 @@ export const providerReceiver = Effect.fnUntraced(function*(callback: string) {
         if (path === "/api/users/@me/") return reply({ uuid: owner.owner, organization: { id: "org" } })
         if (path === "/api/organizations/org/projects/") return reply({ results: [{ id: 11 }, { id: 22 }] })
 
+        if (path === "/api/projects/11/dashboards/" && request.method === "POST") {
+          writes.push(body)
+          return reply({ id: 42 })
+        }
         const project = path.match(/^\/api\/projects\/(\d+)\/query\/$/)?.[1]
 
         if (project && request.method === "POST") {

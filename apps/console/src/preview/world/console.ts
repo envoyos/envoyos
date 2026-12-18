@@ -566,6 +566,16 @@ export function createWorld(scenario: string) {
       approval: !!approval
     })),
     executions: [{
+      id: "cbd25218-28e0-496d-9ba2-f532a8afc123",
+      operation: "google.gmail.messages.list",
+      app: "tide",
+      provider: "google",
+      state: "completed",
+      source: "owner",
+      started: now - 2 * minute,
+      target: "me",
+      trace
+    }, {
       id: "request-1",
       binding: "cbd25218-28e0-496d-9ba2-f532a8afc240",
       connection: "cbd25218-28e0-496d-9ba2-f532a8afc250",

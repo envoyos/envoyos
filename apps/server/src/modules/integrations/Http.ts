@@ -17,6 +17,7 @@ import * as OAuth from "@envoyos/integrations/providers/OAuth"
 import { review } from "@envoyos/integrations/Review"
 import { denySetup, requestSetup } from "@envoyos/integrations/Setup"
 import * as Sync from "@envoyos/integrations/Sync"
+import * as Packages from "@envoyos/integrations/ToolPackages"
 import * as Flows from "@envoyos/workflows/ToolFlows"
 import { Effect } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -127,6 +128,9 @@ export const integrationRoutes = (config: ServerConfig) => {
       revoke: ({ params, payload }) =>
         owner((actor) => Bindings.revoke(actor, params.id, payload.revision, payload.operation)),
 
+      toolPackages: () => owner(Packages.list),
+      proposeTools: ({ payload }) => owner((actor) => Packages.propose(actor, payload)),
+      publishTools: ({ payload }) => owner((actor) => Packages.publish(actor, payload)),
       flows: () => owner(Flows.list),
       flowInput: ({ params }) => owner((actor) => Flows.inspect(actor, params.id)),
       saveFlow: ({ payload }) => owner((actor) => Flows.save(actor, payload)),

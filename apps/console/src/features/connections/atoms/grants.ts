@@ -13,7 +13,9 @@ import {
   decision,
   invocation,
   posthog,
+  publishTools,
   saveFlow,
+  signedTools,
   tokenConnection
 } from "@envoyos/protocol/Integrations"
 import { registration, signingKey } from "@envoyos/protocol/Webhooks"
@@ -22,6 +24,8 @@ import { Atom } from "effect/reactivity"
 
 import type { Operation } from "../../../atoms/operation.ts"
 
+const propose = EnvoyosApiClient.mutation("integrations", "proposeTools").pipe(Atom.setIdleTTL(0))
+const publish = EnvoyosApiClient.mutation("integrations", "publishTools")
 const createFlow = EnvoyosApiClient.mutation("integrations", "saveFlow")
 const updateFlow = EnvoyosApiClient.mutation("integrations", "controlFlow")
 const token = EnvoyosApiClient.mutation("integrations", "token").pipe(Atom.setIdleTTL(0))
@@ -43,6 +47,16 @@ const configure = EnvoyosApiClient.mutation("webhooks", "configure")
 
 /** @internal */
 export const grantCommands = {
+  proposeTools: Effect.fnUntraced(function*({ value }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(signedTools), {
+      onExcessProperty: "error"
+    })(value)
+    return yield* get.setResult(propose, { payload, reactivityKeys: queryKeys.connections.invalidate })
+  }),
+  publishTools: Effect.fnUntraced(function*({ row }, get) {
+    const payload = yield* Schema.decodeUnknownEffect(publishTools)(row)
+    return yield* get.setResult(publish, { payload, reactivityKeys: queryKeys.connections.invalidate })
+  }),
   saveFlow: Effect.fnUntraced(function*({ row }, get) {
     const payload = yield* Schema.decodeUnknownEffect(saveFlow)(row)
     return yield* get.setResult(createFlow, { payload, reactivityKeys: queryKeys.connections.invalidate })

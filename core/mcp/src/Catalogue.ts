@@ -8,6 +8,7 @@ import { Database } from "@envoyos/database/Database"
 import { denied } from "@envoyos/identity/Contract"
 import { executions, syncs } from "@envoyos/integrations/Schema"
 import { snapshot } from "@envoyos/integrations/Sync"
+import { signedTools } from "@envoyos/protocol/Integrations"
 import { and, desc, eq, inArray } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 import { McpSchema } from "effect/ai"
@@ -15,6 +16,7 @@ import { McpSchema } from "effect/ai"
 import { Current, recheck } from "./Access.ts"
 import { listTools } from "./Clients.ts"
 import * as Installed from "./Installed.ts"
+import { program } from "./Program.ts"
 import { invocations } from "./Schema.ts"
 
 /**
@@ -130,7 +132,11 @@ export const approvals = Effect.gen(function*() {
     revision: executions.revision
   }).from(executions).innerJoin(invocations, eq(invocations.trace, executions.trace))
     .where(
-      and(eq(invocations.client, client.id), eq(executions.source, "mcp"), eq(executions.owner, client.principal.owner))
+      and(
+        eq(invocations.client, client.id),
+        inArray(executions.source, ["mcp", "program"]),
+        eq(executions.owner, client.principal.owner)
+      )
     )
     .orderBy(desc(executions.started)).limit(50)
 
@@ -167,6 +173,8 @@ export const action = Schema.Struct({
  * @since 0.0.1
  */
 export const helpers = {
+  "workspace.propose": signedTools,
+  "workspace.program": program,
   "workspace.connect": Schema.Struct({ name, status: Schema.optionalKey(selected.binding) }),
   "workspace.resume": Schema.Struct({ receipt: selected.binding }),
   "workspace.search": Schema.Struct({
@@ -180,6 +188,9 @@ export const helpers = {
 }
 
 const descriptions = {
+  "workspace.propose": "Submit a signed tool-only release for owner review. Only granted operations can be proposed.",
+  "workspace.program":
+    "Run 1–8 granted calls in sequence. Each step can read a path, filter rows by equality, take a prefix and map a path. Use links to copy an earlier zero-based step into an input field. Repeat the identical program and key after approval.",
   "workspace.connect": "Request a setup link or check its status. Only the owner can grant access.",
   "workspace.resume": "Resume an approved receipt from this client.",
   "workspace.search": "Search permitted operations in pages of 20.",
@@ -224,7 +235,8 @@ export const discover = Effect.gen(function*() {
         descriptions[name as keyof typeof descriptions] +
           (name === "workspace.connect" ? " Available requests: " + setups.join(", ") : ""),
         schema,
-        !["workspace.execute", "workspace.resume", "workspace.connect"].includes(name)
+        !["workspace.propose", "workspace.program", "workspace.execute", "workspace.resume", "workspace.connect"]
+          .includes(name)
       )
     )
 

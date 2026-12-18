@@ -48,7 +48,13 @@ export function covers(permitted: ReadonlyArray<Grant>, selected: ReadonlyArray<
  * @since 0.0.1
  */
 export const authorize = Effect.fnUntraced(
-  function*(tx: Transaction, principal: Principal, app: string, grants: ReadonlyArray<Grant>) {
+  function*(
+    tx: Transaction,
+    principal: Principal,
+    app: string,
+    grants: ReadonlyArray<Grant>,
+    source: "agent" | "mcp" | "program" = "agent"
+  ) {
     if (!principal.apps.includes(app)) return yield* reject("Denied")
 
     if (Schema.is(Schema.String.check(Schema.isUUID()))(app)) {
@@ -60,7 +66,9 @@ export const authorize = Effect.fnUntraced(
       )).for("share")
 
       if (
-        !current?.grants.includes("agents.run") || !current.grants.includes("intelligence.use") ||
+        !current ||
+        (source === "agent" &&
+          (!current.grants.includes("agents.run") || !current.grants.includes("intelligence.use"))) ||
         (grants.length && !current.grants.includes("connections.execute"))
       ) return yield* reject("Denied")
     }
@@ -113,7 +121,7 @@ export const invoke = Effect.fn("Tools.invoke")(function*(
   app: string,
   grants: ReadonlyArray<Grant>,
   request: typeof invocation.Type,
-  source: "mcp" | "agent" = "mcp"
+  source: "mcp" | "agent" | "program" = "mcp"
 ) {
   const grant = grants.find((item) =>
     item.binding === request.binding && item.revision === request.revision && item.operation === request.operation
@@ -123,7 +131,7 @@ export const invoke = Effect.fn("Tools.invoke")(function*(
 
   const db = yield* Database
 
-  yield* db.transaction((tx) => authorize(tx, principal, app, [grant]))
+  yield* db.transaction((tx) => authorize(tx, principal, app, [grant], source))
 
   return yield* Executions.invoke(principal, app, request, source)
 })

@@ -114,3 +114,15 @@ export const refreshTokens = mcp.table("refresh_tokens", {
   client: uuid().notNull().references(() => clients.id),
   spent: boolean().notNull().default(false)
 }, (t) => [index("mcp_refresh_client").on(t.client)])
+
+/**
+ * Program identity remains pinned after encrypted checkpoints expire.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const programs = mcp.table("programs", {
+  key: text().primaryKey(),
+  digest: text().notNull(),
+  expires: epochMillis().notNull()
+})

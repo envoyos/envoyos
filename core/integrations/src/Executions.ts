@@ -240,7 +240,7 @@ export const invoke = Effect.fn("Integrations.invoke")(
     principal: Principal,
     app: string,
     request: Invocation,
-    source: "app" | "sync" | "owner" | "agent" | "mcp" | "workflow" = "app",
+    source: "app" | "sync" | "owner" | "agent" | "mcp" | "workflow" | "program" = "app",
     gate?: Gate
   ) {
     const { row, start, connectionRevision } = yield* reserve(principal, app, request, source, gate)
@@ -402,6 +402,7 @@ export const sweep = Effect.gen(function*() {
 
   yield* db.transaction((tx) => Effect.gen(function*() {
     yield* tx.delete(vault).where(and(eq(vault.service, "tool-input"), lt(vault.createdAt, now - 86400000)))
+    yield* tx.delete(vault).where(and(eq(vault.service, "program"), lt(vault.createdAt, now - 1800000)))
     const expired = yield* tx.update(executions).set({ state: "expired", updated: now }).where(and(
       inArray(executions.state, ["pending", "approved"]),
       lt(executions.updated, now - 900000)

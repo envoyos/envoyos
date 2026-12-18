@@ -11,6 +11,7 @@ import { denied } from "@envoyos/identity/Contract"
 import type { Credentials } from "@envoyos/identity/Credentials"
 import { resume } from "@envoyos/integrations/Executions"
 import { requestSetup } from "@envoyos/integrations/Setup"
+import * as Packages from "@envoyos/integrations/ToolPackages"
 import { platformVersion } from "@envoyos/protocol/Version"
 import { Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpSchema, McpServer } from "effect/ai"
@@ -20,8 +21,26 @@ import * as Catalogue from "./Catalogue.ts"
 import { contentRegistry } from "./Content.ts"
 import * as Installed from "./Installed.ts"
 import { auditInvocation, unavailable } from "./Invocation.ts"
+import { runProgram } from "./Program.ts"
 
 const validate = { onExcessProperty: "error" } as const
+
+const expand = Effect.fnUntraced(function*(entries: ReadonlyArray<Catalogue.Entry>) {
+  const { principal } = yield* Current
+  const names = yield* Packages.aliases(principal)
+  const hosts = names.some((n) => n.operation.startsWith("posthog."))
+    ? yield* Packages.matchingHosts(principal.owner)
+    : []
+  return entries.flatMap(
+    (entry) => [
+      entry,
+      ...names.filter((n) =>
+        n.operation === entry.operation &&
+        (!n.operation.startsWith("posthog.") || hosts.some((h) => h.id === entry.binding && h.origin === n.host))
+      ).map((n) => ({ ...entry, operation: n.name, adapter: entry.operation }))
+    ]
+  )
+})
 
 const execute = Effect.fnUntraced(
   function*(
@@ -35,6 +54,22 @@ const execute = Effect.fnUntraced(
     const { helpers } = Catalogue
 
     switch (name) {
+      case "workspace.propose": {
+        const signed = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
+        yield* recheck(client)
+        return yield* Packages.propose(client.principal, signed, new Set(entries.map((e) => e.operation)))
+      }
+      case "workspace.program": {
+        const program = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
+        const catalogue = yield* expand(entries)
+        const steps = program.steps.map((step) => {
+          const tool = catalogue.find((item) => item.binding === step.binding && item.operation === step.operation)
+          return tool && "adapter" in tool && typeof tool.adapter === "string"
+            ? { ...step, operation: tool.adapter }
+            : step
+        })
+        return yield* runProgram({ ...program, steps }, entries).pipe(Effect.timeout("30 seconds"))
+      }
       case "workspace.connect": {
         const input = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
         const scope = client.scopes.find((item) => item.content?.includes(input.name) && item.revision !== undefined)
@@ -44,7 +79,8 @@ const execute = Effect.fnUntraced(
         const ticket = yield* requestSetup(
           client.principal,
           scope.app,
-          input.status ? { status: input.status } : { setup: slot }
+          input.status ? { status: input.status } : { setup: slot },
+          scope.revision
         )
         if (ticket.slot !== slot) return yield* denied
         return ticket
@@ -64,7 +100,7 @@ const execute = Effect.fnUntraced(
       }
       case "workspace.search": {
         const { query, offset = 0 } = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
-        const matches = entries.filter((item) =>
+        const matches = (yield* expand(entries)).filter((item) =>
           (item.operation + " " + item.description).toLowerCase().includes(query?.toLowerCase() ?? "")
         )
         const items = matches.slice(offset, offset + 20).map(({ input: _, output: __, ...item }) => item)
@@ -84,7 +120,9 @@ const execute = Effect.fnUntraced(
 
       case "workspace.describe": {
         const selected = yield* Schema.decodeUnknownEffect(helpers[name], validate)(payload)
-        const entry = entries.find((item) => item.binding === selected.binding && item.operation === selected.operation)
+        const entry = (yield* expand(entries)).find((item) =>
+          item.binding === selected.binding && item.operation === selected.operation
+        )
 
         if (!entry) return yield* denied
 
@@ -97,7 +135,13 @@ const execute = Effect.fnUntraced(
     const request = yield* Schema.decodeUnknownEffect(helpers["workspace.execute"], validate)(
       name === "workspace.execute" ? payload : { ...payload, operation: name }
     )
-    const entry = entries.find((item) => item.operation === request.operation && item.binding === request.binding)
+    const selected = (yield* expand(entries)).find((item) =>
+      item.operation === request.operation && item.binding === request.binding
+    )
+    const entry = entries.find((e) =>
+      selected && e.binding === selected.binding &&
+      e.operation === ("adapter" in selected ? selected.adapter : selected.operation)
+    )
 
     if (!entry) return yield* denied
 
@@ -115,6 +159,7 @@ const execute = Effect.fnUntraced(
 
     const result = yield* Tools.invoke(client.principal, entry.app, [entry], {
       ...request,
+      operation: entry.operation,
       revision: entry.revision,
       key: "mcp." + sha256Base64Url(JSON.stringify([client.id, request.key]))
     })
@@ -125,7 +170,7 @@ const execute = Effect.fnUntraced(
 
     const db = yield* Database
 
-    yield* db.transaction((tx) => Tools.authorize(tx, client.principal, entry.app, [entry]))
+    yield* db.transaction((tx) => Tools.authorize(tx, client.principal, entry.app, [entry], "mcp"))
 
     yield* progress(2, "Receipt recorded")
 

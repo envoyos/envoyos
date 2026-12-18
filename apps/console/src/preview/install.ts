@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Effect } from "effect"
+import { toolPreview } from "./world/toolPreview.ts"
 
 import { metricCharts } from "../features/observability/model/metrics.ts"
 import { bind } from "../lib/atomRegistry.ts"
@@ -23,6 +24,7 @@ export function preview(scenario: string) {
 
   const delay = Effect.delay(300)
   const actions = previewActions(world)
+  const tools = toolPreview()
   return bind("preview", "local", {
     list: (view) =>
       (scenario === "loading"
@@ -212,6 +214,8 @@ export function preview(scenario: string) {
         return []
       }).pipe(delay),
     settingsPreview: previewHostSettings(),
-    write: (action) => (input) => actions(action)(input).pipe(delay)
+    toolPreview: tools,
+    write: (action) => (input, get) =>
+      tools.change(action, input.row, input.value, get) ?? actions(action)(input).pipe(delay)
   })
 }

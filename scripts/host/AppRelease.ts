@@ -5,6 +5,7 @@
  */
 import { Release, SignedRelease, signingBytes, verify } from "@envoyos/applications/Release"
 import { sha256Hex } from "@envoyos/crypto/Digest"
+import { toolRelease } from "@envoyos/protocol/Integrations"
 import { Console, Effect, FileSystem, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto"
@@ -26,6 +27,19 @@ export const readSigned = Effect.fn("Applications.readSigned")(function*(path: s
     signed,
     ...yield* verify(signed).pipe(Effect.mapError((error) => "Application release rejected: " + error.reason))
   }
+})
+
+const signDescriptor = (descriptor: string, pem: string) => Effect.try({
+  try: () => {
+    const privateKey = createPrivateKey(pem)
+    if (privateKey.asymmetricKeyType !== "ed25519") throw new Error("Wrong key type")
+    return {
+      descriptor,
+      publicKey: createPublicKey(privateKey).export({ format: "der", type: "spki" }).toString("base64url"),
+      signature: sign(null, signingBytes(descriptor), privateKey).toString("base64url")
+    }
+  },
+  catch: () => "Provide an Ed25519 private signing key."
 })
 
 /** @internal */
@@ -57,19 +71,7 @@ export const signRelease = Effect.fn("Applications.sign")(
     yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Release), { onExcessProperty: "error" })(descriptor)
       .pipe(Effect.mapError(() => "Invalid application manifest, image digest or schema range."))
 
-    const signed = yield* Effect.try({
-      try: () => {
-        const privateKey = createPrivateKey(pem)
-        if (privateKey.asymmetricKeyType !== "ed25519") throw new Error("Wrong key type")
-        return {
-          descriptor,
-          publicKey: createPublicKey(privateKey).export({ format: "der", type: "spki" }).toString("base64url"),
-          signature: sign(null, signingBytes(descriptor), privateKey).toString("base64url")
-        }
-      },
-      catch: () => "Provide an Ed25519 private signing key."
-    })
-
+    const signed = yield* signDescriptor(descriptor, pem)
     return {
       signed,
       ...yield* verify(signed).pipe(Effect.mapError((error) => "Application release rejected: " + error.reason))
@@ -79,6 +81,21 @@ export const signRelease = Effect.fn("Applications.sign")(
 
 /** @internal */
 export const authorCommands = [
+  Command.make(
+    "sign-tools",
+    { file: Argument.String("file"), key: Flag.String("key"), output: Flag.String("output") },
+    Effect.fnUntraced(function*({ file, key, output }) {
+      const fs = yield* FileSystem.FileSystem
+      const release = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(toolRelease), {
+        onExcessProperty: "error"
+      })(yield* fs.readFileString(file)).pipe(Effect.mapError(() => "Invalid tool descriptor."))
+      const descriptor = JSON.stringify(release)
+      if (Buffer.byteLength(descriptor) > 65536) return yield* Effect.fail("Reduce the source snapshot to 64 KiB.")
+      const signed = yield* signDescriptor(descriptor, yield* fs.readFileString(key))
+      yield* fs.writeFileString(output, JSON.stringify(signed), { flag: "wx" })
+      yield* Console.log("Signed " + release.id + " v" + release.version)
+    })
+  ).pipe(Command.withDescription("Sign a tool-only application for owner review.")),
   Command.make(
     "keygen",
     { file: Argument.String("file") },

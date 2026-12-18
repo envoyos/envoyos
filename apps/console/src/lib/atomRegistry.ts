@@ -15,6 +15,7 @@ import { commands } from "../atoms/commands.ts"
 import { inspect } from "../atoms/details.ts"
 import type { Operation } from "../atoms/operation.ts"
 import { queries } from "../atoms/pages.ts"
+import type { flowInput, flows, toolPackages } from "../features/connections/atoms/connections.ts"
 import type { Change } from "./actions.ts"
 import type { Entry, View } from "./records.ts"
 import { listView, unreadView } from "./view.ts"
@@ -22,6 +23,11 @@ import { listView, unreadView } from "./view.ts"
 class RouteKey extends Data.Class<View> {}
 
 interface Source {
+  toolPreview?: {
+    flows: typeof flows
+    releases: typeof toolPackages
+    input: ReturnType<typeof flowInput>
+  }
   settingsPreview?: {
     current: typeof HostProviders.Type
     apply: (request: typeof ConfigurationRequest.Type) => typeof HostProviders.Type | undefined
@@ -102,6 +108,7 @@ export function bind(principal: string, grantRevision: string, source: Source) {
     readReceipt: (id: string) => ({ registry, atom: readReceipt(id) }),
     origin: source.connection?.origin,
     preview: !source.connection,
+    toolPreview: source.toolPreview,
     settingsPreview: source.settingsPreview,
     list,
     detail: collection("details", source.detail)

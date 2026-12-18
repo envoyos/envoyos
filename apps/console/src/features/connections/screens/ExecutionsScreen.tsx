@@ -107,10 +107,10 @@ function Resume({ row }: { row: Entry }) {
 
 /** @internal */
 export function ExecutionsScreen() {
-  const { selected, operator } = useScreen()
+  const { selected } = useScreen()
   return (
     <ResourceList
-      header={!operator.preview && <ToolFlows />}
+      header={<ToolFlows />}
       inspector={selected?.source === "owner" && selected.state === "approved" ?
         <Resume row={selected} /> :
         selected && (selected.state === "pending" || selected.state === "unknown")

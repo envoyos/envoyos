@@ -69,8 +69,13 @@ export class ReleaseError extends Schema.TaggedError<ReleaseError>()("ReleaseErr
 /** @internal */
 export const signingBytes = (descriptor: string) => Buffer.from("envoyos.app.v1\0" + descriptor)
 
-/** @internal */
-export const verify = Effect.fn("Release.verify")(function*(signed: SignedRelease) {
+/**
+ * Authenticate the common signed envelope before decoding its release type.
+ * @stability unstable
+ * @category operations
+ * @since 0.0.1
+ */
+export const authenticate = Effect.fn("Release.authenticate")(function*(signed: SignedRelease) {
   const { descriptor, publicKey, signature } = yield* Schema.decodeUnknownEffect(SignedRelease)(signed, {
     onExcessProperty: "error"
   })
@@ -88,10 +93,16 @@ export const verify = Effect.fn("Release.verify")(function*(signed: SignedReleas
     catch: () => new ReleaseError({ reason: "Signature" })
   })
   if (!valid) return yield* new ReleaseError({ reason: "Signature" })
+  return { descriptor, publisher: sha256Hex(bytes), digest: sha256Hex(descriptor) }
+})
+
+/** @internal */
+export const verify = Effect.fn("Release.verify")(function*(signed: SignedRelease) {
+  const { descriptor, publisher, digest } = yield* authenticate(signed)
   const release = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Release))(descriptor, {
     onExcessProperty: "error"
   })
     .pipe(Effect.mapError(() => new ReleaseError({ reason: "Incompatible" })))
   if (JSON.stringify(release) !== descriptor) return yield* new ReleaseError({ reason: "Invalid" })
-  return { release, publisher: sha256Hex(bytes), digest: sha256Hex(descriptor) }
+  return { release, publisher, digest }
 })

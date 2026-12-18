@@ -148,3 +148,76 @@ Run tools from Console with a recently verified session. In execution history, c
 Choose manual runs, an interval, or an event. The API also accepts a zoned cron rule or a future timestamp. Webhooks match verified deliveries across the workspace. Upload and sync events match the specified app. Events start a run with the saved inputs. Event payloads and earlier responses never become arguments.
 
 Core coalesces missed scheduled occurrences into a single run. Pausing skips new triggers and holds queued work. Each step checks its original binding and needs a separate decision for a write. Approve in execution history within 15 minutes. A failure ends that run. Choose whether to pause future runs or wait for the next trigger. An uncertain outcome always pauses the workflow. Check the provider before starting a new run. Deleting a workflow removes its schedule, sealed inputs and run list. Execution receipts remain in history.
+
+## Sign and install tools
+
+Tool-only releases give clients versioned names for existing operations. They need no image, worker or database. Save this example as `metrics.json`.
+
+```json
+{
+  "profile": "tools",
+  "id": "metrics",
+  "version": 1,
+  "format": "mcp",
+  "host": "https://us.posthog.com",
+  "document": {
+    "tools": [
+      {
+        "name": "report",
+        "inputSchema": {
+          "type": "object"
+        }
+      }
+    ]
+  },
+  "tools": [
+    {
+      "name": "daily",
+      "from": "report",
+      "operation": "posthog.analytics.summary"
+    }
+  ]
+}
+```
+
+Sign with a private Ed25519 key. Use the same publisher key for upgrades. Generate it once and keep it outside the project.
+
+```sh
+envoyos app keygen ../publisher.pem
+envoyos app sign-tools metrics.json --key ../publisher.pem --output signed.json
+```
+
+In **Tools → Tool releases**, paste the signed file and import it for review. An MCP client may also submit a signed draft with `workspace.propose` for its delegated operations. Check the publisher fingerprint with the author, then review the host, target, operation, permissions and risk. Only a recently verified owner can activate a draft. Upgrade with a higher integer version. Deactivating a release removes its names. Remove the original app grant to withdraw access to the underlying operation.
+
+Use a trimmed snapshot under 64 KiB. Each `from` must identify a unique operation in the snapshot.
+
+- `mcp` accepts a remote server’s `tools/list` result with tool names and input schemas.
+- `openapi` accepts OpenAPI 3 with one HTTPS server and operation IDs. Match `from` to an `operationId`.
+- `graphql` accepts introspection results. Match `from` to a root query or mutation field.
+
+The signature covers the snapshot and mapping. Core pins the adapter’s schemas, permissions and host. Imported text never selects a network route. A new provider or route requires a server adapter. PostHog connections must match the approved instance. Use `workspace.search` to find `tools.metrics.v1.daily`, then `workspace.describe` and `workspace.execute` with its binding. A release cannot add account permissions.
+
+## Run a bounded program
+
+Use `workspace.execute` for one ordinary call. For a sequence or a filtered result, call `workspace.program`. Replace the binding with one returned by search and choose a unique key for the task.
+
+```json
+{
+  "key": "weekly-report-1",
+  "steps": [
+    {
+      "binding": "00000000-0000-4000-8000-000000000001",
+      "operation": "posthog.analytics.summary",
+      "input": {},
+      "path": ["results"],
+      "take": 10
+    }
+  ]
+}
+```
+
+Each step can copy a previous result into its input with `links: [{ "step": 0, "path": ["0", "id"], "field": "id" }]`. Steps start at zero. The interpreter selects `path`, filters an array with `where: { "path": ["status"], "equals": "open" }`, takes the first `take` rows and projects each row with `map: ["id"]`. A missing path returns null. The response contains receipt IDs and the final value.
+
+The interpreter accepts only these JSON operations. There is no script evaluation, filesystem or network primitive. Each submission has 30 seconds, up to eight calls and 32 KiB of program text. Each step permits up to 64 KiB of input, 2 MiB of provider data, 20,000 array rows for filtering and 64 KiB of retained output. Core rechecks grants before releasing results and stores encrypted checkpoints for 30 minutes.
+
+A write returns a pending receipt. After approval, resubmit the identical program with the same key within the approval window. Completed steps reuse their checkpoints. If a checkpoint is missing or an outcome is uncertain, check history before starting anything new.

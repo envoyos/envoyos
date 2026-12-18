@@ -1264,6 +1264,36 @@ test("host settings review and restore distinguish live changes and server resta
   await expect(refresh).toHaveValue("75")
 })
 
+test("Console saves reviewed tool calls and pauses a workflow without live requests", async ({ page, baseURL }) => {
+  const origin = baseURL ?? origins.api.replace("api.", "console.")
+  const live: Array<string> = []
+  page.on("request", (request) => {
+    if (request.url().includes("/system/") && request.resourceType() === "fetch") live.push(request.url())
+  })
+  await page.goto(origin + "/executions?preview")
+  await page.getByRole("button", { name: "New workflow" }).click()
+  const dialog = page.getByRole("dialog", { name: "Save workflow" })
+  await dialog.getByLabel("Workflow name").fill("Inbox review")
+  await dialog.getByRole("combobox", { name: "Add a step" }).click()
+  await page.getByRole("option").first().click()
+  await expect(dialog).toContainText("is:unread")
+  const save = dialog.getByRole("button", { name: "Save workflow" })
+  await expect(save).toBeDisabled()
+  await dialog.getByRole("checkbox").click()
+  await save.click()
+  await expect(dialog).toHaveCount(0)
+  await page.getByText("Inbox review", { exact: true }).click()
+  await page.getByRole("button", { name: "Run now" }).click()
+  await expect(page.locator("details").filter({ hasText: "Inbox review" })).toContainText("Completed")
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole("button", { name: "Pause", exact: true }).click()
+  await expect(page.getByRole("button", { name: "Enable", exact: true })).toBeVisible()
+  await page.goto(origin + "/integrations?preview")
+  await page.getByText("Tool releases", { exact: false }).first().click()
+  await expect(page.getByLabel("Signed release (JSON)")).toBeVisible()
+  expect(live).toEqual([])
+})
+
 test("Console reviews a signed account request against a saved account", async ({ page, baseURL }) => {
   const origin = baseURL ?? origins.api.replace("api.", "console.")
   await page.goto(origin + "/applications/journal?preview#setup=cbd25218-28e0-496d-9ba2-f532a8afc123")

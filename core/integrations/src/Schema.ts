@@ -6,7 +6,7 @@
  */
 import { epochMillis, generatedId } from "@envoyos/database/Columns"
 import { vault } from "@envoyos/identity/Schema"
-import type { bindingPolicy, environment } from "@envoyos/protocol/Integrations"
+import type { bindingPolicy, environment, toolPackage } from "@envoyos/protocol/Integrations"
 import { boolean, index, integer, jsonb, pgSchema, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import type { Operation } from "./providers/Contract.ts"
@@ -205,3 +205,24 @@ export const syncs = integrations.table("syncs", {
   lastSuccess: epochMillis("last_success"),
   reason: text()
 }, (t) => [index("sync_due").on(t.state, t.due), uniqueIndex("sync_binding").on(t.binding, t.revision, t.operation)])
+
+/**
+ * Release history pins the first approved publisher and each version.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const toolPackages = integrations.table("tool_packages", {
+  id: generatedId(),
+  owner: uuid().notNull(),
+  slug: text().notNull(),
+  version: integer().notNull(),
+  publisher: text().notNull(),
+  digest: text().notNull(),
+  format: text().notNull(),
+  host: text().notNull(),
+  tools: jsonb().$type<typeof toolPackage.Type.tools>().notNull(),
+  state: text().$type<typeof toolPackage.Type.state>().notNull().default("draft"),
+  deployed: boolean().default(false).notNull(),
+  created: epochMillis().notNull()
+}, (t) => [uniqueIndex("tool_package_digest").on(t.owner, t.digest)])

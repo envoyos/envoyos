@@ -4,6 +4,7 @@ import { Choice } from "../../../components/Choice.tsx"
 import { Collection } from "../../../components/Collection.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { OperationPreview } from "../components/OperationPreview.tsx"
+import { ToolReleases } from "../components/ToolReleases.tsx"
 
 /** @stability unstable */
 export function IntegrationsScreen() {
@@ -32,6 +33,7 @@ export function IntegrationsScreen() {
           <a href={screen.href("bindings")} className="py-2 text-accent-700">Manage app access</a>
           <a href={screen.href("executions")} className="py-2 text-accent-700">History</a>
         </div>
+        <ToolReleases />
         {selected && <OperationPreview key={binding + String(selected.revision)} binding={selected} />}
       </section>
       <Collection {...screen} rows={items} />

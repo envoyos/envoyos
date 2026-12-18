@@ -34,6 +34,11 @@ const integrationsOperationsAtom = EnvoyosApiClient.query("integrations", "opera
 })
 
 /** @internal */
+export const toolPackages = EnvoyosApiClient.query("integrations", "toolPackages", {
+  reactivityKeys: queryKeys.connections.list
+})
+
+/** @internal */
 export const flows = EnvoyosApiClient.query("integrations", "flows", { reactivityKeys: queryKeys.connections.list })
 
 /** @internal */

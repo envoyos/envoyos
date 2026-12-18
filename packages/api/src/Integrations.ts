@@ -246,6 +246,20 @@ export const integrations = HttpApiGroup.make("integrations").add(
     payload: Schema.Struct({ revision, operation: Schema.optionalKey(Schema.NonEmptyString) }),
     success: changed
   }),
+  HttpApiEndpoint.get("toolPackages", "/system/tool-packages", {
+    error,
+    success: Schema.Array(Integrations.toolPackage)
+  }),
+  HttpApiEndpoint.post("proposeTools", "/system/tool-packages", {
+    error,
+    payload: Integrations.signedTools,
+    success: Schema.Struct({ id: uuid })
+  }),
+  HttpApiEndpoint.post("publishTools", "/system/tool-packages/review", {
+    error,
+    payload: Integrations.publishTools,
+    success: Schema.Struct({ id: uuid })
+  }),
   HttpApiEndpoint.get("flows", "/system/tool-flows", { error, success: Integrations.flowHistory }),
   HttpApiEndpoint.post("saveFlow", "/system/tool-flows", {
     error,

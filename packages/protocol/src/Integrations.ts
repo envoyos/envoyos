@@ -241,3 +241,68 @@ export const flowHistory = Schema.Array(Schema.Struct({
     })
   )
 }))
+
+const toolName = Schema.String.check(Schema.isPattern(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/))
+const source = Schema.Struct({ name: toolName, from: name, operation: name })
+
+/**
+ * A signed tool-only release carries a bounded source snapshot and explicit mappings.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const toolRelease = Schema.Struct({
+  profile: Schema.Literal("tools"),
+  id: toolName,
+  version: positive,
+  format: Schema.Literals(["openapi", "graphql", "mcp"]),
+  host: text,
+  document: Schema.JsonObject,
+  tools: Schema.Array(source).check(Schema.isMinLength(1), Schema.isMaxLength(32))
+})
+
+/**
+ * The reviewed schema, host and permissions are locked at activation.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const toolPackage = Schema.Struct({
+  id,
+  slug: toolName,
+  version: positive,
+  publisher: Schema.String,
+  digest: Schema.String,
+  format: Schema.String,
+  host: text,
+  state: Schema.Literals(["draft", "active", "retired"]),
+  tools: Schema.Array(
+    Schema.Struct({
+      ...source.fields,
+      schema: Schema.String,
+      risk: name,
+      scopes: Schema.Array(Schema.String),
+      target: Schema.String
+    })
+  )
+})
+
+/**
+ * Publisher signature over the exact descriptor bytes.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const signedTools = Schema.Struct({
+  descriptor: Schema.String.check(Schema.isMaxLength(65536)),
+  publicKey: Schema.String.check(Schema.isMinLength(59), Schema.isMaxLength(59)),
+  signature: Schema.String.check(Schema.isMinLength(86), Schema.isMaxLength(86))
+})
+
+/**
+ * Only a fresh owner can approve or withdraw a release.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const publishTools = Schema.Struct({ id, digest: name, action: Schema.Literals(["activate", "retire"]) })

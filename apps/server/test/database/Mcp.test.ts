@@ -25,6 +25,7 @@ import { createServer } from "node:http"
 import { providerReceiver } from "../fixtures/IntegrationProviders.ts"
 import { oauthClient } from "../fixtures/McpOAuth.ts"
 import { Postgres } from "../setup/Postgres.ts"
+import { verifyReleases } from "./ToolReleases.ts"
 
 const audience = "https://mcp.os.localhost/mcp"
 
@@ -35,7 +36,7 @@ const mutation = "posthog.dashboards.create"
 layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
   it.effect("limits discovery, invocation and report reads to current client grants", () => Effect.gen(function*() {
     const { runtime } = yield* Postgres
-    const { owner, key, origin, services, reports } = yield* providerReceiver("unused")
+    const { owner, key, origin, services, reports, writes } = yield* providerReceiver("unused")
     const api = HttpRouter.serve(
       Layer.merge(authorizationRoutes(audience, "https://console.os.localhost"), server(audience, owner.apps)),
       { disableListenLog: true, disableLogger: true }
@@ -117,6 +118,38 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
         assert.deepEqual(result.data, { results: ["11"] })
 
+        const code = tools.find((t) => t.name === "workspace.program")
+        if (!code) return yield* Effect.die("Missing program interpreter")
+        const step = {
+          binding: first.id,
+          operation,
+          input: {},
+          path: ["results"],
+          where: { path: [], equals: "11" },
+          take: 1
+        }
+        const args = { key: randomUUID(), steps: [step, { ...step, path: ["results"], map: [] }] }
+        const run = client.callTool({
+          tool: code,
+          arguments: args,
+          schema: Schema.Struct({ data: Schema.Json, receipts: Schema.Array(Schema.String) })
+        })
+        const done = yield* run
+        assert.deepEqual(done.data, ["11"])
+        assert.lengthOf(done.receipts, 2)
+        assert.deepEqual(yield* run, done)
+        for (const bad of [
+          { ...args, steps: [step] },
+          { key: randomUUID(), steps: [{ ...step, binding: other.id }] },
+          { key: randomUUID(), steps: [{ ...step, path: ["constructor"] }] },
+          { key: randomUUID(), steps: [{ ...step, code: "process.env" }] },
+          { key: randomUUID(), steps: Array.from({ length: 9 }, () => step) }
+        ]) {
+          const refused = yield* client.callTool({ tool: code, arguments: bad })
+          assert.isTrue(refused.isError)
+        }
+        yield* verifyReleases(owner, operation)
+
         const uri = "workspace://reports/" + report.id
         const content = yield* client.readResource({ uri })
 
@@ -135,8 +168,13 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
         assert.strictEqual(forbidden.isError, true)
         assert.strictEqual(crossAccount.isError, true)
-        assert.strictEqual((yield* Clients.history(owner.owner)).filter((row) => row.state === "denied").length, 2)
-        assert.deepEqual(reports, ["11", "11"])
+        assert.strictEqual(
+          (yield* Clients.history(owner.owner)).filter((row) =>
+            row.state === "denied" && row.operation !== "workspace.program"
+          ).length,
+          2
+        )
+        assert.deepEqual(reports, ["11", "11", "11", "11"])
 
         const db = yield* Database
 
@@ -335,6 +373,28 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP access", (it) => {
 
         assert.strictEqual(receipt.state, "pending")
 
+        const code = tools.find((t) => t.name === "workspace.program")
+        if (!code) return yield* Effect.die("Missing program")
+        const run = client.callTool({
+          tool: code,
+          arguments: {
+            key: randomUUID(),
+            steps: [{ operation: mutation, binding: first.id, input: { name: "Review" } }]
+          }
+        })
+        const pending = yield* run
+        assert.include(JSON.stringify(pending), "pending")
+        const item = (yield* Executions.history(owner.owner)).find((e) =>
+          e.source === "program" && e.state === "pending"
+        )
+        if (!item) return yield* Effect.die("No program receipt")
+        yield* Executions.decide(owner, item.id, { digest: item.digest, action: "approve" })
+        const resumed = yield* run
+        assert.include(JSON.stringify(resumed), item.id)
+        assert.include(JSON.stringify(resumed), "\"id\":42")
+        assert.deepEqual(yield* run, resumed)
+        assert.lengthOf(writes, 1)
+        assert.strictEqual((yield* Executions.history(owner.owner, item.id))[0].attempts, 1)
         const approval = yield* review(owner, receipt.id)
 
         yield* Executions.decide(owner, receipt.id, { digest: approval.receipt.digest, action: "approve" })

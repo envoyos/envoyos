@@ -3,7 +3,7 @@
  * @stability unstable
  * @since 0.0.1
  */
-import type { registration } from "@envoyos/protocol/Mcp"
+import { consentLimits, type registration } from "@envoyos/protocol/Mcp"
 import { origins } from "@envoyos/react/Branding"
 import { useMutation, useQuery } from "@envoyos/react/Requests"
 import { Button } from "@envoyos/ui/button"
@@ -49,6 +49,20 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
   const operations = connectedPermissions(bindings._tag === "Success" ? bindings.value : [])
   const available = new Set([...native, ...operations].map(({ key }) => key))
 
+  function selection(keys: ReadonlyArray<string>) {
+    const selected = new Set(keys.filter((key) => available.has(key)))
+    const grants = operations.filter(({ key }) => selected.has(key)).map(({ grant }) => grant)
+    const items = native.filter(({ key }) => selected.has(key))
+    const apps = new Set([...grants, ...items].map(({ app }) => app))
+    const limit = apps.size > consentLimits.apps
+      ? "Select up to " + consentLimits.apps + " apps per client, including connected tools."
+      : grants.length > consentLimits.operations
+      ? "Select up to " + consentLimits.operations + " connected tools per client."
+      : undefined
+
+    return { selected, grants, items, apps, limit }
+  }
+
   const { result, submit } = useMutation(command)
 
   useSavedChange(result._tag === "Success" && !result.waiting, undefined, () => {
@@ -67,11 +81,8 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
     onSubmit: ({ value }) => {
       if (pending._tag !== "Success" || !pending.value.fresh || unavailable || loading || result.waiting) return
 
-      const selection = new Set(value.selected)
-      const grants = operations.filter(({ key }) => selection.has(key)).map(({ grant }) => grant)
-      const items = native.filter(({ key }) => selection.has(key))
-      const selected = new Set([...grants, ...items].map(({ app }) => app))
-      if (!selected.size) return
+      const { grants, items, apps, limit } = selection(value.selected)
+      if (!apps.size || limit) return
 
       submit({
         key: crypto.randomUUID(),
@@ -80,7 +91,7 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
           request,
           ongoing: value.ongoing,
           discovery: value.discovery === "Direct" ? "direct" : "dynamic",
-          scopes: [...selected].map((app) => {
+          scopes: [...apps].map((app) => {
             const permissions = items.filter((item) => item.app === app)
             const tools = permissions.filter((item) => item.kind === "Tool")
             const connected = grants.some((grant) => grant.app === app)
@@ -124,9 +135,9 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
     >
       <form.Subscribe selector={(state) => state.values.selected}>
         {(keys) => {
-          const selected = new Set(keys.filter((key) => available.has(key)))
-          const writes = native.filter((item) => item.write && selected.has(item.key)).length
-          const connected = operations.some(({ key }) => selected.has(key))
+          const { selected, grants, items, limit } = selection(keys)
+          const writes = items.filter((item) => item.write).length
+          const connected = grants.length > 0
 
           return (
             <>
@@ -156,11 +167,12 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
                     type="submit"
                     size="sm"
                     loading={result.waiting}
-                    disabled={!client.fresh || result.waiting || unavailable || loading || !selected.size}
+                    disabled={!client.fresh || result.waiting || unavailable || loading || !selected.size || !!limit}
                   >
                     Allow access
                   </Button>
                 </div>
+                {limit && <p role="alert" className="w-full text-xs text-warning-fg">{limit}</p>}
               </header>
               {(!client.fresh || result._tag === "Failure") && (
                 <p role="alert" className="mb-4 text-danger">
@@ -168,36 +180,33 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
                   <a href={login} className="underline">Sign in again</a>
                 </p>
               )}
-              <div className="grid min-w-0 items-start gap-4 @min-[800px]:grid-cols-[minmax(16rem,27%)_minmax(0,1fr)] @min-[1000px]:gap-6">
-                <aside className="min-w-0 divide-y divide-hairline rounded-xl border border-hairline @min-[800px]:sticky @min-[800px]:top-17">
-                  <section className="grid gap-3 p-4 wrap-anywhere">
-                    <h3 className="flex items-center gap-2.5 text-sm font-semibold">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-field">
-                        <MonitorIcon size={17} />
+              <div className={"grid min-w-0 gap-5 " + (limit ? "[--review-header:73px]" : "[--review-header:49px]")}>
+                <section
+                  aria-label="Client"
+                  className="grid min-w-0 items-center gap-4 rounded-xl border border-hairline bg-panel p-4 wrap-anywhere @min-[780px]:grid-cols-[1fr_1.5fr_1fr]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-hairline bg-bg">
+                      <MonitorIcon size={18} className="text-icon" />
+                    </span>
+                    <div className="grid min-w-0 gap-1">
+                      <h3 className="text-sm font-semibold">
+                        <bdi>{client.name}</bdi>
+                      </h3>
+                      <span className="text-xs text-fg-muted">
+                        Client ID <bdi>{client.clientId}</bdi>
                       </span>
-                      <bdi>{client.name}</bdi>
-                    </h3>
-                    <dl className="grid gap-2.5 text-xs">
-                      <div className="grid gap-1">
-                        <dt className="text-fg-muted">Client ID</dt>
-                        <dd>
-                          <bdi>{client.clientId}</bdi>
-                        </dd>
-                      </div>
-                      <div className="grid gap-1">
-                        <dt className="text-fg-muted">Return to</dt>
-                        <dd>
-                          <bdi>{client.redirect}</bdi>
-                        </dd>
-                      </div>
-                    </dl>
-                    <p className="text-xs text-fg-muted">
-                      Only continue if you started this connection and trust this address.
-                    </p>
-                  </section>
+                    </div>
+                  </div>
+                  <div className="grid min-w-0 gap-1 text-xs @min-[780px]:border-x @min-[780px]:border-hairline @min-[780px]:px-5">
+                    <span>
+                      Return to <bdi className="font-medium">{client.redirect}</bdi>
+                    </span>
+                    <p className="text-fg-muted">Continue only if you started this request and trust this address.</p>
+                  </div>
                   <form.Field name="ongoing">
                     {(field) => (
-                      <label className="flex cursor-pointer items-start gap-2.5 p-4">
+                      <label className="flex cursor-pointer items-start gap-2.5">
                         <Checkbox
                           checked={field.state.value}
                           onCheckedChange={(checked) => field.handleChange(checked === true)}
@@ -213,37 +222,7 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
                       </label>
                     )}
                   </form.Field>
-                  {connected && (
-                    <div className="grid gap-3 p-4">
-                      <form.Field name="discovery">
-                        {(field) => (
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            Tool discovery
-                            <ViewMenu
-                              label="Discovery"
-                              value={field.state.value}
-                              options={["Direct", "Dynamic"]}
-                              change={field.handleChange}
-                            />
-                          </div>
-                        )}
-                      </form.Field>
-                      {(["resources", "prompts"] as const).map((name) => (
-                        <form.Field key={name} name={name}>
-                          {(field) => (
-                            <label className="flex cursor-pointer items-center gap-2.5">
-                              <Checkbox
-                                checked={field.state.value}
-                                onCheckedChange={(checked) => field.handleChange(checked === true)}
-                              />
-                              {name === "resources" ? "Connected reports" : "Summary prompt"}
-                            </label>
-                          )}
-                        </form.Field>
-                      ))}
-                    </div>
-                  )}
-                </aside>
+                </section>
                 {unavailable ?
                   (
                     <div role="alert" className="flex flex-wrap items-center gap-2 text-xs">
@@ -283,15 +262,49 @@ export function McpClientSetup({ request, close }: { request: string; close: () 
                       items={native}
                       connected={operations}
                       selected={selected}
-                      change={(next) => {
+                      change={(next, all) => {
                         form.setFieldValue("selected", next)
-                        if (!operations.some(({ key }) => next.includes(key))) {
+                        if (all && operations.length) {
+                          form.setFieldValue("resources", true)
+                          form.setFieldValue("prompts", true)
+                        } else if (!operations.some(({ key }) => next.includes(key))) {
                           form.setFieldValue("resources", false)
                           form.setFieldValue("prompts", false)
                         }
                       }}
                     />
                   )}
+                {!loading && !unavailable && operations.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs text-fg-muted">
+                    <form.Field name="discovery">
+                      {(field) => (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          Tool discovery
+                          <ViewMenu
+                            label="Discovery"
+                            value={field.state.value}
+                            options={["Direct", "Dynamic"]}
+                            change={field.handleChange}
+                          />
+                        </div>
+                      )}
+                    </form.Field>
+                    {(["resources", "prompts"] as const).map((name) => (
+                      <form.Field key={name} name={name}>
+                        {(field) => (
+                          <label className="flex cursor-pointer items-center gap-2.5 has-disabled:cursor-default">
+                            <Checkbox
+                              disabled={!connected}
+                              checked={field.state.value}
+                              onCheckedChange={(checked) => field.handleChange(checked === true)}
+                            />
+                            {name === "resources" ? "Connected reports" : "Summary prompt"}
+                          </label>
+                        )}
+                      </form.Field>
+                    ))}
+                  </div>
+                )}
               </div>
             </>
           )

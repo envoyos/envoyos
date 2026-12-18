@@ -20,7 +20,10 @@ const scope = Schema.Struct({
   prompts: Schema.Boolean
 })
 
-const policies = Schema.Array(scope).check(Schema.isMinLength(1), Schema.isMaxLength(50))
+/** @internal */
+export const consentLimits = { apps: 50, operations: 250 } as const
+
+const policies = Schema.Array(scope).check(Schema.isMinLength(1), Schema.isMaxLength(consentLimits.apps))
 
 const id = Schema.String.check(Schema.isUUID())
 
@@ -36,7 +39,9 @@ export const registration = Schema.Struct({
   ongoing: Schema.Boolean,
   scopes: policies,
   discovery: Schema.Literals(["direct", "dynamic"]),
-  grants: Schema.Array(Schema.Struct({ ...grant.fields, app: scope.fields.app })).check(Schema.isMaxLength(250))
+  grants: Schema.Array(Schema.Struct({ ...grant.fields, app: scope.fields.app })).check(
+    Schema.isMaxLength(consentLimits.operations)
+  )
 })
 
 /**

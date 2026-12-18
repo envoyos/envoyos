@@ -3,7 +3,7 @@ import type { Page } from "../../features/shell/model/pages.ts"
 import { type Entry, pageSizes, type View } from "../../lib/records.ts"
 import { automationWorld } from "./automations.ts"
 import { previewInstallations } from "./installed.ts"
-import { tideTools } from "./tideTools.ts"
+import { tideContent, tideTools } from "./tideTools.ts"
 import { traceSpans } from "./traceSpans.ts"
 
 /**
@@ -443,6 +443,7 @@ export function createWorld(scenario: string) {
     }],
     mcp: [
       ...tideTools,
+      ...tideContent,
       { name: "Local editor", id: "editor", section: "Sessions", status: "Connected" }
     ],
     usage: [

@@ -1,5 +1,5 @@
 /**
- * Snapshot of the tool declarations in Tide's release manifest. Keep preview independent of the app checkout.
+ * Snapshot of the tool and content declarations in Tide's release manifest. Keep preview independent of the app checkout.
  * @stability unstable
  * @since 0.0.1
  */
@@ -150,5 +150,65 @@ export const tideTools = tools.map(([name, access, description]) => ({
   section: "Tools",
   name,
   access,
+  description
+}))
+
+const content = [
+  [
+    "Resource",
+    "tide.resource.safety",
+    "Rules for handling captured posts, private information and actions on X."
+  ],
+  [
+    "Resource",
+    "tide.resource.x-algorithm",
+    "How X ranks posts and what to consider when drafting."
+  ],
+  [
+    "Resource",
+    "tide.resource.kinds",
+    "Required fields and draft formats for each kind of Tide suggestion."
+  ],
+  [
+    "Prompt",
+    "tide.prompt.draft-post",
+    "Draft a post in the account’s voice and suggest an alternative opening."
+  ],
+  [
+    "Prompt",
+    "tide.prompt.review-mentions",
+    "Find unanswered mentions and draft replies for review."
+  ],
+  [
+    "Prompt",
+    "tide.prompt.weekly-review",
+    "Review the week’s results and suggest one experiment."
+  ],
+  [
+    "Skill",
+    "tide.skill.tide-chat",
+    "Work with the owner on their X accounts in conversation: draft something they ask for, remember what they tell you, answer questions from tide's data. Use when the owner talks to you about tide outside a scheduled cycle. Requires Tide write tools."
+  ],
+  [
+    "Skill",
+    "tide.skill.tide-cycle",
+    "Run one tide cycle: learn from the owner's feedback, read what is new on X, and leave suggestions for each account. Use for the 12-hour automation, 'run a cycle', or /tide-cycle. Requires Tide write tools."
+  ],
+  [
+    "Skill",
+    "tide.skill.tide-weekly",
+    "Run tide's weekly review: what worked this week, lessons to keep or drop, brief changes to propose, and next week's focus. Use for the Sunday automation or /tide-weekly. Requires Tide write tools."
+  ]
+] as const
+
+/** @internal */
+export const tideContent = content.map(([kind, name, description]) => ({
+  id: name,
+  app: "tide",
+  revision: 1,
+  kind,
+  section: kind + "s",
+  name,
+  access: "read",
   description
 }))

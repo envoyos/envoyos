@@ -2,7 +2,13 @@
 
 Open **Intelligence → MCP** in Console. Copy the server URL into an OAuth-capable Streamable HTTP client. The URL looks like `https://mcp.example.com/mcp`. For local development, use the HTTPS port printed by `pnpm dev`.
 
-Sign in as the owner. Check the client ID and return address. In **App access**, search by name or description and expand a row to see its full identifier. **Read only** selects read tools and content for that app. Choose account operations under **Connected**. Check **Selected** before approving. Writes may require another approval when the client calls them. Select **Stay connected** to let the client renew access. Choose **Allow access** to return to the client.
+Sign in as the owner and check the client ID and return address. Start with an empty selection.
+
+- **Select all** includes the current app permissions, connected tools, connected reports and summary prompt. Future permissions require new consent.
+- For one app, **Read only** includes read tools, skills, resources and prompts. **All** also includes write tools. Expand the app to adjust a category or an individual item. Search by name or description and expand an item to see its identifier.
+- Open **Connected tools** to review account operations and their targets. A client can access up to 50 apps and 250 connected operations.
+
+Check **Selected only** before approving. Writes may need another approval when the client calls them. Choose **Stay connected** to let the client renew access. Choose **Allow access** to return to the client.
 
 Access tokens last 15 minutes. With ongoing access, each refresh replaces both tokens and restarts a 90-day inactivity period. Store the new pair together and serialize refreshes. Reusing a spent refresh token revokes that connection and closes its sessions. Clients without renewal must sign in again. Revoke a client from its row in Console.
 

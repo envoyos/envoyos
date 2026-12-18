@@ -20,16 +20,18 @@ export function applicationPermissions(rows: ReadonlyArray<Entry>) {
 
     const title = humanize(name.slice(name.indexOf(".") + 1).replace(/^(resource|prompt|skill)\./, ""))
 
-    return [{
-      key: app + "/" + revision + "/" + name,
-      app,
-      name,
-      revision,
-      kind,
-      title,
-      description: String(description ?? ""),
-      write: access === "write"
-    }]
+    return [
+      {
+        key: app + "/" + revision + "/" + name,
+        app,
+        name,
+        revision,
+        kind,
+        title,
+        description: String(description ?? ""),
+        write: access === "write"
+      } as const
+    ]
   })
 }
 

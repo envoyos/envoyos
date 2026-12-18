@@ -3,14 +3,31 @@
  * @stability unstable
  * @since 0.0.1
  */
-import { AppLabel } from "@envoyos/react-host/AppLabel"
+import { AppIdentities, AppLabel, appName } from "@envoyos/react-host/AppLabel"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
-import { ChevronRightIcon, EyeIcon, PencilIcon, PlugIcon } from "@envoyos/ui/icons"
+import {
+  BookOpenIcon,
+  CheckCheckIcon,
+  ChevronRightIcon,
+  EyeIcon,
+  FileTextIcon,
+  MessageSquareIcon,
+  PencilIcon,
+  PlugIcon
+} from "@envoyos/ui/icons"
 import { SearchField } from "@envoyos/ui/input"
-import { useRef, useState } from "react"
+import { use, useState } from "react"
 
 import type { AppPermission, ConnectedPermission } from "../model/mcpPermissions.ts"
+
+const icons = {
+  Skill: BookOpenIcon,
+  Prompt: MessageSquareIcon,
+  Resource: FileTextIcon,
+  Write: PencilIcon,
+  Read: EyeIcon
+}
 
 function PermissionRow({ item, checked, toggle }: {
   item: AppPermission
@@ -19,6 +36,7 @@ function PermissionRow({ item, checked, toggle }: {
 }) {
   const [expanded, setExpanded] = useState(false)
   const access = item.kind !== "Tool" ? item.kind : item.write ? "Write" : "Read"
+  const Icon = icons[access]
 
   return (
     <div className="flex scroll-mt-32 items-center gap-1 pr-2 hover:bg-hover has-checked:bg-accent-solid/5">
@@ -31,7 +49,7 @@ function PermissionRow({ item, checked, toggle }: {
               className={"flex shrink-0 items-center gap-1.5 text-xs " +
                 (item.write ? "text-warning-fg" : "text-fg-muted")}
             >
-              {item.write ? <PencilIcon size={13} /> : <EyeIcon size={13} />}
+              <Icon size={13} />
               {access}
             </span>
           </span>
@@ -56,177 +74,275 @@ function PermissionRow({ item, checked, toggle }: {
   )
 }
 
+type Choice = AppPermission | ConnectedPermission
+
+function category(item: Choice) {
+  if ("grant" in item) return "Connected"
+  return item.kind === "Tool" ? item.write ? "Write tools" : "Read tools" : item.kind + "s"
+}
+
+function matches(item: Choice, query: string) {
+  if ("grant" in item) {
+    const { operation, target } = item.grant
+    return [item.title, operation, target].join(" ").toLowerCase().includes(query)
+  }
+
+  if (query === "write" || query === "read") return query === (item.write ? "write" : "read")
+  return [item.name, item.title, item.description, category(item)].join(" ").toLowerCase().includes(query)
+}
+
+function PermissionGroup({ app, name, choices, selected, change, searching, reviewing, reveal }: {
+  app: string | undefined
+  name: string
+  choices: ReadonlyArray<Choice>
+  selected: ReadonlySet<string>
+  change: (keys: Array<string>) => void
+  searching: boolean
+  reviewing: boolean
+  reveal: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const [tab, setTab] = useState("")
+  const sections = ["Read tools", "Write tools", "Skills", "Resources", "Prompts", "Connected"].filter((section) =>
+    choices.some((item) => category(item) === section)
+  )
+  const current = sections.includes(tab) ? tab : sections[0]
+  const rows = searching ? choices : choices.filter((item) => category(item) === current)
+  const expanded = reveal || open
+  const sectionSelected = rows.every(({ key }) => selected.has(key))
+  const count = choices.filter(({ key }) => selected.has(key)).length
+  const writes = choices.filter((item) => "write" in item && item.write).length
+  const readOnly = choices.every((item) => "write" in item && selected.has(item.key) === !item.write)
+  const preset = !count ? "None" : count === choices.length ? "All" : readOnly ? "Read only" : "Custom"
+  const presets = writes && writes < choices.length ? ["None", "Read only", "All"] as const : ["None", "All"] as const
+
+  function choose(items: ReadonlyArray<Choice>, mode: "None" | "Read only" | "All") {
+    const next = new Set(selected)
+
+    for (const item of items) {
+      if (mode === "All" || (mode === "Read only" && "write" in item && !item.write)) next.add(item.key)
+      else next.delete(item.key)
+    }
+
+    change([...next])
+  }
+
+  return (
+    <section className="min-w-0" aria-label={name}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 @min-[600px]:px-4">
+        <button
+          type="button"
+          className="focus-ring flex min-w-0 flex-1 basis-64 items-center gap-2.5 rounded-md text-left enabled:hover:text-ink"
+          aria-expanded={expanded}
+          disabled={reveal}
+          onClick={() => setOpen(!open)}
+        >
+          <ChevronRightIcon size={14} className={"shrink-0 text-icon " + (expanded ? "rotate-90" : "")} />
+          <span className="grid min-w-0 flex-1 gap-1 @min-[840px]:grid-cols-[minmax(12rem,22cqw)_minmax(0,1fr)] @min-[840px]:items-center">
+            <span className="flex min-w-0 items-center gap-2 font-medium">
+              {app ? <AppLabel app={app} /> : (
+                <>
+                  <PlugIcon size={16} className="text-icon" />Connected tools
+                </>
+              )}
+              <span className="shrink-0 text-xs font-normal text-fg-muted tabular-nums">
+                {searching
+                  ? choices.length + " found"
+                  : reviewing
+                  ? count + " selected"
+                  : count + " of " + choices.length}
+              </span>
+            </span>
+            <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted">
+              {sections.map((section) => {
+                const size = choices.filter((item) => category(item) === section).length
+                if (section === "Connected") {
+                  return (
+                    <span key={section} className="truncate">
+                      {choices.slice(0, 2).map((item) => item.title).join(" · ")}
+                      {size > 2 && " +" + (size - 2)}
+                    </span>
+                  )
+                }
+                const label = section.toLowerCase()
+
+                return <span key={section}>{size} {size === 1 ? label.slice(0, -1) : label}</span>
+              })}
+            </span>
+          </span>
+        </button>
+        {!searching && !reviewing && (
+          <div
+            role="group"
+            aria-label={name + " access"}
+            className="ml-auto flex items-center gap-0.5 rounded-lg bg-field p-0.5"
+          >
+            {presets.map((label) => (
+              <Button
+                key={label}
+                type="button"
+                size="xs"
+                variant="ghost"
+                className="rounded-md px-3 text-fg-muted aria-pressed:bg-selected aria-pressed:text-ink"
+                aria-pressed={preset === label}
+                onClick={() => choose(choices, label)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+      {expanded && (
+        <div className="border-t border-hairline bg-panel">
+          {!searching && sections.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1 border-b border-hairline p-2">
+              {sections.map((section) => (
+                <Button
+                  key={section}
+                  type="button"
+                  size="xs"
+                  variant={current === section ? "secondary" : "ghost"}
+                  aria-pressed={current === section}
+                  onClick={() => setTab(section)}
+                >
+                  {section}
+                </Button>
+              ))}
+              {!reviewing && (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  className="ml-auto text-fg-muted"
+                  onClick={() => choose(rows, sectionSelected ? "None" : "All")}
+                >
+                  {sectionSelected ? "Clear" : "Select"} {current.toLowerCase()}
+                </Button>
+              )}
+            </div>
+          )}
+          <div
+            key={searching ? "results" : current}
+            className="max-h-[min(48dvh,26rem)] divide-y divide-hairline overflow-y-auto"
+          >
+            {rows.map((item) => {
+              const checked = selected.has(item.key)
+              const toggle = () => choose([item], checked ? "None" : "All")
+              if (!("grant" in item)) {
+                return <PermissionRow key={item.key} item={item} checked={checked} toggle={toggle} />
+              }
+
+              return (
+                <label
+                  key={item.key}
+                  className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-hover has-checked:bg-accent-solid/5"
+                >
+                  <Checkbox checked={checked} onCheckedChange={toggle} />
+                  <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
+                    <span title={item.grant.operation} className="font-medium">{item.title}</span>
+                    <span className="text-xs text-fg-muted">
+                      Target <code>{item.grant.target}</code>
+                    </span>
+                  </span>
+                  <AppLabel app={item.grant.app} />
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 /** @internal */
 export function McpPermissions({ items, connected, selected, change }: {
   items: ReadonlyArray<AppPermission>
   connected: ReadonlyArray<ConnectedPermission>
   selected: ReadonlySet<string>
-  change: (keys: Array<string>) => void
+  change: (keys: Array<string>, all?: boolean) => void
 }) {
-  const [tab, setTab] = useState("App access")
+  const [reviewing, setReviewing] = useState(false)
   const [search, setSearch] = useState("")
-  const list = useRef<HTMLDivElement>(null)
-
-  const tabs = [
-    { label: "App access", count: items.length },
-    { label: "Connected", count: connected.length },
-    { label: "Selected", count: selected.size }
-  ].filter(({ label, count }) => count || label === "Selected")
-  const current = tabs.some(({ label }) => label === tab) ? tab : tabs[0].label
   const query = search.trim().toLowerCase()
-  const matches = (key: string, text: string) =>
-    (current !== "Selected" || selected.has(key)) && text.toLowerCase().includes(query)
+  const identities = use(AppIdentities)
+  const label = (app: string) => identities.get(app)?.name ?? appName(app)
+  const groups = new Map<string | undefined, Array<Choice>>()
 
-  const groups = new Map<string, Array<AppPermission>>()
+  for (const item of [...items, ...connected]) {
+    if (reviewing && !selected.has(item.key)) continue
 
-  for (const item of current === "Connected" ? [] : items) {
-    const access = item.write ? "write" : "read"
-    const text = query === "read" || query === "write"
-      ? access
-      : [item.title, item.name, item.description, item.kind].join(" ")
-    if (!matches(item.key, text)) continue
-
-    const group = groups.get(item.app)
+    const app = "grant" in item ? undefined : item.app
+    const group = groups.get(app)
     if (group) group.push(item)
-    else groups.set(item.app, [item])
+    else groups.set(app, [item])
   }
 
-  const operations = connected.filter(({ key, title, grant }) =>
-    current !== "App access" && matches(key, [title, grant.operation, grant.target, grant.app].join(" "))
-  )
+  const results = [...groups].flatMap(([app, entries]) => {
+    const name = app ? label(app) : "Connected tools"
+    const searching = query !== "" && !name.toLowerCase().includes(query)
+    const choices = searching ?
+      entries.filter((item) =>
+        matches(item, query) || ("grant" in item && label(item.grant.app).toLowerCase().includes(query))
+      ) :
+      entries
 
-  function filter(value: string) {
-    setSearch(value)
-    list.current?.scrollIntoView({ block: "nearest" })
-  }
-
-  function toggle(key: string) {
-    const next = new Set(selected)
-    if (!next.delete(key)) next.add(key)
-    change([...next])
-  }
+    return choices.length ? [{ app, name, choices, searching }] : []
+  })
+  const all = selected.size === items.length + connected.length
 
   return (
-    <div className="@container relative grid min-w-0 gap-3">
-      <div ref={list} className="absolute top-0 scroll-mt-16" />
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-3 bg-bg @min-[600px]:sticky @min-[600px]:top-12 @min-[600px]:z-1 @min-[600px]:-mt-4 @min-[600px]:pt-4 @min-[600px]:pb-3 @min-[600px]:-mb-3">
-        <div className="flex flex-wrap items-center gap-0.5" role="group" aria-label="Permissions">
-          {tabs.map(({ label, count }) => (
-            <Button
-              key={label}
-              type="button"
-              size="sm"
-              variant={label === current ? "secondary" : "ghost"}
-              className="gap-1 px-1.5 @min-[330px]:gap-1.5 @min-[330px]:px-2"
-              aria-pressed={label === current}
-              onClick={() => {
-                setTab(label)
-                filter("")
-              }}
-            >
-              {label}
-              <span className="hidden text-fg-muted tabular-nums @min-[310px]:inline">{count}</span>
-            </Button>
-          ))}
-        </div>
+    <div className="@container grid min-w-0 gap-3">
+      <div className="flex flex-wrap items-center gap-2 bg-bg @min-[680px]:sticky @min-[680px]:top-(--review-header) @min-[680px]:z-1 @min-[680px]:-my-3 @min-[680px]:py-3">
+        <h3 className="mr-auto text-sm font-semibold">Permissions</h3>
         <SearchField
-          className="w-full @min-[550px]:ml-auto @min-[550px]:w-56"
+          className="order-last w-full @min-[600px]:order-none @min-[600px]:w-56"
           value={search}
-          onValueChange={filter}
+          onValueChange={setSearch}
           onKeyDown={(event) => {
             if (event.key === "Enter") event.preventDefault()
           }}
           aria-label="Search permissions"
           placeholder="Search permissions"
         />
+        <Button
+          type="button"
+          size="sm"
+          variant={reviewing ? "secondary" : "ghost"}
+          aria-pressed={reviewing}
+          onClick={() => setReviewing(!reviewing)}
+        >
+          Selected only
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={!!query || reviewing}
+          onClick={() => change(all ? [] : [...items, ...connected].map(({ key }) => key), !all)}
+        >
+          <CheckCheckIcon />
+          {all ? "Clear all" : "Select all"}
+        </Button>
       </div>
-      {[...groups].map(([app, choices]) => {
-        const count = choices.filter(({ key }) => selected.has(key)).length
-        const readOnly = choices.every(({ key, write }) => selected.has(key) === !write)
-        const preset = !count ? "None" : count === choices.length ? "All" : readOnly ? "Read only" : undefined
-
-        function choose(label: string) {
-          const next = new Set(selected)
-
-          for (const { key, write } of choices) {
-            if (label === "All" || (label === "Read only" && !write)) next.add(key)
-            else next.delete(key)
-          }
-
-          change([...next])
-        }
-
-        return (
-          <section key={app} className="min-w-0 overflow-hidden rounded-xl border border-hairline">
-            <header className="flex min-h-11 flex-wrap items-center justify-between gap-2 bg-panel px-3 py-2">
-              <h3 className="flex items-center gap-2 font-medium">
-                <AppLabel app={app} />
-                <span className="text-xs font-normal text-fg-muted tabular-nums">
-                  {query ? choices.length + " found" : current === "Selected" ? count : count + " of " + choices.length}
-                </span>
-              </h3>
-              {!query && current === "App access" && (
-                <div className="flex items-center gap-0.5 rounded-lg bg-field p-0.5">
-                  {["None", "Read only", "All"].map((label) => (
-                    <Button
-                      key={label}
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      aria-pressed={label === preset}
-                      className="rounded-md text-fg-muted aria-pressed:bg-selected aria-pressed:text-ink"
-                      onClick={() => choose(label)}
-                    >
-                      {label}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </header>
-            <div className="divide-y divide-hairline border-t border-hairline">
-              {choices.map((item) => (
-                <PermissionRow
-                  key={item.key}
-                  item={item}
-                  checked={selected.has(item.key)}
-                  toggle={() => toggle(item.key)}
-                />
-              ))}
-            </div>
-          </section>
-        )
-      })}
-      {operations.length > 0 && (
-        <section className="divide-y divide-hairline overflow-hidden rounded-xl border border-hairline">
-          <h3 className="flex h-11 items-center gap-2 bg-panel px-3 font-medium">
-            <PlugIcon size={16} className="text-icon" />Connected tools
-          </h3>
-          {operations.map(({ key, title, grant }) => (
-            <label
-              key={key}
-              className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-hover has-checked:bg-accent-solid/5"
-            >
-              <Checkbox checked={selected.has(key)} onCheckedChange={() => toggle(key)} />
-              <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
-                <span className="flex flex-wrap items-center justify-between gap-2">
-                  <span title={grant.operation} className="font-medium">{title}</span>
-                  <span className="text-xs text-fg-muted">
-                    <AppLabel app={grant.app} />
-                  </span>
-                </span>
-                <span className="text-xs text-fg-muted">
-                  Target <code>{grant.target}</code>
-                </span>
-              </span>
-            </label>
-          ))}
-        </section>
-      )}
-      {!groups.size && !operations.length && (
-        <p role="status" className="rounded-xl border border-hairline p-8 text-center text-fg-muted">
-          {query ? "No matching permissions." : "No permissions selected."}
-        </p>
-      )}
+      <div className="min-w-0 divide-y divide-hairline overflow-hidden rounded-xl border border-hairline">
+        {results.map((group) => (
+          <PermissionGroup
+            key={group.app ?? "connected-tools/"}
+            {...group}
+            selected={selected}
+            change={change}
+            reviewing={reviewing}
+            reveal={group.searching && results.length === 1}
+          />
+        ))}
+        {!results.length && (
+          <p role="status" className="p-8 text-center text-fg-muted">
+            {query ? "No matching permissions." : "No permissions selected."}
+          </p>
+        )}
+      </div>
     </div>
   )
 }
